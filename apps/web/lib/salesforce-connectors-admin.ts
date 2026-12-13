@@ -12,8 +12,6 @@
  * blank secret with the stored one. DELETE ?key= removes one; people's
  * connections to it stop working at once (the delegate carries no token for
  * an org that is not a connector), and it disappears from their cards.
- * Admin connectors also carry `productionChanges` — whether change requests
- * may be applied in a production org (off by default).
  *
  * Each type's route file is one line: `salesforceConnectorsRoute(kind)`.
  */
@@ -84,7 +82,6 @@ async function save(
       excludedObjects: org.policy.excludedObjects,
       excludedFields: org.policy.excludedFields,
       hideRestricted: org.policy.hideRestricted,
-      productionChanges: org.productionChanges,
       disabledTools: org.disabledTools,
     })),
   };
@@ -119,7 +116,6 @@ async function get(kind: SalesforceKind): Promise<NextResponse> {
       excludedObjects: org.policy.excludedObjects,
       excludedFields: org.policy.excludedFields,
       hideRestricted: org.policy.hideRestricted,
-      productionChanges: org.productionChanges,
       disabledTools: org.disabledTools,
       hasClientSecret: Boolean(loaded.config?.secrets[orgSecretName(org.key)]),
     })),

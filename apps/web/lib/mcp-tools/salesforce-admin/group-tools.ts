@@ -19,17 +19,7 @@ import type { SalesforceAuth } from '../salesforce/salesforce-auth';
 import { errText, rec, sfQuery, str, textResult } from '../salesforce/client';
 import { resolveObject } from '../salesforce/schema';
 import { limitField } from '../salesforce/fields';
-import {
-  PERMISSION_SET_KIND,
-  resolvePermissionSet,
-  resolvePermissionSetGroup,
-  type DataStep,
-  type ViewRow,
-} from '@/lib/salesforce-admin/plan';
-import { proposeAndValidate, reasonField, refusesChanges, replacesField } from './shared';
-
-const bullets = (errors: string[]) =>
-  errText(`Nothing was proposed:\n${errors.map((e) => `• ${e}`).join('\n')}`);
+import { resolvePermissionSetGroup } from '@/lib/salesforce-admin/plan';
 
 export function registerAdminGroupTools(
   server: McpServer,
@@ -190,122 +180,6 @@ export function registerAdminGroupTools(
           : [`• could not be read: ${people.error}`])
       );
       return textResult(lines.join('\n'));
-    }
-  );
-
-  server.registerTool(
-    'salesforce_admin_propose_permission_set_group_changes',
-    {
-      title: 'Salesforce Admin · Act — Propose which permission sets are in a group',
-      description:
-        'Propose putting permission sets into an existing permission set group, or taking them ' +
-        'out. Everyone who has the group gains or loses what those sets grant, so read the ' +
-        'group first (salesforce_admin_list_permission_set_groups). What a set grants is ' +
-        'changed with salesforce_admin_propose_permission_set, not here. The person reviews ' +
-        'and applies it from the link this returns.',
-      annotations: { readOnlyHint: false },
-      inputSchema: z.object({
-        group: z.string().min(1).describe('The group’s API name or label.'),
-        addSets: z
-          .array(z.string().min(1))
-          .max(20)
-          .optional()
-          .describe('Permission sets to put in the group, by API name or label.'),
-        removeSets: z
-          .array(z.string().min(1))
-          .max(20)
-          .optional()
-          .describe('Permission sets to take out of the group.'),
-        reason: reasonField,
-        replaces: replacesField,
-      }),
-    },
-    async (args) => {
-      const adding = args.addSets ?? [];
-      const removing = args.removeSets ?? [];
-      if (adding.length + removing.length === 0) {
-        return errText('Name permission sets to add to the group or remove from it.');
-      }
-      const access = await auth.resolve();
-      if (typeof access === 'string') return errText(access);
-      const refused = await refusesChanges(access);
-      if (refused) return errText(refused);
-      const group = await resolvePermissionSetGroup(context, access, args.group);
-      if (typeof group === 'string') return errText(group);
-
-      const inGroup = (name: string) =>
-        group.sets.some((set) => set.name.toLowerCase() === name.toLowerCase());
-      const errors: string[] = [];
-      const unchanged: string[] = [];
-      const steps: DataStep[] = [];
-      const rows: ViewRow[] = [];
-      const seen = new Set<string>();
-      for (const [refs, remove] of [
-        [adding, false],
-        [removing, true],
-      ] as const) {
-        for (const ref of refs) {
-          const set = await resolvePermissionSet(context, access, ref);
-          if (typeof set === 'string') {
-            errors.push(set);
-            continue;
-          }
-          if (seen.has(set.id)) {
-            errors.push(`${set.name} is named more than once.`);
-            continue;
-          }
-          seen.add(set.id);
-          if (inGroup(set.name) !== remove) {
-            unchanged.push(
-              remove
-                ? `${set.name} is not in ${group.name}.`
-                : `${set.name} is already in ${group.name}.`
-            );
-            continue;
-          }
-          steps.push({
-            kind: 'group-member',
-            permissionSetId: set.id,
-            permissionSetName: set.name,
-            groupId: group.id,
-            group: group.name,
-            ...(remove ? { remove: true as const } : {}),
-          });
-          rows.push({
-            label: set.name,
-            value: remove ? 'not in the group' : 'in the group',
-            from: remove ? 'in the group' : 'not in the group',
-          });
-        }
-      }
-      if (errors.length > 0) return bullets(errors);
-      if (steps.length === 0) {
-        return errText(`Nothing was proposed: nothing would change.\n${unchanged.join('\n')}`);
-      }
-      const people = await sfQuery(
-        context,
-        access,
-        `SELECT COUNT(Id) n FROM PermissionSetAssignment WHERE PermissionSetGroupId = ${soqlString(group.id)} AND Assignee.IsActive = true`
-      );
-      const count = people.ok ? Number(people.records[0]?.n ?? 0) : null;
-      return proposeAndValidate(context, access, {
-        kind: PERMISSION_SET_KIND,
-        title: `Permission set group ${group.label}: its permission sets`,
-        reason: args.reason,
-        replaces: args.replaces,
-        payload: {
-          files: {},
-          members: [],
-          components: [{ type: 'PermissionSetGroup', name: group.name, action: 'update', rows }],
-          preconditions: [],
-          dataSteps: steps,
-        },
-        summary: [
-          `• ${group.name}${count === null ? '' : `, which ${count} ${count === 1 ? 'person has' : 'people have'}`}:`,
-          ...rows.map((row) => `  ${row.label}: ${row.from} → ${row.value}`),
-          ...unchanged,
-        ],
-      });
     }
   );
 }

@@ -78,9 +78,6 @@ it('leaves under Other permissions only what widens reach or belongs to a page, 
       "atlassian-bitbucket": [
         "bb-pipelines-variables",
       ],
-      "atlassian-jsm": [
-        "jsm-request-types",
-      ],
       "github": [
         "gh-actions-config",
       ],

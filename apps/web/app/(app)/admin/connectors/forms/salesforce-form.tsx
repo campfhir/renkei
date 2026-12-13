@@ -11,9 +11,7 @@ import { ToolSetup, useToolSetup } from './tool-setup';
 import {
   addButtonLabel,
   capabilityLabels,
-  changeRequestsLine,
   editorReducer,
-  editorSections,
   editorTitle,
   emptyListHint,
   initEditor,
@@ -194,12 +192,7 @@ function ConnectorSummary({
         <dd className="break-all font-mono text-xs">{connector.clientId}</dd>
         <dt className="text-gray-500 dark:text-gray-400">People may let Renkei</dt>
         <dd>{capabilities.join(', ') || 'nothing'}</dd>
-        {isAdmin(kind) ? (
-          <>
-            <dt className="text-gray-500 dark:text-gray-400">Change requests</dt>
-            <dd>{changeRequestsLine(connector)}</dd>
-          </>
-        ) : (
+        {isAdmin(kind) ? null : (
           <>
             <dt className="text-gray-500 dark:text-gray-400">Kept from the assistant</dt>
             <dd className="break-words">{keptAway(connector)}</dd>
@@ -236,7 +229,6 @@ function ConnectorEditor({
   const setText = (field: TextField) => (value: string) => dispatch({ type: 'text', field, value });
   const setFlag = (field: FlagField) => (value: boolean) =>
     dispatch({ type: 'flag', field, value });
-  const sections = editorSections(kind, state);
   const secret = secretField(existing);
 
   async function save(e: FormEvent) {
@@ -369,23 +361,7 @@ function ConnectorEditor({
               : 'Record contents are sent to your organization’s configured model provider; decide that before turning this on for sensitive records.'}
           </p>
         </fieldset>
-        {isAdmin(kind) ? (
-          sections.productionChanges && (
-            <label className="flex items-start gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="mt-1"
-                checked={state.productionChanges}
-                onChange={(e) => setFlag('productionChanges')(e.target.checked)}
-              />
-              <span>
-                Allow change requests in this production org. Off, it is read only here: people
-                build in a sandbox and promote. On, each change is still validated by Salesforce and
-                applied only when the person approves it in Renkei.
-              </span>
-            </label>
-          )
-        ) : (
+        {isAdmin(kind) ? null : (
           <fieldset className="space-y-3">
             <legend className={labelClass}>Kept away from the assistant</legend>
             <p className={hintClass}>

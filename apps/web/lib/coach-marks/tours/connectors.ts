@@ -176,7 +176,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
         title: 'What Renkei may do',
         target: 'jira-admin-scopes',
         placement: 'auto',
-        body: 'Jira’s administration permissions are broad, so reading configuration already takes them. Nothing about Jira changes from here without you applying it in Renkei.',
+        body: 'Jira’s administration permissions are broad, so reading configuration already takes them. Renkei only reads Jira’s configuration; nothing here changes it.',
       },
       {
         id: 'connect',
@@ -332,8 +332,7 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
     area: 'Connectors',
     version: 1,
     title: 'Connecting Salesforce Admin',
-    description:
-      'Build in a Salesforce org — fields and validation rules as change requests that Salesforce validates and you apply.',
+    description: 'Read how a Salesforce org is built — objects, fields, validation rules.',
     startPath: '/connectors',
     autoStart: false,
     requires: ['card-salesforce-admin'],
@@ -341,17 +340,17 @@ export const CONNECTOR_TOURS: CoachMarkTour[] = [
     steps: [
       {
         id: 'card',
-        title: 'Building in Salesforce',
+        title: 'Reading a Salesforce org',
         target: 'card-salesforce-admin',
         placement: 'auto',
-        body: 'Read how an org is built and propose changes to it — new fields, validation rules. Every change is a change request: Salesforce validates it with a deploy that changes nothing, and it reaches the org only when you apply it in Renkei.',
+        body: 'Read how an org is built — objects, fields, validation rules, layouts and permissions. Changes to an org go through a code space and its pipeline.',
       },
       {
         id: 'scopes',
         title: 'What Renkei may do',
         target: 'salesforce-admin-scopes',
         placement: 'auto',
-        body: 'Reading the org’s setup and proposing changes are separate choices. Your own Setup permissions in Salesforce still decide what a change may do.',
+        body: 'Reading the org’s setup and reading its permission sets are separate choices. Your own Setup permissions in Salesforce still decide what you can see.',
       },
       {
         id: 'connect',

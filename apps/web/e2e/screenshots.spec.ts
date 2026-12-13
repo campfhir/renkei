@@ -412,21 +412,13 @@ test('connectors — grid', async ({ page, sweep: _sweep }, testInfo) => {
   await shot(page, testInfo, 'connectors-grid');
 });
 
-test('tools — headline cards', async ({ page, sweep: _sweep }, testInfo) => {
-  await page.goto(`/usage`);
-  // The sweep's person is an operator, so all three cards render.
-  await expect(page.getByRole('heading', { name: 'Most used across the org' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Most used by you' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Failing most' })).toBeVisible();
-  await shot(page, testInfo, 'tools-top-cards');
-});
-
 test('my usage — surface breakdown and efficiency', async ({ page, sweep }, testInfo) => {
   await page.goto(`/utilization`);
   await expect(page.getByRole('heading', { name: 'My usage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
   // The sweep's runs are this person's own, so their agents rank here.
   await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Tools failing most' })).toBeVisible();
   await expect(page.getByRole('link', { name: sweep.richName }).first()).toBeVisible();
   await shot(page, testInfo, 'my-usage-surface-and-efficiency');
 });

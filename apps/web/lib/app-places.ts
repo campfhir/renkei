@@ -27,14 +27,6 @@ export interface AppPlaceEntry {
   section: 'Settings' | 'Connectors' | 'Organization';
   /** Only the organization's operators are offered these. */
   operatorOnly: boolean;
-  /**
-   * The connector (capability key) this place belongs to, when it has a
-   * page of its own once connected: for someone connected, the place leads
-   * to `connectedHref` instead of the card on the Connectors page.
-   */
-  connector?: string;
-  connectedHref?: string;
-  connectedWhere?: string;
 }
 
 const PREFERENCES = '/preferences';
@@ -150,14 +142,12 @@ const SETTINGS: AppPlaceEntry[] = [
 ];
 
 /**
- * The connector cards on the Connectors page, by the id each card carries;
- * `page` is where a connector with a page of its own leads once connected.
+ * The connector cards on the Connectors page, by the id each card carries.
  */
 const CONNECTOR_CARDS: {
   title: string;
   card: string;
   keywords: string;
-  page?: { href: string; where: string };
 }[] = [
   {
     title: 'Atlassian',
@@ -177,7 +167,7 @@ const CONNECTOR_CARDS: {
   {
     title: 'Salesforce Admin',
     card: 'salesforce-admin',
-    keywords: 'salesforce admin setup fields objects validation rules change requests',
+    keywords: 'salesforce admin setup fields objects validation rules',
   },
   { title: 'OnBase', card: 'hyland', keywords: 'onbase hyland documents content records' },
   {
@@ -189,7 +179,6 @@ const CONNECTOR_CARDS: {
     title: 'Microsoft Fabric',
     card: 'fabric',
     keywords: 'fabric lakehouse warehouse notebook pipeline data factory onelake',
-    page: { href: '/fabric', where: 'Fabric · workspaces, notebooks and pipelines' },
   },
   {
     title: 'Power BI',
@@ -217,9 +206,6 @@ const CONNECTOR_PLACES: AppPlaceEntry[] = CONNECTOR_CARDS.map((entry) => ({
   keywords: `${entry.keywords} connect add configure`,
   section: 'Connectors',
   operatorOnly: false,
-  ...(entry.page
-    ? { connector: entry.card, connectedHref: entry.page.href, connectedWhere: entry.page.where }
-    : {}),
 }));
 
 /** The page of Settings a heading is on: its group's, or Settings itself. */
@@ -282,15 +268,9 @@ export const APP_PLACE_ENTRIES: AppPlaceEntry[] = [
 
 /**
  * The places every word of `needle` appears in, title matches first. The
- * caller passes the needle already lower-cased; `connected` names the
- * connectors (capability keys) this person has connected, so a connector
- * with a page of its own leads there rather than to its card.
+ * caller passes the needle already lower-cased.
  */
-export function matchPlaceEntries(
-  needle: string,
-  isOperator: boolean,
-  connected: ReadonlySet<string> = new Set()
-): AppPlaceEntry[] {
+export function matchPlaceEntries(needle: string, isOperator: boolean): AppPlaceEntry[] {
   const terms = needle.split(/\s+/).filter(Boolean);
   if (terms.length === 0) return [];
   const matched = APP_PLACE_ENTRIES.filter((place) => {
@@ -299,9 +279,5 @@ export function matchPlaceEntries(
     return terms.every((term) => haystack.includes(term));
   });
   const titled = (place: AppPlaceEntry) => place.title.toLowerCase().includes(needle);
-  return [...matched.filter(titled), ...matched.filter((place) => !titled(place))].map((place) =>
-    place.connector && place.connectedHref && connected.has(place.connector)
-      ? { ...place, href: place.connectedHref, where: place.connectedWhere ?? place.where }
-      : place
-  );
+  return [...matched.filter(titled), ...matched.filter((place) => !titled(place))];
 }

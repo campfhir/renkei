@@ -27,7 +27,6 @@ maybe('Salesforce through the organization’s accounts', () => {
     clientId: 'client',
     scopes: ['sf-records-read', 'sf-records-write', 'sf-reports'],
     policy: EMPTY_POLICY,
-    productionChanges: false,
     disabledTools: [],
   });
   const orgs = [org('production'), org('uat')];

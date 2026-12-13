@@ -16,7 +16,7 @@ jest.mock('@/lib/atlassian-app', () => ({ getAtlassianAdminApp: jest.fn() }));
 
 import { authedFetch } from '@renkei/delegate-client';
 import type { JiraAdminAccess } from '@/lib/mcp-tools/jira-admin/client';
-import { missingSchemes, readSpaceConfiguration, type SpaceSchemes } from './space-config';
+import { readSpaceConfiguration } from './space-config';
 import { FAKE_BASE as BASE, opsSite } from './fake-site.fixture';
 
 const access: JiraAdminAccess = {
@@ -124,29 +124,5 @@ describe('readSpaceConfiguration', () => {
     site['/rest/api/3/project/OPS/issuesecuritylevelscheme'] = [500, {}];
     const read = await readSpaceConfiguration(scope, access, 'OPS');
     expect(read).toEqual({ ok: false, reason: 'The issue security scheme: Jira answered 500.' });
-  });
-});
-
-describe('missingSchemes', () => {
-  const schemes: SpaceSchemes = {
-    issueTypeScheme: { id: '11', name: 'OPS work types' },
-    issueTypeScreenScheme: { id: '12', name: 'OPS screens' },
-    workflowScheme: { id: '13', name: 'OPS workflows' },
-    fieldConfigurationScheme: null,
-    permissionScheme: { id: '15', name: 'Internal permissions' },
-    notificationScheme: { id: '16', name: 'Quiet notifications' },
-    issueSecurityScheme: null,
-  };
-
-  it('names each scheme a template points at that no longer exists', async () => {
-    site['/rest/api/3/issuetypescheme?id=11'] = [200, { values: [{ id: '11' }] }];
-    site['/rest/api/3/issuetypescreenscheme?id=12'] = [200, { values: [] }];
-    site['/rest/api/3/workflowscheme/13'] = [200, { id: 13 }];
-    site['/rest/api/3/permissionscheme/15'] = [200, { id: 15 }];
-    // Notification scheme 16: unlisted, so the fake site answers 404.
-    expect(await missingSchemes(scope, access, schemes)).toEqual([
-      'the screens scheme “OPS screens” (id 12) no longer exists',
-      'the notifications scheme “Quiet notifications” (id 16): Not found (404), or not visible to the connected account. No such thing.',
-    ]);
   });
 });

@@ -9,7 +9,7 @@
  * What it covers: workspaces (list, read, create, rename), what is in one
  * (items, a lakehouse's tables, capacities to put one on), and notebooks
  * and data pipelines (read their definitions — a long-running operation in
- * Fabric, kept as a Fabric operation row that a page streams and the
+ * Fabric, kept as a Fabric operation row that the
  * worker finishes, ./definitions.ts). Nothing here writes to Fabric:
  * changes are pull requests on a code space (./proposals.ts) — items in
  * Fabric's git format, and each environment's workspace in the space's

@@ -97,10 +97,9 @@ export default function ApiTokenControl({ savedFor }: { savedFor: string | null 
     >
       <p className="font-medium">Automation rules: an Atlassian API token</p>
       <p className="mt-1 text-gray-600 dark:text-gray-400">
-        Jira’s Automation API refuses every OAuth app, so listing, enabling, disabling, changing and
-        running automation rules take your own API token (Atlassian account → Security → API
-        tokens). It is kept sealed beside this connection, sent only to api.atlassian.com, and every
-        change is still proposed first and applied by you.
+        Jira’s Automation API refuses every OAuth app, so listing and reading automation rules takes
+        your own API token (Atlassian account → Security → API tokens). It is kept sealed beside
+        this connection and sent only to api.atlassian.com.
       </p>
       {notice && (
         <p

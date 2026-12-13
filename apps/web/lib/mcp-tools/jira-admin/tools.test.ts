@@ -113,17 +113,7 @@ describe('registration', () => {
     expect(names).not.toContain('jira_admin_get_space_configuration');
   });
 
-  it('holds the field tool back until the grant has manage:jira-project, which screens take', async () => {
-    const configuration = ['read:jira-user', 'read:jira-work', 'manage:jira-configuration'];
-    const without = [...(await tools(configuration)).keys()];
-    expect(without).toContain('jira_admin_propose_space');
-    expect(without).not.toContain('jira_admin_propose_space_field');
-    expect([...(await tools([...configuration, 'manage:jira-project'])).keys()]).toContain(
-      'jira_admin_propose_space_field'
-    );
-  });
-
-  it('marks only the proposals and template writes as acts — and no tool can apply one', async () => {
+  it('writes nothing to Jira: the only Act tools are the template records, and nothing proposes or applies', async () => {
     const configs: { name: string; readOnly: unknown }[] = [];
     const server = {
       registerTool: (name: string, config: { annotations?: { readOnlyHint?: boolean } }) => {
@@ -131,55 +121,17 @@ describe('registration', () => {
       },
     } as unknown as McpServer;
     await registerJiraAdminTools(server, { subject: 'subject-1' } as MCPToolContext, stubAuth);
-    expect(configs.length).toBe(19);
-    // The writes are proposals, which only store a Renkei change request,
-    // and templates, which are Renkei's own records — Act tools all the
-    // same, so read-only mode hides them. Applying a proposal is a
-    // signed-in browser click, so nothing on the MCP surface applies,
-    // confirms or approves anything.
+    expect(configs.length).toBe(11);
+    // Templates are Renkei's own records — Act tools, so read-only mode hides them.
     expect(
       configs
         .filter((config) => config.readOnly !== true)
         .map((c) => c.name)
         .sort()
-    ).toEqual([
-      'jira_admin_delete_space_template',
-      'jira_admin_propose_option_changes',
-      'jira_admin_propose_screen_changes',
-      'jira_admin_propose_space',
-      'jira_admin_propose_space_field',
-      'jira_admin_propose_work_type',
-      'jira_admin_request_change',
-      'jira_admin_save_space_template',
-    ]);
-    expect(configs.some((config) => /apply|confirm|approve/.test(config.name))).toBe(false);
-  });
-
-  it('gives someone known not to be an operator the reads and a request in words, not the proposals', async () => {
-    const registered = async (roles?: string[]) => {
-      const names: string[] = [];
-      const server = {
-        registerTool: (name: string) => {
-          names.push(name);
-        },
-      } as unknown as McpServer;
-      await registerJiraAdminTools(
-        server,
-        { subject: 'subject-1', ...(roles ? { roles } : {}) } as MCPToolContext,
-        stubAuth
-      );
-      return names;
-    };
-    const ordinary = await registered(['renkei-user']);
-    expect(ordinary).toContain('jira_admin_request_change');
-    expect(ordinary).toContain('jira_admin_get_field');
-    expect(ordinary).toContain('jira_admin_list_changes');
-    expect(ordinary.filter((name) => name.startsWith('jira_admin_propose_'))).toEqual([]);
-    // An operator, and a token with no roles recorded (an agent's), keep the proposals.
-    expect(await registered(['renkei-user', 'renkei-operator'])).toContain(
-      'jira_admin_propose_option_changes'
-    );
-    expect(await registered()).toContain('jira_admin_propose_option_changes');
+    ).toEqual(['jira_admin_delete_space_template', 'jira_admin_save_space_template']);
+    expect(
+      configs.some((config) => /propose|request_change|apply|confirm|approve/.test(config.name))
+    ).toBe(false);
   });
 
   it('offers automation only once an Atlassian API token is saved beside the grant', async () => {
@@ -201,75 +153,10 @@ describe('registration', () => {
       );
       return registered;
     };
-    const automation = [
-      'jira_admin_list_automation_rules',
-      'jira_admin_get_automation_rule',
-      'jira_admin_propose_automation_rule_state',
-      'jira_admin_propose_automation_rule',
-      'jira_admin_propose_automation_run',
-    ];
+    const automation = ['jira_admin_list_automation_rules', 'jira_admin_get_automation_rule'];
     expect((await names()).filter((name) => automation.includes(name))).toEqual([]);
     expect((await names(false)).filter((name) => automation.includes(name))).toEqual([]);
     expect((await names(true)).filter((name) => automation.includes(name))).toEqual(automation);
-  });
-
-  it('offers request types only to someone holding the JSM grant with its scopes too', async () => {
-    // The one tool on two grants: Atlassian documents creating a request
-    // type under a granular JSM scope only, which the classic admin app
-    // cannot carry — so it shows in Jira Administration, and only when the
-    // JSM grant holds the "Set up request types" box.
-    const names = async (jsmGrant?: MCPToolContext['jsmGrant']) => {
-      const registered: string[] = [];
-      const server = {
-        registerTool: (name: string) => {
-          registered.push(name);
-        },
-      } as unknown as McpServer;
-      await registerJiraAdminTools(
-        server,
-        { subject: 'subject-1', jiraAdminScopes: ['read:jira-work'], jsmGrant } as MCPToolContext,
-        stubAuth
-      );
-      return registered;
-    };
-    expect(await names()).not.toContain('jira_admin_propose_request_type');
-    const grant = { auth: null, cloudId: 'cloud-1', accountId: 'acct-jsm' };
-    expect(
-      await names({ ...grant, scopes: ['read:servicedesk:jira-service-management'] })
-    ).not.toContain('jira_admin_propose_request_type');
-    expect(
-      await names({
-        ...grant,
-        scopes: [
-          'read:servicedesk:jira-service-management',
-          'read:requesttype:jira-service-management',
-          'write:requesttype:jira-service-management',
-        ],
-      })
-    ).toContain('jira_admin_propose_request_type');
-    // The admin grant still has to carry what the space read takes.
-    const registered: string[] = [];
-    await registerJiraAdminTools(
-      {
-        registerTool: (name: string) => {
-          registered.push(name);
-        },
-      } as unknown as McpServer,
-      {
-        subject: 'subject-1',
-        jiraAdminScopes: ['read:jira-user'],
-        jsmGrant: {
-          ...grant,
-          scopes: [
-            'read:servicedesk:jira-service-management',
-            'read:requesttype:jira-service-management',
-            'write:requesttype:jira-service-management',
-          ],
-        },
-      } as MCPToolContext,
-      stubAuth
-    );
-    expect(registered).not.toContain('jira_admin_propose_request_type');
   });
 });
 

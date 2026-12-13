@@ -405,15 +405,14 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // Building in the org: its own External Client Apps and grants, one
-    // connector per org like the CRM's. Every change is a change request,
-    // validated by Salesforce and applied by the person in Renkei.
+    // Reading how the org is built: its own External Client Apps and grants,
+    // one connector per org like the CRM's. Changes go through a code space.
     capabilityKey: 'salesforce-admin',
     configKey: 'salesforce-admin',
     label: 'Salesforce Admin',
     summary:
-      'Build in Salesforce — read how objects, fields and validation rules are set up, and ' +
-      'propose new fields and rules as change requests that Salesforce validates and you apply.',
+      'Read how a Salesforce org is built — objects, fields, validation rules, layouts, ' +
+      'permission sets and reports. Changes to an org go through a code space.',
     toolPrefix: 'salesforce_admin_*',
     category: 'crm',
     keywords: [
@@ -426,7 +425,6 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
       'validation rules',
       'sandbox',
       'deploy',
-      'change request',
     ],
     grantProviders: ['salesforce-admin'],
     userConnectable: true,

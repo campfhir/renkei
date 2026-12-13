@@ -10,7 +10,6 @@ import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kin
 import {
   addButtonLabel,
   capabilityLabels,
-  changeRequestsLine,
   editorReducer,
   editorSections,
   editorTitle,
@@ -40,7 +39,6 @@ const UAT: SalesforceConnectorRow = {
   excludedObjects: ['Case_Note__c'],
   excludedFields: ['Contact.Diagnosis__c', 'Contact.Ssn__c'],
   hideRestricted: false,
-  productionChanges: false,
   disabledTools: [],
   hasClientSecret: true,
 };
@@ -80,18 +78,6 @@ describe('a connector’s summary', () => {
     expect(capabilityLabels(CRM, '')).toEqual([]);
   });
 
-  it('says a sandbox applies approved change requests, production only when allowed', () => {
-    expect(changeRequestsLine({ sandbox: true, productionChanges: false })).toBe(
-      'Applied here when the person approves them'
-    );
-    expect(changeRequestsLine({ sandbox: false, productionChanges: false })).toBe(
-      'Not in this production org — read only'
-    );
-    expect(changeRequestsLine({ sandbox: false, productionChanges: true })).toBe(
-      'Allowed in this production org'
-    );
-  });
-
   it('says in one line what is kept from the assistant', () => {
     expect(keptAway({ ...UAT, hideRestricted: true })).toBe(
       'Case_Note__c (object), Contact.Diagnosis__c, Contact.Ssn__c, fields classified Restricted or Mission Critical'
@@ -129,14 +115,9 @@ describe('a new connector', () => {
     expect(checkedIds.has('sf-records-owner')).toBe(false);
   });
 
-  it('leaves assigning user access off by default for an admin connector', () => {
+  it('checks both reading capabilities by default for an admin connector', () => {
     const { checkedIds } = editor({ kind: ADMIN, existing: null });
-    expect([...checkedIds].sort()).toEqual([
-      'sfa-layouts',
-      'sfa-permissions',
-      'sfa-read',
-      'sfa-schema',
-    ]);
+    expect([...checkedIds].sort()).toEqual(['sfa-permissions', 'sfa-read']);
   });
 
   it('is titled as new, and needs a consumer secret', () => {
@@ -253,44 +234,16 @@ describe('editing a connector', () => {
 });
 
 describe('the type’s own sections', () => {
-  it('a CRM connector says what it keeps away and has no production switch', () => {
-    expect(editorSections(CRM, { sandbox: false })).toEqual({
-      productionChanges: false,
-      keptAway: true,
-    });
+  it('a CRM connector says what it keeps away', () => {
+    expect(editorSections(CRM)).toEqual({ keptAway: true });
   });
 
-  it('an admin connector has no kept-away lists, and offers the switch only for production', () => {
-    expect(editorSections(ADMIN, { sandbox: true })).toEqual({
-      productionChanges: false,
-      keptAway: false,
-    });
-    expect(editorSections(ADMIN, { sandbox: false })).toEqual({
-      productionChanges: true,
-      keptAway: false,
-    });
-  });
-
-  it('a production admin org takes no change requests until someone allows them', () => {
-    const production = editor({ kind: ADMIN, existing: null }, flagged('sandbox', false));
-    expect(production.productionChanges).toBe(false);
-    const body = saveBody(ADMIN, null, production);
-    expect(body.productionChanges).toBe(false);
+  it('an admin connector has no kept-away lists, and no switch for changes: it only reads', () => {
+    expect(editorSections(ADMIN)).toEqual({ keptAway: false });
+    const body = saveBody(ADMIN, null, editor({ kind: ADMIN, existing: null }));
+    expect(body).not.toHaveProperty('productionChanges');
     expect(body).not.toHaveProperty('excludedObjects');
     expect(body).not.toHaveProperty('hideRestricted');
-    expect(
-      saveBody(ADMIN, null, editorReducer(production, flagged('productionChanges', true)))
-    ).toMatchObject({ productionChanges: true });
-  });
-
-  it('never sends change requests on for a sandbox, even if it was ticked as production', () => {
-    const state = editor(
-      { kind: ADMIN, existing: null },
-      flagged('sandbox', false),
-      flagged('productionChanges', true),
-      flagged('sandbox', true)
-    );
-    expect(saveBody(ADMIN, null, state).productionChanges).toBe(false);
   });
 });
 

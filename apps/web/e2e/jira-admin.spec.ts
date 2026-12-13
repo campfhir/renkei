@@ -87,9 +87,7 @@ test('jira administration: register the app, connect with narrowed classic scope
     await expect(form.getByText(/Classic scopes/)).toBeVisible();
     await expect(form.getByText('Site configuration')).toBeVisible();
     // What the form's Save sends, with the whole ceiling: the registration
-    // is the organization's, and the Jira administration specs beside this
-    // one connect through it (e2e/support/jira-admin.ts), so every spec
-    // writes it the same. What a held-back box does to the picker is
+    // is the organization's, so every spec writes it the same. What a held-back box does to the picker is
     // lib/atlassian-scopes.test.ts's.
     await saveConnectorConfig(page.request, 'atlassian-admin', {
       clientId: 'e2e-admin-client',
@@ -124,7 +122,7 @@ test('jira administration: register the app, connect with narrowed classic scope
     await expect(connect).toHaveAttribute('href', /manage%3Ajira-configuration/);
     await panel.getByRole('checkbox', { name: /Site configuration/ }).uncheck();
     await expect(connect).not.toHaveAttribute('href', /manage%3Ajira-configuration/);
-    await panel.getByRole('checkbox', { name: /Space components, versions and screens/ }).uncheck();
+    await panel.getByRole('checkbox', { name: /Space screens/ }).uncheck();
     await expect(connect).not.toHaveAttribute('href', /manage%3Ajira-project/);
     await shot(page, testInfo, 'jira-admin-02-narrowed');
     if (SCREENS) {
@@ -184,8 +182,7 @@ test('jira administration: register the app, connect with narrowed classic scope
     await shot(page, testInfo, 'jira-admin-04-mobile');
   } finally {
     // Its ceiling as it was (the whole default one when none was saved),
-    // and on: the Jira administration specs beside this one connect
-    // through the same registration (e2e/support/jira-admin.ts).
+    // and on.
     const after = await connectorConfig(page.request, 'atlassian-admin');
     // Nothing to put back when the test stopped before it saved one.
     if (after.configured === true)

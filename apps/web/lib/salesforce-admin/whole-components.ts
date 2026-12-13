@@ -20,7 +20,6 @@ import {
   readMetadataRecords,
   SALESFORCE_API_VERSION,
   soqlString,
-  standardValueSetOf,
   xmlEscape,
   type StandardValueRead,
 } from '@renkei/connector-salesforce';
@@ -441,48 +440,4 @@ export async function readProfile(
   if (typeof row === 'string') return row;
   if (!row) return `No profile "${name}" in this org.`;
   return { id: str(row.Id), name: str(row.Name), fullName: str(row.FullName) || str(row.Name) };
-}
-
-/**
- * What a whole component's hash is now, for its precondition: the hash,
- * null when it is gone, or why it could not be read.
- */
-export async function wholeComponentFingerprint(
-  context: SalesforceCallContext,
-  access: SalesforceAccess,
-  precondition: { type: string; object: string; name: string }
-): Promise<string | null | { error: string }> {
-  const wrap = (live: { fingerprint: string } | null | string) =>
-    typeof live === 'string' ? { error: live } : (live?.fingerprint ?? null);
-  switch (precondition.type) {
-    case 'RecordType': {
-      const types = await listRecordTypes(context, access, precondition.object);
-      if (typeof types === 'string') return { error: types };
-      const match = types.find((rt) => rt.developerName === precondition.name);
-      return match ? wrap(await readRecordType(context, access, match.id)) : null;
-    }
-    case 'BusinessProcess': {
-      const processes = await listBusinessProcesses(context, access, precondition.object);
-      if (typeof processes === 'string') return { error: processes };
-      const match = processes.find((p) => p.name === precondition.name);
-      return match ? wrap(await readBusinessProcess(context, access, match.id)) : null;
-    }
-    case 'GlobalValueSet':
-      return wrap(await readGlobalValueSet(context, access, precondition.name));
-    case 'ReportType':
-      return wrap(await readReportType(context, access, precondition.name));
-    case 'Report':
-      return wrap(await readReport(context, access, precondition.name));
-    case 'PermissionSet':
-    case 'Profile':
-      return wrap(await readWholeMetadata(context, access, precondition.type, precondition.name));
-    case 'StandardValueSet': {
-      const [object, field] = [precondition.object, precondition.name];
-      const set = standardValueSetOf(object, field);
-      if (!set) return { error: `${object}.${field} has no standard value set.` };
-      return wrap(await readStandardValueSet(context, access, set, object, field));
-    }
-    default:
-      return { error: `Cannot check a ${precondition.type}.` };
-  }
 }

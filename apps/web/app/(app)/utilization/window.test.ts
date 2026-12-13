@@ -1,4 +1,5 @@
 import {
+  failingMost,
   failureKindLabel,
   formatTokens,
   granularityFor,
@@ -51,5 +52,28 @@ describe('numbers', () => {
     expect(failureKindLabel('step_failed')).toBe('a step failed');
     expect(failureKindLabel(null)).toBe('failed');
     expect(failureKindLabel('something_new')).toBe('something new');
+  });
+});
+
+describe('failingMost', () => {
+  const tool = (name: string, calls: number, errors: number) => ({
+    tool: name,
+    connector: null,
+    calls,
+    errors,
+  });
+
+  it('leaves out tools that never failed and puts the most failures first', () => {
+    const rows = [tool('a', 50, 0), tool('b', 10, 2), tool('c', 20, 5)];
+    expect(failingMost(rows).map((row) => row.tool)).toEqual(['c', 'b']);
+  });
+
+  it('breaks a tie by the busier tool, then by name', () => {
+    const rows = [tool('z', 10, 2), tool('y', 30, 2), tool('x', 10, 2)];
+    expect(failingMost(rows).map((row) => row.tool)).toEqual(['y', 'x', 'z']);
+  });
+
+  it('is empty when nothing failed', () => {
+    expect(failingMost([tool('a', 3, 0)])).toEqual([]);
   });
 });

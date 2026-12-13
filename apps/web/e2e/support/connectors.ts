@@ -16,23 +16,12 @@ import { expect, type APIRequestContext, type Locator, type Page } from '@playwr
 import { hydrated } from './settle';
 import { DEFAULT_ATLASSIAN_JSM_SCOPES, DEFAULT_ATLASSIAN_SCOPES } from '../../lib/atlassian-scopes';
 
-/** The "Set up request types" box's scopes (lib/atlassian-scopes.ts), off by default. */
-export const JSM_REQUEST_TYPE_SCOPES = [
-  'read:servicedesk:jira-service-management',
-  'read:requesttype:jira-service-management',
-  'write:requesttype:jira-service-management',
-];
-
 /**
  * The scopes every spec registers the org's Jira Service Management app
- * with: its defaults and the request-type box. Its admin Save stores the
- * defaults alone when a save names no scopes, and a spec that authorizes
- * with the box (jira-admin-work-types) is refused with a 400 while another
- * spec's save has just taken it away — so every save writes this.
+ * with: its defaults. Its admin Save stores the defaults alone when a save
+ * names no scopes, so every save writes this.
  */
-export const E2E_JSM_SCOPES = [
-  ...new Set([...DEFAULT_ATLASSIAN_JSM_SCOPES.split(' '), ...JSM_REQUEST_TYPE_SCOPES]),
-].join(' ');
+export const E2E_JSM_SCOPES = DEFAULT_ATLASSIAN_JSM_SCOPES;
 
 /** Settings every registration of a connector writes, whoever saves it. */
 const SHARED_SETTINGS: Record<string, Record<string, unknown>> = {

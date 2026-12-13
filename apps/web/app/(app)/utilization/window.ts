@@ -1,12 +1,12 @@
 /**
  * The usage page's period and bucket arithmetic — kept apart from the
  * server action so it runs in a test without a database, the same split
- * the tools page (usage/window.ts), Organization Usage
- * (admin/usage/window.ts), and the person page (trend-window.ts) make.
+ * Organization Usage (admin/usage/window.ts), and the person page (trend-window.ts) make.
  * The chart's buckets and the activity calendar come from the Organization
  * Usage window (admin/usage/window.ts), so both pages bucket identically.
  */
 
+import type { OrgToolRow } from '@renkei/db';
 import type { UsageSpan } from '@/lib/usage/user-utilization';
 
 export { formatTokens } from '@/lib/format-tokens';
@@ -90,4 +90,11 @@ export function failureKindLabel(kind: string | null): string {
     default:
       return kind.replace(/_/g, ' ');
   }
+}
+
+/** The tools that failed at least once, the most failures first; ties go to the busier tool. */
+export function failingMost(tools: readonly OrgToolRow[]): OrgToolRow[] {
+  return tools
+    .filter((tool) => tool.errors > 0)
+    .sort((a, b) => b.errors - a.errors || b.calls - a.calls || a.tool.localeCompare(b.tool));
 }

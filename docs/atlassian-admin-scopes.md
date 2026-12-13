@@ -1,3 +1,5 @@
+> **As built:** Jira Administration is read-only now. The `jira_admin_propose_*` tools, review page and apply route described below were removed; changes go through CI/CD and code spaces. Space templates remain.
+
 # Classic scopes for the Jira Administration connector — a FIFTH Atlassian app
 
 Backs the `atlassian-admin` connector (capability key `jira-admin`, tools
