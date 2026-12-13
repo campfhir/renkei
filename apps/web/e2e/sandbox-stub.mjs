@@ -4067,6 +4067,36 @@ const GRAPH_ITEMS = new Map([
   ],
 ]);
 
+/**
+ * The Intranet site's one library, for a project's SharePoint folder
+ * (lib/projects/sharepoint-folder.ts): its top holds a "Projects" folder
+ * and a file, and "Projects" is empty. Keyed by the decoded path.
+ */
+const SHAREPOINT_SITE = 'contoso.sharepoint.com,site-1,web-1';
+const SHAREPOINT_DOCS = 'https://contoso.sharepoint.com/sites/intranet/Shared%20Documents';
+const SHAREPOINT_PROJECTS = {
+  id: 'folder-projects',
+  name: 'Projects',
+  webUrl: `${SHAREPOINT_DOCS}/Projects`,
+  folder: { childCount: 0 },
+  parentReference: { driveId: 'drive-docs', path: '/drives/drive-docs/root:' },
+};
+const SHAREPOINT_LIBRARY = new Map([
+  [`/sites/${SHAREPOINT_SITE}`, { id: SHAREPOINT_SITE, displayName: 'Intranet' }],
+  [`/sites/${SHAREPOINT_SITE}/drives`, { value: [{ id: 'drive-docs', name: 'Documents' }] }],
+  ['/drives/drive-docs', { name: 'Documents', sharePointIds: { siteId: SHAREPOINT_SITE } }],
+  [
+    '/drives/drive-docs/root',
+    { id: 'root-docs', name: 'root', webUrl: SHAREPOINT_DOCS, folder: { childCount: 2 }, root: {} },
+  ],
+  [
+    '/drives/drive-docs/root/children',
+    { value: [SHAREPOINT_PROJECTS, { id: 'file-handbook', name: 'Handbook.docx', file: {} }] },
+  ],
+  ['/drives/drive-docs/items/folder-projects', SHAREPOINT_PROJECTS],
+  ['/drives/drive-docs/items/folder-projects/children', { value: [] }],
+]);
+
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
   if (!request.headers.authorization) {
@@ -4076,6 +4106,26 @@ function handleGraph(request, url, response) {
   }
   if (request.method === 'GET' && GRAPH_ITEMS.has(path)) {
     return json(response, 200, GRAPH_ITEMS.get(path));
+  }
+  const library = decodeURIComponent(path);
+  if (request.method === 'GET' && SHAREPOINT_LIBRARY.has(library)) {
+    return json(response, 200, SHAREPOINT_LIBRARY.get(library));
+  }
+  // A file put in a folder of the library: taken under its own name.
+  const put = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/content$/.exec(library);
+  if (request.method === 'PUT' && put) {
+    let size = 0;
+    request.on('data', (chunk) => (size += chunk.length));
+    request.on('end', () =>
+      json(response, 201, {
+        id: `file-${put[2]}`,
+        name: put[2],
+        size,
+        webUrl: `${SHAREPOINT_DOCS}/Projects/${encodeURIComponent(put[2])}`,
+        file: {},
+      })
+    );
+    return;
   }
   return json(response, 404, {
     error: {

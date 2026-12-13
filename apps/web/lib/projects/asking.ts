@@ -60,6 +60,10 @@ export interface ProjectFileView {
   sizeBytes: number;
   addedBy: string;
   addedAt: string;
+  /** Where the file is kept: the project's SharePoint folder, or Renkei while it has none. */
+  keptIn: 'sharepoint' | 'renkei';
+  /** Where it opens: in SharePoint, or as a download from Renkei. */
+  href: string;
 }
 
 /** Whoever runs the plan answers requests. */

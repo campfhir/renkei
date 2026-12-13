@@ -1740,6 +1740,31 @@ export interface Projects {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ProjectSharepointFiles {
+  added_by: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  drive_id: string;
+  filename: string;
+  id: Generated<string>;
+  item_id: string;
+  project_id: string;
+  size_bytes: Int8;
+  web_url: string;
+}
+
+export interface ProjectSharepointFolders {
+  drive_id: string;
+  folder_id: string;
+  folder_path: string;
+  library_name: string;
+  project_id: string;
+  set_at: Generated<Timestamp>;
+  set_by: string;
+  site_name: string;
+  web_url: string;
+}
+
 export interface ProjectUpdates {
   body: string;
   created_at: Generated<Timestamp>;
@@ -2385,6 +2410,8 @@ export interface DB {
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
   project_requests: ProjectRequests;
+  project_sharepoint_files: ProjectSharepointFiles;
+  project_sharepoint_folders: ProjectSharepointFolders;
   project_updates: ProjectUpdates;
   projects: Projects;
   prompt_libraries: PromptLibraries;

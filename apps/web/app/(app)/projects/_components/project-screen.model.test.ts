@@ -104,6 +104,7 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     requests: [],
     updates: [],
     files: [],
+    folder: null,
     locked: null,
   };
 }

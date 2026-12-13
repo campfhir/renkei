@@ -81,7 +81,7 @@ function MilestoneCard({
   dispatch,
   act,
   today,
-}: TabProps & { milestone: MilestoneView; number: number }) {
+}: Omit<TabProps, 'reread'> & { milestone: MilestoneView; number: number }) {
   const { project } = state;
   const may = offers(project);
   const to = calls(project.id);
@@ -206,7 +206,7 @@ function DeliverableRow({
   dispatch,
   act,
   today,
-}: TabProps & { deliverable: DeliverableView }) {
+}: Omit<TabProps, 'reread'> & { deliverable: DeliverableView }) {
   const { project, me, busy } = state;
   const may = offers(project);
   const mine = deliverableOffers(project, me, deliverable);

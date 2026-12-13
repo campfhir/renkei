@@ -11,6 +11,7 @@
  */
 
 import type { ProjectFileView, RequestView } from './asking';
+import type { FolderView } from './sharepoint';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
@@ -92,6 +93,8 @@ export interface ProjectView {
   updates: UpdateView[];
   /** The files it holds, oldest first. Empty in a list of projects. */
   files: ProjectFileView[];
+  /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
+  folder: FolderView | null;
   /** Why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }

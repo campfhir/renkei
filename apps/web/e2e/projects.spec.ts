@@ -27,7 +27,12 @@ import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
-import { connectJira } from './support/connectors';
+import {
+  addConnectors,
+  connectJira,
+  connectThrough,
+  registerMicrosoft,
+} from './support/connectors';
 import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -824,4 +829,105 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test.describe('a project’s SharePoint folder', () => {
+  // Registering the organization's Microsoft app is an operator's.
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('the manager chooses a SharePoint folder, and a file added after that goes there', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const contributor = await createPerson(request, { displayName: `Grace ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Folder ${tag}`,
+        members: [{ subject: contributor.subject, role: 'contributor', note: null }],
+        milestones: [],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+
+    await registerMicrosoft(page.request);
+    await addConnectors(page.request, ['microsoft']);
+    await connectThrough(page, '/api/microsoft/authorize');
+
+    await page.goto(`/projects/${projectId}?tab=files`);
+    await hydrated(page);
+    const files = page.getByRole('main').getByRole('region', { name: 'Files' });
+    await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
+
+    // Site, library, folder: each step lists what SharePoint shows this person.
+    await files.getByRole('button', { name: 'Keep files in SharePoint' }).click();
+    const picker = page.getByRole('dialog', { name: 'Keep files in SharePoint' });
+    const keep = picker.getByRole('button', { name: 'Keep files here' });
+    await expect(keep).toBeDisabled();
+    await picker.getByRole('button', { name: 'Intranet' }).click();
+    await picker.getByRole('button', { name: 'Documents' }).click();
+    await expect(keep).toBeEnabled();
+    // Of the library's top, only its folders are offered.
+    await expect(picker.getByText('Handbook.docx')).toHaveCount(0);
+    await picker.getByRole('button', { name: 'Projects' }).click();
+    await expect(picker.getByText('No folders in here.')).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('folder-picker.png') });
+    const chosen = page.waitForRequest(
+      (call) => call.method() === 'PUT' && call.url().endsWith('/folder')
+    );
+    await keep.click();
+    expect((await chosen).postDataJSON()).toEqual({
+      driveId: 'drive-docs',
+      folderId: 'folder-projects',
+    });
+    await expect(picker).toHaveCount(0);
+    await expect(
+      files.getByText('New files go to SharePoint: Intranet › Documents › Projects.')
+    ).toBeVisible();
+
+    // A file added now is SharePoint's: the project links to it there.
+    const sent = page.waitForRequest(
+      (call) => call.method() === 'PUT' && call.url().includes('/files/upload')
+    );
+    await files.getByLabel('File to add').setInputFiles({
+      name: `brief-${tag}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`The brief for ${tag}.\n`),
+    });
+    await sent;
+    const link = files.getByRole('link', { name: `brief-${tag}.txt` });
+    await expect(link).toHaveAttribute(
+      'href',
+      `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/brief-${tag}.txt`
+    );
+    await expect(files.getByRole('listitem').getByText('SharePoint')).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('files-sharepoint.png'), fullPage: true });
+
+    // A contributor sees where the files are kept, and does not choose it.
+    const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
+    await signIn(context, contributor);
+    try {
+      const theirs = await context.newPage();
+      await theirs.goto(`/projects/${projectId}?tab=files`);
+      const view = theirs.getByRole('main').getByRole('region', { name: 'Files' });
+      await expect(view.getByText('New files go to SharePoint')).toBeVisible();
+      await expect(view.getByRole('link', { name: `brief-${tag}.txt` })).toBeVisible();
+      await expect(view.getByRole('button', { name: 'Change folder' })).toHaveCount(0);
+      const refused = await theirs.request.put(`/api/projects/${projectId}/folder`, {
+        data: { driveId: 'drive-docs', folderId: null },
+      });
+      expect(refused.status()).toBe(403);
+    } finally {
+      await context.close();
+    }
+
+    // Taking the file off the project, then going back to Renkei for new files.
+    await files.getByRole('button', { name: `Remove brief-${tag}.txt` }).click();
+    await expect(link).toHaveCount(0);
+    await files.getByRole('button', { name: 'Keep new files in Renkei' }).click();
+    await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
+  });
 });

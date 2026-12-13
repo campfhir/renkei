@@ -621,6 +621,102 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .execute();
       return rows.map((row) => row.project_id);
     },
+    async listFolders(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_sharepoint_folders')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        driveId: row.drive_id,
+        folderId: row.folder_id,
+        siteName: row.site_name,
+        libraryName: row.library_name,
+        folderPath: row.folder_path,
+        webUrl: row.web_url,
+        setBy: row.set_by,
+        setAt: new Date(row.set_at),
+      }));
+    },
+    async setFolder(projectId, folder) {
+      const values = {
+        drive_id: folder.driveId,
+        folder_id: folder.folderId,
+        site_name: folder.siteName,
+        library_name: folder.libraryName,
+        folder_path: folder.folderPath,
+        web_url: folder.webUrl,
+        set_by: folder.setBy,
+      };
+      await db()
+        .insertInto('project_sharepoint_folders')
+        .values({ project_id: projectId, ...values })
+        .onConflict((conflict) =>
+          conflict.column('project_id').doUpdateSet({ ...values, set_at: sql<Date>`NOW()` })
+        )
+        .execute();
+    },
+    async clearFolder(projectId) {
+      const result = await db()
+        .deleteFrom('project_sharepoint_folders')
+        .where('project_id', '=', projectId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    async listSharePointFiles(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_sharepoint_files')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        driveId: row.drive_id,
+        itemId: row.item_id,
+        filename: row.filename,
+        contentType: row.content_type,
+        sizeBytes: Number(row.size_bytes),
+        webUrl: row.web_url,
+        addedBy: row.added_by,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async addSharePointFile(projectId, file) {
+      const inserted = await db()
+        .insertInto('project_sharepoint_files')
+        .values({
+          project_id: projectId,
+          drive_id: file.driveId,
+          item_id: file.itemId,
+          filename: file.filename,
+          content_type: file.contentType,
+          size_bytes: file.sizeBytes,
+          web_url: file.webUrl,
+          added_by: file.addedBy,
+        })
+        .onConflict((conflict) =>
+          conflict.columns(['project_id', 'drive_id', 'item_id']).doNothing()
+        )
+        .returning('id')
+        .executeTakeFirst();
+      return inserted?.id ?? null;
+    },
+    async removeSharePointFile(projectId, fileId) {
+      const result = await db()
+        .deleteFrom('project_sharepoint_files')
+        .where('project_id', '=', projectId)
+        .where('id', '=', fileId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
     async listTickets(projectIds) {
       if (projectIds.length === 0) return [];
       const rows = await db()

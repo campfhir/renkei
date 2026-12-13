@@ -10,6 +10,7 @@ const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
 const FILE = { brief: uid(71), notes: uid(72) };
+const DOC = { brief: uid(91), plan: uid(92), moves: uid(93) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
 function project(id: string, owner: string, name: string, minute: number) {
@@ -158,6 +159,30 @@ function ask(runId: string, deliverableId: string, agentId: string, minute: numb
   };
 }
 
+const FOLDER = {
+  driveId: 'drive-1',
+  folderId: 'folder-1',
+  siteName: 'Intranet',
+  libraryName: 'Documents',
+  folderPath: 'Projects/Portal',
+  webUrl: 'https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/Portal',
+};
+
+function document(id: string, projectId: string, itemId: string, minute: number) {
+  return {
+    id,
+    project_id: projectId,
+    drive_id: 'drive-1',
+    item_id: itemId,
+    filename: `${itemId}.docx`,
+    content_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    size_bytes: '2048',
+    web_url: `https://contoso.sharepoint.com/${itemId}`,
+    added_by: BOB,
+    created_at: at(minute),
+  };
+}
+
 function ticket(projectId: string, deliverableId: string, key: string, minute: number) {
   return {
     project_id: projectId,
@@ -220,6 +245,24 @@ const fixture = {
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
     { project_id: PROJECT.move, artifact_id: FILE.brief, added_by: BOB, created_at: at(43) },
+  ],
+  project_sharepoint_folders: [
+    {
+      project_id: PROJECT.portal,
+      drive_id: FOLDER.driveId,
+      folder_id: FOLDER.folderId,
+      site_name: FOLDER.siteName,
+      library_name: FOLDER.libraryName,
+      folder_path: FOLDER.folderPath,
+      web_url: FOLDER.webUrl,
+      set_by: ANN,
+      set_at: at(48),
+    },
+  ],
+  project_sharepoint_files: [
+    document(DOC.plan, PROJECT.portal, 'item-plan', 50),
+    document(DOC.brief, PROJECT.portal, 'item-brief', 49),
+    document(DOC.moves, PROJECT.move, 'item-plan', 51),
   ],
   project_deliverable_tickets: [
     ticket(PROJECT.portal, WORK.flow, 'ENG-12', 46),
@@ -830,6 +873,91 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.listFileProjects(FILE.brief),
       await store.projects.listFileProjects(FILE.notes),
       await store.projects.listFileProjects(uid(79)),
+    ],
+  },
+  {
+    method: 'projects.listFolders',
+    name: 'the projects that have one',
+    fixture,
+    run: async (store) => [
+      await store.projects.listFolders([PROJECT.move, PROJECT.portal]),
+      await store.projects.listFolders([]),
+    ],
+  },
+  {
+    method: 'projects.setFolder',
+    name: 'a first folder, and another in its place',
+    fixture,
+    run: async (store) => {
+      await store.projects.setFolder(PROJECT.move, { ...FOLDER, setBy: ANN });
+      await store.projects.setFolder(PROJECT.portal, {
+        ...FOLDER,
+        folderId: 'folder-2',
+        folderPath: '',
+        setBy: BOB,
+      });
+      return (await store.projects.listFolders([PROJECT.portal, PROJECT.move])).map(
+        ({ setAt: _setAt, ...folder }) => folder
+      );
+    },
+  },
+  {
+    method: 'projects.clearFolder',
+    name: 'once; the files it put there stay listed',
+    fixture,
+    run: async (store) => [
+      await store.projects.clearFolder(PROJECT.portal),
+      await store.projects.clearFolder(PROJECT.portal),
+      await store.projects.listFolders([PROJECT.portal]),
+      (await store.projects.listSharePointFiles([PROJECT.portal])).length,
+    ],
+  },
+  {
+    method: 'projects.listSharePointFiles',
+    name: 'by project, oldest first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listSharePointFiles([PROJECT.move, PROJECT.portal]),
+      await store.projects.listSharePointFiles([]),
+    ],
+  },
+  {
+    method: 'projects.addSharePointFile',
+    name: 'an item once per project',
+    fixture,
+    run: async (store) => {
+      const file = {
+        driveId: 'drive-1',
+        itemId: 'item-notes',
+        filename: 'Notes.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 512,
+        webUrl: 'https://contoso.sharepoint.com/item-notes',
+        addedBy: ANN,
+      };
+      const added = await store.projects.addSharePointFile(PROJECT.move, file);
+      return [
+        typeof added,
+        await store.projects.addSharePointFile(PROJECT.move, file),
+        (await store.projects.listSharePointFiles([PROJECT.move])).map((row) => [
+          row.filename,
+          row.sizeBytes,
+          row.addedBy,
+        ]),
+      ];
+    },
+  },
+  {
+    method: 'projects.removeSharePointFile',
+    name: 'one of the project’s own, once',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeSharePointFile(PROJECT.move, DOC.brief),
+      await store.projects.removeSharePointFile(PROJECT.portal, DOC.brief),
+      await store.projects.removeSharePointFile(PROJECT.portal, DOC.brief),
+      (await store.projects.listSharePointFiles([PROJECT.portal, PROJECT.move])).map(
+        (row) => row.id
+      ),
     ],
   },
   {

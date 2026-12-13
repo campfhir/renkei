@@ -183,6 +183,42 @@ export interface ProjectFileRecord {
   createdAt: Date;
 }
 
+/** Where in SharePoint a project keeps its documents. */
+export interface ProjectFolder {
+  /** The document library, as Graph names it. */
+  driveId: string;
+  /** The folder's item in that library. */
+  folderId: string;
+  siteName: string;
+  libraryName: string;
+  /** The folder's path inside the library; empty for the library's top. */
+  folderPath: string;
+  webUrl: string;
+}
+
+export interface ProjectFolderRecord extends ProjectFolder {
+  projectId: string;
+  setBy: string;
+  setAt: Date;
+}
+
+/** A file a project put in SharePoint, as it was when it was added. */
+export interface NewProjectSharePointFile {
+  driveId: string;
+  itemId: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  webUrl: string;
+  addedBy: string;
+}
+
+export interface ProjectSharePointFileRecord extends NewProjectSharePointFile {
+  id: string;
+  projectId: string;
+  createdAt: Date;
+}
+
 /** A Jira or Service Management ticket a deliverable is tied to. */
 export interface ProjectTicketRecord {
   projectId: string;
@@ -387,6 +423,19 @@ export interface ProjectStore {
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
   /** The projects that hold a file, by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
+
+  /** The SharePoint folders these projects keep their documents in, by project. */
+  listFolders(projectIds: string[]): Promise<ProjectFolderRecord[]>;
+  /** Say where a project keeps its documents, replacing where it did. */
+  setFolder(projectId: string, folder: ProjectFolder & { setBy: string }): Promise<void>;
+  /** Stop keeping a project's documents in SharePoint; false when it had no folder. */
+  clearFolder(projectId: string): Promise<boolean>;
+  /** The files these projects put in SharePoint, by project, then oldest first (ties by id). */
+  listSharePointFiles(projectIds: string[]): Promise<ProjectSharePointFileRecord[]>;
+  /** Record a file a project put in SharePoint; its id, or null when the project already has that item. */
+  addSharePointFile(projectId: string, file: NewProjectSharePointFile): Promise<string | null>;
+  /** Forget one of a project's SharePoint files (SharePoint keeps it); false when it had none such. */
+  removeSharePointFile(projectId: string, fileId: string): Promise<boolean>;
 
   /** The tickets these projects' deliverables are tied to, by project and deliverable, then oldest first (ties by key). */
   listTickets(projectIds: string[]): Promise<ProjectTicketRecord[]>;

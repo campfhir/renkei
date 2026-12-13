@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'A project’s files in SharePoint',
+        detail:
+          'A project manager can choose a SharePoint folder on the project’s Files tab. Files added after that go into the folder as whoever added them, and the project links to them there; SharePoint decides who can open them. A project with no folder keeps its files in Renkei as before.',
+      },
+      {
+        kind: 'added',
         title: 'Tickets on a deliverable',
         detail:
           'A project’s deliverable can be tied to the Jira and Service Management tickets its work is tracked in, by key or pasted link. Its page shows each ticket’s title and status as Jira shows them to you, and the plan names them beside the deliverable. A ticket’s status never changes the deliverable’s: done is still a sign-off.',

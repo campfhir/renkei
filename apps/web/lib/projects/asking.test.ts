@@ -98,6 +98,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     requests: [],
     updates: [],
     files: [],
+    folder: null,
     locked: null,
     ...extra,
   };
@@ -210,6 +211,8 @@ describe('what the assistant is told about a project', () => {
             sizeBytes: 10,
             addedBy: 'ada',
             addedAt: '2026-12-13T10:00:00.000Z',
+            keptIn: 'renkei',
+            href: '/api/chat/attachments/f1',
           },
         ],
       }),

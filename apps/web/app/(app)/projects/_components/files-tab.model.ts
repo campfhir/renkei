@@ -1,13 +1,15 @@
 /**
  * The Files tab of a project: the documents the project keeps, which
  * its assistant reads from. Everyone on the project opens them; everyone
- * but a stakeholder adds and removes them. A file is uploaded to the
- * person's library and then put on the project.
+ * but a stakeholder adds and removes them. A project whose manager
+ * chose a SharePoint folder sends a file there; any other uploads it to
+ * the person's library and then puts it on the project.
  */
 
 import { isRecord, isString } from '@renkei/guards';
 import { canKeepFiles, type ProjectFileView } from '@/lib/projects/asking';
 import type { ProjectView } from '@/lib/projects/plan';
+import { canSetFolder, folderLabel } from '@/lib/projects/sharepoint';
 import type { Call } from './project-screen.model';
 
 export interface FilesState {
@@ -37,12 +39,37 @@ export function filesReducer(state: FilesState, action: FilesAction): FilesState
 export const keepsFiles = (project: Pick<ProjectView, 'myRole'>): boolean =>
   canKeepFiles(project.myRole);
 
-/** Where a file's bytes go: the person's library, under its own name. */
-export const uploadUrl = (file: { name: string; type: string }): string =>
-  `/api/chat/attachments?${new URLSearchParams({
+/** The project manager chooses where the files are kept. */
+export const choosesFolder = (project: Pick<ProjectView, 'myRole'>): boolean =>
+  canSetFolder(project.myRole);
+
+type Named = { name: string; type: string };
+const named = (file: Named): string =>
+  new URLSearchParams({
     filename: file.name,
     ...(file.type ? { contentType: file.type } : {}),
-  }).toString()}`;
+  }).toString();
+
+/**
+ * Where a file's bytes go, under its own name: the project's SharePoint
+ * folder when it has one, else the person's library.
+ */
+export const uploadUrl = (project: Pick<ProjectView, 'id' | 'folder'>, file: Named): string =>
+  project.folder
+    ? `/api/projects/${project.id}/files/upload?${named(file)}`
+    : `/api/chat/attachments?${named(file)}`;
+
+/** Where the project's files are kept, in a line. */
+export const keptLine = (project: Pick<ProjectView, 'folder'>): string =>
+  project.folder
+    ? `New files go to SharePoint: ${folderLabel(project.folder)}.`
+    : 'Files are kept in Renkei.';
+
+/** Going back to keeping new files in Renkei. */
+export const stopCall = (projectId: string): Call => ({
+  url: `/api/projects/${projectId}/folder`,
+  method: 'DELETE',
+});
 
 /** Putting an uploaded file on the project. */
 export const addCall = (projectId: string, artifactId: string): Call => ({

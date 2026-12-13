@@ -68,6 +68,8 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverable_tickets` (migration 247) — the keys of the Jira
   and Service Management tickets a deliverable is tied to ("Tickets",
   below).
+- `project_sharepoint_folders` and `project_sharepoint_files` (migration 248) — the SharePoint folder a project keeps its files in, and the
+  files it keeps there ("Asking, requests and files", below).
 - `project_updates` (migration 245) — the updates posted to the project
   and the one draft of the next ("Updates", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
@@ -266,6 +268,35 @@ project opens it (`resolveArtifactAccess`) and the assistant reads it.
 Everyone but a stakeholder adds and removes them; taking one off leaves
 it in its owner's library.
 
+**Files in SharePoint.** A project is kept in Renkei, as above, until
+its manager chooses a SharePoint folder for it on the Files tab: a site
+found by name, one of its libraries, and a folder in it as deep as
+wanted, or the library's top (`project_sharepoint_folders`;
+`folder-picker.model.ts` says what each step asks). From then on a file
+added to the project goes into that folder, under its own name and
+beside any file of that name already there, and the project keeps a
+pointer to it (`project_sharepoint_files`): the drive, the item, its
+name and its address. Nothing of it is kept in Renkei.
+
+Every SharePoint call goes out as the person acting — on their own
+Microsoft sign-in when they have one, else on a SharePoint organization
+account open to them (`connectionFor('sharepoint')`), and an account
+kept to reading neither chooses a folder nor adds a file. So the picker
+shows a manager only what SharePoint shows them, a file is written by
+whoever added it, and the assistant reads a file as its asker. A file in
+SharePoint is outside the project key: who opens it is SharePoint's to
+decide, and someone on the project without access to the folder sees the
+file's name and a link SharePoint will refuse.
+
+Taking a file off the project leaves it in SharePoint. The manager can
+choose another folder, or go back to keeping new files in Renkei; either
+way the files already added stay where they are and on the project. A
+bot adds no file to SharePoint and chooses no folder.
+
+Still to come: moving the files a project already had into its folder
+once one is chosen, and filling in the library's columns for a file from
+what it says.
+
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
 
@@ -354,6 +385,13 @@ Alt+P opens Projects; Spaces moved to Alt+S.
   project manager only.
 - The project manager or the product owner answers a request.
 - Everyone but a stakeholder keeps the project's files.
+- A project's files go to SharePoint once the project has a folder of
+  its own there, chosen by its manager; there is no organization-wide
+  root they fall under.
+- SharePoint is written and read as the person acting, on their own
+  Microsoft sign-in first and a SharePoint organization account second.
+- A file in SharePoint is outside the project key; SharePoint's own
+  permissions decide who opens it.
 
 - Work is assigned to a person, never to a bot: the person is
   accountable and delegates to their own bots.

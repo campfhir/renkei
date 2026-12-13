@@ -7,7 +7,7 @@
 
 import { isUpdateStatus, updatesFor } from './updates';
 import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
-import { getDataStore, type AgentRecord, type ProjectRecord } from '@renkei/db';
+import { getDataStore, type AgentRecord, type ProjectFolder, type ProjectRecord } from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
@@ -16,6 +16,7 @@ import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
 import { canOwnWork, isDeliverableStatus, isProjectRole, type ProjectRole } from './roles';
+import type { FolderView } from './sharepoint';
 import { parseDoneWhen } from './sign-off';
 
 export interface ProjectAccess {
@@ -43,6 +44,16 @@ export async function loadProjects(subject: string): Promise<ProjectView[]> {
   return viewsOf(subject, await getDataStore().projects.listForMember(subject));
 }
 
+const folderView = (folder: ProjectFolder | undefined): FolderView | null =>
+  folder
+    ? {
+        site: folder.siteName,
+        library: folder.libraryName,
+        path: folder.folderPath,
+        url: folder.webUrl,
+      }
+    : null;
+
 const iso = (instant: Date | null): string | null => (instant ? instant.toISOString() : null);
 
 /**
@@ -66,14 +77,16 @@ async function viewsOf(
     cipher ? store.projects.listCharters(ids) : [],
   ]);
   // Requests, files and tickets show on a project's own page, not in a list of projects.
-  const [requests, fileRows, updates, tickets] = cipher
+  const [requests, fileRows, updates, tickets, folders, documents] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
         Promise.all(ids.map((id) => store.projects.listUpdates(id))).then((lists) => lists.flat()),
         store.projects.listTickets(ids),
+        store.projects.listFolders(ids),
+        store.projects.listSharePointFiles(ids),
       ])
-    : [[], [], [], []];
+    : [[], [], [], [], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
@@ -213,23 +226,40 @@ async function viewsOf(
           postedAt: iso(update.postedAt),
           createdAt: update.createdAt.toISOString(),
         })),
-        files: fileRows
-          .filter((file) => file.projectId === project.id)
-          .flatMap((file): ProjectFileView[] => {
-            const artifact = artifacts.get(file.artifactId);
-            return artifact
-              ? [
-                  {
-                    id: artifact.id,
-                    filename: artifact.filename,
-                    contentType: artifact.contentType,
-                    sizeBytes: Number(artifact.sizeBytes),
-                    addedBy: file.addedBy,
-                    addedAt: file.createdAt.toISOString(),
-                  },
-                ]
-              : [];
-          }),
+        files: [
+          ...fileRows
+            .filter((file) => file.projectId === project.id)
+            .flatMap((file): ProjectFileView[] => {
+              const artifact = artifacts.get(file.artifactId);
+              return artifact
+                ? [
+                    {
+                      id: artifact.id,
+                      filename: artifact.filename,
+                      contentType: artifact.contentType,
+                      sizeBytes: Number(artifact.sizeBytes),
+                      addedBy: file.addedBy,
+                      addedAt: file.createdAt.toISOString(),
+                      keptIn: 'renkei',
+                      href: `/api/chat/attachments/${artifact.id}`,
+                    },
+                  ]
+                : [];
+            }),
+          ...documents
+            .filter((file) => file.projectId === project.id)
+            .map((file): ProjectFileView => ({
+              id: file.id,
+              filename: file.filename,
+              contentType: file.contentType,
+              sizeBytes: file.sizeBytes,
+              addedBy: file.addedBy,
+              addedAt: file.createdAt.toISOString(),
+              keptIn: 'sharepoint',
+              href: file.webUrl,
+            })),
+        ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
+        folder: folderView(folders.find((folder) => folder.projectId === project.id)),
         locked: cipher ? lockedReason(cipher) : null,
       },
     ];
