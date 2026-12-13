@@ -20,7 +20,6 @@ type Named = 'vendors' | 'code' | 'cli';
 const NAMED: Record<Named, readonly string[]> = {
   vendors: [
     'admanager',
-    'admin-change-queue',
     'connector-audience-hint',
     'connector-logos',
     'connectors',
@@ -31,11 +30,6 @@ const NAMED: Record<Named, readonly string[]> = {
     'file-shares',
     'issue-cards',
     'jira-admin',
-    'jira-admin-automation',
-    'jira-admin-changes',
-    'jira-admin-fields',
-    'jira-admin-spaces',
-    'jira-admin-work-types',
     'jsm-create-request-card',
     'knowledge-sources',
     'microsoft-teams-onenote',

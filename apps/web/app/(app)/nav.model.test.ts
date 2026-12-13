@@ -10,51 +10,22 @@ import {
 
 const PERSON: NavFacts = {
   isOperator: false,
-  pendingChanges: null,
-  fabricConnected: false,
   toursEnabled: false,
 };
-const OPERATOR: NavFacts = { ...PERSON, isOperator: true, pendingChanges: 0 };
+const OPERATOR: NavFacts = { ...PERSON, isOperator: true };
 
 const labels = (places: NavPlace[]) => places.map((place) => place.label);
-const column = (facts: NavFacts, pathname = '/') => labels(columnPlaces(facts, pathname));
+const column = () => labels(columnPlaces());
 const account = (facts: NavFacts) => accountPlaces(facts).map(labels);
-const place = (label: string, facts = PERSON, pathname = '/') => {
-  const found = columnPlaces(facts, pathname).find((row) => row.label === label);
+const place = (label: string) => {
+  const found = columnPlaces().find((row) => row.label === label);
   if (!found) throw new Error(`no ${label} row`);
   return found;
 };
 
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
-    expect(column(PERSON)).toEqual([
-      'Home',
-      'New chat',
-      'Bots',
-      'Library',
-      'Projects',
-      'Spaces',
-      'Code',
-    ]);
-  });
-
-  it('shows an operator the same six while no change waits for approval', () => {
-    expect(column(OPERATOR)).toEqual(column(PERSON));
-  });
-
-  it('adds Changes, counting what waits, once a change waits for an operator', () => {
-    const facts = { ...OPERATOR, pendingChanges: 3 };
-    expect(column(facts).at(-1)).toBe('Changes');
-    expect(place('Changes', facts).badge).toEqual({ count: 3, label: '3 waiting for approval' });
-  });
-
-  it('keeps Changes while the operator is on its page, with nothing left waiting', () => {
-    expect(column(OPERATOR, '/changes')).toContain('Changes');
-    expect(place('Changes', OPERATOR, '/changes').badge).toBeUndefined();
-  });
-
-  it('never shows Changes to someone who cannot approve them', () => {
-    expect(column({ ...PERSON, pendingChanges: 3 }, '/changes')).not.toContain('Changes');
+    expect(column()).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Projects', 'Spaces', 'Code']);
   });
 });
 
@@ -106,7 +77,7 @@ describe('the account menu', () => {
     expect(account(PERSON)).toEqual([
       ['Notifications', 'Preferences', 'Connectors'],
       ['Prompt libraries', 'Memory'],
-      ['Batch jobs', 'Tools', 'My usage', 'Activity'],
+      ['Batch jobs', 'My usage', 'Activity'],
       ['About'],
     ]);
   });
@@ -115,16 +86,8 @@ describe('the account menu', () => {
     expect(account({ ...PERSON, toursEnabled: true })[0]).toContain('Tutorials');
   });
 
-  it('offers Fabric to someone who connected it', () => {
-    expect(account({ ...PERSON, fabricConnected: true })[1]).toEqual([
-      'Prompt libraries',
-      'Memory',
-      'Fabric',
-    ]);
-  });
-
-  it('gives an operator the Organization page and Changes, whether or not any wait', () => {
-    expect(account(OPERATOR).at(-2)).toEqual(['Organization', 'Changes']);
+  it('gives an operator the Organization page', () => {
+    expect(account(OPERATOR).at(-2)).toEqual(['Organization']);
   });
 });
 
@@ -136,10 +99,9 @@ describe('what the search finds', () => {
     }
   });
 
-  it('lists each address once, Changes included for an operator', () => {
-    const hrefs = searchPlaces({ ...OPERATOR, pendingChanges: 2 }).map((row) => row.href);
+  it('lists each address once', () => {
+    const hrefs = searchPlaces(OPERATOR).map((row) => row.href);
     expect(new Set(hrefs).size).toBe(hrefs.length);
-    expect(hrefs).toContain('/changes');
   });
 });
 

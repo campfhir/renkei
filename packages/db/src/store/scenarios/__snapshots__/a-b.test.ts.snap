@@ -1031,52 +1031,6 @@ exports[`scenarios: a-b adManagerInstances.upsertConnection: inserts, replaces 1
 }
 `;
 
-exports[`scenarios: a-b adminChangeQueue.agentName: the agent’s name, or null 1`] = `
-[
-  "Builder",
-  null,
-]
-`;
-
-exports[`scenarios: a-b adminChangeQueue.operatorSubjects: sessions and tokens holding the role, once each, by subject 1`] = `
-[
-  [
-    "ada",
-    "grace",
-    "zed",
-  ],
-  [
-    "bob",
-    "grace",
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: a-b adminChangeQueue.recordNotice: lands unread in the person’s feed 1`] = `
-{
-  "feed": [
-    {
-      "agentId": null,
-      "agentName": null,
-      "category": null,
-      "connector": "jira-admin",
-      "entity": "change request",
-      "headline": "A Jira change is waiting",
-      "id": "00000000-0000-4000-8000-ac0000000005",
-      "kind": "change_request",
-      "meta": null,
-      "readAt": null,
-      "refUrl": "/jira-admin/changes/00000000-0000-4000-8000-ac0000000006",
-      "runId": null,
-      "subject": "ada",
-      "tool": null,
-    },
-  ],
-  "unread": 1,
-}
-`;
-
 exports[`scenarios: a-b advisoryLocks.withTryLock: a throw is passed on and the lock still released 1`] = `
 {
   "after": true,

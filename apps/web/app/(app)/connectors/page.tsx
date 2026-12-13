@@ -2,10 +2,6 @@ import React from 'react';
 import { redirect } from 'next/navigation';
 import { getDataStore } from '@renkei/db';
 import { wrapAsync } from '@campfhir/safe-functions/helpers';
-import {
-  countAwaitingReview as countJiraAwaitingReview,
-  countPendingChangeRequests,
-} from '@/lib/jira-admin/change-requests';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import JiraConnector, { JiraNotEnabled } from './jira-connector';
@@ -14,11 +10,7 @@ import JiraAdminConnector from './jira-admin-connector';
 import ConfluenceConnector from './confluence-connector';
 import BitbucketConnector from './bitbucket-connector';
 import { ConnectorRow } from './connector-shell';
-import {
-  parseInstanceKey,
-  productOfKey,
-  type InstanceProduct,
-} from '@/lib/connectors/instance-keys';
+import { parseInstanceKey, type InstanceProduct } from '@/lib/connectors/instance-keys';
 import WebexUserConnector from './webex-user-connector';
 import MicrosoftConnector from './microsoft-connector';
 import EntraDeveloperConnector from './entra-developer-connector';
@@ -72,12 +64,6 @@ import { GITHUB_CONNECTOR } from '@/lib/github-app';
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { listSalesforceConnections } from '@/lib/salesforce-grants';
 import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
-import { takesChanges } from '@renkei/connector-salesforce';
-import {
-  countAwaitingReview as countSalesforceAwaitingReview,
-  countPendingChangeRequests as countSalesforceAdminChanges,
-} from '@/lib/salesforce-admin/change-requests';
-import { ROLE_OPERATOR } from '@/lib/access';
 import { DEFAULT_WEBEX_USER_SCOPES } from '@/lib/webex-scopes';
 import { DEFAULT_MICROSOFT_SCOPES } from '@/lib/microsoft-scopes';
 import { DEFAULT_ENTRA_DEVELOPER_SCOPES } from '@/lib/entra-developer-scopes';
@@ -274,17 +260,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
       };
     })
   );
-  const salesforceAdminShown = [...shown].some(
-    (key) => productOfKey(key) === SALESFORCE_ADMIN_KIND.key
-  );
-  // An operator is the one who approves, so the card counts everything
-  // waiting; anyone else's count is their own requests still undecided.
-  const salesforcePending = salesforceAdminShown
-    ? session.roles.includes(ROLE_OPERATOR)
-      ? await countSalesforceAwaitingReview()
-      : await countSalesforceAdminChanges(session.subject)
-    : new Map<string, number>();
-
   // The caller's own grants, one query, mapped by provider — connection
   // state, and the scopes they previously authorized (seeding the picker on
   // reconnect).
@@ -295,13 +270,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
   const jiraAdminGrant = grants.get(ATLASSIAN_ADMIN);
   // The API token beside it: its display name is the email it belongs to.
   const jiraAdminToken = grants.get(ATLASSIAN_ADMIN_TOKEN);
-  // Proposals wait for their owner on the review page; the card says how
-  // many, so an agent's proposal is not only a notification away.
-  const pendingJiraAdminChanges = jiraAdminGrant
-    ? session.roles.includes(ROLE_OPERATOR)
-      ? await countJiraAwaitingReview()
-      : await countPendingChangeRequests(session.subject)
-    : 0;
   const microsoftGrant = grants.get(MICROSOFT);
   const entraDeveloperGrant = grants.get(ENTRA_DEVELOPER);
   const fabricGrant = grants.get(FABRIC);
@@ -432,8 +400,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
             username={connection?.username ?? null}
             ceiling={kind.ceiling(org.scopes.join(' '))}
             priorScopes={connection?.requestedScopes ?? null}
-            pendingChanges={salesforcePending.get(org.key) ?? 0}
-            takesChanges={takesChanges(org)}
           />
           <RemovableProducts products={removable([card.key])} />
         </>
@@ -486,9 +452,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
               displayName={jiraAdminGrant?.displayName ?? null}
               ceiling={jiraAdminCeiling}
               priorScopes={jiraAdminGrant?.requestedScopes ?? null}
-              changesHref={`/jira-admin/changes`}
               templatesHref={`/jira-admin/templates`}
-              pendingChanges={pendingJiraAdminChanges}
               apiTokenFor={jiraAdminToken?.displayName ?? null}
             />
             <RemovableProducts products={removable(['jira-admin'])} />

@@ -17,19 +17,9 @@
  * deployed.
  */
 
-import {
-  mergePermissionSetAccess,
-  metadataFile,
-  metadataFileName,
-  permissionSetGrantCounts,
-  soqlString,
-  type PackageMember,
-  type PermissionSetAccessChanges,
-} from '@renkei/connector-salesforce';
+import { soqlString } from '@renkei/connector-salesforce';
 import type { MCPToolContext } from '../common';
 import { rec, sfQuery, str, type SalesforceAccess } from '../salesforce/client';
-import type { Precondition } from '@/lib/salesforce-admin/plan';
-import { readWholeMetadata } from '@/lib/salesforce-admin/whole-components';
 
 /** The permission set groups a set belongs to, by label; empty when it is in none. */
 export async function groupsOf(
@@ -47,66 +37,4 @@ export async function groupsOf(
     const group = rec(row.PermissionSetGroup);
     return str(group.MasterLabel) || str(group.DeveloperName) || 'a permission set group';
   });
-}
-
-export interface WholeSetPart {
-  path: string;
-  content: string;
-  member: PackageMember;
-  precondition: Precondition;
-}
-
-/**
- * The set's whole definition with the changes merged in, as a deploy
- * carries it — or why it cannot be done this way.
- */
-export async function planWholeSetChange(
-  context: MCPToolContext,
-  access: SalesforceAccess,
-  set: { id: string; name: string },
-  changes: PermissionSetAccessChanges
-): Promise<WholeSetPart | string> {
-  const live = await readWholeMetadata(context, access, 'PermissionSet', set.name);
-  if (typeof live === 'string') return live;
-  if (!live) return `${set.name} could not be read whole.`;
-
-  // The deploy replaces the set, so a read that left anything out would
-  // take it away. The access rows are the org's own count of what it grants.
-  const parent = soqlString(set.id);
-  const [fieldRows, objectRows] = await Promise.all([
-    sfQuery(context, access, `SELECT COUNT(Id) n FROM FieldPermissions WHERE ParentId = ${parent}`),
-    sfQuery(
-      context,
-      access,
-      `SELECT COUNT(Id) n FROM ObjectPermissions WHERE ParentId = ${parent}`
-    ),
-  ]);
-  if (!fieldRows.ok) return fieldRows.error;
-  if (!objectRows.ok) return objectRows.error;
-  const read = permissionSetGrantCounts(live.metadata);
-  const held = {
-    fields: Number(fieldRows.records[0]?.n ?? 0),
-    objects: Number(objectRows.records[0]?.n ?? 0),
-  };
-  if (read.fields < held.fields || read.objects < held.objects) {
-    return (
-      `${set.name} cannot be changed safely from here: Salesforce handed over ${read.fields} of its ` +
-      `${held.fields} field grants and ${read.objects} of its ${held.objects} object grants, and ` +
-      'deploying that would take the rest away. Make this change in Setup, or grant the access ' +
-      'through a new permission set.'
-    );
-  }
-
-  return {
-    path: `permissionsets/${metadataFileName(set.name)}.permissionset`,
-    content: metadataFile('PermissionSet', mergePermissionSetAccess(live.metadata, changes)),
-    member: { type: 'PermissionSet', member: set.name },
-    precondition: {
-      kind: 'component-unchanged',
-      type: 'PermissionSet',
-      object: '',
-      name: set.name,
-      fingerprint: live.fingerprint,
-    },
-  };
 }

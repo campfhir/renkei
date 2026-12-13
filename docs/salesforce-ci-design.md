@@ -110,3 +110,5 @@ works out what a merge removed.
 - Reports people build straight in production are not in the repository. Deploys touch only the
   folders the repository holds, so they are left alone, but they are also not reviewed.
 - Nothing here has run against a real org yet.
+
+> **As built:** change requests were removed from Salesforce Admin; it is read-only and deploys go through CI blocks and code spaces.

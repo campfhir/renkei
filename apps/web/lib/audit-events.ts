@@ -230,15 +230,7 @@ export type AuditAction =
   | 'ci.target_deleted'
   /** A host's CI service account saved or forgotten; its secret is never in the event. */
   | 'ci.account_saved'
-  | 'ci.account_removed'
-  /**
-   * A Jira admin change request was applied from its review page — what
-   * Renkei changed in Jira's configuration, and on whose click. Recorded
-   * however it ended (details.status), since a partial apply changed Jira
-   * too.
-   */
-  | 'jira_admin.change_applied'
-  | 'salesforce_admin.change_applied';
+  | 'ci.account_removed';
 
 export interface AuditEventInput {
   /** OIDC subject of who did it. */

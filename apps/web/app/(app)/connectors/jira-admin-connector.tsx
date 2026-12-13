@@ -24,9 +24,7 @@ export default function JiraAdminConnector({
   displayName,
   ceiling,
   priorScopes,
-  changesHref,
   templatesHref,
-  pendingChanges,
   apiTokenFor,
 }: {
   connected: boolean;
@@ -35,12 +33,8 @@ export default function JiraAdminConnector({
   ceiling: string[];
   /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /** The review list for this person's proposed admin changes. */
-  changesHref: string;
   /** The organization's space templates. */
   templatesHref: string;
-  /** How many of them are waiting for review. */
-  pendingChanges: number;
   /**
    * Whose Atlassian API token is saved beside the grant — the Automation
    * API's only key, since it refuses OAuth apps — or null for none.
@@ -49,23 +43,8 @@ export default function JiraAdminConnector({
 }) {
   const authorizePath = `/api/atlassian-admin/authorize`;
 
-  const changesLink = (
-    <Link
-      href={changesHref}
-      data-testid="jira-admin-changes-link"
-      className="font-medium text-blue-700 hover:underline dark:text-blue-400"
-    >
-      {pendingChanges > 0
-        ? `${pendingChanges} proposed ${pendingChanges === 1 ? 'change' : 'changes'} waiting for review`
-        : 'Proposed changes'}
-    </Link>
-  );
-
   return (
-    <ConnectorShell
-      anchor="card-jira-admin"
-      summary={connected && pendingChanges > 0 ? changesLink : undefined}
-    >
+    <ConnectorShell anchor="card-jira-admin">
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
           <ConnectorIcon capabilityKey="jira-admin" label="Jira Administration" size={20} />
@@ -79,7 +58,6 @@ export default function JiraAdminConnector({
           <>
             Connected as <strong>{displayName}</strong>. Custom fields and their options, space
             configuration and Plans are read on this grant, with the Jira permissions you hold.
-            Changes are proposed first, and reach Jira only when you apply them.
           </>
         ) : (
           'For Jira admins: custom fields and their options, how each space is configured, and Plans. A separate Atlassian app from Jira, so it connects on its own — and Jira still checks your admin rights on every call.'
@@ -101,10 +79,6 @@ export default function JiraAdminConnector({
 
       {connected && (
         <p className="mt-2 text-sm">
-          {changesLink}
-          <span aria-hidden="true" className="px-2 text-gray-400">
-            ·
-          </span>
           <Link
             href={templatesHref}
             data-testid="jira-admin-templates-link"

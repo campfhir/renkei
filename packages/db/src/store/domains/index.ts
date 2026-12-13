@@ -24,11 +24,8 @@ import { sessions } from './sessions';
 import { settings } from './settings';
 import { usage } from './usage';
 import { userPreferences } from './user-preferences';
-import { salesforceChanges } from './salesforce-changes';
-import { jiraChanges } from './jira-changes';
 import { artifactBulkJobs } from './artifact-bulk-jobs';
 import { jiraSpaceTemplates } from './jira-space-templates';
-import { adminChangeQueue } from './admin-change-queue';
 import { salesforceGrants } from './salesforce-grants';
 import { connectorConfigs } from './connector-configs';
 import { providerGrants } from './provider-grants';
@@ -118,11 +115,8 @@ export const DOMAINS = {
   coachMarks,
   photos,
   notifications,
-  salesforceChanges,
-  jiraChanges,
   artifactBulkJobs,
   jiraSpaceTemplates,
-  adminChangeQueue,
   salesforceGrants,
   batchJobs,
   batchJobSchedules,

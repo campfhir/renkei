@@ -1,20 +1,17 @@
 import React from 'react';
-import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import { viewGate } from '@/lib/jira-admin/apply';
+import { viewGate } from '@/lib/jira-admin/view-gate';
 import { componentsText, listSpaceTemplates } from '@/lib/jira-admin/space-templates';
 import { SCHEME_KEYS, SCHEME_LABELS } from '@/lib/jira-admin/space-config';
 import LocalTime from '@/components/local-time';
-import { buttonClass } from '@renkei/ui';
 
 /**
  * The organization's Jira space templates (migration 124), read-only:
  * what each one sets up — schemes, role groups, components — so an admin
- * can see what "a space like our standard" would get before asking for
- * one. Saving, deleting and building from a template happen in chat;
- * building from one is proposed for review like any other change.
+ * can see what "a space like our standard" holds. Saving, deleting and
+ * comparing a space to a template happen in chat.
  */
 export default async function JiraAdminTemplatesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
@@ -29,15 +26,10 @@ export default async function JiraAdminTemplatesPage(): Promise<React.ReactNode>
     <div className="mx-auto max-w-3xl">
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="min-w-0 truncate text-xl font-bold">Space templates</h1>
-        <Link href={`/jira-admin/changes`} className={`${buttonClass('secondary', 'lg')} shrink-0`}>
-          Proposed changes
-        </Link>
       </div>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
         How your organization&apos;s Jira spaces are set up, saved from spaces configured the way
-        you want. Ask in chat to save a space as a template, or to create a new space from one — the
-        new space is proposed for your review, like any other change, and it runs on the same
-        schemes as the template rather than copies of them.
+        you want. Ask in chat to save a space as a template, or to compare a space to one.
       </p>
 
       {!gate.ok ? (

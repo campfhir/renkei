@@ -30,9 +30,6 @@ import { CodeLineNumbersProvider } from '@/components/code-display-context';
 import { UploadQueueProvider } from '@/components/uploads/upload-queue';
 import { AssistantDockProvider } from '@/components/assistant-dock/assistant-dock';
 import { getVersionInfo } from '@/lib/version-info';
-import { countChangesAwaitingReview } from '@/lib/admin-changes/sources';
-import { getDataStore } from '@renkei/db';
-import { FABRIC } from '@renkei/provider-grants';
 import AppNav from './nav';
 import { PhotosProvider } from '@/components/photos';
 import { photoIndex } from '@/lib/photos/store';
@@ -97,10 +94,6 @@ export default async function TenantLayout({ children }: { children: ReactNode }
   // engine needs to know which tours this person has already settled.
   // A chat list that cannot be read leaves the menu without chats, as it
   // always has when the database is down.
-  // An operator's Changes row counts what waits for them; a count that
-  // cannot be read leaves the row without one. Someone who connected
-  // Microsoft Fabric gets its page in the menu; a grant that cannot be
-  // read leaves the row out.
   const [
     identity,
     prefs,
@@ -110,8 +103,6 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     orgCodeThemes,
     chats,
     coachMarkProgress,
-    pendingChanges,
-    fabricConnected,
     photos,
   ] = await Promise.all([
     getIdentityDisplay(session.subject),
@@ -122,11 +113,6 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     getOrgCodeThemes(),
     loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null),
     listCoachMarkProgress(session.subject),
-    isOperator ? countChangesAwaitingReview().catch(() => null) : null,
-    getDataStore()
-      .providerGrants.listForSubject(session.subject, { provider: FABRIC })
-      .then((grants) => grants.length > 0)
-      .catch(() => false),
     photoIndex(),
   ]);
   const userName = identity?.displayName ?? identity?.email ?? session.subject;
@@ -185,8 +171,6 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                       isOperator={isOperator}
                       chats={chats}
                       version={version}
-                      pendingChanges={pendingChanges}
-                      fabricConnected={fabricConnected}
                     >
                       {children}
                     </AppNav>

@@ -49,7 +49,6 @@ interface Listed {
     excludedObjects: string[];
     excludedFields: string[];
     hideRestricted: boolean;
-    productionChanges: boolean;
     disabledTools: string[];
     hasClientSecret: boolean;
   }[];
@@ -132,9 +131,9 @@ it('refuses a second connector on the same org', async () => {
 });
 
 it('refuses a capability the type does not have', async () => {
-  const response = await PUT(put({ ...production, scopes: 'sf-records-read sfa-schema' }));
+  const response = await PUT(put({ ...production, scopes: 'sf-records-read sfa-security' }));
   expect(response.status).toBe(400);
-  expect((await response.json()).error).toBe('Unknown capabilities: sfa-schema');
+  expect((await response.json()).error).toBe('Unknown capabilities: sfa-security');
 });
 
 it('needs a consumer secret until one is stored, then keeps it when left blank', async () => {
@@ -223,49 +222,14 @@ describe('the admin type', () => {
     sandbox: true,
     clientId: 'admin-uat-client',
     clientSecret: 'admin-uat-secret',
-    productionChanges: false,
   };
 
-  it('keeps its own list, with user access off unless chosen', async () => {
+  it('keeps its own list of capabilities', async () => {
     const response = await admin.PUT(put(uat, URL_ADMIN));
     expect(response.status).toBe(200);
     const { connectors } = await listed(admin.GET, URL_ADMIN);
-    expect(connectors[0]?.scopes.split(' ').sort()).toEqual([
-      'sfa-layouts',
-      'sfa-permissions',
-      'sfa-read',
-      'sfa-schema',
-    ]);
+    expect(connectors[0]?.scopes.split(' ').sort()).toEqual(['sfa-permissions', 'sfa-read']);
     expect((await listed()).connectors).toEqual([]);
-  });
-
-  it('stores production read only unless change requests are allowed', async () => {
-    await admin.PUT(put(uat, URL_ADMIN));
-    await admin.PUT(
-      put(
-        { ...uat, name: 'Production', myDomain: PRODUCTION, sandbox: false, clientId: 'p' },
-        URL_ADMIN
-      )
-    );
-    const { connectors } = await listed(admin.GET, URL_ADMIN);
-    expect(connectors.map((org) => [org.key, org.sandbox, org.productionChanges])).toEqual([
-      ['uat', true, false],
-      ['production', false, false],
-    ]);
-    await admin.PUT(
-      put(
-        {
-          key: 'production',
-          name: 'Production',
-          myDomain: PRODUCTION,
-          sandbox: false,
-          clientId: 'p',
-          productionChanges: true,
-        },
-        URL_ADMIN
-      )
-    );
-    expect((await listed(admin.GET, URL_ADMIN)).connectors[1]?.productionChanges).toBe(true);
   });
 });
 

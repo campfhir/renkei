@@ -34,22 +34,11 @@ export interface SalesforceOrg {
   /** What this connector keeps away from the model (policy.ts). */
   policy: DataPolicy;
   /**
-   * Admin connectors: whether change requests may be applied in this org
-   * when it is production. Off by default, so a production org is read-only
-   * until an admin says otherwise; a sandbox always takes them.
-   */
-  productionChanges: boolean;
-  /**
    * Tools switched off for this org, by name: the tools are one set that
    * takes an `org`, and a call naming this org with one of these is
    * refused where the call resolves its org, whatever the connection allows.
    */
   disabledTools: string[];
-}
-
-/** Whether an admin connector's org takes change requests: any sandbox, production only when allowed. */
-export function takesChanges(org: SalesforceOrg): boolean {
-  return org.sandbox || org.productionChanges;
 }
 
 /**
@@ -125,7 +114,6 @@ export function orgsFromSettings(settings: unknown): SalesforceOrg[] {
       clientId,
       scopes: stringList(org.scopes),
       policy: policyFromSettings(org),
-      productionChanges: org.productionChanges === true,
       disabledTools: Array.isArray(org.disabledTools) ? stringList(org.disabledTools) : [],
     });
   }
@@ -200,7 +188,6 @@ export function validateOrg(
       clientId,
       scopes: stringList(entry.scopes),
       policy: policy.policy,
-      productionChanges: entry.productionChanges === true,
       disabledTools: Array.isArray(entry.disabledTools)
         ? [...new Set(stringList(entry.disabledTools))]
         : [],

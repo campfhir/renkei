@@ -32,7 +32,7 @@ import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guar
 /**
  * The Jira platform gateway, less the cloud id. A deployment may point it
  * elsewhere (JIRA_ADMIN_API_BASE_URL) — the browser suite runs the app
- * against a stand-in for the few option endpoints a change request applies,
+ * against a stand-in for the endpoints the admin reads call,
  * the way BITBUCKET_API_BASE_URL serves the Code pages. Unset, it is the
  * gateway's own Jira segment, which ATLASSIAN_API_BASE_URL may move too.
  * The delegate only forwards to Atlassian's own hosts, so a stand-in needs
@@ -50,9 +50,7 @@ export interface JiraAdminAccess {
   auth: AuthedFetch;
   /**
    * Which connection the fetcher is, for a refusal's wording — "Jira
-   * Administration" unless set. The request type change runs its one
-   * write on the Jira Service Management grant (jsm-access.ts), on this
-   * same gateway.
+   * Administration" unless set.
    */
   label?: string;
   /**
@@ -215,11 +213,9 @@ export async function jiraAdminPages(
 const PAGE_SIZE = 100;
 
 /**
- * POST or PUT a JSON body — or DELETE, with none. Only the change-request
- * executor (lib/jira-admin) calls this — no MCP tool writes to Jira
- * directly; a tool proposes, and a person applies from a signed-in session.
- * (A read that Jira only answers to POST, such as the bulk workflow scheme
- * read, comes through here too.)
+ * POST or PUT a JSON body — or DELETE, with none. Nothing here writes to
+ * Jira: it carries the reads Jira only answers to POST, such as the bulk
+ * workflow scheme read.
  */
 export async function jiraAdminSend(
   scope: JiraAdminLogScope,

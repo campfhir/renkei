@@ -229,26 +229,6 @@ export const ATLASSIAN_JSM_SCOPE_OPTIONS: ScopeOption[] = [
     ],
   },
   {
-    id: 'jsm-request-types',
-    label: 'Set up request types',
-    hint:
-      'Create request types on a service project’s portal — proposed through Jira ' +
-      'Administration and applied from its review page, on this connection',
-    group: 'jsm',
-    // Off by default, unlike the rest of this app: Atlassian documents the
-    // create call under a granular scope only, so it rides this app rather
-    // than the classic Jira Administration one — but it is an admin power
-    // (jira_admin_propose_request_type, docs/atlassian-admin-scopes.md),
-    // and the app registration in the developer console needs the scope
-    // added before anyone can consent to it.
-    defaultChecked: false,
-    scopes: [
-      'read:servicedesk:jira-service-management',
-      'read:requesttype:jira-service-management',
-      'write:requesttype:jira-service-management',
-    ],
-  },
-  {
     id: 'ops-alerts-read',
     label: 'Read alerts',
     hint: 'Alert list and detail',
@@ -569,17 +549,16 @@ export const ATLASSIAN_ADMIN_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Site configuration',
     hint: 'Custom field contexts and options, and a space’s work type / workflow / screen / field configuration schemes (jira_admin_get_field, jira_admin_get_space_configuration) — classic scopes have no read-only form of this',
     userHint:
-      'See Jira’s site-wide configuration: custom fields and their options, and the schemes each space runs on. Jira’s permission for this also covers changing it, but nothing changes unless you apply it in Renkei.',
+      'See Jira’s site-wide configuration: custom fields and their options, and the schemes each space runs on. Renkei only reads it; nothing here changes Jira.',
     group: 'jira-admin',
     defaultChecked: true,
     scopes: ['manage:jira-configuration'],
   },
   {
     id: 'jira-admin-spaces',
-    label: 'Space components, versions and screens',
-    hint: 'A new space’s components and versions (jira_admin_propose_space), and a space’s screens and their tabs (jira_admin_propose_space_field) — classic manage:jira-project, which even reading a screen’s tabs takes',
-    userHint:
-      'Give new spaces their components and versions, and put fields on a space’s screens. Nothing changes unless you apply it in Renkei.',
+    label: 'Space screens',
+    hint: 'A space’s screens and their tabs (jira_admin_get_space_screens) — classic manage:jira-project, which even reading a screen’s tabs takes',
+    userHint: 'See which screens a space shows and the fields on each tab.',
     group: 'jira-admin',
     defaultChecked: true,
     scopes: ['manage:jira-project'],

@@ -20,12 +20,6 @@ jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: false }) }
 jest.mock('@renkei/provider-grants', () => ({}));
 jest.mock('@/lib/atlassian-app', () => ({ getAtlassianAdminApp: jest.fn() }));
 jest.mock('@renkei/settings', () => ({ getPublicBaseUrl: () => null }));
-jest.mock('@/lib/jira-admin/change-requests', () => {
-  const actual = jest.requireActual<typeof import('@/lib/jira-admin/change-requests')>(
-    '@/lib/jira-admin/change-requests'
-  );
-  return { ...actual, createChangeRequest: jest.fn(), cancelChangeRequest: jest.fn() };
-});
 
 import { authedFetch } from '@renkei/delegate-client';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -33,8 +27,6 @@ import type { MCPToolContext } from '../common';
 import { registerJiraAdminTools } from './index';
 import type { JiraAdminAuth } from './jira-admin-auth';
 import { FAKE_BASE, opsScreensSite } from '@/lib/jira-admin/fake-site.fixture';
-import { createChangeRequest, type ChangeRequest } from '@/lib/jira-admin/change-requests';
-import type { ScreenChangesPayload } from '@/lib/jira-admin/screen-changes';
 
 type ToolResult = {
   content: { type: string; text?: string }[];
@@ -42,8 +34,6 @@ type ToolResult = {
   _meta?: Record<string, unknown>;
 };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
-
-const CHANGE_ID = '9c4a6f4b-2f5d-4c8b-8d88-5e0d3f2b7a44';
 
 let site: Record<string, [number, unknown]>;
 let requests: { method: string; path: string }[];
@@ -81,11 +71,7 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<T
   if (!handler) throw new Error(`${name} is not registered`);
   return handler(args);
 }
-
-const propose = (args: Record<string, unknown>) => call('jira_admin_propose_screen_changes', args);
 const text = (result: ToolResult) => result.content[0]?.text ?? '';
-const stored = () =>
-  jest.mocked(createChangeRequest).mock.calls[0]?.[0]?.payload as ScreenChangesPayload | undefined;
 
 /** The screens' fields, and the screen lookups by name and id. */
 function screenFields(): Record<string, [number, unknown]> {
@@ -135,34 +121,6 @@ beforeEach(() => {
     const [status, body] = site[path] ?? [404, { errorMessages: ['No such thing.'] }];
     return new Response(JSON.stringify(body), { status });
   }) as unknown as typeof fetch;
-  jest.mocked(createChangeRequest).mockReset();
-  jest.mocked(createChangeRequest).mockImplementation(async (input) => {
-    const now = new Date();
-    const change: ChangeRequest = {
-      id: CHANGE_ID,
-      subject: input.subject,
-      agentId: null,
-      cloudId: input.cloudId,
-      siteUrl: input.siteUrl ?? null,
-      kind: input.kind,
-      title: input.title,
-      reason: input.reason ?? null,
-      payload: input.payload,
-      status: 'pending',
-      results: null,
-      expiresAt: new Date(now.getTime() + 24 * 3_600_000),
-      createdAt: now,
-      updatedAt: now,
-      appliedBy: null,
-      appliedAt: null,
-      cancelledAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      step: null,
-      resolution: null,
-    };
-    return change;
-  });
 });
 
 describe('jira_admin_get_space_screens', () => {
@@ -184,110 +142,5 @@ describe('jira_admin_get_space_screens', () => {
     });
     expect(result.isError).toBe(true);
     expect(text(result)).toContain('OPS has no work type “Epic”');
-  });
-});
-
-describe('jira_admin_propose_screen_changes', () => {
-  it('refuses a screen more than one space shows until told to, naming them', async () => {
-    const result = await propose({ screen: 'Shared bug screen', remove: ['Vendor'] });
-    expect(result.isError).toBe(true);
-    expect(text(result)).toContain(
-      'The screen “Shared bug screen” is shown by HR, OPS, and every one of them sees these ' +
-        'changes. Pass sharedScreens: true to go ahead.'
-    );
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('proposes each change in order, resolving fields by name — writing nothing', async () => {
-    const result = await propose({
-      screen: 'OPS: Create',
-      add: [{ field: 'Priority' }, { field: 'customfield_10003' }],
-      move: [{ field: 'Summary', position: 'last' }],
-      addTabs: ['More'],
-      renameTabs: [{ from: 'Field Tab', to: 'Main' }],
-      rename: 'OPS: New issue',
-      reason: 'Tidying up',
-    });
-    expect(result.isError).toBeUndefined();
-    expect(requests.every((request) => request.method === 'GET')).toBe(true);
-    const payload = stored();
-    expect(payload?.screen).toEqual({ id: '41', name: 'OPS: Create' });
-    expect(payload?.spaces).toEqual(['OPS']);
-    expect(payload?.operations).toEqual([
-      {
-        op: 'add_field',
-        fieldId: 'priority',
-        fieldName: 'Priority',
-        tabId: '410',
-        tabName: 'Field Tab',
-      },
-      {
-        op: 'add_field',
-        fieldId: 'customfield_10003',
-        fieldName: 'Severity',
-        tabId: '410',
-        tabName: 'Field Tab',
-      },
-      {
-        op: 'move_field',
-        fieldId: 'summary',
-        fieldName: 'Summary',
-        tabId: '410',
-        tabName: 'Field Tab',
-        position: 'last',
-      },
-      { op: 'add_tab', name: 'More' },
-      { op: 'rename_tab', tabId: '410', from: 'Field Tab', to: 'Main' },
-      { op: 'rename_screen', from: 'OPS: Create', to: 'OPS: New issue' },
-    ]);
-    expect(jest.mocked(createChangeRequest).mock.calls[0]?.[0]).toMatchObject({
-      kind: 'screen_changes',
-      title: '6 changes to the screen “OPS: Create”',
-      reason: 'Tidying up',
-    });
-    expect(text(result)).toContain(
-      'Where: The screen “OPS: Create” on https://acme.atlassian.net. Only OPS shows it.'
-    );
-    expect(text(result)).toContain(`https://renkei.example/jira-admin/changes/${CHANGE_ID}`);
-  });
-
-  it('takes a field off the tab it is on, and goes ahead on a shared screen when told to', async () => {
-    const result = await propose({ screen: '42', remove: ['Vendor'], sharedScreens: true });
-    expect(result.isError).toBeUndefined();
-    expect(stored()?.spaces).toEqual(['HR', 'OPS']);
-    expect(stored()?.operations).toEqual([
-      {
-        op: 'remove_field',
-        fieldId: 'customfield_10001',
-        fieldName: 'Vendor',
-        tabId: '420',
-        tabName: 'Details',
-      },
-    ]);
-    expect(text(result)).toContain('HR and OPS show it, and every one of them sees these changes.');
-  });
-
-  it('refuses a name that matches several fields, and a field the screen cannot show', async () => {
-    const several = await propose({ screen: 'OPS: Create', add: [{ field: 'Severity' }] });
-    expect(several.isError).toBe(true);
-    expect(text(several)).toContain(
-      '2 fields are named “Severity” — pass the id of the one you mean: customfield_10002, customfield_10003'
-    );
-    const none = await propose({ screen: 'OPS: Create', add: [{ field: 'Story points' }] });
-    expect(text(none)).toContain('No field “Story points” can be put on “OPS: Create”');
-    const gone = await propose({
-      screen: 'OPS: Create',
-      move: [{ field: 'Vendor', position: 'first' }],
-    });
-    expect(text(gone)).toContain('No field “Vendor” is on “OPS: Create” to move.');
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('says when there is nothing to do', async () => {
-    const result = await propose({ screen: 'OPS: Create', add: [{ field: 'Summary' }] });
-    expect(result.isError).toBe(true);
-    expect(text(result)).toContain(
-      'Nothing to do on “OPS: Create”. “Summary” is on the screen already.'
-    );
   });
 });

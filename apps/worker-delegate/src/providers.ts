@@ -398,10 +398,7 @@ export const STAND_IN_ENV: Readonly<Record<string, readonly string[]>> = {
   [ATLASSIAN]: ['ATLASSIAN_API_BASE_URL'],
   [ATLASSIAN_CONFLUENCE]: ['ATLASSIAN_API_BASE_URL'],
   [ATLASSIAN_ADMIN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
-  // The same stand-in: a request type change request applies on the JSM
-  // grant, through the Jira Administration client on the same gateway
-  // (apps/web/lib/jira-admin/request-type.ts).
-  [ATLASSIAN_JSM]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
+  [ATLASSIAN_JSM]: ['ATLASSIAN_API_BASE_URL'],
   // The Automation API's stand-in (apps/web/lib/mcp-tools/jira-admin/automation-client.ts).
   [ATLASSIAN_ADMIN_TOKEN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_AUTOMATION_API_BASE_URL'],
   // Graph (@renkei/connector-microsoft's GRAPH_BASE_URL), which Entra
