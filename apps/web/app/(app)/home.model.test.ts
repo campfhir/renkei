@@ -1,6 +1,7 @@
 import {
   canRefresh,
   canSend,
+  dayShown,
   figureShare,
   greeting,
   homeFace,
@@ -280,6 +281,14 @@ describe('the lines around the briefing', () => {
       }),
     });
     expect(updatedLine(old, NOW, ZONE)).toBe('Updated Tuesday at 1:00 PM.');
+  });
+
+  it('shows the day only for a briefing written today', () => {
+    expect(dayShown(briefing(), NOW, ZONE)).toBe(true);
+    const old = briefing({ generatedAt: '2026-12-08T18:00:00.000Z' });
+    expect(dayShown(old, NOW, ZONE)).toBe(false);
+    expect(dayShown(briefing({ generatedAt: null }), NOW, ZONE)).toBe(false);
+    expect(dayShown(null, NOW, ZONE)).toBe(false);
   });
 
   it('asks for a sign-in when the person’s key is why there is no new one', () => {

@@ -61,6 +61,12 @@ export const CHANGELOG: ChangelogRelease[] = [
           'Change requests are gone: the Jira Administration and Salesforce Admin connectors now only read, and the Changes queue and review pages are removed. Make configuration changes through CI/CD blocks and code spaces instead.',
       },
       {
+        kind: 'fixed',
+        title: 'Canceled meetings in your briefing',
+        detail:
+          'Canceled meetings now show struck through in Your day, and Your day is hidden when the briefing was not written today.',
+      },
+      {
         kind: 'added',
         title: 'Projects: a plan people and bots work through together',
         detail:
