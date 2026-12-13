@@ -37,11 +37,17 @@ jest.mock('@/lib/mcp-tools/graph/client', () => ({
   graphPost: jest.fn(),
   graphPutContent: jest.fn(),
   resolveGraphAccess: jest.fn(),
+  resolveOrganizationGraphAccess: jest.fn(),
   str: (value: unknown) => (typeof value === 'string' ? value : ''),
   rec: (value: unknown) =>
     typeof value === 'object' && value !== null && !Array.isArray(value)
       ? { ...(value as Record<string, unknown>) }
       : {},
+}));
+// Whether an organization account may still make changes is
+// lib/organization-accounts' to say, on its own database tests.
+jest.mock('@/lib/organization-accounts/connection', () => ({
+  organizationAccountMayChange: jest.fn(),
 }));
 jest.mock('@/lib/mcp-tools/confluence/client', () => ({
   confluenceUpload: jest.fn(),
@@ -82,11 +88,16 @@ const { graphUploadViaSession } = jest.requireMock<{ graphUploadViaSession: jest
   '@renkei/connector-microsoft'
 );
 const { jiraFetch } = jest.requireMock<{ jiraFetch: jest.Mock }>('@/lib/mcp-tools/common');
-const { graphPost, graphPutContent, resolveGraphAccess } = jest.requireMock<{
-  graphPost: jest.Mock;
-  graphPutContent: jest.Mock;
-  resolveGraphAccess: jest.Mock;
-}>('@/lib/mcp-tools/graph/client');
+const { graphPost, graphPutContent, resolveGraphAccess, resolveOrganizationGraphAccess } =
+  jest.requireMock<{
+    graphPost: jest.Mock;
+    graphPutContent: jest.Mock;
+    resolveGraphAccess: jest.Mock;
+    resolveOrganizationGraphAccess: jest.Mock;
+  }>('@/lib/mcp-tools/graph/client');
+const { organizationAccountMayChange } = jest.requireMock<{
+  organizationAccountMayChange: jest.Mock;
+}>('@/lib/organization-accounts/connection');
 const { confluenceUpload, resolveConfluenceAccess } = jest.requireMock<{
   confluenceUpload: jest.Mock;
   resolveConfluenceAccess: jest.Mock;
@@ -133,6 +144,8 @@ beforeEach(() => {
   graphPost.mockReset();
   graphPutContent.mockReset();
   resolveGraphAccess.mockReset();
+  resolveOrganizationGraphAccess.mockReset();
+  organizationAccountMayChange.mockReset();
   confluenceUpload.mockReset();
   resolveConfluenceAccess.mockReset();
   resolveWebexAccess.mockReset();
@@ -249,6 +262,132 @@ describe('confluence-attachment', () => {
     );
     // The resolved access rides through whole: the fetcher is the client's to use.
     expect((confluenceUpload.mock.calls[0]![1] as { auth: AuthedFetch }).auth).toBe(confluenceAuth);
+  });
+});
+
+describe('an upload asked through an organization account', () => {
+  const confluenceAuth = fakeAuth('atlassian-confluence:svc-robot');
+  const robotGraph = fakeAuth('microsoft:svc-intranet');
+
+  beforeEach(() => {
+    resolveConfluenceAccess.mockResolvedValue({
+      auth: confluenceAuth,
+      cloudId: 'cloud-1',
+      accountId: 'svc-robot',
+    });
+    confluenceUpload.mockResolvedValue({ ok: true, body: {} });
+    resolveOrganizationGraphAccess.mockResolvedValue({
+      auth: robotGraph,
+      upn: 'intranet@example.com',
+      accountId: 'svc-intranet',
+    });
+    graphPutContent.mockResolvedValue({ ok: true, body: { id: 'item-1', name: 'report.pdf' } });
+  });
+
+  it('goes out on that Confluence account while it still may make changes for everyone the work is for', async () => {
+    organizationAccountMayChange.mockResolvedValue(true);
+
+    const outcome = await executeUpload(
+      slotOf('confluence-attachment', {
+        contentId: '12345',
+        organizationAccountId: 'svc-robot',
+        askedBy: 'grace',
+      }),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome.ok).toBe(true);
+    expect(organizationAccountMayChange).toHaveBeenCalledWith('confluence', 'svc-robot', {
+      subject: 'subject-1',
+      askedBy: 'grace',
+    });
+    expect(resolveConfluenceAccess.mock.calls[0]![0]).toMatchObject({
+      subject: 'subject-1',
+      confluenceOrganizationAccountId: 'svc-robot',
+    });
+  });
+
+  it('sends nothing to Confluence once the account no longer may, and says so', async () => {
+    organizationAccountMayChange.mockResolvedValue(false);
+
+    const outcome = await executeUpload(
+      slotOf('confluence-attachment', { contentId: '12345', organizationAccountId: 'svc-robot' }),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome).toEqual({
+      ok: false,
+      detail:
+        'The organization’s Confluence account this upload was for is no longer open to this work, or no longer may make changes. Nothing was saved.',
+    });
+    expect(resolveConfluenceAccess).not.toHaveBeenCalled();
+    expect(confluenceUpload).not.toHaveBeenCalled();
+  });
+
+  it('uses the person’s own Confluence when the upload was not asked through an account', async () => {
+    await executeUpload(
+      slotOf('confluence-attachment', { contentId: '12345' }),
+      Buffer.from('bytes')
+    );
+
+    expect(organizationAccountMayChange).not.toHaveBeenCalled();
+    expect(resolveConfluenceAccess.mock.calls[0]![0]).not.toHaveProperty(
+      'confluenceOrganizationAccountId'
+    );
+  });
+
+  it('goes out on that SharePoint account, never the person’s own Microsoft sign-in', async () => {
+    organizationAccountMayChange.mockResolvedValue(true);
+
+    const outcome = await executeUpload(
+      slotOf('sharepoint-document', {
+        driveId: 'd1',
+        parentItemId: 'p1',
+        organizationAccountId: 'svc-intranet',
+      }),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome.ok).toBe(true);
+    expect(organizationAccountMayChange).toHaveBeenCalledWith('sharepoint', 'svc-intranet', {
+      subject: 'subject-1',
+      askedBy: null,
+    });
+    expect(resolveOrganizationGraphAccess.mock.calls[0]![1]).toBe('svc-intranet');
+    expect(resolveGraphAccess).not.toHaveBeenCalled();
+    expect(graphPutContent.mock.calls[0]![1]).toBe(robotGraph);
+  });
+
+  it('sends nothing to SharePoint once the account no longer may', async () => {
+    organizationAccountMayChange.mockResolvedValue(false);
+
+    const outcome = await executeUpload(
+      slotOf('sharepoint-document', {
+        driveId: 'd1',
+        parentItemId: 'p1',
+        organizationAccountId: 'svc-intranet',
+      }),
+      Buffer.from('bytes')
+    );
+
+    expect(outcome.ok).toBe(false);
+    expect(outcome.detail).toContain('SharePoint account this upload was for is no longer open');
+    expect(graphPutContent).not.toHaveBeenCalled();
+  });
+
+  it('never takes a OneDrive upload through an account, whatever its slot says', async () => {
+    await executeUpload(
+      slotOf('onedrive-document', {
+        driveId: 'd1',
+        parentItemId: 'p1',
+        organizationAccountId: 'svc-intranet',
+      }),
+      Buffer.from('bytes')
+    );
+
+    expect(organizationAccountMayChange).not.toHaveBeenCalled();
+    expect(resolveOrganizationGraphAccess).not.toHaveBeenCalled();
+    expect(graphPutContent.mock.calls[0]![1]).toBe(graphAuth);
   });
 });
 

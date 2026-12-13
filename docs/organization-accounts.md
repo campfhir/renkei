@@ -62,6 +62,15 @@ bot does not see them, so it cannot stage a change for someone to approve
 either. Service Management's tools run on the Jira connection when it has
 none of its own, and are read only when that one is.
 
+An upload (a Confluence attachment, a SharePoint document) goes out on
+the account it was asked through. Its file arrives after the tool
+answered, so the slot remembers the account and who the work was for
+(`throughAccount`, `lib/mcp-tools/upload-slots.ts`); when the file comes,
+it is sent only if that account is still open to all of them and may still
+make changes, and the person has not since connected the product
+themselves (`organizationAccountMayChange`). Otherwise nothing is sent and
+the upload says why.
+
 All of it is decided where the tool list is built, the same way for the
 MCP endpoint and for the lists the app shows
 (`resolveConnectorAvailability`, `lib/mcp-tools/registry.ts`): the pages
@@ -108,11 +117,6 @@ OneDrive, Teams and OneNote, and those stay individual. So:
 - **A new ceiling signs the service account out.** Its sign-in carries the
   old ceiling, so a SharePoint account whose ceiling changes is signed out
   by the save (the dialog says so first), and an admin signs it in again.
-- **Uploads go out on the account they were asked through.** An upload's
-  file arrives after the tool answered, so the slot remembers the account
-  and who the work was for; when the file comes, it is sent only if that
-  account is still open to all of them and may still make changes
-  (`organizationAccountMayChange`).
 - **Never indexed.** No Graph subscriptions are made for the
   organization's Microsoft sign-in, and the worker's subscription sweep
   passes over it; the tools that watch a library into the Library are not

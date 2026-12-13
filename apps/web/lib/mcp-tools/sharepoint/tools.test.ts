@@ -121,7 +121,8 @@ const context = (): MCPToolContext =>
   }) as unknown as MCPToolContext;
 
 async function toolsOf(
-  register: (server: McpServer, context: MCPToolContext, auth: GraphAuth) => Promise<void>
+  register: (server: McpServer, context: MCPToolContext, auth: GraphAuth) => Promise<void>,
+  extra: Partial<MCPToolContext> = {}
 ): Promise<Map<string, Handler>> {
   const registered = new Map<string, Handler>();
   const server = {
@@ -129,7 +130,7 @@ async function toolsOf(
       registered.set(name, (args) => settle(handler(args)));
     },
   } as unknown as McpServer;
-  const ctx = context();
+  const ctx = { ...context(), ...extra };
   // oauthGraphAuth, not a stub: this file already mocks the delegate client
   // to make resolveGraphAccess resolve deterministically (see the top of this
   // file), so the real auth wrapper is exactly what that mock was built to
@@ -139,6 +140,31 @@ async function toolsOf(
 }
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
+
+describe('sharepoint tools through the organization’s account', () => {
+  it('offers no watch into the Library, which the organization’s account never feeds', async () => {
+    const own = await toolsOf(registerSharePointTools);
+    const organization = await toolsOf(registerSharePointTools, {
+      sharepointOrganizationAccountId: 'svc-intranet',
+    });
+
+    expect(own.has('sharepoint_watch_library')).toBe(true);
+    expect(organization.has('sharepoint_watch_library')).toBe(false);
+    expect(organization.has('sharepoint_unwatch_library')).toBe(false);
+    expect(organization.has('sharepoint_find_sites')).toBe(true);
+  });
+
+  it('is gated on the account’s own scopes, not the caller’s Microsoft grant', async () => {
+    const tools = await toolsOf(registerSharePointTools, {
+      graphScopes: ['Mail.Read'],
+      sharepointScopes: ['Sites.Read.All'],
+      sharepointOrganizationAccountId: 'svc-intranet',
+    });
+
+    expect(tools.has('sharepoint_find_sites')).toBe(true);
+    expect(tools.has('sharepoint_request_document_upload')).toBe(false);
+  });
+});
 
 describe('sharepoint tools', () => {
   it('sends every Graph call through the delegate fetcher, never with its own bearer', async () => {

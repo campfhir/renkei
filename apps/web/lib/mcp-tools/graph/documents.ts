@@ -38,7 +38,7 @@ import {
   type DriveItemRef,
   type ItemSelector,
 } from './resolve';
-import { createUploadSlot, type UploadSlotKind } from '../upload-slots';
+import { createUploadSlot, throughAccount, type UploadSlotKind } from '../upload-slots';
 
 export interface NamespaceOptions {
   /** 'sharepoint' | 'onedrive' */
@@ -795,17 +795,13 @@ export function registerDocumentTools(
       // A SharePoint upload through the organization's account remembers
       // it, and who the work was for, so the file goes out on the same
       // account when it arrives — and only if that account still may.
-      const organizationAccountId =
+      const destination = throughAccount(
+        plan.destination,
         options.slotKind === 'sharepoint-document'
           ? context.sharepointOrganizationAccountId
-          : undefined;
-      const destination = organizationAccountId
-        ? {
-            ...plan.destination,
-            organizationAccountId,
-            ...(context.askedBy ? { askedBy: context.askedBy } : {}),
-          }
-        : plan.destination;
+          : undefined,
+        context.askedBy
+      );
       const slot = await createUploadSlot(context, options.slotKind, destination, {
         filename,
         contentType: str(args.contentType) || undefined,

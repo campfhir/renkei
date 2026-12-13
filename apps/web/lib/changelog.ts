@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Confluence uploads through an organization account',
+        detail:
+          "A bot attaching a file to a Confluence page through the organization's Confluence account now uploads it on that account, instead of failing for want of the person's own Confluence connection.",
+      },
+      {
         kind: 'added',
         title: 'SharePoint organization accounts',
         detail:

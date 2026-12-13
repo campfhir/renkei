@@ -50,6 +50,22 @@ export function retriesRefusals(kind: UploadSlotKind): boolean {
   return kind === 'sharepoint-document' || kind === 'onedrive-document';
 }
 
+/**
+ * A slot's destination with the organization account the upload was asked
+ * through, and who the work was for, when it was: the file arrives after
+ * the tool answered, so the executor sends it on the same account, and
+ * only if that account still may (upload-executors.ts). Unchanged when the
+ * caller's own connection was used.
+ */
+export function throughAccount(
+  destination: Record<string, unknown>,
+  organizationAccountId: string | undefined,
+  askedBy: string | null | undefined
+): Record<string, unknown> {
+  if (!organizationAccountId) return destination;
+  return { ...destination, organizationAccountId, ...(askedBy ? { askedBy } : {}) };
+}
+
 export function hashUploadToken(token: string): string {
   return createHash('sha256').update(token).digest('hex');
 }
