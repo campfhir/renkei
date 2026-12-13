@@ -1,5 +1,5 @@
 import type { Row } from '../../rows';
-import type { ChatAgentAskRecord, ChatMemberRecord, ChatProjectAgentRecord } from './types';
+import type { ChatAgentAskRecord, ChatMemberRecord, SpaceAgentRecord } from './types';
 
 export function askFromRow(row: Row<'chat_agent_asks'>): ChatAgentAskRecord {
   return {
@@ -22,9 +22,9 @@ export function memberFromRow(row: Row<'chat_members'>): ChatMemberRecord {
   };
 }
 
-export function projectAgentFromRow(row: Row<'chat_project_agents'>): ChatProjectAgentRecord {
+export function spaceAgentFromRow(row: Row<'space_agents'>): SpaceAgentRecord {
   return {
-    projectId: row.project_id,
+    spaceId: row.space_id,
     agentId: row.agent_id,
     addedBy: row.added_by,
     createdAt: row.created_at,

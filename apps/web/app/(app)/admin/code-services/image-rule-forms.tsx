@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Image-rule CRUD — the project-template-forms shape: a client-side list
+ * Image-rule CRUD — the space-template-forms shape: a client-side list
  * plus one draft form serving both create and edit. A rule's registry
  * credential is write-only: the list shows the username it carries, the
  * draft takes a new pair or clears the one there, and the secret is
@@ -128,7 +128,7 @@ export default function ImageRuleForms() {
         ))}
         {rules.length === 0 ? (
           <li className="rounded-md border border-dashed border-gray-300 p-3 text-sm text-gray-500 dark:border-gray-700 dark:text-gray-400">
-            No images are allowed: a code project cannot start any service until a rule is added.
+            No images are allowed: a code space cannot start any service until a rule is added.
           </li>
         ) : null}
       </ul>

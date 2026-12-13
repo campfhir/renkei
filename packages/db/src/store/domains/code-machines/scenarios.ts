@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, BOB, CHAT, PROJECT, at, chatWorld, uid } from '../chats/fixtures';
+import { ANN, BOB, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
 
 const MACHINE = { ann: uid(901), bob: uid(902) };
 const STREAM = { ann: uid(911), bob: uid(912), next: uid(913) };
@@ -8,7 +8,7 @@ const STREAM = { ann: uid(911), bob: uid(912), next: uid(913) };
 function machine(id: string, subject: string, connection: string, seen: number) {
   return {
     id,
-    project_id: PROJECT.annCode,
+    space_id: SPACE.annCode,
     subject,
     label: `${subject}-laptop`,
     root: `/home/${subject}/work`,
@@ -70,7 +70,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
     fixture: fixture(),
     run: async (store) => {
       const fresh = await store.codeMachines.connect({
-        projectId: PROJECT.annCode,
+        spaceId: SPACE.annCode,
         subject: 'cy',
         label: 'desk',
         root: '/srv/app',
@@ -79,7 +79,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         now: at(20),
       });
       const again = await store.codeMachines.connect({
-        projectId: PROJECT.annCode,
+        spaceId: SPACE.annCode,
         subject: ANN,
         label: 'ann-desktop',
         root: '/work',
@@ -121,21 +121,21 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
       return {
         kept,
         gone: await store.codeMachines.get(MACHINE.ann),
-        connected: await store.codeMachines.getForProject(PROJECT.annCode, ANN, at(0)),
+        connected: await store.codeMachines.getForSpace(SPACE.annCode, ANN, at(0)),
         touched: await store.codeMachines.touch(MACHINE.ann, STREAM.ann, at(33)),
         calls: await calls(store, [1, 8]),
       };
     },
   },
   {
-    method: 'codeMachines.getLastForProject',
+    method: 'codeMachines.getLastForSpace',
     name: 'the folder is known after the machine went, and back when it returns',
     fixture: fixture(),
     run: async (store) => {
       await store.codeMachines.disconnect(MACHINE.ann, STREAM.ann, at(30));
-      const went = await store.codeMachines.getLastForProject(PROJECT.annCode, ANN);
+      const went = await store.codeMachines.getLastForSpace(SPACE.annCode, ANN);
       await store.codeMachines.connect({
-        projectId: PROJECT.annCode,
+        spaceId: SPACE.annCode,
         subject: ANN,
         label: 'ann-laptop',
         root: '/home/ann/work',
@@ -145,8 +145,8 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
       });
       return {
         went,
-        back: await store.codeMachines.getLastForProject(PROJECT.annCode, ANN),
-        nobody: await store.codeMachines.getLastForProject(PROJECT.annCode, 'cy'),
+        back: await store.codeMachines.getLastForSpace(SPACE.annCode, ANN),
+        nobody: await store.codeMachines.getLastForSpace(SPACE.annCode, 'cy'),
       };
     },
   },
@@ -167,14 +167,14 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
     },
   },
   {
-    method: 'codeMachines.getForProject',
+    method: 'codeMachines.getForSpace',
     name: 'own machine, seen since',
     fixture: fixture(),
     run: async (store) => [
-      await store.codeMachines.getForProject(PROJECT.annCode, ANN, at(10)),
-      await store.codeMachines.getForProject(PROJECT.annCode, ANN, at(11)),
-      await store.codeMachines.getForProject(PROJECT.annCode, 'cy', at(0)),
-      await store.codeMachines.getForProject(PROJECT.annChat, ANN, at(0)),
+      await store.codeMachines.getForSpace(SPACE.annCode, ANN, at(10)),
+      await store.codeMachines.getForSpace(SPACE.annCode, ANN, at(11)),
+      await store.codeMachines.getForSpace(SPACE.annCode, 'cy', at(0)),
+      await store.codeMachines.getForSpace(SPACE.annChat, ANN, at(0)),
     ],
   },
   {
@@ -201,7 +201,7 @@ export const codeMachineScenarios: Scenario<DataStore>[] = [
         machineId: MACHINE.bob,
         chatId: null,
         tool: 'fs_list',
-        input: 'sealed-under-the-project',
+        input: 'sealed-under-the-space',
       });
       const { id: _id, createdAt: _createdAt, ...rest } = created;
       const { id: _pageId, createdAt: _pageAt, ...page } = fromPage;

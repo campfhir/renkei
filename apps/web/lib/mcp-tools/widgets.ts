@@ -184,7 +184,7 @@ const TEMPLATES: Array<{
     name: 'secrets_request',
     uri: SECRETS_REQUEST_URI,
     description:
-      'A code project chat asking for the values of the secrets a pipeline needs; the person ' +
+      'A code space chat asking for the values of the secrets a pipeline needs; the person ' +
       'types them in the card and they go to the code host as secrets, never to the model.',
     html: SECRETS_REQUEST_HTML,
   },

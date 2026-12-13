@@ -106,7 +106,7 @@ func onOff(word string, now bool) (bool, bool) {
 }
 
 // completions are what Tab offers for the word the cursor is in: command
-// names after a slash at the start of the box, files of the project
+// names after a slash at the start of the box, files of the space
 // after an @. Each is the whole word, as it would stand in the box.
 func completions(root, text string) (word string, offers []string) {
 	at := strings.LastIndexAny(text, " \n") + 1
@@ -128,7 +128,7 @@ func completions(root, text string) (word string, offers []string) {
 
 const offersMax = 40
 
-// files are the project's files and folders that begin with partial, a
+// files are the space's files and folders that begin with partial, a
 // path relative to root with forward slashes; a folder ends in a slash.
 func files(root, partial string) []string {
 	dir, begins := "", partial

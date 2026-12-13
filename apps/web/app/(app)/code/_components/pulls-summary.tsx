@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Pulls card on a code project's page: how many pull requests are
+ * The Pulls card on a code space's page: how many pull requests are
  * open, and the one most recently updated. (Watching a pull request's
  * pipelines and reviews is the chat's job — code_pr_subscribe,
  * lib/code/pr-tools.ts — not a switch on this card.) Read once on open, with the person's own
@@ -32,11 +32,11 @@ const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800
 
 export default function PullsSummary({
   href,
-  projectId,
+  spaceId,
 }: {
-  /** The project's Pulls page. */
+  /** The space's Pulls page. */
   href: string;
-  projectId: string;
+  spaceId: string;
 }) {
   const [state, dispatch] = useReducer(pullsSummaryReducer, initialPullsSummary);
   const { summary, error } = state;
@@ -44,7 +44,7 @@ export default function PullsSummary({
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await getJson<Summary>(`/api/code/projects/${projectId}/pulls?view=summary`);
+      const result = await getJson<Summary>(`/api/code/spaces/${spaceId}/pulls?view=summary`);
       if (cancelled) return;
       if (result.data) dispatch({ type: 'loaded', summary: result.data });
       else dispatch({ type: 'loadFailed', error: result.error });
@@ -52,7 +52,7 @@ export default function PullsSummary({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [spaceId]);
 
   return (
     <section className={sectionClass} aria-busy={summary === null && !error}>
@@ -70,7 +70,7 @@ export default function PullsSummary({
             <Icon path={ICONS.arrowRight} className="h-3.5 w-3.5" />
           </Link>
         </div>
-        <p className="text-xs text-gray-500">Open on the project's repository.</p>
+        <p className="text-xs text-gray-500">Open on the space's repository.</p>
       </div>
       {summaryView(state) === 'error' ? (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">

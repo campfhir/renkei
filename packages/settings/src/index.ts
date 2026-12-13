@@ -120,9 +120,9 @@ export interface OrgSettings {
   sandboxBrowserEnabled: boolean;
   /** Charts drawn from Mermaid text (sandbox_render_chart, chat_write_chart). */
   sandboxChartsEnabled: boolean;
-  /** Code projects: a repository cloned on the worker, commands run in it. */
+  /** Code spaces: a repository cloned on the worker, commands run in it. */
   sandboxWorkspacesEnabled: boolean;
-  /** Containers started beside a code project's checkout; needs workspaces. */
+  /** Containers started beside a code space's checkout; needs workspaces. */
   sandboxServicesEnabled: boolean;
   /** A caller's Python run over their own staged files (sandbox_run_python). */
   sandboxScriptsEnabled: boolean;
@@ -296,7 +296,7 @@ export interface OrgSettings {
   /**
    * Tools the organization holds as high risk for everyone, whatever a
    * person's own lists say: an agent batch holding one always waits for a
-   * person, a code project's Auto mode still asks before one, and a chat
+   * person, a code space's Auto mode still asks before one, and a chat
    * cannot be told to "always allow" one or allow it for the whole chat.
    * Seeded by migration 196 with the tools whose effect is hard to take
    * back or reaches other people (sending mail, merging, deleting or
@@ -393,15 +393,15 @@ export interface OrgSettings {
    * further work in it is refused, in bytes. Enforced by the sandbox
    * worker on each write, so a change applies to existing checkouts
    * within the cache window. A person may ask for more than this for one
-   * project; an approved request (sandbox_size_requests) raises the limit
-   * for that project only, never for the org.
+   * space; an approved request (sandbox_size_requests) raises the limit
+   * for that space only, never for the org.
    */
   sandboxWorkspaceMaxBytes: number;
   /** RLIMIT_AS for one sandbox_run_python run, in bytes. */
   sandboxScriptMemoryBytes: number;
-  /** Each code-project service container's memory ceiling, in bytes. */
+  /** Each code-space service container's memory ceiling, in bytes. */
   sandboxServiceMemoryBytes: number;
-  /** Each code-project service container's process ceiling. */
+  /** Each code-space service container's process ceiling. */
   sandboxServicePids: number;
   /**
    * How long an evicted sandbox's archive is kept when nobody comes back
@@ -418,7 +418,7 @@ export interface OrgSettings {
    */
   admanagerProductName: string;
   /**
-   * The host name code-project previews are served on, e.g.
+   * The host name code-space previews are served on, e.g.
    * `preview.example.com`: a separate origin from the app's, so a preview's
    * own HTML and script never run where the app's session is. The
    * operator's reverse proxy forwards that host to the app's
@@ -959,7 +959,7 @@ export async function getWorkspaceLimitBytes(subject: string): Promise<Result<nu
   const org = await getOrgSettings();
   if (!org.ok) return org;
   const rows = await wrapAsync(
-    () => getDataStore().codeProjects.approvedSizes(subject),
+    () => getDataStore().codeSpaces.approvedSizes(subject),
     'DB_ERROR' as const
   );
   if (!rows.ok) return ok(org.val.sandboxWorkspaceMaxBytes);

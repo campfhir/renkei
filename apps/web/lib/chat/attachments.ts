@@ -1,18 +1,18 @@
 /**
- * Artifacts — a chat's attachments and a project's files, one kind of
+ * Artifacts — a chat's attachments and a space's files, one kind of
  * row (migration 163): bytes in the org's object store, a metadata row
  * here, and the text extracted at upload so the model can read a file on
  * any provider. Bytes and text alike are sealed under the row's key
  * (content-crypto.ts): the store holds a `renc2b` buffer it cannot read,
  * and `readAttachmentBytes` is the one way back to the file. A row
  * belongs to the person who uploaded it (or whose chat produced it); a
- * chat holds it by `chat_id`, a project through an
- * `artifact_references` row that also says how the project's chats use
+ * chat holds it by `chat_id`, a space through an
+ * `artifact_references` row that also says how the space's chats use
  * it. Every operation is scoped by the owner (uploads) or by the access
  * the caller already resolved (reads — artifact-access.ts).
  */
 
-import { getDataStore, type ArtifactRecord, type ProjectArtifactRecord } from '@renkei/db';
+import { getDataStore, type ArtifactRecord, type SpaceArtifactRecord } from '@renkei/db';
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { LlmContentBlock } from '@renkei/agent-llm';
@@ -109,9 +109,9 @@ const SEALED_CONTENT_TYPE = 'application/octet-stream';
 /**
  * Which key seals a row's extracted text: its own (`artifact`), or —
  * a plain chat upload, or a row from before artifacts had keys of their
- * own — the key of the chat or project it lives in (`key_ref`).
+ * own — the key of the chat or space it lives in (`key_ref`).
  */
-export type ArtifactKeyKind = 'artifact' | 'chat' | 'chat_project';
+export type ArtifactKeyKind = 'artifact' | 'chat' | 'space';
 
 export interface AttachmentRow {
   id: string;
@@ -140,15 +140,15 @@ export interface AttachmentRow {
   updatedAt: Date;
 }
 
-/** How a project's chats use one artifact (artifact_references.mode). */
+/** How a space's chats use one artifact (artifact_references.mode). */
 export type ReferenceMode = 'always' | 'on_demand';
 
 export function isReferenceMode(value: unknown): value is ReferenceMode {
   return value === 'always' || value === 'on_demand';
 }
 
-/** An artifact as one project holds it. */
-export interface ProjectArtifactRow extends AttachmentRow {
+/** An artifact as one space holds it. */
+export interface SpaceArtifactRow extends AttachmentRow {
   referenceId: string;
   mode: ReferenceMode;
   addedBy: string;
@@ -167,8 +167,7 @@ function recordOf(record: ArtifactRecord): AttachmentRow {
     sizeBytes: record.sizeBytes,
     extractStatus: record.extractStatus,
     origin: record.origin,
-    keyKind:
-      record.keyKind === 'chat' || record.keyKind === 'chat_project' ? record.keyKind : 'artifact',
+    keyKind: record.keyKind === 'chat' || record.keyKind === 'space' ? record.keyKind : 'artifact',
     keyRef: record.keyRef,
     summary: record.summary,
     keywords: record.keywords,
@@ -178,7 +177,7 @@ function recordOf(record: ArtifactRecord): AttachmentRow {
   };
 }
 
-function projectRecordOf(record: ProjectArtifactRecord): ProjectArtifactRow {
+function spaceRecordOf(record: SpaceArtifactRecord): SpaceArtifactRow {
   return {
     ...recordOf(record),
     referenceId: record.referenceId,
@@ -862,40 +861,40 @@ export async function listAttachments(home: { chatId: string }): Promise<Attachm
   return (await getDataStore().artifacts.listByChat(home.chatId)).map(recordOf);
 }
 
-/** The artifacts one project holds, in the order they were attached. */
-export async function listProjectArtifacts(projectId: string): Promise<ProjectArtifactRow[]> {
-  if (!isUuid(projectId)) return [];
-  return (await getDataStore().artifacts.listForProject(projectId)).map(projectRecordOf);
+/** The artifacts one space holds, in the order they were attached. */
+export async function listSpaceArtifacts(spaceId: string): Promise<SpaceArtifactRow[]> {
+  if (!isUuid(spaceId)) return [];
+  return (await getDataStore().artifacts.listForSpace(spaceId)).map(spaceRecordOf);
 }
 
-/** One artifact as one project holds it, or null when the project does not. */
-export async function getProjectArtifact(
-  projectId: string,
+/** One artifact as one space holds it, or null when the space does not. */
+export async function getSpaceArtifact(
+  spaceId: string,
   artifactId: string
-): Promise<ProjectArtifactRow | null> {
-  if (!isUuid(projectId) || !isUuid(artifactId)) return null;
-  const record = await getDataStore().artifacts.getForProject(projectId, artifactId);
-  return record ? projectRecordOf(record) : null;
+): Promise<SpaceArtifactRow | null> {
+  if (!isUuid(spaceId) || !isUuid(artifactId)) return null;
+  const record = await getDataStore().artifacts.getForSpace(spaceId, artifactId);
+  return record ? spaceRecordOf(record) : null;
 }
 
-/** The projects that hold one artifact. */
+/** The spaces that hold one artifact. */
 export async function listReferencesOf(
   artifactId: string
-): Promise<{ referenceId: string; projectId: string; mode: ReferenceMode; addedBy: string }[]> {
+): Promise<{ referenceId: string; spaceId: string; mode: ReferenceMode; addedBy: string }[]> {
   if (!isUuid(artifactId)) return [];
   const rows = await getDataStore().artifacts.listReferences(artifactId);
   return rows.map((row) => ({
     referenceId: row.referenceId,
-    projectId: row.projectId,
+    spaceId: row.spaceId,
     mode: row.mode === 'always' ? 'always' : 'on_demand',
     addedBy: row.addedBy,
   }));
 }
 
-/** Attaches (or re-attaches, keeping the row) an artifact to a project. */
-export async function addProjectReference(input: {
+/** Attaches (or re-attaches, keeping the row) an artifact to a space. */
+export async function addSpaceReference(input: {
   artifactId: string;
-  projectId: string;
+  spaceId: string;
   mode: ReferenceMode;
   addedBy: string;
 }): Promise<{ referenceId: string }> {
@@ -904,16 +903,16 @@ export async function addProjectReference(input: {
 
 export async function setReferenceMode(input: {
   artifactId: string;
-  projectId: string;
+  spaceId: string;
   mode: ReferenceMode;
 }): Promise<boolean> {
   return getDataStore().artifacts.setReferenceMode(input);
 }
 
-/** Detaches an artifact from a project; the artifact itself stays. */
-export async function removeProjectReference(input: {
+/** Detaches an artifact from a space; the artifact itself stays. */
+export async function removeSpaceReference(input: {
   artifactId: string;
-  projectId: string;
+  spaceId: string;
 }): Promise<boolean> {
   return getDataStore().artifacts.removeReference(input);
 }

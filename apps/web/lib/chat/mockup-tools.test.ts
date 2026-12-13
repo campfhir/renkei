@@ -19,7 +19,7 @@ const context: LocalToolContext = {
   subject: 'u1',
   chatId: 'c1',
   cipher: testCipher,
-  projectId: null,
+  spaceId: null,
   readOnly: false,
 };
 

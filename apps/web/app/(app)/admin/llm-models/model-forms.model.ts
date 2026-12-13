@@ -134,9 +134,9 @@ export interface ModelUsage {
   names: string[];
   /** People whose preferred chat model it is. */
   preferences: number;
-  /** People whose preferred code project model it is. */
+  /** People whose preferred code space model it is. */
   codePreferences: number;
-  projects: number;
+  spaces: number;
   chats: number;
   agents: number;
 }
@@ -653,9 +653,9 @@ export function removalView(state: ModelFormsState): RemovalView | null {
     ? [
         usage.preferences > 0 ? counted(usage.preferences, 'preferred chat model') : null,
         usage.codePreferences > 0
-          ? counted(usage.codePreferences, 'preferred code project model')
+          ? counted(usage.codePreferences, 'preferred code space model')
           : null,
-        usage.projects > 0 ? counted(usage.projects, 'project') : null,
+        usage.spaces > 0 ? counted(usage.spaces, 'space') : null,
         usage.chats > 0 ? counted(usage.chats, 'chat') : null,
         usage.agents > 0 ? counted(usage.agents, 'bot') : null,
       ].filter((part) => part !== null)

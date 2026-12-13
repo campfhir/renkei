@@ -6,7 +6,7 @@
  */
 
 jest.mock('@/lib/chat/access', () => ({ resolveResourceAccess: jest.fn() }));
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));
 jest.mock('./access', () => ({ ...jest.requireActual('./access'), grantScopes: jest.fn() }));
 jest.mock('./host-variables', () => ({
@@ -19,7 +19,7 @@ jest.mock('./bitbucket-browse', () => ({ bitbucketAuthOf: jest.fn(() => 'bitbuck
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/log-actor', () => ({ whoIs: jest.fn(async () => ({})) }));
 jest.mock('@/lib/ci/environments', () => ({
-  projectEnvironments: jest.fn(async () => [
+  spaceEnvironments: jest.fn(async () => [
     { name: 'production', production: true, branches: ['main'] },
   ]),
 }));
@@ -28,7 +28,7 @@ import { saveSecretsFromCard } from './pipeline-secrets';
 
 const mocks = {
   access: jest.requireMock<{ resolveResourceAccess: jest.Mock }>('@/lib/chat/access'),
-  projects: jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects'),
+  spaces: jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces'),
   settings: jest.requireMock<{ getOrgSettings: jest.Mock }>('@renkei/settings'),
   scopes: jest.requireMock<{ grantScopes: jest.Mock }>('./access'),
   host: jest.requireMock<{ applyGithubVariables: jest.Mock; applyBitbucketVariables: jest.Mock }>(
@@ -41,7 +41,7 @@ const save = (extra: Partial<Parameters<typeof saveSecretsFromCard>[0]> = {}) =>
   saveSecretsFromCard({
     subject: 'ann',
     origin: 'https://r.example',
-    projectId: 'p1',
+    spaceId: 'p1',
     secrets: { DEPLOY_TOKEN: 'hunter2-value' },
     ...extra,
   });
@@ -49,7 +49,7 @@ const save = (extra: Partial<Parameters<typeof saveSecretsFromCard>[0]> = {}) =>
 beforeEach(() => {
   jest.clearAllMocks();
   mocks.access.resolveResourceAccess.mockResolvedValue({ role: 'editor' });
-  mocks.projects.getProjectRow.mockResolvedValue({
+  mocks.spaces.getSpaceRow.mockResolvedValue({
     id: 'p1',
     name: 'Site',
     kind: 'code',
@@ -94,14 +94,14 @@ describe('saveSecretsFromCard', () => {
     expect(await save()).toMatchObject({ ok: false });
     expect(await save({ environment: 'moon' })).toMatchObject({
       ok: false,
-      error: 'The project has no environment of that name.',
+      error: 'The space has no environment of that name.',
     });
     expect(mocks.host.applyGithubVariables).not.toHaveBeenCalled();
   });
 
-  it('refuses a project the person cannot open', async () => {
+  it('refuses a space the person cannot open', async () => {
     mocks.access.resolveResourceAccess.mockResolvedValueOnce(null);
-    expect(await save()).toEqual({ ok: false, error: 'No such code project.' });
+    expect(await save()).toEqual({ ok: false, error: 'No such code space.' });
   });
 
   it('passes on what the host refused, by name', async () => {

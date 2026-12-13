@@ -3,7 +3,7 @@
  *
  *   - Delete: the impact as the server worked it out, hand-over or
  *     deletion, the new owner, and what is in flight;
- *   - Copy: the copy's name and the project it goes to;
+ *   - Copy: the copy's name and the space it goes to;
  *   - Rename: the new name.
  *
  * The dialogs make the calls and dispatch what the person did and what
@@ -17,7 +17,7 @@ import type { ArtifactImpact } from '@/lib/chat/artifact-library';
 import { personName, type Person } from './share-modal.model';
 
 /** What a delete dialog works from when the impact could not be read. */
-export const NO_IMPACT: ArtifactImpact = { projects: [], sharedWith: [], chat: null };
+export const NO_IMPACT: ArtifactImpact = { spaces: [], sharedWith: [], chat: null };
 
 // ---- Delete --------------------------------------------------------------
 
@@ -46,9 +46,9 @@ export const initialDelete: DeleteState = {
   error: null,
 };
 
-/** Whether anyone else reads the file: a project holds it, or it is shared. */
+/** Whether anyone else reads the file: a space holds it, or it is shared. */
 export function othersUse(impact: ArtifactImpact | null): boolean {
-  return impact ? impact.projects.length > 0 || impact.sharedWith.length > 0 : false;
+  return impact ? impact.spaces.length > 0 || impact.sharedWith.length > 0 : false;
 }
 
 export function deleteReducer(state: DeleteState, action: DeleteAction): DeleteState {
@@ -103,10 +103,10 @@ export function deleteFooter(state: DeleteState): {
   };
 }
 
-/** A project in the impact list: "Billing · 3 members · kept in context". */
-export function impactProjectLine(project: ArtifactImpact['projects'][number]): string {
-  return `${project.name} · ${project.members} ${project.members === 1 ? 'member' : 'members'}${
-    project.mode === 'always' ? ' · kept in context' : ''
+/** A space in the impact list: "Billing · 3 members · kept in context". */
+export function impactSpaceLine(space: ArtifactImpact['spaces'][number]): string {
+  return `${space.name} · ${space.members} ${space.members === 1 ? 'member' : 'members'}${
+    space.mode === 'always' ? ' · kept in context' : ''
   }`;
 }
 
@@ -132,28 +132,28 @@ export function defaultCopyName(filename: string): string {
 export interface CopyState {
   filename: string;
   /** Empty for "Nowhere yet". */
-  attachProjectId: string;
+  attachSpaceId: string;
   busy: boolean;
   error: string | null;
 }
 
 export type CopyAction =
   | { type: 'named'; filename: string }
-  | { type: 'projectChosen'; projectId: string }
+  | { type: 'spaceChosen'; spaceId: string }
   | { type: 'sent' }
   | { type: 'failed'; error: string | null }
   | { type: 'done' };
 
 export function initialCopy(filename: string): CopyState {
-  return { filename: defaultCopyName(filename), attachProjectId: '', busy: false, error: null };
+  return { filename: defaultCopyName(filename), attachSpaceId: '', busy: false, error: null };
 }
 
 export function copyReducer(state: CopyState, action: CopyAction): CopyState {
   switch (action.type) {
     case 'named':
       return { ...state, filename: action.filename };
-    case 'projectChosen':
-      return { ...state, attachProjectId: action.projectId };
+    case 'spaceChosen':
+      return { ...state, attachSpaceId: action.spaceId };
     case 'sent':
       return { ...state, busy: true, error: null };
     case 'failed':
@@ -166,11 +166,11 @@ export function copyReducer(state: CopyState, action: CopyAction): CopyState {
 /** What Make a copy sends: a blank name leaves the server to name it. */
 export function copyRequest(state: CopyState): {
   filename: string | undefined;
-  attachProjectId: string | null;
+  attachSpaceId: string | null;
 } {
   return {
     filename: state.filename.trim() || undefined,
-    attachProjectId: state.attachProjectId || null,
+    attachSpaceId: state.attachSpaceId || null,
   };
 }
 

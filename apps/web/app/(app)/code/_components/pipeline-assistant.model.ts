@@ -2,7 +2,7 @@
  * The pipeline builder's assistant panel (pipeline-assistant.tsx): the
  * conversation, what each answer proposes, applying a proposal to the
  * builder, and — for an operator — saving a building block the assistant
- * made from one of the project's blocks as a draft in the organization's
+ * made from one of the space's blocks as a draft in the organization's
  * catalogue. Tested in pipeline-assistant.model.test.ts.
  *
  * The conversation lives on the page only; each question sends it whole
@@ -242,9 +242,9 @@ export function fileCard(state: AssistantState, message: AssistantMessage): File
   };
 }
 
-/** The question the "Make it reusable" button asks about one of the project's blocks. */
+/** The question the "Make it reusable" button asks about one of the space's blocks. */
 export function reuseQuestion(block: { key: string; name: string }): string {
-  return `Turn the project’s block “${block.name}” (${block.key}) into a building block other projects can reuse.`;
+  return `Turn the space’s block “${block.name}” (${block.key}) into a building block other spaces can reuse.`;
 }
 
 /** The catalogue's create body (POST /api/admin/ci-blocks) for a message's building block. */
@@ -273,7 +273,7 @@ export interface ProposalCard {
   summary: string;
   /** “Pull requests: Node: test → Build billing”, one line a row. */
   rows: string[];
-  /** The project's own blocks it adds or changes, by name. */
+  /** The space's own blocks it adds or changes, by name. */
   ownBlocks: { key: string; name: string; description: string | null; isNew: boolean }[];
   unfinished: string[];
   applied: boolean;

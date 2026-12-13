@@ -30,7 +30,7 @@ export default async function FabricPage(): Promise<React.ReactNode> {
         Your workspaces, lakehouses, notebooks and data pipelines, with the role you hold in each.
         Fabric can take a while to hand over a definition: it opens on a page of its own that fills
         in when Fabric is ready, and you are notified if you have moved on. Changes go through CI —
-        ask in a chat to propose them to a code project, and its pipeline deploys them when merged
+        ask in a chat to propose them to a code space, and its pipeline deploys them when merged
         (see Deployments).
       </p>
       {!grant ? (

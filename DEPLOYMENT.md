@@ -394,7 +394,7 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   an X25519 keypair and registers itself in `delegate_instances`; a
   signed-in browser seals its person's user key (and automation key) to
   that public key, and the delegate opens those delegations to act. Run
-  several and the browser seals to each. It answers a chat's or project's
+  several and the browser seals to each. It answers a chat's or space's
   data key to the request that needs it,
   opens and seals a person's own values, holds every OAuth provider token
   (the `api` proxy attaches it; `oauth/exchange` trades a code for one
@@ -484,7 +484,7 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   a per-caller quota regardless of whether anything ever deletes them
   explicitly. **Which of the worker's features an organization gets is
   that organization's own setting** — admin → Settings → Sandbox: the
-  browser, charts, code workspaces, code project services, Python scripts,
+  browser, charts, code workspaces, code space services, Python scripts,
   and whether scripts may run on the worker's network — read per request
   by both the web app and the worker (migration 152 moved these out of
   the `SANDBOX_*_ENABLED` variables; see "Upgrading" below). What the
@@ -521,12 +521,12 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   `SANDBOX_ENV_SECRETS_KEY` (else `TOKEN_ENCRYPTION_KEY`) narrowed to its
   owner, so every replica can type it and a restart does not lock it;
   without either key it lives in this worker's memory and a restart locks
-  every secret until its owner unlocks it again. **Code projects** (`docs/sandbox-workspaces-design.md`):
+  every secret until its owner unlocks it again. **Code spaces** (`docs/sandbox-workspaces-design.md`):
   the organization's **Code workspaces** setting turns on the Code
   section and the `code_*` tools its chats get, letting people make a
-  code project from one of their
+  code space from one of their
   Bitbucket or GitHub repositories, paste its `.env`, and have the
-  project's chats work in it: read, edit, run the project's own
+  space's chats work in it: read, edit, run the space's own
   commands, commit, push.
   **Language servers for the code pane** (`docs/code-editor-design.md`
   § Language servers): the sandbox image also carries a language server
@@ -535,9 +535,9 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   (clangd), Go (gopls, with a Go toolchain), Rust (rust-analyzer, with a
   Rust toolchain), R and shell (bash-language-server with shellcheck) —
   which the worker starts on demand inside a
-  project's checkout, as the project's own uid, when someone opens a
+  space's checkout, as the space's own uid, when someone opens a
   file of that language in the pane; the browser's Monaco is the client,
-  relayed through the web app (`…/code/projects/[id]/lsp`). Nothing to
+  relayed through the web app (`…/code/spaces/[id]/lsp`). Nothing to
   configure: the worker probes its PATH at boot and logs which servers
   it found, and a language whose server is missing gets syntax colouring
   alone. The toolchains are the bulk of the image (Rust and the JDK
@@ -546,7 +546,7 @@ swapped for RabbitMQ/Kafka without touching producers or consumers):
   one and lose only that language. Each server is one more process in
   the sandbox container, sized by its language (tsserver and jdtls can
   each take a gigabyte on a large tree): raise `SANDBOX_WORKER_MEMORY`
-  accordingly for a deployment with many code projects open at once. A
+  accordingly for a deployment with many code spaces open at once. A
   server idle for ten minutes — no editor listening, nothing sent — is
   shut down; at most six run per checkout and forty-eight per worker.
   Files opened in the pane whose language has no server are counted in
@@ -560,12 +560,12 @@ DESC` says which server to add next.
   That volume has to be mounted: without it the checkouts sit in the
   container's own filesystem and vanish when it is recreated, after which
   every command in a checkout the database still calls ready answers
-  that the checkout is gone and the project has to be cloned again. That
+  that the checkout is gone and the space has to be cloned again. That
   answer says which of two things it found: a worker with no files for
-  the project at all (started without the volume, or a second instance
+  the space at all (started without the volume, or a second instance
   behind the same address — there must be exactly one `worker-sandbox`,
   since checkouts live on its disk, not in the database) or the
-  project's files minus this one checkout (removed). Every workspace the
+  space's files minus this one checkout (removed). Every workspace the
   worker describes carries `worker`, its hostname, and the chat's clone
   step prints it, so a clone on one worker and a loss on another read as
   two different names; `docker ps --filter name=sandbox` and
@@ -579,7 +579,7 @@ DESC` says which server to add next.
   boot, when root, the worker proves the drop works (setpriv present,
   `CAP_SETUID`/`CAP_SETGID`/`CAP_SETPCAP` held — Docker's defaults) and
   refuses to start otherwise, saying why. A
-  command has the container's network (a project's install and tests
+  command has the container's network (a space's install and tests
   need it), which is why `docker-compose.yaml` keeps this service off
   `renkei-internal` and on `renkei-sandbox` — a route out, plus the web
   app, the delegate's git proxy and the batch worker, which join that
@@ -606,7 +606,7 @@ DESC` says which server to add next.
   loss of privilege and still works), and runs every stateless service
   with a read-only root filesystem and no capabilities at all. Keep that
   shape on any other platform. `SANDBOX_ENV_SECRETS_KEY` (`openssl rand -base64 32`)
-  seals the `.env` a code project's commands run with
+  seals the `.env` a code space's commands run with
   (migration 101, `sandbox_env_secrets`); it falls back to
   `TOKEN_ENCRYPTION_KEY`, and a dedicated key is the recommendation so the
   web app never holds one that opens them. **Stateful**, unlike the queue
@@ -623,10 +623,10 @@ DESC` says which server to add next.
   where no organization will ever have either (commands then run
   unisolated by uid, and the worker's log says so).
 
-**Code project previews** (`docs/sandbox-workspaces-design.md`,
-"Previews"): with workspaces on, a project's chat can run the project's
+**Code space previews** (`docs/sandbox-workspaces-design.md`,
+"Previews"): with workspaces on, a space's chat can run the space's
 own server in its checkout and the web app relays it to a browser — a
-signed-in member's address under the project's routes, or a share link
+signed-in member's address under the space's routes, or a share link
 by token. The server listens on ports from the sandbox worker's own
 pool, `SANDBOX_PREVIEW_PORTS` as `low-high` (`10000-10050` unless set,
 in `.env`; a malformed value stops the worker's boot). The pool is a
@@ -636,12 +636,12 @@ preview ports the worker runs at once. Nothing is published on the
 container; the web app reaches the ports through the worker's bearer-
 keyed proxy.
 
-**Code project services** (`docs/sandbox-workspaces-design.md`,
-"Services"): with workspaces on, the organization's **Code project
-services** setting (the `code_service_*` tools a project's chats get, and
-the Organization → Code services page) lets a project's chat start a
+**Code space services** (`docs/sandbox-workspaces-design.md`,
+"Services"): with workspaces on, the organization's **Code space
+services** setting (the `code_service_*` tools a space's chats get, and
+the Organization → Code services page) lets a space's chat start a
 container beside its checkout (Postgres, Redis, a broker) for the
-project's tests, from the images the organization allows. The worker
+space's tests, from the images the organization allows. The worker
 needs a Docker engine for that — one that does not answer at boot makes
 services a capability the worker reports it lacks — and it should get
 one only through a socket proxy: `docker-compose.yml` (dev)
@@ -654,13 +654,13 @@ worker; start the stack with `docker compose --profile services up`.
 Copy that arrangement into a deployment that wants services — never
 mount `/var/run/docker.sock` into `worker-sandbox` itself, since the raw
 socket is the engine and so the host. The proxy is root's to reach
-inside the sandbox container: a project's own commands run as other uids
+inside the sandbox container: a space's own commands run as other uids
 (above) and cannot speak to it; what may run is decided by this worker
 against the organization's rules, never by a command. The worker refuses to start with the flag
 set and no engine answering, saying so. Services are created on an
 internal Docker network (`SANDBOX_SERVICES_NETWORK`, default
 `renkei-sandbox-services`; no route out of it), which this container
-joins at boot so a project's commands reach a service by address —
+joins at boot so a space's commands reach a service by address —
 `SANDBOX_CONTAINER_ID` names this container for that join (compose sets
 it to `renkei-worker-sandbox`; the hostname works when compose is left
 to set it). Each service is a plain container: no privileges,
@@ -669,7 +669,7 @@ organization's "Service memory" and "Service process limit" settings
 under admin → Settings → Sandbox, default 1 GB and 512, read as each
 container is created), no
 restart policy, no published ports; it is stopped and removed with its
-data a day after the project last ran a command, or when the chat
+data a day after the space last ran a command, or when the chat
 stops it. **The allow-list** is the organization's, at Organization →
 Code services: the deployment starts with a handful of public images
 (Postgres, pgvector, Redis, Valkey, MySQL, MariaDB, MongoDB, RabbitMQ,
@@ -750,7 +750,7 @@ variables are unread: delete them from `.env`, and turn features on or
 off per organization under admin → Settings → Sandbox. A new organization
 starts with every sandbox feature off.
 
-**A sandbox per person, agent and project (opt-in):** instead of a shared
+**A sandbox per person, agent and space (opt-in):** instead of a shared
 sandbox worker, the sandbox orchestrator (`worker-orchestrator`, the
 `orchestrator` compose profile) makes each scope a sandbox of its own on
 first use — a container on this host's Docker engine, or a microVM in an
@@ -768,7 +768,7 @@ worker makes its data store calls through the orchestrator and is handed
 its secrets sealed under that key; each of those calls is held to the
 people that sandbox serves. The
 orchestrator is the only container holding the engine's socket; no
-sandbox does. Code project services run inside each sandbox on an engine
+sandbox does. Code space services run inside each sandbox on an engine
 of its own (Podman) — on Azure as they are, on this host's Docker only
 with “Run sandboxes privileged” (a developer's machine).
 On Azure, leave the page's **Disk image** blank: the orchestrator has the
@@ -819,7 +819,7 @@ each call to whichever replica it likes. So the app does not use the
 shared address for a caller's calls. Every instance writes itself into
 `sandbox_instances` at boot (its name and its own address) and touches
 the row every ten seconds; the app assigns each caller — a person, or a
-code project — to one live instance on their first call
+code space — to one live instance on their first call
 (`sandbox_assignments`) and sends every later call for them straight to
 it (`packages/sandbox-client` routing). The shared `SANDBOX_WORKER_URL`
 is still what the app is given: it is used for what any instance answers
@@ -1096,9 +1096,9 @@ the request's origin is used) for the minted URLs to be reachable.
   (uploads) and reports a timeout error — if a request to the app still
   never returns, the layer eating it is in front of the app.
 
-### A host of their own for code-project previews
+### A host of their own for code-space previews
 
-A code-project preview is a repository's or a model's code answering in a
+A code-space preview is a repository's or a model's code answering in a
 browser. Served on the app's own address, its pages run where the app's
 session is and can call the app's API as whoever opened them. Give previews
 a host name of their own and that stops: set **Preview host** under
@@ -1132,10 +1132,10 @@ With the host set, preview addresses (the ones a chat answers with, the
 share links, `RENKEI_PREVIEW_URL` inside the preview) are on that host, and
 the app's own preview paths redirect there instead of serving. A share link
 is `https://preview.example.com/t/<token>/`. A member's preview is
-`https://preview.example.com/p/<project>/…`: the first visit bounces through
+`https://preview.example.com/p/<space>/…`: the first visit bounces through
 the app, which checks the person's session and hands them a one-minute
 ticket; the preview host then keeps its own cookie (`renkei_preview`,
-12 hours) and checks project access on every request. That cookie is signed
+12 hours) and checks space access on every request. That cookie is signed
 with a key derived from `TOKEN_ENCRYPTION_KEY`, so rotating that key signs
 everyone out of the preview host only. Previews on the one host can see each
 other's cookies; they cannot see the app's. Leave the setting empty and
@@ -1337,7 +1337,7 @@ again once.
 
 Chats watching a Bitbucket pull request hear about its pipeline and reviews
 through one webhook on the workspace, which covers every repository in it.
-It is registered from **Code projects → Targets**, on the Bitbucket service
+It is registered from **Code spaces → Targets**, on the Bitbucket service
 account's card, and that is the only way: Bitbucket's own settings pages
 make repository webhooks only, and a webhook added there by hand (carrying
 the secret in an `X-Renkei-Webhook-Secret` header or a `?secret=` query) is

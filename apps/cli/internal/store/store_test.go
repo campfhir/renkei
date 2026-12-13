@@ -18,13 +18,13 @@ func TestWithNoKeychainTheSignInIsKeptInTheOwnersFile(t *testing.T) {
 	if err != nil || inKeychain {
 		t.Fatalf("in keychain %v, %v", inKeychain, err)
 	}
-	stored.Projects["/work"] = "p1"
+	stored.Spaces["/work"] = "p1"
 	if err := Write(stored); err != nil {
 		t.Fatal(err)
 	}
 
 	read := Read()
-	if read.SignedIn() != (SignIn{Session: "a-session", UserKey: "a-key"}) || read.Projects["/work"] != "p1" {
+	if read.SignedIn() != (SignIn{Session: "a-session", UserKey: "a-key"}) || read.Spaces["/work"] != "p1" {
 		t.Fatalf("read %+v", read)
 	}
 	if info, _ := os.Stat(filepath.Join(os.Getenv("RENKEI_CONFIG_DIR"), "cli.json")); info.Mode().Perm()&0o077 != 0 {

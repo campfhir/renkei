@@ -17,7 +17,7 @@ import {
   deleteFooter,
   deleteReducer,
   deleteRequest,
-  impactProjectLine,
+  impactSpaceLine,
   initialCopy,
   initialDelete,
   initialRename,
@@ -36,7 +36,7 @@ const priya: Person = {
   displayName: 'Priya Friend',
 };
 
-const project = (more: Partial<ArtifactImpact['projects'][number]> = {}) => ({
+const space = (more: Partial<ArtifactImpact['spaces'][number]> = {}) => ({
   id: 'p1',
   name: 'Billing API',
   kind: 'chat',
@@ -46,11 +46,11 @@ const project = (more: Partial<ArtifactImpact['projects'][number]> = {}) => ({
 });
 
 const used: ArtifactImpact = {
-  projects: [project()],
+  spaces: [space()],
   sharedWith: [{ subject: 'priya', name: 'Priya Friend', email: 'priya@example.test' }],
   chat: null,
 };
-const alone: ArtifactImpact = { projects: [], sharedWith: [], chat: null };
+const alone: ArtifactImpact = { spaces: [], sharedWith: [], chat: null };
 
 const run = (actions: DeleteAction[], from: DeleteState = initialDelete) =>
   actions.reduce(deleteReducer, from);
@@ -109,9 +109,9 @@ describe('delete: the impact first', () => {
     expect(state.choice).toBe('delete');
   });
 
-  it('names each project with its members and whether it keeps the file in context', () => {
-    expect(impactProjectLine(project())).toBe('Billing API · 3 members');
-    expect(impactProjectLine(project({ members: 1, mode: 'always' }))).toBe(
+  it('names each space with its members and whether it keeps the file in context', () => {
+    expect(impactSpaceLine(space())).toBe('Billing API · 3 members');
+    expect(impactSpaceLine(space({ members: 1, mode: 'always' }))).toBe(
       'Billing API · 1 member · kept in context'
     );
   });
@@ -146,16 +146,16 @@ describe('copy', () => {
     expect(defaultCopyName('vendor-sdk-manual.txt')).toBe('vendor-sdk-manual (copy).txt');
     expect(defaultCopyName('README')).toBe('README (copy)');
     expect(defaultCopyName('.env')).toBe('.env (copy)');
-    expect(initialCopy('a.md')).toMatchObject({ filename: 'a (copy).md', attachProjectId: '' });
+    expect(initialCopy('a.md')).toMatchObject({ filename: 'a (copy).md', attachSpaceId: '' });
   });
 
-  it('sends the name as typed without its spaces, and the project only when one is chosen', () => {
+  it('sends the name as typed without its spaces, and the space only when one is chosen', () => {
     const named = copyReducer(initialCopy('a.txt'), { type: 'named', filename: '  mine.txt ' });
-    const state = copyReducer(named, { type: 'projectChosen', projectId: 'p1' });
-    expect(copyRequest(state)).toEqual({ filename: 'mine.txt', attachProjectId: 'p1' });
-    expect(copyRequest({ ...state, filename: '   ', attachProjectId: '' })).toEqual({
+    const state = copyReducer(named, { type: 'spaceChosen', spaceId: 'p1' });
+    expect(copyRequest(state)).toEqual({ filename: 'mine.txt', attachSpaceId: 'p1' });
+    expect(copyRequest({ ...state, filename: '   ', attachSpaceId: '' })).toEqual({
       filename: undefined,
-      attachProjectId: null,
+      attachSpaceId: null,
     });
   });
 

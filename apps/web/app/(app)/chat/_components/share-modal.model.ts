@@ -1,5 +1,5 @@
 /**
- * The sharing dialog (share-modal.tsx) for chats, projects, prompt
+ * The sharing dialog (share-modal.tsx) for chats, spaces, prompt
  * libraries and artifacts: who has access as last loaded, the person
  * being added (found by name or email in the directory), the role and
  * the expiry, and what is in flight.
@@ -154,6 +154,6 @@ export function shareIntro(kind: ResourceKind): string {
   return kind === 'chat'
     ? 'People you share with can read this chat and watch it live. Only you can continue it.'
     : kind === 'artifact'
-      ? 'Artifacts aren’t secret: anyone in a project or chat this file is used in can already read it. Sharing lets a person use it in projects of their own — attach it, read it, copy it — never change it.'
+      ? 'Artifacts aren’t secret: anyone in a space or chat this file is used in can already read it. Sharing lets a person use it in spaces of their own — attach it, read it, copy it — never change it.'
       : 'Only the people you add here can open this; its content is keyed to them.';
 }

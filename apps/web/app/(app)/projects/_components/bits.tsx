@@ -1,0 +1,68 @@
+'use client';
+
+/**
+ * The small pieces the Projects screens share: how a project is going
+ * and how far along a deliverable is, as badges; a plan's progress as a
+ * bar; and the people on a project as a row of faces.
+ */
+
+import PersonFace from '@/components/person-face';
+import { Badge, type BadgeTone } from '@renkei/ui';
+import { HEALTH_LABEL, type Health, type MemberView } from '@/lib/projects/plan';
+import { STATUS_LABEL, type DeliverableStatus } from '@/lib/projects/roles';
+
+const HEALTH_TONE: Record<Health, BadgeTone> = {
+  planning: 'neutral',
+  on_track: 'green',
+  needs_attention: 'amber',
+  done: 'blue',
+};
+
+export function HealthBadge({ health }: { health: Health }) {
+  return <Badge tone={HEALTH_TONE[health]}>{HEALTH_LABEL[health]}</Badge>;
+}
+
+const STATUS_TONE: Record<DeliverableStatus, BadgeTone> = {
+  not_started: 'neutral',
+  in_progress: 'blue',
+  in_review: 'amber',
+  done: 'green',
+};
+
+export function StatusBadge({ status }: { status: DeliverableStatus }) {
+  return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
+}
+
+/** How far along, 0 to 1, as a bar; `label` is what a screen reader hears. */
+export function ProgressBar({ value, label }: { value: number; label: string }) {
+  const percent = Math.round(value * 100);
+  return (
+    <div
+      role="progressbar"
+      aria-label={label}
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      className="h-1.5 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-800"
+    >
+      <div className="h-full rounded-full bg-blue-600" style={{ width: `${percent}%` }} />
+    </div>
+  );
+}
+
+/** The first few people on a project, overlapping, as decoration beside their count. */
+export function Faces({ members, most = 5 }: { members: MemberView[]; most?: number }) {
+  return (
+    <span className="flex -space-x-1">
+      {members.slice(0, most).map((member) => (
+        <PersonFace
+          key={member.subject}
+          subject={member.subject}
+          name={member.name}
+          size="sm"
+          className="ring-2 ring-white dark:ring-gray-950"
+        />
+      ))}
+    </span>
+  );
+}

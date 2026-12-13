@@ -1,6 +1,6 @@
 /**
  * The default tools forms (default-tools-form.tsx): the connectors a new
- * chat, or a new code project, starts with, as a table a person searches
+ * chat, or a new code space, starts with, as a table a person searches
  * and ticks. Nothing saved means the built-in default for the kind
  * applies; a connector that is always on for the kind is ticked and is
  * not a choice.

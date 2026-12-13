@@ -3,7 +3,7 @@
 /**
  * The composer's paperclip where it is a button of its own (a composer
  * wide enough not to fold its tools into "+"). It attaches a file at
- * once, except in a project's chat: there it opens a menu of two rows,
+ * once, except in a space's chat: there it opens a menu of two rows,
  * Attach a file and the switch for where uploads go, so a file picked
  * here needs no question about it. Open and closed are composer-tools-menu.model.ts's.
  */
@@ -28,7 +28,7 @@ export default function ComposerAttachMenu({
 }: {
   disabled: boolean;
   onAttach: () => void;
-  /** The switch for where uploads go, in a project's chat: on keeps them in artifacts. */
+  /** The switch for where uploads go, in a space's chat: on keeps them in artifacts. */
   drop: { name: string; on: boolean; onSwitch: () => void } | null;
   /** Where the composer hides the paperclip (folded into "+" when narrow). */
   className: string;

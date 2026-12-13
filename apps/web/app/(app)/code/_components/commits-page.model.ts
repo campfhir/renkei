@@ -58,8 +58,8 @@ export function commitsReducer(state: CommitsState, action: CommitsAction): Comm
 }
 
 /** The read the page makes for how much it asks for. */
-export function commitsUrl(projectId: string, max: number): string {
-  return `/api/code/projects/${projectId}/commits?max=${max}`;
+export function commitsUrl(spaceId: string, max: number): string {
+  return `/api/code/spaces/${spaceId}/commits?max=${max}`;
 }
 
 /** What the page shows: the reason a read failed, Reading…, an empty history, or the list. */

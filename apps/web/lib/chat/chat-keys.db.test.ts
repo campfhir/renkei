@@ -5,7 +5,7 @@
  * rows, revoking shuts them out again, a chat without a key mints one on
  * its owner's first access (wrapped for its existing viewers) and reads as
  * "no key" to a viewer until then, and deleting the chat takes the key
- * with it. The same for a project's instructions and memory.
+ * with it. The same for a space's instructions and memory.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -15,14 +15,14 @@ import { listResourceKeyHolders, openResourceKey } from '@renkei/user-keys';
 import {
   grantResourceAccess,
   resolveChatAccess,
-  resolveProjectAccess,
+  resolveSpaceAccess,
   revokeResourceGrant,
 } from './access';
 import { chatCiphersFor, revokeKey, shareKey } from './chat-keys';
 import { insertMessage, listMessages } from './messages';
 import { createChat, deleteChat, getChatRow } from './store';
-import { createProject, getProjectRow, openProjectInstructions, updateProject } from './projects';
-import { appendProjectMemory, readProjectMemory } from './memory';
+import { createSpace, getSpaceRow, openSpaceInstructions, updateSpace } from './spaces';
+import { appendSpaceMemory, readSpaceMemory } from './memory';
 import { appendUserMemory, readUserMemory } from './user-memory';
 import { searchChatMessages } from './search';
 
@@ -33,7 +33,7 @@ import { useTestDelegate } from '@/lib/test-support/delegate';
 
 const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 
-maybe('chat and project keys through the chat', () => {
+maybe('chat and space keys through the chat', () => {
   const delegate = useTestDelegate();
   const suiteId = randomUUID();
   const owner = `owner-${suiteId.slice(0, 8)}`;
@@ -41,7 +41,7 @@ maybe('chat and project keys through the chat', () => {
   const stranger = `stranger-${suiteId.slice(0, 8)}`;
   let chatId: string;
 
-  const ref = (id: string, kind: 'chat' | 'chat_project' = 'chat') => ({
+  const ref = (id: string, kind: 'chat' | 'space' = 'chat') => ({
     kind,
     resourceId: id,
   });
@@ -63,7 +63,7 @@ maybe('chat and project keys through the chat', () => {
   it('a new chat has a key, and its owner writes under it', async () => {
     chatId = await createChat({
       ownerSubject: owner,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -153,7 +153,7 @@ maybe('chat and project keys through the chat', () => {
     // A chat inserted outside the app (the sweep's starting point).
     const bareId = await getDataStore().chats.create({
       ownerSubject: owner,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -196,29 +196,27 @@ maybe('chat and project keys through the chat', () => {
     expect(ciphers.get(chatId)?.keyId).not.toBeNull(); // opened as its owner (no grant) — see chatCiphersFor
   });
 
-  it('a project’s instructions and memory are under the project’s key, shared with it', async () => {
-    const projectId = await createProject({
+  it('a space’s instructions and memory are under the space’s key, shared with it', async () => {
+    const spaceId = await createSpace({
       ownerSubject: owner,
       name: 'Ledger',
       description: null,
       instructions: 'Always cite the ticket.',
       toolConfig: null,
     });
-    if (!projectId) throw new Error('no project');
-    expect((await openResourceKey(ref(projectId, 'chat_project'), owner)).ok).toBe(true);
-    const raw = await getDataStore().chatProjects.get(projectId);
+    if (!spaceId) throw new Error('no space');
+    expect((await openResourceKey(ref(spaceId, 'space'), owner)).ok).toBe(true);
+    const raw = await getDataStore().spaces.get(spaceId);
     expect(raw?.instructions && isResourceEncrypted(raw.instructions)).toBe(true);
 
-    const asOwner = await resolveProjectAccess(owner, projectId);
+    const asOwner = await resolveSpaceAccess(owner, spaceId);
     if (!asOwner) throw new Error('owner');
-    const row = await getProjectRow(projectId);
+    const row = await getSpaceRow(spaceId);
     if (!row) throw new Error('row');
-    expect(openProjectInstructions(row, asOwner.cipher)).toBe('Always cite the ticket.');
-    expect(await updateProject(projectId, { instructions: 'Cite twice.' }, asOwner.cipher)).toBe(
-      true
-    );
-    await appendProjectMemory({
-      projectId,
+    expect(openSpaceInstructions(row, asOwner.cipher)).toBe('Always cite the ticket.');
+    expect(await updateSpace(spaceId, { instructions: 'Cite twice.' }, asOwner.cipher)).toBe(true);
+    await appendSpaceMemory({
+      spaceId,
       content: 'The ledger closes on the 5th.',
       authorSubject: owner,
       chatId: null,
@@ -226,23 +224,21 @@ maybe('chat and project keys through the chat', () => {
     });
 
     // A grantee opens both through the share's wrapping.
-    await grantResourceAccess(owner, 'chat_project', projectId, {
+    await grantResourceAccess(owner, 'space', spaceId, {
       granteeSubject: friend,
       role: 'viewer',
       expiresAt: null,
     });
-    expect(await shareKey('chat_project', { id: projectId, ownerSubject: owner }, friend)).toBe(
-      true
-    );
-    const asFriend = await resolveProjectAccess(friend, projectId);
+    expect(await shareKey('space', { id: spaceId, ownerSubject: owner }, friend)).toBe(true);
+    const asFriend = await resolveSpaceAccess(friend, spaceId);
     if (!asFriend) throw new Error('friend');
-    const after = await getProjectRow(projectId);
+    const after = await getSpaceRow(spaceId);
     if (!after) throw new Error('row');
-    expect(openProjectInstructions(after, asFriend.cipher)).toBe('Cite twice.');
-    const memory = await readProjectMemory(projectId, asFriend.cipher);
+    expect(openSpaceInstructions(after, asFriend.cipher)).toBe('Cite twice.');
+    const memory = await readSpaceMemory(spaceId, asFriend.cipher);
     expect(memory.entries.map((entry) => entry.content)).toEqual(['The ledger closes on the 5th.']);
     // Nobody else resolves.
-    expect(await resolveProjectAccess(stranger, projectId)).toBeNull();
+    expect(await resolveSpaceAccess(stranger, spaceId)).toBeNull();
   });
 
   it('a person’s memory is under their own key alone', async () => {

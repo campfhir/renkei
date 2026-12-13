@@ -1,5 +1,5 @@
 /**
- * The code_pr_* tools: how a chat in a code project watches a pull
+ * The code_pr_* tools: how a chat in a code space watches a pull
  * request and acts on what happens to it. A person tells the chat what to
  * do ("merge it when it passes, fix it when it fails"); the chat
  * subscribes with that instruction (code_pr_subscribe) and ends its
@@ -10,7 +10,7 @@
  *
  * The subscription is the chatting person's own (one per person and pull
  * request; subscribing from another chat moves it there), and every read
- * and the merge go through their own grant on the project's host. The
+ * and the merge go through their own grant on the space's host. The
  * instruction is sealed under the chat's key, like the chat's own
  * messages. A merge is never on the model's word alone: code_pr_merge
  * refuses unless the host reports the pull request open, clean, not
@@ -65,7 +65,7 @@ const EVENTS_SHOWN = 8;
 const numberProperty = {
   type: 'integer',
   minimum: 1,
-  description: 'The pull request’s number on the project’s repository.',
+  description: 'The pull request’s number on the space’s repository.',
 };
 
 function prNumberOf(value: unknown): number | null {
@@ -156,7 +156,7 @@ export function renderStatus(
 /** Where updates come from on each host — what the person may have to set up once. */
 function deliveryNote(provider: string): string {
   return provider === ATLASSIAN_BITBUCKET
-    ? ' Updates arrive only if the repository’s Bitbucket workspace has Renkei’s webhook, which an administrator registers once under Code projects → Targets; if nothing ever arrives, that is the first thing to check.'
+    ? ' Updates arrive only if the repository’s Bitbucket workspace has Renkei’s webhook, which an administrator registers once under Code spaces → Targets; if nothing ever arrives, that is the first thing to check.'
     : '';
 }
 
@@ -180,7 +180,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
       def: {
         name: PR_TOOL_NAMES.subscribe,
         description:
-          'Watch a pull request on this project’s repository: when its pipeline finishes or a review ' +
+          'Watch a pull request on this space’s repository: when its pipeline finishes or a review ' +
           'is submitted, this chat is woken with what happened, as a new message, and can act on it. ' +
           'Use it right after you open a pull request, when your instructions say to watch the ones ' +
           'you open (then there is no `watch`, so both are watched, and no `instruction`), and whenever the ' +
@@ -219,7 +219,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
       },
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
-        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        if (!context.spaceId) return errorResult('This chat is not in a code space.');
         const number = prNumberOf(input.number);
         if (!number) return errorResult('Which pull request? Give its number.');
         const watch = watchOf(input.watch);
@@ -260,9 +260,9 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           instructionSealed = sealed.val;
         }
         const autoMerge = input.mergeWhenGreen === true && watch.pipelines;
-        await getDataStore().codeProjects.savePrSubscription({
+        await getDataStore().codeSpaces.savePrSubscription({
           ...keyOf(context, number),
-          projectId: context.projectId,
+          spaceId: context.spaceId,
           chatId: context.chatId,
           watchPipelines: watch.pipelines,
           watchReviews: watch.reviews,
@@ -275,10 +275,10 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.subscribed',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             chatId: context.chatId,
             number,
             pipelines: watch.pipelines,
@@ -325,15 +325,15 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         const number = prNumberOf(input.number);
         if (!number) return errorResult('Which pull request? Give its number.');
         const key = keyOf(context, number);
-        const existing = await getDataStore().codeProjects.getActivePrSubscription(key);
+        const existing = await getDataStore().codeSpaces.getActivePrSubscription(key);
         if (!existing) return textResult(`You were not subscribed to #${number}.`);
-        await getDataStore().codeProjects.cancelPrSubscription(key);
+        await getDataStore().codeSpaces.cancelPrSubscription(key);
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.unsubscribed',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
-          details: { projectId: context.projectId, chatId: context.chatId, number },
+          details: { spaceId: context.spaceId, chatId: context.chatId, number },
         });
         return textResult(`No longer watching #${number}.`);
       },
@@ -342,7 +342,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
       def: {
         name: PR_TOOL_NAMES.status,
         description:
-          'A pull request on this project’s repository as its host reports it now — state, head ' +
+          'A pull request on this space’s repository as its host reports it now — state, head ' +
           'commit, every check on it, each reviewer’s standing — and, when you are subscribed, the ' +
           'instruction and what has arrived. Read it when woken by an update before acting, and ' +
           'before code_pr_merge.',
@@ -358,14 +358,12 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         if (!number) return errorResult('Which pull request? Give its number.');
         const read = await readPrSnapshot(hostContext(context), number);
         if (!read.ok) return errorResult(read.error);
-        const row = await getDataStore().codeProjects.getActivePrSubscription(
-          keyOf(context, number)
-        );
+        const row = await getDataStore().codeSpaces.getActivePrSubscription(keyOf(context, number));
         const elsewhere = row ? row.chatId !== context.chatId : false;
         const instruction =
           row?.instructionSealed && !elsewhere ? context.cipher.open(row.instructionSealed) : null;
         const events = row
-          ? await getDataStore().codeProjects.listPrEvents(row.id, EVENTS_SHOWN)
+          ? await getDataStore().codeSpaces.listPrEvents(row.id, EVENTS_SHOWN)
           : [];
         const status = renderStatus(
           read.pr,
@@ -374,7 +372,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         );
         // Merged or closed: nothing more is to come, so the watch is over.
         if (row && !elsewhere && read.pr.state !== 'open') {
-          await getDataStore().codeProjects.endPrSubscription(row.id, 'resolved');
+          await getDataStore().codeSpaces.endPrSubscription(row.id, 'resolved');
           return textResult(
             `${status}\nIt is ${read.pr.state}, so this chat has stopped watching it.`
           );
@@ -386,7 +384,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
       def: {
         name: PR_TOOL_NAMES.merge,
         description:
-          'Merge a pull request on this project’s repository, with the host’s default merge method. ' +
+          'Merge a pull request on this space’s repository, with the host’s default merge method. ' +
           'Only when the person asked for it to be merged (now, or in the instruction they gave when ' +
           'subscribing). It is refused unless the host reports it open, without conflicts, not ' +
           'blocked by a reviewer asking for changes, and with every check on its head commit passed; ' +
@@ -409,7 +407,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           subject: context.subject,
           origin: deps.origin,
         });
-        if (!adapter) return errorResult('This project’s host is not supported.');
+        if (!adapter) return errorResult('This space’s host is not supported.');
         const merged = await adapter.mergePullRequest(deps.repoFullName, number);
         const about = {
           component: 'code/pr-tools',
@@ -428,19 +426,19 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.merged',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             chatId: context.chatId,
             number,
             headSha: read.pr.headSha,
           },
         });
-        const watch = await getDataStore().codeProjects.getActivePrSubscription(
+        const watch = await getDataStore().codeSpaces.getActivePrSubscription(
           keyOf(context, number)
         );
-        if (watch) await getDataStore().codeProjects.endPrSubscription(watch.id, 'resolved');
+        if (watch) await getDataStore().codeSpaces.endPrSubscription(watch.id, 'resolved');
         logger.info("{actor}'s chat merged pull request #{pr} on {repo}", about);
         return textResult(
           `Merged #${number} “${read.pr.title}” into ${read.pr.destinationBranch}. ${merged.url}` +

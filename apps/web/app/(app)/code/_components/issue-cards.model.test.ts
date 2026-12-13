@@ -1,6 +1,6 @@
 /**
  * The issue cards beside the active chat (issue-cards.model.ts). The
- * browser spec (issue-cards.spec.ts) keeps both cards drawn on the project
+ * browser spec (issue-cards.spec.ts) keeps both cards drawn on the space
  * page and at phone width; the "say nothing" cases are here, and the real
  * route's empty answer is its route test.
  */

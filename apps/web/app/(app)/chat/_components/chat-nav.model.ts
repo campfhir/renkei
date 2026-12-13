@@ -177,29 +177,29 @@ export function chatListView(
 export type RowAction = 'rename' | 'move' | 'share' | 'archive' | 'delete';
 
 /**
- * A row's menu. A chat in a code project belongs to its repository and a
- * temporary chat stands outside projects (lib/chat/temporary.ts), so
- * neither is moved into a chat project from here.
+ * A row's menu. A chat in a code space belongs to its repository and a
+ * temporary chat stands outside spaces (lib/chat/temporary.ts), so
+ * neither is moved into a chat space from here.
  */
-export function rowActions(chat: Pick<ChatListItem, 'projectKind' | 'temporary'>): RowAction[] {
-  return chat.projectKind === 'code' || chat.temporary
+export function rowActions(chat: Pick<ChatListItem, 'spaceKind' | 'temporary'>): RowAction[] {
+  return chat.spaceKind === 'code' || chat.temporary
     ? ['rename', 'share', 'archive', 'delete']
     : ['rename', 'move', 'share', 'archive', 'delete'];
 }
 
 /** Which kind of chat a row is, for the mark at its head. */
-export type ChatRowKind = 'chat' | 'project' | 'code' | 'local' | 'temporary';
+export type ChatRowKind = 'chat' | 'space' | 'code' | 'local' | 'temporary';
 
 /**
- * A chat in a local code project has a mark of its own — a computer — so
+ * A chat in a local code space has a mark of its own — a computer — so
  * the ones that work on the person's machine are told apart at a glance.
  */
 export function rowKind(
-  chat: Pick<ChatListItem, 'projectId' | 'projectKind' | 'projectLocal' | 'temporary'>
+  chat: Pick<ChatListItem, 'spaceId' | 'spaceKind' | 'spaceLocal' | 'temporary'>
 ): ChatRowKind {
-  if (chat.projectKind === 'code') return chat.projectLocal ? 'local' : 'code';
-  if (chat.projectId) return 'project';
-  // A temporary chat is never in a project (lib/chat/temporary.ts).
+  if (chat.spaceKind === 'code') return chat.spaceLocal ? 'local' : 'code';
+  if (chat.spaceId) return 'space';
+  // A temporary chat is never in a space (lib/chat/temporary.ts).
   if (chat.temporary) return 'temporary';
   return 'chat';
 }

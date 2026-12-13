@@ -2,7 +2,7 @@
  * renkei_link — where things are in the app, as links the person can
  * follow: the pages of the menu, a setting or connector down to the element
  * that holds it (lib/app-places.ts, the top-bar search's own index), and the
- * person's own projects, code projects and prompt libraries by name.
+ * person's own spaces, code spaces and prompt libraries by name.
  *
  * Every link is absolute, built on the address the person reached the app
  * at (shared.ts's linkTo): the app stands behind a proxy, and a model left
@@ -91,22 +91,28 @@ export const APP_PAGES: readonly AppPage[] = [
   },
   {
     title: 'Projects',
-    href: '/chat/projects',
-    about: 'Chat projects: shared instructions, memory and files.',
-    keywords: 'chat projects workspace',
+    href: '/projects',
+    about: 'Projects: a plan with milestones and deliverables, and the people working through it.',
+    keywords: 'project plan milestones deliverables stakeholders roadmap',
+  },
+  {
+    title: 'Spaces',
+    href: '/spaces',
+    about: 'Chat spaces: shared instructions, memory and files.',
+    keywords: 'chat spaces workspace',
   },
   {
     title: 'Code',
     href: '/code',
     about:
-      'Code projects: a repository to work in. Each has an Environments page: the environments it deploys to, the branches assigned to them, and each branch’s pipeline, runs and variables.',
+      'Code spaces: a repository to work in. Each has an Environments page: the environments it deploys to, the branches assigned to them, and each branch’s pipeline, runs and variables.',
     keywords:
-      'code projects repository repositories git deploys deployments environments production pipeline variables secrets',
+      'code spaces repository repositories git deploys deployments environments production pipeline variables secrets',
   },
   {
-    title: 'New code project',
+    title: 'New code space',
     href: '/code/new',
-    about: 'Make a code project on a Bitbucket or GitHub repository.',
+    about: 'Make a code space on a Bitbucket or GitHub repository.',
     keywords: 'create repository clone',
   },
   {
@@ -131,7 +137,7 @@ export const APP_PAGES: readonly AppPage[] = [
     title: 'Preferences',
     href: '/preferences',
     about:
-      'Appearance, voice, models, chats, tool permissions, high-risk tools for bots and code projects, notifications, security and your data — one section each.',
+      'Appearance, voice, models, chats, tool permissions, high-risk tools for bots and code spaces, notifications, security and your data — one section each.',
     keywords: 'settings options theme',
   },
   {
@@ -231,7 +237,7 @@ function pageDestinations(operator: boolean, connected: ReadonlySet<string>): De
   }));
 }
 
-/** The person's own projects, code projects and prompt libraries, by name. */
+/** The person's own spaces, code spaces and prompt libraries, by name. */
 async function ownDestinations(subject: string): Promise<Destination[]> {
   const [sidebar, libraries] = await Promise.all([
     loadChatSidebar(subject).catch(() => null),
@@ -245,14 +251,14 @@ async function ownDestinations(subject: string): Promise<Destination[]> {
     haystack: `${label} ${kind} ${extra}`.toLowerCase(),
   });
   return [
-    ...(sidebar?.projects ?? []).map((project) =>
-      named(project.name, `/chat/projects/${project.id}`, 'Chat project')
+    ...(sidebar?.spaces ?? []).map((space) =>
+      named(space.name, `/spaces/${space.id}`, 'Chat space')
     ),
-    ...(sidebar?.code.projects ?? []).map((project) =>
+    ...(sidebar?.code.spaces ?? []).map((space) =>
       named(
-        project.name,
-        `/code/${project.id}`,
-        `Code project${project.repoFullName ? ` on ${project.repoFullName}` : ''}`,
+        space.name,
+        `/code/${space.id}`,
+        `Code space${space.repoFullName ? ` on ${space.repoFullName}` : ''}`,
         'repository'
       )
     ),
@@ -291,14 +297,14 @@ export function navigationTools(): LocalTool[] {
       def: {
         name: LINK_TOOL,
         description:
-          'Links to places in Renkei itself: a page (Preferences, Connectors, My usage, Code, Prompt libraries, …), a specific setting or connector card (e.g. "dark mode", "notifications", "github"), or one of this person\'s own projects, code projects or prompt libraries by name. Call it whenever a reply should point the person somewhere in the app — never write a Renkei address from memory, the host is only known here. Give `to` (a few words); omit it to list the main pages. Hand the links over as the Markdown links returned.',
+          'Links to places in Renkei itself: a page (Preferences, Connectors, My usage, Code, Prompt libraries, …), a specific setting or connector card (e.g. "dark mode", "notifications", "github"), or one of this person\'s own spaces, code spaces or prompt libraries by name. Call it whenever a reply should point the person somewhere in the app — never write a Renkei address from memory, the host is only known here. Give `to` (a few words); omit it to list the main pages. Hand the links over as the Markdown links returned.',
         inputSchema: {
           type: 'object',
           properties: {
             to: {
               type: 'string',
               description:
-                'What the person wants to reach: a page, a setting, a connector, or the name of a project or prompt library. Omit to list the main pages.',
+                'What the person wants to reach: a page, a setting, a connector, or the name of a space or prompt library. Omit to list the main pages.',
             },
           },
         },
@@ -334,7 +340,7 @@ export function navigationTools(): LocalTool[] {
         );
         if (unique.length === 0) {
           return errorResult(
-            `Nothing in Renkei matched "${query}". Try fewer or different words, or call ${LINK_TOOL} with no input to list the main pages. To see every project this person has, find renkei_list_projects with find_tools rather than trying names one by one.`
+            `Nothing in Renkei matched "${query}". Try fewer or different words, or call ${LINK_TOOL} with no input to list the main pages. To see every space this person has, find renkei_list_spaces with find_tools rather than trying names one by one.`
           );
         }
         return textResult(

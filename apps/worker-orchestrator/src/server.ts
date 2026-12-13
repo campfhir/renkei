@@ -22,7 +22,7 @@
  *                       `{ url: null }` where the provider has no such
  *                       door: open a port of the scope's sandbox to those
  *                       people's own browsers, signed in as themselves
- *                       (a code project's preview). `/v1/unexpose`
+ *                       (a code space's preview). `/v1/unexpose`
  *                       `{ key, port }` closes it.
  *   POST /v1/check      `{ settings?, secrets? }` → the test job: start
  *                       trying a configuration — the one given (the

@@ -106,7 +106,7 @@ export function countLabel(state: AddFilesState): string | null {
 /** The batch Add hands the queue: its title, and each file's label and checkout path. */
 export function batchPlan<F extends PickedFile>(
   state: AddFilesState<F>,
-  projectName: string
+  spaceName: string
 ): {
   title: string;
   destination: AddFilesDestination;
@@ -115,8 +115,8 @@ export function batchPlan<F extends PickedFile>(
   const toCheckout = state.destination === 'checkout';
   return {
     title: toCheckout
-      ? `Add files to the checkout of ${projectName}`
-      : `Add artifacts to ${projectName}`,
+      ? `Add files to the checkout of ${spaceName}`
+      : `Add artifacts to ${spaceName}`,
     destination: state.destination,
     items: state.files.map((file) => {
       const path = checkoutPath(state.folder, file.name);

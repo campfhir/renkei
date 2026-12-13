@@ -7,7 +7,7 @@ import {
   CHAT,
   FUTURE,
   PAST,
-  PROJECT,
+  SPACE,
   at,
   chatWorld,
   grantRow,
@@ -26,7 +26,7 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     },
     run: async (store) => [
       await store.resourceGrants.ownerOf('chat', CHAT.bobShared),
-      await store.resourceGrants.ownerOf('chat_project', PROJECT.annChat),
+      await store.resourceGrants.ownerOf('space', SPACE.annChat),
       await store.resourceGrants.ownerOf('prompt_library', uid(401)),
       await store.resourceGrants.ownerOf('artifact', uid(999)),
     ],
@@ -37,9 +37,9 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.resourceGrants.activeRole('chat', CHAT.bobShared, ANN),
-      await store.resourceGrants.activeRole('chat_project', PROJECT.bobChat, ANN),
+      await store.resourceGrants.activeRole('space', SPACE.bobChat, ANN),
       await store.resourceGrants.activeRole('chat', CHAT.catPrivate, ANN),
-      await store.resourceGrants.activeRole('chat_project', CHAT.bobShared, ANN),
+      await store.resourceGrants.activeRole('space', CHAT.bobShared, ANN),
       await store.resourceGrants.activeRole('chat', CHAT.bobShared, CAT),
     ],
   },
@@ -49,8 +49,8 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.resourceGrants.listForGrantee(ANN, 'chat'),
-      await store.resourceGrants.listForGrantee(ANN, 'chat_project'),
-      await store.resourceGrants.listForGrantee(CAT, 'chat_project'),
+      await store.resourceGrants.listForGrantee(ANN, 'space'),
+      await store.resourceGrants.listForGrantee(CAT, 'space'),
       await store.resourceGrants.listForGrantee('nobody', 'chat'),
     ],
   },
@@ -59,7 +59,7 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: 'expired grantees left out',
     fixture,
     run: async (store) => [
-      await store.resourceGrants.activeGrantees('chat_project', PROJECT.annChat),
+      await store.resourceGrants.activeGrantees('space', SPACE.annChat),
       await store.resourceGrants.activeGrantees('chat', CHAT.catPrivate),
       await store.resourceGrants.activeGrantees('chat', uid(999)),
     ],
@@ -70,18 +70,18 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => {
       const grant = {
-        resourceKind: 'chat_project',
-        resourceId: PROJECT.annChat,
+        resourceKind: 'space',
+        resourceId: SPACE.annChat,
         ownerSubject: ANN,
         granteeSubject: CAT,
         role: 'editor',
         expiresAt: FUTURE,
       };
       await store.resourceGrants.upsert(grant);
-      const first = await store.resourceGrants.activeRole('chat_project', PROJECT.annChat, CAT);
+      const first = await store.resourceGrants.activeRole('space', SPACE.annChat, CAT);
       await store.resourceGrants.upsert({ ...grant, role: 'viewer', expiresAt: null });
       await store.resourceGrants.upsert({ ...grant, granteeSubject: 'dan', expiresAt: PAST });
-      const rows = await store.resourceGrants.listForOwner(ANN, 'chat_project', PROJECT.annChat);
+      const rows = await store.resourceGrants.listForOwner(ANN, 'space', SPACE.annChat);
       return {
         first,
         rows: rows.map((row) => [row.granteeSubject, row.role, row.expiresAt]),
@@ -93,8 +93,8 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: 'expired included, newest first, with names; owner only',
     fixture,
     run: async (store) => [
-      await store.resourceGrants.listForOwner(ANN, 'chat_project', PROJECT.annChat),
-      await store.resourceGrants.listForOwner(BOB, 'chat_project', PROJECT.annChat),
+      await store.resourceGrants.listForOwner(ANN, 'space', SPACE.annChat),
+      await store.resourceGrants.listForOwner(BOB, 'space', SPACE.annChat),
       await store.resourceGrants.listForOwner(BOB, 'chat', CHAT.bobShared),
     ],
   },
@@ -103,11 +103,11 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: "the owner's own grant only; returns the grantee",
     fixture,
     run: async (store) => [
-      await store.resourceGrants.revoke(BOB, 'chat_project', PROJECT.annChat, uid(303)),
-      await store.resourceGrants.revoke(ANN, 'chat', PROJECT.annChat, uid(303)),
-      await store.resourceGrants.revoke(ANN, 'chat_project', PROJECT.annChat, uid(303)),
-      await store.resourceGrants.revoke(ANN, 'chat_project', PROJECT.annChat, uid(303)),
-      await store.resourceGrants.activeGrantees('chat_project', PROJECT.annChat),
+      await store.resourceGrants.revoke(BOB, 'space', SPACE.annChat, uid(303)),
+      await store.resourceGrants.revoke(ANN, 'chat', SPACE.annChat, uid(303)),
+      await store.resourceGrants.revoke(ANN, 'space', SPACE.annChat, uid(303)),
+      await store.resourceGrants.revoke(ANN, 'space', SPACE.annChat, uid(303)),
+      await store.resourceGrants.activeGrantees('space', SPACE.annChat),
     ],
   },
   {
@@ -115,10 +115,10 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: "one grantee's grant, expired or not",
     fixture,
     run: async (store) => [
-      await store.resourceGrants.removeGrantee('chat_project', PROJECT.annChat, CAT),
-      await store.resourceGrants.removeGrantee('chat_project', PROJECT.annChat, CAT),
-      await store.resourceGrants.removeGrantee('chat', PROJECT.annChat, BOB),
-      (await store.resourceGrants.listForOwner(ANN, 'chat_project', PROJECT.annChat)).map(
+      await store.resourceGrants.removeGrantee('space', SPACE.annChat, CAT),
+      await store.resourceGrants.removeGrantee('space', SPACE.annChat, CAT),
+      await store.resourceGrants.removeGrantee('chat', SPACE.annChat, BOB),
+      (await store.resourceGrants.listForOwner(ANN, 'space', SPACE.annChat)).map(
         (grant) => grant.granteeSubject
       ),
     ],
@@ -128,9 +128,9 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: 'every grant on the resource, of that kind only',
     fixture,
     run: async (store) => [
-      await store.resourceGrants.deleteForResource('chat', PROJECT.annChat),
-      await store.resourceGrants.deleteForResource('chat_project', PROJECT.annChat),
-      await store.resourceGrants.listForOwner(ANN, 'chat_project', PROJECT.annChat),
+      await store.resourceGrants.deleteForResource('chat', SPACE.annChat),
+      await store.resourceGrants.deleteForResource('space', SPACE.annChat),
+      await store.resourceGrants.listForOwner(ANN, 'space', SPACE.annChat),
       await store.resourceGrants.listForGrantee(ANN, 'chat'),
     ],
   },
@@ -139,10 +139,10 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: 'per resource, unexpired, empty input',
     fixture,
     run: async (store) => [
-      await store.resourceGrants.countActive('chat_project', [
-        PROJECT.annChat,
-        PROJECT.bobChat,
-        PROJECT.annCode,
+      await store.resourceGrants.countActive('space', [
+        SPACE.annChat,
+        SPACE.bobChat,
+        SPACE.annCode,
       ]),
       await store.resourceGrants.countActive('chat', [CHAT.catPrivate]),
       await store.resourceGrants.countActive('chat', []),
@@ -153,14 +153,14 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
     name: 'every grant on the listed resources of that kind; an empty list deletes nothing',
     fixture,
     run: async (store) => [
-      await store.resourceGrants.deleteForResources('chat_project', [
-        PROJECT.annChat,
-        PROJECT.bobChat,
+      await store.resourceGrants.deleteForResources('space', [
+        SPACE.annChat,
+        SPACE.bobChat,
         uid(999),
       ]),
       await store.resourceGrants.deleteForResources('chat', []),
       await store.resourceGrants.deleteForResources('artifact', [CHAT.bobShared]),
-      await store.resourceGrants.listForGrantee(ANN, 'chat_project'),
+      await store.resourceGrants.listForGrantee(ANN, 'space'),
       await store.resourceGrants.listForGrantee(ANN, 'chat'),
     ],
   },
@@ -183,7 +183,7 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
         }),
         grantRow({
           id: uid(312),
-          resource_kind: 'chat_project',
+          resource_kind: 'space',
           resource_id: CHAT.annA,
           owner_subject: ANN,
           grantee_subject: BOB,
@@ -223,7 +223,7 @@ export const resourceGrantScenarios: Scenario<DataStore>[] = [
       await store.resourceGrants.pruneOrphans(),
       await store.resourceGrants.pruneOrphans(),
       await store.resourceGrants.listForGrantee(BOB, 'chat'),
-      await store.resourceGrants.listForGrantee(BOB, 'chat_project'),
+      await store.resourceGrants.listForGrantee(BOB, 'space'),
       await store.resourceGrants.listForGrantee(BOB, 'prompt_library'),
       await store.resourceGrants.listForGrantee(BOB, 'artifact'),
     ],

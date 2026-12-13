@@ -10,12 +10,12 @@
  * host's variables (SF_LOGIN_URL, SF_CLIENT_ID and the secret
  * SF_CLIENT_CREDENTIAL), an environment's own for its deploy and the
  * repository's for the checks on a pull request. A person sets the secret
- * on the project's Variables tab; no tool here sees it.
+ * on the space's Variables tab; no tool here sees it.
  *
  * Planning (`planSalesforcePipeline` for one pipeline,
- * `planSalesforcePipelines` for the project's branches) is apart from the
+ * `planSalesforcePipelines` for the space's branches) is apart from the
  * call that writes, and code_salesforce_setup_pipeline is both: a local
- * tool of a code project's chat, bound to that project.
+ * tool of a code space's chat, bound to that space.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -30,13 +30,13 @@ import {
   environmentProblems,
   withBranch,
   withEnvironment,
-  type ProjectEnvironment,
+  type SpaceEnvironment,
 } from '@/lib/ci/environment-rules';
-import { projectEnvironments } from '@/lib/ci/environments';
+import { spaceEnvironments } from '@/lib/ci/environments';
 import { specForBranch } from '@/lib/ci/pipeline-builder';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import { inputProblem, writeFabricPipelines } from '@/lib/fabric/pipeline';
-import { resolveRepoProject, type RepoProject } from '@/lib/fabric/repo';
+import { resolveRepoSpace, type RepoSpace } from '@/lib/fabric/repo';
 
 export const VALIDATE_BLOCK = 'salesforce-validate';
 export const DEPLOY_BLOCK = 'salesforce-deploy';
@@ -190,8 +190,8 @@ export async function salesforceBlockVersions(): Promise<
 
 export interface SalesforcePipelinePlans {
   branches: { environment: string; branch: string; spec: PipelineSpec }[];
-  /** The project's environments as they will be: a branch newly assigned, an environment added. */
-  environments: ProjectEnvironment[];
+  /** The space's environments as they will be: a branch newly assigned, an environment added. */
+  environments: SpaceEnvironment[];
   changes: string[];
 }
 
@@ -199,18 +199,18 @@ export interface SalesforcePipelinePlans {
  * A pipeline file lives on a branch, so Salesforce is set up branch by
  * branch: each named environment's branch — the one given, else the first
  * assigned to it — gets the check among its pipeline's checks and the
- * deploy step for that environment. An environment the project does not
- * have, or a branch not assigned to it yet, is added to the project's
+ * deploy step for that environment. An environment the space does not
+ * have, or a branch not assigned to it yet, is added to the space's
  * environments. A string says why it cannot be.
  */
 export async function planSalesforcePipelines(
-  repo: RepoProject,
+  repo: RepoSpace,
   environments: SalesforceEnvironment[],
   blocks: { validate: number; deploy: number },
   options: SalesforcePipelineOptions
 ): Promise<SalesforcePipelinePlans | string> {
   if (environments.length === 0) return 'Name at least one environment.';
-  let list = await projectEnvironments(repo.project.id);
+  let list = await spaceEnvironments(repo.space.id);
   const changes: string[] = [];
   const branches: SalesforcePipelinePlans['branches'] = [];
   for (const env of environments) {
@@ -218,8 +218,8 @@ export async function planSalesforcePipelines(
     const branch = env.branch?.trim() || found?.branches[0];
     if (!branch) {
       return found
-        ? `The project’s environment “${found.name}” has no branch assigned; give the branch whose merges deploy it.`
-        : `The project has no environment “${env.name}”; give the branch whose merges deploy it.`;
+        ? `The space’s environment “${found.name}” has no branch assigned; give the branch whose merges deploy it.`
+        : `The space has no environment “${env.name}”; give the branch whose merges deploy it.`;
     }
     if (!found) {
       list = withEnvironment(list, env.name);
@@ -230,7 +230,7 @@ export async function planSalesforcePipelines(
       list = withBranch(list, found.name, branch);
       changes.push(`${branch} is assigned to ${found.name}: merges to it deploy ${found.name}.`);
     }
-    const saved = await getDataStore().ciPipelines.get(repo.project.id, branch);
+    const saved = await getDataStore().ciPipelines.get(repo.space.id, branch);
     const read = saved ? readPipelineSpec(saved.spec) : null;
     const current = specForBranch(
       read?.ok ? read.value : { checks: [], environments: [] },
@@ -273,7 +273,7 @@ function environmentsOf(value: unknown): SalesforceEnvironment[] | string {
 }
 
 const VARIABLES_NOTE =
-  'Before the first run, each environment needs the variables SF_LOGIN_URL (the org’s My Domain address) and SF_CLIENT_ID (the app’s consumer key) and the secret SF_CLIENT_CREDENTIAL (the app’s consumer secret, or its private key), and the repository needs the same three for the org pull requests are checked against. You can set the two plain ones with code_pipeline_set_variables when the person gives them; the secret is the person’s to enter on the project’s Environments page, under Variables — never ask for it in the chat.';
+  'Before the first run, each environment needs the variables SF_LOGIN_URL (the org’s My Domain address) and SF_CLIENT_ID (the app’s consumer key) and the secret SF_CLIENT_CREDENTIAL (the app’s consumer secret, or its private key), and the repository needs the same three for the org pull requests are checked against. You can set the two plain ones with code_pipeline_set_variables when the person gives them; the secret is the person’s to enter on the space’s Environments page, under Variables — never ask for it in the chat.';
 
 export function salesforcePipelineTools(deps: { origin: string }): LocalTool[] {
   return [
@@ -281,7 +281,7 @@ export function salesforcePipelineTools(deps: { origin: string }): LocalTool[] {
       def: {
         name: SALESFORCE_PIPELINE_TOOL,
         description:
-          'Set up this project’s pipeline to deploy its Salesforce DX source: a check-only deploy on every pull request, and a deploy to each named environment’s org when a change merges to that environment’s branch. It saves the project’s environments and opens the pipeline’s own pull request into each branch; nothing deploys until those are merged. The org each step signs in to comes from the pipeline’s variables, not from here.',
+          'Set up this space’s pipeline to deploy its Salesforce DX source: a check-only deploy on every pull request, and a deploy to each named environment’s org when a change merges to that environment’s branch. It saves the space’s environments and opens the pipeline’s own pull request into each branch; nothing deploys until those are merged. The org each step signs in to comes from the pipeline’s variables, not from here.',
         inputSchema: {
           type: 'object',
           properties: {
@@ -300,7 +300,7 @@ export function salesforcePipelineTools(deps: { origin: string }): LocalTool[] {
                   branch: {
                     type: 'string',
                     description:
-                      'The branch whose merges deploy it. Needed for an environment the project does not have yet.',
+                      'The branch whose merges deploy it. Needed for an environment the space does not have yet.',
                   },
                   username: {
                     type: 'string',
@@ -333,14 +333,14 @@ export function salesforcePipelineTools(deps: { origin: string }): LocalTool[] {
         },
       },
       async execute(input, context) {
-        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        if (!context.spaceId) return errorResult('This chat is not in a code space.');
         const environments = environmentsOf(input.environments);
         if (typeof environments === 'string') return errorResult(environments);
         const sourceDirectory = sourceDirectoryOf(text(input.sourceDirectory));
         if (sourceDirectory === null) {
           return errorResult('The source directory must be a path inside the repository.');
         }
-        const repo = await resolveRepoProject(context.subject, context.projectId);
+        const repo = await resolveRepoSpace(context.subject, context.spaceId);
         if (typeof repo === 'string') return errorResult(repo);
         const blocks = await salesforceBlockVersions();
         if (typeof blocks === 'string') return errorResult(blocks);

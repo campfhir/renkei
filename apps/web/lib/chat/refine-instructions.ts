@@ -1,9 +1,9 @@
 /**
- * Refine a project's instructions: one model call that rewrites the draft
+ * Refine a space's instructions: one model call that rewrites the draft
  * an editor has in the About field into clearer, better organized
  * instructions. It never saves anything — the page shows the proposal
  * beside the draft, and the editor takes it into
- * the field (then Save) or discards it (project-about.model.ts).
+ * the field (then Save) or discards it (space-about.model.ts).
  *
  * The call forces `propose_instructions`. A model that answers in plain
  * text instead has its text taken as the proposal, so a provider that
@@ -18,14 +18,14 @@ import { recordLlmCall } from '@renkei/agents/runs';
 import { isRecord, isString } from '@renkei/guards';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
-import { PROJECT_INSTRUCTIONS_MAX_CHARS, type ProjectKind } from './projects';
+import { SPACE_INSTRUCTIONS_MAX_CHARS, type SpaceKind } from './spaces';
 
 export const REFINE_TOOL = 'propose_instructions';
 /** What the editor may add about what to change, cut before it is sent. */
 export const REFINE_GUIDANCE_MAX_CHARS = 2_000;
 
 export interface RefineInput {
-  kind: ProjectKind;
+  kind: SpaceKind;
   name: string;
   description: string | null;
   /** The draft in the field, saved or not. */
@@ -39,20 +39,20 @@ export interface RefineProposal {
 }
 
 export const REFINE_SYSTEM_PROMPT = [
-  'You improve the standing instructions of a project in a chat assistant. Every chat in the project receives these instructions at the start, so they should tell the assistant clearly what the project is about, what it should know, and how it should behave.',
+  'You improve the standing instructions of a space in a chat assistant. Every chat in the space receives these instructions at the start, so they should tell the assistant clearly what the space is about, what it should know, and how it should behave.',
   'Rewrite the draft you are given so it is clear, specific and well organized:',
   '- Keep every fact, requirement, name and preference the draft states, and its intent. Never invent facts, people, systems or rules it does not imply.',
   '- Resolve contradictions and vague wording; where the draft is ambiguous, choose the most likely reading rather than adding questions.',
-  '- Address the assistant directly ("You…", imperative). Lead with the project’s purpose, then context, then how to behave and format replies.',
+  '- Address the assistant directly ("You…", imperative). Lead with the space’s purpose, then context, then how to behave and format replies.',
   '- Use short Markdown headings and bullet lists when the draft has more than a few points; keep a short draft short.',
   '- Remove repetition and filler. Do not pad.',
-  `- Keep it under ${PROJECT_INSTRUCTIONS_MAX_CHARS.toLocaleString('en-US')} characters.`,
+  `- Keep it under ${SPACE_INSTRUCTIONS_MAX_CHARS.toLocaleString('en-US')} characters.`,
   'If the editor says what they want changed, do that too. Call the propose_instructions tool once with the rewritten instructions. Do not write anything else.',
 ].join('\n');
 
 export const REFINE_TOOL_DEF = {
   name: REFINE_TOOL,
-  description: 'Propose the rewritten project instructions.',
+  description: 'Propose the rewritten space instructions.',
   inputSchema: {
     type: 'object',
     properties: {
@@ -65,13 +65,13 @@ export const REFINE_TOOL_DEF = {
   },
 };
 
-/** The user message: the project, the draft, and what the editor asked for. */
+/** The user message: the space, the draft, and what the editor asked for. */
 export function buildRefinePrompt(input: RefineInput): string {
   const lines = [
-    `Project: ${input.name}`,
+    `Space: ${input.name}`,
     input.kind === 'code'
-      ? 'Kind: a code project — its chats work in a checkout of a git repository.'
-      : 'Kind: a chat project.',
+      ? 'Kind: a code space — its chats work in a checkout of a git repository.'
+      : 'Kind: a chat space.',
   ];
   if (input.description) lines.push(`Description: ${input.description}`);
   lines.push('', '<draft>', input.instructions, '</draft>');
@@ -89,13 +89,13 @@ export function parseRefineReply(
     const input = isRecord(call.input) ? call.input : {};
     const instructions = isString(input.instructions) ? input.instructions.trim() : '';
     if (!instructions) return null;
-    return { instructions: instructions.slice(0, PROJECT_INSTRUCTIONS_MAX_CHARS) };
+    return { instructions: instructions.slice(0, SPACE_INSTRUCTIONS_MAX_CHARS) };
   }
   const text = content
     .flatMap((block) => (block.type === 'text' && isString(block.text) ? [block.text] : []))
     .join('\n')
     .trim();
-  return text ? { instructions: text.slice(0, PROJECT_INSTRUCTIONS_MAX_CHARS) } : null;
+  return text ? { instructions: text.slice(0, SPACE_INSTRUCTIONS_MAX_CHARS) } : null;
 }
 
 export type RefineOutcome =

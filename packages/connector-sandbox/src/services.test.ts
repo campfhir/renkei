@@ -1,5 +1,5 @@
 /**
- * The pure half of code project services: an image reference read the
+ * The pure half of code space services: an image reference read the
  * way `docker pull` reads it, an allow-list rule normalized from however
  * an operator typed it, the most specific rule winning a match, and the
  * environment a running service announces itself with.
@@ -178,7 +178,7 @@ describe('what a service is called and handed', () => {
     expect(validateServiceExports({ URL: '' }).ok).toBe(false);
   });
 
-  it('announces a running service to the project', () => {
+  it('announces a running service to the space', () => {
     expect(serviceEnvPrefix('pg-16')).toBe('SERVICE_PG_16');
     expect(renderServiceExport('redis://{host}:{port}/0', { host: '10.0.0.5', port: 6379 })).toBe(
       'redis://10.0.0.5:6379/0'

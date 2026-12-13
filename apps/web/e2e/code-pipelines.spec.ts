@@ -1,6 +1,6 @@
 /**
- * A Bitbucket code project's runs and variables, by branch, in a browser:
- * the project page links to its Environments page (and carries no
+ * A Bitbucket code space's runs and variables, by branch, in a browser:
+ * the space page links to its Environments page (and carries no
  * pipeline card); production's branch's Runs tab draws that branch's
  * runs and the setup on the real server; its Variables tab takes one
  * press through — several lines typed into the bulk edit box, one row
@@ -13,7 +13,7 @@
  * opening the page in a new tab. Bitbucket is the stub in
  * sandbox-stub.mjs (the app is pointed at it with
  * BITBUCKET_API_BASE_URL), which keeps one pipelines row per repository;
- * each test's person makes a project on a repository of its own, so no
+ * each test's person makes a space on a repository of its own, so no
  * two tests share state.
  *
  * Where its rules went: the file box, the commit and run requests and
@@ -31,7 +31,7 @@ import {
   assignEnvironments,
   connectBitbucket,
   createChat,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
 } from './support/code-host';
 import { reviewShot } from './support/screens';
@@ -43,13 +43,13 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 interface Ids {
   tag: string;
-  projectId: string;
+  spaceId: string;
   name: string;
   repo: string;
 }
 
 /**
- * A project on a repository of its own, production deploying from main.
+ * A space on a repository of its own, production deploying from main.
  * The repository must be one the stub's pipelines answer for
  * (`acme/pipelines-demo-*`).
  */
@@ -57,14 +57,14 @@ async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const name = `Pipelines demo (${tag})`;
   const repo = `acme/pipelines-demo-${tag}`;
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name,
     description: 'Where the pipeline gets set up.',
     repository: repo,
     branch: 'main',
   });
-  await assignEnvironments(page.request, projectId);
-  return { tag, projectId, name, repo };
+  await assignEnvironments(page.request, spaceId);
+  return { tag, spaceId, name, repo };
 }
 
 /**
@@ -84,7 +84,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test.describe('Code project pipelines', () => {
+test.describe('Code space pipelines', () => {
   let ids: Ids;
   test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
     await prepareCodeHost(request);
@@ -92,7 +92,7 @@ test.describe('Code project pipelines', () => {
     ids = await stage(page, testInfo);
   });
 
-  test('the project page link, a branch’s Runs tab, variables saved from the bulk edit box, a set-up repository drawn, phone width', async ({
+  test('the space page link, a branch’s Runs tab, variables saved from the bulk edit box, a set-up repository drawn, phone width', async ({
     page,
   }, testInfo) => {
     // A dev server compiles each route the first time it is asked for one.
@@ -110,17 +110,17 @@ test.describe('Code project pipelines', () => {
         fullPage: false,
       });
     const main = page.getByRole('main');
-    const runsPath = `/code/${ids.projectId}/environments?env=production&branch=main&tab=runs`;
+    const runsPath = `/code/${ids.spaceId}/environments?env=production&branch=main&tab=runs`;
 
-    // ── The project page: no pipeline card on its Repository tab, only a
-    //    link to the project's Environments page in the repository strip ──
-    await page.goto(`/code/${ids.projectId}`);
+    // ── The space page: no pipeline card on its Repository tab, only a
+    //    link to the space's Environments page in the repository strip ──
+    await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
     const strip = main.getByTestId('code-repo-strip');
     const link = strip.getByRole('link', { name: 'Pipelines', exact: true });
-    await expect(link).toHaveAttribute('href', `/code/${ids.projectId}/environments`);
+    await expect(link).toHaveAttribute('href', `/code/${ids.spaceId}/environments`);
     // The Repository tab is drawn once its Environment card is: no runs,
     // setup or variables beside it.
     await main.getByRole('tab', { name: 'Repository' }).click();
@@ -137,7 +137,7 @@ test.describe('Code project pipelines', () => {
     // ── Its Environments page, production's branch, the Runs tab: that
     //    branch's runs and the setup ──
     await link.click();
-    await expect(page).toHaveURL(new RegExp(`/code/${ids.projectId}/environments`), {
+    await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`), {
       timeout: 30_000,
     });
     await main.getByRole('tab', { name: 'Runs' }).click();
@@ -216,7 +216,7 @@ test.describe('Code project pipelines', () => {
     // ── The rest, staged through the routes the page calls: the switch on,
     //    the file committed to the branch, a run started on it, production's
     //    secured variable ──
-    const api = `/api/code/projects/${ids.projectId}/pipelines`;
+    const api = `/api/code/spaces/${ids.spaceId}/pipelines`;
     const ok = async (response: Promise<APIResponse>) => {
       const answered = await response;
       expect(answered.ok(), await answered.text()).toBe(true);
@@ -237,7 +237,7 @@ test.describe('Code project pipelines', () => {
       })
     );
     await ok(
-      page.request.put(`/api/code/projects/${ids.projectId}/variables`, {
+      page.request.put(`/api/code/spaces/${ids.spaceId}/variables`, {
         data: {
           scope: 'environment',
           environment: 'production',
@@ -283,19 +283,19 @@ test.describe('Code project pipelines', () => {
     await shot('code-pipelines-mobile.png');
   });
 
-  test('a code chat’s overflow menu opens the project’s environments in a new tab', async ({
+  test('a code chat’s overflow menu opens the space’s environments in a new tab', async ({
     page,
   }) => {
     // A dev server compiles each route the first time it is asked for one.
     test.setTimeout(180_000);
-    const chatId = await createChat(page.request, { projectId: ids.projectId, title: 'Draft CI' });
+    const chatId = await createChat(page.request, { spaceId: ids.spaceId, title: 'Draft CI' });
     await page.goto(`/chat/${chatId}`);
     const main = page.getByRole('main');
     await main.getByRole('button', { name: 'More', exact: true }).click();
     const opened = page.waitForEvent('popup');
     await page.getByRole('menuitem', { name: 'Pipelines', exact: true }).click();
     const tab = await opened;
-    await expect(tab).toHaveURL(new RegExp(`/code/${ids.projectId}/environments`));
+    await expect(tab).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`));
     const there = tab.getByRole('main');
     await expect(there.getByRole('region', { name: 'production', exact: true })).toBeVisible({
       timeout: 30_000,

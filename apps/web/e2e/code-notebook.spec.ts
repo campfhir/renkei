@@ -16,7 +16,7 @@
  * app/(app)/code/_components/notebook-view.model.test.ts; how a notebook
  * file is read and changed is lib/code/notebook.test.ts; who may run and
  * what the route answers is
- * app/api/code/projects/[projectId]/notebook/kernel/route.test.ts; what
+ * app/api/code/spaces/[spaceId]/notebook/kernel/route.test.ts; what
  * a real kernel does with a real Python is
  * apps/worker-sandbox/src/kernel-sessions.test.ts.
  */
@@ -26,7 +26,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -55,8 +55,8 @@ test.describe('code pane notebooks', () => {
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
     const modelId = await setUpCode(page, request, tag);
     const chatTitle = `Notebook chat (${tag})`;
-    const { chatIds } = await stageCodeProject(page.request, {
-      name: `Notebook project (${tag})`,
+    const { chatIds } = await stageCodeSpace(page.request, {
+      name: `Notebook space (${tag})`,
       repository: 'acme/billing-service',
       branch: 'main',
       chats: [chatTitle],

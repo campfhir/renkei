@@ -15,6 +15,9 @@
  * settled and the token revoked.
  */
 
+import { PROJECT_TOOLS } from '@renkei/agents';
+import { projectAsk } from '@/lib/projects/ask';
+import { PROJECTS_CONNECTOR } from '@/lib/mcp-tools/projects';
 import { after } from 'next/server';
 import {
   getDataStore,
@@ -40,7 +43,7 @@ import {
   type OrgSettings,
 } from '@renkei/settings';
 import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renkei/sandbox-client';
-import { CODE_TURN_LIMITS, codeProjectContext, codeToolsRefusal } from '@/lib/code/turn';
+import { CODE_TURN_LIMITS, codeSpaceContext, codeToolsRefusal } from '@/lib/code/turn';
 import { localCodeContext, localMachineReady, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
 import { chatDelegateTool } from './chat-delegate';
@@ -52,15 +55,15 @@ import { getIdentityDisplay } from '@/lib/identity';
 import { isUuid } from '@/lib/uuid';
 import { resolveChatAccess, resolveResourceAccess } from './access';
 import type { ContentCipher } from './content-crypto';
-import { projectCipherById } from './chat-keys';
+import { spaceCipherById } from './chat-keys';
 import {
   attachmentPromptBlocks,
   getAttachmentText,
   listAttachments,
-  listProjectArtifacts,
+  listSpaceArtifacts,
 } from './attachments';
 import { resolveArtifactAccess } from './artifact-access';
-import { openProjectInstructions } from './projects';
+import { openSpaceInstructions } from './spaces';
 import {
   compactChat,
   getRequestOverhead,
@@ -73,21 +76,22 @@ import { listMessages, sealedMessage, type NewMessage } from './messages';
 import { finishTurn, heartbeatTurn, isUniqueViolation, suspendTurn, turnInsertOf } from './turns';
 import { isShuttingDown, onShutdown } from '@/lib/shutdown';
 import { touchChat, type ChatRow } from './store';
-import { getProjectRow } from './projects';
+import { getSpaceRow } from './spaces';
 import { deriveTitle } from './titles';
 import { createOutboundRedactor } from './outbound-redaction';
 import { buildHistory, buildSystemPrompt } from './request-builder';
 import { sandboxScopeOf } from './sandbox-scope';
 import {
   AUTO_DIRECT_CONNECTORS,
-  CODE_PROJECT_EAGER_TOOLS,
+  CODE_SPACE_EAGER_TOOLS,
   effectiveToolConfig,
-  projectToolConfig,
+  spaceToolConfig,
+  withRequiredConnectors,
 } from './tool-config';
 import { getDefaultChatTools } from './tool-prefs';
 import { getChatToolPermissionPrefs } from './permission-prefs';
 import { NO_CHAT_TOOL_ANSWERS } from './chat-permissions';
-import { NO_PROJECT_TOOL_SETTINGS } from './project-permissions';
+import { NO_SPACE_TOOL_SETTINGS } from './space-permissions';
 import { sessionKindOf } from './session-kind';
 import { decideTool } from './tool-decision';
 import {
@@ -117,7 +121,7 @@ import {
   TASK_COMPLETE_TOOL,
   taskCompleteTool,
 } from './auto-mode';
-import { readProjectMemory, renderProjectMemory } from './memory';
+import { readSpaceMemory, renderSpaceMemory } from './memory';
 import { readUserMemory, renderUserMemory } from './user-memory';
 import { notifyChatReplyDesktop } from './reply-notification';
 import { createSubagentRecorder } from './subagent-runs';
@@ -206,7 +210,7 @@ export type StartTurnError =
   | 'TOKEN_LIMIT'
   | 'CONTENT_KEY'
   /**
-   * A local code project's chat, and the person's machine is not
+   * A local code space's chat, and the person's machine is not
    * connected: its work is in files only that machine has, so nothing is
    * started; the message waits in the queue until it is back.
    */
@@ -423,10 +427,10 @@ export async function startChatTurn(
     });
   }
   const chat = access.chat;
-  if (chat.projectId && !(await localMachineReady(chat.projectId, input.session.subject))) {
+  if (chat.spaceId && !(await localMachineReady(chat.spaceId, input.session.subject))) {
     return err('MACHINE_OFFLINE' as const, {
       message:
-        'Your machine is not connected. Start the Renkei CLI in the project’s folder; queued messages go out when it is back.',
+        'Your machine is not connected. Start the Renkei CLI in the space’s folder; queued messages go out when it is back.',
     });
   }
   // The prompt's files, excerpted under the chat's key.
@@ -763,56 +767,69 @@ async function executeTurnBody(
   // side wherever one does not feed another, and the whole is logged.
   const preparingSince = Date.now();
   try {
-    const project = input.chat.projectId ? await getProjectRow(input.chat.projectId) : null;
-    // The project's content — instructions, memory, files — under its own key.
-    const projectCipher = project ? await projectCipherById(project.id) : null;
-    const defaultsKind = project?.kind === 'code' ? 'code' : 'chat';
-    // Where this chat's sandbox tools stage: its code project's scratch
+    const space = input.chat.spaceId ? await getSpaceRow(input.chat.spaceId) : null;
+    // A chat about a project (lib/projects/ask.ts): its assistant is told
+    // the project as the asker has it today. A stakeholder's chat reads
+    // and sends requests and has no other tool; everyone else also has
+    // the project's own tools beside theirs.
+    const project = input.chat.projectId
+      ? await projectAsk(input.chat.projectId, input.session.subject)
+      : null;
+    const fixedTools = input.localTools ?? (project?.readOnly ? project.tools : undefined);
+    // The space's content — instructions, memory, files — under its own key.
+    const spaceCipher = space ? await spaceCipherById(space.id) : null;
+    const defaultsKind = space?.kind === 'code' ? 'code' : 'chat';
+    // Where this chat's sandbox tools stage: its code space's scratch
     // space, else its own — never another chat's (sandbox-scope.ts).
-    const sandboxScope = sandboxScopeOf(input.chat, project);
-    // Only consulted when neither the chat nor the project has its own
+    const sandboxScope = sandboxScopeOf(input.chat, space);
+    // Only consulted when neither the chat nor the space has its own
     // toolset, so a cache miss here never costs a chat that already has
-    // one. A code project's chat reads the person's code-project default,
+    // one. A code space's chat reads the person's code-space default,
     // never their chat default (tool-prefs.ts keeps the two apart).
     // fresh: "always allow" clicked in another chat a moment ago, or a tool
     // just blocked on the Preferences page, must hold for this turn too.
     // Auto mode's high-risk list (fresh, like the permissions: a list just
-    // saved under Preferences › Code projects holds from the next Send).
+    // saved under Preferences › Code spaces holds from the next Send).
     const autoWanted =
-      project?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false);
+      space?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false);
     const [userDefault, permissionPrefs, codeHighRisk] = await Promise.all([
-      input.chat.toolConfig || project?.toolConfig
+      input.chat.toolConfig || space?.toolConfig
         ? null
         : getDefaultChatTools(input.session.subject, { kind: defaultsKind }),
-      // The person's lists for this kind of chat: ordinary, chat project, code project.
+      // The person's lists for this kind of chat: ordinary, chat space, code space.
       getChatToolPermissionPrefs(input.session.subject, {
         fresh: true,
-        kind: sessionKindOf(project),
+        kind: sessionKindOf(space),
       }),
       autoWanted ? getHighRiskPrefs(input.session.subject, 'code', { fresh: true }) : null,
     ]);
     // The layers that decide every call (tool-decision.ts): the
     // organization's locks, the person's lists for this kind of chat, the
-    // project's settings, this chat's own answers.
+    // space's settings, this chat's own answers.
     const lockedTools = new Set(input.settings?.lockedHighRiskTools ?? []);
     const chatAnswers = input.chat.toolAnswers ?? NO_CHAT_TOOL_ANSWERS;
-    const projectSettings = project ? (project.toolSettings ?? NO_PROJECT_TOOL_SETTINGS) : null;
-    // A code project's chats always carry the Bitbucket connector on top
+    const spaceSettings = space ? (space.toolSettings ?? NO_SPACE_TOOL_SETTINGS) : null;
+    // A code space's chats always carry the Bitbucket connector on top
     // of whatever was chosen (tool-config.ts): the code_* tools push, the
     // connector's tools open the pull request.
-    const toolConfig = projectToolConfig(
+    const chosenTools = spaceToolConfig(
       effectiveToolConfig(
         input.chat.toolConfig,
-        project?.toolConfig ?? null,
+        space?.toolConfig ?? null,
         userDefault,
         defaultsKind
       ),
-      project?.kind
+      space?.kind
     );
-    // A code project's turn is a working session with far higher limits
+    const toolConfig = !project
+      ? chosenTools
+      : project.readOnly
+        ? { connectors: [] }
+        : withRequiredConnectors(chosenTools, [PROJECTS_CONNECTOR]);
+    // A code space's turn is a working session with far higher limits
     // than an ordinary chat's (lib/code/turn.ts); the tool surface lives
     // as long as the turn may.
-    const limits = project?.kind === 'code' ? CODE_TURN_LIMITS : undefined;
+    const limits = space?.kind === 'code' ? CODE_TURN_LIMITS : undefined;
     const wallClockMs = limits?.wallClockMs ?? DEFAULT_TURN_LIMITS.wallClockMs;
     // The token must outlive the longest the turn can run: its wall clock
     // plus every minute it may spend parked behind a permission ask.
@@ -830,14 +847,16 @@ async function executeTurnBody(
       ttlSeconds: Math.ceil((wallClockMs + permissionWaitMs) / 1000) + 15 * 60,
       excluded: denied,
       sandboxScope,
-      // Acts go through preview cards, except a code project's code-work
+      // Acts go through preview cards, except a code space's code-work
       // connectors when the chat is in auto mode (tool-surface.ts).
-      ...(project?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false)
+      ...(space?.kind === 'code' && input.chat.autoMode && !(input.settings?.readOnly ?? false)
         ? { directConnectors: new Set(AUTO_DIRECT_CONNECTORS) }
         : {}),
       // A code chat is told to open the pull request by name: those tools
       // are offered up front rather than behind find_tools.
-      ...(defaultsKind === 'code' ? { eager: { tools: CODE_PROJECT_EAGER_TOOLS } } : {}),
+      ...(defaultsKind === 'code' ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
+      // A chat about a project is offered the project's tools by name.
+      ...(project && !project.readOnly ? { eager: { tools: PROJECT_TOOLS } } : {}),
     }).then((surface) => {
       if (released) void surface.release();
       else release = surface.release;
@@ -849,31 +868,31 @@ async function executeTurnBody(
       listMessages(input.chat.id, input.cipher),
       getIdentityDisplay(input.session.subject),
       tenantBlobStoreConfigured(),
-      // A code project's checkout, when it is there to work in: the code_*
+      // A code space's checkout, when it is there to work in: the code_*
       // tools bound to it, and what the prompt says about it either way.
-      // A local code project has no checkout: its tools run on the
+      // A local code space has no checkout: its tools run on the
       // person's connected machine (lib/code/local/turn.ts).
-      project?.local
-        ? localCodeContext(project, input.session.subject)
-        : project?.kind === 'code'
-          ? codeProjectContext(project, {
+      space?.local
+        ? localCodeContext(space, input.session.subject)
+        : space?.kind === 'code'
+          ? codeSpaceContext(space, {
               subject: input.session.subject,
               roles: input.session.roles,
               chat: { id: input.chat.id, workspaceId: input.chat.workspaceId },
-              // Someone the project is no longer shared with reads as a viewer:
+              // Someone the space is no longer shared with reads as a viewer:
               // their chat keeps its history, not the tools that change things.
-              projectRole:
-                (await resolveResourceAccess(input.session.subject, 'chat_project', project.id))
-                  ?.role ?? 'viewer',
+              spaceRole:
+                (await resolveResourceAccess(input.session.subject, 'space', space.id))?.role ??
+                'viewer',
               // Auto mode's sub-agents run long (delegate.ts).
               auto: input.chat.autoMode && !readOnly,
             })
           : null,
-      chatPromptContext(input.chat, project, projectCipher),
-      // The roster a chat's sub-agent picks from; a code project's chat has
+      chatPromptContext(input.chat, space, spaceCipher),
+      // The roster a chat's sub-agent picks from; a code space's chat has
       // no such sub-agent (see `delegate` below), nor does a caller with
       // its own local tools.
-      input.localTools || project?.kind === 'code' ? null : listChatModels(),
+      fixedTools || space?.kind === 'code' ? null : listChatModels(),
       surfacing,
     ]);
     // Compaction runs before history is built, not as a background sweep:
@@ -959,8 +978,8 @@ async function executeTurnBody(
       holdTurn,
       chatId: input.chat.id,
       cipher: input.cipher,
-      ...(projectCipher ? { projectCipher } : {}),
-      projectId: input.chat.projectId,
+      ...(spaceCipher ? { spaceCipher } : {}),
+      spaceId: input.chat.spaceId,
       temporary: input.chat.temporary,
       sandboxScope,
       // Links a tool hands back start here (platform-tools/shared.ts).
@@ -989,7 +1008,7 @@ async function executeTurnBody(
       // page re-renders what they decide as the tool returns.
       emitPreferencesChanged: (change: { documents: string[] }) =>
         channel.emit({ type: 'preferences_changed', turnId: input.turnId, ...change }),
-      // A chat's sub-agents — code_delegate in a code project, chat_delegate
+      // A chat's sub-agents — code_delegate in a code space, chat_delegate
       // anywhere else — keep their runs (subagent-runs.ts) and report
       // progress on the turn's stream; nothing of theirs enters this
       // turn's history but the report.
@@ -1003,29 +1022,28 @@ async function executeTurnBody(
         log
       ),
     };
-    // Auto mode (auto-mode.ts) is a code project's way of working: its
+    // Auto mode (auto-mode.ts) is a code space's way of working: its
     // tools run unasked and the turn carries on until task_complete.
     // Read off the chat row the turn started from, so a switch flipped
     // mid-turn takes effect on the next Send, never halfway through.
-    const auto = project?.kind === 'code' && input.chat.autoMode && !readOnly;
+    const auto = space?.kind === 'code' && input.chat.autoMode && !readOnly;
     // An ordinary chat's sub-agent (chat-delegate.ts): over the turn's
     // reading tools, connector and local alike, on a model picked from
-    // the org's roster. A code project's chat has code_delegate instead,
+    // the org's roster. A code space's chat has code_delegate instead,
     // over its checkout, and is not offered a second way to delegate.
-    const chatTools =
-      input.localTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
-    // Agents in chat (agent-asks.ts): an ordinary chat or chat project may
+    const chatTools = fixedTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
+    // Agents in chat (agent-asks.ts): an ordinary chat or chat space may
     // hand one of the person's agents a task. The agent acts on its own
     // owner's accounts, so org read-only mode offers no way to start one;
-    // a code project's chat has its own sub-agents instead. A brief that
+    // a code space's chat has its own sub-agents instead. A brief that
     // cannot be read is not worth failing the turn over: the chat simply
     // goes without agents this once.
-    const agentsOffered = !input.localTools && project?.kind !== 'code' && !readOnly;
+    const agentsOffered = !fixedTools && space?.kind !== 'code' && !readOnly;
     const agents = agentsOffered
       ? await agentAsksBrief({
           subject: input.session.subject,
           chatId: input.chat.id,
-          projectId: input.chat.projectId,
+          spaceId: input.chat.spaceId,
           addressedAgentId: input.addressedAgentId ?? null,
         }).catch((error: unknown) => {
           log('chat agents brief not read: {message}', {
@@ -1040,7 +1058,7 @@ async function executeTurnBody(
     const addressedAgentId = agents?.addressedAgentId ?? null;
     const botTools = agentsBrief
       ? chatBotTools({
-          chat: { id: input.chat.id, title: input.chat.title, projectId: input.chat.projectId },
+          chat: { id: input.chat.id, title: input.chat.title, spaceId: input.chat.spaceId },
           addressedAgentId,
         })
       : [];
@@ -1061,8 +1079,9 @@ async function executeTurnBody(
     // A blocked local tool is withheld the same way a blocked connector
     // tool is: the model is never offered a verb it may not use.
     const baseLocalTools = (
-      input.localTools ?? [
+      fixedTools ?? [
         ...chatTools,
+        ...(project?.tools ?? []),
         ...(delegate ? [delegate] : []),
         ...botTools,
         ...(code?.tools ?? []),
@@ -1071,7 +1090,7 @@ async function executeTurnBody(
     ).filter((tool) => !denied.has(tool.def.name));
     // The task list (tasks/tools.ts) is built in: every chat has it, and
     // no preference blocks it — it acts only on the chat's own plan.
-    if (!input.localTools) baseLocalTools.push(...taskTools());
+    if (!fixedTools) baseLocalTools.push(...taskTools());
     // Offered even with nothing to find: a new chat starts with core
     // connectors only, and its model should still find the tool when asked.
     // What find_tools searches: the enabled connectors' tools beyond the
@@ -1104,7 +1123,7 @@ async function executeTurnBody(
         // A code chat's context is for coordinating: earlier turns' tool
         // results are trimmed to their head (request-builder.ts), and the
         // brief says to call again rather than recall.
-        { elideEarlierToolResults: project?.kind === 'code' }
+        { elideEarlierToolResults: space?.kind === 'code' }
       );
     const history = historyOf(rows);
     // What earlier turns found through find_tools stays offered: the model
@@ -1126,7 +1145,7 @@ async function executeTurnBody(
       buildSystemPrompt({
         personName: person?.displayName ?? person?.email ?? null,
         orgName: null,
-        project: context.project ? { ...context.project, code: code?.prompt ?? null } : null,
+        space: context.space ? { ...context.space, code: code?.prompt ?? null } : null,
         userMemoryText: context.userMemoryText,
         chatSummary: summary,
         chatFiles: context.chatFiles,
@@ -1139,7 +1158,8 @@ async function executeTurnBody(
         voice: input.voice === true,
         hasDelegate: delegate !== null,
         // A caller with its own local tools offers only those.
-        hasTasks: !input.localTools,
+        hasTasks: !fixedTools,
+        projectBrief: project?.brief ?? null,
         // outlook_search_users is a `microsoft` tool, not a core connector, so
         // it is almost always in `discoverable` rather than offered up front —
         // the brief has to work whichever bucket it is in.
@@ -1230,10 +1250,10 @@ async function executeTurnBody(
         discoverableTools: discoverable.map((entry) => entry.def),
         // Every call is decided by the layers (tool-decision.ts): blocked
         // ones refused, the organization's locked ones asked, then this
-        // chat's own answers, its project's settings and the person's lists
+        // chat's own answers, its space's settings and the person's lists
         // for this kind of chat; with nothing said, a read tool runs and an
         // act tool asks — or, in Auto mode, runs unless the person marks it
-        // high risk for code projects.
+        // high risk for code spaces.
         permissions: {
           decide: (name, kind) =>
             decideTool(
@@ -1243,8 +1263,8 @@ async function executeTurnBody(
                   allow: new Set(permissionPrefs.alwaysAllow),
                   deny: new Set(permissionPrefs.alwaysDeny),
                 },
-                project: projectSettings
-                  ? { allow: new Set(projectSettings.allow), ask: new Set(projectSettings.ask) }
+                space: spaceSettings
+                  ? { allow: new Set(spaceSettings.allow), ask: new Set(spaceSettings.ask) }
                   : null,
                 session: {
                   // Handing a bot in the chat a task needs no second yes: the person
@@ -1275,14 +1295,12 @@ async function executeTurnBody(
           denied: new Set([...denied, ...surface.blockedPreviews]),
           previewOnly: surface.previewOnly,
           // A temporary chat's memory tools: refused, never asked about. So
-          // are a code project's tools in a turn whose checkout is not usable.
+          // are a code space's tools in a turn whose checkout is not usable.
           ...(input.chat.temporary
             ? { unavailable: temporaryUnavailableTools() }
             : code && !code.prompt.ready
               ? {
-                  unavailable: project?.local
-                    ? machineToolsRefusal()
-                    : codeToolsRefusal(code.prompt),
+                  unavailable: space?.local ? machineToolsRefusal() : codeToolsRefusal(code.prompt),
                 }
               : {}),
         },
@@ -1390,20 +1408,20 @@ async function executeTurnBody(
   }
 }
 
-/** What the system prompt says about the project and the files at hand. */
+/** What the system prompt says about the space and the files at hand. */
 export async function chatPromptContext(
   chat: ChatRow,
-  project: Awaited<ReturnType<typeof getProjectRow>>,
-  /** The project's cipher (chat-keys.ts), when the chat is in one. */
-  projectCipher: ContentCipher | null
+  space: Awaited<ReturnType<typeof getSpaceRow>>,
+  /** The space's cipher (chat-keys.ts), when the chat is in one. */
+  spaceCipher: ContentCipher | null
 ): Promise<{
-  project: Parameters<typeof buildSystemPrompt>[0]['project'];
+  space: Parameters<typeof buildSystemPrompt>[0]['space'];
   userMemoryText: Parameters<typeof buildSystemPrompt>[0]['userMemoryText'];
   chatFiles: Parameters<typeof buildSystemPrompt>[0]['chatFiles'];
 }> {
-  const [chatFiles, projectFiles] = await Promise.all([
+  const [chatFiles, spaceFiles] = await Promise.all([
     listAttachments({ chatId: chat.id }),
-    project ? listProjectArtifacts(project.id) : Promise.resolve([]),
+    space ? listSpaceArtifacts(space.id) : Promise.resolve([]),
   ]);
   const shape = (row: {
     id: string;
@@ -1416,41 +1434,39 @@ export async function chatPromptContext(
     contentType: row.contentType,
     sizeBytes: row.sizeBytes,
   });
-  // An artifact the project keeps "always" travels in full with every
+  // An artifact the space keeps "always" travels in full with every
   // turn; its text opens under its own key, as the chat's owner reads it
-  // through the project (artifact-access.ts).
+  // through the space (artifact-access.ts).
   const alwaysFiles: { id: string; filename: string; text: string }[] = [];
-  for (const row of projectFiles) {
-    if (row.mode !== 'always' || row.extractStatus !== 'done' || !project) continue;
-    const access = await resolveArtifactAccess(chat.ownerSubject, row, project.id);
+  for (const row of spaceFiles) {
+    if (row.mode !== 'always' || row.extractStatus !== 'done' || !space) continue;
+    const access = await resolveArtifactAccess(chat.ownerSubject, row, space.id);
     const text = access ? await getAttachmentText(row.id, access.cipher) : null;
     if (text && !text.startsWith('[content unavailable')) {
       alwaysFiles.push({ id: row.id, filename: row.filename, text });
     }
   }
   return {
-    project:
-      project && projectCipher
+    space:
+      space && spaceCipher
         ? {
-            name: project.name,
-            instructions: openProjectInstructions(project, projectCipher),
-            memoryText: await projectMemoryText(project.id, projectCipher),
-            files: projectFiles.map((row) => ({ ...shape(row), mode: row.mode })),
+            name: space.name,
+            instructions: openSpaceInstructions(space, spaceCipher),
+            memoryText: await spaceMemoryText(space.id, spaceCipher),
+            files: spaceFiles.map((row) => ({ ...shape(row), mode: row.mode })),
             alwaysFiles,
             code: null,
           }
         : null,
     // A temporary chat is told nothing it was not told in it (temporary.ts).
     userMemoryText:
-      project || chat.temporary ? null : renderUserMemory(await readUserMemory(chat.ownerSubject)),
-    // A chat upload kept for the project is both the chat's and the
-    // project's; it is listed once, where every chat in the project sees it.
-    chatFiles: chatFiles
-      .filter((row) => !projectFiles.some((held) => held.id === row.id))
-      .map(shape),
+      space || chat.temporary ? null : renderUserMemory(await readUserMemory(chat.ownerSubject)),
+    // A chat upload kept for the space is both the chat's and the
+    // space's; it is listed once, where every chat in the space sees it.
+    chatFiles: chatFiles.filter((row) => !spaceFiles.some((held) => held.id === row.id)).map(shape),
   };
 }
 
-async function projectMemoryText(projectId: string, cipher: ContentCipher): Promise<string | null> {
-  return renderProjectMemory(await readProjectMemory(projectId, cipher));
+async function spaceMemoryText(spaceId: string, cipher: ContentCipher): Promise<string | null> {
+  return renderSpaceMemory(await readSpaceMemory(spaceId, cipher));
 }

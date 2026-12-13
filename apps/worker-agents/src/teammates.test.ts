@@ -110,7 +110,7 @@ describe('a bot’s teammates', () => {
   async function askedInChat(agentId: string, members: string[]) {
     const chatId = await store.chats.create({
       ownerSubject: ADA,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,

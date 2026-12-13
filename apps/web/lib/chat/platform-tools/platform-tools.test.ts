@@ -14,7 +14,7 @@ import { isRecord } from '@renkei/guards';
 import { grantResourceAccess } from '../access';
 import { resourceCipher } from '../content-crypto';
 import { createLocalToolSet, type LocalToolContext } from '../local-tools';
-import { createProject, getProjectRow } from '../projects';
+import { createSpace, getSpaceRow } from '../spaces';
 import { getLibrary, listPrompts } from '../prompts';
 import { getDefaultChatTools } from '../tool-prefs';
 import { findToolsTool, recallDiscoveredTools } from '../tool-discovery';
@@ -40,7 +40,7 @@ function contextFor(
       id: '00000000-0000-4000-8000-00000000c1fe',
       key: Buffer.alloc(32, 7),
     }),
-    projectId: null,
+    spaceId: null,
     readOnly: false,
     origin: ORIGIN,
     emitPreferencesChanged: (change) => changes.push(change.documents),
@@ -90,12 +90,12 @@ describe('which platform tools a turn has', () => {
         .map((tool) => tool.def.name)
         .sort()
     ).toEqual([
-      'renkei_create_chat_project',
-      'renkei_create_code_project',
+      'renkei_create_code_space',
       'renkei_create_prompt_library',
+      'renkei_create_space',
       'renkei_delete_prompt',
-      'renkei_list_projects',
       'renkei_list_prompt_libraries',
+      'renkei_list_spaces',
       'renkei_org_usage',
       'renkei_save_prompt',
     ]);
@@ -112,12 +112,12 @@ describe('which platform tools a turn has', () => {
     expect(names({ operator: true, codeHosts: [], briefing: false })).toContain('renkei_org_usage');
   });
 
-  it('has the code project tool only with a git host that can clone, push and open pull requests', () => {
+  it('has the code space tool only with a git host that can clone, push and open pull requests', () => {
     expect(names({ operator: false, codeHosts: [], briefing: false })).not.toContain(
-      'renkei_create_code_project'
+      'renkei_create_code_space'
     );
     const tool = platformToolsFor({ operator: false, codeHosts: HOSTS, briefing: false }).find(
-      (entry) => entry.def.name === 'renkei_create_code_project'
+      (entry) => entry.def.name === 'renkei_create_code_space'
     );
     expect(tool?.def.inputSchema).toMatchObject({
       properties: { provider: { enum: ['github'] } },
@@ -132,8 +132,8 @@ describe('which platform tools a turn has', () => {
     expect(reads).toEqual([
       'renkei_get_preferences',
       'renkei_link',
-      'renkei_list_projects',
       'renkei_list_prompt_libraries',
+      'renkei_list_spaces',
       'renkei_my_briefing',
       'renkei_my_usage',
       'renkei_org_usage',
@@ -343,25 +343,25 @@ describe('preferences', () => {
   });
 });
 
-describe('projects', () => {
-  it('makes a chat project the person owns and hands back its link', async () => {
-    const made = await call('renkei_create_chat_project', {
+describe('spaces', () => {
+  it('makes a chat space the person owns and hands back its link', async () => {
+    const made = await call('renkei_create_space', {
       name: 'Hiring',
       description: 'Interview loops',
     });
     expect(made.isError).toBe(false);
-    const projectId = /\/chat\/projects\/([0-9a-f-]{36})/.exec(made.text)?.[1] ?? '';
-    expect(made.text).toContain(`${ORIGIN}/chat/projects/${projectId}`);
-    const project = await getProjectRow(projectId);
-    expect(project).toMatchObject({ ownerSubject: ME, name: 'Hiring', kind: 'chat' });
+    const spaceId = /\/spaces\/([0-9a-f-]{36})/.exec(made.text)?.[1] ?? '';
+    expect(made.text).toContain(`${ORIGIN}/spaces/${spaceId}`);
+    const space = await getSpaceRow(spaceId);
+    expect(space).toMatchObject({ ownerSubject: ME, name: 'Hiring', kind: 'chat' });
   });
 
-  it('a project needs a name', async () => {
-    expect((await call('renkei_create_chat_project', { name: '  ' })).isError).toBe(true);
+  it('a space needs a name', async () => {
+    expect((await call('renkei_create_space', { name: '  ' })).isError).toBe(true);
   });
 
-  it('a code project is refused on a host the person’s connection does not cover', async () => {
-    const refused = await call('renkei_create_code_project', {
+  it('a code space is refused on a host the person’s connection does not cover', async () => {
+    const refused = await call('renkei_create_code_space', {
       provider: 'atlassian-bitbucket',
       repository: 'team/app',
     });
@@ -370,9 +370,9 @@ describe('projects', () => {
   });
 });
 
-describe('listing projects, and not making one twice', () => {
-  const codeProject = (ownerSubject: string, fullName: string) =>
-    createProject({
+describe('listing spaces, and not making one twice', () => {
+  const codeSpace = (ownerSubject: string, fullName: string) =>
+    createSpace({
       ownerSubject,
       name: fullName.split('/')[1] ?? fullName,
       description: null,
@@ -381,72 +381,72 @@ describe('listing projects, and not making one twice', () => {
       repo: { provider: 'github', fullName, branch: 'main' },
     });
 
-  it('lists the person’s chat and code projects with their links and repositories, and no one else’s', async () => {
-    await call('renkei_create_chat_project', { name: 'Hiring', description: 'Interview loops' });
-    const codeId = await codeProject(ME, 'acme/site');
-    await codeProject('grace', 'acme/secret');
+  it('lists the person’s chat and code spaces with their links and repositories, and no one else’s', async () => {
+    await call('renkei_create_space', { name: 'Hiring', description: 'Interview loops' });
+    const codeId = await codeSpace(ME, 'acme/site');
+    await codeSpace('grace', 'acme/secret');
 
-    const listed = await call('renkei_list_projects', {});
+    const listed = await call('renkei_list_spaces', {});
     expect(listed.isError).toBe(false);
     expect(listed.text).toContain('Hiring');
-    expect(listed.text).toContain('chat project; theirs; Interview loops');
+    expect(listed.text).toContain('chat space; theirs; Interview loops');
     expect(listed.text).toContain(`[site](${ORIGIN}/code/${codeId})`);
-    expect(listed.text).toContain('code project on acme/site (GitHub, branch main)');
+    expect(listed.text).toContain('code space on acme/site (GitHub, branch main)');
     expect(listed.text).not.toContain('secret');
   });
 
-  it('includes a project shared with the person, and says who shares it', async () => {
-    const sharedId = await codeProject('grace', 'acme/shared');
-    await grantResourceAccess('grace', 'chat_project', sharedId ?? '', {
+  it('includes a space shared with the person, and says who shares it', async () => {
+    const sharedId = await codeSpace('grace', 'acme/shared');
+    await grantResourceAccess('grace', 'space', sharedId ?? '', {
       granteeSubject: ME,
       role: 'editor',
       expiresAt: null,
     });
-    const listed = await call('renkei_list_projects', { kind: 'code' });
+    const listed = await call('renkei_list_spaces', { kind: 'code' });
     expect(listed.text).toContain(`${ORIGIN}/code/${sharedId}`);
     expect(listed.text).toContain('shared by grace');
   });
 
   it('narrows by kind and by words in the name or repository', async () => {
-    await call('renkei_create_chat_project', { name: 'Hiring' });
-    await codeProject(ME, 'acme/site');
-    await codeProject(ME, 'acme/billing');
-    const chatOnly = await call('renkei_list_projects', { kind: 'chat' });
+    await call('renkei_create_space', { name: 'Hiring' });
+    await codeSpace(ME, 'acme/site');
+    await codeSpace(ME, 'acme/billing');
+    const chatOnly = await call('renkei_list_spaces', { kind: 'chat' });
     expect(chatOnly.text).toContain('Hiring');
     expect(chatOnly.text).not.toContain('acme/');
-    const found = await call('renkei_list_projects', { query: 'billing' });
+    const found = await call('renkei_list_spaces', { query: 'billing' });
     expect(found.text).toContain('acme/billing');
     expect(found.text).not.toContain('acme/site');
-    expect((await call('renkei_list_projects', { query: 'nothing-like-it' })).text).toContain(
-      'No project'
+    expect((await call('renkei_list_spaces', { query: 'nothing-like-it' })).text).toContain(
+      'No space'
     );
   });
 
   it('says so when the person has none', async () => {
-    expect((await call('renkei_list_projects', {})).text).toContain('has no projects yet');
+    expect((await call('renkei_list_spaces', {})).text).toContain('has no spaces yet');
   });
 
-  it('refuses a second code project on a repository the person already has one on, and links the first', async () => {
-    const existingId = await codeProject(ME, 'acme/site');
-    const refused = await call('renkei_create_code_project', {
+  it('refuses a second code space on a repository the person already has one on, and links the first', async () => {
+    const existingId = await codeSpace(ME, 'acme/site');
+    const refused = await call('renkei_create_code_space', {
       provider: 'github',
       repository: 'Acme/Site',
     });
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain('already has a code project on acme/site');
+    expect(refused.text).toContain('already has a code space on acme/site');
     expect(refused.text).toContain(`${ORIGIN}/code/${existingId}`);
     expect(refused.text).toContain('Nothing was made');
-    expect((await call('renkei_list_projects', { kind: 'code' })).text).toContain('1 code project');
+    expect((await call('renkei_list_spaces', { kind: 'code' })).text).toContain('1 code space');
   });
 
-  it('counts a code project shared with the person as already there', async () => {
-    const sharedId = await codeProject('grace', 'acme/shared');
-    await grantResourceAccess('grace', 'chat_project', sharedId ?? '', {
+  it('counts a code space shared with the person as already there', async () => {
+    const sharedId = await codeSpace('grace', 'acme/shared');
+    await grantResourceAccess('grace', 'space', sharedId ?? '', {
       granteeSubject: ME,
       role: 'editor',
       expiresAt: null,
     });
-    const refused = await call('renkei_create_code_project', {
+    const refused = await call('renkei_create_code_space', {
       provider: 'github',
       repository: 'acme/shared',
     });
@@ -454,17 +454,17 @@ describe('listing projects, and not making one twice', () => {
     expect(refused.text).toContain('shared by grace');
   });
 
-  it('refuses a second chat project under a name already used, unless a second one was asked for', async () => {
-    await call('renkei_create_chat_project', { name: 'Hiring' });
-    const refused = await call('renkei_create_chat_project', { name: 'hiring' });
+  it('refuses a second chat space under a name already used, unless a second one was asked for', async () => {
+    await call('renkei_create_space', { name: 'Hiring' });
+    const refused = await call('renkei_create_space', { name: 'hiring' });
     expect(refused.isError).toBe(true);
-    expect(refused.text).toContain('already has a chat project called "hiring"');
-    const second = await call('renkei_create_chat_project', {
+    expect(refused.text).toContain('already has a chat space called "hiring"');
+    const second = await call('renkei_create_space', {
       name: 'Hiring',
       allowDuplicate: true,
     });
     expect(second.isError).toBe(false);
-    expect((await call('renkei_list_projects', { kind: 'chat' })).text).toContain('2 chat project');
+    expect((await call('renkei_list_spaces', { kind: 'chat' })).text).toContain('2 chat space');
   });
 });
 

@@ -55,6 +55,7 @@ import { withKindStamp } from '@/lib/mcp-tools/kind-stamp';
 import { withActPreviews } from '@/lib/mcp-tools/act-preview';
 import { registerKnowledgeTools, KNOWLEDGE_CONNECTOR } from '@/lib/mcp-tools/knowledge';
 import { registerCardTools, CARDS_CONNECTOR } from '@/lib/mcp-tools/cards';
+import { registerProjectTools, PROJECTS_CONNECTOR } from '@/lib/mcp-tools/projects';
 import { registerAgentTools, AGENTS_CONNECTOR } from '@/lib/mcp-tools/agents';
 import { registerLogTools, LOGS_CONNECTOR } from '@/lib/mcp-tools/logs';
 import { registerUserMemoryTools, USER_MEMORY_CONNECTOR } from '@/lib/mcp-tools/user-memory';
@@ -300,7 +301,7 @@ async function resolveMcpServers(subject: string): Promise<McpServerRegistration
 
 // The "requested ∩ granted, or requested alone when granted is unrecognized"
 // rule for Zoom and Bitbucket lives in narrowed-scopes.ts so that the
-// code-project access check can share it without importing every tool;
+// code-space access check can share it without importing every tool;
 // re-exported here for the callers that reach it through the registry.
 export { narrowedScopes };
 
@@ -640,6 +641,8 @@ export function provisionedConnectorsFor(availability: ConnectorAvailability): s
     // Cards live entirely in Renkei's own store — no external grant or
     // config to wait for, so every caller is provisioned for them.
     CARDS_CONNECTOR,
+    // Same for projects: plain Renkei rows, scoped by who is on each.
+    PROJECTS_CONNECTOR,
     // Same for agents: the definitions ARE Renkei rows.
     AGENTS_CONNECTOR,
     // Same for batch jobs: batch_jobs is a plain Renkei table, no external
@@ -702,6 +705,7 @@ export const REGISTERED_CONNECTOR_KEYS: readonly string[] = [
   JIRA_CONNECTOR,
   JSM_CONNECTOR,
   CARDS_CONNECTOR,
+  PROJECTS_CONNECTOR,
   AGENTS_CONNECTOR,
   BATCH_JOBS_MCP_CONNECTOR,
   LOGS_CONNECTOR,
@@ -820,6 +824,9 @@ export async function registerRenkeiTools(
     context
   );
   registerCardTools(withCapabilityGate(server, projection, CARDS_CONNECTOR), context);
+  // Projects are Renkei's own too: what a caller may do on one is its
+  // roles' to say (lib/projects), for a person and for their bot.
+  registerProjectTools(withCapabilityGate(server, projection, PROJECTS_CONNECTOR), context);
   registerAgentTools(withCapabilityGate(server, projection, AGENTS_CONNECTOR), context);
   // No worker-availability probe, unlike sandboxAvailable: batch_jobs is a
   // plain DB table, always there once migrated, and per-batch failures
@@ -1052,7 +1059,7 @@ export async function registerRenkeiTools(
     );
   }
   if (bitbucketAvailable || githubAvailable) {
-    // How the caller's code projects stand — deployments reported, health
+    // How the caller's code spaces stand — deployments reported, health
     // check-ins — from Renkei's own rows, for someone with a code host.
     registerDeploymentsTools(
       withCapabilityGate(server, projection, DEPLOYMENTS_CONNECTOR),

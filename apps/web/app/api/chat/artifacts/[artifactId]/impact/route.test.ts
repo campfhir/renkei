@@ -2,7 +2,7 @@
  * What deleting an artifact would touch, and taking a shared one off
  * one's own list, run for real on a test database (GET …/impact,
  * DELETE …/artifacts/:id). These were artifacts.spec.ts's delete dialog
- * naming the project and the colleague who lose the file, and its
+ * naming the space and the colleague who lose the file, and its
  * "Remove from my artifacts" leaving the owner's file in place; the spec
  * keeps the dialog drawn over a real impact at phone width.
  *
@@ -14,7 +14,7 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
   cipherFor: jest.fn(async () => ({})),
   chatCipherById: jest.fn(async () => ({})),
-  projectCipherById: jest.fn(async () => ({})),
+  spaceCipherById: jest.fn(async () => ({})),
   revokeKey: jest.fn(async () => undefined),
 }));
 
@@ -66,7 +66,7 @@ async function upload(owner: string, filename: string, chatId: string | null = n
   return id;
 }
 
-async function share(owner: string, kind: 'artifact' | 'chat_project', id: string, to: string) {
+async function share(owner: string, kind: 'artifact' | 'space', id: string, to: string) {
   const outcome = await grantResourceAccess(owner, kind, id, {
     granteeSubject: to,
     role: 'viewer',
@@ -84,7 +84,7 @@ async function impactOf(artifactId: string) {
 }
 
 describe('the impact of deleting a file', () => {
-  it('names each project that holds it, with its members and mode, and the people it is shared with', async () => {
+  it('names each space that holds it, with its members and mode, and the people it is shared with', async () => {
     const store = getDataStore();
     await store.identities.upsert({
       subject: PRIYA,
@@ -93,16 +93,16 @@ describe('the impact of deleting a file', () => {
       idpGroups: [],
     });
     const guide = await upload(ME, 'schema-guide.md');
-    const projectId = await store.chatProjects.create({
+    const spaceId = await store.spaces.create({
       ownerSubject: ME,
       name: 'Billing API',
       description: null,
       toolConfig: null,
     });
-    await share(ME, 'chat_project', projectId, SAM);
+    await share(ME, 'space', spaceId, SAM);
     await store.artifacts.addReference({
       artifactId: guide,
-      projectId,
+      spaceId,
       mode: 'always',
       addedBy: ME,
     });
@@ -111,7 +111,7 @@ describe('the impact of deleting a file', () => {
     const { status, body } = await impactOf(guide);
     expect(status).toBe(200);
     expect(body.impact).toEqual({
-      projects: [{ id: projectId, name: 'Billing API', kind: 'chat', members: 2, mode: 'always' }],
+      spaces: [{ id: spaceId, name: 'Billing API', kind: 'chat', members: 2, mode: 'always' }],
       sharedWith: [{ subject: PRIYA, name: 'Priya Friend', email: 'priya@example.test' }],
       chat: null,
     });
@@ -120,7 +120,7 @@ describe('the impact of deleting a file', () => {
   it('a file nobody else uses has nothing to warn about but the chat it came from', async () => {
     const chatId = await getDataStore().chats.create({
       ownerSubject: ME,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -129,7 +129,7 @@ describe('the impact of deleting a file', () => {
     const csv = await upload(ME, 'march-invoices.csv', chatId);
     const { body } = await impactOf(csv);
     expect(body.impact).toEqual({
-      projects: [],
+      spaces: [],
       sharedWith: [],
       chat: { id: chatId, title: null },
     });
@@ -158,19 +158,19 @@ describe('removing a shared file from my artifacts', () => {
     expect(again.status).toBe(404);
   });
 
-  it('someone who only reads it through a project may not delete it', async () => {
+  it('someone who only reads it through a space may not delete it', async () => {
     const store = getDataStore();
     const guide = await upload(PRIYA, 'schema-guide.md');
-    const projectId = await store.chatProjects.create({
+    const spaceId = await store.spaces.create({
       ownerSubject: PRIYA,
       name: 'Billing API',
       description: null,
       toolConfig: null,
     });
-    await share(PRIYA, 'chat_project', projectId, ME);
+    await share(PRIYA, 'space', spaceId, ME);
     await store.artifacts.addReference({
       artifactId: guide,
-      projectId,
+      spaceId,
       mode: 'on_demand',
       addedBy: PRIYA,
     });

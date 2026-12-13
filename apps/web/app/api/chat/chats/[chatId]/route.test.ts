@@ -1,7 +1,7 @@
 /**
  * A temporary chat's rules at the routes, on a test database: the switch
  * changes only while the chat is empty, and a temporary chat is never in a
- * project — not started in one, not moved into one, not switched on in
+ * space — not started in one, not moved into one, not switched on in
  * one. These were chat-temporary.spec.ts's requests after the reply.
  */
 
@@ -10,14 +10,14 @@ jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
   ...jest.requireActual('@/lib/chat/chat-keys'),
   createKey: jest.fn(),
-  wrapKeyUnderProject: jest.fn(),
+  wrapKeyUnderSpace: jest.fn(),
 }));
 
 import { NextRequest } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { createChat } from '@/lib/chat/store';
-import { createProject } from '@/lib/chat/projects';
+import { createSpace } from '@/lib/chat/spaces';
 import { POST as createPOST } from '../route';
 import { POST as movePOST } from './move/route';
 import { PATCH } from './route';
@@ -39,10 +39,10 @@ const params = (chatId: string) => ({ params: Promise.resolve({ chatId }) });
 const request = (method: string, body: unknown) =>
   new NextRequest('http://test.local/api/chat/chats', { method, body: JSON.stringify(body) });
 
-async function newChat(more: { temporary?: boolean; projectId?: string | null } = {}) {
+async function newChat(more: { temporary?: boolean; spaceId?: string | null } = {}) {
   return createChat({
     ownerSubject: ME,
-    projectId: more.projectId ?? null,
+    spaceId: more.spaceId ?? null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -50,15 +50,15 @@ async function newChat(more: { temporary?: boolean; projectId?: string | null } 
   });
 }
 
-async function newProject(): Promise<string> {
-  const id = await createProject({
+async function newSpace(): Promise<string> {
+  const id = await createSpace({
     ownerSubject: ME,
     name: 'Hiring',
     description: null,
     instructions: null,
     toolConfig: null,
   });
-  if (!id) throw new Error('project not created');
+  if (!id) throw new Error('space not created');
   return id;
 }
 
@@ -85,28 +85,28 @@ describe('the Temporary switch', () => {
     expect(response.status).toBe(200);
   });
 
-  it('cannot be switched on in a project', async () => {
-    const chatId = await newChat({ projectId: await newProject() });
+  it('cannot be switched on in a space', async () => {
+    const chatId = await newChat({ spaceId: await newSpace() });
     const response = await PATCH(request('PATCH', { temporary: true }), params(chatId));
     expect(response.status).toBe(400);
   });
 });
 
-describe('a temporary chat stays out of projects', () => {
+describe('a temporary chat stays out of spaces', () => {
   it('cannot be started in one', async () => {
-    const projectId = await newProject();
-    const response = await createPOST(request('POST', { projectId, temporary: true }));
+    const spaceId = await newSpace();
+    const response = await createPOST(request('POST', { spaceId, temporary: true }));
     expect(response.status).toBe(400);
-    const ordinary = await createPOST(request('POST', { projectId }));
+    const ordinary = await createPOST(request('POST', { spaceId }));
     expect(ordinary.status).toBe(201);
   });
 
   it('cannot be moved into one; an ordinary chat can', async () => {
-    const projectId = await newProject();
+    const spaceId = await newSpace();
     const temporary = await newChat({ temporary: true });
-    expect((await movePOST(request('POST', { projectId }), params(temporary))).status).toBe(400);
-    expect((await getDataStore().chats.get(temporary))?.projectId).toBeNull();
+    expect((await movePOST(request('POST', { spaceId }), params(temporary))).status).toBe(400);
+    expect((await getDataStore().chats.get(temporary))?.spaceId).toBeNull();
     const ordinary = await newChat();
-    expect((await movePOST(request('POST', { projectId }), params(ordinary))).status).toBe(200);
+    expect((await movePOST(request('POST', { spaceId }), params(ordinary))).status).toBe(200);
   });
 });

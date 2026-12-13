@@ -49,7 +49,7 @@ export type LspExitInfo = { code: number | null; signal: string | null; stderr: 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
 export interface LspClientOptions {
-  /** `…/code/projects/<id>/lsp/<session>`. */
+  /** `…/code/spaces/<id>/lsp/<session>`. */
   url: string;
   server: string;
   rootUri: string;

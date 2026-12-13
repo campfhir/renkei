@@ -80,7 +80,7 @@ describe('segment', () => {
         toolUse('p1', 'code_git_push', { branch: 'main' }),
       ]),
     ];
-    const out = segment(messages, new Map(), { codeProject: true });
+    const out = segment(messages, new Map(), { codeSpace: true });
     expect(out.filter((part) => part.kind === 'milestone')).toHaveLength(1);
   });
 
@@ -92,12 +92,12 @@ describe('segment', () => {
         toolUse('p1', 'github_create_pull_request', { title: 'Fix' }),
       ]),
     ];
-    const out = segment(messages, new Map(), { codeProject: true });
+    const out = segment(messages, new Map(), { codeSpace: true });
     expect(out.filter((part) => part.kind === 'milestone')).toHaveLength(3);
     expect(out.filter((part) => part.kind === 'work')).toHaveLength(0);
   });
 
-  it('outside a code project, a word to the host folds like any other call', () => {
+  it('outside a code space, a word to the host folds like any other call', () => {
     const messages = [
       assistantMessage('m1', [
         toolUse('p1', 'github_create_pull_request', { title: 'Fix' }),
@@ -122,7 +122,7 @@ describe('segment', () => {
         toolUse('r5', 'jira_get_issue', { key: 'OPS-1' }),
       ]),
     ];
-    const out = segment(messages, new Map(), { codeProject: true });
+    const out = segment(messages, new Map(), { codeSpace: true });
     expect(out.filter((part) => part.kind === 'milestone')).toHaveLength(0);
     const work = out.filter((part) => part.kind === 'work');
     expect(work).toHaveLength(1);

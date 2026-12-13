@@ -85,8 +85,8 @@ describe('a caller’s instance', () => {
     const urls = [
       await urlFor('ann', T0),
       await urlFor('bob', T0),
-      await urlFor('code-project:p1', T0),
-      await urlFor('code-project:p2', T0),
+      await urlFor('code-space:p1', T0),
+      await urlFor('code-space:p2', T0),
     ];
     expect(urls.filter((url) => url === A)).toHaveLength(2);
     expect(urls.filter((url) => url === B)).toHaveLength(2);

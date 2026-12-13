@@ -1,6 +1,6 @@
 /**
- * The model a new chat starts on: its project's own, else (in a code
- * project) its owner's preferred code project model, else its owner's
+ * The model a new chat starts on: its space's own, else (in a code
+ * space) its owner's preferred code space model, else its owner's
  * preferred chat model, else none (the organization's default).
  */
 
@@ -31,26 +31,26 @@ const model = (id: string, label: string, more: Record<string, unknown> = {}) =>
 let subject = '';
 let run = 0;
 
-async function projectOn(llmModelId: string | null): Promise<string> {
-  const id = await db.store.chatProjects.create({
+async function spaceOn(llmModelId: string | null): Promise<string> {
+  const id = await db.store.spaces.create({
     ownerSubject: subject,
     name: 'p',
     description: null,
     toolConfig: null,
   });
-  if (llmModelId) await db.store.chatProjects.update(id, { llmModelId });
+  if (llmModelId) await db.store.spaces.update(id, { llmModelId });
   return id;
 }
 
-async function codeProjectOn(llmModelId: string | null): Promise<string> {
-  const id = await db.store.chatProjects.create({
+async function codeSpaceOn(llmModelId: string | null): Promise<string> {
+  const id = await db.store.spaces.create({
     ownerSubject: subject,
     name: 'c',
     description: null,
     toolConfig: null,
     repo: { provider: 'github', fullName: 'acme/app', branch: null },
   });
-  if (llmModelId) await db.store.chatProjects.update(id, { llmModelId });
+  if (llmModelId) await db.store.spaces.update(id, { llmModelId });
   return id;
 }
 
@@ -78,7 +78,7 @@ describe('firstOffered', () => {
 describe('a new chat with no model picked for it', () => {
   it('names no model when nobody chose one: the organization default answers', async () => {
     expect(await preferredChatModelId(subject, null)).toBeNull();
-    expect(await preferredChatModelId(subject, await projectOn(null))).toBeNull();
+    expect(await preferredChatModelId(subject, await spaceOn(null))).toBeNull();
   });
 
   it("starts on its owner's preferred model", async () => {
@@ -86,53 +86,53 @@ describe('a new chat with no model picked for it', () => {
     expect(await preferredChatModelId(subject, null)).toBe(OPUS);
   });
 
-  it("starts on its project's model, whatever its owner prefers", async () => {
+  it("starts on its space's model, whatever its owner prefers", async () => {
     await patchChatModelPrefs(subject, { modelId: HAIKU });
-    expect(await preferredChatModelId(subject, await projectOn(OPUS))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await spaceOn(OPUS))).toBe(OPUS);
   });
 
-  it("falls back to its owner's preference in a project with no model of its own", async () => {
+  it("falls back to its owner's preference in a space with no model of its own", async () => {
     await patchChatModelPrefs(subject, { modelId: OPUS });
-    expect(await preferredChatModelId(subject, await projectOn(null))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await spaceOn(null))).toBe(OPUS);
   });
 
   it('passes over a pick that was switched off or cannot answer a chat', async () => {
     await patchChatModelPrefs(subject, { modelId: OPUS });
-    expect(await preferredChatModelId(subject, await projectOn(OFF))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await spaceOn(OFF))).toBe(OPUS);
     await patchChatModelPrefs(subject, { modelId: PAINTER });
     expect(await preferredChatModelId(subject, null)).toBeNull();
   });
 });
 
-describe('a new chat in a code project', () => {
-  it("starts on its owner's preferred code project model, ahead of their chat model", async () => {
+describe('a new chat in a code space', () => {
+  it("starts on its owner's preferred code space model, ahead of their chat model", async () => {
     await patchChatModelPrefs(subject, { modelId: HAIKU });
     await patchCodeModelPrefs(subject, { modelId: OPUS });
-    expect(await preferredChatModelId(subject, await codeProjectOn(null))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await codeSpaceOn(null))).toBe(OPUS);
   });
 
-  it("starts on the project's own model, whatever its owner prefers for code", async () => {
+  it("starts on the space's own model, whatever its owner prefers for code", async () => {
     await patchCodeModelPrefs(subject, { modelId: HAIKU });
-    expect(await preferredChatModelId(subject, await codeProjectOn(OPUS))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await codeSpaceOn(OPUS))).toBe(OPUS);
   });
 
   it('falls back to the chat model preference, then to the organization default', async () => {
-    const project = await codeProjectOn(null);
-    expect(await preferredChatModelId(subject, project)).toBeNull();
+    const space = await codeSpaceOn(null);
+    expect(await preferredChatModelId(subject, space)).toBeNull();
     await patchChatModelPrefs(subject, { modelId: OPUS });
-    expect(await preferredChatModelId(subject, project)).toBe(OPUS);
+    expect(await preferredChatModelId(subject, space)).toBe(OPUS);
   });
 
-  it('passes over a code project preference the organization no longer offers', async () => {
+  it('passes over a code space preference the organization no longer offers', async () => {
     await patchChatModelPrefs(subject, { modelId: OPUS });
     await patchCodeModelPrefs(subject, { modelId: OFF });
-    expect(await preferredChatModelId(subject, await codeProjectOn(null))).toBe(OPUS);
+    expect(await preferredChatModelId(subject, await codeSpaceOn(null))).toBe(OPUS);
   });
 
-  it('leaves chats outside a code project to the chat model preference', async () => {
+  it('leaves chats outside a code space to the chat model preference', async () => {
     await patchChatModelPrefs(subject, { modelId: HAIKU });
     await patchCodeModelPrefs(subject, { modelId: OPUS });
     expect(await preferredChatModelId(subject, null)).toBe(HAIKU);
-    expect(await preferredChatModelId(subject, await projectOn(null))).toBe(HAIKU);
+    expect(await preferredChatModelId(subject, await spaceOn(null))).toBe(HAIKU);
   });
 });

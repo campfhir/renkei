@@ -6,7 +6,7 @@
  *
  * Tool results are already redacted when they come back through the MCP
  * endpoint. What that gate never sees is what the person typed, the text
- * pulled out of an uploaded file, a project's instructions and memory —
+ * pulled out of an uploaded file, a space's instructions and memory —
  * and those reach the model straight from the chat. This applies the
  * same filter there, and the redacted form is what gets STORED, so the
  * transcript equals what the model saw and a later reader is never shown

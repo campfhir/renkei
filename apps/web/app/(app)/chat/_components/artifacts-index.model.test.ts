@@ -38,7 +38,7 @@ import {
   pickedItems,
   rowOrigin,
   rowPress,
-  rowProjects,
+  rowSpaces,
   seenReading,
   showsAbout,
   toolbar,
@@ -47,7 +47,7 @@ import {
   type IndexState,
 } from './artifacts-index.model';
 
-const QUERY: LibraryQuery = { show: 'all', projectId: null, query: '', page: 1, focus: null };
+const QUERY: LibraryQuery = { show: 'all', spaceId: null, query: '', page: 1, focus: null };
 
 const file = (id: string, more: Partial<LibraryItem> = {}): LibraryItem => ({
   id,
@@ -60,7 +60,7 @@ const file = (id: string, more: Partial<LibraryItem> = {}): LibraryItem => ({
   ownerName: null,
   via: 'owner',
   chat: null,
-  projects: [],
+  spaces: [],
   sharedWith: 0,
   summary: null,
   keywords: [],
@@ -92,17 +92,17 @@ describe('the filters', () => {
       items: [],
       selectedId: null,
     });
-    expect(state.filters).toEqual({ show: 'shared', projectId: null, query: 'jitter' });
+    expect(state.filters).toEqual({ show: 'shared', spaceId: null, query: 'jitter' });
   });
 
-  it('a tab or a project asks for its first page at once; typing in search waits for a pause', () => {
+  it('a tab or a space asks for its first page at once; typing in search waits for a pause', () => {
     const state = start();
     expect(filterStep(state, { show: 'generated' })).toEqual({
-      filters: { show: 'generated', projectId: null, query: '' },
+      filters: { show: 'generated', spaceId: null, query: '' },
       page: 1,
       debounce: false,
     });
-    expect(filterStep(state, { projectId: 'p1' }).debounce).toBe(false);
+    expect(filterStep(state, { spaceId: 'p1' }).debounce).toBe(false);
     expect(filterStep(state, { query: 'roun' })).toMatchObject({ page: 1, debounce: true });
   });
 
@@ -111,7 +111,7 @@ describe('the filters', () => {
       { type: 'filtered', patch: { show: 'uploaded' } },
       { type: 'filtered', patch: { query: 'invoice' } },
     ]);
-    expect(typed.filters).toEqual({ show: 'uploaded', projectId: null, query: 'invoice' });
+    expect(typed.filters).toEqual({ show: 'uploaded', spaceId: null, query: 'invoice' });
     const back = run([{ type: 'urlChanged', filters: filtersOf(QUERY) }], typed);
     expect(back.filters).toEqual(filtersOf(QUERY));
   });
@@ -120,7 +120,7 @@ describe('the filters', () => {
     const base = filtersOf(QUERY);
     expect(keyOf(base)).toBe(keyOf({ ...base }));
     expect(keyOf(base)).not.toBe(keyOf({ ...base, show: 'shared' }));
-    expect(keyOf(base)).not.toBe(keyOf({ ...base, projectId: 'p1' }));
+    expect(keyOf(base)).not.toBe(keyOf({ ...base, spaceId: 'p1' }));
     expect(keyOf(base)).not.toBe(keyOf({ ...base, query: 'x' }));
   });
 });
@@ -171,13 +171,13 @@ describe('the details', () => {
     expect(ownerLabel(file('m', { via: 'grant', ownerName: 'Priya Friend' }))).toBe(
       'Priya Friend’s'
     );
-    expect(ownerLabel(file('m', { via: 'project' }))).toBe('someone’s');
+    expect(ownerLabel(file('m', { via: 'space' }))).toBe('someone’s');
   });
 
-  it('say where it is used when no project holds it', () => {
-    expect(usedInNowhere(guide)).toBe('Not attached to a project.');
-    expect(usedInNowhere(file('csv', { chat: { id: 'c', title: 'March', projectId: null } }))).toBe(
-      'In its chat only; it goes when the chat does unless a project takes it.'
+  it('say where it is used when no space holds it', () => {
+    expect(usedInNowhere(guide)).toBe('Not attached to a space.');
+    expect(usedInNowhere(file('csv', { chat: { id: 'c', title: 'March', spaceId: null } }))).toBe(
+      'In its chat only; it goes when the chat does unless a space takes it.'
     );
   });
 
@@ -213,8 +213,8 @@ describe('who may do what', () => {
     expect(acts(theirs).note).toMatch(/^A copy is a separate file you own/);
   });
 
-  it('a file read through a project can be copied, but not left: it is not on the list by a share', () => {
-    expect(acts(file('p', { via: 'project' }))).toMatchObject({
+  it('a file read through a space can be copied, but not left: it is not on the list by a share', () => {
+    expect(acts(file('p', { via: 'space' }))).toMatchObject({
       owner: false,
       copy: true,
       leave: false,
@@ -227,30 +227,30 @@ describe('who may do what', () => {
       accessLine(
         file('a', {
           sharedWith: 1,
-          projects: [{ id: 'p', name: 'Billing', kind: 'chat', mode: 'on_demand' }],
+          spaces: [{ id: 'p', name: 'Billing', kind: 'chat', mode: 'on_demand' }],
         })
       )
     ).toBe(
-      'You own it; shared with 1 person. Everyone in the projects above reads it; their owners and editors may detach it.'
+      'You own it; shared with 1 person. Everyone in the spaces above reads it; their owners and editors may detach it.'
     );
     expect(accessLine(file('a', { sharedWith: 2 }))).toBe('You own it; shared with 2 people. ');
     expect(accessLine(file('a', { via: 'grant' }))).toMatch(/^Shared with you: use it/);
     expect(accessLine(file('a', { via: 'chat' }))).toBe(
-      'You read it through a project or chat it is used in.'
+      'You read it through a space or chat it is used in.'
     );
   });
 
-  it('offers to attach it to a project only to an owner or a person it was shared with, who has one', () => {
+  it('offers to attach it to a space only to an owner or a person it was shared with, who has one', () => {
     expect(canAttach(file('a'), 1)).toBe(true);
     expect(canAttach(file('a', { via: 'grant' }), 1)).toBe(true);
-    expect(canAttach(file('a', { via: 'project' }), 1)).toBe(false);
+    expect(canAttach(file('a', { via: 'space' }), 1)).toBe(false);
     expect(canAttach(file('a'), 0)).toBe(false);
   });
 });
 
 describe('the rows', () => {
   it('say where each file came from, and whose it is when it is someone else’s', () => {
-    const chat = { id: 'c1', title: 'Fix invoice rounding', projectId: 'p' };
+    const chat = { id: 'c1', title: 'Fix invoice rounding', spaceId: 'p' };
     expect(rowOrigin(file('r', { origin: 'model', chat }))).toBe(
       ' · generated in “Fix invoice rounding”'
     );
@@ -264,9 +264,9 @@ describe('the rows', () => {
     expect(rowOrigin(file('plain'))).toBe('');
   });
 
-  it('name two projects at most, and how many more', () => {
-    expect(rowProjects(['a', 'b', 'c', 'd'])).toEqual({ named: ['a', 'b'], more: 2 });
-    expect(rowProjects(['a'])).toEqual({ named: ['a'], more: 0 });
+  it('name two spaces at most, and how many more', () => {
+    expect(rowSpaces(['a', 'b', 'c', 'd'])).toEqual({ named: ['a', 'b'], more: 2 });
+    expect(rowSpaces(['a'])).toEqual({ named: ['a'], more: 0 });
   });
 });
 
@@ -519,12 +519,12 @@ describe('reading the page again', () => {
 });
 
 describe('bulk jobs on the server', () => {
-  const projects = [{ id: 'billing', name: 'Billing API' }];
+  const spaces = [{ id: 'billing', name: 'Billing API' }];
   const job = (more: Partial<BulkJobView> = {}): BulkJobView => ({
     id: 'j1',
     action: 'delete',
     status: 'running',
-    projectId: null,
+    spaceId: null,
     total: 26,
     answered: 10,
     pendingIds: ['p1', 'p2'],
@@ -534,23 +534,23 @@ describe('bulk jobs on the server', () => {
   });
 
   it('a running job says what it does and how far it got', () => {
-    expect(jobLine(job(), projects)).toEqual({
+    expect(jobLine(job(), spaces)).toEqual({
       text: 'Deleting 26 files',
       progress: '10 of 26 done',
       fraction: 10 / 26,
       live: true,
       failures: [],
     });
-    expect(jobLine(job({ action: 'ocr', total: 1, answered: 0 }), projects).text).toBe(
+    expect(jobLine(job({ action: 'ocr', total: 1, answered: 0 }), spaces).text).toBe(
       'Running OCR on 1 file'
     );
-    expect(jobLine(job({ action: 'attach', projectId: 'billing', total: 3 }), projects).text).toBe(
+    expect(jobLine(job({ action: 'attach', spaceId: 'billing', total: 3 }), spaces).text).toBe(
       'Adding 3 files to Billing API'
     );
   });
 
   it('a job not yet started says it is waiting', () => {
-    expect(jobLine(job({ status: 'queued', answered: 0 }), projects)).toMatchObject({
+    expect(jobLine(job({ status: 'queued', answered: 0 }), spaces)).toMatchObject({
       progress: 'waiting to start',
       fraction: 0,
       live: true,
@@ -565,7 +565,7 @@ describe('bulk jobs on the server', () => {
     }));
     const line = jobLine(
       job({ status: 'partial', answered: 26, pendingIds: [], failures }),
-      projects
+      spaces
     );
     expect(line).toMatchObject({
       text: '7 of 26 files could not be deleted',
@@ -583,15 +583,15 @@ describe('bulk jobs on the server', () => {
       jobLine(
         job({
           action: 'attach',
-          projectId: 'gone',
+          spaceId: 'gone',
           status: 'failed',
           answered: 20,
           lastError: 'Something went wrong partway.',
         }),
-        projects
+        spaces
       )
     ).toMatchObject({
-      text: '6 files of 26 could not be added to a project',
+      text: '6 files of 26 could not be added to a space',
       failures: ['Something went wrong partway.'],
     });
   });
@@ -599,14 +599,14 @@ describe('bulk jobs on the server', () => {
   it('a row the live job has yet to reach says so; others say nothing', () => {
     const jobs = [
       job(),
-      job({ id: 'j2', action: 'attach', projectId: 'billing', pendingIds: ['p3'] }),
+      job({ id: 'j2', action: 'attach', spaceId: 'billing', pendingIds: ['p3'] }),
       job({ id: 'j3', status: 'partial', pendingIds: ['p4'] }),
     ];
-    expect(rowJobStatus('p1', jobs, projects)).toBe('Deleting…');
-    expect(rowJobStatus('p3', jobs, projects)).toBe('Adding to Billing API…');
-    expect(rowJobStatus('p4', jobs, projects)).toBeNull();
-    expect(rowJobStatus('other', jobs, projects)).toBeNull();
-    expect(rowJobStatus('p1', [job({ action: 'ocr' })], projects)).toBe('Waiting for OCR');
+    expect(rowJobStatus('p1', jobs, spaces)).toBe('Deleting…');
+    expect(rowJobStatus('p3', jobs, spaces)).toBe('Adding to Billing API…');
+    expect(rowJobStatus('p4', jobs, spaces)).toBeNull();
+    expect(rowJobStatus('other', jobs, spaces)).toBeNull();
+    expect(rowJobStatus('p1', [job({ action: 'ocr' })], spaces)).toBe('Waiting for OCR');
   });
 
   it('the page keeps reading itself while a job works, and stops once none does', () => {

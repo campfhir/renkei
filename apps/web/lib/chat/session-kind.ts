@@ -1,21 +1,21 @@
 /**
  * Which kind of chat session a chat is, for the person's lists
  * (permission-prefs.ts) and the tool rules (tool-decision.ts): a code
- * project's chat, a chat project's chat, or an ordinary chat.
+ * space's chat, a chat space's chat, or an ordinary chat.
  */
 
-import { getProjectRow, type ProjectRow } from './projects';
+import { getSpaceRow, type SpaceRow } from './spaces';
 import type { ChatSessionKind } from './permission-rules';
 
-export function sessionKindOf(project: Pick<ProjectRow, 'kind'> | null): ChatSessionKind {
-  if (!project) return 'chat';
-  return project.kind === 'code' ? 'code' : 'project';
+export function sessionKindOf(space: Pick<SpaceRow, 'kind'> | null): ChatSessionKind {
+  if (!space) return 'chat';
+  return space.kind === 'code' ? 'code' : 'space';
 }
 
-/** A chat's kind and its project, read once. */
+/** A chat's kind and its space, read once. */
 export async function chatSession(chat: {
-  projectId: string | null;
-}): Promise<{ kind: ChatSessionKind; project: ProjectRow | null }> {
-  const project = chat.projectId ? await getProjectRow(chat.projectId) : null;
-  return { kind: sessionKindOf(project), project };
+  spaceId: string | null;
+}): Promise<{ kind: ChatSessionKind; space: SpaceRow | null }> {
+  const space = chat.spaceId ? await getSpaceRow(chat.spaceId) : null;
+  return { kind: sessionKindOf(space), space };
 }

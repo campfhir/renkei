@@ -3,7 +3,7 @@
  * screen for two owners. A person picks the theme code is drawn in on a
  * light page and on a dark one — a predefined theme, one the organization
  * imported, or one they imported themselves — and imports and removes
- * their own (Preferences › Code projects, under Appearance). An
+ * their own (Preferences › Code spaces, under Appearance). An
  * administrator does the same with the organization's list, where the
  * pick is the organization's default for each scheme (Settings ›
  * General). Either may also give files of some extensions a theme of

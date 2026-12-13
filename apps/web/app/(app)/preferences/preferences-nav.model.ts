@@ -83,7 +83,7 @@ export const PREFERENCES_GROUPS: readonly PreferencesGroup[] = [
       },
       {
         id: 'code',
-        label: 'Code projects',
+        label: 'Code spaces',
         icon: 'code',
         blurb: 'Default model, tools, Auto mode and code themes',
       },
@@ -159,7 +159,7 @@ export interface SectionState {
   permissions: { allowed: number; blocked: number };
   /** How many of the person's agents run some actions without asking. */
   agentsAllowing: number;
-  /** Tools the person moved on or off the code projects' default list. */
+  /** Tools the person moved on or off the code spaces' default list. */
   codeChanges: number;
   /** The briefing's line, as briefing-form.model.ts words it. */
   briefing: string;

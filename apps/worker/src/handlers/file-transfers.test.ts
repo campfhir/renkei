@@ -104,7 +104,7 @@ async function staged(
         ? { accountId: 'acct-1', driveId: 'd1', parentItemId: 'folder-1', path: 'scan.bin' }
         : extra.share
           ? { shareId: 's1', path: '/in/scan.bin' }
-          : { projectId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
+          : { spaceId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
       ...(extra.chatId ? { chatId: extra.chatId } : {}),
     },
     filename: 'scan.bin',
@@ -375,7 +375,7 @@ describe('a transfer into a workspace', () => {
         ownerSubject: 'bob',
         artifactId: copyId,
         chatId: null,
-        projectId: null,
+        spaceId: null,
         mode: null,
         keyKind: 'artifact',
         blobKey: `chat/test/${copyId}`,

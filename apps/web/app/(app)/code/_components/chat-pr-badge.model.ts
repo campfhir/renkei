@@ -1,5 +1,5 @@
 /**
- * The badge on a project's chat row (chat-pr-badge.tsx): the chat's most
+ * The badge on a space's chat row (chat-pr-badge.tsx): the chat's most
  * recent pull request, or nothing. What the pr-summary route answers is
  * narrowed here — anything that is not a pull request with a number and a
  * known state shows no badge rather than a wrong one — and the badge's

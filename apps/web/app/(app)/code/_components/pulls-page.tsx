@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * A code project's open pull requests, read with the signed-in person's
+ * A code space's open pull requests, read with the signed-in person's
  * own grant on whichever host the repository is on (repo-host.ts). Its
- * summary card on the project page is pulls-summary.tsx; what each row
+ * summary card on the space page is pulls-summary.tsx; what each row
  * shows is pulls-page.model.ts.
  */
 
@@ -30,15 +30,15 @@ function StatePill({ state }: { state: HostPullRequest['state'] }) {
 }
 
 export default function PullsPage({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   repoFullName,
 }: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   repoFullName: string;
 }) {
-  const url = `/api/code/projects/${projectId}/pulls`;
+  const url = `/api/code/spaces/${spaceId}/pulls`;
   const [state, dispatch] = useReducer(pullsReducer, initialPulls);
   const { pullRequests, loadError, busy } = state;
 
@@ -62,11 +62,11 @@ export default function PullsPage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <BackLink href={`/code/${projectId}?tab=repository`} label={projectName} />
+        <BackLink href={`/code/${spaceId}?tab=repository`} label={spaceName} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-semibold">Pull requests</h1>
           <p className="truncate text-xs text-gray-500">
-            {projectName} · <span className="font-mono">{repoFullName}</span>
+            {spaceName} · <span className="font-mono">{repoFullName}</span>
           </p>
         </div>
         <button

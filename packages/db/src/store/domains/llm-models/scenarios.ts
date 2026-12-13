@@ -52,19 +52,19 @@ const agent = (n: number, owner: string, model: number | null) => ({
   updated_at: new Date('2026-01-01T00:00:00.000Z'),
 });
 
-const project = (n: number, owner: string, model: number | null) => ({
+const space = (n: number, owner: string, model: number | null) => ({
   id: id(300 + n),
   owner_subject: owner,
-  name: `project ${n}`,
+  name: `space ${n}`,
   llm_model_id: model === null ? null : id(model),
   created_at: new Date('2026-01-01T00:00:00.000Z'),
   updated_at: new Date('2026-01-01T00:00:00.000Z'),
 });
 
-/** ann: a project, two chats and an agent on haiku; bob: an agent; cat: a chat; eve: a project; dan: elsewhere. */
+/** ann: a space, two chats and an agent on haiku; bob: an agent; cat: a chat; eve: a space; dan: elsewhere. */
 const usedFixture = {
   ...fixture,
-  chat_projects: [project(1, 'ann', 2), project(2, 'eve', 2), project(3, 'dan', 1)],
+  spaces: [space(1, 'ann', 2), space(2, 'eve', 2), space(3, 'dan', 1)],
   chats: [
     chat(1, 'ann', 2),
     chat(2, 'ann', 2),
@@ -75,12 +75,10 @@ const usedFixture = {
   agents: [agent(1, 'ann', 2), agent(2, 'bob', 2), agent(3, 'dan', 4)],
 };
 
-/** Which model each project, chat and agent names, by id. */
+/** Which model each space, chat and agent names, by id. */
 const pointers = async (store: DataStore) => [
   await Promise.all(
-    usedFixture.chat_projects.map(
-      async (row) => (await store.chatProjects.get(row.id))?.llmModelId ?? null
-    )
+    usedFixture.spaces.map(async (row) => (await store.spaces.get(row.id))?.llmModelId ?? null)
   ),
   await Promise.all(
     usedFixture.chats.map(async (row) => (await store.chats.get(row.id))?.llmModelId ?? null)
@@ -160,7 +158,7 @@ export const llmModelScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'llmModels.delete',
-    name: 'projects, chats and agents on it move to the replacement, or to no model without one',
+    name: 'spaces, chats and agents on it move to the replacement, or to no model without one',
     fixture: usedFixture,
     run: async (store) => [
       await store.llmModels.delete(id(2), id(4)),
@@ -173,7 +171,7 @@ export const llmModelScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'llmModels.usedBy',
-    name: 'each owner with their projects, chats and agents on it, by subject; nobody for an unused one',
+    name: 'each owner with their spaces, chats and agents on it, by subject; nobody for an unused one',
     fixture: usedFixture,
     run: async (store) => [
       await store.llmModels.usedBy(id(2)),

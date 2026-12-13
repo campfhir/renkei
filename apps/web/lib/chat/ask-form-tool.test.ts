@@ -8,7 +8,7 @@ const context: LocalToolContext = {
   subject: 'u1',
   chatId: 'c1',
   cipher: resourceCipher({ id: '00000000-0000-4000-8000-00000000c1fe', key: Buffer.alloc(32, 7) }),
-  projectId: null,
+  spaceId: null,
   readOnly: false,
 };
 

@@ -18,7 +18,7 @@ function row(
     id: id(n),
     subject,
     action: 'delete',
-    project_id: null,
+    space_id: null,
     mode: null,
     artifact_ids: [file(1), file(2)],
     results: [],
@@ -41,7 +41,7 @@ const fixture = {
     }),
     row(3, 'ann', 2, {
       action: 'attach',
-      project_id: id(90),
+      space_id: id(90),
       mode: 'always',
       status: 'partial',
       results: [
@@ -81,7 +81,7 @@ export const artifactBulkJobScenarios: Scenario<DataStore>[] = [
         id: id(20),
         subject: 'ann',
         action: 'attach',
-        projectId: id(90),
+        spaceId: id(90),
         mode: 'on_demand',
         artifactIds: [file(3), file(1), file(2)],
       });
@@ -171,7 +171,7 @@ export const artifactBulkJobScenarios: Scenario<DataStore>[] = [
         await store.artifactBulkJobs.finish(id(2), { status: 'failed', dismiss: false }),
         await store.artifactBulkJobs.finish(id(1), {
           status: 'failed',
-          lastError: 'The project is gone.',
+          lastError: 'The space is gone.',
           dismiss: false,
         }),
         await store.artifactBulkJobs.finish(id(3), { status: 'done', dismiss: true }),

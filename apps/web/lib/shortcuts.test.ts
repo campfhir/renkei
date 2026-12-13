@@ -46,6 +46,7 @@ describe('formatShortcut', () => {
     expect(formatShortcut('preferences', 'other')).toBe('Alt ,');
     expect(formatShortcut('home', 'mac')).toBe('⌥ H');
     expect(formatShortcut('projects', 'other')).toBe('Alt P');
+    expect(formatShortcut('spaces', 'other')).toBe('Alt S');
     expect(formatShortcut('artifacts', 'mac')).toBe('⌥ A');
   });
 

@@ -2,7 +2,7 @@
  * What the top-bar search decides (omni-search.tsx), with no DOM, timers or
  * network: what the box holds and whether its results are showing, which
  * results a query finds and in what sections and order (chats by title
- * first, then by what was said; artifacts by their digest; projects;
+ * first, then by what was said; artifacts by their digest; spaces;
  * pages; organization settings, connectors and settings down to the
  * element), which result the arrows have picked, what Enter opens, what
  * Escape clears, and that a slow answer for an older query never shows
@@ -15,7 +15,7 @@
  */
 
 import type { LibraryItem } from '@/lib/chat/artifact-library';
-import type { ProjectListItem } from '@/lib/chat/sidebar';
+import type { SpaceListItem } from '@/lib/chat/sidebar';
 import { CHAT_SEARCH_MIN_CHARS, normalizeQuery } from '@/lib/chat/search-text';
 import type { ChatListItem } from '@/lib/chat/views';
 
@@ -38,7 +38,7 @@ export interface OmniPlace {
 export interface Result {
   href: string;
   label: string;
-  /** A second line: the project a chat sits in, or the line it was found by. */
+  /** A second line: the space a chat sits in, or the line it was found by. */
   detail?: string;
   icon: string;
 }
@@ -51,7 +51,7 @@ export interface Section {
 /** The icon paths for results that are not pages or places. */
 export interface ResultIcons {
   chat: string;
-  pages: string;
+  space: string;
   code: string;
   artifact: string;
 }
@@ -59,10 +59,10 @@ export interface ResultIcons {
 /** What a found artifact's row is drawn from. */
 export type OmniArtifact = Pick<LibraryItem, 'id' | 'filename' | 'summary' | 'chat'>;
 
-/** What a project's row is drawn from: a code project has a repository, a chat project none. */
-export type OmniProject = Pick<ProjectListItem, 'id' | 'name' | 'repoFullName'>;
+/** What a space's row is drawn from: a code space has a repository, a chat space none. */
+export type OmniSpace = Pick<SpaceListItem, 'id' | 'name' | 'repoFullName'>;
 
-export const LIMITS = { pages: 6, places: 6, projects: 5, artifacts: 5, chats: 8 };
+export const LIMITS = { pages: 6, places: 6, spaces: 5, artifacts: 5, chats: 8 };
 
 // ── State ───────────────────────────────────────────────────────────────
 
@@ -202,7 +202,7 @@ export interface SectionInput {
   query: string;
   artifacts: readonly OmniArtifact[];
   pages: readonly OmniPage[];
-  projects: readonly OmniProject[];
+  spaces: readonly OmniSpace[];
   chats: readonly ChatListItem[];
   hits: ReadonlyMap<string, string>;
   /** The places matching the query, as lib/app-index.ts's matchPlaces ranks them for this person. */
@@ -222,30 +222,28 @@ export function buildSections(input: SectionInput): Section[] {
     .slice(0, LIMITS.pages)
     .map((page) => ({ href: page.href, label: page.label, icon: page.icon }));
 
-  const projectResults = input.projects
-    .filter((project) => has(project.name))
-    .slice(0, LIMITS.projects)
-    .map((project) => ({
-      href: project.repoFullName ? `/code/${project.id}` : `/chat/projects/${project.id}`,
-      label: project.name,
-      detail: project.repoFullName ?? 'Chat project',
-      icon: project.repoFullName ? icons.code : icons.pages,
+  const spaceResults = input.spaces
+    .filter((space) => has(space.name))
+    .slice(0, LIMITS.spaces)
+    .map((space) => ({
+      href: space.repoFullName ? `/code/${space.id}` : `/spaces/${space.id}`,
+      label: space.name,
+      detail: space.repoFullName ?? 'Chat space',
+      icon: space.repoFullName ? icons.code : icons.space,
     }));
 
-  // A chat matches by its title or its project's name, or by a line said
+  // A chat matches by its title or its space's name, or by a line said
   // in it. Title matches come first; a chat found only by what was said
   // shows that line under its title.
   const chatResult = (chat: ChatListItem, detail: string | undefined): Result => ({
     href: `/chat/${chat.id}`,
     label: chat.title ?? 'New chat',
     detail,
-    icon: chat.projectKind === 'code' ? icons.code : chat.projectId ? icons.pages : icons.chat,
+    icon: chat.spaceKind === 'code' ? icons.code : chat.spaceId ? icons.space : icons.chat,
   });
-  const titled = input.chats.filter(
-    (chat) => has(chat.title ?? 'New chat') || has(chat.projectName)
-  );
+  const titled = input.chats.filter((chat) => has(chat.title ?? 'New chat') || has(chat.spaceName));
   const titledIds = new Set(titled.map((chat) => chat.id));
-  const byTitle = titled.map((chat) => chatResult(chat, chat.projectName ?? undefined));
+  const byTitle = titled.map((chat) => chatResult(chat, chat.spaceName ?? undefined));
   const bySaid = input.chats
     .filter((chat) => input.hits.has(chat.id) && !titledIds.has(chat.id))
     .map((chat) => chatResult(chat, input.hits.get(chat.id)));
@@ -281,7 +279,7 @@ export function buildSections(input: SectionInput): Section[] {
   const sections: Section[] = [
     { title: 'Chats', results: [...byTitle, ...bySaid].slice(0, LIMITS.chats) },
     { title: 'Artifacts', results: artifactResults },
-    { title: 'Projects', results: projectResults },
+    { title: 'Spaces', results: spaceResults },
     { title: 'Pages', results: pageResults },
     { title: 'Organization', results: placeResults('Organization') },
     { title: 'Connectors', results: placeResults('Connectors') },

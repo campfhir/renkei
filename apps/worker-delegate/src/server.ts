@@ -21,7 +21,7 @@
  *                       who is an admin; the key itself is never answered.
  *   resource-key/ensure, open, open-many, create, share, wrap-under,
  *   grant-automation, revoke, delete, has, holders
- *                     — a chat's or project's data key, wrapped per holder.
+ *                     — a chat's or space's data key, wrapped per holder.
  *                       `ensure`/`open`/`open-many` answer the key itself
  *                       (base64), for the caller's ContentCipher.
  *   user-sealed/seal, open
@@ -118,7 +118,13 @@ export interface DelegateServerDeps {
 /** A batch of values to seal or open; a chat's whole memory list fits many times over. */
 const MAX_JSON_BYTES = 8 * 1_048_576;
 
-const KINDS: readonly ResourceKeyKind[] = ['chat', 'chat_project', 'prompt_library', 'artifact'];
+const KINDS: readonly ResourceKeyKind[] = [
+  'chat',
+  'space',
+  'prompt_library',
+  'artifact',
+  'project',
+];
 
 function kindOf(value: unknown): ResourceKeyKind | null {
   return KINDS.find((kind) => kind === value) ?? null;

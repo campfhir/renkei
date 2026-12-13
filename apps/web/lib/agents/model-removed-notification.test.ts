@@ -1,6 +1,6 @@
 import { modelRemovedHeadline, modelRemovedUses } from './model-removed-notification';
 
-const none = { preference: false, codePreference: false, projects: 0, chats: 0, agents: 0 };
+const none = { preference: false, codePreference: false, spaces: 0, chats: 0, agents: 0 };
 
 describe('the "your model changed" note', () => {
   it('names what was removed, what replaced it and for what of theirs', () => {
@@ -10,12 +10,12 @@ describe('the "your model changed" note', () => {
         replacementLabel: 'Opus',
         preference: true,
         codePreference: true,
-        projects: 2,
+        spaces: 2,
         chats: 3,
         agents: 1,
       })
     ).toBe(
-      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model, your preferred code project model, 2 projects, 3 chats and 1 bot.'
+      'An administrator removed the model "Fable". "Opus" replaced it for your preferred chat model, your preferred code space model, 2 spaces, 3 chats and 1 bot.'
     );
   });
 
@@ -36,7 +36,7 @@ describe('the "your model changed" note', () => {
     );
   });
 
-  it('names the code project preference on its own', () => {
+  it('names the code space preference on its own', () => {
     expect(
       modelRemovedHeadline({
         ...none,
@@ -45,7 +45,7 @@ describe('the "your model changed" note', () => {
         codePreference: true,
       })
     ).toBe(
-      'An administrator removed the model "Fable". "Opus" replaced it for your preferred code project model.'
+      'An administrator removed the model "Fable". "Opus" replaced it for your preferred code space model.'
     );
   });
 
@@ -63,17 +63,17 @@ describe('who a removal touches', () => {
     expect(
       modelRemovedUses(
         [
-          { subject: 'bob', projects: 1, chats: 0, agents: 0 },
-          { subject: 'ann', projects: 0, chats: 2, agents: 1 },
+          { subject: 'bob', spaces: 1, chats: 0, agents: 0 },
+          { subject: 'ann', spaces: 0, chats: 2, agents: 1 },
         ],
         ['cat', 'ann'],
         ['dee', 'bob']
       )
     ).toEqual([
-      { subject: 'ann', projects: 0, chats: 2, agents: 1, preference: true, codePreference: false },
-      { subject: 'bob', projects: 1, chats: 0, agents: 0, preference: false, codePreference: true },
-      { subject: 'cat', projects: 0, chats: 0, agents: 0, preference: true, codePreference: false },
-      { subject: 'dee', projects: 0, chats: 0, agents: 0, preference: false, codePreference: true },
+      { subject: 'ann', spaces: 0, chats: 2, agents: 1, preference: true, codePreference: false },
+      { subject: 'bob', spaces: 1, chats: 0, agents: 0, preference: false, codePreference: true },
+      { subject: 'cat', spaces: 0, chats: 0, agents: 0, preference: true, codePreference: false },
+      { subject: 'dee', spaces: 0, chats: 0, agents: 0, preference: false, codePreference: true },
     ]);
   });
 });

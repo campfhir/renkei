@@ -120,9 +120,9 @@ describe('what the library lists', () => {
     expect(await names({ show: 'shared' })).toEqual(['vendor-sdk-manual.txt']);
   });
 
-  it('a project narrows to the files it holds', async () => {
+  it('a space narrows to the files it holds', async () => {
     const { guide } = await library();
-    const projectId = await getDataStore().chatProjects.create({
+    const spaceId = await getDataStore().spaces.create({
       ownerSubject: ME,
       name: 'Billing API',
       description: null,
@@ -130,11 +130,11 @@ describe('what the library lists', () => {
     });
     await getDataStore().artifacts.addReference({
       artifactId: guide,
-      projectId,
+      spaceId,
       mode: 'on_demand',
       addedBy: ME,
     });
-    expect(await names({ project: projectId })).toEqual(['schema-guide.md']);
+    expect(await names({ space: spaceId })).toEqual(['schema-guide.md']);
   });
 });
 

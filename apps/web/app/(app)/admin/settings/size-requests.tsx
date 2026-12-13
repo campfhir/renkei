@@ -2,7 +2,7 @@
 
 /**
  * Requests for larger code-workspace checkouts, awaiting an admin.
- * Approving raises that project's limit (the amount asked for, or an
+ * Approving raises that space's limit (the amount asked for, or an
  * amount the admin sets); denying can carry a note the person sees. What
  * the list decides is size-requests.model.ts.
  */
@@ -46,7 +46,7 @@ function Row({ item }: { item: SizeRequestView }) {
       data-testid="size-request-row"
     >
       <p className="text-sm">
-        <span className="font-medium">{item.projectName}</span> — asks for{' '}
+        <span className="font-medium">{item.spaceName}</span> — asks for{' '}
         <span className="font-medium">{gbText(item.requestedBytes)}</span>
       </p>
       <p className="mt-0.5 text-xs text-gray-500">{item.reason}</p>

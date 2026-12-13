@@ -21,7 +21,7 @@ describe('the export zip', () => {
       'preferences.json',
       'memory.json',
       'memory.md',
-      'projects.json',
+      'spaces.json',
       'profile.md',
       'chats/index.json',
       `chats/${stem}.json`,
@@ -34,7 +34,7 @@ describe('the export zip', () => {
       format: EXPORT_FORMAT,
       version: EXPORT_FORMAT_VERSION,
       exportedAt: '2026-11-06T12:00:00.000Z',
-      counts: { chats: 1, messages: 4, memoryEntries: 2, projects: 0, preferences: 1 },
+      counts: { chats: 1, messages: 4, memoryEntries: 2, spaces: 0, preferences: 1 },
     });
   });
 

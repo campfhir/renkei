@@ -12,7 +12,7 @@
  *     `current_node` back to the root — the branch the person last saw.
  *   - Claude's data export: `conversations.json`, an array with
  *     `chat_messages` (sender `human`/`assistant`), and `memories.json`
- *     (`conversations_memory` and `project_memories`, prose).
+ *     (`conversations_memory` and `space_memories`, prose).
  *   - Gemini, through Google Takeout: `MyActivity.json`, one item per
  *     prompt ("Prompted …") with the reply as HTML. Takeout keeps no
  *     conversations, so each day's prompts become one chat.
@@ -399,7 +399,7 @@ function isClaudeMemories(value: unknown): value is unknown[] {
     Array.isArray(value) &&
     value.some(
       (item) =>
-        isRecord(item) && (isString(item.conversations_memory) || isRecord(item.project_memories))
+        isRecord(item) && (isString(item.conversations_memory) || isRecord(item.space_memories))
     )
   );
 }
@@ -407,8 +407,8 @@ function isClaudeMemories(value: unknown): value is unknown[] {
 function claudeMemories(items: unknown[]): string[] {
   return items.filter(isRecord).flatMap((item) => [
     ...(isString(item.conversations_memory) ? memoriesFromText(item.conversations_memory) : []),
-    ...(isRecord(item.project_memories)
-      ? Object.values(item.project_memories)
+    ...(isRecord(item.space_memories)
+      ? Object.values(item.space_memories)
           .filter(isString)
           .flatMap((text) => memoriesFromText(text))
       : []),

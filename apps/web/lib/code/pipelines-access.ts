@@ -1,11 +1,11 @@
 /**
- * The lines every Pipelines route starts with, once: codeProjectContext
- * (the session, the person's access, the project as a code project),
+ * The lines every Pipelines route starts with, once: codeSpaceContext
+ * (the session, the person's access, the space as a code space),
  * then what these routes add — the repository must be on Bitbucket, a
  * write needs the editor role and an org not in read-only mode, and the
  * person's Bitbucket grant scopes are read so a missing capability can
  * be named in the Connectors page's words before Bitbucket is asked.
- * Not codeProjectContext's own `write` option: that gates on the
+ * Not codeSpaceContext's own `write` option: that gates on the
  * sandbox worker, which Pipelines never touch.
  */
 
@@ -14,29 +14,29 @@ import type { NextResponse } from 'next/server';
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
 import { getOrgSettings } from '@renkei/settings';
 import { jsonError } from '@/lib/chat/route-support';
-import type { ProjectRow } from '@/lib/chat/projects';
+import type { SpaceRow } from '@/lib/chat/spaces';
 import { grantScopes, missingScope, type PipelinesHost } from '@/lib/code/access';
-import { codeProjectContext } from '@/lib/code/route-access';
+import { codeSpaceContext } from '@/lib/code/route-access';
 
-export interface PipelinesProjectContext {
-  project: ProjectRow & { repo: NonNullable<ProjectRow['repo']> };
+export interface PipelinesSpaceContext {
+  space: SpaceRow & { repo: NonNullable<SpaceRow['repo']> };
   subject: string;
-  /** What the person's connection to the project's host carries; null when not connected. */
+  /** What the person's connection to the space's host carries; null when not connected. */
   scopes: string[] | null;
-  /** The branch the request named (`?branch=`), which `project.repo.branch` then is; null when none. */
+  /** The branch the request named (`?branch=`), which `space.repo.branch` then is; null when none. */
   branchAsked: string | null;
 }
 
-export async function pipelinesProjectContext(
+export async function pipelinesSpaceContext(
   request: NextRequest,
-  projectId: string,
+  spaceId: string,
   options: { write?: boolean; host?: PipelinesHost } = {}
-): Promise<{ ok: true; context: PipelinesProjectContext } | { ok: false; response: NextResponse }> {
-  const ready = await codeProjectContext(request, projectId);
+): Promise<{ ok: true; context: PipelinesSpaceContext } | { ok: false; response: NextResponse }> {
+  const ready = await codeSpaceContext(request, spaceId);
   if (!ready.ok) return ready;
-  const { session, access, project } = ready.context;
+  const { session, access, space } = ready.context;
   const host = options.host ?? ATLASSIAN_BITBUCKET;
-  if (!project.repo || project.repo.provider !== host) {
+  if (!space.repo || space.repo.provider !== host) {
     return {
       ok: false,
       response:
@@ -49,7 +49,7 @@ export async function pipelinesProjectContext(
     if (access.role === 'viewer') {
       return {
         ok: false,
-        response: jsonError(403, 'read-only', 'Only editors can change this project’s pipelines.'),
+        response: jsonError(403, 'read-only', 'Only editors can change this space’s pipelines.'),
       };
     }
     const settings = await getOrgSettings();
@@ -62,13 +62,13 @@ export async function pipelinesProjectContext(
   }
   const scopes = await grantScopes(session.subject, host);
   // A request about one branch names it (`?branch=`): its runs, its
-  // pipeline file. Without one it is about the project's own branch.
+  // pipeline file. Without one it is about the space's own branch.
   const asked = request.nextUrl.searchParams.get('branch')?.trim() ?? '';
-  const branch = asked && asked.length <= 200 ? asked : project.repo.branch;
+  const branch = asked && asked.length <= 200 ? asked : space.repo.branch;
   return {
     ok: true,
     context: {
-      project: { ...project, repo: { ...project.repo, branch } },
+      space: { ...space, repo: { ...space.repo, branch } },
       subject: session.subject,
       scopes,
       branchAsked: asked && asked.length <= 200 ? asked : null,

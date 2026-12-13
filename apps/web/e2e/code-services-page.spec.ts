@@ -1,7 +1,7 @@
 /**
- * A code project's Services from the person's side, in a browser: the
- * card on the project page (none yet, how many images are allowed)
- * opening the project's Services page, which renders the allowed images
+ * A code space's Services from the person's side, in a browser: the
+ * card on the space page (none yet, how many images are allowed)
+ * opening the space's Services page, which renders the allowed images
  * on the real server; one press through — a Postgres started from the
  * form with its container variables and an export, the request reaching
  * the worker, the service listed running with its address and the
@@ -10,7 +10,7 @@
  * width; and, stopped through the route the page calls, the empty states
  * drawn. The sandbox worker is the stub in sandbox-stub.mjs (no engine: a
  * start reads running at a made-up address at once), which seeds the same
- * allowed images migration 121 does. The project is the test's own
+ * allowed images migration 121 does. The space is the test's own
  * person's, connected to Bitbucket and made through the Code routes
  * (e2e/support/code-host.ts), so no two tests share a service.
  *
@@ -24,13 +24,13 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
-import { connectBitbucket, createCodeProject, prepareCodeHost } from './support/code-host';
+import { connectBitbucket, createCodeSpace, prepareCodeHost } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
 interface Ids {
-  projectId: string;
+  spaceId: string;
   name: string;
   repo: string;
 }
@@ -39,13 +39,13 @@ async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const name = `Services demo (${tag})`;
   const repo = `acme/services-demo-${tag}`;
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name,
     description: 'Where a database runs beside the checkout.',
     repository: repo,
     branch: 'main',
   });
-  return { projectId, name, repo };
+  return { spaceId, name, repo };
 }
 
 /** Nothing scrolls sideways — the document, and the frame's own scroll container inside it. */
@@ -60,7 +60,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-test.describe('Code project services', () => {
+test.describe('Code space services', () => {
   let ids: Ids;
   test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
     await prepareCodeHost(request);
@@ -84,10 +84,10 @@ test.describe('Code project services', () => {
         fullPage: false,
       });
     const main = page.getByRole('main');
-    const pagePath = `/code/${ids.projectId}/services`;
+    const pagePath = `/code/${ids.spaceId}/services`;
 
-    // ── The project page's Repository tab: a card before the environment ──
-    await page.goto(`/code/${ids.projectId}?tab=repository`);
+    // ── The space page's Repository tab: a card before the environment ──
+    await page.goto(`/code/${ids.spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
     });
@@ -158,7 +158,7 @@ test.describe('Code project services', () => {
     await expect(tail).toContainText('checkpoint 1', { timeout: 15_000 });
     await shot('code-services-logs.png');
 
-    // ── Back on the project page, the card reflects it ──
+    // ── Back on the space page, the card reflects it ──
     await main.getByRole('link', { name: ids.name, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible();
     await expect(card.getByText('1 running')).toBeVisible();
@@ -173,7 +173,7 @@ test.describe('Code project services', () => {
     await shot('code-services-mobile.png');
 
     // ── Stopped through the route the page calls, the empty states are drawn ──
-    const stopped = await page.request.delete(`/api/code/projects/${ids.projectId}/services/db`);
+    const stopped = await page.request.delete(`/api/code/spaces/${ids.spaceId}/services/db`);
     expect(stopped.ok(), await stopped.text()).toBe(true);
     await page.reload();
     await expect(running.getByText(/^No services\./)).toBeVisible();

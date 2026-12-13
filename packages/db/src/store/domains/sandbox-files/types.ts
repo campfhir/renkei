@@ -2,7 +2,7 @@
  * The sandbox worker's staged-file metadata (sandbox_files). Bytes live on
  * the worker's disk; this is only the row. Every per-caller read names the
  * subject and the scope it was staged from (migration 169: `chat:<id>`,
- * `project:<id>`, or '' for the person's own scratch space); a batch's
+ * `space:<id>`, or '' for the person's own scratch space); a batch's
  * quota pool (`batchId`) is the one aggregate keyed otherwise, and the
  * sweep's expiry walk the one read across callers.
  */

@@ -34,7 +34,7 @@ export function artifactBulkJobFromRow(row: Selectable<ArtifactBulkJobs>): Artif
     id: row.id,
     subject: row.subject,
     action: row.action,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     mode: row.mode,
     artifactIds: idsOf(row.artifact_ids),
     results: resultsOf(row.results),

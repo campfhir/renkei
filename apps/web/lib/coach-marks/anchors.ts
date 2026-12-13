@@ -16,7 +16,7 @@ export const COACH_ANCHORS = [
   'nav-menu-button',
   /** The search box in the top bar (Ctrl/⌘ K). */
   'nav-search',
-  /** The places in the menu column: Home, New chat, Agents, Library, Projects, Code. */
+  /** The places in the menu column: Home, New chat, Agents, Library, Spaces, Code. */
   'nav-workspace',
   /** The person's recent chats in the menu column. */
   'nav-chat',
@@ -95,15 +95,15 @@ export const COACH_ANCHORS = [
   /** The card a turn shows while it waits for permission to use a tool. */
   'chat-permission-card',
 
-  // Projects, prompt libraries, memory, code.
-  /** New project, on the projects index. */
-  'projects-new',
-  /** A project's chats section. */
-  'project-chats',
-  /** A project's Knowledge tab: instructions, files, memory. */
-  'project-knowledge-tab',
-  /** A project's Settings tab: description, model, team, tool permissions. */
-  'project-settings-tab',
+  // Spaces, prompt libraries, memory, code.
+  /** New space, on the spaces index. */
+  'spaces-new',
+  /** A space's chats section. */
+  'space-chats',
+  /** A space's Knowledge tab: instructions, files, memory. */
+  'space-knowledge-tab',
+  /** A space's Settings tab: description, model, team, tool permissions. */
+  'space-settings-tab',
   /** New library, on the prompt libraries index. */
   'prompts-new',
   /** A library's Share button (the owner's). */
@@ -112,11 +112,11 @@ export const COACH_ANCHORS = [
   'library-new-prompt',
   /** The box that adds a memory note. */
   'memory-add',
-  /** New code project, on the Code index. */
+  /** New code space, on the Code index. */
   'code-new',
-  /** The repository search on the new code project form. */
+  /** The repository search on the new code space form. */
   'code-repo-search',
-  /** The standing instructions on the new code project form. */
+  /** The standing instructions on the new code space form. */
   'code-instructions',
   /** The New file button inline with the code pane's tree heading. */
   'code-tree-new-file',
@@ -140,7 +140,7 @@ export const COACH_ANCHORS = [
   'prefs-appearance',
   /** The Voice card (only when the org has a voice service). */
   'prefs-voice',
-  /** The default-tools cards (one for chats, one for code projects). */
+  /** The default-tools cards (one for chats, one for code spaces). */
   'prefs-default-tools',
   /** The "What a chat may do" card. */
   'prefs-permissions',

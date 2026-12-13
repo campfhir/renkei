@@ -11,7 +11,7 @@ import {
   type PromptRecord,
 } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
-import { listAccessibleProjectIds, listGrantedResources } from './access';
+import { listAccessibleSpaceIds, listGrantedResources } from './access';
 
 export const LIBRARY_NAME_MAX_CHARS = 200;
 export const PROMPT_TITLE_MAX_CHARS = 200;
@@ -115,12 +115,12 @@ export async function deletePrompt(libraryId: string, promptId: string): Promise
 
 /**
  * The composer's picker: every prompt in every library this person can
- * open and the chat can use. A code project's chat is offered every
+ * open and the chat can use. A code space's chat is offered every
  * library; any other chat is not offered the code-scoped ones.
  */
 export async function listPickerPrompts(
   subject: string,
-  options: { inCodeProject: boolean }
+  options: { inCodeSpace: boolean }
 ): Promise<
   {
     id: string;
@@ -132,7 +132,7 @@ export async function listPickerPrompts(
   }[]
 > {
   const libraries = (await listAccessibleLibraries(subject)).filter(
-    ({ library }) => options.inCodeProject || library.scope === 'any'
+    ({ library }) => options.inCodeSpace || library.scope === 'any'
   );
   if (libraries.length === 0) return [];
   const byId = new Map(libraries.map((entry) => [entry.library.id, entry.library]));
@@ -147,5 +147,5 @@ export async function listPickerPrompts(
   }));
 }
 
-/** Convenience for the sidebar-free pages: project ids the person may open. */
-export { listAccessibleProjectIds };
+/** Convenience for the sidebar-free pages: space ids the person may open. */
+export { listAccessibleSpaceIds };

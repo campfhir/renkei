@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A code project's Environments (/code/[projectId]/environments): where
+ * A code space's Environments (/code/[spaceId]/environments): where
  * its pipelines, their runs, their variables and what they deployed live.
  *
  * A pipeline file lives on a branch, in version control, so the page is
  * laid out the way the repository is: pick an environment — production,
- * and whatever else the project names — see the branches assigned to it,
+ * and whatever else the space names — see the branches assigned to it,
  * pick one, and that branch's pipeline (built from blocks, with the
  * assistant), its runs and its variables are below. Production deploys
  * from one branch; any other environment holds as many as it likes.
@@ -68,8 +68,8 @@ import { buttonClass } from '@renkei/ui';
 const HOST = { bitbucket: 'Bitbucket', github: 'GitHub' } as const;
 
 export default function EnvironmentsPage({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   repoFullName,
   host,
   canEdit,
@@ -77,19 +77,19 @@ export default function EnvironmentsPage({
   initial,
   ask = null,
 }: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   repoFullName: string;
   host: 'bitbucket' | 'github';
   canEdit: boolean;
-  /** Offers making one of the project's blocks a building block for every project. */
+  /** Offers making one of the space's blocks a building block for every space. */
   operator: boolean;
   /** What the address picked. */
   initial: Selection;
   /** A variable the page was sent to set (the builder's "Set it"). */
   ask?: VariableAsk | null;
 }) {
-  const url = `/api/code/projects/${projectId}/environments`;
+  const url = `/api/code/spaces/${spaceId}/environments`;
   const [state, dispatch] = useReducer(pageReducer, initial, initialPage);
   // The clock, read once the page is in the browser: "2h ago" is drawn from it.
   const [now, setNow] = useState<number | null>(null);
@@ -158,11 +158,11 @@ export default function EnvironmentsPage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <BackLink href={`/code/${projectId}`} label={projectName} />
+        <BackLink href={`/code/${spaceId}`} label={spaceName} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-semibold">Environments</h1>
           <p className="truncate text-xs text-gray-500">
-            {projectName} · {HOST[host]} · <span className="font-mono">{repoFullName}</span>
+            {spaceName} · {HOST[host]} · <span className="font-mono">{repoFullName}</span>
           </p>
         </div>
       </header>
@@ -182,8 +182,8 @@ export default function EnvironmentsPage({
         ) : (
           <>
             <DeploymentInstructions
-              projectId={projectId}
-              projectName={projectName}
+              spaceId={spaceId}
+              spaceName={spaceName}
               repoFullName={repoFullName}
               host={host}
               environments={state.data.environments.map((e) => e.name)}
@@ -376,7 +376,7 @@ export default function EnvironmentsPage({
 
                 <HealthCheckins
                   key={`health-${environment.name}`}
-                  projectId={projectId}
+                  spaceId={spaceId}
                   environment={environment.name}
                   health={environment.health ?? null}
                   canEdit={editable}
@@ -528,7 +528,7 @@ export default function EnvironmentsPage({
                 {state.selection.tab === 'pipeline' ? (
                   <PipelineBuilder
                     key={`pipeline-${branch.name}`}
-                    projectId={projectId}
+                    spaceId={spaceId}
                     host={host}
                     branch={branch.name}
                     operator={operator}
@@ -537,7 +537,7 @@ export default function EnvironmentsPage({
                   host === 'github' ? (
                     <ActionsPage
                       key={`runs-${branch.name}`}
-                      projectId={projectId}
+                      spaceId={spaceId}
                       repoFullName={repoFullName}
                       branch={branch.name}
                       canEdit={editable}
@@ -545,7 +545,7 @@ export default function EnvironmentsPage({
                   ) : (
                     <PipelinesPage
                       key={`runs-${branch.name}`}
-                      projectId={projectId}
+                      spaceId={spaceId}
                       repoFullName={repoFullName}
                       branch={branch.name}
                       canEdit={editable}
@@ -554,7 +554,7 @@ export default function EnvironmentsPage({
                 ) : (
                   <VariablesEditor
                     key={`variables-${environment.name}`}
-                    projectId={projectId}
+                    spaceId={spaceId}
                     environment={environment.name}
                     ask={ask}
                   />

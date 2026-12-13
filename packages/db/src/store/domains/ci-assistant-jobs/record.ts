@@ -8,7 +8,7 @@ export function jobFromRow(row: Selectable<CiAssistantJobs>): CiAssistantJobReco
   return {
     id: row.id,
     subject: row.subject,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     status: STATUSES.find((s) => s === row.status) ?? 'failed',
     step: row.step,
     result: row.result,

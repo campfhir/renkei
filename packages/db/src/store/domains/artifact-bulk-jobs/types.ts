@@ -12,7 +12,7 @@ export interface ArtifactBulkJobRecord {
   subject: string;
   /** 'delete' | 'ocr' | 'attach'. */
   action: string;
-  projectId: string | null;
+  spaceId: string | null;
   mode: string | null;
   artifactIds: string[];
   results: ArtifactBulkResult[];
@@ -29,7 +29,7 @@ export interface NewArtifactBulkJob {
   id: string;
   subject: string;
   action: string;
-  projectId: string | null;
+  spaceId: string | null;
   mode: string | null;
   artifactIds: readonly string[];
 }

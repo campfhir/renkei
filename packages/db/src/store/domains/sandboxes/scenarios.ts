@@ -6,7 +6,7 @@ const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
 const ID = {
   ann: '00000000-0000-4000-8000-000000000001',
   agent: '00000000-0000-4000-8000-000000000002',
-  project: '00000000-0000-4000-8000-000000000003',
+  space: '00000000-0000-4000-8000-000000000003',
   gone: '00000000-0000-4000-8000-000000000004',
   starting: '00000000-0000-4000-8000-000000000005',
   fresh: '00000000-0000-4000-8000-000000000006',
@@ -70,15 +70,15 @@ const fixture = {
       }
     ),
     row(
-      ID.project,
-      'code-project:p1',
-      'project',
+      ID.space,
+      'code-space:p1',
+      'space',
       'running',
       { created: 3, active: 20, changed: 4 },
       {
-        provider_id: 'c-project',
+        provider_id: 'c-space',
         address: 'http://10.0.0.3:8092',
-        subjects: ['code-project:p1', 'ann'],
+        subjects: ['code-space:p1', 'ann'],
       }
     ),
     row(
@@ -142,7 +142,7 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
     name: 'by id, deleted ones included',
     fixture,
     run: async (store) => [
-      await store.sandboxes.get(ID.project),
+      await store.sandboxes.get(ID.space),
       await store.sandboxes.get(ID.gone),
       await store.sandboxes.get('00000000-0000-4000-8000-0000000000ff'),
     ],
@@ -197,8 +197,8 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => {
       await store.sandboxes.touch(ID.ann, at(45));
-      await store.sandboxes.touch(ID.project, at(15));
-      return [await store.sandboxes.get(ID.ann), await store.sandboxes.get(ID.project)];
+      await store.sandboxes.touch(ID.space, at(15));
+      return [await store.sandboxes.get(ID.ann), await store.sandboxes.get(ID.space)];
     },
   },
   {
@@ -268,13 +268,13 @@ export const sandboxScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.sandboxes.allowSubject(ID.ann, 'ann', 3),
       await store.sandboxes.allowSubject(ID.ann, 'ann', 3),
-      await store.sandboxes.allowSubject(ID.project, 'bob', 3),
-      await store.sandboxes.allowSubject(ID.project, 'ann', 3),
+      await store.sandboxes.allowSubject(ID.space, 'bob', 3),
+      await store.sandboxes.allowSubject(ID.space, 'ann', 3),
       // Full: a fourth is not added, and the call says so.
-      await store.sandboxes.allowSubject(ID.project, 'cy', 3),
+      await store.sandboxes.allowSubject(ID.space, 'cy', 3),
       await store.sandboxes.allowSubject('00000000-0000-4000-8000-0000000000ff', 'ann', 3),
       await store.sandboxes.get(ID.ann),
-      await store.sandboxes.get(ID.project),
+      await store.sandboxes.get(ID.space),
     ],
   },
 ];

@@ -1,4 +1,4 @@
-// Package watch says when the project folder changes, so a project page
+// Package watch says when the space folder changes, so a space page
 // open on its files can read them again (apps/web, the Files tab). It
 // says only that something changed, never what: the server keeps nothing
 // of the folder, and the page re-reads the folders and the file it shows.

@@ -128,9 +128,9 @@ func orNone(text string) string {
 	return text
 }
 
-// runCommand is code_run: a command in the project folder, in the
+// runCommand is code_run: a command in the space folder, in the
 // person's own shell, as the person. Nothing confines it. That is what
-// makes it useful — the project's toolchain, its logins, its git — and why
+// makes it useful — the space's toolchain, its logins, its git — and why
 // the server may ask the person first (the high-risk list). What is
 // promised here is only that it ends.
 func runCommand(ctx context.Context, root string, in Input) Answer {

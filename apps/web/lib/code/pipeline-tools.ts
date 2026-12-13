@@ -1,15 +1,15 @@
 /**
- * The code_pipeline_* tools: how a chat in a code project reads and sets
+ * The code_pipeline_* tools: how a chat in a code space reads and sets
  * the variables its pipelines get — the repository's and each deployment
  * environment's — so a pipeline it drafts (a `bitbucket-pipelines.yml`, a
  * GitHub Actions workflow) arrives with the variables it needs. Local
- * tools bound to ONE project's repository, like the rest of the code_*
+ * tools bound to ONE space's repository, like the rest of the code_*
  * set (tools.ts); they ask the chatting person's own grant on the
- * project's host, never anything wider.
+ * space's host, never anything wider.
  *
  * What a chat gets is the plain half. A secured variable (a Bitbucket
  * secured variable; a GitHub secret, which is listed by name only) comes
- * back by name with its value omitted, as the Variables tab of the project’s Environments page shows it,
+ * back by name with its value omitted, as the Variables tab of the space’s Environments page shows it,
  * and a chat can neither replace nor remove one, nor write a value for a
  * name that reads as a secret (pipeline-variable-plan.ts decides all of
  * that). The person adds those on that Variables tab. A write only adds,
@@ -54,7 +54,7 @@ import {
 import { arr, ghJson, rec, str } from '@/lib/mcp-tools/github/client';
 import type { VariablesApplied } from './bitbucket-pipelines';
 import { SECRETS_REQUEST_URI, newPreviewId } from '@/lib/mcp-tools/widgets';
-import { MAX_REQUESTED_SECRETS, SECRET_KEY, projectEnvironmentNamed } from './pipeline-secrets';
+import { MAX_REQUESTED_SECRETS, SECRET_KEY, spaceEnvironmentNamed } from './pipeline-secrets';
 
 export interface PipelineToolDeps {
   /** ATLASSIAN_BITBUCKET or GITHUB — the project's host. */
@@ -226,7 +226,7 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
       def: {
         name: 'code_pipeline_variables',
         description:
-          `The variables this project’s ${hostName} runs get — the repository’s and each ` +
+          `The variables this space’s ${hostName} runs get — the repository’s and each ` +
           `deployment environment’s — so a pipeline you write uses names that exist and a missing ` +
           `one can be added. ${secretsNote} Use it before drafting a pipeline, and again after ` +
           'code_pipeline_set_variables. Pass environment to read just one.',
@@ -245,11 +245,11 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
       def: {
         name: 'code_pipeline_set_variables',
         description:
-          `Add, change or remove plain variables for this project’s ${hostName} — a base URL, a ` +
+          `Add, change or remove plain variables for this space’s ${hostName} — a base URL, a ` +
           'region, a deploy target, whatever the pipeline you drafted reads. `variables` maps names ' +
           'to values (created, or changed when different); `remove` names variables to take away. ' +
           'Only the names you give are touched. Never put a secret here: a token, password or key ' +
-          'belongs in a secured variable the person adds on the Variables tab of the project’s Environments page, so name the ' +
+          'belongs in a secured variable the person adds on the Variables tab of the space’s Environments page, so name the ' +
           'ones the pipeline needs in your answer and ask them to add those. A secured variable ' +
           'cannot be changed or removed from here, and a name that reads as a secret is refused. ' +
           'Pass environment to write one deployment environment’s set instead of the repository’s.',
@@ -310,10 +310,10 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
               host === GITHUB
                 ? 'code.actions.variables.replaced'
                 : 'code.pipelines.variables.replaced',
-            targetKind: 'code_project',
+            targetKind: 'code_space',
             targetLabel: deps.repoFullName,
             details: {
-              projectId: context.projectId,
+              spaceId: context.spaceId,
               repository: deps.repoFullName,
               environment: environmentName || null,
               via: 'chat',
@@ -330,13 +330,13 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
       def: {
         name: 'code_pipeline_request_secrets',
         description:
-          `Ask the person for the secrets this project’s ${hostName} runs need — a deploy token, ` +
+          `Ask the person for the secrets this space’s ${hostName} runs need — a deploy token, ` +
           'an API key, a password — on a card where they type each value. The values go from the ' +
           'card to the host as secrets; you never see them, and they never pass through this chat. ' +
           'Use it whenever a pipeline you drafted reads a secret that code_pipeline_variables does ' +
           'not list (or that should be replaced), instead of asking for a value in words. Give each ' +
           'name with one line on why the pipeline needs it. Pass environment for a deployment ' +
-          'environment’s secrets (one of the project’s environments); omit it for the repository’s ' +
+          'environment’s secrets (one of the space’s environments); omit it for the repository’s ' +
           'own. Then say what the card is for and stop; the person’s choice comes back as a message ' +
           'naming the secrets that were set.',
         inputSchema: {
@@ -364,7 +364,7 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
       readOnly: true,
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
-        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        if (!context.spaceId) return errorResult('This chat is not in a code space.');
         const asked = (Array.isArray(input.secrets) ? input.secrets : []).map((raw) => ({
           key: asText(rec(raw).name).trim(),
           why: asText(rec(raw).why).trim().slice(0, 300),
@@ -384,10 +384,10 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
         }
         const environmentName = asText(input.environment).trim();
         const environment = environmentName
-          ? await projectEnvironmentNamed(context.projectId, environmentName)
+          ? await spaceEnvironmentNamed(context.spaceId, environmentName)
           : null;
         if (environmentName && !environment) {
-          return errorResult(`The project has no environment named “${environmentName}”.`);
+          return errorResult(`The space has no environment named “${environmentName}”.`);
         }
         const needs = missingScope(await grantScopes(context.subject, host), writeScope, host);
         if (needs) return errorResult(needs);
@@ -414,7 +414,7 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
           ),
           structuredContent: {
             previewId: newPreviewId(),
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             repository: deps.repoFullName,
             host: host === GITHUB ? 'github' : 'bitbucket',
             environment: environment?.name ?? null,

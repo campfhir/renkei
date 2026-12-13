@@ -53,7 +53,7 @@ maybe('chat_widget_resolve', () => {
     const newChat = async (title: string) => {
       const id = await store.chats.create({
         ownerSubject: me,
-        projectId: null,
+        spaceId: null,
         llmModelId: null,
         toolConfig: null,
         thinkingEnabled: false,
@@ -67,7 +67,7 @@ maybe('chat_widget_resolve', () => {
     context = {
       subject: me,
       chatId,
-      projectId: null,
+      spaceId: null,
       readOnly: false,
       cipher: testCipher,
       emitWidgetDecision: (decision) => {

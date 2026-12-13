@@ -1,6 +1,6 @@
 /**
  * A reply's reference to a file in the checkout, as the model is told to
- * write one in a code project (CODE_BRIEF, request-builder.ts): a Markdown
+ * write one in a code space (CODE_BRIEF, request-builder.ts): a Markdown
  * link whose target is the repository-relative path and, where a place in
  * the file matters, a position after `#` — `src/app.ts#L42`,
  * `src/app.ts#L42C7`, `src/app.ts#L42-L58`. The chat draws such a link as

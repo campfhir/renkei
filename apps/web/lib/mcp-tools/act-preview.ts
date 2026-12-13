@@ -79,6 +79,8 @@ export const PREVIEW_EXEMPT_CONNECTORS: readonly string[] = [
   'jira-admin',
   'knowledge',
   'logs',
+  // A project is Renkei's own; who may change what on it is its roles' to say.
+  'projects',
   // Same as jira-admin: its proposals write change requests in Renkei,
   // validated by Salesforce and applied only from Renkei's review page.
   'salesforce-admin',

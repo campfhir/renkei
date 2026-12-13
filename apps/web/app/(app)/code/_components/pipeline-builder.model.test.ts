@@ -117,10 +117,10 @@ const data: BuilderData = {
     audience: 'https://renkei.example',
   },
   canEdit: true,
-  project: { name: 'sync-worker', repo: 'acme/sync-worker', branch: 'main' },
+  space: { name: 'sync-worker', repo: 'acme/sync-worker', branch: 'main' },
 };
 
-const at = { projectId: 'p1', environment: 'production', branch: 'main' };
+const at = { spaceId: 'p1', environment: 'production', branch: 'main' };
 const run = (actions: BuilderAction[], start: BuilderState = initialBuilder) =>
   actions.reduce(builderReducer, start);
 const loaded = run([{ type: 'loaded', data }]);
@@ -162,7 +162,7 @@ describe('the suggested pipeline', () => {
     const viewer = run([{ type: 'loaded', data: { ...data, canEdit: false } }]);
     expect(canSave(viewer)).toBe(false);
     expect(canOpenPullRequest(viewer)).toBe(false);
-    expect(pullRequestNote(viewer)).toBe('Only the project’s editors change its pipeline.');
+    expect(pullRequestNote(viewer)).toBe('Only the space’s editors change its pipeline.');
   });
 });
 
@@ -327,7 +327,7 @@ describe('one branch, one environment', () => {
         data: {
           ...data,
           environment: 'dev',
-          project: { ...data.project, branch: 'develop' },
+          space: { ...data.space, branch: 'develop' },
           facts: {
             ...data.facts,
             branch: 'develop',
@@ -530,7 +530,7 @@ describe('where “Set it” goes', () => {
   });
 });
 
-describe('the assistant’s pipeline, with blocks of the project’s own', () => {
+describe('the assistant’s pipeline, with blocks of the space’s own', () => {
   const ownDeploy = {
     key: 'deploy-sync-worker',
     name: 'Deploy sync-worker',
@@ -571,7 +571,7 @@ describe('the assistant’s pipeline, with blocks of the project’s own', () =>
     expect(saveRequest(applied)).toEqual({ spec: tailored });
   });
 
-  it('shows the project’s block in its row, marked as its own, with where it is used', () => {
+  it('shows the space’s block in its row, marked as its own, with where it is used', () => {
     const production = partCards(applied)[1];
     expect(production.steps[1]).toMatchObject({
       name: 'Deploy sync-worker',
@@ -601,20 +601,20 @@ describe('the assistant’s pipeline, with blocks of the project’s own', () =>
     if (file?.ok) {
       expect(file.value).toContain('sudo systemctl restart sync-worker');
       expect(file.value).toContain(
-        '# block: deploy-sync-worker@v1, this project’s own, target onprem-workers'
+        '# block: deploy-sync-worker@v1, this space’s own, target onprem-workers'
       );
     }
     expect(checks(applied).filter((c) => c.state === 'fail')).toEqual([]);
   });
 
-  it('offers the project’s blocks first in the picker, and adds one back to the row', () => {
+  it('offers the space’s blocks first in the picker, and adds one back to the row', () => {
     expect(blockChoices(applied, 'production').map((c) => [c.key, c.own])).toEqual([
       ['deploy-sync-worker', true],
       ['deploy-systemd', false],
       ['go-lint', false],
       ['go-test-build', false],
     ]);
-    // No deploys on pull requests, the project’s own included.
+    // No deploys on pull requests, the space’s own included.
     expect(blockChoices(applied, null).some((c) => c.own)).toBe(false);
     const again = run(
       [
@@ -701,7 +701,7 @@ describe('a custom step', () => {
   const production = { part: 'production', index: 2 };
   const added = run([{ type: 'addCustomStep', part: 'production' }], loaded);
 
-  it('is added from a row’s picker as a block of the project’s own, and opens to be written', () => {
+  it('is added from a row’s picker as a block of the space’s own, and opens to be written', () => {
     expect(added.spec?.blocks).toEqual([
       {
         key: 'custom-step',
@@ -784,7 +784,7 @@ describe('a custom step', () => {
     expect(file?.ok && file.value).toContain('name: Warm the cache');
     expect(file?.ok && file.value).toContain('container: curlimages/curl:8.10.1');
     expect(file?.ok && file.value).toContain('warm?commit=$GITHUB_SHA');
-    // It is offered again in a row's picker, as the project's own.
+    // It is offered again in a row's picker, as the space's own.
     expect(blockChoices(written, null)[0]).toMatchObject({
       key: 'custom-step',
       name: 'Warm the cache',

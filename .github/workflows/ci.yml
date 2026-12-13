@@ -205,7 +205,7 @@ jobs:
 
   # The full browser suite, on every pull request and in the merge queue,
   # by area (apps/web/e2e/areas.ts): the vendors' connectors, code
-  # projects, the renkei command, and the platform. The larger areas run
+  # spaces, the renkei command, and the platform. The larger areas run
   # as Playwright shards, so each job takes about as long as the others.
   # (The @smoke tier, `pnpm --filter renkei e2e:smoke`, stays a quick
   # local run; CI runs it as part of the whole.)

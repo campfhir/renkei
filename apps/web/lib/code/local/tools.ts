@@ -1,12 +1,12 @@
 /**
- * The code_* tools of a local code project: the file and command tools a
- * code project has (lib/code/tools.ts), under the same names and taking
+ * The code_* tools of a local code space: the file and command tools a
+ * code space has (lib/code/tools.ts), under the same names and taking
  * the same input, run on the person's own machine instead of a checkout
  * on the sandbox worker.
  *
  * The same names on purpose: the thread labels them, the permission
  * lists and auto mode's high-risk list name them, and the model has one
- * way of working in a code project wherever its files are. What differs
+ * way of working in a code space wherever its files are. What differs
  * is where a call goes — `callMachine` (machine.ts) hands it to the
  * Renkei CLI, which runs it in the folder it was started in and answers
  * with the text the model reads. The CLI keeps a path inside that folder
@@ -14,14 +14,14 @@
  * is told, which is why auto mode asks before the ones on the high-risk
  * list.
  *
- * The git family is a code project's too (`GIT_ON_MACHINE`): the same
+ * The git family is a code space's too (`GIT_ON_MACHINE`): the same
  * names and inputs, taken from the tools as lib/code/tools.ts defines
  * them, so the two cannot drift. There the worker runs git with a
  * credential handed over for the one call; here the CLI runs the
  * person's own git, with their own remotes and logins, and a folder that
  * is no repository answers so. What is left out is what only a sandbox
  * has: the clone, worktrees and their branch clean-up, sparse checkouts,
- * previews, services, the project's environment, sub-agents.
+ * previews, services, the space's environment, sub-agents.
  */
 
 import type { CodeMachineRecord } from '@renkei/db';
@@ -64,13 +64,13 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_ls',
       description:
-        'The entries of one directory of the project folder on the person’s machine (files with sizes, ' +
+        'The entries of one directory of the space folder on the person’s machine (files with sizes, ' +
         'directories, links). Start at the root (no path) to see the layout; code_find takes a glob across the tree.',
       inputSchema: {
         type: 'object',
         properties: {
           path: path(
-            'Directory relative to the project folder, or absolute (default: the folder itself).'
+            'Directory relative to the space folder, or absolute (default: the folder itself).'
           ),
         },
       },
@@ -81,13 +81,13 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_find',
       description:
-        'Paths in the project folder matching a glob ("src/**/*.ts", "**/package.json"), .gitignore ' +
+        'Paths in the space folder matching a glob ("src/**/*.ts", "**/package.json"), .gitignore ' +
         'honoured so build output and node_modules stay out unless the glob names them. ' +
         `Answers up to ${FIND_MAX_RESULTS} paths and says when there were more.`,
       inputSchema: {
         type: 'object',
         properties: {
-          glob: path('Glob relative to the project folder, or absolute (default: every file).'),
+          glob: path('Glob relative to the space folder, or absolute (default: every file).'),
           max: { type: 'integer', minimum: 1, maximum: FIND_MAX_RESULTS },
         },
       },
@@ -98,14 +98,14 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_grep',
       description:
-        'Search the project folder’s contents for a regular expression (ripgrep syntax; fixedStrings ' +
+        'Search the space folder’s contents for a regular expression (ripgrep syntax; fixedStrings ' +
         'for a literal), answering "path:line: text" matches. Narrow with a directory path and/or ' +
         `a glob. Answers up to ${GREP_MAX_MATCHES} matches and says when there were more.`,
       inputSchema: {
         type: 'object',
         properties: {
           pattern: { type: 'string', minLength: 1, maxLength: 512 },
-          path: path('Directory or file to search (default: the project folder).'),
+          path: path('Directory or file to search (default: the space folder).'),
           glob: path('Only files matching this glob, e.g. "*.ts".'),
           caseInsensitive: { type: 'boolean' },
           fixedStrings: { type: 'boolean', description: 'Treat the pattern as a literal string.' },
@@ -126,7 +126,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder, or absolute.'),
+          path: path('File path relative to the space folder, or absolute.'),
           startLine: {
             type: 'integer',
             minimum: 1,
@@ -149,7 +149,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder, or absolute.'),
+          path: path('File path relative to the space folder, or absolute.'),
           content: { type: 'string', maxLength: WRITE_MAX_CHARS },
         },
         required: ['path', 'content'],
@@ -166,7 +166,7 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File path relative to the project folder, or absolute.'),
+          path: path('File path relative to the space folder, or absolute.'),
           oldText: { type: 'string', minLength: 1, maxLength: WRITE_MAX_CHARS },
           newText: { type: 'string', maxLength: WRITE_MAX_CHARS },
           replaceAll: { type: 'boolean' },
@@ -179,13 +179,13 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_delete_file',
       description:
-        'Delete one file, or one folder with everything under it, from the project folder. These are ' +
+        'Delete one file, or one folder with everything under it, from the space folder. These are ' +
         'the person’s own files and there may be no version control behind them: delete what the ' +
         'work retires, and nothing you have not looked at. Nothing under .git.',
       inputSchema: {
         type: 'object',
         properties: {
-          path: path('File or folder path relative to the project folder, or absolute.'),
+          path: path('File or folder path relative to the space folder, or absolute.'),
         },
         required: ['path'],
       },
@@ -200,8 +200,8 @@ const SPECS: MachineToolSpec[] = [
       inputSchema: {
         type: 'object',
         properties: {
-          from: path('The path to move, relative to the project folder, or absolute.'),
-          to: path('Where it goes, relative to the project folder, or absolute.'),
+          from: path('The path to move, relative to the space folder, or absolute.'),
+          to: path('Where it goes, relative to the space folder, or absolute.'),
         },
         required: ['from', 'to'],
       },
@@ -211,7 +211,7 @@ const SPECS: MachineToolSpec[] = [
     def: {
       name: 'code_run',
       description:
-        'Run a shell command in the project folder on the person’s own machine — the project’s own ' +
+        'Run a shell command in the space folder on the person’s own machine — the space’s own ' +
         'commands: install dependencies, run tests, build, lint, a script, git. It runs as the person, ' +
         'with their shell, their tools and their logins, and nothing confines it to the folder: stay ' +
         'inside it, and leave the rest of the machine alone unless the person asked. What is ' +
@@ -253,7 +253,7 @@ const GIT_ON_MACHINE: readonly string[] = [
 ];
 
 /**
- * Those tools as a code project defines them — name, input, whether they
+ * Those tools as a code space defines them — name, input, whether they
  * only read, how long they may take — without what runs them there. The
  * binding names no checkout: nothing of it is used until a tool is called,
  * and none of these is.
@@ -287,7 +287,7 @@ function machineSpecs(): MachineToolSpec[] {
   return (specs ??= [...SPECS, ...gitSpecs()]);
 }
 
-/** The names a local code project's turn may call on the machine. */
+/** The names a local code space's turn may call on the machine. */
 export function machineToolNames(): string[] {
   return machineSpecs().map((spec) => spec.def.name);
 }

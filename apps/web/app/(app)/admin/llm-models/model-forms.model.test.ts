@@ -115,7 +115,7 @@ describe('removing a model', () => {
     names: [],
     preferences: 1,
     codePreferences: 2,
-    projects: 2,
+    spaces: 2,
     chats: 5,
     agents: 1,
   };
@@ -131,7 +131,7 @@ describe('removing a model', () => {
   it('says who is on it and what of theirs, and that they will be told', () => {
     const view = removalView(counted);
     expect(view?.summary).toBe(
-      '3 people are on this model: 1 preferred chat model, 2 preferred code project models, 2 projects, 5 chats and 1 bot.'
+      '3 people are on this model: 1 preferred chat model, 2 preferred code space models, 2 spaces, 5 chats and 1 bot.'
     );
     expect(view?.inUse).toBe(true);
     expect(view?.confirmLabel).toBe('Remove and notify 3 people');
@@ -148,7 +148,7 @@ describe('removing a model', () => {
             names: [],
             preferences: 0,
             codePreferences: 0,
-            projects: 0,
+            spaces: 0,
             chats: 1,
             agents: 0,
           },
@@ -200,7 +200,7 @@ describe('removing a model', () => {
             names: [],
             preferences: 0,
             codePreferences: 0,
-            projects: 0,
+            spaces: 0,
             chats: 0,
             agents: 0,
           },

@@ -19,8 +19,8 @@ export const USAGE_SERIES: { key: UsageSeries; label: string }[] = [
 const TOKEN_SEGMENTS: {
   key:
     | 'chatTokens'
-    | 'chatProjectTokens'
-    | 'codeProjectTokens'
+    | 'spaceTokens'
+    | 'codeSpaceTokens'
     | 'agentTokens'
     | 'imageTokens'
     | 'documentTokens';
@@ -28,8 +28,8 @@ const TOKEN_SEGMENTS: {
   className: string;
 }[] = [
   { key: 'chatTokens', label: 'Chat', className: 'bg-blue-500' },
-  { key: 'chatProjectTokens', label: 'Chat projects', className: 'bg-teal-500' },
-  { key: 'codeProjectTokens', label: 'Code projects', className: 'bg-amber-500' },
+  { key: 'spaceTokens', label: 'Chat spaces', className: 'bg-teal-500' },
+  { key: 'codeSpaceTokens', label: 'Code spaces', className: 'bg-amber-500' },
   { key: 'agentTokens', label: 'Bots', className: 'bg-purple-500' },
   // Pink, distinct from the Agents purple; the breakdown's Images row and the leaderboard match.
   { key: 'imageTokens', label: 'Images', className: 'bg-pink-500' },

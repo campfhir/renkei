@@ -78,7 +78,7 @@ export async function POST(
   }
 
   if (decision === 'always' || decision === 'deny-always') {
-    // "Always" is for every chat of this kind: ordinary, chat project, code project.
+    // "Always" is for every chat of this kind: ordinary, chat space, code space.
     const { kind } = await chatSession(chat);
     const remembered =
       decision === 'always'

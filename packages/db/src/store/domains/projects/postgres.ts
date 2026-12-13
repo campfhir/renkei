@@ -1,0 +1,696 @@
+import { sql, type Kysely } from 'kysely';
+import type { DB } from '../../../db.types';
+import {
+  charterFromRow,
+  charterPatchValues,
+  deliverableFromRow,
+  deliverablePatchValues,
+  memberFromRow,
+  milestoneFromRow,
+  milestonePatchValues,
+  projectFromRow,
+  projectPatchValues,
+} from './record';
+import type { ProjectStore } from './types';
+
+/** A change to a project's people or plan is a change to the project: it moves up its lists. */
+async function touch(db: Kysely<DB>, projectId: string): Promise<void> {
+  await db
+    .updateTable('projects')
+    .set({ updated_at: sql<Date>`NOW()` })
+    .where('id', '=', projectId)
+    .execute();
+}
+
+export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
+  return {
+    async get(projectId) {
+      const row = await db()
+        .selectFrom('projects')
+        .selectAll()
+        .where('id', '=', projectId)
+        .executeTakeFirst();
+      return row ? projectFromRow(row) : null;
+    },
+    async listForMember(subject) {
+      const rows = await db()
+        .selectFrom('projects as p')
+        .innerJoin('project_members as m', 'm.project_id', 'p.id')
+        .selectAll('p')
+        .where('m.subject', '=', subject)
+        .orderBy('p.updated_at', 'desc')
+        .orderBy('p.id')
+        .execute();
+      return rows.map(projectFromRow);
+    },
+    async create(project) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const { id } = await trx
+            .insertInto('projects')
+            .values({
+              owner_subject: project.ownerSubject,
+              name: project.name,
+              goal: project.goal,
+              target_date: project.targetDate,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          if (project.members.length > 0) {
+            await trx
+              .insertInto('project_members')
+              .values(
+                project.members.map((member) => ({
+                  project_id: id,
+                  subject: member.subject,
+                  role: member.role,
+                  note: member.note,
+                  added_by: project.ownerSubject,
+                }))
+              )
+              .execute();
+          }
+          for (const [position, milestone] of project.milestones.entries()) {
+            const inserted = await trx
+              .insertInto('project_milestones')
+              .values({
+                project_id: id,
+                name: milestone.name,
+                due_date: milestone.dueDate,
+                position,
+              })
+              .returning('id')
+              .executeTakeFirstOrThrow();
+            if (milestone.deliverables.length === 0) continue;
+            await trx
+              .insertInto('project_deliverables')
+              .values(
+                milestone.deliverables.map((deliverable, index) => ({
+                  project_id: id,
+                  milestone_id: inserted.id,
+                  name: deliverable.name,
+                  owner_subject: deliverable.ownerSubject,
+                  due_date: deliverable.dueDate,
+                  position: index,
+                }))
+              )
+              .execute();
+          }
+          return id;
+        });
+    },
+    async update(projectId, patch) {
+      const result = await db()
+        .updateTable('projects')
+        .set({ ...projectPatchValues(patch), updated_at: sql<Date>`NOW()` })
+        .where('id', '=', projectId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async delete(projectId) {
+      const result = await db()
+        .deleteFrom('projects')
+        .where('id', '=', projectId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+
+    async member(projectId, subject) {
+      const row = await db()
+        .selectFrom('project_members')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return row ? memberFromRow(row) : null;
+    },
+    async listMembers(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_members')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('subject')
+        .execute();
+      return rows.map(memberFromRow);
+    },
+    async putMember(projectId, member) {
+      await db()
+        .insertInto('project_members')
+        .values({
+          project_id: projectId,
+          subject: member.subject,
+          role: member.role,
+          note: member.note,
+          added_by: member.addedBy,
+        })
+        .onConflict((conflict) =>
+          conflict
+            .columns(['project_id', 'subject'])
+            .doUpdateSet({ role: member.role, note: member.note })
+        )
+        .execute();
+      await touch(db(), projectId);
+    },
+    async removeMember(projectId, subject) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const result = await trx
+            .deleteFrom('project_members')
+            .where('project_id', '=', projectId)
+            .where('subject', '=', subject)
+            .executeTakeFirst();
+          if (Number(result.numDeletedRows) === 0) return false;
+          await trx
+            .updateTable('project_deliverables')
+            .set({ owner_subject: null, updated_at: sql<Date>`NOW()` })
+            .where('project_id', '=', projectId)
+            .where('owner_subject', '=', subject)
+            .execute();
+          await trx
+            .deleteFrom('project_charter_approvals')
+            .where('subject', '=', subject)
+            .where('charter_id', 'in', (charters) =>
+              charters
+                .selectFrom('project_charters')
+                .select('id')
+                .where('project_id', '=', projectId)
+            )
+            .execute();
+          const bots = await trx
+            .deleteFrom('project_bots')
+            .where('project_id', '=', projectId)
+            .where('brought_by', '=', subject)
+            .returning('agent_id')
+            .execute();
+          if (bots.length > 0)
+            await trx
+              .updateTable('project_deliverables')
+              .set({ helper_agent_id: null })
+              .where('project_id', '=', projectId)
+              .where(
+                'helper_agent_id',
+                'in',
+                bots.map((bot) => bot.agent_id)
+              )
+              .execute();
+          await touch(trx, projectId);
+          return true;
+        });
+    },
+    async setBotsLead(projectId, subject, on) {
+      const result = await db()
+        .updateTable('project_members')
+        .set({ bots_lead: on })
+        .where('project_id', '=', projectId)
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async setSponsors(projectId, subjects) {
+      await db()
+        .updateTable('project_members')
+        .set({ sponsor: sql<boolean>`subject = ANY(${subjects}::text[])` })
+        .where('project_id', '=', projectId)
+        .execute();
+      await touch(db(), projectId);
+    },
+
+    async listMilestones(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_milestones')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('position')
+        .orderBy('id')
+        .execute();
+      return rows.map(milestoneFromRow);
+    },
+    async addMilestone(projectId, milestone) {
+      const inserted = await db()
+        .insertInto('project_milestones')
+        .values({
+          project_id: projectId,
+          name: milestone.name,
+          due_date: milestone.dueDate,
+          position: sql<number>`(
+            SELECT COALESCE(MAX(position), -1) + 1
+              FROM project_milestones WHERE project_id = ${projectId}
+          )`,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await touch(db(), projectId);
+      return inserted.id;
+    },
+    async updateMilestone(projectId, milestoneId, patch) {
+      const values = milestonePatchValues(patch);
+      const query =
+        Object.keys(values).length > 0
+          ? db()
+              .updateTable('project_milestones')
+              .set(values)
+              .where('project_id', '=', projectId)
+              .where('id', '=', milestoneId)
+              .returning('id')
+          : db()
+              .selectFrom('project_milestones')
+              .select('id')
+              .where('project_id', '=', projectId)
+              .where('id', '=', milestoneId);
+      const found = (await query.execute()).length > 0;
+      if (found) await touch(db(), projectId);
+      return found;
+    },
+    async deleteMilestone(projectId, milestoneId) {
+      const result = await db()
+        .deleteFrom('project_milestones')
+        .where('project_id', '=', projectId)
+        .where('id', '=', milestoneId)
+        .executeTakeFirst();
+      const deleted = Number(result.numDeletedRows) > 0;
+      if (deleted) await touch(db(), projectId);
+      return deleted;
+    },
+
+    async listDeliverables(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_deliverables')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('milestone_id')
+        .orderBy('position')
+        .orderBy('id')
+        .execute();
+      return rows.map(deliverableFromRow);
+    },
+    async addDeliverable(projectId, milestoneId, deliverable) {
+      const milestone = await db()
+        .selectFrom('project_milestones')
+        .select('id')
+        .where('project_id', '=', projectId)
+        .where('id', '=', milestoneId)
+        .executeTakeFirst();
+      if (!milestone) return null;
+      const inserted = await db()
+        .insertInto('project_deliverables')
+        .values({
+          project_id: projectId,
+          milestone_id: milestoneId,
+          name: deliverable.name,
+          owner_subject: deliverable.ownerSubject,
+          due_date: deliverable.dueDate,
+          position: sql<number>`(
+            SELECT COALESCE(MAX(position), -1) + 1
+              FROM project_deliverables WHERE milestone_id = ${milestoneId}
+          )`,
+        })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await touch(db(), projectId);
+      return inserted.id;
+    },
+    async updateDeliverable(projectId, deliverableId, patch) {
+      const result = await db()
+        .updateTable('project_deliverables')
+        .set({ ...deliverablePatchValues(patch), updated_at: sql<Date>`NOW()` })
+        .where('project_id', '=', projectId)
+        .where('id', '=', deliverableId)
+        .executeTakeFirst();
+      const updated = Number(result.numUpdatedRows) > 0;
+      if (updated) await touch(db(), projectId);
+      return updated;
+    },
+    async deleteDeliverable(projectId, deliverableId) {
+      const result = await db()
+        .deleteFrom('project_deliverables')
+        .where('project_id', '=', projectId)
+        .where('id', '=', deliverableId)
+        .executeTakeFirst();
+      const deleted = Number(result.numDeletedRows) > 0;
+      if (deleted) await touch(db(), projectId);
+      return deleted;
+    },
+
+    async listCharters(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_charters')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('version')
+        .execute();
+      if (rows.length === 0) return [];
+      const approvals = await db()
+        .selectFrom('project_charter_approvals')
+        .select(['charter_id', 'subject'])
+        .where(
+          'charter_id',
+          'in',
+          rows.map((row) => row.id)
+        )
+        .orderBy('created_at')
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) =>
+        charterFromRow(
+          row,
+          approvals.filter((yes) => yes.charter_id === row.id).map((yes) => yes.subject)
+        )
+      );
+    },
+    async addCharter(projectId, charter) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          // One writer at a time per project, so two drafts cannot both find none open.
+          await trx
+            .selectFrom('projects')
+            .select('id')
+            .where('id', '=', projectId)
+            .forUpdate()
+            .execute();
+          const versions = await trx
+            .selectFrom('project_charters')
+            .select(['version', 'status'])
+            .where('project_id', '=', projectId)
+            .execute();
+          if (versions.some((row) => row.status !== 'approved')) return null;
+          const inserted = await trx
+            .insertInto('project_charters')
+            .values({
+              project_id: projectId,
+              version: Math.max(0, ...versions.map((row) => row.version)) + 1,
+              body: charter.body,
+              summary: charter.summary,
+              author_subject: charter.authorSubject,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await touch(trx, projectId);
+          return inserted.id;
+        });
+    },
+    async approveCharter(projectId, charterId, subject) {
+      const charter = await db()
+        .selectFrom('project_charters')
+        .select('id')
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
+        .executeTakeFirst();
+      if (!charter) return false;
+      await db()
+        .insertInto('project_charter_approvals')
+        .values({ charter_id: charterId, subject })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+      await touch(db(), projectId);
+      return true;
+    },
+    async updateCharter(projectId, charterId, patch) {
+      const result = await db()
+        .updateTable('project_charters')
+        .set({ ...charterPatchValues(patch), updated_at: sql<Date>`NOW()` })
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
+        .executeTakeFirst();
+      const updated = Number(result.numUpdatedRows) > 0;
+      if (!updated) return false;
+      if (patch.status === 'draft')
+        await db()
+          .deleteFrom('project_charter_approvals')
+          .where('charter_id', '=', charterId)
+          .execute();
+      await touch(db(), projectId);
+      return true;
+    },
+    async listBots(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_bots')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('agent_id')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        agentId: row.agent_id,
+        broughtBy: row.brought_by,
+        focus: row.focus,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async setBotFocus(projectId, agentId, focus) {
+      const result = await db()
+        .updateTable('project_bots')
+        .set({ focus })
+        .where('project_id', '=', projectId)
+        .where('agent_id', '=', agentId)
+        .executeTakeFirst();
+      const changed = Number(result.numUpdatedRows) > 0;
+      if (changed) await touch(db(), projectId);
+      return changed;
+    },
+    async addBot(projectId, agentId, broughtBy, focus = null) {
+      const result = await db()
+        .insertInto('project_bots')
+        .values({ project_id: projectId, agent_id: agentId, brought_by: broughtBy, focus })
+        .onConflict((conflict) => conflict.doNothing())
+        .executeTakeFirst();
+      const added = Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+      if (added) await touch(db(), projectId);
+      return added;
+    },
+    async removeBot(projectId, agentId) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const result = await trx
+            .deleteFrom('project_bots')
+            .where('project_id', '=', projectId)
+            .where('agent_id', '=', agentId)
+            .executeTakeFirst();
+          if (Number(result.numDeletedRows) === 0) return false;
+          await trx
+            .updateTable('project_deliverables')
+            .set({ helper_agent_id: null })
+            .where('project_id', '=', projectId)
+            .where('helper_agent_id', '=', agentId)
+            .execute();
+          await touch(trx, projectId);
+          return true;
+        });
+    },
+    async recordBotAsk(ask) {
+      await db()
+        .insertInto('project_bot_asks')
+        .values({
+          run_id: ask.runId,
+          project_id: ask.projectId,
+          deliverable_id: ask.deliverableId,
+          agent_id: ask.agentId,
+          asked_by: ask.askedBy,
+          task: ask.task,
+        })
+        .execute();
+    },
+    async listBotAsks(projectId, deliverableId) {
+      const rows = await db()
+        .selectFrom('project_bot_asks')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .where('deliverable_id', '=', deliverableId)
+        .orderBy('created_at')
+        .orderBy('run_id')
+        .execute();
+      return rows.map((row) => ({
+        runId: row.run_id,
+        projectId: row.project_id,
+        deliverableId: row.deliverable_id,
+        agentId: row.agent_id,
+        askedBy: row.asked_by,
+        task: row.task,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async deleteCharter(projectId, charterId) {
+      const result = await db()
+        .deleteFrom('project_charters')
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
+        .executeTakeFirst();
+      const deleted = Number(result.numDeletedRows) > 0;
+      if (deleted) await touch(db(), projectId);
+      return deleted;
+    },
+    async addRequest(projectId, request) {
+      const row = await db()
+        .insertInto('project_requests')
+        .values({ project_id: projectId, asked_by: request.askedBy, body: request.body })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async listRequests(projectId) {
+      const rows = await db()
+        .selectFrom('project_requests')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        askedBy: row.asked_by,
+        body: row.body,
+        status: row.status,
+        answeredBy: row.answered_by,
+        answeredAt: row.answered_at ? new Date(row.answered_at) : null,
+        note: row.note,
+        deliverableId: row.deliverable_id,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async answerRequest(projectId, requestId, answer) {
+      const result = await db()
+        .updateTable('project_requests')
+        .set({
+          status: answer.status,
+          answered_by: answer.answeredBy,
+          answered_at: answer.answeredAt,
+          note: answer.note,
+          deliverable_id: answer.deliverableId,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', requestId)
+        .where('status', '=', 'open')
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async listFiles(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_files')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('artifact_id')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        artifactId: row.artifact_id,
+        addedBy: row.added_by,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async addFile(projectId, artifactId, addedBy) {
+      const result = await db()
+        .insertInto('project_files')
+        .values({ project_id: projectId, artifact_id: artifactId, added_by: addedBy })
+        .onConflict((conflict) => conflict.columns(['project_id', 'artifact_id']).doNothing())
+        .executeTakeFirst();
+      return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+    },
+    async removeFile(projectId, artifactId) {
+      const result = await db()
+        .deleteFrom('project_files')
+        .where('project_id', '=', projectId)
+        .where('artifact_id', '=', artifactId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    async listFileProjects(artifactId) {
+      const rows = await db()
+        .selectFrom('project_files')
+        .select('project_id')
+        .where('artifact_id', '=', artifactId)
+        .orderBy('project_id')
+        .execute();
+      return rows.map((row) => row.project_id);
+    },
+    async listUpdates(projectId) {
+      const rows = await db()
+        .selectFrom('project_updates')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        status: row.status,
+        body: row.body,
+        periodStart: row.period_start,
+        periodEnd: row.period_end,
+        draftedBy: row.drafted_by,
+        draftedByAgentId: row.drafted_by_agent_id,
+        postedBy: row.posted_by,
+        postedAt: row.posted_at ? new Date(row.posted_at) : null,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async saveUpdateDraft(projectId, draft) {
+      const values = {
+        body: draft.body,
+        period_start: draft.periodStart,
+        period_end: draft.periodEnd,
+        drafted_by: draft.draftedBy,
+        drafted_by_agent_id: draft.draftedByAgentId,
+      };
+      const row = await db()
+        .insertInto('project_updates')
+        .values({ project_id: projectId, ...values })
+        .onConflict((conflict) =>
+          conflict
+            .column('project_id')
+            .where('status', '=', 'draft')
+            .doUpdateSet({ ...values, updated_at: sql<Date>`NOW()` })
+        )
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async postUpdate(projectId, updateId, posted) {
+      const result = await db()
+        .updateTable('project_updates')
+        .set({
+          status: 'posted',
+          body: posted.body,
+          posted_by: posted.postedBy,
+          posted_at: posted.postedAt,
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'draft')
+        .executeTakeFirst();
+      const done = Number(result.numUpdatedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+    async discardUpdateDraft(projectId, updateId) {
+      const result = await db()
+        .deleteFrom('project_updates')
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'draft')
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+  };
+}

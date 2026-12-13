@@ -1,5 +1,5 @@
 /**
- * What a local code project's page is told about its files
+ * What a local code space's page is told about its files
  * (`…/files/watch`): whether the viewer's machine is there and which
  * folder it is in, and that the folder changed. `filesWatchEvents` says
  * what to send given what was last sent, so the route is only the loop
@@ -42,14 +42,14 @@ export function watchedMachine(
   };
 }
 
-/** The person's machine for the project as last connected, for a page drawn on the server. */
+/** The person's machine for the space as last connected, for a page drawn on the server. */
 export async function lastWatchedMachine(
-  projectId: string,
+  spaceId: string,
   subject: string,
   seenSince: Date
 ): Promise<WatchedMachine | null> {
   return watchedMachine(
-    await getDataStore().codeMachines.getLastForProject(projectId, subject),
+    await getDataStore().codeMachines.getLastForSpace(spaceId, subject),
     seenSince
   );
 }

@@ -1,7 +1,7 @@
 /**
  * The library's dialogs for several files at once (artifact-bulk-dialogs.tsx):
  *
- *   - Add to a project: the project, how its chats use the files, and
+ *   - Add to a space: the space, how its chats use the files, and
  *     which of them it does not hold yet;
  *   - Delete: which files are the viewer's (removed for good) and which
  *     were shared with them (only leave their list), and who loses each
@@ -19,30 +19,30 @@
 
 import type { ArtifactImpact, LibraryItem } from '@/lib/chat/artifact-library';
 
-type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'projects'>;
+type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'spaces'>;
 
 const plural = (count: number) => (count === 1 ? 'file' : 'files');
 
-// ---- Add to a project ----------------------------------------------------
+// ---- Add to a space ----------------------------------------------------
 
 export interface BulkAddState {
-  projectId: string;
+  spaceId: string;
   mode: 'always' | 'on_demand';
   busy: boolean;
   error: string | null;
 }
 
 export type BulkAddAction =
-  | { type: 'projectChosen'; projectId: string }
+  | { type: 'spaceChosen'; spaceId: string }
   | { type: 'modeChosen'; mode: 'always' | 'on_demand' }
   | { type: 'sent' }
   /** The server took the job (null), or refused it with why. */
   | { type: 'answered'; error: string | null };
 
-/** The dialog starts on the first project, On demand. */
-export function initialBulkAdd(projects: readonly { id: string }[]): BulkAddState {
+/** The dialog starts on the first space, On demand. */
+export function initialBulkAdd(spaces: readonly { id: string }[]): BulkAddState {
   return {
-    projectId: projects[0]?.id ?? '',
+    spaceId: spaces[0]?.id ?? '',
     mode: 'on_demand',
     busy: false,
     error: null,
@@ -51,8 +51,8 @@ export function initialBulkAdd(projects: readonly { id: string }[]): BulkAddStat
 
 export function bulkAddReducer(state: BulkAddState, action: BulkAddAction): BulkAddState {
   switch (action.type) {
-    case 'projectChosen':
-      return { ...state, projectId: action.projectId };
+    case 'spaceChosen':
+      return { ...state, spaceId: action.spaceId };
     case 'modeChosen':
       return { ...state, mode: action.mode };
     case 'sent':
@@ -64,7 +64,7 @@ export function bulkAddReducer(state: BulkAddState, action: BulkAddAction): Bulk
 
 export interface BulkAddView<I> {
   target: { id: string; name: string } | null;
-  /** The files the project does not hold yet. */
+  /** The files the space does not hold yet. */
   toAdd: I[];
   /** "2 will be added." or "1 already in Billing; 2 will be added." */
   summary: string;
@@ -75,27 +75,25 @@ export interface BulkAddView<I> {
 export function bulkAddView<I extends Item>(
   state: BulkAddState,
   items: readonly I[],
-  projects: readonly { id: string; name: string }[]
+  spaces: readonly { id: string; name: string }[]
 ): BulkAddView<I> {
-  const target = projects.find((project) => project.id === state.projectId) ?? null;
-  const toAdd = items.filter(
-    (item) => !item.projects.some((project) => project.id === state.projectId)
-  );
+  const target = spaces.find((space) => space.id === state.spaceId) ?? null;
+  const toAdd = items.filter((item) => !item.spaces.some((space) => space.id === state.spaceId));
   return {
     target,
     toAdd,
     summary:
       toAdd.length === items.length
         ? `${toAdd.length} will be added.`
-        : `${items.length - toAdd.length} already in ${target?.name ?? 'this project'}; ${toAdd.length} will be added.`,
+        : `${items.length - toAdd.length} already in ${target?.name ?? 'this space'}; ${toAdd.length} will be added.`,
     label: `Add ${toAdd.length}`,
     disabled: state.busy || !target || toAdd.length === 0,
   };
 }
 
-/** "Add 1 file to a project". */
+/** "Add 1 file to a space". */
 export function bulkAddTitle(count: number): string {
-  return `Add ${count} ${plural(count)} to a project`;
+  return `Add ${count} ${plural(count)} to a space`;
 }
 
 // ---- Delete --------------------------------------------------------------
@@ -148,9 +146,9 @@ export function deleteWarnings(
 ): { id: string; line: string }[] {
   return splitByOwner(items).owned.flatMap((item) => {
     const impact = impacts?.[item.id];
-    if (!impact || (impact.projects.length === 0 && impact.sharedWith.length === 0)) return [];
+    if (!impact || (impact.spaces.length === 0 && impact.sharedWith.length === 0)) return [];
     const users = [
-      ...impact.projects.map((project) => project.name),
+      ...impact.spaces.map((space) => space.name),
       ...impact.sharedWith.map((person) => person.name ?? person.email ?? '…'),
     ];
     return [{ id: item.id, line: `${item.filename}: ${users.join(', ')}` }];

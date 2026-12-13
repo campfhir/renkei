@@ -132,9 +132,10 @@ export interface StatTile {
 /** The four headline tiles. Scoped to a person, active users become their active days (or hours). */
 export function statTiles(report: OrgUsageReport): StatTile[] {
   const { tokens, activity } = report;
-  const totalTokens = (
-    ['chat', 'chatProjects', 'codeProjects', 'agents', 'images'] as const
-  ).reduce((sum, key) => sum + tokens[key].input + tokens[key].output, 0);
+  const totalTokens = (['chat', 'spaces', 'codeSpaces', 'agents', 'images'] as const).reduce(
+    (sum, key) => sum + tokens[key].input + tokens[key].output,
+    0
+  );
   const hourly = isHourly(report);
   const active = activeSummary(report.cells);
   const failureRate = activity.runs > 0 ? (activity.failures / activity.runs) * 100 : 0;
@@ -208,8 +209,8 @@ export function topUsersBoard(report: Pick<OrgUsageReport, 'topUsers' | 'selecte
 export function topUsersHint(state: UsageViewerState): string {
   const { report, includeAgents } = state;
   const counts = includeAgents
-    ? 'Chat, chat-project, code-project and bot tokens combined.'
-    : 'Chat, chat-project and code-project tokens — toggle above to fold in their bots.';
+    ? 'Chat, space, code-space and bot tokens combined.'
+    : 'Chat, space and code-space tokens — toggle above to fold in their bots.';
   if (report.subject !== null && report.selectedUser === null) {
     return `${personName(report)} spent no tokens in this period. ${counts}`;
   }

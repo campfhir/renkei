@@ -421,7 +421,7 @@ export class DelegateClient {
     return answer.ok ? ok(undefined) : err(keyOpError(answer.err));
   }
 
-  /** A chat's key under its project's: whoever opens the project opens the chat. */
+  /** A chat's key under its space's: whoever opens the space opens the chat. */
   async wrapResourceKeyUnder(
     ref: ResourceRef,
     bySubject: string,

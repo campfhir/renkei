@@ -151,9 +151,10 @@ export function postgresResourceKeys(db: () => Kysely<DB>): ResourceKeyStore {
       const result = await sql<{ id: string }>`
         DELETE FROM resource_keys k
          WHERE (k.resource_kind = 'chat' AND NOT EXISTS (SELECT 1 FROM chats c WHERE c.id = k.resource_id))
-            OR (k.resource_kind = 'chat_project' AND NOT EXISTS (SELECT 1 FROM chat_projects p WHERE p.id = k.resource_id))
+            OR (k.resource_kind = 'space' AND NOT EXISTS (SELECT 1 FROM spaces p WHERE p.id = k.resource_id))
             OR (k.resource_kind = 'prompt_library' AND NOT EXISTS (SELECT 1 FROM prompt_libraries l WHERE l.id = k.resource_id))
             OR (k.resource_kind = 'artifact' AND NOT EXISTS (SELECT 1 FROM artifacts a WHERE a.id = k.resource_id))
+            OR (k.resource_kind = 'project' AND NOT EXISTS (SELECT 1 FROM projects j WHERE j.id = k.resource_id))
         RETURNING k.id
       `.execute(db());
       return result.rows.length;

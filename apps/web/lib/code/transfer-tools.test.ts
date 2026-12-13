@@ -1,11 +1,11 @@
 /**
- * code_add_chat_file: only a file of this chat or its project, only to a
+ * code_add_chat_file: only a file of this chat or its space, only to a
  * path inside the checkout, and what it starts is a transfer into the
  * chat's own checkout that tells the chat when it ends.
  */
 
 jest.mock('@/lib/chat/attachments', () => ({ getAttachment: jest.fn() }));
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@/lib/transfers/transfers', () => ({ startWorkspaceTransfer: jest.fn() }));
 jest.mock('@/lib/log-actor', () => ({
   whoIs: jest.fn(async (subject: string) => ({ subject, actor: subject })),
@@ -18,17 +18,17 @@ import { unavailableCipher } from '@/lib/chat/content-crypto';
 import { transferTools } from './transfer-tools';
 
 const { getAttachment } = jest.requireMock<{ getAttachment: jest.Mock }>('@/lib/chat/attachments');
-const { getProjectRow } = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
+const { getSpaceRow } = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces');
 const { startWorkspaceTransfer } = jest.requireMock<{ startWorkspaceTransfer: jest.Mock }>(
   '@/lib/transfers/transfers'
 );
 
 const FILE = '00000000-0000-4000-8000-000000000001';
-const PROJECT = '00000000-0000-4000-8000-000000000002';
+const SPACE = '00000000-0000-4000-8000-000000000002';
 const context: LocalToolContext = {
   subject: 'ann',
   chatId: 'chat-1',
-  projectId: PROJECT,
+  spaceId: SPACE,
   cipher: unavailableCipher('no-key'),
   readOnly: false,
 };
@@ -38,9 +38,9 @@ const text = (result: { content: { type: string; text?: string }[] }) =>
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // The project holds no files: only the chat's own is the tool's to put.
-  registerDataStore(fakeDataStore({ artifacts: { getForProject: async () => null } }));
-  getProjectRow.mockResolvedValue({ id: PROJECT, name: 'Billing API' });
+  // The space holds no files: only the chat's own is the tool's to put.
+  registerDataStore(fakeDataStore({ artifacts: { getForSpace: async () => null } }));
+  getSpaceRow.mockResolvedValue({ id: SPACE, name: 'Billing API' });
   getAttachment.mockResolvedValue({
     id: FILE,
     chatId: 'chat-1',
@@ -58,8 +58,8 @@ describe('code_add_chat_file', () => {
       expect.objectContaining({ subject: 'ann' }),
       {
         artifactId: FILE,
-        projectId: PROJECT,
-        projectName: 'Billing API',
+        spaceId: SPACE,
+        spaceName: 'Billing API',
         workspaceId: 'ws-1',
         path: 'data/scan.tiff',
         chatId: 'chat-1',
@@ -69,11 +69,11 @@ describe('code_add_chat_file', () => {
     expect(text(result)).toContain('Started putting "scan.tiff" (3 GB) at data/scan.tiff');
   });
 
-  it('refuses a file of another chat that the project does not hold', async () => {
+  it('refuses a file of another chat that the space does not hold', async () => {
     getAttachment.mockResolvedValue({ id: FILE, chatId: 'chat-2', filename: 'x', sizeBytes: 1 });
     const result = await tool().execute({ attachmentId: FILE, path: 'x' }, context);
     expect(result.isError).toBe(true);
-    expect(text(result)).toBe('No such attachment in this chat or its project.');
+    expect(text(result)).toBe('No such attachment in this chat or its space.');
     expect(startWorkspaceTransfer).not.toHaveBeenCalled();
   });
 

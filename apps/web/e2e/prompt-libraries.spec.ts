@@ -1,6 +1,6 @@
 /**
  * Prompt libraries in the composer's picker, as a person sees them: a
- * library offered in "Code projects only" shows in a code project's chat
+ * library offered in "Code spaces only" shows in a code space's chat
  * and not in an ordinary one, a library with many prompts folds and opens,
  * and the keyboard takes a row into the box. The test's own person made
  * the libraries through the routes the library pages call; libraries are
@@ -18,7 +18,7 @@ import { isRecord } from '@renkei/guards';
 import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { removeModel, scripted, toolStep } from './support/stub-model';
-import { createChat, createCodeProject, setUpCode } from './support/code-host';
+import { createChat, createCodeSpace, setUpCode } from './support/code-host';
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
@@ -62,13 +62,13 @@ let codeChatId = '';
 test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   modelId = await setUpCode(page, request, tag);
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name: `Prompts service (${tag})`,
     repository: 'acme/prompts',
     branch: 'main',
-    description: 'A code project.',
+    description: 'A code space.',
   });
-  codeChatId = await createChat(page.request, { projectId, llmModelId: modelId });
+  codeChatId = await createChat(page.request, { spaceId, llmModelId: modelId });
   plainChatId = await createChat(page.request, { llmModelId: modelId });
   await makeLibrary(page.request, {
     name: `Everyday ${tag}`,
@@ -86,7 +86,7 @@ test.afterEach(async ({ page }) => {
   await removeModel(page.request, modelId);
 });
 
-test('a code library is offered in a code project’s chat and not in an ordinary one', async ({
+test('a code library is offered in a code space’s chat and not in an ordinary one', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 1400, height: 900 });

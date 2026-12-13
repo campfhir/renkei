@@ -21,7 +21,7 @@ import { test, expect } from './fixtures';
 import {
   assignEnvironments,
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   pipelineTab,
   prepareCodeHost,
 } from './support/code-host';
@@ -69,16 +69,16 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     const published = await page.request.post(`/api/admin/ci-blocks/${blockId}/publish`);
     expect(published.ok(), await published.text()).toBe(true);
 
-    // A project on a repository of its own, the block on pull requests and production.
-    const projectId = await createCodeProject(page.request, {
+    // A space on a repository of its own, the block on pull requests and production.
+    const spaceId = await createCodeSpace(page.request, {
       name: `Set variable (${tag})`,
       repository: `acme/set-variable-${tag}`,
       branch: 'main',
     });
     const build = { block: `build-${tag}`, version: 1, inputs: {} };
-    await assignEnvironments(page.request, projectId);
+    await assignEnvironments(page.request, spaceId);
     const staged = await page.request.put(
-      `/api/code/projects/${projectId}/pipeline-builder?branch=main`,
+      `/api/code/spaces/${spaceId}/pipeline-builder?branch=main`,
       {
         data: {
           spec: {
@@ -91,7 +91,7 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     expect(staged.ok(), await staged.text()).toBe(true);
 
     // The builder says where it is missing, with a "Set" for each place.
-    await page.goto(pipelineTab(projectId));
+    await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
     const checks = main.getByRole('region', { name: 'Before it runs' });
     await expect(checks).toContainText('DEPLOY_TOKEN is not set for pull requests, production.', {
@@ -125,13 +125,13 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     await expect(value).toHaveAttribute('placeholder', 'Secret — type to replace');
 
     // Back on the builder, only pull requests still lack it.
-    await page.goto(pipelineTab(projectId));
+    await page.goto(pipelineTab(spaceId));
     await expect(checks).toContainText('DEPLOY_TOKEN is not set for pull requests.', {
       timeout: 30_000,
     });
     await expect(checks.getByRole('link', { name: 'Set it' })).toHaveAttribute(
       'href',
-      `/code/${projectId}/environments?env=production&branch=main&tab=variables&set=DEPLOY_TOKEN&scope=repository&secret=1`
+      `/code/${spaceId}/environments?env=production&branch=main&tab=variables&set=DEPLOY_TOKEN&scope=repository&secret=1`
     );
   } finally {
     if (blockId) await page.request.delete(`/api/admin/ci-blocks/${blockId}`);

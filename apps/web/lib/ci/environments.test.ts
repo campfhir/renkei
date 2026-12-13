@@ -1,6 +1,6 @@
 /**
- * A code project's environments on the server, on a database of the test's
- * own with the host's branch list scripted: the list a project starts with and the
+ * A code space's environments on the server, on a database of the test's
+ * own with the host's branch list scripted: the list a space starts with and the
  * one it keeps; saving it against the branches the remote has (asked only
  * when a branch is newly assigned); and the Environments page's data —
  * each branch with what the builder keeps for it, and what the pipelines'
@@ -12,11 +12,11 @@ jest.mock('@/lib/code/repo-host-bitbucket', () => ({ bitbucketHostAdapter: jest.
 
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
-import type { ProjectEnvironment } from './environment-rules';
+import type { SpaceEnvironment } from './environment-rules';
 import {
   environmentChanges,
   environmentsPage,
-  projectEnvironments,
+  spaceEnvironments,
   remoteBranches,
   saveEnvironments,
 } from './environments';
@@ -27,7 +27,7 @@ const bitbucket = jest.requireMock<{ bitbucketHostAdapter: jest.Mock }>(
 );
 
 const caller = { subject: 'auth0|ada', origin: 'https://renkei.example' };
-const project = {
+const space = {
   id: '00000000-0000-4000-8000-000000000e01',
   name: 'sync-worker',
   repo: { fullName: 'acme/sync-worker', branch: 'main' },
@@ -50,10 +50,10 @@ function remoteFails(error: string): void {
   bitbucket.bitbucketHostAdapter.mockReturnValue({ listBranches });
 }
 
-const stored = async (list: ProjectEnvironment[]) =>
-  getDataStore().ciEnvironments.replace(project.id, list, caller.subject);
+const stored = async (list: SpaceEnvironment[]) =>
+  getDataStore().ciEnvironments.replace(space.id, list, caller.subject);
 
-const usual: ProjectEnvironment[] = [
+const usual: SpaceEnvironment[] = [
   { name: 'production', production: true, branches: ['main'] },
   { name: 'dev', production: false, branches: ['develop'] },
 ];
@@ -62,32 +62,32 @@ const db = useTestDataStore();
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  // What a project keeps belongs to its row, which the database requires.
+  // What a space keeps belongs to its row, which the database requires.
   await db.seed({
-    chat_projects: [
+    spaces: [
       {
-        id: project.id,
+        id: space.id,
         owner_subject: caller.subject,
-        name: project.name,
+        name: space.name,
         kind: 'code',
         repo_provider: 'github',
-        repo_full_name: project.repo.fullName,
-        repo_branch: project.repo.branch,
+        repo_full_name: space.repo.fullName,
+        repo_branch: space.repo.branch,
       },
     ],
   });
 });
 
-describe('a project’s environments', () => {
+describe('a space’s environments', () => {
   it('start as its production environment, with no branch', async () => {
-    expect(await projectEnvironments(project.id)).toEqual([
+    expect(await spaceEnvironments(space.id)).toEqual([
       { name: 'production', production: true, branches: [] },
     ]);
   });
 
   it('are the list it saved, in its order', async () => {
     await stored([usual[1]!, usual[0]!]);
-    expect(await projectEnvironments(project.id)).toEqual([usual[1], usual[0]]);
+    expect(await spaceEnvironments(space.id)).toEqual([usual[1], usual[0]]);
   });
 
   it('a stored list is held to the rules: one production environment, with one branch', async () => {
@@ -95,19 +95,19 @@ describe('a project’s environments', () => {
       { name: 'dev', production: false, branches: ['develop'] },
       { name: 'Production', production: false, branches: ['main'] },
     ]);
-    expect((await projectEnvironments(project.id)).map((e) => [e.name, e.production])).toEqual([
+    expect((await spaceEnvironments(space.id)).map((e) => [e.name, e.production])).toEqual([
       ['dev', false],
       ['Production', true],
     ]);
     await stored([{ name: 'live', production: true, branches: ['main', 'release'] }]);
-    expect(await projectEnvironments(project.id)).toEqual([
+    expect(await spaceEnvironments(space.id)).toEqual([
       { name: 'live', production: true, branches: ['main'] },
     ]);
   });
 });
 
 describe('the repository’s branches', () => {
-  it('are read from the project’s host, with the person’s grant', async () => {
+  it('are read from the space’s host, with the person’s grant', async () => {
     remoteHas('main', 'develop');
     expect(await remoteBranches('github', caller, 'acme/sync-worker')).toEqual({
       ok: true,
@@ -123,53 +123,51 @@ describe('the repository’s branches', () => {
 describe('saving the list', () => {
   it('assigns a branch the remote has, and says what was there before', async () => {
     remoteHas('main', 'develop');
-    const saved = await saveEnvironments('github', caller, project, usual);
+    const saved = await saveEnvironments('github', caller, space, usual);
     expect(saved).toEqual({
       ok: true,
       environments: usual,
       before: [{ name: 'production', production: true, branches: [] }],
     });
-    expect(await projectEnvironments(project.id)).toEqual(usual);
-    expect((await getDataStore().ciEnvironments.list(project.id))[0]?.updatedBy).toBe(
-      caller.subject
-    );
+    expect(await spaceEnvironments(space.id)).toEqual(usual);
+    expect((await getDataStore().ciEnvironments.list(space.id))[0]?.updatedBy).toBe(caller.subject);
   });
 
   it('refuses a branch the remote does not have, and saves nothing', async () => {
     remoteHas('main');
-    const saved = await saveEnvironments('github', caller, project, usual);
+    const saved = await saveEnvironments('github', caller, space, usual);
     expect(saved).toEqual({
       ok: false,
       problems: [
         'The repository has no branch develop; an environment is assigned branches that exist on the remote.',
       ],
     });
-    expect(await getDataStore().ciEnvironments.list(project.id)).toEqual([]);
+    expect(await getDataStore().ciEnvironments.list(space.id)).toEqual([]);
   });
 
   it('refuses to assign while the host cannot list its branches', async () => {
     remoteFails('Connect GitHub on the Connectors page first.');
-    expect(await saveEnvironments('github', caller, project, usual)).toEqual({
+    expect(await saveEnvironments('github', caller, space, usual)).toEqual({
       ok: false,
       problems: [
         'The repository’s branches could not be listed, so none can be assigned: Connect GitHub on the Connectors page first.',
       ],
     });
-    expect(await getDataStore().ciEnvironments.list(project.id)).toEqual([]);
+    expect(await getDataStore().ciEnvironments.list(space.id)).toEqual([]);
   });
 
   it('asks the host only when a branch is newly assigned', async () => {
     await stored(usual);
     const asked = remoteHas('main', 'develop');
     // Renaming, adding an environment, taking a branch off, moving one: no branch is new.
-    const next: ProjectEnvironment[] = [
+    const next: SpaceEnvironment[] = [
       { name: 'live', production: true, branches: ['main'] },
       { name: 'dev', production: false, branches: [] },
       { name: 'staging', production: false, branches: ['develop'] },
     ];
-    expect(await saveEnvironments('github', caller, project, next)).toMatchObject({ ok: true });
+    expect(await saveEnvironments('github', caller, space, next)).toMatchObject({ ok: true });
     expect(asked).not.toHaveBeenCalled();
-    expect(await projectEnvironments(project.id)).toEqual(next);
+    expect(await spaceEnvironments(space.id)).toEqual(next);
   });
 
   it('keeps a branch assigned before that the remote has since dropped, so it can still be taken off', async () => {
@@ -178,23 +176,23 @@ describe('saving the list', () => {
       { name: 'dev', production: false, branches: ['develop', 'feature/gone'] },
     ]);
     remoteHas('main', 'develop', 'release');
-    const kept: ProjectEnvironment[] = [
+    const kept: SpaceEnvironment[] = [
       usual[0]!,
       { name: 'dev', production: false, branches: ['develop', 'feature/gone', 'release'] },
     ];
-    expect(await saveEnvironments('github', caller, project, kept)).toMatchObject({ ok: true });
-    const off: ProjectEnvironment[] = [
+    expect(await saveEnvironments('github', caller, space, kept)).toMatchObject({ ok: true });
+    const off: SpaceEnvironment[] = [
       usual[0]!,
       { name: 'dev', production: false, branches: ['develop', 'release'] },
     ];
-    expect(await saveEnvironments('github', caller, project, off)).toMatchObject({ ok: true });
-    expect((await projectEnvironments(project.id))[1]?.branches).toEqual(['develop', 'release']);
+    expect(await saveEnvironments('github', caller, space, off)).toMatchObject({ ok: true });
+    expect((await spaceEnvironments(space.id))[1]?.branches).toEqual(['develop', 'release']);
   });
 
   it('a list that breaks a rule comes back with each one, and what was saved stays', async () => {
     await stored(usual);
     remoteHas('main', 'develop', 'release');
-    const saved = await saveEnvironments('github', caller, project, [
+    const saved = await saveEnvironments('github', caller, space, [
       { name: 'production', production: true, branches: ['main', 'release'] },
       { name: 'dev', production: false, branches: ['develop', 'main'] },
       { name: 'Dev', production: true, branches: [] },
@@ -208,12 +206,12 @@ describe('saving the list', () => {
         'main is assigned to both production and dev; a branch deploys one environment.',
       ],
     });
-    expect(await projectEnvironments(project.id)).toEqual(usual);
+    expect(await spaceEnvironments(space.id)).toEqual(usual);
   });
 
-  it('a project cannot be left without its production environment', async () => {
+  it('a space cannot be left without its production environment', async () => {
     await stored(usual);
-    expect(await saveEnvironments('github', caller, project, [usual[1]!])).toEqual({
+    expect(await saveEnvironments('github', caller, space, [usual[1]!])).toEqual({
       ok: false,
       problems: ['One environment is the production one; none is marked so.'],
     });
@@ -231,7 +229,7 @@ describe('the Environments page', () => {
     branch = 'develop'
   ) =>
     getDataStore().ciDeployments.record({
-      projectId: project.id,
+      spaceId: space.id,
       environment,
       status,
       commitSha,
@@ -244,11 +242,11 @@ describe('the Environments page', () => {
       at: when,
     });
 
-  it('a project that set nothing up shows its production environment and the remote’s branches', async () => {
+  it('a space that set nothing up shows its production environment and the remote’s branches', async () => {
     remoteHas('main', 'develop');
-    expect(await environmentsPage('github', caller, project, true)).toEqual({
+    expect(await environmentsPage('github', caller, space, true)).toEqual({
       host: 'github',
-      project: { name: 'sync-worker', repo: 'acme/sync-worker' },
+      space: { name: 'sync-worker', repo: 'acme/sync-worker' },
       canEdit: true,
       environments: [
         {
@@ -273,24 +271,24 @@ describe('the Environments page', () => {
     ]);
     const pipelines = getDataStore().ciPipelines;
     const spec = { checks: [], environments: [] };
-    await pipelines.save(project.id, 'main', { host: 'github', spec, updatedBy: caller.subject });
-    await pipelines.markWritten(project.id, 'main', {
+    await pipelines.save(space.id, 'main', { host: 'github', spec, updatedBy: caller.subject });
+    await pipelines.markWritten(space.id, 'main', {
       text: 'name: Pipeline\n',
       pullRequestUrl: 'https://github.com/acme/sync-worker/pull/7',
     });
-    await pipelines.save(project.id, 'develop', {
+    await pipelines.save(space.id, 'develop', {
       host: 'github',
       spec,
       updatedBy: caller.subject,
     });
     // One built for the other host (the repository moved) is not this host's.
-    await pipelines.save(project.id, 'feature/gone', {
+    await pipelines.save(space.id, 'feature/gone', {
       host: 'bitbucket',
       spec,
       updatedBy: caller.subject,
     });
     remoteHas('main', 'develop');
-    const page = await environmentsPage('github', caller, project, false);
+    const page = await environmentsPage('github', caller, space, false);
     expect(page.canEdit).toBe(false);
     expect(page.environments.map((e) => [e.name, e.branches])).toEqual([
       [
@@ -320,7 +318,7 @@ describe('the Environments page', () => {
     await stored(usual);
     remoteHas('main', 'develop');
     const health = getDataStore().ciHealth;
-    await health.issueToken(project.id, 'Production', {
+    await health.issueToken(space.id, 'Production', {
       hash: 'a'.repeat(64),
       hint: 'x9k2',
       issuedBy: caller.subject,
@@ -334,7 +332,7 @@ describe('the Environments page', () => {
       receivedAt: at(6),
       intervalSeconds: 300,
     });
-    const page = await environmentsPage('github', caller, project, true);
+    const page = await environmentsPage('github', caller, space, true);
     expect(page.environments.map((e) => [e.name, e.health])).toEqual([
       [
         'production',
@@ -359,7 +357,7 @@ describe('the Environments page', () => {
   it('says why the branches could not be listed, and does not guess which are gone', async () => {
     await stored(usual);
     remoteFails('GitHub answered 502.');
-    const page = await environmentsPage('github', caller, project, true);
+    const page = await environmentsPage('github', caller, space, true);
     expect(page.remoteBranches).toBeNull();
     expect(page.branchesError).toBe('GitHub answered 502.');
     expect(page.environments.flatMap((e) => e.branches.map((b) => b.onRemote))).toEqual([
@@ -374,7 +372,7 @@ describe('the Environments page', () => {
     await report('production', 'succeeded', 'aaa1111', '90', at(0), 'main');
     await report('dev', 'succeeded', 'bbb2222', '101', at(5));
     await report('dev', 'failed', 'ccc3333', '102', at(9));
-    const page = await environmentsPage('github', caller, project, true);
+    const page = await environmentsPage('github', caller, space, true);
     const [production, dev] = page.environments;
     expect(production?.latest).toMatchObject({ commit: 'aaa1111', status: 'succeeded' });
     expect(production?.running).toEqual(production?.latest);
@@ -405,7 +403,7 @@ describe('the Environments page', () => {
     await stored(usual);
     remoteHas('main', 'develop');
     await report('dev', 'started', 'bbb2222', '101', at(5));
-    const page = await environmentsPage('github', caller, project, true);
+    const page = await environmentsPage('github', caller, space, true);
     expect(page.environments[1]?.latest).toMatchObject({ status: 'started', finishedAt: null });
     expect(page.environments[1]?.running).toBeNull();
   });
@@ -414,7 +412,7 @@ describe('the Environments page', () => {
     await stored(usual);
     remoteHas('main', 'develop');
     await report('Dev', 'succeeded', 'bbb2222', '101', at(5));
-    const page = await environmentsPage('github', caller, project, true);
+    const page = await environmentsPage('github', caller, space, true);
     expect(page.environments[1]?.running).toMatchObject({ commit: 'bbb2222' });
   });
 });

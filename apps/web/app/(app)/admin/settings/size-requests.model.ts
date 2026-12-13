@@ -18,7 +18,7 @@ export function gbText(bytes: number): string {
 
 export interface ListedRequest {
   id: string;
-  projectName: string;
+  spaceName: string;
   requestedBytes: number;
   status: 'pending' | 'approved' | 'denied';
   decisionNote: string | null;
@@ -36,7 +36,7 @@ export function partitionRequests<T extends ListedRequest>(
 
 /** One decided request, as its line says it: "Monorepo — 20 GB approved (note)". */
 export function decidedLine(request: ListedRequest): string {
-  return `${request.projectName} — ${gbText(request.requestedBytes)} ${request.status}${
+  return `${request.spaceName} — ${gbText(request.requestedBytes)} ${request.status}${
     request.decisionNote ? ` (${request.decisionNote})` : ''
   }`;
 }

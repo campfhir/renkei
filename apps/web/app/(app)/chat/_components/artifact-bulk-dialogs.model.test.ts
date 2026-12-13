@@ -2,7 +2,7 @@
  * Acting on several library files at once (artifact-bulk-dialogs.model.ts),
  * as the person ticking them would describe it. artifacts.spec.ts walked
  * "several files ticked, deleted with the impact warned, or added to a
- * project" by pressing; the rules are here. Confirming sends one request
+ * space" by pressing; the rules are here. Confirming sends one request
  * the server takes as a job (lib/chat/artifact-bulk-job.test.ts), so the
  * dialog only waits for it to be taken.
  */
@@ -24,73 +24,73 @@ import {
   type BulkDeleteAction,
 } from './artifact-bulk-dialogs.model';
 
-type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'projects'>;
+type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'spaces'>;
 
 const item = (id: string, more: Partial<Item> = {}): Item => ({
   id,
   filename: `${id}.md`,
   via: 'owner',
-  projects: [],
+  spaces: [],
   ...more,
 });
 const inBilling = { id: 'billing', name: 'Billing API', kind: 'chat', mode: 'on_demand' as const };
-const projects = [
+const spaces = [
   { id: 'billing', name: 'Billing API', kind: 'chat' },
   { id: 'docs', name: 'Docs', kind: 'chat' },
 ];
 
 const impact = (more: Partial<ArtifactImpact> = {}): ArtifactImpact => ({
-  projects: [],
+  spaces: [],
   sharedWith: [],
   chat: null,
   ...more,
 });
 
-describe('add to a project', () => {
-  it('starts on the first project, On demand', () => {
-    expect(initialBulkAdd(projects)).toMatchObject({ projectId: 'billing', mode: 'on_demand' });
-    expect(initialBulkAdd([]).projectId).toBe('');
-    expect(bulkAddTitle(1)).toBe('Add 1 file to a project');
-    expect(bulkAddTitle(2)).toBe('Add 2 files to a project');
+describe('add to a space', () => {
+  it('starts on the first space, On demand', () => {
+    expect(initialBulkAdd(spaces)).toMatchObject({ spaceId: 'billing', mode: 'on_demand' });
+    expect(initialBulkAdd([]).spaceId).toBe('');
+    expect(bulkAddTitle(1)).toBe('Add 1 file to a space');
+    expect(bulkAddTitle(2)).toBe('Add 2 files to a space');
   });
 
-  it('adds only the files the project does not hold yet, and says how many it skips', () => {
-    const items = [item('guide', { projects: [inBilling] }), item('report')];
-    const view = bulkAddView(initialBulkAdd(projects), items, projects);
+  it('adds only the files the space does not hold yet, and says how many it skips', () => {
+    const items = [item('guide', { spaces: [inBilling] }), item('report')];
+    const view = bulkAddView(initialBulkAdd(spaces), items, spaces);
     expect(view.toAdd.map((file) => file.id)).toEqual(['report']);
     expect(view.summary).toBe('1 already in Billing API; 1 will be added.');
     expect(view.label).toBe('Add 1');
     expect(view.disabled).toBe(false);
   });
 
-  it('another project holds none of them: all will be added', () => {
-    const items = [item('guide', { projects: [inBilling] }), item('report')];
-    const state = bulkAddReducer(initialBulkAdd(projects), {
-      type: 'projectChosen',
-      projectId: 'docs',
+  it('another space holds none of them: all will be added', () => {
+    const items = [item('guide', { spaces: [inBilling] }), item('report')];
+    const state = bulkAddReducer(initialBulkAdd(spaces), {
+      type: 'spaceChosen',
+      spaceId: 'docs',
     });
-    expect(bulkAddView(state, items, projects)).toMatchObject({
+    expect(bulkAddView(state, items, spaces)).toMatchObject({
       summary: '2 will be added.',
       label: 'Add 2',
     });
   });
 
-  it('is off with nothing left to add, with no project, and while it works', () => {
-    const held = [item('guide', { projects: [inBilling] })];
-    expect(bulkAddView(initialBulkAdd(projects), held, projects).disabled).toBe(true);
+  it('is off with nothing left to add, with no space, and while it works', () => {
+    const held = [item('guide', { spaces: [inBilling] })];
+    expect(bulkAddView(initialBulkAdd(spaces), held, spaces).disabled).toBe(true);
     expect(bulkAddView(initialBulkAdd([]), [item('a')], []).disabled).toBe(true);
-    const busy = bulkAddReducer(initialBulkAdd(projects), { type: 'sent' });
-    expect(bulkAddView(busy, [item('a')], projects).disabled).toBe(true);
+    const busy = bulkAddReducer(initialBulkAdd(spaces), { type: 'sent' });
+    expect(bulkAddView(busy, [item('a')], spaces).disabled).toBe(true);
   });
 
   it('works while the request goes out; a refusal keeps the dialog open with why, ready to retry', () => {
     const items = [item('a'), item('b')];
-    const sent = bulkAddReducer(initialBulkAdd(projects), { type: 'sent' });
-    expect(bulkAddView(sent, items, projects).disabled).toBe(true);
-    const actions: BulkAddAction[] = [{ type: 'answered', error: 'No such project' }];
+    const sent = bulkAddReducer(initialBulkAdd(spaces), { type: 'sent' });
+    expect(bulkAddView(sent, items, spaces).disabled).toBe(true);
+    const actions: BulkAddAction[] = [{ type: 'answered', error: 'No such space' }];
     const refused = actions.reduce(bulkAddReducer, sent);
-    expect(refused.error).toBe('No such project');
-    expect(bulkAddView(refused, items, projects)).toMatchObject({
+    expect(refused.error).toBe('No such space');
+    expect(bulkAddView(refused, items, spaces)).toMatchObject({
       label: 'Add 2',
       disabled: false,
     });
@@ -99,7 +99,7 @@ describe('add to a project', () => {
 
   it('the how-it-is-used choice is kept for the request', () => {
     expect(
-      bulkAddReducer(initialBulkAdd(projects), { type: 'modeChosen', mode: 'always' }).mode
+      bulkAddReducer(initialBulkAdd(spaces), { type: 'modeChosen', mode: 'always' }).mode
     ).toBe('always');
   });
 });
@@ -119,9 +119,7 @@ describe('delete several', () => {
   it('warns which owned files others lose, and who', () => {
     const impacts = {
       guide: impact({
-        projects: [
-          { id: 'billing', name: 'Billing API', kind: 'chat', members: 2, mode: 'always' },
-        ],
+        spaces: [{ id: 'billing', name: 'Billing API', kind: 'chat', members: 2, mode: 'always' }],
         sharedWith: [{ subject: 'p', name: 'Priya', email: null }],
       }),
       lonely: impact(),

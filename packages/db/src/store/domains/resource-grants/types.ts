@@ -1,12 +1,12 @@
 /**
- * resource_access_grants: who a chat, project, prompt library or artifact
+ * resource_access_grants: who a chat, space, prompt library or artifact
  * is shared with (migration 092). The store keeps and returns grants; the
  * rules — who may grant, which roles a kind takes, what an expired grant
  * means — stay with the callers (apps/web/lib/chat/access.ts).
  */
 
 /** The resources a grant can name, and the table each lives in. */
-export type GrantResourceKind = 'chat' | 'chat_project' | 'prompt_library' | 'artifact';
+export type GrantResourceKind = 'chat' | 'space' | 'prompt_library' | 'artifact';
 
 /** One grant, as stored (`role` unchecked: the caller narrows it). */
 export interface ResourceGrantRecord {
@@ -82,7 +82,7 @@ export interface ResourceGrantStore {
   /** Every grant on any of these resources of `kind`; returns how many went. */
   deleteForResources(kind: string, resourceIds: readonly string[]): Promise<number>;
   /**
-   * Drop grants whose chat, project, prompt library or artifact no longer
+   * Drop grants whose chat, space, prompt library or artifact no longer
    * exists (grants have no foreign key to what they name); returns how
    * many went. Grants of any other kind are left alone.
    */

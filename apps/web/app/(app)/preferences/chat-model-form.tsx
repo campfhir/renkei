@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * Which model this person's new chats start on. A project with a model of
- * its own comes first (a chat project or a code project); this is what
- * its chats, and every chat outside a project, fall back to. "Organization
+ * Which model this person's new chats start on. A space with a model of
+ * its own comes first (a chat space or a code space); this is what
+ * its chats, and every chat outside a space, fall back to. "Organization
  * default" is no preference. The page leaves the section out when the org
  * has no chat model at all.
  *

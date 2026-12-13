@@ -19,7 +19,7 @@
  * work is seen through, so what is here is what the chat sees.
  */
 
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -80,7 +80,7 @@ const iconButton =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-900 dark:hover:text-gray-200';
 
 export default function CodePane({
-  projectId,
+  spaceId,
   chatId,
   pane,
   layout,
@@ -94,7 +94,7 @@ export default function CodePane({
   onAsk,
   onClose,
 }: {
-  projectId: string;
+  spaceId: string;
   /** The chat whose worktree the pane shows and edits. */
   chatId: string;
   pane: CodePaneHandle;
@@ -102,7 +102,7 @@ export default function CodePane({
   layout: 'split' | 'tab';
   /** A touch screen: the text area instead of Monaco, taller rows. */
   touch: boolean;
-  /** The person may save and commit (the chat's owner and an editor of the project). */
+  /** The person may save and commit (the chat's owner and an editor of the space). */
   canEdit: boolean;
   /** Files the chat's tools wrote in this chat, for the commit dialog's tags. */
   chatPaths: ReadonlySet<string>;
@@ -110,7 +110,7 @@ export default function CodePane({
   /** Bumped when a turn ends; the tree reads its open folders again. */
   refreshKey: number;
   /**
-   * The way back to the project, when the pane is the page's left edge
+   * The way back to the space, when the pane is the page's left edge
    * (beside the chat): the arrow belongs at the far left of the page,
    * not in the middle of it, so the chat's title bar hands it over.
    */
@@ -120,7 +120,7 @@ export default function CodePane({
   /** Close the pane (beside the chat only). */
   onClose: () => void;
 }) {
-  const base = codeProjectUrl(projectId, chatId);
+  const base = codeSpaceUrl(spaceId, chatId);
   const repoTreeRef = useRef<RepoTreeHandle>(null);
   const newFileAnchor = useCoachAnchor('code-tree-new-file');
   const [treeOpen, setTreeOpen] = useState(true);
@@ -370,7 +370,7 @@ export default function CodePane({
       {/* Large files on their way into this checkout; nothing when there are none. */}
       <div className="mb-2 empty:hidden">
         <TransfersPanel
-          source={`/api/transfers?projectId=${encodeURIComponent(projectId)}`}
+          source={`/api/transfers?spaceId=${encodeURIComponent(spaceId)}`}
           refreshKey={refreshKey}
         />
       </div>
@@ -390,7 +390,7 @@ export default function CodePane({
       </h3>
       <RepoTree
         ref={repoTreeRef}
-        projectId={projectId}
+        spaceId={spaceId}
         chatId={chatId}
         onOpen={openFile}
         selected={pane.active}
@@ -542,8 +542,8 @@ export default function CodePane({
         {backHref ? (
           <Link
             href={backHref}
-            aria-label="Back to project"
-            title="Back to the project"
+            aria-label="Back to space"
+            title="Back to the space"
             className="flex w-10 shrink-0 items-center justify-center border-r border-gray-200 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:border-gray-800 dark:hover:bg-gray-900 dark:hover:text-gray-200"
           >
             <Icon path={ICONS.chevronLeft} className="h-5 w-5" />

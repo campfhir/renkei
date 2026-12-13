@@ -105,19 +105,19 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
       reasoning: 'The closed sprint is the one to search; anything not Done in it slipped.',
       // The model call takes a moment, so its time reads apart from the tool's.
       delayMs: 2_000,
-      tools: [{ name: 'project_memory_remember', input: { note: NOTE } }],
+      tools: [{ name: 'space_memory_remember', input: { note: NOTE } }],
     },
     { text: REPLY_MARKDOWN },
   ]);
   try {
-    const project = await page.request.post('/api/chat/projects', {
+    const space = await page.request.post('/api/spaces', {
       data: { name: 'Sprint hygiene' },
     });
-    expect(project.status(), await project.text()).toBe(201);
-    const { projectId } = await project.json();
+    expect(space.status(), await space.text()).toBe(201);
+    const { spaceId } = await space.json();
     const chatId = await createChat(page.request, {
       llmModelId: modelId,
-      projectId,
+      spaceId,
       thinkingEnabled: true,
       title,
     });
@@ -137,23 +137,23 @@ test('chat thread: sidebar, blocks, folds, no overflow @smoke', async ({
 
     await page.goto(`/chat/${chatId}`);
     await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
-    // The project the chat sits in reads as a subheading under the name.
+    // The space the chat sits in reads as a subheading under the name.
     await expect(
       page.locator('header').getByRole('link', { name: 'Sprint hygiene' })
     ).toBeVisible();
 
     // The app menu's Chat section lists the chat in the column beside the
-    // page. The row's name runs on into its project line, and the archived
+    // page. The row's name runs on into its space line, and the archived
     // twin's into "(archived)": anchor the title and rule the twin out.
     const rowName = new RegExp(`^${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?! \\(archived)`);
     const row = page
       .getByRole('navigation', { name: 'Chats' })
       .getByRole('link', { name: rowName });
     await expect(row).toBeVisible();
-    // The row names the chat's project underneath, and leads with the mark
-    // of a chat in a chat project (a code project's chats get another).
+    // The row names the chat's space underneath, and leads with the mark
+    // of a chat in a chat space (a code space's chats get another).
     await expect(row.getByText('Sprint hygiene')).toBeVisible();
-    await expect(row.locator('[data-kind="project"]')).toHaveCount(1);
+    await expect(row.locator('[data-kind="space"]')).toHaveCount(1);
     await expect(page.getByRole('link', { name: 'Library', exact: true })).toBeVisible();
 
     // The row's "⋯" menu opens dialogs from inside the menu's sticky

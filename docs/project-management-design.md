@@ -21,14 +21,21 @@ Five decisions set the shape of this plan:
 - **Space templates live in a Renkei table.** Not a file in a repository
   and not a Confluence page — nothing new to depend on.
 
-The stance underneath: Renkei does not become a project management tool.
-Jira stays the system of record for work, plans and dates (`RENKEI.md`
+The stance underneath, as it was when this was written: Jira stays the
+system of record for a team's tickets, plans and dates (`RENKEI.md`
 Decision #1 — Renkei is not storage), and Jira already draws the timelines
 (Plans), burndown and velocity. What makes Jira heavy is the work _around_
 it: an afternoon of admin clicking to stand a space up, a steady queue of
 "can you add an option to this field" as requirements move, and tickets
 nobody updates — so the charts are wrong anyway. That legwork is what
-Renkei takes on.
+this plan takes on.
+
+That is still what the Jira Admin connector is for. It is no longer the
+whole of project management here: Renkei now has Projects of its own — a
+plan with milestones and deliverables, and people in roles working
+through it, for work that has no Jira space and for the people around a
+project who are not in Jira at all. Those are `docs/projects-design.md`.
+Nothing below changes with them.
 
 ## Phase 1 — the Jira Admin connector
 
@@ -134,7 +141,7 @@ filed it). Someone known not to be an operator keeps the read tools and loses th
 everyday **Jira connector** has `jira_request_admin_change`, a request in words
 (`kind = 'request'`, recording the site it was made on); a person holding only
 the admin connection gets `jira_admin_request_change` instead, so nobody sees two
-tools for one thing. Approving requires the operator role *and* a connected Jira
+tools for one thing. Approving requires the operator role _and_ a connected Jira
 Administration grant on that site. An operator builds a request with the
 matching propose tool (passing its id as `replaces`, which closes it as built)
 or declines with a reason the requester reads. Tokens with no recorded roles,

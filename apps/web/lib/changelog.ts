@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-13',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Projects: a plan people and bots work through together',
+        detail:
+          "Projects (Alt+P) is now a place to run a piece of work: milestones and deliverables, a charter its sponsors approve, and a project manager, product owner, contributors and stakeholders. Work is given to a person, who can hand it to their own bots; deliverables are signed off by the product owner. Stakeholders ask the project's assistant, send requests the project manager takes on, answers or declines, and read the updates posted to everyone on the project.",
+      },
+      {
+        kind: 'changed',
+        title: 'Your projects are now called Spaces',
+        detail:
+          'The shared chats, files and code you kept in a project are now a space, with a ringed planet in the menu and Alt+S to open them. Nothing in them moved. Old links to a project no longer open; code spaces clone again the first time they are used, and their environment variables need entering again.',
+      },
+    ],
+  },
+  {
     date: '2026-12-12',
     entries: [
       {

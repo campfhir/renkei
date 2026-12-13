@@ -15,7 +15,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { removeModel, scripted, toolStep } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { readChat } from './support/chat';
 import { pointerReaches } from './support/settle';
 
@@ -35,7 +35,7 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
   try {
-    const { projectId, chatIds } = await stageCodeProject(page.request, {
+    const { spaceId, chatIds } = await stageCodeSpace(page.request, {
       name: `Secrets card (${tag})`,
       repository: `acme/secrets-card-${tag}`,
       branch: 'main',
@@ -79,7 +79,7 @@ test('a code chat’s secrets card takes a value to the host, not to the chat @s
     await expect(card.locator('.done-headline')).toHaveText('Saved 1 secret to Bitbucket');
 
     // On the host as a secret, by name only.
-    const variables = await page.request.get(`/api/code/projects/${projectId}/variables`);
+    const variables = await page.request.get(`/api/code/spaces/${spaceId}/variables`);
     expect(variables.ok(), await variables.text()).toBe(true);
     const page_: {
       repository: { variables: { key: string; value: string | null; secured: boolean }[] };

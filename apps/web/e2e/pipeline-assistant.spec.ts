@@ -2,17 +2,17 @@
  * The pipeline builder's assistant, end to end in a browser, on a
  * Bitbucket repository: an operator asks it to tailor the pipeline; the
  * assistant opens from the app's floating dock; the question reaches the server with the pipeline on screen; the model (the
- * stub, on the project's own model) lists and reads the repository
+ * stub, on the space's own model) lists and reads the repository
  * through the stand-in host and proposes a pipeline with a block of the
- * project's own; applied, the block is in its row and in the file the
+ * space's own; applied, the block is in its row and in the file the
  * builder writes, and Save keeps it; asked to make it reusable, it
  * proposes a building block that saves as a draft in the organization's
  * catalogue; and the panel fits a phone.
  *
  * Where the rules went: the conversation, proposals and what each button
- * sends — pipeline-assistant.model.test.ts; the project's blocks in the
+ * sends — pipeline-assistant.model.test.ts; the space's blocks in the
  * rows, picker and file — pipeline-builder.model.test.ts; the tool loop
- * and what it refuses — lib/ci/pipeline-assistant.test.ts; project blocks
+ * and what it refuses — lib/ci/pipeline-assistant.test.ts; space blocks
  * in the file — packages/ci-blocks pipeline.test.ts.
  *
  * The block, the model and the drafted building block are
@@ -26,7 +26,7 @@ import type { APIRequestContext, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
   assignEnvironments,
   pipelineTab,
@@ -96,26 +96,26 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     const published = await page.request.post(`/api/admin/ci-blocks/${testId}/publish`);
     expect(published.ok(), await published.text()).toBe(true);
 
-    // A project with its pipeline saved, answering on the stub model.
-    const projectId = await createCodeProject(page.request, {
+    // A space with its pipeline saved, answering on the stub model.
+    const spaceId = await createCodeSpace(page.request, {
       name: `Assistant demo (${tag})`,
       repository: `acme/pipeline-assist-${tag}`,
       branch: 'main',
     });
     modelId = await addStubModel(page.request, tag);
-    const onModel = await page.request.patch(`/api/chat/projects/${projectId}`, {
+    const onModel = await page.request.patch(`/api/spaces/${spaceId}`, {
       data: { llmModelId: modelId },
     });
     expect(onModel.ok(), await onModel.text()).toBe(true);
     const check = { block: testKey, version: 1, inputs: {} };
-    await assignEnvironments(page.request, projectId);
+    await assignEnvironments(page.request, spaceId);
     const staged = await page.request.put(
-      `/api/code/projects/${projectId}/pipeline-builder?branch=main`,
+      `/api/code/spaces/${spaceId}/pipeline-builder?branch=main`,
       { data: { spec: { checks: [check], environments: [] } } }
     );
     expect(staged.ok(), await staged.text()).toBe(true);
 
-    await page.goto(pipelineTab(projectId));
+    await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
     // The assistant floats in the dock, collapsed until its button is pressed.
     const cta = page.getByRole('button', { name: 'Open the Pipeline assistant' });
@@ -197,25 +197,25 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     await expect(proposal).toContainText(`Pull requests: Test ${tag} → Build billing ${tag}`);
     await expect(proposal).toContainText(`Build billing ${tag} (new)`);
 
-    // --- Applied: in its row, marked as the project's own, and in the file. ---
+    // --- Applied: in its row, marked as the space's own, and in the file. ---
     await proposal.getByRole('button', { name: 'Apply to the builder' }).click();
     await expect(proposal.getByRole('button', { name: 'Applied to the builder' })).toBeDisabled();
     const pullRequests = main.getByRole('region', { name: 'On every pull request' });
     await expect(pullRequests).toContainText(`Build billing ${tag}`);
-    await expect(pullRequests).toContainText('this project’s own');
-    const own = main.getByRole('region', { name: 'This project’s own blocks' });
+    await expect(pullRequests).toContainText('this space’s own');
+    const own = main.getByRole('region', { name: 'This space’s own blocks' });
     await expect(own).toContainText('Used in Pull requests');
     await shot(page, testInfo, 'pipeline-assistant-00-applied');
     await main.getByRole('tab', { name: 'The file it writes' }).click();
     const file = main.getByRole('region', { name: 'The file it writes' });
     await expect(file).toContainText('pnpm install --frozen-lockfile');
-    await expect(file).toContainText(`# block: ${ownKey}@v1, this project’s own`);
+    await expect(file).toContainText(`# block: ${ownKey}@v1, this space’s own`);
     await main.getByRole('tab', { name: 'Builder' }).click();
 
     // The window floats over the page: collapse it to reach Save.
     await panel.getByRole('button', { name: 'Collapse the Pipeline assistant' }).click();
     await expect(panel).toBeHidden();
-    // Save keeps it with the project; a reload shows it saved.
+    // Save keeps it with the space; a reload shows it saved.
     const saved = page.waitForResponse(
       (r) => r.url().includes('/pipeline-builder?branch=main') && r.request().method() === 'PUT'
     );
@@ -223,7 +223,7 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     expect((await saved).request().postDataJSON().spec.blocks[0].key).toBe(ownKey);
     await expect(main.getByRole('status').filter({ hasText: 'Pipeline saved.' })).toBeVisible();
     await page.reload();
-    await expect(main.getByRole('region', { name: 'This project’s own blocks' })).toContainText(
+    await expect(main.getByRole('region', { name: 'This space’s own blocks' })).toContainText(
       `Build billing ${tag}`,
       { timeout: 30_000 }
     );
@@ -231,7 +231,7 @@ test('pipeline assistant: tailor a block to the source, apply it, make it reusab
     // --- Reusable: an operator has it made a building block, saved as a draft. ---
     // A reload leaves the dock collapsed and the conversation new.
     await page.getByRole('button', { name: 'Open the Pipeline assistant' }).click();
-    const reuse = scripted(`Make Build billing ${tag} reusable for other projects.`, [
+    const reuse = scripted(`Make Build billing ${tag} reusable for other spaces.`, [
       {
         tools: [
           {

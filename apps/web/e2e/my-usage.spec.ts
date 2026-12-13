@@ -68,7 +68,7 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     const chart = main.locator('figure').filter({
       has: page.getByRole('button', { name: 'Bot tasks', exact: true }),
     });
-    await expect(chart.getByText('Chat projects')).toBeVisible();
+    await expect(chart.getByText('Chat spaces')).toBeVisible();
     await expect(chart.getByRole('button', { name: 'Tokens', exact: true })).toHaveAttribute(
       'aria-pressed',
       'true'

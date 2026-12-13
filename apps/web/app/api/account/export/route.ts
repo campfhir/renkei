@@ -1,5 +1,5 @@
 /**
- * Everything of yours, as a zip: preferences, memory, the projects you
+ * Everything of yours, as a zip: preferences, memory, the spaces you
  * own and every chat you own with all its messages — JSON to read back,
  * Markdown to read — plus the portable profile (export-bundle.ts lists the
  * files). Only ever the signed-in person's own data; nobody can export
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest): Promise<Response> {
       format: 'zip',
       chats: data.chats.length,
       memoryEntries: data.memory.entries.length,
-      projects: data.projects.length,
+      spaces: data.spaces.length,
     },
   });
   return new Response(Buffer.from(bytes), {

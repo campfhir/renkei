@@ -27,7 +27,7 @@ export interface RequestedSecret {
 
 export interface SecretsRequest {
   previewId: string;
-  projectId: string;
+  spaceId: string;
   repository: string;
   hostLabel: string;
   /** The deployment environment the secrets go to; null for the repository's own. */
@@ -61,7 +61,7 @@ export function readRequest(
     ok: true,
     request: {
       previewId,
-      projectId: str(content.projectId),
+      spaceId: str(content.spaceId),
       repository: str(content.repository),
       hostLabel: str(content.host) === 'github' ? 'GitHub' : 'Bitbucket',
       environment: str(content.environment) || null,
@@ -106,7 +106,7 @@ export function planSave(request: SecretsRequest, values: Record<string, string>
     ok: true,
     args: {
       previewId: request.previewId,
-      projectId: request.projectId,
+      spaceId: request.spaceId,
       ...(request.environment ? { environment: request.environment } : {}),
       secrets,
     },

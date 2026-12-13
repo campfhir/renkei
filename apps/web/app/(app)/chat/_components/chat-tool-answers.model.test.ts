@@ -37,7 +37,7 @@ const TOOLS = [
 const lists = (overrides: Record<string, unknown> = {}) => ({
   kind: 'chat',
   chat: { allow: [], deny: [], ask: [] },
-  project: null,
+  space: null,
   always: { allow: [], deny: [] },
   locked: [],
   tools: TOOLS,
@@ -60,9 +60,9 @@ describe('Permissions', () => {
   it('says the decision that applies and which layer made it: blocks first, then asks, then allowed', () => {
     const state = fold(
       loaded({
-        kind: 'project',
+        kind: 'space',
         chat: { allow: ['card_update'], deny: ['card_create'], ask: ['card_list'] },
-        project: { name: 'Sprint', allow: ['outlook_send_mail'], ask: ['outlook_list_mail'] },
+        space: { name: 'Sprint', allow: ['outlook_send_mail'], ask: ['outlook_list_mail'] },
         always: { allow: ['agent_run_now'], deny: ['jira_delete_issue'] },
       })
     );
@@ -70,9 +70,9 @@ describe('Permissions', () => {
       ['card_create', 'Blocked here', 'chat'],
       ['jira_delete_issue', 'Always blocked', 'always'],
       ['card_list', 'Asks here', 'chat'],
-      ['outlook_list_mail', 'Project asks', null],
+      ['outlook_list_mail', 'Space asks', null],
       ['card_update', 'Allowed here', 'chat'],
-      ['outlook_send_mail', 'Project allows', null],
+      ['outlook_send_mail', 'Space allows', null],
       ['agent_run_now', 'Always allowed', 'always'],
     ]);
     expect(chatToolAnswersCount(state)).toBe('2 blocked · 2 ask · 3 allowed');
@@ -83,14 +83,12 @@ describe('Permissions', () => {
       fold(loaded({ kind: 'code', always: { allow: [], deny: ['card_create'] } }))
     );
     expect(row.tag.meaning).toBe(
-      'Refused in every code project chat: the model can never use it there.'
+      'Refused in every code space chat: the model can never use it there.'
     );
-    const [project] = chatToolAnswerRows(
-      fold(
-        loaded({ kind: 'project', project: { name: 'Sprint', allow: ['card_create'], ask: [] } })
-      )
+    const [space] = chatToolAnswerRows(
+      fold(loaded({ kind: 'space', space: { name: 'Sprint', allow: ['card_create'], ask: [] } }))
     );
-    expect(project.tag.meaning).toMatch(/^“Sprint” lets it run without asking in its chats/);
+    expect(space.tag.meaning).toMatch(/^“Sprint” lets it run without asking in its chats/);
   });
 
   it('an allow on a tool the organization locks shows that it asks, with nothing to reset here', () => {

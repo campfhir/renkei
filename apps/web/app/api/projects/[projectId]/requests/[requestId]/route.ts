@@ -1,0 +1,20 @@
+/**
+ * One request: the project manager or product owner answers it, by
+ * taking it on as a deliverable, answering with a note, or declining.
+ */
+
+import type { NextRequest } from 'next/server';
+import { readJsonBody } from '@/lib/chat/route-support';
+import { answerRequest } from '@/lib/projects/acting';
+import { actorOf, answer, projectRequest } from '@/lib/projects/route-support';
+
+export async function PATCH(
+  request: NextRequest,
+  { params }: { params: Promise<{ projectId: string; requestId: string }> }
+): Promise<Response> {
+  const { projectId, requestId } = await params;
+  const ready = await projectRequest(request, projectId);
+  if (!ready.ok) return ready.response;
+  const done = await answerRequest(actorOf(ready), requestId, await readJsonBody(request));
+  return answer(done, ({ deliverableId }) => ({ deliverableId }));
+}

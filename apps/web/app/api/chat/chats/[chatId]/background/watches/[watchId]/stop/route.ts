@@ -32,7 +32,7 @@ export async function POST(
   const { session } = ready.context;
   const chat = await getChatForOwner(session.subject, chatId);
   if (!chat) return jsonError(404, 'not-found', 'No such chat');
-  const store = getDataStore().codeProjects;
+  const store = getDataStore().codeSpaces;
   const watch = (await store.listChatPrSubscriptions(chat.id)).find(
     (candidate) => candidate.id === watchId && candidate.subscriberSubject === session.subject
   );
@@ -56,9 +56,9 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.pr.unsubscribed',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: watch.repoFullName,
-    details: { projectId: chat.projectId, chatId: chat.id, number: watch.prNumber },
+    details: { spaceId: chat.spaceId, chatId: chat.id, number: watch.prNumber },
   });
   logger.info('{actor} stopped their chat watching pull request #{pr} on {repo}', {
     component: 'code/pr-tools',

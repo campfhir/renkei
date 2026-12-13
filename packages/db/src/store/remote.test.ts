@@ -14,7 +14,7 @@ import type { DataStore } from './types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const ANN: StoreCaller = { kind: 'user', subjects: ['ann'] };
-const PROJECT: StoreCaller = { kind: 'project', subjects: ['code-project:p1', 'ann', 'bob'] };
+const SPACE: StoreCaller = { kind: 'space', subjects: ['code-space:p1', 'ann', 'bob'] };
 const SYSTEM: StoreCaller = { kind: 'system', subjects: [] };
 
 /**
@@ -153,15 +153,15 @@ describe('a sandbox’s store', () => {
     expect(expired.map((row) => row.subject)).toEqual(['ann']);
   });
 
-  it('a project’s sandbox serves the project’s checkout and each member who has worked in it — and nobody else', async () => {
+  it('a space’s sandbox serves the space’s checkout and each member who has worked in it — and nobody else', async () => {
     const { real, as } = wired(db.store);
-    const project = as(PROJECT);
-    await project.sandboxFiles.insert(file(1, 'ann'));
-    await project.sandboxFiles.insert(file(2, 'bob'));
-    expect(await project.sandboxFiles.list('bob', '')).toHaveLength(1);
-    await project.sandboxWorkspaces.list('code-project:p1');
-    await expect(project.sandboxFiles.list('cy', '')).rejects.toThrow(REFUSED);
-    await expect(project.sandboxWorkspaces.list('code-project:p2')).rejects.toThrow(REFUSED);
+    const space = as(SPACE);
+    await space.sandboxFiles.insert(file(1, 'ann'));
+    await space.sandboxFiles.insert(file(2, 'bob'));
+    expect(await space.sandboxFiles.list('bob', '')).toHaveLength(1);
+    await space.sandboxWorkspaces.list('code-space:p1');
+    await expect(space.sandboxFiles.list('cy', '')).rejects.toThrow(REFUSED);
+    await expect(space.sandboxWorkspaces.list('code-space:p2')).rejects.toThrow(REFUSED);
     expect(await real.sandboxFiles.list('ann', '')).toHaveLength(1);
   });
 

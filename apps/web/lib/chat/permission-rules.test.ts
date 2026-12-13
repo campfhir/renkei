@@ -84,7 +84,7 @@ describe('the person’s lists, kept per kind of chat session', () => {
       })
     ).toEqual({
       chat: { alwaysAllow: ['a'], alwaysDeny: [] },
-      project: { alwaysAllow: [], alwaysDeny: [] },
+      space: { alwaysAllow: [], alwaysDeny: [] },
       code: { alwaysAllow: [], alwaysDeny: ['b'] },
     });
   });
@@ -93,7 +93,7 @@ describe('the person’s lists, kept per kind of chat session', () => {
     const legacy = { alwaysAllow: ['a'], alwaysDeny: ['b'] };
     expect(parseChatToolPermissionDoc(legacy)).toEqual({
       chat: legacy,
-      project: legacy,
+      space: legacy,
       code: legacy,
     });
     expect(parseChatToolPermissionDoc(null).chat).toEqual({ alwaysAllow: [], alwaysDeny: [] });

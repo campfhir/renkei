@@ -11,7 +11,7 @@
  *   preferences.json     every saved preference, as stored
  *   memory.json          the memory summary and entries
  *   memory.md            the same, to read
- *   projects.json        owned projects, instructions and project memory
+ *   spaces.json        owned spaces, instructions and space memory
  *   profile.md           the portable profile (profile-markdown.ts)
  *   chats/index.json     one line per chat, pointing at its files
  *   chats/<stem>.json    a chat and its messages, every block as stored
@@ -75,7 +75,7 @@ function messageMarkdown(message: ExportMessage): string | null {
 export function chatTranscriptMarkdown(chat: ExportChat): string {
   const head = [`# ${chat.title ?? 'Untitled chat'}`];
   const facts = [`Started ${chat.createdAt.slice(0, 10)}`];
-  if (chat.projectName) facts.push(`in ${chat.projectName}`);
+  if (chat.spaceName) facts.push(`in ${chat.spaceName}`);
   if (chat.archived) facts.push('archived');
   if (chat.temporary) facts.push('temporary');
   head.push(facts.join(' · '));
@@ -112,7 +112,7 @@ Exported ${data.exportedAt} for ${data.person.displayName ?? data.person.email ?
   into a chat or upload it as a file.
 - \`memory.json\`, \`memory.md\` — what your assistant remembers about you.
 - \`preferences.json\` — every preference you have saved.
-- \`projects.json\` — the projects you own, their instructions and their memory.
+- \`spaces.json\` — the spaces you own, their instructions and their memory.
 - \`chats/\` — every chat you own: \`<name>.json\` with every message as stored, \`<name>.md\` to read.
   \`chats/index.json\` lists them.
 - \`account.json\`, \`manifest.json\` — who this export is for, and what is in it.
@@ -137,7 +137,7 @@ export function exportFiles(data: ExportData): ExportFile[] {
           chats: data.chats.length,
           messages: messageCount,
           memoryEntries: data.memory.entries.length,
-          projects: data.projects.length,
+          spaces: data.spaces.length,
           preferences: data.preferences.length,
         },
       }),
@@ -149,7 +149,7 @@ export function exportFiles(data: ExportData): ExportFile[] {
     },
     { path: 'memory.json', content: json(data.memory) },
     { path: 'memory.md', content: memoryMarkdown(data.memory) },
-    { path: 'projects.json', content: json(data.projects) },
+    { path: 'spaces.json', content: json(data.spaces) },
     { path: 'profile.md', content: renderProfileMarkdown(data) },
     {
       path: 'chats/index.json',
@@ -159,7 +159,7 @@ export function exportFiles(data: ExportData): ExportFile[] {
           title: chat.title,
           createdAt: chat.createdAt,
           updatedAt: chat.updatedAt,
-          projectName: chat.projectName,
+          spaceName: chat.spaceName,
           archived: chat.archived,
           temporary: chat.temporary,
           messages: chat.messages.length,

@@ -13,7 +13,7 @@
  * remounts as the pane moves between a column and a tab and a server
  * should not be started again each time. A go-to-definition that lands
  * in another file opens it as a pane tab and reveals the range once its
- * model is on screen. The client id is kept per project in
+ * model is on screen. The client id is kept per space in
  * sessionStorage, so a reload gets its still-running servers back from
  * the worker rather than starting them again.
  */

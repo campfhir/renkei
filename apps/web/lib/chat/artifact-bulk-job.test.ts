@@ -75,18 +75,18 @@ describe('what a request is taken as', () => {
     expect(parseBulkRequest({ action: 'ocr', artifactIds: [a] })).toMatchObject({ ok: true });
   });
 
-  it('an add names the project, on demand unless it says always', () => {
-    const project = randomUUID();
-    expect(parseBulkRequest({ action: 'attach', artifactIds: [a], projectId: project })).toEqual({
+  it('an add names the space, on demand unless it says always', () => {
+    const space = randomUUID();
+    expect(parseBulkRequest({ action: 'attach', artifactIds: [a], spaceId: space })).toEqual({
       ok: true,
-      val: { action: 'attach', artifactIds: [a], projectId: project, mode: 'on_demand' },
+      val: { action: 'attach', artifactIds: [a], spaceId: space, mode: 'on_demand' },
     });
     expect(
-      parseBulkRequest({ action: 'attach', artifactIds: [a], projectId: project, mode: 'always' })
+      parseBulkRequest({ action: 'attach', artifactIds: [a], spaceId: space, mode: 'always' })
     ).toMatchObject({ ok: true, val: { mode: 'always' } });
     expect(parseBulkRequest({ action: 'attach', artifactIds: [a] })).toMatchObject({
       ok: false,
-      err: { status: 400, message: 'Choose a project' },
+      err: { status: 400, message: 'Choose a space' },
     });
   });
 
@@ -102,15 +102,15 @@ describe('what a request is taken as', () => {
     ).toMatchObject({ ok: false, err: { code: 'too-many' } });
   });
 
-  it('refuses up front a project the person cannot see, and OCR that is not set up', async () => {
+  it('refuses up front a space the person cannot see, and OCR that is not set up', async () => {
     expect(
       await queueBulkJob(ME, {
         action: 'attach',
         artifactIds: [a],
-        projectId: randomUUID(),
+        spaceId: randomUUID(),
         mode: 'on_demand',
       })
-    ).toMatchObject({ ok: false, err: { status: 404, message: 'No such project' } });
+    ).toMatchObject({ ok: false, err: { status: 404, message: 'No such space' } });
     expect(await queueBulkJob(ME, { action: 'ocr', artifactIds: [a] })).toMatchObject({
       ok: false,
       err: { status: 503 },

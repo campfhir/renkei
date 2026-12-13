@@ -22,7 +22,7 @@ async function operatorGate(): Promise<NextResponse | null> {
   }
   if (!(await sandboxServicesEnabled())) {
     return NextResponse.json(
-      { error: 'Code project services are not enabled on this deployment', enabled: false },
+      { error: 'Code space services are not enabled on this deployment', enabled: false },
       { status: 503 }
     );
   }
@@ -44,13 +44,16 @@ export async function PUT(
   if (!set.ok) {
     const failure = clientFailure(set.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/admin/code-services/rules',
-        ruleId,
-        operation: 'set',
-        status: failure.status,
-        error: 'message' in set.err && set.err.message ? set.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/admin/code-services/rules',
+          ruleId,
+          operation: 'set',
+          status: failure.status,
+          error: 'message' in set.err && set.err.message ? set.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }
@@ -69,13 +72,17 @@ export async function DELETE(
   if (!deleted.ok) {
     const failure = clientFailure(deleted.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('Sandbox request failed ({status}): {error}', {
-        component: 'api/admin/code-services/rules',
-        ruleId,
-        operation: 'deleted',
-        status: failure.status,
-        error: 'message' in deleted.err && deleted.err.message ? deleted.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'Sandbox request failed ({status}): {error}',
+        {
+          component: 'api/admin/code-services/rules',
+          ruleId,
+          operation: 'deleted',
+          status: failure.status,
+          error:
+            'message' in deleted.err && deleted.err.message ? deleted.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }

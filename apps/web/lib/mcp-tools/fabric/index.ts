@@ -11,8 +11,8 @@
  * and data pipelines (read their definitions — a long-running operation in
  * Fabric, kept as a Fabric operation row that a page streams and the
  * worker finishes, ./definitions.ts). Nothing here writes to Fabric:
- * changes are pull requests on a code project (./proposals.ts) — items in
- * Fabric's git format, and each environment's workspace in the project's
+ * changes are pull requests on a code space (./proposals.ts) — items in
+ * Fabric's git format, and each environment's workspace in the space's
  * pipeline — deployed when merged, by the "Fabric: deploy items" block.
  * Querying data and OneLake files come later.
  */

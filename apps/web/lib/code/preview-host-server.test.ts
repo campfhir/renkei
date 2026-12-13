@@ -8,20 +8,20 @@ let host = '';
 jest.mock('@renkei/settings', () => ({
   getOrgSettings: async () => ({ ok: true, val: { codePreviewHost: host } }),
 }));
-jest.mock('@/lib/chat/projects', () => ({ getProjectRow: jest.fn() }));
+jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@/lib/chat/access', () => ({ resolveResourceAccess: jest.fn() }));
 jest.mock('@/lib/chat/store', () => ({ getChatRow: jest.fn() }));
 
 import { NextRequest } from 'next/server';
 import { mayViewPreview, movedToPreviewHost } from './preview-host-server';
 
-const { getProjectRow } = jest.requireMock<{ getProjectRow: jest.Mock }>('@/lib/chat/projects');
+const { getSpaceRow } = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces');
 const { resolveResourceAccess } = jest.requireMock<{ resolveResourceAccess: jest.Mock }>(
   '@/lib/chat/access'
 );
 const { getChatRow } = jest.requireMock<{ getChatRow: jest.Mock }>('@/lib/chat/store');
 
-const PROJECT = '11111111-1111-4111-8111-111111111111';
+const SPACE = '11111111-1111-4111-8111-111111111111';
 const CHAT = '22222222-2222-4222-8222-222222222222';
 
 beforeEach(() => {
@@ -51,25 +51,25 @@ describe('the app’s own preview addresses', () => {
 });
 
 describe('who may see a member’s preview', () => {
-  const code = { id: PROJECT, kind: 'code', repo: { fullName: 'acme/site' } };
+  const code = { id: SPACE, kind: 'code', repo: { fullName: 'acme/site' } };
 
-  it('anyone the project is shared with, viewers included', async () => {
+  it('anyone the space is shared with, viewers included', async () => {
     resolveResourceAccess.mockResolvedValue({ role: 'viewer' });
-    getProjectRow.mockResolvedValue(code);
-    expect(await mayViewPreview('ann', PROJECT, null)).toBe(true);
+    getSpaceRow.mockResolvedValue(code);
+    expect(await mayViewPreview('ann', SPACE, null)).toBe(true);
   });
 
-  it('nobody else, and nothing that is not a code project or a chat of it', async () => {
+  it('nobody else, and nothing that is not a code space or a chat of it', async () => {
     resolveResourceAccess.mockResolvedValue(null);
-    expect(await mayViewPreview('eve', PROJECT, null)).toBe(false);
+    expect(await mayViewPreview('eve', SPACE, null)).toBe(false);
     resolveResourceAccess.mockResolvedValue({ role: 'owner' });
-    getProjectRow.mockResolvedValue({ ...code, kind: 'chat' });
-    expect(await mayViewPreview('ann', PROJECT, null)).toBe(false);
-    getProjectRow.mockResolvedValue(code);
-    getChatRow.mockResolvedValue({ id: CHAT, projectId: 'another' });
-    expect(await mayViewPreview('ann', PROJECT, CHAT)).toBe(false);
-    getChatRow.mockResolvedValue({ id: CHAT, projectId: PROJECT });
-    expect(await mayViewPreview('ann', PROJECT, CHAT)).toBe(true);
+    getSpaceRow.mockResolvedValue({ ...code, kind: 'chat' });
+    expect(await mayViewPreview('ann', SPACE, null)).toBe(false);
+    getSpaceRow.mockResolvedValue(code);
+    getChatRow.mockResolvedValue({ id: CHAT, spaceId: 'another' });
+    expect(await mayViewPreview('ann', SPACE, CHAT)).toBe(false);
+    getChatRow.mockResolvedValue({ id: CHAT, spaceId: SPACE });
+    expect(await mayViewPreview('ann', SPACE, CHAT)).toBe(true);
     expect(await mayViewPreview('ann', 'not-an-id', null)).toBe(false);
   });
 });

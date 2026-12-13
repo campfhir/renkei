@@ -3,8 +3,8 @@
  * The pipeline builder's assistant: it reads the repository before it
  * proposes; a proposal that does not read goes back to the model with
  * what is wrong; a usable one comes back with the blocks it wrote for the
- * project; only an operator is offered — and can make — a building block
- * for every project; a conversation as sent ends on the person's word.
+ * space; only an operator is offered — and can make — a building block
+ * for every space; a conversation as sent ends on the person's word.
  */
 
 import type { BlockDefinition, PipelineBlock } from '@renkei/ci-blocks';
@@ -131,7 +131,7 @@ function results(complete: jest.Mock): { content: string; isError?: boolean }[] 
   );
 }
 
-it('reads the repository, then proposes the pipeline with a block of the project’s own', async () => {
+it('reads the repository, then proposes the pipeline with a block of the space’s own', async () => {
   const proposal = {
     summary: 'Builds with pnpm, as the repository does.',
     checks: [
@@ -343,7 +343,7 @@ it('refuses a path out of the repository, and stops reading after its limit', as
   });
 });
 
-it('offers an operator a building block for every project, and refuses a key the catalogue has', async () => {
+it('offers an operator a building block for every space, and refuses a key the catalogue has', async () => {
   const general = {
     from: 'build-billing',
     key: 'node-pnpm-build',
@@ -449,7 +449,7 @@ describe('the pipeline is one branch’s', () => {
       summary: 'x',
       spec: { environments: ENV },
     });
-    // The environment's name is the project's, whatever its case.
+    // The environment's name is the space's, whatever its case.
     expect(
       readPipelineProposal(
         { summary: 'x', checks, environments: [{ ...ENV[0], name: 'Production' }] },

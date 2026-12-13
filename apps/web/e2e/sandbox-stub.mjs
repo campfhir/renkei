@@ -510,7 +510,7 @@ function setVariable(scope, name, value) {
 }
 
 /**
- * Code project services, stood in for: the organization's image rules
+ * Code space services, stood in for: the organization's image rules
  * (seeded like migration 122 does) and the services a
  * project "runs" — no engine, a start just reads running at a made-up
  * address, which is enough to exercise the admin page and the tools'

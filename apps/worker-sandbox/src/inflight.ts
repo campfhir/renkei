@@ -6,7 +6,7 @@
  * says that too. One that is killed outright — by the machine running
  * out of memory, by a crash in native code — says nothing: its log
  * simply starts again. The first deployment at scale had exactly that,
- * an instance restarting every time one project was used, with no line
+ * an instance restarting every time one space was used, with no line
  * to say why.
  *
  * So each request is noted in a small file as it begins (its verb, who

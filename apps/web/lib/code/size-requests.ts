@@ -2,11 +2,11 @@
  * Requests for a larger code-workspace checkout than the org's limit
  * (sandboxWorkspaceMaxBytes), and the admin's decision on each.
  *
- * A request belongs to a code project — the worker's subject for its
- * checkout is `code-project:<id>` (./scope.ts) — and an approved one
+ * A request belongs to a code space — the worker's subject for its
+ * checkout is `code-space:<id>` (./scope.ts) — and an approved one
  * raises that checkout's limit and nothing else; `getWorkspaceLimitBytes`
  * (@renkei/settings) is what the worker consults. One request may be
- * pending per project, so a second click while the first waits is refused
+ * pending per space, so a second click while the first waits is refused
  * rather than queued.
  */
 
@@ -16,14 +16,14 @@ import {
   WORKSPACE_LIMIT_MAX_BYTES,
   WORKSPACE_LIMIT_MIN_BYTES,
 } from '@renkei/connector-sandbox';
-import { codeProjectTarget } from './scope';
+import { codeSpaceTarget } from './scope';
 
 export type SizeRequestStatus = 'pending' | 'approved' | 'denied';
 
 export interface SizeRequestView {
   id: string;
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   requestedBy: string;
   requestedBytes: number;
   reason: string;
@@ -34,19 +34,19 @@ export interface SizeRequestView {
   createdAt: string;
 }
 
-const PROJECT_PREFIX = 'code-project:';
+const SPACE_PREFIX = 'code-space:';
 
 function statusOf(value: string): SizeRequestStatus {
   return value === 'approved' || value === 'denied' ? value : 'pending';
 }
 
-function toView(row: SizeRequestRecord, projectName: string | null): SizeRequestView {
+function toView(row: SizeRequestRecord, spaceName: string | null): SizeRequestView {
   return {
     id: row.id,
-    projectId: row.subject.startsWith(PROJECT_PREFIX)
-      ? row.subject.slice(PROJECT_PREFIX.length)
+    spaceId: row.subject.startsWith(SPACE_PREFIX)
+      ? row.subject.slice(SPACE_PREFIX.length)
       : row.subject,
-    projectName: projectName ?? 'Deleted project',
+    spaceName: spaceName ?? 'Deleted space',
     requestedBy: row.requestedBy,
     requestedBytes: row.requestedBytes,
     reason: row.reason,
@@ -77,35 +77,33 @@ export function validReason(value: unknown): string | null {
   return reason.length > 0 && reason.length <= SIZE_REQUEST_REASON_MAX_CHARS ? reason : null;
 }
 
-/** This project's newest request, whatever its state, for its page. */
-export async function latestSizeRequest(projectId: string): Promise<SizeRequestView | null> {
-  const row = await getDataStore().codeProjects.latestSizeRequest(
-    codeProjectTarget(projectId).subject
-  );
+/** This space's newest request, whatever its state, for its page. */
+export async function latestSizeRequest(spaceId: string): Promise<SizeRequestView | null> {
+  const row = await getDataStore().codeSpaces.latestSizeRequest(codeSpaceTarget(spaceId).subject);
   return row ? toView(row, null) : null;
 }
 
-/** File a request; null when one is already waiting for this project. */
+/** File a request; null when one is already waiting for this space. */
 export async function createSizeRequest(input: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   requestedBy: string;
   requestedBytes: number;
   reason: string;
 }): Promise<SizeRequestView | null> {
-  const row = await getDataStore().codeProjects.createSizeRequest({
-    subject: codeProjectTarget(input.projectId).subject,
+  const row = await getDataStore().codeSpaces.createSizeRequest({
+    subject: codeSpaceTarget(input.spaceId).subject,
     requestedBy: input.requestedBy,
     requestedBytes: input.requestedBytes,
     reason: input.reason,
   });
-  return row ? toView(row, input.projectName) : null;
+  return row ? toView(row, input.spaceName) : null;
 }
 
 /** The org's requests, pending first then newest, for the admin page. */
 export async function listSizeRequests(limit = 100): Promise<SizeRequestView[]> {
-  const rows = await getDataStore().codeProjects.listSizeRequests(PROJECT_PREFIX, limit);
-  return rows.map((row) => toView(row, row.projectName));
+  const rows = await getDataStore().codeSpaces.listSizeRequests(SPACE_PREFIX, limit);
+  return rows.map((row) => toView(row, row.spaceName));
 }
 
 export type DecideOutcome = { ok: true; request: SizeRequestView } | { ok: false; reason: 'gone' };
@@ -118,7 +116,7 @@ export async function decideSizeRequest(input: {
   note: string | null;
   approvedBytes?: number;
 }): Promise<DecideOutcome> {
-  const row = await getDataStore().codeProjects.decideSizeRequest({
+  const row = await getDataStore().codeSpaces.decideSizeRequest({
     id: input.id,
     status: input.decision,
     decidedBy: input.decidedBy,

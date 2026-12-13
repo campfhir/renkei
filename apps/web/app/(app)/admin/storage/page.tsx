@@ -18,7 +18,7 @@ export default async function StoragePage(): Promise<React.ReactNode> {
     <div className="max-w-3xl">
       <h1 className="mb-1 text-xl font-bold">Storage</h1>
       <p className="mb-6 text-sm text-gray-600 dark:text-gray-400">
-        Where files live: what people attach to chats and projects, and what the assistant&apos;s
+        Where files live: what people attach to chats and spaces, and what the assistant&apos;s
         tools produce. Azure Blob Storage today; the account key is sealed with the deployment key
         and never shown again after saving. Without storage, uploads are off and the assistant is
         told not to produce files.

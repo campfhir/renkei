@@ -43,10 +43,10 @@ function chat(n: number, over: Partial<ChatListItem> = {}): ChatListItem {
   return {
     id: id(n),
     title: `Chat ${n}`,
-    projectId: null,
-    projectName: null,
-    projectKind: null,
-    projectBranch: null,
+    spaceId: null,
+    spaceName: null,
+    spaceKind: null,
+    spaceBranch: null,
     updatedAt: `2026-10-${String(n).padStart(2, '0')}T09:00:00.000Z`,
     lastMessageAt: `2026-10-${String(n).padStart(2, '0')}T10:00:00.000Z`,
     archived: false,
@@ -128,11 +128,12 @@ describe('what a key means', () => {
       'switch-chat'
     );
     const altP = press({ key: 'p', code: 'KeyP', altKey: true, typing: true });
-    expect(routeKey(altP, context())).toEqual({ kind: 'go', href: '/chat/projects' });
+    expect(routeKey(altP, context())).toEqual({ kind: 'go', href: '/projects' });
   });
 
   it.each<[string, Partial<KeyPress>, string]>([
-    ['Alt P', { code: 'KeyP', altKey: true }, '/chat/projects'],
+    ['Alt P', { code: 'KeyP', altKey: true }, '/projects'],
+    ['Alt S', { code: 'KeyS', altKey: true }, '/spaces'],
     ['Alt A', { code: 'KeyA', altKey: true }, '/chat/artifacts'],
     ['Alt Shift 1', { code: 'Digit1', altKey: true, shiftKey: true }, '/notifications'],
     ['Alt ,', { code: 'Comma', altKey: true }, '/preferences'],
@@ -348,15 +349,15 @@ describe('the recent-chats switcher', () => {
   });
 
   it('marks a chat by what it sits in', () => {
-    expect(chatIcon(chat(1, { projectKind: 'code', projectId: 'p' }))).toBe('code');
-    expect(chatIcon(chat(1, { projectKind: 'chat', projectId: 'p' }))).toBe('pages');
+    expect(chatIcon(chat(1, { spaceKind: 'code', spaceId: 'p' }))).toBe('code');
+    expect(chatIcon(chat(1, { spaceKind: 'chat', spaceId: 'p' }))).toBe('planet');
     expect(chatIcon(chat(1))).toBe('chat');
   });
 
   it('reads the chat from its address, and nothing from other pages', () => {
     expect(chatIdOf(`/chat/${id(7)}`)).toBe(id(7));
     expect(chatIdOf(`/chat/${id(7)}/files`)).toBe(id(7));
-    expect(chatIdOf('/chat/projects')).toBeNull();
+    expect(chatIdOf('/spaces')).toBeNull();
     expect(chatIdOf('/agents')).toBeNull();
   });
 });

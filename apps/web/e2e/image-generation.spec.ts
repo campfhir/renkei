@@ -78,10 +78,7 @@ let added: string[] = [];
 let tag = '';
 
 test.beforeEach(async ({ page, person: _person }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== 'desktop-light',
-    'One project: the image roster is the org’s.'
-  );
+  test.skip(testInfo.project.name !== 'desktop-light', 'One space: the image roster is the org’s.');
   // Each test has the model draw for real, and the pages compile on first sight.
   test.slow();
   added = [];

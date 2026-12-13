@@ -54,7 +54,7 @@ useTestDataStore();
 beforeEach(async () => {
   chatId = await getDataStore().chats.create({
     ownerSubject: 'ann',
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -67,7 +67,7 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   roles: ['user'],
   chatId,
   cipher,
-  projectId: null,
+  spaceId: null,
   readOnly: false,
   ...extra,
 });
@@ -566,7 +566,7 @@ describe('a helper bot on a task', () => {
   });
 });
 
-describe('a code project’s helper bot handed a task', () => {
+describe('a code space’s helper bot handed a task', () => {
   const report = (text: string): LlmResponse => ({
     content: [{ type: 'text', text }],
     stopReason: 'end_turn',

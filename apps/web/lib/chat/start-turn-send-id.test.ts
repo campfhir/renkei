@@ -26,7 +26,7 @@ const session = { subject: ME, roles: [] } as Parameters<typeof startChatTurn>[0
 async function newChat(): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: ME,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

@@ -68,7 +68,7 @@ async function listLibraries(input: Record<string, unknown>, context: LocalToolC
     const { library, role } = opened;
     const prompts = await listPrompts(library.id);
     return textResult(
-      `${library.name} (library id ${library.id}; ${role}${library.scope === 'code' ? '; code projects only' : ''})` +
+      `${library.name} (library id ${library.id}; ${role}${library.scope === 'code' ? '; code spaces only' : ''})` +
         `${library.description ? `\n${library.description}` : ''}\n` +
         `Page: ${markdownLink(context, library.name, libraryPath(library.id))}\n\n` +
         (prompts.length === 0
@@ -94,7 +94,7 @@ async function listLibraries(input: Record<string, unknown>, context: LocalToolC
       libraries
         .map(
           ({ library, role }, index) =>
-            `- ${library.name} (library id ${library.id}; ${role}${library.scope === 'code' ? '; code projects only' : ''}): ` +
+            `- ${library.name} (library id ${library.id}; ${role}${library.scope === 'code' ? '; code spaces only' : ''}): ` +
             (titles[index].length === 0 ? 'no prompts yet' : titles[index].join('; '))
         )
         .join('\n')
@@ -221,7 +221,7 @@ export function promptLibraryTools(): LocalTool[] {
               type: 'string',
               enum: ['any', 'code'],
               description:
-                '"any" (the default) offers its prompts in every chat; "code" only in code project chats.',
+                '"any" (the default) offers its prompts in every chat; "code" only in code space chats.',
             },
           },
           required: ['name'],

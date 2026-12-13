@@ -11,7 +11,7 @@ import ChatThread from '../_components/chat-thread';
 
 /**
  * One chat. The owner gets the composer; a viewer (shared by name, or a
- * fellow member of the chat's project) reads it and watches it live.
+ * fellow member of the chat's space) reads it and watches it live.
  * Someone with neither gets a 404, never a 403.
  */
 export default async function ChatPage({

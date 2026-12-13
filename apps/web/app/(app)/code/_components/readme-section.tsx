@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A code project's README, in place of a typed description — the
+ * A code space's README, in place of a typed description — the
  * repository describes itself. Folded to a preview with "Read more", in
  * a `<details>` that can be closed altogether. The text comes from the
  * repository's git host, so the page streams this section in behind a
@@ -36,7 +36,7 @@ export default function ReadmeSection({
             <h2 className="text-sm font-semibold">README</h2>
             <p className="text-xs text-gray-500">
               {readme
-                ? `${readme.path} on the project’s branch, as its host has it.`
+                ? `${readme.path} on the space’s branch, as its host has it.`
                 : 'The repository’s README, when it has one.'}
             </p>
           </span>
@@ -52,7 +52,7 @@ export default function ReadmeSection({
                     ? undefined
                     : 'relative max-h-40 overflow-hidden after:pointer-events-none after:absolute after:inset-x-0 after:bottom-0 after:h-12 after:bg-gradient-to-t after:from-white after:to-transparent dark:after:from-gray-950'
                 }
-                data-testid="project-readme-body"
+                data-testid="space-readme-body"
                 data-expanded={readmeOpen ? 'true' : undefined}
               >
                 <Markdown text={readme.text} />

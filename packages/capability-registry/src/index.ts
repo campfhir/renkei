@@ -132,8 +132,8 @@ export function createProjection(
   };
 }
 
-/** Project a declared capability set for one user. */
-export function projectCapabilities(
+/** Space a declared capability set for one user. */
+export function spaceCapabilities(
   declared: readonly CapabilityDescriptor[],
   org: OrgCapabilityPolicy,
   user: UserCapabilitySelection

@@ -1,7 +1,7 @@
 /**
  * The pipeline assistant in the background: a job runs with its steps
  * readable as it goes, ends with the answer or why there is none, is
- * read only by the person who asked on that project, and one silent for
+ * read only by the person who asked on that space, and one silent for
  * minutes reads as interrupted.
  */
 
@@ -24,8 +24,8 @@ import {
 } from './assistant-jobs';
 import type { AssistantDeps, AssistantInput } from './pipeline-assistant';
 
-const project = '00000000-0000-4000-8000-00000000c0de';
-const about = { subject: 'ada', project: 'Billing', repository: 'acme/billing' };
+const space = '00000000-0000-4000-8000-00000000c0de';
+const about = { subject: 'ada', space: 'Billing', repository: 'acme/billing' };
 
 const input: AssistantInput = {
   conversation: [{ role: 'user', text: 'Read the README.' }],
@@ -43,8 +43,8 @@ useTestDataStore();
 
 it('runs in the background: its steps read as it goes, then its answer', async () => {
   const id = randomUUID();
-  await startAssistantJob(id, 'ada', project, new Date());
-  expect(await readAssistantJob('ada', project, id, new Date())).toEqual({
+  await startAssistantJob(id, 'ada', space, new Date());
+  expect(await readAssistantJob('ada', space, id, new Date())).toEqual({
     status: 'running',
     step: 'Starting',
   });
@@ -73,14 +73,14 @@ it('runs in the background: its steps read as it goes, then its answer', async (
     maxOutputTokens: 1000,
     listFiles: async () => ({ ok: true, entries: [] }),
     readFile: async () => {
-      seenWhileReading = await readAssistantJob('ada', project, id, new Date());
+      seenWhileReading = await readAssistantJob('ada', space, id, new Date());
       return { ok: true, text: 'pnpm build', truncated: false, binary: false };
     },
   };
   await runAssistantJob(id, about, async () => ({ input, deps }));
 
   expect(seenWhileReading).toEqual({ status: 'running', step: 'Reading README.md' });
-  expect(await readAssistantJob('ada', project, id, new Date())).toEqual({
+  expect(await readAssistantJob('ada', space, id, new Date())).toEqual({
     status: 'succeeded',
     answer: {
       reply: 'It builds with pnpm.',
@@ -93,7 +93,7 @@ it('runs in the background: its steps read as it goes, then its answer', async (
 
 it('ends with why there is no answer: the model, the setup, or a crash', async () => {
   const modelDown = randomUUID();
-  await startAssistantJob(modelDown, 'ada', project, new Date());
+  await startAssistantJob(modelDown, 'ada', space, new Date());
   await runAssistantJob(modelDown, about, async () => ({
     input,
     deps: {
@@ -103,26 +103,26 @@ it('ends with why there is no answer: the model, the setup, or a crash', async (
       readFile: async () => ({ ok: false, error: 'x' }),
     },
   }));
-  expect(await readAssistantJob('ada', project, modelDown, new Date())).toEqual({
+  expect(await readAssistantJob('ada', space, modelDown, new Date())).toEqual({
     status: 'failed',
     error: 'The model is rate-limiting right now; try again in a minute.',
   });
 
   const crashed = randomUUID();
-  await startAssistantJob(crashed, 'ada', project, new Date());
+  await startAssistantJob(crashed, 'ada', space, new Date());
   await runAssistantJob(crashed, about, async () => {
     throw new Error('boom');
   });
-  expect(await readAssistantJob('ada', project, crashed, new Date())).toEqual({
+  expect(await readAssistantJob('ada', space, crashed, new Date())).toEqual({
     status: 'failed',
     error: 'The assistant failed while working it out; ask again.',
   });
 });
 
-it('is read only by the person who asked, on that project', async () => {
+it('is read only by the person who asked, on that space', async () => {
   const id = randomUUID();
-  await startAssistantJob(id, 'ada', project, new Date());
-  expect(await readAssistantJob('bob', project, id, new Date())).toBeNull();
+  await startAssistantJob(id, 'ada', space, new Date());
+  expect(await readAssistantJob('bob', space, id, new Date())).toBeNull();
   expect(
     await readAssistantJob('ada', '00000000-0000-4000-8000-00000000beef', id, new Date())
   ).toBeNull();
@@ -131,15 +131,15 @@ it('is read only by the person who asked, on that project', async () => {
 it('a job silent for minutes reads as interrupted, and yesterday’s are dropped', async () => {
   const id = randomUUID();
   const then = new Date('2026-11-19T10:00:00Z');
-  await startAssistantJob(id, 'ada', project, then);
+  await startAssistantJob(id, 'ada', space, then);
   expect(
-    await readAssistantJob('ada', project, id, new Date(then.getTime() + STALE_MS - 1000))
+    await readAssistantJob('ada', space, id, new Date(then.getTime() + STALE_MS - 1000))
   ).toMatchObject({ status: 'running' });
   expect(
-    await readAssistantJob('ada', project, id, new Date(then.getTime() + STALE_MS + 1000))
+    await readAssistantJob('ada', space, id, new Date(then.getTime() + STALE_MS + 1000))
   ).toEqual({ status: 'failed', error: INTERRUPTED });
 
-  await startAssistantJob(randomUUID(), 'ada', project, new Date('2026-11-21T10:00:00Z'));
+  await startAssistantJob(randomUUID(), 'ada', space, new Date('2026-11-21T10:00:00Z'));
   expect(await getDataStore().ciAssistantJobs.find('ada', id)).toBeNull();
 });
 

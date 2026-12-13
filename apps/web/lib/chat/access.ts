@@ -3,15 +3,15 @@
  * pattern (064) generalized over resource_access_grants (092).
  *
  * The rules:
- *   - The owner of a chat, project or library always resolves as owner.
+ *   - The owner of a chat, space or library always resolves as owner.
  *   - A named grantee resolves with the grant's role while the grant has
  *     not expired. Chat grants are viewer-only: sharing a chat means
  *     letting someone read and watch it, never continue it.
  *   - "Published to the organization" is gone (docs/delegate-key-design.md,
- *     decision 1): there is no tenant-wide key, so a project or library is
+ *     decision 1): there is no tenant-wide key, so a space or library is
  *     readable by its owner and the people invited, and a row still
  *     flagged `published_to_org` from before grants nobody anything.
- *   - A chat inside a project the viewer can access resolves as viewer
+ *   - A chat inside a space the viewer can access resolves as viewer
  *     (members chat with the same context and can read each other's
  *     chats), unless the viewer owns it.
  *   - Nobody else resolves: null, which callers surface as 404 — never
@@ -27,7 +27,7 @@ import { getChatRow, type ChatRow } from './store';
 import { cipherFor } from './chat-keys';
 import type { ContentCipher } from './content-crypto';
 
-export type ResourceKind = 'chat' | 'chat_project' | 'prompt_library' | 'artifact';
+export type ResourceKind = 'chat' | 'space' | 'prompt_library' | 'artifact';
 export type GrantRole = 'viewer' | 'editor';
 export type ResourceRole = 'owner' | GrantRole;
 
@@ -35,7 +35,7 @@ export interface ResourceAccess {
   role: ResourceRole;
   ownerSubject: string;
   /** How a non-owner got in. */
-  via: 'owner' | 'grant' | 'project';
+  via: 'owner' | 'grant' | 'space' | 'project';
 }
 
 export interface ChatAccess extends ResourceAccess {
@@ -43,14 +43,14 @@ export interface ChatAccess extends ResourceAccess {
   role: 'owner' | 'viewer';
   /**
    * How this viewer opens the chat's content (chat-keys.ts): under the
-   * chat's key as themselves, or — a project member — as its owner. Every
+   * chat's key as themselves, or — a space member — as its owner. Every
    * read and write of the chat's rows goes through it.
    */
   cipher: ContentCipher;
 }
 
-/** A project's access with the cipher for its instructions, memory and files. */
-export interface ProjectAccess extends ResourceAccess {
+/** A space's access with the cipher for its instructions, memory and files. */
+export interface SpaceAccess extends ResourceAccess {
   cipher: ContentCipher;
 }
 
@@ -74,10 +74,7 @@ export interface GrantedResource {
 
 export function isResourceKind(value: unknown): value is ResourceKind {
   return (
-    value === 'chat' ||
-    value === 'chat_project' ||
-    value === 'prompt_library' ||
-    value === 'artifact'
+    value === 'chat' || value === 'space' || value === 'prompt_library' || value === 'artifact'
   );
 }
 
@@ -107,10 +104,10 @@ export async function activeGrant(
   return isGrantRole(role) ? role : 'viewer';
 }
 
-/** Projects and libraries: owner or grantee; nobody else. */
+/** Spaces and libraries: owner or grantee; nobody else. */
 export async function resolveResourceAccess(
   viewerSubject: string,
-  kind: 'chat_project' | 'prompt_library',
+  kind: 'space' | 'prompt_library',
   resourceId: string
 ): Promise<ResourceAccess | null> {
   const found = await ownerOf(kind, resourceId);
@@ -123,25 +120,28 @@ export async function resolveResourceAccess(
   return null;
 }
 
-/** A project, with the cipher its content opens under (chat-keys.ts). */
-export async function resolveProjectAccess(
+/** A space, with the cipher its content opens under (chat-keys.ts). */
+export async function resolveSpaceAccess(
   viewerSubject: string,
-  projectId: string
-): Promise<ProjectAccess | null> {
-  const access = await resolveResourceAccess(viewerSubject, 'chat_project', projectId);
+  spaceId: string
+): Promise<SpaceAccess | null> {
+  const access = await resolveResourceAccess(viewerSubject, 'space', spaceId);
   if (!access) return null;
   return {
     ...access,
     cipher: await cipherFor(
-      'chat_project',
-      { id: projectId, ownerSubject: access.ownerSubject },
+      'space',
+      { id: spaceId, ownerSubject: access.ownerSubject },
       viewerSubject,
       access.via
     ),
   };
 }
 
-/** Chats: owner, named viewer, or a fellow member of the chat's project. */
+/**
+ * Chats: owner, named viewer, a fellow member of the chat's space, or
+ * the project manager of the project a kept chat asks about.
+ */
 export async function resolveChatAccess(
   viewerSubject: string,
   chatId: string
@@ -150,29 +150,40 @@ export async function resolveChatAccess(
   if (!chat) return null;
   const grant = async (
     role: 'owner' | 'viewer',
-    via: 'owner' | 'grant' | 'project'
+    via: 'owner' | 'grant' | 'space' | 'project'
   ): Promise<ChatAccess> => ({
     chat,
     role,
     ownerSubject: chat.ownerSubject,
     via,
-    cipher: await cipherFor('chat', chat, viewerSubject, via),
+    cipher: await cipherFor(
+      'chat',
+      chat,
+      viewerSubject,
+      via,
+      via === 'project' ? chat.projectId : null
+    ),
   });
   if (chat.ownerSubject === viewerSubject) return grant('owner', 'owner');
   const granted = await activeGrant('chat', chatId, viewerSubject);
   if (granted) return grant('viewer', 'grant');
-  if (chat.projectId) {
-    const project = await resolveResourceAccess(viewerSubject, 'chat_project', chat.projectId);
-    if (project) return grant('viewer', 'project');
+  if (chat.spaceId) {
+    const space = await resolveResourceAccess(viewerSubject, 'space', chat.spaceId);
+    if (space) return grant('viewer', 'space');
+  }
+  // A quick question (a temporary chat) is never anyone's but the asker's.
+  if (chat.projectId && !chat.temporary) {
+    const member = await getDataStore().projects.member(chat.projectId, viewerSubject);
+    if (member?.role === 'manager') return grant('viewer', 'project');
   }
   return null;
 }
 
-/** The project ids this viewer may open, for listing "chats in my projects". */
-export async function listAccessibleProjectIds(viewerSubject: string): Promise<string[]> {
+/** The space ids this viewer may open, for listing "chats in my spaces". */
+export async function listAccessibleSpaceIds(viewerSubject: string): Promise<string[]> {
   const [owned, granted] = await Promise.all([
-    getDataStore().chatProjects.listOwned(viewerSubject),
-    listGrantedResources(viewerSubject, 'chat_project'),
+    getDataStore().spaces.listOwned(viewerSubject),
+    listGrantedResources(viewerSubject, 'space'),
   ]);
   return [...new Set([...owned.map((row) => row.id), ...granted.map((row) => row.resourceId)])];
 }

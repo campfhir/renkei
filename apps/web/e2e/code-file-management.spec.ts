@@ -13,9 +13,9 @@
  * an ignored folder, which ghosts a folder shows and where a move lands
  * are app/(app)/code/_components/repo-tree.model.test.ts; that a trailing
  * "/" makes a folder, a nested path its parents, and a taken name is
- * refused are app/api/code/projects/[projectId]/files/route.test.ts.
+ * refused are app/api/code/spaces/[spaceId]/files/route.test.ts.
  *
- * The project and chat are the test's own person's, made through the Code
+ * The space and chat are the test's own person's, made through the Code
  * routes after connecting Bitbucket (e2e/support/code-host.ts); a first
  * turn in the chat clones the repository and gives it its worktree.
  */
@@ -25,7 +25,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -34,9 +34,9 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
-  projectId: string;
+  spaceId: string;
   chatId: string;
-  projectName: string;
+  spaceName: string;
   chatTitle: string;
   modelId: string;
 }
@@ -61,17 +61,17 @@ test.describe('code pane file management', () => {
     test.setTimeout(180_000);
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
     const modelId = await setUpCode(page, request, tag);
-    const projectName = `File management project (${tag})`;
+    const spaceName = `File management space (${tag})`;
     const chatTitle = `File management chat (${tag})`;
-    const { projectId, chatIds } = await stageCodeProject(page.request, {
-      name: projectName,
+    const { spaceId, chatIds } = await stageCodeSpace(page.request, {
+      name: spaceName,
       repository: 'acme/billing-service',
       branch: 'main',
       chats: [chatTitle],
       clone: true,
       llmModelId: modelId,
     });
-    ids = { projectId, chatId: chatIds[0], projectName, chatTitle, modelId };
+    ids = { spaceId, chatId: chatIds[0], spaceName, chatTitle, modelId };
   });
   test.afterEach(async ({ page }) => {
     await removeModel(page.request, ids.modelId);

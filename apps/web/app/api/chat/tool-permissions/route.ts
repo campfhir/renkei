@@ -4,7 +4,7 @@
  * the blocked list (permission-prefs.ts), edited on the Preferences page.
  * PUT replaces both lists wholesale; a name on neither asks again. The
  * lists are kept per kind of chat session (`kind`: 'chat', the default,
- * 'project' or 'code'), as the query string says for GET and the body for
+ * 'space' or 'code'), as the query string says for GET and the body for
  * PUT.
  */
 
@@ -25,7 +25,7 @@ export async function GET(request: NextRequest): Promise<Response> {
   if (!ready.ok) return ready.response;
   const kindParam = request.nextUrl.searchParams.get('kind') ?? 'chat';
   if (!isChatSessionKind(kindParam)) {
-    return jsonError(400, 'invalid-kind', "Expected kind 'chat', 'project' or 'code'");
+    return jsonError(400, 'invalid-kind', "Expected kind 'chat', 'space' or 'code'");
   }
   const prefs = await getChatToolPermissionPrefs(ready.context.session.subject, {
     fresh: true,
@@ -51,7 +51,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   });
   const kind = body.kind ?? 'chat';
   if (!isChatSessionKind(kind)) {
-    return jsonError(400, 'invalid-kind', "Expected kind 'chat', 'project' or 'code'");
+    return jsonError(400, 'invalid-kind', "Expected kind 'chat', 'space' or 'code'");
   }
   const written = await setChatToolPermissionPrefs(ready.context.session.subject, prefs, kind);
   if (!written.ok) {

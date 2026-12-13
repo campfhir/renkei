@@ -9,8 +9,8 @@ exports[`scenarios: c-other ciAssistantJobs.create: running, with its first step
     "error": null,
     "finishedAt": null,
     "id": "00000000-0000-4000-8000-a00000000009",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": null,
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "running",
     "step": "Starting",
     "subject": "ann",
@@ -25,8 +25,8 @@ exports[`scenarios: c-other ciAssistantJobs.create: running, with its first step
     "error": null,
     "finishedAt": null,
     "id": "00000000-0000-4000-8000-a00000000009",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": null,
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "running",
     "step": "Starting",
     "subject": "ann",
@@ -48,11 +48,11 @@ exports[`scenarios: c-other ciAssistantJobs.find: the asker's job only 1`] = `
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000002",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": {
       "proposal": null,
       "reply": "Done.",
     },
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "succeeded",
     "step": null,
     "subject": "ann",
@@ -79,13 +79,13 @@ exports[`scenarios: c-other ciAssistantJobs.finish: ends a running job once, wit
       "$date": "2026-01-01T00:30:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000001",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": {
       "read": [
         "README.md",
       ],
       "reply": "Here.",
     },
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "succeeded",
     "step": "Reading README.md",
     "subject": "ann",
@@ -102,11 +102,11 @@ exports[`scenarios: c-other ciAssistantJobs.finish: ends a running job once, wit
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000002",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": {
       "proposal": null,
       "reply": "Done.",
     },
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "succeeded",
     "step": null,
     "subject": "ann",
@@ -128,8 +128,8 @@ exports[`scenarios: c-other ciAssistantJobs.progress: moves the step and heartbe
     "error": null,
     "finishedAt": null,
     "id": "00000000-0000-4000-8000-a00000000001",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": null,
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "running",
     "step": "Reading package.json",
     "subject": "ann",
@@ -146,11 +146,11 @@ exports[`scenarios: c-other ciAssistantJobs.progress: moves the step and heartbe
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000002",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": {
       "proposal": null,
       "reply": "Done.",
     },
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "succeeded",
     "step": null,
     "subject": "ann",
@@ -174,11 +174,11 @@ exports[`scenarios: c-other ciAssistantJobs.pruneBefore: deletes jobs made befor
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000002",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": {
       "proposal": null,
       "reply": "Done.",
     },
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "succeeded",
     "step": null,
     "subject": "ann",
@@ -195,8 +195,8 @@ exports[`scenarios: c-other ciAssistantJobs.pruneBefore: deletes jobs made befor
       "$date": "2026-01-01T00:05:00.000Z",
     },
     "id": "00000000-0000-4000-8000-a00000000003",
-    "projectId": "00000000-0000-4000-8000-b00000000001",
     "result": null,
+    "spaceId": "00000000-0000-4000-8000-b00000000001",
     "status": "failed",
     "step": null,
     "subject": "bob",
@@ -425,7 +425,7 @@ exports[`scenarios: c-other ciBlocks.saveDraft: replaces the draft and the name;
 ]
 `;
 
-exports[`scenarios: c-other ciDeployments.latest: each project’s newest of each environment 1`] = `
+exports[`scenarios: c-other ciDeployments.latest: each space’s newest of each environment 1`] = `
 [
   [
     [
@@ -451,7 +451,7 @@ exports[`scenarios: c-other ciDeployments.latest: each project’s newest of eac
 ]
 `;
 
-exports[`scenarios: c-other ciDeployments.recent: newest first, limited, only the projects asked for 1`] = `
+exports[`scenarios: c-other ciDeployments.recent: newest first, limited, only the spaces asked for 1`] = `
 [
   [
     "bitbucket:4",
@@ -478,9 +478,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
       "environment": "production",
       "finishedAt": null,
       "id": true,
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "runId": "github:2232.1",
       "runUrl": "https://github.com/acme/intake/actions/runs/2231",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T01:00:00.000Z",
       },
@@ -497,9 +497,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
         "$date": "2026-01-01T00:52:00.000Z",
       },
       "id": true,
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "runId": "github:2231.1",
       "runUrl": "https://github.com/acme/intake/actions/runs/2231",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T00:50:00.000Z",
       },
@@ -514,9 +514,9 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
       "environment": "dev",
       "finishedAt": null,
       "id": true,
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "runId": "bitbucket:4",
       "runUrl": "https://bitbucket.org/acme/portal/pipelines/results/4",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
       "startedAt": {
         "$date": "2026-01-01T00:40:00.000Z",
       },
@@ -528,7 +528,7 @@ exports[`scenarios: c-other ciDeployments.record: a start, then its end; a late 
 }
 `;
 
-exports[`scenarios: c-other ciEnvironments.list: a project’s environments in their order, and none for another 1`] = `
+exports[`scenarios: c-other ciEnvironments.list: a space’s environments in their order, and none for another 1`] = `
 [
   [
     {
@@ -537,7 +537,7 @@ exports[`scenarios: c-other ciEnvironments.list: a project’s environments in t
       ],
       "name": "production",
       "production": true,
-      "projectId": "00000000-0000-4000-8000-000000000102",
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "updatedAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
@@ -550,7 +550,7 @@ exports[`scenarios: c-other ciEnvironments.list: a project’s environments in t
       ],
       "name": "dev",
       "production": false,
-      "projectId": "00000000-0000-4000-8000-000000000102",
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "updatedAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
@@ -568,7 +568,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       "branches": [],
       "name": "staging",
       "production": false,
-      "projectId": "00000000-0000-4000-8000-000000000102",
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "updatedBy": "bob",
     },
     {
@@ -577,7 +577,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       ],
       "name": "live",
       "production": true,
-      "projectId": "00000000-0000-4000-8000-000000000102",
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "updatedBy": "bob",
     },
   ],
@@ -588,7 +588,7 @@ exports[`scenarios: c-other ciEnvironments.replace: the whole list is replaced, 
       ],
       "name": "production",
       "production": true,
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
       "updatedBy": "ann",
     },
   ],
@@ -628,13 +628,13 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
     },
     "issuedBy": "ann",
     "message": "warming caches",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "receivedAt": {
       "$date": "2026-01-01T01:01:00.000Z",
     },
     "sentAt": {
       "$date": "2026-01-01T01:00:00.000Z",
     },
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "starting",
     "tokenHint": "q1w2",
     "version": "2.0.0",
@@ -649,13 +649,13 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
     },
     "issuedBy": "ann",
     "message": "database unreachable",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "receivedAt": {
       "$date": "2026-01-01T01:02:00.000Z",
     },
     "sentAt": {
       "$date": "2026-01-01T01:02:00.000Z",
     },
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "error",
     "tokenHint": "x9k2",
     "version": null,
@@ -672,13 +672,13 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
       },
       "issuedBy": "ann",
       "message": "warming caches",
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": {
         "$date": "2026-01-01T01:01:00.000Z",
       },
       "sentAt": {
         "$date": "2026-01-01T01:00:00.000Z",
       },
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "starting",
       "tokenHint": "q1w2",
       "version": "2.0.0",
@@ -693,13 +693,13 @@ exports[`scenarios: c-other ciHealth.checkIn: records what the token’s applica
       },
       "issuedBy": "ann",
       "message": "database unreachable",
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": {
         "$date": "2026-01-01T01:02:00.000Z",
       },
       "sentAt": {
         "$date": "2026-01-01T01:02:00.000Z",
       },
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "error",
       "tokenHint": "x9k2",
       "version": null,
@@ -721,9 +721,9 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       },
       "issuedBy": "bob",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000101",
       "receivedAt": null,
       "sentAt": null,
+      "spaceId": "00000000-0000-4000-8000-000000000101",
       "status": null,
       "tokenHint": "new1",
       "version": null,
@@ -740,9 +740,9 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       },
       "issuedBy": "ann",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": null,
       "sentAt": null,
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -757,13 +757,13 @@ exports[`scenarios: c-other ciHealth.issueToken: a first token, and one in place
       },
       "issuedBy": "bob",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": {
         "$date": "2026-01-01T00:21:00.000Z",
       },
       "sentAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "healthy",
       "tokenHint": "new2",
       "version": "1.4.2",
@@ -785,13 +785,13 @@ exports[`scenarios: c-other ciHealth.listCheckedIn: every environment that has c
     },
     "issuedBy": "ann",
     "message": null,
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "receivedAt": {
       "$date": "2026-01-01T00:21:00.000Z",
     },
     "sentAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "status": "healthy",
     "tokenHint": "x9k2",
     "version": "1.4.2",
@@ -799,7 +799,7 @@ exports[`scenarios: c-other ciHealth.listCheckedIn: every environment that has c
 ]
 `;
 
-exports[`scenarios: c-other ciHealth.listForProject: a project’s environments with a token, by environment, and none for another 1`] = `
+exports[`scenarios: c-other ciHealth.listForSpace: a space’s environments with a token, by environment, and none for another 1`] = `
 [
   [
     {
@@ -812,9 +812,9 @@ exports[`scenarios: c-other ciHealth.listForProject: a project’s environments 
       },
       "issuedBy": "ann",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": null,
       "sentAt": null,
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -829,13 +829,13 @@ exports[`scenarios: c-other ciHealth.listForProject: a project’s environments 
       },
       "issuedBy": "ann",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": {
         "$date": "2026-01-01T00:21:00.000Z",
       },
       "sentAt": {
         "$date": "2026-01-01T00:20:00.000Z",
       },
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": "healthy",
       "tokenHint": "x9k2",
       "version": "1.4.2",
@@ -860,9 +860,9 @@ exports[`scenarios: c-other ciHealth.revoke: takes the token and its check-in aw
       },
       "issuedBy": "ann",
       "message": null,
-      "projectId": "00000000-0000-4000-8000-000000000102",
       "receivedAt": null,
       "sentAt": null,
+      "spaceId": "00000000-0000-4000-8000-000000000102",
       "status": null,
       "tokenHint": "q1w2",
       "version": null,
@@ -888,7 +888,7 @@ exports[`scenarios: c-other ciPipelines.findByRepoKey: by host and repository, t
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another branch or project 1`] = `
+exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another branch or space 1`] = `
 [
   {
     "branch": "main",
@@ -896,9 +896,9 @@ exports[`scenarios: c-other ciPipelines.get: a branch’s, and none for another 
       "$date": "2026-01-01T00:10:00.000Z",
     },
     "host": "github",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "pullRequestUrl": "https://github.com/acme/sync-worker/pull/7",
     "repoKey": "acme/sync-worker",
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "spec": {
       "checks": [
         {
@@ -931,7 +931,7 @@ name: Pipeline
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.listForProject: a project’s pipelines, by branch 1`] = `
+exports[`scenarios: c-other ciPipelines.listForSpace: a space’s pipelines, by branch 1`] = `
 [
   [
     {
@@ -1125,7 +1125,7 @@ name: Pipeline
 ]
 `;
 
-exports[`scenarios: c-other ciPipelines.setRepoKey: records the repository on each of the project’s pipelines, and refuses a project with none 1`] = `
+exports[`scenarios: c-other ciPipelines.setRepoKey: records the repository on each of the space’s pipelines, and refuses a space with none 1`] = `
 [
   true,
   false,
@@ -1136,18 +1136,7 @@ exports[`scenarios: c-other ciPipelines.setRepoKey: records the repository on ea
 ]
 `;
 
-exports[`scenarios: c-other ciRepoKeys.projectsFor: the projects of a host’s repository, the last recorded first, and none for another 1`] = `
-[
-  [
-    "00000000-0000-4000-8000-000000000101",
-    "00000000-0000-4000-8000-000000000102",
-  ],
-  [],
-  [],
-]
-`;
-
-exports[`scenarios: c-other ciRepoKeys.set: records a project’s key, and replaces the one it had 1`] = `
+exports[`scenarios: c-other ciRepoKeys.set: records a space’s key, and replaces the one it had 1`] = `
 [
   [
     "00000000-0000-4000-8000-000000000103",
@@ -1158,6 +1147,17 @@ exports[`scenarios: c-other ciRepoKeys.set: records a project’s key, and repla
   [
     "00000000-0000-4000-8000-000000000101",
   ],
+]
+`;
+
+exports[`scenarios: c-other ciRepoKeys.spacesFor: the spaces of a host’s repository, the last recorded first, and none for another 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000101",
+    "00000000-0000-4000-8000-000000000102",
+  ],
+  [],
+  [],
 ]
 `;
 
@@ -2099,12 +2099,12 @@ exports[`scenarios: c-other codeMachines.connect: a new machine, then the same o
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-desktop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/work",
     "seenAt": {
       "$date": "2026-01-01T00:21:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
   "claimed": [
@@ -2122,12 +2122,12 @@ exports[`scenarios: c-other codeMachines.connect: a new machine, then the same o
     "disconnectedAt": null,
     "filesChangedAt": null,
     "label": "desk",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/srv/app",
     "seenAt": {
       "$date": "2026-01-01T00:20:00.000Z",
     },
     "sendsQueue": false,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "cy",
   },
 }
@@ -2140,7 +2140,7 @@ exports[`scenarios: c-other codeMachines.createCall: waiting, readable after 1`]
     "canceledAt": null,
     "chatId": null,
     "deliveredAt": null,
-    "input": "sealed-under-the-project",
+    "input": "sealed-under-the-space",
     "isError": false,
     "machineId": "00000000-0000-4000-8000-000000000902",
     "result": null,
@@ -2218,12 +2218,12 @@ exports[`scenarios: c-other codeMachines.disconnect: the holder marks the machin
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:10:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
   "kept": {
@@ -2237,12 +2237,12 @@ exports[`scenarios: c-other codeMachines.disconnect: the holder marks the machin
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:10:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
   "touched": false,
@@ -2260,12 +2260,12 @@ exports[`scenarios: c-other codeMachines.get: by id 1`] = `
     "filesChangedAt": null,
     "id": "00000000-0000-4000-8000-000000000902",
     "label": "bob-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/bob/work",
     "seenAt": {
       "$date": "2026-01-01T00:04:00.000Z",
     },
     "sendsQueue": false,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "bob",
   },
   null,
@@ -2316,7 +2316,7 @@ exports[`scenarios: c-other codeMachines.getCall: by id 1`] = `
 ]
 `;
 
-exports[`scenarios: c-other codeMachines.getForProject: own machine, seen since 1`] = `
+exports[`scenarios: c-other codeMachines.getForSpace: own machine, seen since 1`] = `
 [
   {
     "connectedAt": {
@@ -2329,12 +2329,12 @@ exports[`scenarios: c-other codeMachines.getForProject: own machine, seen since 
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:10:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
   null,
@@ -2343,7 +2343,7 @@ exports[`scenarios: c-other codeMachines.getForProject: own machine, seen since 
 ]
 `;
 
-exports[`scenarios: c-other codeMachines.getLastForProject: the folder is known after the machine went, and back when it returns 1`] = `
+exports[`scenarios: c-other codeMachines.getLastForSpace: the folder is known after the machine went, and back when it returns 1`] = `
 {
   "back": {
     "connectedAt": {
@@ -2356,12 +2356,12 @@ exports[`scenarios: c-other codeMachines.getLastForProject: the folder is known 
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:40:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
   "nobody": null,
@@ -2378,12 +2378,12 @@ exports[`scenarios: c-other codeMachines.getLastForProject: the folder is known 
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:10:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
 }
@@ -2449,885 +2449,14 @@ exports[`scenarios: c-other codeMachines.touch: only the stream that holds it 1`
     },
     "id": "00000000-0000-4000-8000-000000000901",
     "label": "ann-laptop",
-    "projectId": "00000000-0000-4000-8000-000000000102",
     "root": "/home/ann/work",
     "seenAt": {
       "$date": "2026-01-01T00:30:00.000Z",
     },
     "sendsQueue": true,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "subject": "ann",
   },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.approvedSizes: approved only, smallest first, one subject 1`] = `
-[
-  [
-    3000000000,
-    7000000000,
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.cancelPrSubscription: the subscriber's own only 1`] = `
-[
-  null,
-  {
-    "autoMerge": true,
-    "chatId": null,
-    "expiresAt": {
-      "$date": "2026-01-01T00:20:00.000Z",
-    },
-    "id": "00000000-0000-4000-8000-000000001202",
-    "instructionSealed": null,
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": false,
-    "watchPipelines": true,
-    "watchReviews": false,
-  },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.countPrWakes: pending and woken ones of that kind and conclusion 1`] = `
-[
-  2,
-  1,
-  0,
-  1,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.createSizeRequest: one pending per subject 1`] = `
-[
-  [
-    "code-project:00000000-0000-4000-8000-000000000102",
-    "bob",
-    5000000000,
-    "big",
-    "pending",
-  ],
-  null,
-  null,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.decideSizeRequest: pending only; approving may change bytes 1`] = `
-[
-  {
-    "createdAt": {
-      "$date": "2026-01-01T00:02:00.000Z",
-    },
-    "decidedAt": "set",
-    "decidedBy": "bob",
-    "decisionNote": "ok",
-    "id": "00000000-0000-4000-8000-000000001203",
-    "reason": "r3",
-    "requestedBy": "ann",
-    "requestedBytes": 7000000000,
-    "status": "approved",
-    "subject": "code-project:00000000-0000-4000-8000-000000000999",
-  },
-  null,
-  null,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.endPrSubscription: an active one ends once; the loser of a race is told so 1`] = `
-[
-  true,
-  false,
-  false,
-  false,
-  null,
-  {
-    "autoMerge": true,
-    "chatId": null,
-    "expiresAt": {
-      "$date": "2026-01-01T00:20:00.000Z",
-    },
-    "id": "00000000-0000-4000-8000-000000001202",
-    "instructionSealed": null,
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": false,
-    "watchPipelines": true,
-    "watchReviews": false,
-  },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.extendPrSubscription: pushes the end out, never back, and only while active 1`] = `
-[
-  {
-    "$date": "2026-01-01T00:25:00.000Z",
-  },
-  {
-    "$date": "2026-01-01T00:20:00.000Z",
-  },
-  {
-    "$date": "2026-01-01T00:20:00.000Z",
-  },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.getActivePrSubscription: the subscriber's own active row only 1`] = `
-[
-  {
-    "autoMerge": false,
-    "chatId": "00000000-0000-4000-8000-000000000208",
-    "expiresAt": {
-      "$date": "2026-01-01T00:20:00.000Z",
-    },
-    "id": "00000000-0000-4000-8000-000000001201",
-    "instructionSealed": "sealed-ann",
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": true,
-    "watchPipelines": true,
-    "watchReviews": true,
-  },
-  {
-    "autoMerge": true,
-    "chatId": null,
-    "expiresAt": {
-      "$date": "2026-01-01T00:20:00.000Z",
-    },
-    "id": "00000000-0000-4000-8000-000000001202",
-    "instructionSealed": null,
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": false,
-    "watchPipelines": true,
-    "watchReviews": false,
-  },
-  null,
-  null,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.hasPrPipelineEvent: that subscription's run only 1`] = `
-[
-  true,
-  false,
-  false,
-  false,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.latestSizeRequest: newest whatever its state 1`] = `
-[
-  {
-    "createdAt": {
-      "$date": "2026-01-01T00:03:00.000Z",
-    },
-    "decidedAt": {
-      "$date": "2026-01-01T00:04:00.000Z",
-    },
-    "decidedBy": "bob",
-    "decisionNote": null,
-    "id": "00000000-0000-4000-8000-000000001202",
-    "reason": "r2",
-    "requestedBy": "ann",
-    "requestedBytes": 2000000000,
-    "status": "approved",
-    "subject": "code-project:00000000-0000-4000-8000-000000000102",
-  },
-  null,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listChatPrSubscriptions: one chat's active watches, by pull request then id 1`] = `
-[
-  [
-    {
-      "autoMerge": true,
-      "expiresAt": {
-        "$date": "2026-01-01T00:20:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001208",
-      "prNumber": 3,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "sourceBranch": "fix/login",
-      "subscriberSubject": "ann",
-      "watchPipelines": true,
-      "watchReviews": false,
-    },
-    {
-      "autoMerge": false,
-      "expiresAt": {
-        "$date": "2026-01-01T00:20:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001201",
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "sourceBranch": null,
-      "subscriberSubject": "ann",
-      "watchPipelines": true,
-      "watchReviews": true,
-    },
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listExpiredPrSubscriptions: active and past the window, soonest first, at most the limit 1`] = `
-[
-  [
-    {
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "expiresAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001211",
-      "prNumber": 4,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-    },
-    {
-      "chatId": null,
-      "expiresAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001210",
-      "prNumber": 3,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-    },
-    {
-      "chatId": null,
-      "expiresAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001213",
-      "prNumber": 6,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-    },
-  ],
-  [
-    {
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "expiresAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001211",
-      "prNumber": 4,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-    },
-    {
-      "chatId": null,
-      "expiresAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000001210",
-      "prNumber": 3,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-    },
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listLanguageGaps: most opened first, ties by extension, language, reason 1`] = `
-[
-  [
-    {
-      "extension": ".c",
-      "firstSeenAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "language": "c",
-      "lastSeenAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "openCount": 9,
-      "reason": "no_server",
-      "samplePath": null,
-    },
-    {
-      "extension": ".a",
-      "firstSeenAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "language": "a",
-      "lastSeenAt": {
-        "$date": "2026-01-01T00:04:00.000Z",
-      },
-      "openCount": 2,
-      "reason": "not_installed",
-      "samplePath": "x.a",
-    },
-    {
-      "extension": ".a",
-      "firstSeenAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "language": "z",
-      "lastSeenAt": {
-        "$date": "2026-01-01T00:03:00.000Z",
-      },
-      "openCount": 2,
-      "reason": "no_server",
-      "samplePath": null,
-    },
-    {
-      "extension": ".b",
-      "firstSeenAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "language": "b",
-      "lastSeenAt": {
-        "$date": "2026-01-01T00:02:00.000Z",
-      },
-      "openCount": 2,
-      "reason": "no_server",
-      "samplePath": null,
-    },
-  ],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listPendingPrWakes: pending ones oldest first with their subscription, at most the limit 1`] = `
-[
-  [
-    {
-      "actionTaken": null,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "conclusion": "changes_requested",
-      "detail": {
-        "reviewer": "carol",
-      },
-      "id": "00000000-0000-4000-8000-000000001315",
-      "instructionSealed": "sealed-ann",
-      "kind": "review",
-      "observedAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "subscriptionId": "00000000-0000-4000-8000-000000001201",
-      "wakeState": "pending",
-    },
-    {
-      "actionTaken": null,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "conclusion": "success",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001316",
-      "instructionSealed": "sealed-ann",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "subscriptionId": "00000000-0000-4000-8000-000000001201",
-      "wakeState": "pending",
-    },
-    {
-      "actionTaken": null,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "conclusion": "failure",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001311",
-      "instructionSealed": "sealed-ann",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:07:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "subscriptionId": "00000000-0000-4000-8000-000000001201",
-      "wakeState": "pending",
-    },
-    {
-      "actionTaken": null,
-      "chatId": null,
-      "conclusion": "failure",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001317",
-      "instructionSealed": null,
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:08:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "subscriptionId": "00000000-0000-4000-8000-000000001202",
-      "wakeState": "pending",
-    },
-    {
-      "actionTaken": null,
-      "chatId": null,
-      "conclusion": "stopped",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001318",
-      "instructionSealed": null,
-      "kind": "stopped",
-      "observedAt": {
-        "$date": "2026-01-01T00:09:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "subscriptionId": "00000000-0000-4000-8000-000000001202",
-      "wakeState": "pending",
-    },
-    {
-      "actionTaken": null,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "conclusion": "merged",
-      "detail": {
-        "by": "carol",
-      },
-      "id": "00000000-0000-4000-8000-000000001319",
-      "instructionSealed": "sealed-ann",
-      "kind": "closed",
-      "observedAt": {
-        "$date": "2026-01-01T00:10:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "subscriptionId": "00000000-0000-4000-8000-000000001201",
-      "wakeState": "pending",
-    },
-  ],
-  [
-    {
-      "actionTaken": null,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "conclusion": "changes_requested",
-      "detail": {
-        "reviewer": "carol",
-      },
-      "id": "00000000-0000-4000-8000-000000001315",
-      "instructionSealed": "sealed-ann",
-      "kind": "review",
-      "observedAt": {
-        "$date": "2026-01-01T00:06:00.000Z",
-      },
-      "prNumber": 7,
-      "provider": "github",
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "subscriptionId": "00000000-0000-4000-8000-000000001201",
-      "wakeState": "pending",
-    },
-  ],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listPrEvents: newest first, ties by id, at most the limit 1`] = `
-[
-  [
-    {
-      "actionTaken": "merged",
-      "conclusion": "success",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001301",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "wakeState": null,
-    },
-    {
-      "actionTaken": null,
-      "conclusion": "failure",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001302",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "wakeState": null,
-    },
-    {
-      "actionTaken": null,
-      "conclusion": "failure",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001303",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:04:00.000Z",
-      },
-      "wakeState": null,
-    },
-  ],
-  [
-    {
-      "actionTaken": "merged",
-      "conclusion": "success",
-      "detail": {},
-      "id": "00000000-0000-4000-8000-000000001301",
-      "kind": "pipeline",
-      "observedAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "wakeState": null,
-    },
-  ],
-  [],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listSizeRequests: pending first, newest, with project names 1`] = `
-[
-  [
-    {
-      "createdAt": {
-        "$date": "2026-01-01T00:02:00.000Z",
-      },
-      "decidedAt": null,
-      "decidedBy": null,
-      "decisionNote": null,
-      "id": "00000000-0000-4000-8000-000000001203",
-      "projectName": null,
-      "reason": "r3",
-      "requestedBy": "ann",
-      "requestedBytes": 3000000000,
-      "status": "pending",
-      "subject": "code-project:00000000-0000-4000-8000-000000000999",
-    },
-    {
-      "createdAt": {
-        "$date": "2026-01-01T00:04:00.000Z",
-      },
-      "decidedAt": {
-        "$date": "2026-01-01T00:05:00.000Z",
-      },
-      "decidedBy": "bob",
-      "decisionNote": null,
-      "id": "00000000-0000-4000-8000-000000001204",
-      "projectName": "alpha",
-      "reason": "r4",
-      "requestedBy": "ann",
-      "requestedBytes": 4000000000,
-      "status": "denied",
-      "subject": "code-project:00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "createdAt": {
-        "$date": "2026-01-01T00:03:00.000Z",
-      },
-      "decidedAt": {
-        "$date": "2026-01-01T00:04:00.000Z",
-      },
-      "decidedBy": "bob",
-      "decisionNote": null,
-      "id": "00000000-0000-4000-8000-000000001202",
-      "projectName": "beta",
-      "reason": "r2",
-      "requestedBy": "ann",
-      "requestedBytes": 2000000000,
-      "status": "approved",
-      "subject": "code-project:00000000-0000-4000-8000-000000000102",
-    },
-    {
-      "createdAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "decidedAt": {
-        "$date": "2026-01-01T00:02:00.000Z",
-      },
-      "decidedBy": "bob",
-      "decisionNote": null,
-      "id": "00000000-0000-4000-8000-000000001201",
-      "projectName": "beta",
-      "reason": "r1",
-      "requestedBy": "ann",
-      "requestedBytes": 1000000000,
-      "status": "denied",
-      "subject": "code-project:00000000-0000-4000-8000-000000000102",
-    },
-  ],
-  [
-    "00000000-0000-4000-8000-000000001203",
-    "00000000-0000-4000-8000-000000001204",
-  ],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.listWatchingSubscriptions: active watchers of pipelines or of reviews, one pull request when named 1`] = `
-[
-  [
-    {
-      "autoMerge": false,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001204",
-      "prNumber": 3,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "wakeChat": false,
-    },
-    {
-      "autoMerge": false,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "id": "00000000-0000-4000-8000-000000001201",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "wakeChat": true,
-    },
-    {
-      "autoMerge": true,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001202",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "wakeChat": false,
-    },
-  ],
-  [
-    {
-      "autoMerge": false,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "id": "00000000-0000-4000-8000-000000001201",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "wakeChat": true,
-    },
-    {
-      "autoMerge": true,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001202",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "wakeChat": false,
-    },
-  ],
-  [],
-  [
-    {
-      "autoMerge": false,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001204",
-      "prNumber": 3,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "bob",
-      "wakeChat": false,
-    },
-    {
-      "autoMerge": false,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "id": "00000000-0000-4000-8000-000000001201",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "wakeChat": true,
-    },
-    {
-      "autoMerge": false,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001205",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "carol",
-      "wakeChat": false,
-    },
-  ],
-  [
-    {
-      "autoMerge": false,
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "id": "00000000-0000-4000-8000-000000001201",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "ann",
-      "wakeChat": true,
-    },
-    {
-      "autoMerge": false,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001205",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "carol",
-      "wakeChat": false,
-    },
-  ],
-  [
-    {
-      "autoMerge": false,
-      "chatId": null,
-      "id": "00000000-0000-4000-8000-000000001207",
-      "prNumber": 7,
-      "repoFullName": "acme/beta",
-      "subscriberSubject": "erin",
-      "wakeChat": false,
-    },
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.movePrWake: only from the state named; the loser of a race is told so 1`] = `
-[
-  true,
-  false,
-  true,
-  false,
-  [
-    "00000000-0000-4000-8000-000000001315",
-    "00000000-0000-4000-8000-000000001316",
-    "00000000-0000-4000-8000-000000001317",
-    "00000000-0000-4000-8000-000000001318",
-    "00000000-0000-4000-8000-000000001319",
-  ],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.noteLanguageGap: first opening inserts, later ones count up and move the sample 1`] = `
-[
-  {
-    "extension": ".zig",
-    "language": "zig",
-    "lastSeenAt": true,
-    "openCount": 2,
-    "reason": "no_server",
-    "samplePath": "b/c.zig",
-  },
-  {
-    "extension": ".zig",
-    "language": "zig",
-    "lastSeenAt": true,
-    "openCount": 1,
-    "reason": "not_installed",
-    "samplePath": "d.zig",
-  },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.providerGrantScopes: newest connection, ties by account 1`] = `
-[
-  {
-    "grantedScopes": null,
-    "requestedScopes": [
-      "repo",
-    ],
-  },
-  null,
-  null,
-]
-`;
-
-exports[`scenarios: c-other codeProjects.recordPrPipelineEvent: recorded for that subscription; readable as seen and as its latest 1`] = `
-{
-  "elsewhere": false,
-  "events": [
-    {
-      "actionTaken": null,
-      "conclusion": "pending",
-      "detail": {},
-      "kind": "pipeline",
-      "wakeState": null,
-    },
-    {
-      "actionTaken": null,
-      "conclusion": "changes_requested",
-      "detail": {
-        "body": "Rename it.",
-        "reviewer": "carol",
-      },
-      "kind": "review",
-      "wakeState": "pending",
-    },
-  ],
-  "seen": true,
-}
-`;
-
-exports[`scenarios: c-other codeProjects.savePrSubscription: insert, then replace and reactivate 1`] = `
-[
-  {
-    "autoMerge": false,
-    "chatId": "00000000-0000-4000-8000-000000000208",
-    "expiresAt": {
-      "$date": "2026-01-01T00:30:00.000Z",
-    },
-    "instructionSealed": "sealed-merge-on-green",
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": true,
-    "watchPipelines": true,
-    "watchReviews": true,
-  },
-  {
-    "autoMerge": true,
-    "chatId": null,
-    "expiresAt": {
-      "$date": "2026-01-01T00:40:00.000Z",
-    },
-    "id": "00000000-0000-4000-8000-000000001203",
-    "instructionSealed": null,
-    "projectId": "00000000-0000-4000-8000-000000000102",
-    "status": "active",
-    "wakeChat": false,
-    "watchPipelines": true,
-    "watchReviews": false,
-  },
-]
-`;
-
-exports[`scenarios: c-other codeProjects.usageByChat: summed per chat of the project's 1`] = `
-[
-  [
-    {
-      "chatId": "00000000-0000-4000-8000-000000000208",
-      "inputTokens": 15,
-      "outputTokens": 7,
-    },
-  ],
-  [
-    {
-      "chatId": "00000000-0000-4000-8000-000000000201",
-      "inputTokens": 99,
-      "outputTokens": 99,
-    },
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: c-other codeProjects.workspaceBranches: ready checkouts with a branch only 1`] = `
-[
-  [
-    {
-      "branch": "main",
-      "id": "00000000-0000-4000-8000-000000000901",
-    },
-    {
-      "branch": "renkei/abc",
-      "id": "00000000-0000-4000-8000-000000000902",
-    },
-  ],
-  [],
 ]
 `;
 
@@ -3538,7 +2667,878 @@ exports[`scenarios: c-other codeServiceImageRules.update: pattern and note; cred
 ]
 `;
 
-exports[`scenarios: c-other codeTemplates.createProjectTemplate: new, then a duplicate name refused 1`] = `
+exports[`scenarios: c-other codeSpaces.approvedSizes: approved only, smallest first, one subject 1`] = `
+[
+  [
+    3000000000,
+    7000000000,
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.cancelPrSubscription: the subscriber's own only 1`] = `
+[
+  null,
+  {
+    "autoMerge": true,
+    "chatId": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001202",
+    "instructionSealed": null,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": false,
+    "watchPipelines": true,
+    "watchReviews": false,
+  },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.countPrWakes: pending and woken ones of that kind and conclusion 1`] = `
+[
+  2,
+  1,
+  0,
+  1,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.createSizeRequest: one pending per subject 1`] = `
+[
+  [
+    "code-space:00000000-0000-4000-8000-000000000102",
+    "bob",
+    5000000000,
+    "big",
+    "pending",
+  ],
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.decideSizeRequest: pending only; approving may change bytes 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:02:00.000Z",
+    },
+    "decidedAt": "set",
+    "decidedBy": "bob",
+    "decisionNote": "ok",
+    "id": "00000000-0000-4000-8000-000000001203",
+    "reason": "r3",
+    "requestedBy": "ann",
+    "requestedBytes": 7000000000,
+    "status": "approved",
+    "subject": "code-space:00000000-0000-4000-8000-000000000999",
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.endPrSubscription: an active one ends once; the loser of a race is told so 1`] = `
+[
+  true,
+  false,
+  false,
+  false,
+  null,
+  {
+    "autoMerge": true,
+    "chatId": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001202",
+    "instructionSealed": null,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": false,
+    "watchPipelines": true,
+    "watchReviews": false,
+  },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.extendPrSubscription: pushes the end out, never back, and only while active 1`] = `
+[
+  {
+    "$date": "2026-01-01T00:25:00.000Z",
+  },
+  {
+    "$date": "2026-01-01T00:20:00.000Z",
+  },
+  {
+    "$date": "2026-01-01T00:20:00.000Z",
+  },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.getActivePrSubscription: the subscriber's own active row only 1`] = `
+[
+  {
+    "autoMerge": false,
+    "chatId": "00000000-0000-4000-8000-000000000208",
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001201",
+    "instructionSealed": "sealed-ann",
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": true,
+    "watchPipelines": true,
+    "watchReviews": true,
+  },
+  {
+    "autoMerge": true,
+    "chatId": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:20:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001202",
+    "instructionSealed": null,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": false,
+    "watchPipelines": true,
+    "watchReviews": false,
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.hasPrPipelineEvent: that subscription's run only 1`] = `
+[
+  true,
+  false,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.latestSizeRequest: newest whatever its state 1`] = `
+[
+  {
+    "createdAt": {
+      "$date": "2026-01-01T00:03:00.000Z",
+    },
+    "decidedAt": {
+      "$date": "2026-01-01T00:04:00.000Z",
+    },
+    "decidedBy": "bob",
+    "decisionNote": null,
+    "id": "00000000-0000-4000-8000-000000001202",
+    "reason": "r2",
+    "requestedBy": "ann",
+    "requestedBytes": 2000000000,
+    "status": "approved",
+    "subject": "code-space:00000000-0000-4000-8000-000000000102",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listChatPrSubscriptions: one chat's active watches, by pull request then id 1`] = `
+[
+  [
+    {
+      "autoMerge": true,
+      "expiresAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001208",
+      "prNumber": 3,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "sourceBranch": "fix/login",
+      "subscriberSubject": "ann",
+      "watchPipelines": true,
+      "watchReviews": false,
+    },
+    {
+      "autoMerge": false,
+      "expiresAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "sourceBranch": null,
+      "subscriberSubject": "ann",
+      "watchPipelines": true,
+      "watchReviews": true,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listExpiredPrSubscriptions: active and past the window, soonest first, at most the limit 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "expiresAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001211",
+      "prNumber": 4,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+    {
+      "chatId": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001210",
+      "prNumber": 3,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+    {
+      "chatId": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001213",
+      "prNumber": 6,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+  ],
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "expiresAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001211",
+      "prNumber": 4,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+    {
+      "chatId": null,
+      "expiresAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "id": "00000000-0000-4000-8000-000000001210",
+      "prNumber": 3,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listLanguageGaps: most opened first, ties by extension, language, reason 1`] = `
+[
+  [
+    {
+      "extension": ".c",
+      "firstSeenAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "language": "c",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "openCount": 9,
+      "reason": "no_server",
+      "samplePath": null,
+    },
+    {
+      "extension": ".a",
+      "firstSeenAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "language": "a",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "openCount": 2,
+      "reason": "not_installed",
+      "samplePath": "x.a",
+    },
+    {
+      "extension": ".a",
+      "firstSeenAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "language": "z",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "openCount": 2,
+      "reason": "no_server",
+      "samplePath": null,
+    },
+    {
+      "extension": ".b",
+      "firstSeenAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "language": "b",
+      "lastSeenAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "openCount": 2,
+      "reason": "no_server",
+      "samplePath": null,
+    },
+  ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listPendingPrWakes: pending ones oldest first with their subscription, at most the limit 1`] = `
+[
+  [
+    {
+      "actionTaken": null,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "conclusion": "changes_requested",
+      "detail": {
+        "reviewer": "carol",
+      },
+      "id": "00000000-0000-4000-8000-000000001315",
+      "instructionSealed": "sealed-ann",
+      "kind": "review",
+      "observedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "subscriptionId": "00000000-0000-4000-8000-000000001201",
+      "wakeState": "pending",
+    },
+    {
+      "actionTaken": null,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "conclusion": "success",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001316",
+      "instructionSealed": "sealed-ann",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "subscriptionId": "00000000-0000-4000-8000-000000001201",
+      "wakeState": "pending",
+    },
+    {
+      "actionTaken": null,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "conclusion": "failure",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001311",
+      "instructionSealed": "sealed-ann",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "subscriptionId": "00000000-0000-4000-8000-000000001201",
+      "wakeState": "pending",
+    },
+    {
+      "actionTaken": null,
+      "chatId": null,
+      "conclusion": "failure",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001317",
+      "instructionSealed": null,
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "subscriptionId": "00000000-0000-4000-8000-000000001202",
+      "wakeState": "pending",
+    },
+    {
+      "actionTaken": null,
+      "chatId": null,
+      "conclusion": "stopped",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001318",
+      "instructionSealed": null,
+      "kind": "stopped",
+      "observedAt": {
+        "$date": "2026-01-01T00:09:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "subscriptionId": "00000000-0000-4000-8000-000000001202",
+      "wakeState": "pending",
+    },
+    {
+      "actionTaken": null,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "conclusion": "merged",
+      "detail": {
+        "by": "carol",
+      },
+      "id": "00000000-0000-4000-8000-000000001319",
+      "instructionSealed": "sealed-ann",
+      "kind": "closed",
+      "observedAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "subscriptionId": "00000000-0000-4000-8000-000000001201",
+      "wakeState": "pending",
+    },
+  ],
+  [
+    {
+      "actionTaken": null,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "conclusion": "changes_requested",
+      "detail": {
+        "reviewer": "carol",
+      },
+      "id": "00000000-0000-4000-8000-000000001315",
+      "instructionSealed": "sealed-ann",
+      "kind": "review",
+      "observedAt": {
+        "$date": "2026-01-01T00:06:00.000Z",
+      },
+      "prNumber": 7,
+      "provider": "github",
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "subscriptionId": "00000000-0000-4000-8000-000000001201",
+      "wakeState": "pending",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listPrEvents: newest first, ties by id, at most the limit 1`] = `
+[
+  [
+    {
+      "actionTaken": "merged",
+      "conclusion": "success",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001301",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "wakeState": null,
+    },
+    {
+      "actionTaken": null,
+      "conclusion": "failure",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001302",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "wakeState": null,
+    },
+    {
+      "actionTaken": null,
+      "conclusion": "failure",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001303",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "wakeState": null,
+    },
+  ],
+  [
+    {
+      "actionTaken": "merged",
+      "conclusion": "success",
+      "detail": {},
+      "id": "00000000-0000-4000-8000-000000001301",
+      "kind": "pipeline",
+      "observedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "wakeState": null,
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listSizeRequests: pending first, newest, with space names 1`] = `
+[
+  [
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "decidedAt": null,
+      "decidedBy": null,
+      "decisionNote": null,
+      "id": "00000000-0000-4000-8000-000000001203",
+      "reason": "r3",
+      "requestedBy": "ann",
+      "requestedBytes": 3000000000,
+      "spaceName": null,
+      "status": "pending",
+      "subject": "code-space:00000000-0000-4000-8000-000000000999",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:05:00.000Z",
+      },
+      "decidedBy": "bob",
+      "decisionNote": null,
+      "id": "00000000-0000-4000-8000-000000001204",
+      "reason": "r4",
+      "requestedBy": "ann",
+      "requestedBytes": 4000000000,
+      "spaceName": "alpha",
+      "status": "denied",
+      "subject": "code-space:00000000-0000-4000-8000-000000000101",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:03:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:04:00.000Z",
+      },
+      "decidedBy": "bob",
+      "decisionNote": null,
+      "id": "00000000-0000-4000-8000-000000001202",
+      "reason": "r2",
+      "requestedBy": "ann",
+      "requestedBytes": 2000000000,
+      "spaceName": "beta",
+      "status": "approved",
+      "subject": "code-space:00000000-0000-4000-8000-000000000102",
+    },
+    {
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "decidedBy": "bob",
+      "decisionNote": null,
+      "id": "00000000-0000-4000-8000-000000001201",
+      "reason": "r1",
+      "requestedBy": "ann",
+      "requestedBytes": 1000000000,
+      "spaceName": "beta",
+      "status": "denied",
+      "subject": "code-space:00000000-0000-4000-8000-000000000102",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000001203",
+    "00000000-0000-4000-8000-000000001204",
+  ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.listWatchingSubscriptions: active watchers of pipelines or of reviews, one pull request when named 1`] = `
+[
+  [
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001204",
+      "prNumber": 3,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "wakeChat": false,
+    },
+    {
+      "autoMerge": false,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": true,
+    },
+    {
+      "autoMerge": true,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001202",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "wakeChat": false,
+    },
+  ],
+  [
+    {
+      "autoMerge": false,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": true,
+    },
+    {
+      "autoMerge": true,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001202",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "wakeChat": false,
+    },
+  ],
+  [],
+  [
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001204",
+      "prNumber": 3,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "bob",
+      "wakeChat": false,
+    },
+    {
+      "autoMerge": false,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": true,
+    },
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001205",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "carol",
+      "wakeChat": false,
+    },
+  ],
+  [
+    {
+      "autoMerge": false,
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "id": "00000000-0000-4000-8000-000000001201",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "ann",
+      "wakeChat": true,
+    },
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001205",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "carol",
+      "wakeChat": false,
+    },
+  ],
+  [
+    {
+      "autoMerge": false,
+      "chatId": null,
+      "id": "00000000-0000-4000-8000-000000001207",
+      "prNumber": 7,
+      "repoFullName": "acme/beta",
+      "subscriberSubject": "erin",
+      "wakeChat": false,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.movePrWake: only from the state named; the loser of a race is told so 1`] = `
+[
+  true,
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000001315",
+    "00000000-0000-4000-8000-000000001316",
+    "00000000-0000-4000-8000-000000001317",
+    "00000000-0000-4000-8000-000000001318",
+    "00000000-0000-4000-8000-000000001319",
+  ],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.noteLanguageGap: first opening inserts, later ones count up and move the sample 1`] = `
+[
+  {
+    "extension": ".zig",
+    "language": "zig",
+    "lastSeenAt": true,
+    "openCount": 2,
+    "reason": "no_server",
+    "samplePath": "b/c.zig",
+  },
+  {
+    "extension": ".zig",
+    "language": "zig",
+    "lastSeenAt": true,
+    "openCount": 1,
+    "reason": "not_installed",
+    "samplePath": "d.zig",
+  },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.providerGrantScopes: newest connection, ties by account 1`] = `
+[
+  {
+    "grantedScopes": null,
+    "requestedScopes": [
+      "repo",
+    ],
+  },
+  null,
+  null,
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.recordPrPipelineEvent: recorded for that subscription; readable as seen and as its latest 1`] = `
+{
+  "elsewhere": false,
+  "events": [
+    {
+      "actionTaken": null,
+      "conclusion": "pending",
+      "detail": {},
+      "kind": "pipeline",
+      "wakeState": null,
+    },
+    {
+      "actionTaken": null,
+      "conclusion": "changes_requested",
+      "detail": {
+        "body": "Rename it.",
+        "reviewer": "carol",
+      },
+      "kind": "review",
+      "wakeState": "pending",
+    },
+  ],
+  "seen": true,
+}
+`;
+
+exports[`scenarios: c-other codeSpaces.savePrSubscription: insert, then replace and reactivate 1`] = `
+[
+  {
+    "autoMerge": false,
+    "chatId": "00000000-0000-4000-8000-000000000208",
+    "expiresAt": {
+      "$date": "2026-01-01T00:30:00.000Z",
+    },
+    "instructionSealed": "sealed-merge-on-green",
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": true,
+    "watchPipelines": true,
+    "watchReviews": true,
+  },
+  {
+    "autoMerge": true,
+    "chatId": null,
+    "expiresAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "id": "00000000-0000-4000-8000-000000001203",
+    "instructionSealed": null,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
+    "status": "active",
+    "wakeChat": false,
+    "watchPipelines": true,
+    "watchReviews": false,
+  },
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.usageByChat: summed per chat of the space's 1`] = `
+[
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000208",
+      "inputTokens": 15,
+      "outputTokens": 7,
+    },
+  ],
+  [
+    {
+      "chatId": "00000000-0000-4000-8000-000000000201",
+      "inputTokens": 99,
+      "outputTokens": 99,
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeSpaces.workspaceBranches: ready checkouts with a branch only 1`] = `
+[
+  [
+    {
+      "branch": "main",
+      "id": "00000000-0000-4000-8000-000000000901",
+    },
+    {
+      "branch": "renkei/abc",
+      "id": "00000000-0000-4000-8000-000000000902",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: c-other codeTemplates.createSpaceTemplate: new, then a duplicate name refused 1`] = `
 {
   "duplicate": "23505",
   "names": [
@@ -3549,7 +3549,7 @@ exports[`scenarios: c-other codeTemplates.createProjectTemplate: new, then a dup
 }
 `;
 
-exports[`scenarios: c-other codeTemplates.deleteProjectTemplate: once 1`] = `
+exports[`scenarios: c-other codeTemplates.deleteSpaceTemplate: once 1`] = `
 [
   true,
   false,
@@ -3559,7 +3559,7 @@ exports[`scenarios: c-other codeTemplates.deleteProjectTemplate: once 1`] = `
 ]
 `;
 
-exports[`scenarios: c-other codeTemplates.listProjectTemplates: by name 1`] = `
+exports[`scenarios: c-other codeTemplates.listSpaceTemplates: by name 1`] = `
 [
   {
     "description": "go",
@@ -3576,7 +3576,7 @@ exports[`scenarios: c-other codeTemplates.listProjectTemplates: by name 1`] = `
 ]
 `;
 
-exports[`scenarios: c-other codeTemplates.updateProjectTemplate: rewrite, missing, duplicate 1`] = `
+exports[`scenarios: c-other codeTemplates.updateSpaceTemplate: rewrite, missing, duplicate 1`] = `
 [
   true,
   false,

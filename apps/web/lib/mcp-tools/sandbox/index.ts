@@ -52,7 +52,7 @@
  * a share is updated in place and sent back.
  *
  * The worker's code workspaces are deliberately NOT here: a repository is
- * worked in from a code project's chats through the code_* local tools
+ * worked in from a code space's chats through the code_* local tools
  * (apps/web/lib/code/tools.ts), never through the MCP surface.
  */
 

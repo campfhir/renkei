@@ -97,26 +97,26 @@ export function meteredComplete(
   };
 }
 
-/** Start a job for this person and project (and drop yesterday's). */
+/** Start a job for this person and space (and drop yesterday's). */
 export async function startAssistantJob(
   id: string,
   subject: string,
-  projectId: string,
+  spaceId: string,
   now: Date
 ): Promise<void> {
   await jobs().pruneBefore(new Date(now.getTime() - KEEP_MS));
-  await jobs().create({ id, subject, projectId, step: 'Starting' }, now);
+  await jobs().create({ id, subject, spaceId, step: 'Starting' }, now);
 }
 
-/** One of this person's jobs on this project, as the page reads it; null when there is none. */
+/** One of this person's jobs on this space, as the page reads it; null when there is none. */
 export async function readAssistantJob(
   subject: string,
-  projectId: string,
+  spaceId: string,
   id: string,
   now: Date
 ): Promise<AssistantJobView | null> {
   const job = await jobs().find(subject, id);
-  return job && job.projectId === projectId ? jobView(job, now) : null;
+  return job && job.spaceId === spaceId ? jobView(job, now) : null;
 }
 
 /**
@@ -125,7 +125,7 @@ export async function readAssistantJob(
  */
 export async function runAssistantJob(
   id: string,
-  about: { subject: string; project: string; repository: string },
+  about: { subject: string; space: string; repository: string },
   prepare: () => Promise<
     { input: AssistantInput; deps: Omit<AssistantDeps, 'onStep'> } | { error: string }
   >
@@ -136,7 +136,7 @@ export async function runAssistantJob(
   const log = async () => ({
     component: 'ci/assistant-jobs',
     ...(await whoIs(about.subject)),
-    project: about.project,
+    space: about.space,
     repository: about.repository,
     jobId: id,
   });
@@ -149,14 +149,14 @@ export async function runAssistantJob(
     const reply = await runPipelineAssistant(ready.input, { ...ready.deps, onStep: step });
     if ('error' in reply) {
       logger.warn(
-        '{actor} asked the pipeline assistant of the project "{project}" ({repository}), but the model did not answer; nothing was proposed: {error}',
+        '{actor} asked the pipeline assistant of the space "{space}" ({repository}), but the model did not answer; nothing was proposed: {error}',
         { ...(await log()), error: reply.error }
       );
       await jobs().finish(id, { status: 'failed', error: reply.error }, new Date());
       return;
     }
     logger.info(
-      '{actor} asked the pipeline assistant of the project "{project}" ({repository}); it read {reads} paths and proposed {proposed}',
+      '{actor} asked the pipeline assistant of the space "{space}" ({repository}); it read {reads} paths and proposed {proposed}',
       {
         ...(await log()),
         reads: reply.read.length,
@@ -169,7 +169,7 @@ export async function runAssistantJob(
     await jobs().finish(id, { status: 'succeeded', result: asJson(reply) }, new Date());
   } catch (error) {
     logger.error(
-      '{actor} asked the pipeline assistant of the project "{project}" ({repository}), and working it out failed; nothing was proposed: {error}',
+      '{actor} asked the pipeline assistant of the space "{space}" ({repository}), and working it out failed; nothing was proposed: {error}',
       { ...(await log()), error: error instanceof Error ? error.message : String(error) }
     );
     await jobs()

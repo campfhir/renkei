@@ -148,42 +148,42 @@ export type AuditAction =
   | 'sandbox.secret.unlocked'
   | 'sandbox.secret.locked'
   | 'sandbox.secret.revoked'
-  | 'code.project.created'
-  | 'code.project.cloned'
-  | 'code.project.deleted'
+  | 'code.space.created'
+  | 'code.space.cloned'
+  | 'code.space.deleted'
   | 'code.env.replaced'
   | 'code.env.deleted'
-  /** A person asked for a larger checkout on a code project (details: requestedBytes). */
+  /** A person asked for a larger checkout on a code space (details: requestedBytes). */
   | 'code.size_requested'
   /** An admin approved or denied that ask (details: decision, requestedBytes). */
   | 'code.size_request_decided'
-  /** A repository's Pipelines switch or variables, changed from a code project's page. */
+  /** A repository's Pipelines switch or variables, changed from a code space's page. */
   | 'code.pipelines.enabled'
   | 'code.pipelines.disabled'
   /** A variable set replaced from its text box: which keys were added, changed, removed. */
   | 'code.pipelines.variables.replaced'
-  /** Metadata pulled from a Salesforce org into a code project's checkout, from its chat: which org, which types, how many components. */
+  /** Metadata pulled from a Salesforce org into a code space's checkout, from its chat: which org, which types, how many components. */
   | 'code.salesforce.pulled'
-  /** Pipeline variables or secrets saved from a project's Environments page; names only, never a value. */
+  /** Pipeline variables or secrets saved from a space's Environments page; names only, never a value. */
   | 'code.variables.saved'
-  /** A pipeline run started from a branch's Runs tab on a code project's Environments page. */
+  /** A pipeline run started from a branch's Runs tab on a code space's Environments page. */
   | 'code.pipelines.run'
   /** A bitbucket-pipelines.yml committed from the page, from a template or edited. */
   | 'code.pipelines.file.committed'
-  /** A GitHub repository's Actions switch, variables or workflow file, changed from a code project's page or its chat (details: keys, never values). */
+  /** A GitHub repository's Actions switch, variables or workflow file, changed from a code space's page or its chat (details: keys, never values). */
   | 'code.actions.enabled'
   | 'code.actions.disabled'
   | 'code.actions.variables.replaced'
   | 'code.actions.file.committed'
-  /** A chat subscribed to, or stopped watching, a pull request's pipelines and reviews (details: projectId, chatId, number). */
+  /** A chat subscribed to, or stopped watching, a pull request's pipelines and reviews (details: spaceId, chatId, number). */
   | 'code.pr.subscribed'
   | 'code.pr.unsubscribed'
-  /** A pull request merged from a chat, past the merge gate (details: projectId, chatId, number, headSha). */
+  /** A pull request merged from a chat, past the merge gate (details: spaceId, chatId, number, headSha). */
   | 'code.pr.merged'
-  /** A service container started or stopped from a code project's Services page. */
+  /** A service container started or stopped from a code space's Services page. */
   | 'code.services.started'
   | 'code.services.stopped'
-  /** A preview (the project's own server, served through the app) started or stopped from a code project's routes. */
+  /** A preview (the space's own server, served through the app) started or stopped from a code space's routes. */
   | 'code.previews.started'
   | 'code.previews.stopped'
   | 'code.previews.opened'
@@ -215,7 +215,7 @@ export type AuditAction =
   | 'ci.block_published'
   | 'ci.block_deleted'
   /** A CI target added or changed (Organization → Targets). */
-  /** A code project's environments or their branches changed (its Environments page). */
+  /** A code space's environments or their branches changed (its Environments page). */
   | 'ci.environments_saved'
   /** An environment's health token issued (in place of any before) or taken away; never the token. */
   | 'ci.health_token_issued'

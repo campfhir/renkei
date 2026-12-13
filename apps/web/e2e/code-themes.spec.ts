@@ -2,7 +2,7 @@
  * Code themes end to end. A theme is a VS Code colour theme: an
  * administrator imports a theme file into the organization's list on
  * Settings › General; a person picks it for light pages on Preferences ›
- * Code projects and a reply's code is drawn in it, on the theme's own
+ * Code spaces and a reply's code is drawn in it, on the theme's own
  * background; the person then picks a predefined theme and the reply
  * follows. What the screen may do — what is offered, what a file that is
  * not a theme says, what Save sends, what a removed theme falls back to —

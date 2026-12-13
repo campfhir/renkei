@@ -1,8 +1,8 @@
 /**
  * Every layer that decides tools in this chat, for its Tools dialog
  * ("Permissions"; the rule itself is lib/chat/tool-decision.ts): this
- * chat's own answers (chat-permissions.ts), its project's settings
- * (project-permissions.ts), the person's own lists for this kind of chat
+ * chat's own answers (chat-permissions.ts), its space's settings
+ * (space-permissions.ts), the person's own lists for this kind of chat
  * (permission-prefs.ts, also edited under Preferences › Tool permissions),
  * the organization's locked high-risk tools, and the tools the chat can
  * be offered (reading ones flagged).
@@ -36,15 +36,15 @@ import {
 import { TOOL_NAME, type ActToolGroup, type ChatSessionKind } from '@/lib/chat/permission-rules';
 import { listChatToolGroups } from '@/lib/chat/permission-catalog';
 import { chatSession } from '@/lib/chat/session-kind';
-import type { ProjectToolSettings } from '@/lib/chat/project-permissions';
+import type { SpaceToolSettings } from '@/lib/chat/space-permissions';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export interface ToolLayersAnswer {
   kind: ChatSessionKind;
   chat: ChatToolAnswers;
-  /** The chat's project's settings; null outside a project. */
-  project: (ProjectToolSettings & { name: string }) | null;
+  /** The chat's space's settings; null outside a space. */
+  space: (SpaceToolSettings & { name: string }) | null;
   /** The person's own lists for this kind of chat. */
   always: { allow: string[]; deny: string[] };
   /** The organization's locked high-risk tools. */
@@ -55,9 +55,9 @@ export interface ToolLayersAnswer {
 
 async function layers(
   session: { subject: string; roles: string[] },
-  chat: { id: string; projectId: string | null }
+  chat: { id: string; spaceId: string | null }
 ): Promise<ToolLayersAnswer> {
-  const { kind, project } = await chatSession(chat);
+  const { kind, space } = await chatSession(chat);
   const [answers, prefs, org, tools] = await Promise.all([
     readChatToolAnswers(chat.id),
     getChatToolPermissionPrefs(session.subject, { fresh: true, kind }),
@@ -67,9 +67,7 @@ async function layers(
   return {
     kind,
     chat: answers,
-    project: project
-      ? { name: project.name, ...(project.toolSettings ?? { allow: [], ask: [] }) }
-      : null,
+    space: space ? { name: space.name, ...(space.toolSettings ?? { allow: [], ask: [] }) } : null,
     always: { allow: prefs.alwaysAllow, deny: prefs.alwaysDeny },
     locked: org.ok ? org.val.lockedHighRiskTools : [],
     tools,

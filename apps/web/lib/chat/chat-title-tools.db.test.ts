@@ -26,7 +26,7 @@ maybe('chat titles', () => {
     const store = getDataStore();
     const id = await store.chats.create({
       ownerSubject: subject,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,

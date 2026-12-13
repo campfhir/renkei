@@ -149,8 +149,8 @@ describe('deployments/deployment.changed', () => {
   const fields = triggerEventById(ID)?.filters ?? [];
   const change = (over: Record<string, unknown> = {}) => ({
     changeId: 'deployment:d1:failed',
-    projectId: 'p1',
-    project: 'Shop',
+    spaceId: 'p1',
+    space: 'Shop',
     repository: 'acme/shop',
     environment: 'production',
     status: 'failed',
@@ -179,15 +179,15 @@ describe('deployments/deployment.changed', () => {
     expect(normalizeMatch(fields, { statuses: 'failed' })).toEqual({ statuses: ['failed'] });
   });
 
-  it('can keep to one environment and one project, by name', () => {
+  it('can keep to one environment and one space, by name', () => {
     const match = normalizeMatch(fields, {
       statuses: ['failed'],
       environmentContains: 'prod',
-      projectContains: 'shop',
+      spaceContains: 'shop',
     });
     expect(matchesTriggerEvent(ID, match, change())).toBe(true);
     expect(matchesTriggerEvent(ID, match, change({ environment: 'staging' }))).toBe(false);
-    expect(matchesTriggerEvent(ID, match, change({ project: 'Billing' }))).toBe(false);
+    expect(matchesTriggerEvent(ID, match, change({ space: 'Billing' }))).toBe(false);
   });
 });
 
@@ -196,8 +196,8 @@ describe('deployments/health.changed', () => {
   const fields = triggerEventById(ID)?.filters ?? [];
   const change = (state: string, previous = 'healthy') => ({
     changeId: `health:p1:production:${state}:2026-11-24T10:00:00.000Z`,
-    projectId: 'p1',
-    project: 'Shop',
+    spaceId: 'p1',
+    space: 'Shop',
     environment: 'production',
     state,
     previous,

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * A local code project's Files tab: the project's folder on the person's
+ * A local code space's Files tab: the space's folder on the person's
  * own machine as a tree, a file open in the editor, and Save writing it
  * back there with a spinner while it goes. The folder is read through the
  * machine's line (lib/code/local/files.ts), and read again when the CLI
@@ -72,10 +72,10 @@ const STATUS_TONES = {
 } as const;
 
 export default function LocalFiles({
-  projectId,
+  spaceId,
   machine,
 }: {
-  projectId: string;
+  spaceId: string;
   /** The viewer's machine as the page was rendered; the watch keeps it current. */
   machine: Machine | null;
 }) {
@@ -86,7 +86,7 @@ export default function LocalFiles({
   useEffect(() => {
     latest.current = state;
   }, [state]);
-  const base = `/api/code/local/projects/${projectId}/files`;
+  const base = `/api/code/local/spaces/${spaceId}/files`;
 
   const list = useCallback(
     async (path: string) => {
@@ -160,7 +160,7 @@ export default function LocalFiles({
   // The machine as the watch says, and what changed in its folder.
   useEffect(
     () =>
-      subscribeFilesWatch(projectId, (event) => {
+      subscribeFilesWatch(spaceId, (event) => {
         if (event.type === 'machine') {
           const was = latest.current.machine?.connected === true;
           dispatch({ type: 'machineSeen', machine: event.machine });
@@ -176,7 +176,7 @@ export default function LocalFiles({
           });
         }
       }),
-    [projectId, list, read]
+    [spaceId, list, read]
   );
 
   // Connected when the page was drawn: the watch's first word changes nothing, so read now.
@@ -194,7 +194,7 @@ export default function LocalFiles({
   return (
     <section className="flex min-h-[28rem] flex-col gap-3 md:flex-row" data-testid="local-files">
       <nav
-        aria-label="Project files"
+        aria-label="Space files"
         className="max-h-80 shrink-0 overflow-auto rounded-lg border border-gray-200 py-1 text-sm md:max-h-[40rem] md:w-72 dark:border-gray-800"
       >
         {notice ? (

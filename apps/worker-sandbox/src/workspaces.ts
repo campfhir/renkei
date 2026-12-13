@@ -38,7 +38,7 @@
  * child's environment as a `url.<base>.insteadOf` config (`GIT_CONFIG_*`),
  * so nothing secret is in argv, in `.git/config`, or in the process at all.
  *
- * Network is the one thing not narrowed here: a project's own commands
+ * Network is the one thing not narrowed here: a space's own commands
  * (`pnpm install`, a test hitting a sandbox API) need the internet, and
  * the browser's egress proxy cannot be forced on an arbitrary process.
  * docs/sandbox-workspaces-design.md says what that means for placement.

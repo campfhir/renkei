@@ -1,5 +1,5 @@
 /**
- * The Pull requests section of Preferences › Code projects
+ * The Pull requests section of Preferences › Code spaces
  * (code-watch-form.tsx), with no network or React: whether a code chat
  * watches the pipeline of a pull request it opens, and whether it may fix
  * a failing one, both without being asked. Fixing means nothing without

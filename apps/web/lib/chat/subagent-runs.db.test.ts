@@ -39,7 +39,7 @@ maybe('chat_subagent_runs model', () => {
     const store = getDataStore();
     chatId = await store.chats.create({
       ownerSubject: subject,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,

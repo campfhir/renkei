@@ -67,7 +67,7 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
         target: 'prefs-default-tools',
         path: '/preferences/chats',
         placement: 'auto',
-        body: 'The connectors a fresh chat may use. Code projects have their own set under Code projects. Any chat can still narrow its own.',
+        body: 'The connectors a fresh chat may use. Code spaces have their own set under Code spaces. Any chat can still narrow its own.',
       },
       {
         id: 'permissions',

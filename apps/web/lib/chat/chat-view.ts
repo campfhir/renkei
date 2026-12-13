@@ -9,7 +9,7 @@ import { getDataStore } from '@renkei/db';
 import type { ChatAccess } from './access';
 import { listMessages, toMessageView } from './messages';
 import { workspaceBranches } from '@/lib/code/branches';
-import { getProjectRow } from './projects';
+import { getSpaceRow } from './spaces';
 import { getActiveTurn, toTurnView } from './turns';
 import { listWidgetDecisions } from './widget-tools';
 import { loadQueuedSends } from './queued-sends';
@@ -55,7 +55,7 @@ export async function loadChatView(
   const [
     rows,
     active,
-    project,
+    space,
     owner,
     attachments,
     widgetDecisions,
@@ -68,7 +68,7 @@ export async function loadChatView(
   ] = await Promise.all([
     listMessages(chat.id, access.cipher),
     getActiveTurn(chat.id),
-    chat.projectId ? getProjectRow(chat.projectId) : Promise.resolve(null),
+    chat.spaceId ? getSpaceRow(chat.spaceId) : Promise.resolve(null),
     chat.ownerSubject === viewerSubject
       ? Promise.resolve(null)
       : getDataStore().identities.get(chat.ownerSubject),
@@ -85,7 +85,7 @@ export async function loadChatView(
     chatBackground(chat.id, access.cipher),
   ]);
   const branches =
-    project?.kind === 'code' && chat.workspaceId
+    space?.kind === 'code' && chat.workspaceId
       ? await workspaceBranches([chat.workspaceId])
       : new Map<string, string>();
   const byMessage = new Map<string, AttachmentView[]>();
@@ -110,24 +110,20 @@ export async function loadChatView(
     chat: {
       id: chat.id,
       title: chat.title,
-      projectId: chat.projectId,
-      projectName: project?.name ?? null,
-      projectKind: project?.kind ?? null,
-      ...(project?.local
+      spaceId: chat.spaceId,
+      spaceName: space?.name ?? null,
+      spaceKind: space?.kind ?? null,
+      ...(space?.local
         ? {
             local: true,
-            machine: machineView(await connectedMachine(project.id, viewerSubject)),
+            machine: machineView(await connectedMachine(space.id, viewerSubject)),
           }
         : {}),
-      projectHost: project?.repo
-        ? project.repo.provider === 'github'
-          ? 'github'
-          : 'bitbucket'
-        : null,
-      projectBranch: chat.workspaceId ? (branches.get(chat.workspaceId) ?? null) : null,
+      spaceHost: space?.repo ? (space.repo.provider === 'github' ? 'github' : 'bitbucket') : null,
+      spaceBranch: chat.workspaceId ? (branches.get(chat.workspaceId) ?? null) : null,
       llmModelId: chat.llmModelId,
       toolConfig: chat.toolConfig,
-      projectToolConfig: project?.toolConfig ?? null,
+      spaceToolConfig: space?.toolConfig ?? null,
       thinkingEnabled: chat.thinkingEnabled,
       autoMode: chat.autoMode,
       ownerSubject: chat.ownerSubject,

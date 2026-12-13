@@ -22,7 +22,7 @@ const answer = (text: string) => ({
 const good = {
   key: 'deploy-compose',
   name: 'Deploy with Compose',
-  description: 'Pulls and starts the Compose project on the runner.',
+  description: 'Pulls and starts the Compose space on the runner.',
   definition: { kind: 'deploy', runsOn: { type: 'target' }, commands: 'docker compose up -d' },
 };
 
@@ -40,7 +40,7 @@ it('fills the form from a usable answer, even one wrapped in a fence', async () 
   complete.mockResolvedValueOnce(
     answer(`Here it is:\n\`\`\`json\n${JSON.stringify(good)}\n\`\`\``)
   );
-  expect(await draftBlock('Deploy our Compose project on the on-prem runner')).toMatchObject({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toMatchObject({
     key: 'deploy-compose',
     definition: { kind: 'deploy', runsOn: { type: 'target' }, commands: 'docker compose up -d' },
   });
@@ -57,7 +57,7 @@ it('sends an answer with problems back once, with them, and takes the corrected 
       )
     )
     .mockResolvedValueOnce(answer(JSON.stringify(good)));
-  expect(await draftBlock('Deploy our Compose project on the on-prem runner')).toMatchObject({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toMatchObject({
     key: 'deploy-compose',
   });
   const second = complete.mock.calls[1][0].messages.at(-1).content[0].text;
@@ -66,7 +66,7 @@ it('sends an answer with problems back once, with them, and takes the corrected 
 
 it('gives up after two unusable answers, saying why', async () => {
   complete.mockResolvedValue(answer('I cannot help with that.'));
-  expect(await draftBlock('Deploy our Compose project on the on-prem runner')).toEqual({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toEqual({
     error:
       'The draft still had problems: Answer with one JSON object, as described. Try describing it differently, or write it by hand.',
   });
@@ -76,7 +76,7 @@ it('gives up after two unusable answers, saying why', async () => {
 it('asks for more than a word, and says when the organization has no model', async () => {
   expect(await draftBlock('deploy')).toEqual({ error: 'Describe the block in a sentence or two.' });
   jest.mocked(resolveAgentLlm).mockResolvedValue({ ok: false, err: { type: 'NO_MODEL' } } as never);
-  expect(await draftBlock('Deploy our Compose project on the on-prem runner')).toEqual({
+  expect(await draftBlock('Deploy our Compose space on the on-prem runner')).toEqual({
     error: 'No model is set up for the organization; an admin adds one under Bot models.',
   });
 });

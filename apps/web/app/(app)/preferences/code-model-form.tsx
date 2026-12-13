@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Which model this person's new chats in a code project start on. A code
- * project with a model of its own comes first; this is what its chats
+ * Which model this person's new chats in a code space start on. A code
+ * space with a model of its own comes first; this is what its chats
  * fall back to, ahead of the preferred chat model (chat-model-form.tsx).
  * "Same as my chat model" is no preference. The page leaves the section
  * out when the org has no chat model at all.
@@ -58,7 +58,7 @@ export default function CodeModelForm({
       if (response.ok) {
         dispatch({ type: 'saved', modelId: body.codeModel.modelId });
       } else {
-        await logFailedResponse('preferences', 'could not save the code project model', response);
+        await logFailedResponse('preferences', 'could not save the code space model', response);
         dispatch({ type: 'save-failed' });
       }
     } catch (error) {
@@ -70,14 +70,14 @@ export default function CodeModelForm({
   return (
     <section aria-labelledby="code-model-heading" className={cardClass()}>
       <h3 id="code-model-heading" className="font-semibold">
-        Code project model
+        Code space model
       </h3>
       <p className="mt-0.5 text-sm text-gray-600 dark:text-gray-400">
-        The model your new chats in a code project start on.
+        The model your new chats in a code space start on.
       </p>
 
       <label className="mt-3 block text-sm" htmlFor="code-model-select">
-        Preferred code project model
+        Preferred code space model
       </label>
       <select
         id="code-model-select"

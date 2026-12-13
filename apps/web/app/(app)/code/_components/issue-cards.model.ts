@@ -1,5 +1,5 @@
 /**
- * The issue cards beside the project screen's active chat
+ * The issue cards beside the space screen's active chat
  * (issue-cards.tsx): what the …/chats/[chatId]/issues answer becomes on
  * screen. A Jira issue and a GitHub issue, Jira first, each a link with
  * its key or number, title and status; nothing at all when neither

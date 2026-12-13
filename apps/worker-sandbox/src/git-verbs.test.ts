@@ -51,7 +51,7 @@ const workspaceStore = jest.requireMock<Record<string, jest.Mock>>('./workspace-
 const envStore = jest.requireMock<Record<string, jest.Mock>>('./env-secrets-store');
 
 const API_KEY = 'test-worker-key';
-const TARGET = { subject: 'code-project:git' };
+const TARGET = { subject: 'code-space:git' };
 const STORAGE_KEY = 'tenant-1/hash/ws-git';
 const PROXY = { base: 'http://delegate/git/ticket/', insteadOf: 'https://github.com/' };
 
@@ -63,7 +63,7 @@ let remote: string;
 
 function git(cwd: string, ...args: string[]): string {
   // The test's own git runs as whoever runs the tests; the checkout and the
-  // remote are handed to the project's uid, so a global config (the only
+  // remote are handed to the space's uid, so a global config (the only
   // place git honours safe.directory for a spawned upload-pack) names
   // every directory safe.
   return execFileSync('git', args, {

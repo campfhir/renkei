@@ -5,20 +5,20 @@ import type { CiPipelineStore } from './types';
 
 export function postgresCiPipelines(db: () => Kysely<DB>): CiPipelineStore {
   return {
-    async get(projectId, branch) {
+    async get(spaceId, branch) {
       const row = await db()
         .selectFrom('ci_pipelines')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('branch', '=', branch)
         .executeTakeFirst();
       return row ? ciPipelineFromRow(row) : null;
     },
-    async listForProject(projectId) {
+    async listForSpace(spaceId) {
       const rows = await db()
         .selectFrom('ci_pipelines')
         .selectAll()
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .orderBy('branch')
         .execute();
       return rows.map(ciPipelineFromRow);
@@ -30,32 +30,32 @@ export function postgresCiPipelines(db: () => Kysely<DB>): CiPipelineStore {
         .where('host', '=', host)
         .where('repo_key', '=', repoKey)
         .orderBy('updated_at', 'desc')
-        .orderBy('project_id')
+        .orderBy('space_id')
         .orderBy('branch')
         .execute();
       return rows.map(ciPipelineFromRow);
     },
-    async setRepoKey(projectId, repoKey) {
+    async setRepoKey(spaceId, repoKey) {
       const result = await db()
         .updateTable('ci_pipelines')
         .set({ repo_key: repoKey })
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0) > 0;
     },
-    async save(projectId, branch, input) {
+    async save(spaceId, branch, input) {
       const spec = JSON.stringify(input.spec ?? null);
       await db()
         .insertInto('ci_pipelines')
         .values({
-          project_id: projectId,
+          space_id: spaceId,
           branch,
           host: input.host,
           spec,
           updated_by: input.updatedBy,
         })
         .onConflict((oc) =>
-          oc.columns(['project_id', 'branch']).doUpdateSet({
+          oc.columns(['space_id', 'branch']).doUpdateSet({
             host: input.host,
             spec,
             updated_by: input.updatedBy,
@@ -64,7 +64,7 @@ export function postgresCiPipelines(db: () => Kysely<DB>): CiPipelineStore {
         )
         .execute();
     },
-    async markWritten(projectId, branch, input) {
+    async markWritten(spaceId, branch, input) {
       const result = await db()
         .updateTable('ci_pipelines')
         .set({
@@ -72,7 +72,7 @@ export function postgresCiPipelines(db: () => Kysely<DB>): CiPipelineStore {
           written_at: sql`NOW()`,
           pull_request_url: input.pullRequestUrl,
         })
-        .where('project_id', '=', projectId)
+        .where('space_id', '=', spaceId)
         .where('branch', '=', branch)
         .executeTakeFirst();
       return Number(result.numUpdatedRows ?? 0) > 0;

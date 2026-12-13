@@ -39,8 +39,8 @@ export interface SurfaceTokens {
 
 export interface OrgTokenTotals {
   chat: SurfaceTokens;
-  chatProjects: SurfaceTokens;
-  codeProjects: SurfaceTokens;
+  spaces: SurfaceTokens;
+  codeSpaces: SurfaceTokens;
   agents: SurfaceTokens;
   images: SurfaceTokens;
   documents: SurfaceTokens;
@@ -61,10 +61,10 @@ export interface OrgDay {
   day: string;
   chatInputTokens: number;
   chatOutputTokens: number;
-  chatProjectInputTokens: number;
-  chatProjectOutputTokens: number;
-  codeProjectInputTokens: number;
-  codeProjectOutputTokens: number;
+  spaceInputTokens: number;
+  spaceOutputTokens: number;
+  codeSpaceInputTokens: number;
+  codeSpaceOutputTokens: number;
   agentInputTokens: number;
   agentOutputTokens: number;
   imageInputTokens: number;
@@ -258,7 +258,7 @@ export interface FailureSignature {
 }
 
 export interface UsageStore {
-  /** Tokens by surface: a project-less chat, a chat project, a code project, agents, images, documents. */
+  /** Tokens by surface: a space-less chat, a chat space, a code space, agents, images, documents. */
   surfaceTokens(window: UsageWindow, owner: string | null): Promise<OrgTokenTotals>;
   activityTotals(window: UsageWindow, owner: string | null): Promise<OrgActivityTotals>;
   /** One entry per bucket with any activity, ascending by key. */

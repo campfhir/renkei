@@ -1,6 +1,6 @@
 /**
  * The machine's answer to a call it was handed
- * (`…/projects/[projectId]/machine`): the text the model reads, and
+ * (`…/spaces/[spaceId]/machine`): the text the model reads, and
  * whether it is an error. Only the person whose machine it is answers,
  * and a call answers once; one given up meanwhile (Stop, its time ran
  * out) is 409, and the CLI drops what it had.

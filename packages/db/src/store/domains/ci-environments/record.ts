@@ -4,7 +4,7 @@ import type { CiEnvironmentRecord } from './types';
 
 export function ciEnvironmentFromRow(row: Selectable<CiEnvironments>): CiEnvironmentRecord {
   return {
-    projectId: row.project_id,
+    spaceId: row.space_id,
     name: row.name,
     production: row.production,
     branches: Array.isArray(row.branches)

@@ -1,5 +1,5 @@
 /**
- * The Pull requests section of Preferences › Code projects
+ * The Pull requests section of Preferences › Code spaces
  * (code-watch-form.model.ts), as a person using it would describe it.
  */
 

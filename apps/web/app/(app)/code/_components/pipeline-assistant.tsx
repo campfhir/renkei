@@ -5,13 +5,13 @@
  * (components/assistant-dock): a chat that reads
  * the repository and tailors the blocks to its source. Each answer can
  * carry a proposal — the pipeline as it would be, with blocks of the
- * project's own — that the person applies to the builder; nothing is
+ * space's own — that the person applies to the builder; nothing is
  * saved until they save or open the pull request. For an operator, an
- * answer can also carry a building block for every project, saved here
+ * answer can also carry a building block for every space, saved here
  * as a draft in the organization's catalogue to review and publish.
  *
  * The conversation's state and its reducer are held by the builder
- * (pipeline-builder.tsx), so a button on one of the project's blocks can
+ * (pipeline-builder.tsx), so a button on one of the space's blocks can
  * ask a question; what the panel decides is pipeline-assistant.model.ts.
  */
 
@@ -93,9 +93,9 @@ export default function PipelineAssistant({
           ) : (
             <>
               It reads this repository’s source and fits the blocks to it, writing blocks of this
-              project’s own where the organization’s don’t fit.
+              space’s own where the organization’s don’t fit.
               {operator
-                ? ' As an operator, you can also have it turn one into a building block every project can use.'
+                ? ' As an operator, you can also have it turn one into a building block every space can use.'
                 : ''}{' '}
               You review what it proposes before it reaches the builder.
             </>
@@ -257,7 +257,7 @@ function Answer({
           </ul>
           {card.ownBlocks.length > 0 ? (
             <div className="space-y-1">
-              <p className="text-xs font-semibold">Blocks of this project’s own</p>
+              <p className="text-xs font-semibold">Blocks of this space’s own</p>
               <ul className="space-y-1 text-xs">
                 {card.ownBlocks.map((b) => (
                   <li key={b.key}>
@@ -298,7 +298,7 @@ function Answer({
           aria-label="Proposed building block"
           className="space-y-2 rounded-md border border-violet-200 bg-violet-50/50 p-3 dark:border-violet-900 dark:bg-violet-950/40"
         >
-          <p className="text-xs font-semibold">Building block for every project</p>
+          <p className="text-xs font-semibold">Building block for every space</p>
           <p className="text-sm font-medium">{block.name}</p>
           <p className="font-mono text-xs text-gray-500">
             {block.key} · {block.kind}

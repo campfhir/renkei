@@ -20,7 +20,7 @@ const contextFor = (chatId: string, temporary: boolean): LocalToolContext => ({
   subject: ME,
   chatId,
   cipher: unavailableCipher('no-key'),
-  projectId: null,
+  spaceId: null,
   readOnly: false,
   temporary,
 });
@@ -28,7 +28,7 @@ const contextFor = (chatId: string, temporary: boolean): LocalToolContext => ({
 async function newChat(temporary: boolean, title: string): Promise<string> {
   const id = await getDataStore().chats.create({
     ownerSubject: ME,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

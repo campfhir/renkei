@@ -1,12 +1,12 @@
 /**
- * The checkout size limit on a code project's page and its "Ask for more
- * space" dialog (size-request.tsx): what the line under the project says
+ * The checkout size limit on a code space's page and its "Ask for more
+ * space" dialog (size-request.tsx): what the line under the space says
  * about the newest request, what the dialog starts with, when Send is
  * allowed, what it sends, and what a refusal or an accepted request leaves
  * on screen. The component makes the POST and refreshes the page; this is
  * tested in size-request.model.test.ts. The server's own rules (one open
- * ask per project, more than the current limit, at most 64 GB) are
- * route tests beside app/api/code/projects/[projectId]/size-request.
+ * ask per space, more than the current limit, at most 64 GB) are
+ * route tests beside app/api/code/spaces/[spaceId]/size-request.
  */
 
 export const GB = 1_073_741_824;
@@ -25,8 +25,8 @@ export interface SizeRequestSummary {
 }
 
 /**
- * What the project page says about its newest request: a waiting one
- * replaces the way to ask (one open ask per project); a decided one is
+ * What the space page says about its newest request: a waiting one
+ * replaces the way to ask (one open ask per space); a decided one is
  * said, with the way to ask again beside it.
  */
 export type RequestLine =

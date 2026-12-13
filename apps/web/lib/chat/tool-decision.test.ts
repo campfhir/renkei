@@ -7,7 +7,7 @@ function layers(sketch: {
   locked?: string[];
   userAllow?: string[];
   userDeny?: string[];
-  project?: { allow?: string[]; ask?: string[] };
+  space?: { allow?: string[]; ask?: string[] };
   sessionAllow?: string[];
   sessionDeny?: string[];
   sessionAsk?: string[];
@@ -17,8 +17,8 @@ function layers(sketch: {
     ...emptyLayers(),
     locked: set(...(sketch.locked ?? [])),
     user: { allow: set(...(sketch.userAllow ?? [])), deny: set(...(sketch.userDeny ?? [])) },
-    project: sketch.project
-      ? { allow: set(...(sketch.project.allow ?? [])), ask: set(...(sketch.project.ask ?? [])) }
+    space: sketch.space
+      ? { allow: set(...(sketch.space.allow ?? [])), ask: set(...(sketch.space.ask ?? [])) }
       : null,
     session: {
       allow: set(...(sketch.sessionAllow ?? [])),
@@ -42,7 +42,7 @@ describe('a tool call in a chat', () => {
       sessionDeny: ['jira_create_issue'],
       userDeny: ['jira_search'],
       sessionAllow: ['jira_search'],
-      project: { allow: ['jira_create_issue'] },
+      space: { allow: ['jira_create_issue'] },
       userAllow: ['jira_create_issue'],
     });
     expect(decideTool(blocked, 'jira_create_issue', 'act')).toBe('refuse');
@@ -54,7 +54,7 @@ describe('a tool call in a chat', () => {
     const locked = layers({
       locked: ['outlook_send_mail', 'outlook_list_mail'],
       sessionAllow: ['outlook_send_mail'],
-      project: { allow: ['outlook_send_mail'] },
+      space: { allow: ['outlook_send_mail'] },
       userAllow: ['outlook_send_mail'],
     });
     expect(decideTool(locked, 'outlook_send_mail', 'act')).toBe('ask');
@@ -75,34 +75,30 @@ describe('a tool call in a chat', () => {
     expect(decideTool(chat, 'jira_create_issue', 'act')).toBe('run');
   });
 
-  it('a project’s Allow runs in its chats unless the chat says Ask or blocks it', () => {
-    const project = { allow: ['jira_create_issue'], ask: ['jira_search'] };
-    expect(decideTool(layers({ project }), 'jira_create_issue', 'act')).toBe('run');
-    expect(decideTool(layers({ project }), 'jira_search', 'read')).toBe('ask');
+  it('a space’s Allow runs in its chats unless the chat says Ask or blocks it', () => {
+    const space = { allow: ['jira_create_issue'], ask: ['jira_search'] };
+    expect(decideTool(layers({ space }), 'jira_create_issue', 'act')).toBe('run');
+    expect(decideTool(layers({ space }), 'jira_search', 'read')).toBe('ask');
     expect(
-      decideTool(layers({ project, sessionAsk: ['jira_create_issue'] }), 'jira_create_issue', 'act')
+      decideTool(layers({ space, sessionAsk: ['jira_create_issue'] }), 'jira_create_issue', 'act')
     ).toBe('ask');
     expect(
-      decideTool(
-        layers({ project, sessionDeny: ['jira_create_issue'] }),
-        'jira_create_issue',
-        'act'
-      )
+      decideTool(layers({ space, sessionDeny: ['jira_create_issue'] }), 'jira_create_issue', 'act')
     ).toBe('refuse');
   });
 
-  it('the person’s always-allow runs an act tool; the project’s Ask holds it back', () => {
+  it('the person’s always-allow runs an act tool; the space’s Ask holds it back', () => {
     expect(decideTool(layers({ userAllow: ['card_create'] }), 'card_create', 'act')).toBe('run');
     expect(
       decideTool(
-        layers({ userAllow: ['card_create'], project: { ask: ['card_create'] } }),
+        layers({ userAllow: ['card_create'], space: { ask: ['card_create'] } }),
         'card_create',
         'act'
       )
     ).toBe('ask');
   });
 
-  it('Auto mode in a code project: undecided act tools run, unless the person marks them high risk', () => {
+  it('Auto mode in a code space: undecided act tools run, unless the person marks them high risk', () => {
     const auto = layers({ autoHighRisk: ['github_merge_pull_request'] });
     expect(decideTool(auto, 'code_git_push', 'act')).toBe('run');
     expect(decideTool(auto, 'github_merge_pull_request', 'act')).toBe('ask');
@@ -130,7 +126,7 @@ describe('a tool call in a chat', () => {
       locked: ['c'],
       sessionAsk: ['d'],
       sessionAllow: ['e'],
-      project: { ask: ['f'], allow: ['g'] },
+      space: { ask: ['f'], allow: ['g'] },
       userAllow: ['h'],
     });
     expect(
@@ -141,8 +137,8 @@ describe('a tool call in a chat', () => {
       'locked',
       'ask-here',
       'allowed-here',
-      'project-ask',
-      'project-allow',
+      'space-ask',
+      'space-allow',
       'always-allowed',
       'default',
     ]);

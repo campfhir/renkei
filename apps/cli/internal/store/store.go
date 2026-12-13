@@ -1,7 +1,7 @@
 // Package store is what this machine remembers between runs, in the
-// person's own config folder and nowhere in the project: which server it
+// person's own config folder and nowhere in the space: which server it
 // is signed in to, which key service it trusts, and which local code
-// project each folder belongs to. The chats themselves are the server's;
+// space each folder belongs to. The chats themselves are the server's;
 // nothing of them is kept here.
 //
 // The sign-in itself — the session, as good as the person's own, and the
@@ -43,9 +43,9 @@ type Stored struct {
 	// SignIn is here only on a machine with no keychain; see SignedIn.
 	SignIn
 	Trust Trust `json:"trust"`
-	// Projects is the local code project of each folder, by the folder's
+	// Spaces is the local code space of each folder, by the folder's
 	// absolute path.
-	Projects map[string]string `json:"projects"`
+	Spaces map[string]string `json:"spaces"`
 	// Accepted are the folders whose "this runs on your machine" notice
 	// was accepted.
 	Accepted []string `json:"accepted"`
@@ -116,8 +116,8 @@ func Read() Stored {
 	if content, err := os.ReadFile(file()); err == nil {
 		_ = json.Unmarshal(content, &stored)
 	}
-	if stored.Projects == nil {
-		stored.Projects = map[string]string{}
+	if stored.Spaces == nil {
+		stored.Spaces = map[string]string{}
 	}
 	return stored
 }

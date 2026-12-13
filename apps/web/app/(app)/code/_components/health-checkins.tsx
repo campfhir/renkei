@@ -12,7 +12,7 @@
  * A token is shown once, here, when it is issued: Renkei keeps only its
  * hash. It can be copied, or saved straight to the host as the
  * environment's secret for the pipeline to hand to the application; that
- * save goes through the project's variables route, not through a model.
+ * save goes through the space's variables route, not through a model.
  * What this decides is health-checkins.model.ts.
  */
 
@@ -42,14 +42,14 @@ const TONE: Record<HealthTone, string> = {
 };
 
 export default function HealthCheckins({
-  projectId,
+  spaceId,
   environment,
   health,
   canEdit,
   now,
   onChanged,
 }: {
-  projectId: string;
+  spaceId: string;
   environment: string;
   /** The environment's check-ins; null when no token was issued for it. */
   health: HealthView | null;
@@ -60,7 +60,7 @@ export default function HealthCheckins({
   onChanged: () => void;
 }) {
   const [state, dispatch] = useReducer(healthUiReducer, initialHealthUi);
-  const url = `/api/code/projects/${projectId}/health-token`;
+  const url = `/api/code/spaces/${spaceId}/health-token`;
 
   const issue = async () => {
     if (health && !window.confirm(replaceQuestion(environment))) return;
@@ -95,7 +95,7 @@ export default function HealthCheckins({
     if (!state.issued) return;
     dispatch({ type: 'sent' });
     const result = await sendJsonFull<{ errors: string[]; environmentCreated?: boolean }>(
-      `/api/code/projects/${projectId}/variables`,
+      `/api/code/spaces/${spaceId}/variables`,
       'PUT',
       variablesRequest(state.issued)
     );

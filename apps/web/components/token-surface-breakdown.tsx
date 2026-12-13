@@ -1,6 +1,6 @@
 /**
- * "Tokens by surface": how spend splits across chat, chat projects, code
- * projects, agents, images and documents — the same five buckets and the same colors whether
+ * "Tokens by surface": how spend splits across chat, chat spaces, code
+ * spaces, agents, images and documents — the same five buckets and the same colors whether
  * it's read org-wide (Organization Usage) or for one person (My usage),
  * so a color always means the same surface everywhere it appears.
  */
@@ -11,8 +11,8 @@ import type { DocumentTotals } from '@/lib/usage/document-usage';
 
 const SURFACES: { key: keyof OrgTokenTotals; label: string; className: string }[] = [
   { key: 'chat', label: 'Chat', className: 'bg-blue-500' },
-  { key: 'chatProjects', label: 'Chat projects', className: 'bg-teal-500' },
-  { key: 'codeProjects', label: 'Code projects', className: 'bg-amber-500' },
+  { key: 'spaces', label: 'Chat spaces', className: 'bg-teal-500' },
+  { key: 'codeSpaces', label: 'Code spaces', className: 'bg-amber-500' },
   { key: 'agents', label: 'Bots', className: 'bg-purple-500' },
   // What image generation models billed; pink — distinct from the Agents purple — like the Images leaderboard and chart segment.
   { key: 'images', label: 'Images', className: 'bg-pink-500' },

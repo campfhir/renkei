@@ -1,5 +1,5 @@
 /**
- * A code project's services as its pages see them: what is running
+ * A code space's services as its pages see them: what is running
  * beside the checkout (the worker's rows, checked against the engine as
  * they are listed), which images the organization allows (patterns
  * only — never a registry credential), and the shape of a start asked

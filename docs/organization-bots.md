@@ -82,7 +82,7 @@ next admin's sign-in puts it back on the queue.
 ## Not built yet
 
 - Starting on an event of the organization's own (a ticket created in a
-  service account's project).
+  service account's space).
 - A page of its own for the organization's bots; they are listed on Bots.
 - Telling the admins by mail when a scheduled task fails: it is in the
   feed of whoever it worked for, and on the bot's page.

@@ -27,14 +27,14 @@ import {
 
 export function useChatMembers({
   chatId,
-  projectId,
+  spaceId,
   enabled,
   canEdit,
   running,
 }: {
   chatId: string;
-  projectId: string | null;
-  /** Off in a code project's chat, which has no bots. */
+  spaceId: string | null;
+  /** Off in a code space's chat, which has no bots. */
   enabled: boolean;
   /** Only the chat's owner changes who is in it; others see the faces. */
   canEdit: boolean;
@@ -57,13 +57,13 @@ export function useChatMembers({
   useEffect(() => {
     if (!state.open) return;
     let live = true;
-    void chatClient.askableAgents(projectId, chatId).then((result) => {
+    void chatClient.askableAgents(spaceId, chatId).then((result) => {
       if (live) dispatch({ type: 'askableLoaded', agents: result.data?.agents ?? [] });
     });
     return () => {
       live = false;
     };
-  }, [state.open, projectId, chatId]);
+  }, [state.open, spaceId, chatId]);
 
   const change = useCallback(
     async (agentId: string, add: boolean) => {

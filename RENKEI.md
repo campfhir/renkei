@@ -77,7 +77,7 @@ Five layers. Data flows down into the knowledge layer and back up out of the act
 ├─────────────────────────────────────────────────────────────┤
 │  KNOWLEDGE — what Renkei knows                              │
 │  vector store + metadata store · permission-aware           │
-│  retrieval · entity graph (people, projects, documents)     │
+│  retrieval · entity graph (people, spaces, documents)     │
 ├─────────────────────────────────────────────────────────────┤
 │  CONNECTORS — how data gets in and out                      │
 │  webhooks (push) · pollers/delta sync · live query          │
@@ -244,7 +244,7 @@ Phasing follows a rule: **each phase ships a complete loop** (ingest → know �
 7. **Everything is an event; the scheduler is just another producer.** Event-driven ingestion where providers push; scheduled sync jobs emit the identical events where they don't. Both are INSERTs into the same `events` table; the pipeline model stays clean either way.
 8. **Models live outside Renkei.** The platform hosts no LLMs. External models and agents connect through MCP and A2A interfaces; the internal pipeline calls external model APIs.
 9. **The Jira MCP server is the first connector module** — by restructuring, not relocation: today it is the whole app, and Phase 0 teases it apart along the `apps/web` / `apps/worker` / `packages/*` seams, extracting the provider abstraction while Atlassian is the only implementation.
-10. **The agent surface uses the [A2A protocol](https://github.com/a2aproject/A2A)** (Agent2Agent, Linux Foundation). Renkei publishes an Agent Card and speaks A2A for task delegation to and from external agents; MCP remains the tool-facing complement.
+10. **The agent surface uses the [A2A protocol](https://github.com/a2aspace/A2A)** (Agent2Agent, Linux Foundation). Renkei publishes an Agent Card and speaks A2A for task delegation to and from external agents; MCP remains the tool-facing complement.
 11. **Postgres + pgvector** is the store — vectors and relational metadata in the single database instance, so candidate retrieval and metadata filtering are one SQL query, not a cross-system reconciliation. (Authorization is not SQL — see #14.)
 12. **Capabilities are registered, not hardcoded.** Connectors and knowledge modules register their capabilities through a platform registry when added (the MCP tool-registration pattern, generalized). Employees provision their own connectors and choose what to expose or hide; the MCP tool list and A2A Agent Card are per-user projections of the filtered registry.
 13. **Org-admins govern the envelope.** A dedicated role sets org defaults and limits, connector limits, and connector capability flags. Employee choices operate strictly within what org-admins have enabled.

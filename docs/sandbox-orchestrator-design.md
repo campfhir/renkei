@@ -7,26 +7,26 @@ honest list of what still runs the old way.
 
 Until now the sandbox was one container (or a few replicas of it) that
 every caller shared: `apps/worker-sandbox`, with each caller's commands
-dropped to a uid of their own inside it, and — for code project services
+dropped to a uid of their own inside it, and — for code space services
 — a way to the host's Docker engine, kept behind a socket proxy. Callers
 were _assigned_ to an instance (`sandbox_instances`, migration 179).
 
 With the orchestrator there is no shared sandbox. Each **scope** gets a
 machine of its own, made the first time it is needed:
 
-| Scope          | Key callers route by | Used for                                                      |
-| -------------- | -------------------- | ------------------------------------------------------------- |
-| a person       | their subject        | their own chats' scratch space, browser, scripts              |
-| an agent       | `agent:<id>`         | that agent's runs (acting as its owner)                       |
-| a chat project | `chat-project:<id>`  | every chat in the project, whoever in the project is chatting |
-| a code project | `code-project:<id>`  | the checkout, and every chat in the project                   |
-| nobody         | `system`             | calls made for no caller (image rules, capability asks)       |
+| Scope        | Key callers route by | Used for                                                  |
+| ------------ | -------------------- | --------------------------------------------------------- |
+| a person     | their subject        | their own chats' scratch space, browser, scripts          |
+| an agent     | `agent:<id>`         | that agent's runs (acting as its owner)                   |
+| a chat space | `chat-space:<id>`    | every chat in the space, whoever in the space is chatting |
+| a code space | `code-space:<id>`    | the checkout, and every chat in the space                 |
+| nobody       | `system`             | calls made for no caller (image rules, capability asks)   |
 
-A chat that is in a project is served by the **project's** sandbox, not
+A chat that is in a space is served by the **space's** sandbox, not
 its person's (`sandboxRouteKey`, packages/sandbox-client routing.ts): a
-project shared with others never works inside one member's personal
+space shared with others never works inside one member's personal
 sandbox. Inside it each member is still their own caller — their own
-uid, their own staged files. **Who may work in a project at all is the
+uid, their own staged files. **Who may work in a space at all is the
 web app's check** (`lib/chat/access.ts`, before any call is made), and
 nothing but the web app and the queue worker can reach a sandbox; on
 Azure a preview port is additionally opened only to the members who
@@ -59,7 +59,7 @@ The isolation boundary moves from "a uid inside a shared container" to
 ([Azure Container Apps sandboxes](https://learn.microsoft.com/azure/container-apps/sandboxes-overview)),
 locally a container. The per-caller uid drop inside the worker stays —
 it now separates the worker's own secrets from the commands it runs, and
-the members of a project from each other.
+the members of a space from each other.
 
 ## The pieces
 
@@ -223,8 +223,8 @@ scope, by the orchestrator, before it runs (`packages/db`
   (`POST /v1/ensure { key, subject }`) — after its own check that the
   person may work there. The orchestrator adds that subject to the
   sandbox's list (`sandboxes.subjects`, migration 182). A person's own
-  sandbox serves that person, and a code project's the project's
-  checkout, from the start; a project's sandbox comes to serve each
+  sandbox serves that person, and a code space's the space's
+  checkout, from the start; a space's sandbox comes to serve each
   member who works in it, as they do; an agent's serves the person it
   acts as. The scope's next sandbox, after an eviction, starts its list
   again.
@@ -249,7 +249,7 @@ expired ones.
 
 ## Services inside the sandbox
 
-A code project's services — a Postgres, a Redis beside the checkout —
+A code space's services — a Postgres, a Redis beside the checkout —
 were containers the shared worker started on the host's engine. In an
 orchestrated sandbox they run **inside the sandbox itself**, on a
 container engine of its own: Podman, started by the image's entrypoint
@@ -260,11 +260,11 @@ its registry credentials are unchanged; only the engine they talk to is
 now the sandbox's own. The socket is root's inside the sandbox, so a
 caller's command still cannot open it.
 
-- A service is reached from the project's commands at its address on an
+- A service is reached from the space's commands at its address on an
   internal network, as before; it shares the sandbox's memory and disk.
 - Services do not survive an eviction (their images and volumes are not
   in the archive) or, on Docker's `stop` suspend, a suspension; the
-  worker notices and the project starts them again — as it already did
+  worker notices and the space starts them again — as it already did
   when a service's lifetime ran out.
 - On Azure a sandbox is a microVM and runs the engine as it is. A local
   Docker container can only when privileged
@@ -288,7 +288,7 @@ sandbox (the setup's “Worker port: Microsoft Entra”, the default).
 - **A preview port** is opened to the people who open the preview, by
   name. A preview's link in the Code section goes to the web app's own
   route (`…/previews/[name]/open`), which checks the session is a member
-  of the project and reads the person's email **from that session** —
+  of the space and reads the person's email **from that session** —
   nothing the browser sends says who it is. It asks the orchestrator to
   let that person in at the port (`POST /v1/expose`), added to whoever
   was let in before, and redirects the browser to the sandbox, where
@@ -297,8 +297,8 @@ sandbox (the setup's “Worker port: Microsoft Entra”, the default).
   without an email) the route redirects to the web app's relay, as
   before.
 
-  Two limits: someone removed from a project keeps a port they had
-  already opened until that preview is stopped; and the project's own
+  Two limits: someone removed from a space keeps a port they had
+  already opened until that preview is stopped; and the space's own
   server must listen on all interfaces to be reached this way.
 
 With “Worker port: Sandbox key only” the worker's port is guarded by
@@ -477,7 +477,7 @@ and memory-mode suspend. Expect to adjust those on first contact.
   platform can ask the orchestrator for that sandbox's sealed secrets
   and open them. What they cannot do is read any secret off the
   environment or the wire, or reach another sandbox's.
-- **A chat moved between projects.** Which project a chat is in is
+- **A chat moved between spaces.** Which space a chat is in is
   remembered for a minute, and what the chat staged before the move stays
   in the sandbox it was staged in.
 - **Shared preview links while suspended.** A share link names no caller,
@@ -489,7 +489,7 @@ and memory-mode suspend. Expect to adjust those on first contact.
   (`stop`) it is lost.
 - **Archive size.** An archive is everything on the two disks,
   dependency directories and build output included. Nothing is excluded
-  and nothing is capped; a project with a very large checkout takes that
+  and nothing is capped; a space with a very large checkout takes that
   long to evict and to come back.
 - **The old path is still there.** Without `SANDBOX_ORCHESTRATOR_URL`
   everything works as before (shared instances, `sandbox_instances`, the

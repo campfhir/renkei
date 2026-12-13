@@ -4,8 +4,8 @@
  * A bot page's tabs and what is under them: the row of tabs, then the tab
  * in front. The page (page.tsx) draws every tab's content on the server
  * and hands them in; this only decides
- * which one is in front, the way the project page does
- * (chat/_components/project-view.tsx): the address says which (`?tab=`),
+ * which one is in front, the way the space page does
+ * (chat/_components/space-view.tsx): the address says which (`?tab=`),
  * so a link, Back and a refresh all land where the person was, and the
  * arrow keys walk the row. Which tabs there are and where a key goes is
  * bot-page.model.ts.

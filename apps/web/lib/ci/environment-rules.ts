@@ -1,10 +1,10 @@
 /**
- * A code project's environments and the branches assigned to them — the
+ * A code space's environments and the branches assigned to them — the
  * rules, with nothing of the server in them, so the Environments page's
  * model and the route that saves the list decide alike. Tested in
  * environment-rules.test.ts.
  *
- * A project names its environments as it likes (dev, staging, test, …) and
+ * A space names its environments as it likes (dev, staging, test, …) and
  * assigns branches of its repository to them: a pipeline file lives on a
  * branch, so the branch is what an environment's pipeline, runs and
  * variables hang from. Exactly one environment is the production one. It
@@ -15,21 +15,21 @@
 
 import { isRecord } from '@renkei/guards';
 
-export interface ProjectEnvironment {
+export interface SpaceEnvironment {
   name: string;
-  /** True for the project's one production environment. */
+  /** True for the space's one production environment. */
   production: boolean;
   /** The branches assigned, in the order they were. */
   branches: string[];
 }
 
-export const MAX_PROJECT_ENVIRONMENTS = 12;
+export const MAX_SPACE_ENVIRONMENTS = 12;
 export const MAX_ENVIRONMENT_BRANCHES = 20;
 const ENVIRONMENT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const BRANCH_NAME = /^(?!\/|.*\/\/|.*\.\.|.*\/$)[A-Za-z0-9._/-]{1,200}$/;
 
-/** What a project starts with: its production environment, no branch assigned yet. */
-export function defaultEnvironments(): ProjectEnvironment[] {
+/** What a space starts with: its production environment, no branch assigned yet. */
+export function defaultEnvironments(): SpaceEnvironment[] {
   return [{ name: 'production', production: true, branches: [] }];
 }
 
@@ -41,7 +41,7 @@ const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
  * new one in front), at most one branch on it, and each branch in the
  * first environment that names it.
  */
-export function normalizeEnvironments(list: readonly ProjectEnvironment[]): ProjectEnvironment[] {
+export function normalizeEnvironments(list: readonly SpaceEnvironment[]): SpaceEnvironment[] {
   if (list.length === 0) return defaultEnvironments();
   const marked = list.findIndex((e) => e.production);
   const named = list.findIndex((e) => same(e.name, 'production'));
@@ -59,7 +59,7 @@ export function normalizeEnvironments(list: readonly ProjectEnvironment[]): Proj
 
 /** Why a name cannot be an environment's; null when it can. `except` is the one being renamed. */
 export function environmentNameProblem(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   name: string,
   except?: string
 ): string | null {
@@ -76,7 +76,7 @@ export function environmentNameProblem(
 
 /** Every problem with a whole list, in a person's words; none when it can be saved. */
 export function environmentProblems(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   options: {
     /** The repository's branches as its host lists them; null when it could not say. */
     remoteBranches?: readonly string[] | null;
@@ -85,9 +85,9 @@ export function environmentProblems(
   } = {}
 ): string[] {
   const problems: string[] = [];
-  if (list.length === 0) problems.push('A project keeps its production environment.');
-  if (list.length > MAX_PROJECT_ENVIRONMENTS) {
-    problems.push(`A project has at most ${MAX_PROJECT_ENVIRONMENTS} environments.`);
+  if (list.length === 0) problems.push('A space keeps its production environment.');
+  if (list.length > MAX_SPACE_ENVIRONMENTS) {
+    problems.push(`A space has at most ${MAX_SPACE_ENVIRONMENTS} environments.`);
   }
   const names = new Set<string>();
   for (const environment of list) {
@@ -153,38 +153,38 @@ export function environmentProblems(
 
 /** The environment a branch is assigned to, or null. */
 export function environmentOfBranch(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   branch: string
-): ProjectEnvironment | null {
+): SpaceEnvironment | null {
   return list.find((e) => e.branches.includes(branch)) ?? null;
 }
 
 /** Every branch assigned to any environment. */
-export function assignedBranches(list: readonly ProjectEnvironment[]): string[] {
+export function assignedBranches(list: readonly SpaceEnvironment[]): string[] {
   return list.flatMap((e) => e.branches);
 }
 
 // ——— the edits the page makes; each answers the new list ———
 
 export function withEnvironment(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   name: string
-): ProjectEnvironment[] {
+): SpaceEnvironment[] {
   return [...list, { name: name.trim(), production: false, branches: [] }];
 }
 
 export function withoutEnvironment(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   name: string
-): ProjectEnvironment[] {
+): SpaceEnvironment[] {
   return list.filter((e) => e.production || !same(e.name, name));
 }
 
 export function renamed(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   from: string,
   to: string
-): ProjectEnvironment[] {
+): SpaceEnvironment[] {
   return list.map((e) => (same(e.name, from) ? { ...e, name: to.trim() } : e));
 }
 
@@ -194,10 +194,10 @@ export function renamed(
  * of the branch that was there.
  */
 export function withBranch(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   environment: string,
   branch: string
-): ProjectEnvironment[] {
+): SpaceEnvironment[] {
   return list.map((e) => {
     const without = e.branches.filter((b) => b !== branch);
     if (!same(e.name, environment)) return { ...e, branches: without };
@@ -206,19 +206,19 @@ export function withBranch(
 }
 
 export function withoutBranch(
-  list: readonly ProjectEnvironment[],
+  list: readonly SpaceEnvironment[],
   environment: string,
   branch: string
-): ProjectEnvironment[] {
+): SpaceEnvironment[] {
   return list.map((e) =>
     same(e.name, environment) ? { ...e, branches: e.branches.filter((b) => b !== branch) } : e
   );
 }
 
 /** A sent list read for shape; the rules are environmentProblems'. */
-export function readEnvironmentList(value: unknown): ProjectEnvironment[] | null {
+export function readEnvironmentList(value: unknown): SpaceEnvironment[] | null {
   if (!Array.isArray(value)) return null;
-  const out: ProjectEnvironment[] = [];
+  const out: SpaceEnvironment[] = [];
   for (const raw of value) {
     if (!isRecord(raw)) return null;
     const { name, production, branches } = raw;

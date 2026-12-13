@@ -95,7 +95,7 @@ test.describe('ordinary chat helper bot', () => {
       await expectNoHorizontalOverflow(page);
       await shot('chat-subagent-card.png');
 
-      // ── Its transcript opens from here, without a code project ──
+      // ── Its transcript opens from here, without a code space ──
       await subagent.getByRole('button', { name: 'View transcript' }).click();
       const dialog = page.getByRole('dialog', { name: 'Sub-agent' });
       // (The run is read on open: a cold route can take a moment.)

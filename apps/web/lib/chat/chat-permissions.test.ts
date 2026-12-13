@@ -46,7 +46,7 @@ describe('a chat’s own tool answers', () => {
     const make = () =>
       getDataStore().chats.create({
         ownerSubject: 'ann',
-        projectId: null,
+        spaceId: null,
         llmModelId: null,
         toolConfig: null,
         thinkingEnabled: false,

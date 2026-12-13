@@ -2,7 +2,7 @@
  * A high-risk list, with no React: one form for three lists.
  *
  *  - 'agents' and 'code' are a person's own (Preferences › Agents and
- *    Preferences › Code projects; @renkei/user-prefs' high-risk.ts). The
+ *    Preferences › Code spaces; @renkei/user-prefs' high-risk.ts). The
  *    organization's locked tools show switched on and cannot be switched
  *    off; every other tool starts at its kind's default and the person's
  *    answer is kept as a departure from it.

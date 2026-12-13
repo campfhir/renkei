@@ -221,19 +221,19 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     const signedIn = await login.ended;
     expect(signedIn.stdout).toContain(`Signed in to ${APP_BASE_URL}`);
 
-    // The folder's project, made the way the command makes one, so that its
+    // The folder's space, made the way the command makes one, so that its
     // chats start on this test's model rather than the organization's default.
-    const made = await page.request.post('/api/code/local/projects', {
+    const made = await page.request.post('/api/code/local/spaces', {
       data: { name: `CLI ${tag}` },
     });
-    const { projectId } = await made.json();
-    const modelSet = await page.request.patch(`/api/chat/projects/${projectId}`, {
+    const { spaceId } = await made.json();
+    const modelSet = await page.request.patch(`/api/spaces/${spaceId}`, {
       data: { llmModelId: modelId },
     });
     expect(modelSet.ok(), await modelSet.text()).toBe(true);
     const storeFile = join(configDir, 'cli.json');
     const stored = JSON.parse(await readFile(storeFile, 'utf8'));
-    await writeFile(storeFile, JSON.stringify({ ...stored, projects: { [folder]: projectId } }));
+    await writeFile(storeFile, JSON.stringify({ ...stored, spaces: { [folder]: spaceId } }));
 
     // One message from the terminal: the model writes a file and runs a command, here.
     const answer = `The note is written, ${tag}.`;
@@ -258,11 +258,11 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     const code = /renkei resume ([0-9a-f]{8})/.exec(first.stdout)?.[1];
     expect(code).toBeTruthy();
 
-    // The page shows the same chat: its code on the project page, its reply in the thread.
-    await page.goto(`/code/${projectId}`);
+    // The page shows the same chat: its code on the space page, its reply in the thread.
+    await page.goto(`/code/${spaceId}`);
     await expect(main.getByTestId('chat-resume-code')).toHaveText(code ?? '');
     await page.goto(
-      `/chat/${(await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`).then((found) => found.json())).chatId}`
+      `/chat/${(await page.request.get(`/api/code/local/spaces/${spaceId}/chats/${code}`).then((found) => found.json())).chatId}`
     );
     await expect(main.getByText(answer)).toBeVisible();
     // The command's output, as the machine answered it, is in the transcript.
@@ -340,13 +340,13 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(main.getByText(typedReply)).toBeVisible();
         await expect(main.getByText(heard)).toBeVisible();
 
-        // The project's Files tab reads the folder on this machine, through
+        // The space's Files tab reads the folder on this machine, through
         // the command on the line, and saves back to it.
-        await page.goto(`/code/${projectId}?tab=files`);
+        await page.goto(`/code/${spaceId}?tab=files`);
         await hydrated(page);
         await expect(main.getByTestId('code-local-root')).toHaveText(folder);
         await expect(main.getByTestId('code-local-machine')).toContainText('Connected');
-        const tree = main.getByRole('navigation', { name: 'Project files' });
+        const tree = main.getByRole('navigation', { name: 'Space files' });
         await expect(tree.getByRole('button', { name: 'notes', exact: true })).toBeVisible();
         await tree.getByRole('button', { name: 'README.md', exact: true }).click();
         const editor = main.locator('.monaco-editor');
@@ -400,7 +400,7 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     // A code that names no chat says so and sends nothing.
     const unknown = await run(['resume', '00000000', '-p', 'hello']);
     expect(unknown.code).toBe(1);
-    expect(unknown.stderr).toContain('No chat of yours in this project has the code 00000000');
+    expect(unknown.stderr).toContain('No chat of yours in this space has the code 00000000');
   } finally {
     await removeModel(page.request, modelId);
     await rm(folder, { recursive: true, force: true });
@@ -622,18 +622,18 @@ test('the full screen rides out the server being unreachable and takes up its ch
     login.type((await accepted.json()).code);
     expect((await login.ended).code).toBe(0);
 
-    const made = await page.request.post('/api/code/local/projects', {
+    const made = await page.request.post('/api/code/local/spaces', {
       data: { name: `Link ${tag}` },
     });
-    const { projectId } = await made.json();
-    await page.request.patch(`/api/chat/projects/${projectId}`, {
+    const { spaceId } = await made.json();
+    await page.request.patch(`/api/spaces/${spaceId}`, {
       data: { llmModelId: modelId },
     });
     const storeFile = join(configDir, 'cli.json');
     const stored = JSON.parse(await readFile(storeFile, 'utf8'));
     await writeFile(
       storeFile,
-      JSON.stringify({ ...stored, projects: { [folder]: projectId }, accepted: [folder] })
+      JSON.stringify({ ...stored, spaces: { [folder]: spaceId }, accepted: [folder] })
     );
     const opened = await renkei(['-p', scripted('Hello.', [{ text: `first-${tag}` }])], {
       cwd: folder,
@@ -642,7 +642,7 @@ test('the full screen rides out the server being unreachable and takes up its ch
     expect(opened.code, opened.stdout + opened.stderr).toBe(0);
     const code = /renkei resume ([0-9a-f]{8})/.exec(opened.stdout)?.[1] ?? '';
     const { chatId } = await (
-      await page.request.get(`/api/code/local/projects/${projectId}/chats/${code}`)
+      await page.request.get(`/api/code/local/spaces/${spaceId}/chats/${code}`)
     ).json();
 
     const full = screen(['resume', code], { cwd: folder, configDir });

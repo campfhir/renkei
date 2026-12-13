@@ -296,7 +296,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     if (!(await checkoutExists(workspace.storageKey))) {
       // A ready row whose bytes are gone. Nothing here can bring it back —
       // the clone URL and the credential were the clone request's — so the
-      // row says so, once, and the chat or the project page clones again.
+      // row says so, once, and the chat or the space page clones again.
       // Left as ready, every verb would answer a bare `spawn setpriv
       // ENOENT`. WHY it is gone is the useful part: a worker with no
       // directory for this caller at all never held the checkout (it was
@@ -306,8 +306,8 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       const callerOnDisk = await callerDirExists(workspace.storageKey);
       const where = `worker ${workerInstance()}, up ${workerUptime()}`;
       const why = callerOnDisk
-        ? `this worker has the project’s other files but not this checkout, so the checkout alone was removed (${where})`
-        : `this worker has no files for this project at all, so it is not the worker that cloned it — the project was moved to this instance from one that stopped answering, or this one was started without the workspaces volume mounted (${where})`;
+        ? `this worker has the space’s other files but not this checkout, so the checkout alone was removed (${where})`
+        : `this worker has no files for this space at all, so it is not the worker that cloned it — the space was moved to this instance from one that stopped answering, or this one was started without the workspaces volume mounted (${where})`;
       logger.warn(
         "the checkout of {repo} of {actor} is missing from this worker's disk although the workspace reads ready ({why}); it is marked failed and will be cloned again",
         {
@@ -327,7 +327,7 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         response,
         409,
         'not_ready',
-        `That workspace’s checkout is gone from the worker’s disk: ${why}. It is now marked failed; the chat clones the repository again on its own, as does the project page.`
+        `That workspace’s checkout is gone from the worker’s disk: ${why}. It is now marked failed; the chat clones the repository again on its own, as does the space page.`
       );
       return null;
     }
@@ -1701,10 +1701,10 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
 
   /**
    * `/v1/workspaces/upload` — the one workspace verb whose body IS the
-   * file: a person adding a file to the checkout from the project page
+   * file: a person adding a file to the checkout from the space page
    * (an image, a fixture, a document) rather than the model writing
    * text. Metadata rides the query string, as the staged-file write does.
-   * The bytes land as they are, uncommitted, owned by the project's uid.
+   * The bytes land as they are, uncommitted, owned by the space's uid.
    */
   async function handleUpload(url: URL, bytes: Buffer, response: ServerResponse): Promise<void> {
     const subject = url.searchParams.get('subject') ?? '';

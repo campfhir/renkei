@@ -15,7 +15,7 @@ export function postgresArtifactBulkJobs(db: () => Kysely<DB>): ArtifactBulkJobS
           id: job.id,
           subject: job.subject,
           action: job.action,
-          project_id: job.projectId,
+          space_id: job.spaceId,
           mode: job.mode,
           artifact_ids: JSON.stringify(job.artifactIds),
         })

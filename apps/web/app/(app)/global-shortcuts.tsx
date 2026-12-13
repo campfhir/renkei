@@ -9,7 +9,7 @@
  *  - Recent chats (⌘/Ctrl J): the chats as a list, like an app switcher. It
  *    opens on the chat before this one; pressing the shortcut again (Shift
  *    to go back) or the arrow keys move, Enter opens.
- *  - Chords that go to a page: Home, Projects, Artifacts, Code, Notifications,
+ *  - Chords that go to a page: Home, Spaces, Artifacts, Code, Notifications,
  *    Preferences, Tutorials and, for operators, the Organization.
  *
  * The bare key stands down in a text field and over a dialog. The search
@@ -419,10 +419,8 @@ function ChatSwitcher({
                   <Icon path={ICONS[chatIcon(chat)]} className="h-4 w-4 shrink-0 text-gray-500" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate">{chat.title ?? 'New chat'}</span>
-                    {chat.projectName ? (
-                      <span className="block truncate text-xs text-gray-500">
-                        {chat.projectName}
-                      </span>
+                    {chat.spaceName ? (
+                      <span className="block truncate text-xs text-gray-500">{chat.spaceName}</span>
                     ) : null}
                   </span>
                   {chat.id === currentChatId ? (

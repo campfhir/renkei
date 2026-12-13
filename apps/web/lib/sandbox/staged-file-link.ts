@@ -4,16 +4,16 @@
  * drawing the document, and what the route reads back out of it.
  *
  * A staged file is found by whose it is, the scratch space it was staged
- * in (a chat's or a project's) and, for an agent's run, the instance the
+ * in (a chat's or a space's) and, for an agent's run, the instance the
  * agent is served by. The person is the session's; the other two ride in
  * the link.
  */
 
-const SCOPE = /^(chat|project):[A-Za-z0-9-]{1,64}$/;
+const SCOPE = /^(chat|space):[A-Za-z0-9-]{1,64}$/;
 const AGENT = /^[A-Za-z0-9-]{1,64}$/;
 
 export interface StagedFilePlace {
-  /** The scratch space within the person's: `chat:<id>` or `project:<id>`; absent for their own. */
+  /** The scratch space within the person's: `chat:<id>` or `space:<id>`; absent for their own. */
   scope?: string;
   /** The agent whose runs staged it, when one did. */
   agentId?: string;

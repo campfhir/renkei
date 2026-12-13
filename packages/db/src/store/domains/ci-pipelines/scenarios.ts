@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, PROJECT, at, projectRow } from '../chats/fixtures';
+import { ANN, SPACE, at, spaceRow } from '../chats/fixtures';
 import type { CiPipelineRecord } from './types';
 
 const spec = {
@@ -9,13 +9,13 @@ const spec = {
 };
 const devSpec = { checks: [], environments: [{ name: 'dev', branch: 'develop', steps: [] }] };
 const fixture = {
-  chat_projects: [
-    projectRow({ id: PROJECT.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
-    projectRow({ id: PROJECT.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
+  spaces: [
+    spaceRow({ id: SPACE.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
+    spaceRow({ id: SPACE.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
   ],
   ci_pipelines: [
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       branch: 'main',
       host: 'github',
       spec,
@@ -28,7 +28,7 @@ const fixture = {
       updated_at: at(20),
     },
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       branch: 'develop',
       host: 'github',
       spec: devSpec,
@@ -56,19 +56,19 @@ const kept = (record: CiPipelineRecord | null) =>
 
 export const ciPipelineScenarios: Scenario<DataStore>[] = [
   {
-    method: 'ciPipelines.listForProject',
-    name: 'a project’s pipelines, by branch',
+    method: 'ciPipelines.listForSpace',
+    name: 'a space’s pipelines, by branch',
     fixture,
     run: async (store) => {
-      await store.ciPipelines.save(PROJECT.annChat, 'main', {
+      await store.ciPipelines.save(SPACE.annChat, 'main', {
         host: 'bitbucket',
         spec,
         updatedBy: 'ann',
       });
       return [
-        (await store.ciPipelines.listForProject(PROJECT.annCode)).map(kept),
-        (await store.ciPipelines.listForProject(PROJECT.annChat)).map(kept),
-        await store.ciPipelines.listForProject(PROJECT.bobChat),
+        (await store.ciPipelines.listForSpace(SPACE.annCode)).map(kept),
+        (await store.ciPipelines.listForSpace(SPACE.annChat)).map(kept),
+        await store.ciPipelines.listForSpace(SPACE.bobChat),
       ];
     },
   },
@@ -78,7 +78,7 @@ export const ciPipelineScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       (await store.ciPipelines.findByRepoKey('github', 'acme/sync-worker')).map((r) => [
-        r.projectId,
+        r.spaceId,
         r.branch,
       ]),
       await store.ciPipelines.findByRepoKey('bitbucket', 'acme/sync-worker'),
@@ -87,22 +87,22 @@ export const ciPipelineScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'ciPipelines.setRepoKey',
-    name: 'records the repository on each of the project’s pipelines, and refuses a project with none',
+    name: 'records the repository on each of the space’s pipelines, and refuses a space with none',
     fixture,
     run: async (store) => [
-      await store.ciPipelines.setRepoKey(PROJECT.annCode, '8f2c1a9e-0000-4000-8000-00000000abcd'),
-      await store.ciPipelines.setRepoKey(PROJECT.annChat, 'x'),
-      (await store.ciPipelines.listForProject(PROJECT.annCode)).map((r) => r.repoKey),
+      await store.ciPipelines.setRepoKey(SPACE.annCode, '8f2c1a9e-0000-4000-8000-00000000abcd'),
+      await store.ciPipelines.setRepoKey(SPACE.annChat, 'x'),
+      (await store.ciPipelines.listForSpace(SPACE.annCode)).map((r) => r.repoKey),
     ],
   },
   {
     method: 'ciPipelines.get',
-    name: 'a branch’s, and none for another branch or project',
+    name: 'a branch’s, and none for another branch or space',
     fixture,
     run: async (store) => [
-      await store.ciPipelines.get(PROJECT.annCode, 'main'),
-      await store.ciPipelines.get(PROJECT.annCode, 'release'),
-      await store.ciPipelines.get(PROJECT.annChat, 'main'),
+      await store.ciPipelines.get(SPACE.annCode, 'main'),
+      await store.ciPipelines.get(SPACE.annCode, 'release'),
+      await store.ciPipelines.get(SPACE.annChat, 'main'),
     ],
   },
   {
@@ -110,19 +110,19 @@ export const ciPipelineScenarios: Scenario<DataStore>[] = [
     name: 'a new one, and a replaced spec that keeps what was written and leaves the other branch',
     fixture,
     run: async (store) => {
-      await store.ciPipelines.save(PROJECT.annChat, 'main', {
+      await store.ciPipelines.save(SPACE.annChat, 'main', {
         host: 'bitbucket',
         spec,
         updatedBy: 'ann',
       });
-      await store.ciPipelines.save(PROJECT.annCode, 'main', {
+      await store.ciPipelines.save(SPACE.annCode, 'main', {
         host: 'github',
         spec: { checks: [], environments: [] },
         updatedBy: 'bob',
       });
       return [
-        kept(await store.ciPipelines.get(PROJECT.annChat, 'main')),
-        (await store.ciPipelines.listForProject(PROJECT.annCode)).map(kept),
+        kept(await store.ciPipelines.get(SPACE.annChat, 'main')),
+        (await store.ciPipelines.listForSpace(SPACE.annCode)).map(kept),
       ];
     },
   },
@@ -131,16 +131,16 @@ export const ciPipelineScenarios: Scenario<DataStore>[] = [
     name: 'records the file on its branch, and refuses a branch with no pipeline',
     fixture,
     run: async (store) => [
-      await store.ciPipelines.markWritten(PROJECT.annCode, 'main', {
+      await store.ciPipelines.markWritten(SPACE.annCode, 'main', {
         text: 'name: Pipeline\n',
         pullRequestUrl: 'https://github.com/acme/sync-worker/pull/8',
       }),
-      await store.ciPipelines.markWritten(PROJECT.annCode, 'release', {
+      await store.ciPipelines.markWritten(SPACE.annCode, 'release', {
         text: 'x',
         pullRequestUrl: null,
       }),
-      (await store.ciPipelines.listForProject(PROJECT.annCode)).map(kept),
-      (await store.ciPipelines.get(PROJECT.annCode, 'main'))?.writtenAt instanceof Date,
+      (await store.ciPipelines.listForSpace(SPACE.annCode)).map(kept),
+      (await store.ciPipelines.get(SPACE.annCode, 'main'))?.writtenAt instanceof Date,
     ],
   },
 ];

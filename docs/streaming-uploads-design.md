@@ -11,7 +11,7 @@ Step 3 is built on the server: the `uploads` table and store domain, the
 part route out of the request proxy, the expiry sweep, and every file
 write (one-shot uploads, replace, promote, seal in place) going out as
 `renc3b`; and in the browser: every screen that uploads an artifact (the
-composer, the Artifacts page, a project's card, the code add-files
+composer, the Artifacts page, a space's card, the code add-files
 modal) sends it in parts through `lib/uploads/send-upload.ts`, three
 parts at a time, a failed part sent again up to four times
 (`upload.model.ts`). Not built yet in step 3: pausing an upload and
@@ -25,19 +25,19 @@ Steps 4 and 5 are built:
 - **Step 4, destinations that take a file in pieces.** Each keeps its
   own count of what has arrived, and a piece that starts anywhere else
   is answered with where to carry on.
-  - *A code project's checkout.* The sandbox worker's
+  - _A code space's checkout._ The sandbox worker's
     `/v1/workspaces/upload-part`: a partial file beside the checkout,
     renamed into place at the end. `sbWorkspaceUploadPart` streams a
     piece to it; the code add-files modal sends pieces of 8 MiB
     (`lib/uploads/pieces.ts`), so a file put into a checkout is bounded
     by the workspace's size, not 50 MiB.
-  - *A network share.* `ShareBackend.writeAt` (SMB and SFTP), the
+  - _A network share._ `ShareBackend.writeAt` (SMB and SFTP), the
     shares worker's `/v1/write-part` (4 MiB blocks onto a
     `.name.renkei-partial` beside the target, renamed over it when
     whole), the delegate's `forward/fileshares/write-part`, which
     streams the body through after opening the person's credential, and
     `fsWritePart` / `fsDiscardPart`.
-  - *A OneDrive or SharePoint folder.* A Graph upload session worked a
+  - _A OneDrive or SharePoint folder._ A Graph upload session worked a
     piece at a time (`connector-microsoft/src/upload-session-pieces.ts`):
     30 MiB pieces, Graph's `nextExpectedRanges` the truth, a session
     Graph forgot starts the file again. The session's address is kept
@@ -47,12 +47,12 @@ Steps 4 and 5 are built:
 - **Step 5, transfers.** The `file_transfers` table and store domain;
   the `filetransfers/move` handler in `apps/worker`
   (`handlers/file-transfers.ts`), for the three destinations above; the
-  routes that start one (`POST /api/code/projects/{id}/transfers`, and
+  routes that start one (`POST /api/code/spaces/{id}/transfers`, and
   under a chat; "Copy to a network share" for a file over the direct
   limit; a slot upload, below), list them (`GET /api/transfers`,
-  `?projectId=` for one project's) and pause, resume or cancel one
+  `?spaceId=` for one space's) and pause, resume or cancel one
   (`POST /api/transfers/{id}`); the `code_add_chat_file` tool; and the
-  transfers list on the Artifacts page and above a code project's file
+  transfers list on the Artifacts page and above a code space's file
   tree (`transfers-panel.model.ts`), with sizes in B to PB. Cancel
   removes what the destination holds of the file, and a transfer nothing
   has moved for 7 days is cancelled.
@@ -96,7 +96,7 @@ Built since, with steps 6 and 7:
   creates the copier's artifact, carrying the summary across. The route
   answers 202 with the transfer and the dialog hands over to the
   transfers list. Such a copy is stored without its text, as an upload
-  that large is, and is attached to no project. Cancelling it gives the
+  that large is, and is attached to no space. Cancelling it gives the
   upload up, with its blocks and its key.
 - **Step 6, the storage allowance.** `storageQuotaBytes` ("Storage per
   person" under Settings; 100GB by default, 0 for no limit). What counts
@@ -157,21 +157,21 @@ choice an organization makes rather than a property of the code.
 
 ## What is in the way today
 
-| Where | What it does |
-| --- | --- |
-| `app/api/chat/attachments/route.ts:120` | `await request.arrayBuffer()` |
-| `lib/chat/artifact-routes.ts:177` (replace) | `await request.arrayBuffer()` |
-| `app/api/upload/[slotId]/route.ts:150` | collects chunks, `Buffer.concat` |
-| `app/api/code/projects/[projectId]/files/route.ts` | whole body, fixed 50 MiB (`UPLOAD_MAX_BYTES`) |
-| `app/api/fileshares/[shareId]/file/route.ts` | whole body |
-| `next.config.ts` `proxyClientMaxBodySize: '110mb'` | `proxy.ts` matches every route, so Next buffers each body up to this and cuts it off past it |
-| `@renkei/crypto` `sealBytesWithResourceKey` | one AES-256-GCM pass over the whole file; cannot be opened or sealed in pieces |
-| `lib/chat/attachments.ts` `createAttachment` | takes `bytes`, extracts text from them, seals, `putObject` |
-| `readAttachmentBytes` and its 12 callers | `getObject` then open whole; the download route included |
-| `@renkei/blob-store` `putObjectStream` | streams, but in fixed 8 MiB blocks: 50,000 blocks × 8 MiB caps an object at 390 GiB; each request has a 90s total timeout |
-| `lib/upload-executors.ts` | every executor takes a `Buffer` |
-| `@renkei/worker-kit` `readBody`; the fileshares, OnBase and sandbox workers | whole body into a `Buffer` |
-| `upload_slots.max_bytes`, `sandbox_files.size_bytes` | `integer` columns: nothing over 2 GiB fits |
+| Where                                                                       | What it does                                                                                                              |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `app/api/chat/attachments/route.ts:120`                                     | `await request.arrayBuffer()`                                                                                             |
+| `lib/chat/artifact-routes.ts:177` (replace)                                 | `await request.arrayBuffer()`                                                                                             |
+| `app/api/upload/[slotId]/route.ts:150`                                      | collects chunks, `Buffer.concat`                                                                                          |
+| `app/api/code/spaces/[spaceId]/files/route.ts`                              | whole body, fixed 50 MiB (`UPLOAD_MAX_BYTES`)                                                                             |
+| `app/api/fileshares/[shareId]/file/route.ts`                                | whole body                                                                                                                |
+| `next.config.ts` `proxyClientMaxBodySize: '110mb'`                          | `proxy.ts` matches every route, so Next buffers each body up to this and cuts it off past it                              |
+| `@renkei/crypto` `sealBytesWithResourceKey`                                 | one AES-256-GCM pass over the whole file; cannot be opened or sealed in pieces                                            |
+| `lib/chat/attachments.ts` `createAttachment`                                | takes `bytes`, extracts text from them, seals, `putObject`                                                                |
+| `readAttachmentBytes` and its 12 callers                                    | `getObject` then open whole; the download route included                                                                  |
+| `@renkei/blob-store` `putObjectStream`                                      | streams, but in fixed 8 MiB blocks: 50,000 blocks × 8 MiB caps an object at 390 GiB; each request has a 90s total timeout |
+| `lib/upload-executors.ts`                                                   | every executor takes a `Buffer`                                                                                           |
+| `@renkei/worker-kit` `readBody`; the fileshares, OnBase and sandbox workers | whole body into a `Buffer`                                                                                                |
+| `upload_slots.max_bytes`, `sandbox_files.size_bytes`                        | `integer` columns: nothing over 2 GiB fits                                                                                |
 
 `artifacts.size_bytes` is already `bigint`.
 
@@ -221,8 +221,8 @@ DELETE /api/uploads/{id}                 give up
 ```
 
 **Start** names the file (`filename`, `contentType`, `sizeBytes`) and
-where it goes (`chatId`, `projectId`, an `artifactId` to replace, a code
-project path, a file share path, or an upload slot). The route checks
+where it goes (`chatId`, `spaceId`, an `artifactId` to replace, a code
+space path, a file share path, or an upload slot). The route checks
 access to the target, `sizeBytes` against `maxUploadBytes`, and that the
 target can take a file that size (a slot for Jira cannot). It answers
 with the upload id, the part size and the part count.
@@ -258,7 +258,7 @@ scale: 4 TiB takes about 10 hours at 1 Gbit/s and about 4 days at
 100 Mbit/s.
 
 The existing one-shot routes (`PUT /api/chat/attachments`, the artifact
-replace, the code project file route, the file share route) stay for
+replace, the code space file route, the file share route) stay for
 files within the direct limit, for API callers and the specs that stage
 through them. They are rewritten on the same streaming writer: body to
 sealer to store, with a copy kept in memory only because the size is
@@ -374,29 +374,29 @@ refuses a larger one before fetching it. A new
 `openAttachmentStream(file, cipher, range?)` gives a stream of plaintext
 for everything else. Each current reader:
 
-| Reader | Change |
-| --- | --- |
-| Download (`attachments/[id]/route.ts`) | streams; sends `Content-Length` (the plaintext size is in the row); answers `Range`, so a browser resumes a broken download |
-| Copy to a share (`…/copy/route.ts`) | within the direct limit, as now; a stored file starts a transfer |
-| Stage into the sandbox (`sandbox-file-tools.ts`) | within the direct limit, as now; a stored file starts a transfer, bounded by the workspace's size |
-| Preview, chart source, image source, OCR, digest, prompt blocks | unchanged; they refuse a stored file with a message that says why |
-| Copy an artifact (`artifact-library.ts`) | within the direct limit, as now; a stored file starts a transfer |
-| Promote, replace | stream from one seal to another (promotion only ever applies to small files under a chat's key) |
-| Seal-in-place of a pre-envelope file | unchanged; those files are small |
+| Reader                                                          | Change                                                                                                                      |
+| --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| Download (`attachments/[id]/route.ts`)                          | streams; sends `Content-Length` (the plaintext size is in the row); answers `Range`, so a browser resumes a broken download |
+| Copy to a share (`…/copy/route.ts`)                             | within the direct limit, as now; a stored file starts a transfer                                                            |
+| Stage into the sandbox (`sandbox-file-tools.ts`)                | within the direct limit, as now; a stored file starts a transfer, bounded by the workspace's size                           |
+| Preview, chart source, image source, OCR, digest, prompt blocks | unchanged; they refuse a stored file with a message that says why                                                           |
+| Copy an artifact (`artifact-library.ts`)                        | within the direct limit, as now; a stored file starts a transfer                                                            |
+| Promote, replace                                                | stream from one seal to another (promotion only ever applies to small files under a chat's key)                             |
+| Seal-in-place of a pre-envelope file                            | unchanged; those files are small                                                                                            |
 
 ## Where a file can go
 
 A destination either streams or is bounded by the direct limit. A
 stored file reaches a streaming destination as a transfer (below).
 
-| Destination | Streams | Notes |
-| --- | --- | --- |
-| Artifact (chat, project, library) | yes | up to `maxUploadBytes` |
-| Sandbox workspace | yes | bounded by `sandboxWorkspaceMaxBytes` (at most 64GB); the fixed 50 MiB `UPLOAD_MAX_BYTES` goes |
-| Network share (SMB, SFTP) | yes | the worker pipes the body into the share; needs the SMB library to write from a stream — **to verify** |
-| OneDrive / SharePoint | yes | Graph upload sessions already send ranges; the executor reads the next range from the stream. Graph's own limit is 250GB |
-| OnBase | yes | already sent in parts; each part read from the stream |
-| Jira, JSM, Confluence, Webex, Outlook | no | one multipart form; capped at the direct limit |
+| Destination                           | Streams | Notes                                                                                                                    |
+| ------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------ |
+| Artifact (chat, space, library)       | yes     | up to `maxUploadBytes`                                                                                                   |
+| Sandbox workspace                     | yes     | bounded by `sandboxWorkspaceMaxBytes` (at most 64GB); the fixed 50 MiB `UPLOAD_MAX_BYTES` goes                           |
+| Network share (SMB, SFTP)             | yes     | the worker pipes the body into the share; needs the SMB library to write from a stream — **to verify**                   |
+| OneDrive / SharePoint                 | yes     | Graph upload sessions already send ranges; the executor reads the next range from the stream. Graph's own limit is 250GB |
+| OnBase                                | yes     | already sent in parts; each part read from the stream                                                                    |
+| Jira, JSM, Confluence, Webex, Outlook | no      | one multipart form; capped at the direct limit                                                                           |
 
 `lib/upload-executors.ts` changes its signature from `Buffer` to a
 source: `{ sizeBytes, stream(), bytes() }`, where `bytes()` is refused
@@ -447,16 +447,16 @@ How it runs:
   offset reached every few seconds.
 - **Resume.** A transfer that was interrupted (a worker restart, the
   destination away, the person pressing Pause) is claimed again and
-  carries on from where the *destination* says it is, not from the row's
+  carries on from where the _destination_ says it is, not from the row's
   last note. Each destination has a way to say so:
 
-  | Destination | How it resumes |
-  | --- | --- |
-  | Sandbox workspace | the worker writes to a hidden partial file and answers its length; a write names its offset; the file is renamed into place at the end |
-  | SFTP / SMB share | the same: a partial file, write at offset, rename |
-  | OneDrive / SharePoint | the upload session's `nextExpectedRanges` |
-  | OnBase | the parts already accepted |
-  | Another artifact (a copy) | the blocks already put, as with an upload |
+  | Destination               | How it resumes                                                                                                                         |
+  | ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+  | Sandbox workspace         | the worker writes to a hidden partial file and answers its length; a write names its offset; the file is renamed into place at the end |
+  | SFTP / SMB share          | the same: a partial file, write at offset, rename                                                                                      |
+  | OneDrive / SharePoint     | the upload session's `nextExpectedRanges`                                                                                              |
+  | OnBase                    | the parts already accepted                                                                                                             |
+  | Another artifact (a copy) | the blocks already put, as with an upload                                                                                              |
 
 - **Unlike a batch job's item**, a transfer is meant to be re-run after
   a crash: writing the same range twice costs nothing and bills nothing.
@@ -548,7 +548,7 @@ storage allowance is what keeps this bounded.
   through actions. `upload.model.test.ts` is its spec ("a part that
   fails three times pauses the upload and keeps what is stored").
 - The composer (`composer.model.ts`), the Artifacts page, the code
-  project's add-files modal and the Files browser use it. A file over
+  space's add-files modal and the Files browser use it. A file over
   the direct limit is accepted and marked as stored, with a line saying
   what that means; a file over `maxUploadBytes` is refused before
   anything is sent.
@@ -606,7 +606,7 @@ Each step leaves the app working and can merge alone.
 - When a person's sign-in or key delegation lapses during an upload or
   a transfer, it pauses, keeps what is stored, and carries on when they
   sign in again.
-- Code project files are bounded by the workspace's size only, not by
+- Code space files are bounded by the workspace's size only, not by
   `maxUploadBytes`.
 
 ## Open questions

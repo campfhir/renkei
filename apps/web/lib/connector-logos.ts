@@ -45,6 +45,7 @@ export const LOGO_FILE: Record<string, string> = {
   'salesforce-admin': 'salesforce',
   // Renkei's own built-in surfaces wear Renkei's mark — one file, many keys.
   cards: 'renkei',
+  projects: 'renkei',
   agents: 'renkei',
   'batch-jobs': 'renkei',
   logs: 'renkei',

@@ -6,7 +6,7 @@
  * checkboxes, a message, and the branch it lands on or a new one first
  * (`POST …/commit`, authored as the person like the chat's own tool).
  * Then what the same dialog becomes: the hash on its branch, a Push
- * button (`POST …/push`, the person's own grant on the project's git
+ * button (`POST …/push`, the person's own grant on the space's git
  * host), and the ask
  * that has the chat push and open the pull request. Files this browser
  * saved are tagged "edited here", files the chat's tools wrote in this

@@ -2,7 +2,7 @@
  * The preview helpers: what a name and a list of port names may be, the
  * system's port pool and its override, what the process is told for each
  * port, what the neighbours are told, and the header shaping both proxy
- * hops rely on — the session cookie never crossing into the project's
+ * hops rely on — the session cookie never crossing into the space's
  * server, hop-by-hop headers never crossing at all, and a server's own
  * redirect landing back inside the preview.
  */
@@ -136,15 +136,15 @@ describe('what the process is told', () => {
     expect(previewNeighbourEnvironment([])).toEqual({});
   });
 
-  it('addresses a preview through the project, the chat, a named port, or a token', () => {
-    expect(previewProxyPath({ projectId: 'p1', name: 'web' })).toBe(
-      '/api/code/projects/p1/previews/web/app/'
+  it('addresses a preview through the space, the chat, a named port, or a token', () => {
+    expect(previewProxyPath({ spaceId: 'p1', name: 'web' })).toBe(
+      '/api/code/spaces/p1/previews/web/app/'
     );
-    expect(previewProxyPath({ projectId: 'p1', chatId: 'c1', name: 'web' })).toBe(
-      '/api/code/projects/p1/chats/c1/previews/web/app/'
+    expect(previewProxyPath({ spaceId: 'p1', chatId: 'c1', name: 'web' })).toBe(
+      '/api/code/spaces/p1/chats/c1/previews/web/app/'
     );
-    expect(previewProxyPath({ projectId: 'p1', chatId: 'c1', name: 'web', port: 'api' })).toBe(
-      '/api/code/projects/p1/chats/c1/previews/web/ports/api/'
+    expect(previewProxyPath({ spaceId: 'p1', chatId: 'c1', name: 'web', port: 'api' })).toBe(
+      '/api/code/spaces/p1/chats/c1/previews/web/ports/api/'
     );
     expect(publicPreviewPath('tok')).toBe('/api/code/preview/tok/');
   });
@@ -177,10 +177,10 @@ describe('proxy headers', () => {
     expect(
       proxyResponseHeaders(
         { Location: '/login?next=%2F', 'Content-Type': 'text/html', Connection: 'close' },
-        '/api/code/projects/p1/previews/web/app/'
+        '/api/code/spaces/p1/previews/web/app/'
       )
     ).toEqual({
-      location: '/api/code/projects/p1/previews/web/app/login?next=%2F',
+      location: '/api/code/spaces/p1/previews/web/app/login?next=%2F',
       'content-type': 'text/html',
     });
     expect(proxyResponseHeaders({ location: 'https://elsewhere.example/x' }, '/p/')).toEqual({

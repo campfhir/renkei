@@ -1,6 +1,6 @@
 /**
- * The GitHub repositories the signed-in person may put in a code project
- * (GET, for the new-project form's browser), and creating a brand-new
+ * The GitHub repositories the signed-in person may put in a code space
+ * (GET, for the new-space form's browser), and creating a brand-new
  * empty one (POST, for its "Create new repository" tab). Reads/writes
  * GitHub with their own grant; bounded, GET read-only.
  */
@@ -13,9 +13,7 @@ import { optionalString, readJsonBody } from '@/lib/chat/route-support';
 
 export type { RepoChoice } from '@/lib/code/bitbucket-browse';
 
-export async function GET(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   if (!(await sandboxWorkspacesEnabled()))
@@ -29,9 +27,7 @@ export async function GET(
   return NextResponse.json({ repos: listed.repos });
 }
 
-export async function POST(
-  request: NextRequest
-): Promise<NextResponse> {
+export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   if (!(await sandboxWorkspacesEnabled()))

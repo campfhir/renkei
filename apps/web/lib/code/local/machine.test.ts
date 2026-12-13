@@ -12,7 +12,7 @@ import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { settle } from '@/lib/test-support/fake-clock';
 import { answerMachineCall, callMachine, connectedMachine, onWake } from './machine';
 import { machineToolNames, machineTools, machineWaitMs } from './tools';
@@ -23,7 +23,7 @@ const cipher = resourceCipher({ id: randomUUID(), key: Buffer.alloc(32, 7) });
 
 async function world() {
   const store = getDataStore();
-  const projectId = await store.chatProjects.create({
+  const spaceId = await store.spaces.create({
     ownerSubject: ADA,
     name: 'on my machine',
     description: null,
@@ -32,7 +32,7 @@ async function world() {
   });
   const chatId = await store.chats.create({
     ownerSubject: ADA,
-    projectId,
+    spaceId,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -40,7 +40,7 @@ async function world() {
   });
   const connection = randomUUID();
   const machine = await store.codeMachines.connect({
-    projectId,
+    spaceId,
     subject: ADA,
     label: 'laptop',
     root: '/home/ada/site',
@@ -48,7 +48,7 @@ async function world() {
     sendsQueue: true,
     now: new Date(),
   });
-  return { projectId, chatId, machine, connection };
+  return { spaceId, chatId, machine, connection };
 }
 
 /** The CLI's side: the next call the machine is handed, opened as its stream opens it. */
@@ -74,7 +74,7 @@ const text = (result: { content: unknown[] }) => {
   return isRecord(first) && isString(first.text) ? first.text : '';
 };
 
-describe('a local code project’s machine', () => {
+describe('a local code space’s machine', () => {
   afterEach(() => {
     jest.useRealTimers();
   });
@@ -196,7 +196,7 @@ describe('a local code project’s machine', () => {
   });
 
   it('hands a call out again to the stream that takes the machine over', async () => {
-    const { projectId, chatId, machine } = await world();
+    const { spaceId, chatId, machine } = await world();
     const asked = callMachine({
       machine,
       chatId,
@@ -208,7 +208,7 @@ describe('a local code project’s machine', () => {
     const first = await nextCall(machine.id);
     // The line dropped before the CLI answered; it connects again.
     const again = await getDataStore().codeMachines.connect({
-      projectId,
+      spaceId,
       subject: ADA,
       label: 'laptop',
       root: '/home/ada/site',
@@ -224,18 +224,18 @@ describe('a local code project’s machine', () => {
   });
 
   it('is connected only while its stream is seen, and only for the person whose it is', async () => {
-    const { projectId, machine, connection } = await world();
-    expect((await connectedMachine(projectId, ADA))?.label).toBe('laptop');
-    expect(await connectedMachine(projectId, 'machine-bob')).toBeNull();
+    const { spaceId, machine, connection } = await world();
+    expect((await connectedMachine(spaceId, ADA))?.label).toBe('laptop');
+    expect(await connectedMachine(spaceId, 'machine-bob')).toBeNull();
     await getDataStore().codeMachines.touch(machine.id, connection, new Date(Date.now() - 60_000));
-    expect(await connectedMachine(projectId, ADA)).toBeNull();
+    expect(await connectedMachine(spaceId, ADA)).toBeNull();
   });
 
   it('gives a turn the code tools bound to the machine, and says where it works', async () => {
-    const { projectId } = await world();
-    const project = await getProjectRow(projectId);
-    if (!project) throw new Error('no project');
-    const context = await localCodeContext(project, ADA);
+    const { spaceId } = await world();
+    const space = await getSpaceRow(spaceId);
+    if (!space) throw new Error('no space');
+    const context = await localCodeContext(space, ADA);
     const names = context.tools.map((tool) => tool.def.name);
     expect(names).toEqual(machineToolNames());
     // Files, commands and git; nothing that only a sandbox has.
@@ -254,10 +254,10 @@ describe('a local code project’s machine', () => {
   });
 
   it('gives a turn no code tools when nobody is connected, and refuses a call with the reason', async () => {
-    const { projectId } = await world();
-    const project = await getProjectRow(projectId);
-    if (!project) throw new Error('no project');
-    const context = await localCodeContext(project, 'machine-bob');
+    const { spaceId } = await world();
+    const space = await getSpaceRow(spaceId);
+    if (!space) throw new Error('no space');
+    const context = await localCodeContext(space, 'machine-bob');
     expect(context.tools).toEqual([]);
     expect(context.prompt).toMatchObject({ ready: false, machine: null });
     const refusal = machineToolsRefusal();
@@ -272,7 +272,7 @@ describe('a local code project’s machine', () => {
       subject: ADA,
       chatId,
       cipher,
-      projectId: machine.projectId,
+      spaceId: machine.spaceId,
       readOnly: true,
     };
     const refused = await tools
@@ -286,7 +286,7 @@ describe('a local code project’s machine', () => {
     expect(tools.get('code_git_commit')?.readOnly).toBeUndefined();
   });
 
-  it('runs git on the machine under a code project’s own names and inputs', async () => {
+  it('runs git on the machine under a code space’s own names and inputs', async () => {
     const { chatId, machine } = await world();
     const commit = machineTools(machine).find((tool) => tool.def.name === 'code_git_commit');
     if (!commit) throw new Error('no commit tool');
@@ -294,7 +294,7 @@ describe('a local code project’s machine', () => {
       subject: ADA,
       chatId,
       cipher,
-      projectId: machine.projectId,
+      spaceId: machine.spaceId,
       readOnly: false,
     };
     const asked = commit.execute({ message: 'Fix the login' }, context);

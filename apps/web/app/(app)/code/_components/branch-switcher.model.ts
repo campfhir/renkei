@@ -41,7 +41,7 @@ export type BranchAction =
   | { type: 'discardStarted' }
   | { type: 'discardRefused'; error: string; code: string | null }
   | { type: 'discarded' }
-  /** The project's own idea of the branch moved (a refresh). */
+  /** The space's own idea of the branch moved (a refresh). */
   | { type: 'branchChanged'; branch: string | null };
 
 export function initialBranch(branch: string | null): BranchState {

@@ -1,7 +1,7 @@
 // Package tools runs one code_* tool call on this machine: what the tools
-// of a local code project come down to (apps/web/lib/code/local/tools.ts
+// of a local code space come down to (apps/web/lib/code/local/tools.ts
 // names them and their inputs). Each answers the text the model reads, in
-// the form the same tool answers in a code project on the sandbox, so the
+// the form the same tool answers in a code space on the sandbox, so the
 // model works one way wherever the files are.
 package tools
 

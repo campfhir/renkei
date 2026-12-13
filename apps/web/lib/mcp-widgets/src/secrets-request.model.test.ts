@@ -11,7 +11,7 @@ import {
 
 const content = {
   previewId: 'p1',
-  projectId: 'proj-1',
+  spaceId: 'proj-1',
   repository: 'acme/site',
   host: 'github',
   environment: 'production',
@@ -59,7 +59,7 @@ describe('planSave', () => {
       ok: true,
       args: {
         previewId: 'p1',
-        projectId: 'proj-1',
+        spaceId: 'proj-1',
         environment: 'production',
         secrets: { DEPLOY_TOKEN: 's3cret' },
       },

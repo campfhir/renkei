@@ -1,8 +1,8 @@
 /**
  * The machine's folder changed: the Renkei CLI says so after each burst
  * of changes settles (apps/cli/internal/watch). Only that — nothing of
- * what changed is sent or kept; a project page open on the files reads
- * them again (`…/projects/[projectId]/files/watch`). Only the person
+ * what changed is sent or kept; a space page open on the files reads
+ * them again (`…/spaces/[spaceId]/files/watch`). Only the person
  * whose machine it is says it, and only while it is connected.
  */
 

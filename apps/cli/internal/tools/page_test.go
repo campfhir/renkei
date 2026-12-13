@@ -32,7 +32,7 @@ func TestThePageListsFoldersFirstAndNeverTheGitFolder(t *testing.T) {
 	}
 }
 
-func TestThePageStaysInTheProjectFolder(t *testing.T) {
+func TestThePageStaysInTheSpaceFolder(t *testing.T) {
 	root := t.TempDir()
 	for _, path := range []string{"../elsewhere", "/etc", ".git/config", ".git"} {
 		if answer := Run(context.Background(), root, "fs_list", Input{"path": path}); !answer.IsError {

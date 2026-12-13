@@ -87,10 +87,10 @@ describe('the branch’s own pipeline files', () => {
 
   it('are read from and committed to the branch, on the Runs tab’s routes', () => {
     expect(fileUrl('github', 'p1', 'release/2.0', 'ci.yml')).toBe(
-      '/api/code/projects/p1/actions/workflow-file?branch=release%2F2.0&name=ci.yml'
+      '/api/code/spaces/p1/actions/workflow-file?branch=release%2F2.0&name=ci.yml'
     );
     expect(fileUrl('bitbucket', 'p1', 'main', 'bitbucket-pipelines.yml')).toBe(
-      '/api/code/projects/p1/pipelines/config-file?branch=main'
+      '/api/code/spaces/p1/pipelines/config-file?branch=main'
     );
   });
 });

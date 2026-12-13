@@ -1,7 +1,7 @@
 /**
- * A project's Artifacts card (artifacts-card.model.ts), as a person on
- * the project's page would describe it. These were the rules
- * code-project-artifacts.spec.ts and artifacts.spec.ts walked by
+ * A space's Artifacts card (artifacts-card.model.ts), as a person on
+ * the space's page would describe it. These were the rules
+ * code-space-artifacts.spec.ts and artifacts.spec.ts walked by
  * pressing: ten at a time, the pager's ends, a detach on the last page,
  * the pager gone once everything fits, the counts under the list, and a
  * second press on remove sending nothing. The specs keep the card drawn

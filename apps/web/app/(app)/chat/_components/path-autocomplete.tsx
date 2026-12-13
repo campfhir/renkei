@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * `@` in a code project's composer completes a path in the repository.
+ * `@` in a code space's composer completes a path in the repository.
  * Typing `@` opens a small list over (or, when the box is near the top
  * of the window, under) the box; what is typed after it narrows the
  * list, each row showing where the typed text falls in its path; ↑↓
@@ -9,7 +9,7 @@
  * next `@`. Taking a row leaves `@path ` in the box — the model reads
  * it as any mention, and the chat's code tools know the path.
  *
- * The paths come from `…/code/projects/[id]/chats/[chatId]/find?q=`
+ * The paths come from `…/code/spaces/[id]/chats/[chatId]/find?q=`
  * (the checkout's own files once there is a checkout, the repository's
  * top level from its git host before that), asked for a beat after the
  * last keystroke and answered in order — an older answer never
@@ -33,12 +33,12 @@ import { createPortal } from 'react-dom';
 import { Icon, ICONS } from '@/components/icons';
 import { Spinner } from '@/components/skeleton';
 import { getJson } from '@/lib/fetch-json';
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import { useFloating } from '@/lib/floating';
 import { menuClass } from '@renkei/ui';
 
 export interface PathCompletionScope {
-  projectId: string;
+  spaceId: string;
   chatId: string;
 }
 
@@ -148,7 +148,7 @@ export function usePathCompletions({
     setLoading(true);
     const timer = setTimeout(() => {
       void getJson<{ paths: string[]; truncated: boolean }>(
-        `${codeProjectUrl(scope.projectId, scope.chatId)}/find?q=${encodeURIComponent(mention.query)}`
+        `${codeSpaceUrl(scope.spaceId, scope.chatId)}/find?q=${encodeURIComponent(mention.query)}`
       ).then((result) => {
         if (request !== requests.current) return;
         setLoading(false);

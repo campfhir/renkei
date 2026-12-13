@@ -32,6 +32,7 @@ export type ChordId =
   | 'organization'
   | 'notifications'
   | 'projects'
+  | 'spaces'
   | 'home'
   | 'artifacts';
 
@@ -62,6 +63,7 @@ export const CHORDS: Record<ChordId, ChordDef> = {
   organization: { code: 'Comma', key: ',', mod: true, alt: true, shift: true },
   notifications: { code: 'Digit1', key: '!', alt: true, shift: true, shiftImplied: true },
   projects: { code: 'KeyP', key: 'P', alt: true },
+  spaces: { code: 'KeyS', key: 'S', alt: true },
   home: { code: 'KeyH', key: 'H', alt: true },
   artifacts: { code: 'KeyA', key: 'A', alt: true },
 };
@@ -82,7 +84,8 @@ export const CHORD_HREFS: Partial<Record<ChordId, string>> = {
   preferences: '/preferences',
   organization: '/admin',
   notifications: '/notifications',
-  projects: '/chat/projects',
+  projects: '/projects',
+  spaces: '/spaces',
   home: '/',
   artifacts: '/chat/artifacts',
 };

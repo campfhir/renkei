@@ -1,5 +1,5 @@
 /**
- * The project page's one subscription to its files watch
+ * The space page's one subscription to its files watch
  * (`…/files/watch`, files-watch.ts), shared by whatever on the page
  * listens — the strip and the Files tab — so the page holds one stream,
  * not one per part. Opened with the first listener, closed with the last.
@@ -35,10 +35,10 @@ function dataOf(event: Event): unknown {
   }
 }
 
-export function subscribeFilesWatch(projectId: string, listener: Listener): () => void {
-  let entry = open.get(projectId);
+export function subscribeFilesWatch(spaceId: string, listener: Listener): () => void {
+  let entry = open.get(spaceId);
   if (!entry) {
-    const source = new EventSource(`/api/code/local/projects/${projectId}/files/watch`);
+    const source = new EventSource(`/api/code/local/spaces/${spaceId}/files/watch`);
     const created: Subscription = { source, listeners: new Set(), last: undefined };
     source.addEventListener('machine', (event) => {
       const machine = watchedMachineOf(dataOf(event));
@@ -51,7 +51,7 @@ export function subscribeFilesWatch(projectId: string, listener: Listener): () =
       for (const each of created.listeners) each({ type: 'changed', at });
     });
     entry = created;
-    open.set(projectId, entry);
+    open.set(spaceId, entry);
   } else if (entry.last !== undefined) {
     // A listener that joins late hears the machine as it stands.
     listener({ type: 'machine', machine: entry.last });
@@ -62,7 +62,7 @@ export function subscribeFilesWatch(projectId: string, listener: Listener): () =
     joined.listeners.delete(listener);
     if (joined.listeners.size === 0) {
       joined.source.close();
-      open.delete(projectId);
+      open.delete(spaceId);
     }
   };
 }

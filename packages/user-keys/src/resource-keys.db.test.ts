@@ -61,11 +61,11 @@ maybe('held keys and the resource key store', () => {
   const friend = `friend-${suiteId.slice(0, 8)}`;
   const stranger = `stranger-${suiteId.slice(0, 8)}`;
   let chatId = '';
-  let projectId = '';
-  let projectChatId = '';
+  let spaceId = '';
+  let spaceChatId = '';
   let ref = { kind: 'chat' as const, resourceId: '' };
-  let projectRef = { kind: 'chat_project' as const, resourceId: '' };
-  let projectChatRef = { kind: 'chat' as const, resourceId: '' };
+  let spaceRef = { kind: 'space' as const, resourceId: '' };
+  let spaceChatRef = { kind: 'chat' as const, resourceId: '' };
   let ownerKeys: BrowserKeys;
   let ownerSession: string;
   let friendKeys: BrowserKeys;
@@ -76,7 +76,7 @@ maybe('held keys and the resource key store', () => {
   async function newChat(ownerSubject: string): Promise<string> {
     return getDataStore().chats.create({
       ownerSubject,
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,
@@ -91,16 +91,16 @@ maybe('held keys and the resource key store', () => {
 
   beforeAll(async () => {
     chatId = await newChat(owner);
-    projectChatId = await newChat(owner);
-    projectId = await getDataStore().chatProjects.create({
+    spaceChatId = await newChat(owner);
+    spaceId = await getDataStore().spaces.create({
       ownerSubject: owner,
       name: 'P',
       description: null,
       toolConfig: null,
     });
     ref = { kind: 'chat', resourceId: chatId };
-    projectRef = { kind: 'chat_project', resourceId: projectId };
-    projectChatRef = { kind: 'chat', resourceId: projectChatId };
+    spaceRef = { kind: 'space', resourceId: spaceId };
+    spaceChatRef = { kind: 'chat', resourceId: spaceChatId };
     instance = await registerTestInstance();
     const enrolledOwner = await enrollTestPerson({
       subject: owner,
@@ -272,18 +272,18 @@ maybe('held keys and the resource key store', () => {
     });
   });
 
-  it('a chat’s key under its project’s opens for whoever opens the project', async () => {
-    expect((await createResourceKey(projectRef, owner)).ok).toBe(true);
-    expect((await createResourceKey(projectChatRef, owner)).ok).toBe(true);
-    expect((await wrapResourceKeyUnder(projectChatRef, owner, projectRef)).ok).toBe(true);
-    const beforeShare = await openResourceKey(projectChatRef, friend);
+  it('a chat’s key under its space’s opens for whoever opens the space', async () => {
+    expect((await createResourceKey(spaceRef, owner)).ok).toBe(true);
+    expect((await createResourceKey(spaceChatRef, owner)).ok).toBe(true);
+    expect((await wrapResourceKeyUnder(spaceChatRef, owner, spaceRef)).ok).toBe(true);
+    const beforeShare = await openResourceKey(spaceChatRef, friend);
     expect(!beforeShare.ok && beforeShare.err.type).toBe('NO_ACCESS');
-    expect((await shareResourceKey(projectRef, owner, friend)).ok).toBe(true);
-    const asFriend = await openResourceKey(projectChatRef, friend);
-    const asOwner = await openResourceKey(projectChatRef, owner);
+    expect((await shareResourceKey(spaceRef, owner, friend)).ok).toBe(true);
+    const asFriend = await openResourceKey(spaceChatRef, friend);
+    const asOwner = await openResourceKey(spaceChatRef, owner);
     expect(asFriend.ok && asOwner.ok && asFriend.val.key.equals(asOwner.val.key)).toBe(true);
-    const many = await openResourceKeys('chat', [{ resourceId: projectChatId, subject: friend }]);
-    expect(many.has(projectChatId)).toBe(true);
+    const many = await openResourceKeys('chat', [{ resourceId: spaceChatId, subject: friend }]);
+    expect(many.has(spaceChatId)).toBe(true);
   });
 
   it('seals a person-only value under the key its scope names', async () => {
@@ -434,8 +434,8 @@ maybe('held keys and the resource key store', () => {
   });
 
   it('deleting the key removes every wrapping; the prune catches a key whose chat is gone', async () => {
-    await deleteResourceKey(projectChatRef);
-    expect(await listResourceKeyHolders(projectChatRef)).toEqual([]);
+    await deleteResourceKey(spaceChatRef);
+    expect(await listResourceKeyHolders(spaceChatRef)).toEqual([]);
     const orphan = randomUUID();
     // A key minted for a chat that never came to be (or was deleted around it).
     await getDataStore().resourceKeys.insertIfAbsent('chat', orphan);

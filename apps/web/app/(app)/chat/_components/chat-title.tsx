@@ -6,8 +6,8 @@
  * on hover) a pencil beside it, turns it into a field; Enter or leaving
  * the field saves, Escape puts the old name back. On a narrow screen the
  * pencil is dropped in favor of the title bar's overflow menu, which has
- * its own Rename. Under the name, the project the chat sits in, when it
- * does — and, for a code project, the branch its checkout is on right
+ * its own Rename. Under the name, the space the chat sits in, when it
+ * does — and, for a code space, the branch its checkout is on right
  * now, read-only (switching a code chat's worktree to another
  * branch is "Switch branch" in the title bar's own overflow menu —
  * branch-switcher.tsx's `BranchPickerModal` — not anything rendered
@@ -23,13 +23,13 @@ import { iconButtonClass } from '@renkei/ui';
 
 export default function ChatTitle({
   title,
-  project,
+  space,
   tag = null,
   canRename,
   onRename,
 }: {
   title: string;
-  project: { id: string; name: string; href: string; branch?: string | null } | null;
+  space: { id: string; name: string; href: string; branch?: string | null } | null;
   /** A short word after the name — what state the chat is in, when that matters. */
   tag?: string | null;
   canRename: boolean;
@@ -112,24 +112,24 @@ export default function ChatTitle({
           ) : null}
         </div>
       )}
-      {project ? (
+      {space ? (
         <div className="flex min-w-0 items-center gap-1 text-xs text-gray-500">
           <Link
-            href={project.href}
+            href={space.href}
             className="flex min-w-0 shrink items-center gap-1 hover:text-gray-800 hover:underline dark:hover:text-gray-200"
           >
             <Icon path={ICONS.folder} className="h-3 w-3 shrink-0" />
-            <span className="truncate">{project.name}</span>
+            <span className="truncate">{space.name}</span>
           </Link>
-          {project.branch ? (
+          {space.branch ? (
             <span
               className="flex min-w-0 shrink items-center gap-0.5 font-mono"
-              title={`The checkout is on ${project.branch}`}
+              title={`The checkout is on ${space.branch}`}
               data-testid="chat-branch"
             >
               <span aria-hidden="true">·</span>
               <Icon path={ICONS.gitBranch} className="h-3 w-3 shrink-0" />
-              <span className="truncate">{project.branch}</span>
+              <span className="truncate">{space.branch}</span>
             </span>
           ) : null}
         </div>

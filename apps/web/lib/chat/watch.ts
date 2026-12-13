@@ -53,7 +53,7 @@ export function watchEvents(
     turnId: string | null;
     queue: QueuedSend[];
     threadAt: string | null;
-    /** Undefined for a chat that is not a local code project's. */
+    /** Undefined for a chat that is not a local code space's. */
     machine?: MachineView | null;
   }
 ): { events: WatchEvent[]; told: Watched } {

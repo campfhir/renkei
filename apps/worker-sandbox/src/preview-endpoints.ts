@@ -1,5 +1,5 @@
 /**
- * The HTTP surface for code project previews — dispatched from server.ts:
+ * The HTTP surface for code space previews — dispatched from server.ts:
  *
  *   POST /v1/previews/start  { subject, id, name, command, ports: [{name, token?, url}], waitMs? }
  *   POST /v1/previews/list   { subject }

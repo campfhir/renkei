@@ -448,7 +448,7 @@ export interface RecordLlmCallInput {
    * `context_window`: a call made beside a chat's turn rather than as one —
    * the automatic title (chat-title-tools.ts). Counted in the totals, never
    * in a chat's own turns or the auto-compaction budget.
-   * `instructions_refine`: a project's instructions rewritten on an
+   * `instructions_refine`: a space's instructions rewritten on an
    * editor's ask (apps/web/lib/chat/refine-instructions.ts).
    * `prompt_refine`: a library prompt rewritten or drafted on an editor's
    * ask (apps/web/lib/chat/refine-prompt.ts), one row per model call.
@@ -458,6 +458,10 @@ export interface RecordLlmCallInput {
    * `briefing`: a person's Home briefing written in the background
    * (apps/worker-agents/src/briefing.ts), one row per model call. Never
    * counted against their token limits (the store's UNMETERED_PURPOSES).
+   * `project_lead`: choosing which of a person's bots takes a project
+   * deliverable (apps/web/lib/projects/lead-bot.ts), attributed to them.
+   * `project_update`: drafting a project's update from its plan
+   * (apps/web/lib/projects/update-draft.ts), attributed to who asked.
    */
   purpose:
     | 'run'
@@ -468,7 +472,9 @@ export interface RecordLlmCallInput {
     | 'instructions_refine'
     | 'prompt_refine'
     | 'pipeline_assistant'
-    | 'briefing';
+    | 'briefing'
+    | 'project_lead'
+    | 'project_update';
   /** Every prompt token the model read, cache-served or not. */
   inputTokens: number;
   outputTokens: number;

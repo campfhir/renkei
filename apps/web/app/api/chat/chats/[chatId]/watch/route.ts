@@ -8,7 +8,7 @@
  * the owner, `queue` (`{ queue }`): each once at the start and then when
  * it changes; and `thread`, when the thread has grown since the last
  * look, for a reply that began and ended between two of them; and, for a
- * local code project's chat, `machine` (`{ machine }`, null while the
+ * local code space's chat, `machine` (`{ machine }`, null while the
  * watcher's machine is not connected), at the start and when it changes,
  * which the page uses to send or hold its messages. The turn
  * itself is followed on its own stream (`…/turns/[turnId]/stream`).
@@ -25,7 +25,7 @@ import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { resolveChatAccess } from '@/lib/chat/access';
 import { loadQueuedSends } from '@/lib/chat/queued-sends';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { getChatRow } from '@/lib/chat/store';
 import { connectedMachine, machineView } from '@/lib/code/local/machine';
 import { chatRequestContext } from '@/lib/chat/route-support';
@@ -52,9 +52,9 @@ export async function GET(
   // Only the owner sends, so only the owner has a queue to hear of.
   const owner = access.role === 'owner';
   const subject = ready.context.session.subject;
-  // A local code project's chat also says whether the watcher's machine is connected.
-  const project = access.chat.projectId ? await getProjectRow(access.chat.projectId) : null;
-  const localProjectId = project?.local ? project.id : null;
+  // A local code space's chat also says whether the watcher's machine is connected.
+  const space = access.chat.spaceId ? await getSpaceRow(access.chat.spaceId) : null;
+  const localSpaceId = space?.local ? space.id : null;
 
   const encoder = new TextEncoder();
   let closed = false;
@@ -81,8 +81,8 @@ export async function GET(
             getActiveTurn(chatId),
             owner ? loadQueuedSends(chatId) : Promise.resolve([]),
             getChatRow(chatId),
-            localProjectId
-              ? connectedMachine(localProjectId, subject).then(machineView)
+            localSpaceId
+              ? connectedMachine(localSpaceId, subject).then(machineView)
               : Promise.resolve(undefined),
           ]);
           // The chat was deleted while it was watched.

@@ -77,7 +77,7 @@ describe('reading the page', () => {
     expect(pipelinesUrl('just-a-name')).toBeNull();
   });
 
-  it('names the project’s branch, or the default one when it has none', () => {
+  it('names the space’s branch, or the default one when it has none', () => {
     expect(branchLabel('main')).toBe('main');
     expect(branchLabel('')).toBe('the default branch');
   });
@@ -103,7 +103,7 @@ describe('starting a run', () => {
     expect(canRun(initialPipelines, true)).toBe(false);
   });
 
-  it('opens on the project’s branch, as a branch, with the ref’s default pipeline', () => {
+  it('opens on the space’s branch, as a branch, with the ref’s default pipeline', () => {
     const state = run([{ type: 'runOpened', defaultRef: 'main' }], opened({ enabled: true }));
     expect(state.runDraft).toEqual({ ref: 'main', refType: 'branch', pattern: '' });
   });

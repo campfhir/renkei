@@ -51,7 +51,7 @@ function deployment(patch: Partial<DeploymentView>): DeploymentView {
 const devRun = deployment({});
 const DATA: EnvironmentsData = {
   host: 'bitbucket',
-  project: { name: 'Billing', repo: 'acme/app' },
+  space: { name: 'Billing', repo: 'acme/app' },
   canEdit: true,
   environments: [
     {
@@ -245,7 +245,7 @@ describe('assigning a branch', () => {
 });
 
 describe('adding, renaming and removing', () => {
-  it('a new environment is named as the project likes and shown once saved', () => {
+  it('a new environment is named as the space likes and shown once saved', () => {
     const state = page(
       {},
       { type: 'formOpened', kind: 'add' },

@@ -44,10 +44,10 @@ import {
 } from '@/lib/chat/local-tools';
 import type { McpToolResult } from '@renkei/mcp-client';
 import { commitAuthorFor, resolveWorkspaceGitAccess } from '@/lib/sandbox/workspace-git';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { recordAuditEvent } from '@/lib/audit-events';
 import { hostAdapterFor } from './repo-host';
-import { chatBranchName } from './projects';
+import { chatBranchName } from './spaces';
 import { cleanupRefusal, deleteRemoteBranch } from './branch-cleanup';
 
 export interface GitToolDeps {
@@ -142,7 +142,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
     );
   };
 
-  /** A read ticket on the project's host for one fetch, or the refusal to show. */
+  /** A read ticket on the space's host for one fetch, or the refusal to show. */
   const readTicket = async (context: LocalToolContext) => {
     const credential = await resolveWorkspaceGitAccess(
       {
@@ -209,7 +209,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
       def: {
         name: 'code_git_fetch',
         description:
-          'Fetch origin with the person’s own access to the project’s git host, so origin/<branch> ' +
+          'Fetch origin with the person’s own access to the space’s git host, so origin/<branch> ' +
           'names are current — before a rebase onto origin/main, or to see what others pushed ' +
           '(code_git_log with ref "origin/main"). Nothing in the working tree changes. branch ' +
           'fetches one branch; prune forgets remote branches that are gone.',
@@ -528,7 +528,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
           'A branch with an open pull request is refused (deleting it would close the pull ' +
           'request). Cleaning up the chat’s own branch also removes this chat’s worktree: do it ' +
           'last, after everything is merged and pushed — any later code_* call starts a fresh ' +
-          'worktree from the project’s branch — and it is refused while the worktree has ' +
+          'worktree from the space’s branch — and it is refused while the worktree has ' +
           'uncommitted changes. Set remote false to keep the remote branch.',
         inputSchema: {
           type: 'object',
@@ -541,14 +541,14 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
       },
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
-        if (!context.projectId) return errorResult('This chat is not in a code project.');
+        if (!context.spaceId) return errorResult('This chat is not in a code space.');
         const branch = str(input.branch).trim();
-        const project = await getProjectRow(context.projectId);
+        const space = await getSpaceRow(context.spaceId);
         const adapter = hostAdapterFor(deps.repoProvider, {
           subject: context.subject,
           origin: deps.origin,
         });
-        if (!adapter) return errorResult('This project’s host is not supported.');
+        if (!adapter) return errorResult('This space’s host is not supported.');
         const open = await adapter.listPullRequests(deps.repoFullName, { state: 'open', max: 100 });
         if (!open.ok) {
           return errorResult(
@@ -558,7 +558,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
         const refusal = cleanupRefusal({
           branch,
           chatId: context.chatId,
-          baseBranch: project?.repo?.branch ?? null,
+          baseBranch: space?.repo?.branch ?? null,
           openPullRequestBranches: open.pullRequests.map((pr) => pr.sourceBranch),
         });
         if (refusal) return errorResult(refusal);
@@ -596,7 +596,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
           const removed = await sbWorkspaceDelete(target, ref.id);
           notes.push(
             removed.ok
-              ? 'Removed this chat’s worktree; the next code_* call starts a fresh one from the project’s branch.'
+              ? 'Removed this chat’s worktree; the next code_* call starts a fresh one from the space’s branch.'
               : 'This chat’s worktree could not be removed now; the sandbox removes it when it expires.'
           );
         } else {
@@ -615,10 +615,10 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.branch_cleaned_up',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
-            projectId: context.projectId,
+            spaceId: context.spaceId,
             chatId: context.chatId,
             branch,
             remote: input.remote !== false,

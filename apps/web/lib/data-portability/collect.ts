@@ -1,7 +1,7 @@
 /**
  * A person's data, gathered for export: who they are, every preference
- * they saved, their memory, the projects they own (instructions and
- * project memory), and every chat they own — archived and temporary ones
+ * they saved, their memory, the spaces they own (instructions and
+ * space memory), and every chat they own — archived and temporary ones
  * too — with its messages opened under the chat's own key, the files
  * attached to each message listed (not their bytes), and its latest
  * compaction summary.
@@ -9,7 +9,7 @@
  * Everything is read as the owner, through the same modules the pages
  * use, so a chat whose key cannot be opened right now comes out with its
  * messages as markers and `keyUnavailable` set, rather than failing the
- * whole export. Chats in someone else's project are the person's own and
+ * whole export. Chats in someone else's space are the person's own and
  * come too; other people's chats they can merely read do not.
  */
 
@@ -17,16 +17,10 @@ import { getDataStore, type ChatRecord } from '@renkei/db';
 import { cipherFor } from '@/lib/chat/chat-keys';
 import { listMessages } from '@/lib/chat/messages';
 import { latestChatSummary } from '@/lib/chat/compaction';
-import { listOwnedProjects, listProjectsById, openProjectInstructions } from '@/lib/chat/projects';
-import { PROJECT_MEMORY_HARD_CAP, readProjectMemory } from '@/lib/chat/memory';
+import { listOwnedSpaces, listSpacesById, openSpaceInstructions } from '@/lib/chat/spaces';
+import { SPACE_MEMORY_HARD_CAP, readSpaceMemory } from '@/lib/chat/memory';
 import { USER_MEMORY_HARD_CAP, readUserMemory } from '@/lib/chat/user-memory';
-import type {
-  ExportAttachment,
-  ExportChat,
-  ExportData,
-  ExportMemory,
-  ExportProject,
-} from './types';
+import type { ExportAttachment, ExportChat, ExportData, ExportMemory, ExportSpace } from './types';
 
 /** Far above any real account; the store wants a bound. */
 const MAX_CHATS = 100_000;
@@ -65,7 +59,7 @@ async function inBatches<T, R>(
 async function collectChat(
   chat: ChatRecord,
   subject: string,
-  projectNames: Map<string, string>
+  spaceNames: Map<string, string>
 ): Promise<ExportChat> {
   const cipher = await cipherFor('chat', chat, subject, 'owner');
   const [messages, attachments, summary] = await Promise.all([
@@ -84,8 +78,8 @@ async function collectChat(
   return {
     id: chat.id,
     title: chat.title,
-    projectId: chat.projectId,
-    projectName: chat.projectId ? (projectNames.get(chat.projectId) ?? null) : null,
+    spaceId: chat.spaceId,
+    spaceName: chat.spaceId ? (spaceNames.get(chat.spaceId) ?? null) : null,
     archived: chat.archivedAt !== null,
     temporary: chat.temporary,
     keyUnavailable: cipher.unavailable !== null,
@@ -105,22 +99,22 @@ async function collectChat(
   };
 }
 
-async function collectProjects(subject: string): Promise<ExportProject[]> {
-  const projects = await listOwnedProjects(subject);
-  return inBatches(projects, CONCURRENCY, async (project) => {
-    const cipher = await cipherFor('chat_project', project, subject, 'owner');
-    const memory = await readProjectMemory(project.id, cipher, {
-      maxEntries: PROJECT_MEMORY_HARD_CAP,
+async function collectSpaces(subject: string): Promise<ExportSpace[]> {
+  const spaces = await listOwnedSpaces(subject);
+  return inBatches(spaces, CONCURRENCY, async (space) => {
+    const cipher = await cipherFor('space', space, subject, 'owner');
+    const memory = await readSpaceMemory(space.id, cipher, {
+      maxEntries: SPACE_MEMORY_HARD_CAP,
     });
     return {
-      id: project.id,
-      kind: project.kind,
-      name: project.name,
-      description: project.description,
-      instructions: openProjectInstructions(project, cipher),
-      repo: project.repo,
-      createdAt: iso(project.createdAt),
-      updatedAt: iso(project.updatedAt),
+      id: space.id,
+      kind: space.kind,
+      name: space.name,
+      description: space.description,
+      instructions: openSpaceInstructions(space, cipher),
+      repo: space.repo,
+      createdAt: iso(space.createdAt),
+      updatedAt: iso(space.updatedAt),
       memory: memoryOf(memory),
     };
   });
@@ -128,18 +122,18 @@ async function collectProjects(subject: string): Promise<ExportProject[]> {
 
 export async function collectExportData(subject: string, now: Date): Promise<ExportData> {
   const store = getDataStore();
-  const [identity, preferences, memory, projects, chats] = await Promise.all([
+  const [identity, preferences, memory, spaces, chats] = await Promise.all([
     store.identities.get(subject),
     store.userPreferences.listBySubject(subject),
     readUserMemory(subject, { maxEntries: USER_MEMORY_HARD_CAP }),
-    collectProjects(subject),
+    collectSpaces(subject),
     store.chats.listOwned(subject, { includeArchived: true, limit: MAX_CHATS }),
   ]);
-  const projectIds = [
-    ...new Set(chats.map((chat) => chat.projectId).filter((id): id is string => id !== null)),
+  const spaceIds = [
+    ...new Set(chats.map((chat) => chat.spaceId).filter((id): id is string => id !== null)),
   ];
-  const projectNames = new Map(
-    (await listProjectsById(projectIds)).map((project) => [project.id, project.name])
+  const spaceNames = new Map(
+    (await listSpacesById(spaceIds)).map((space) => [space.id, space.name])
   );
   return {
     exportedAt: iso(now),
@@ -150,7 +144,7 @@ export async function collectExportData(subject: string, now: Date): Promise<Exp
     },
     preferences,
     memory: memoryOf(memory),
-    projects,
-    chats: await inBatches(chats, CONCURRENCY, (chat) => collectChat(chat, subject, projectNames)),
+    spaces,
+    chats: await inBatches(chats, CONCURRENCY, (chat) => collectChat(chat, subject, spaceNames)),
   };
 }

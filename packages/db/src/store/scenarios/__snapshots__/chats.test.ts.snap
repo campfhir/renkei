@@ -37,7 +37,7 @@ exports[`scenarios: chats chatAgents.addMember: added once; a second add is refu
 }
 `;
 
-exports[`scenarios: chats chatAgents.addProjectAgent: added once; a second add is refused and changes nothing 1`] = `
+exports[`scenarios: chats chatAgents.addSpaceAgent: added once; a second add is refused and changes nothing 1`] = `
 {
   "again": false,
   "chat": [
@@ -47,7 +47,7 @@ exports[`scenarios: chats chatAgents.addProjectAgent: added once; a second add i
       "createdAt": {
         "$date": "2026-01-01T00:11:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
     {
       "addedBy": "ann",
@@ -55,14 +55,14 @@ exports[`scenarios: chats chatAgents.addProjectAgent: added once; a second add i
       "createdAt": {
         "$date": "2026-01-01T00:12:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
   ],
   "code": [
     {
       "addedBy": "ann",
       "agentId": "00000000-0000-4000-8000-000000000931",
-      "projectId": "00000000-0000-4000-8000-000000000102",
+      "spaceId": "00000000-0000-4000-8000-000000000102",
     },
   ],
   "first": true,
@@ -230,7 +230,7 @@ exports[`scenarios: chats chatAgents.listMembers: in the order added; each chat 
 ]
 `;
 
-exports[`scenarios: chats chatAgents.listProjectAgents: in the order added; each project its own 1`] = `
+exports[`scenarios: chats chatAgents.listSpaceAgents: in the order added; each space its own 1`] = `
 [
   [
     {
@@ -239,7 +239,7 @@ exports[`scenarios: chats chatAgents.listProjectAgents: in the order added; each
       "createdAt": {
         "$date": "2026-01-01T00:11:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
     {
       "addedBy": "ann",
@@ -247,7 +247,7 @@ exports[`scenarios: chats chatAgents.listProjectAgents: in the order added; each
       "createdAt": {
         "$date": "2026-01-01T00:12:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
   ],
   [],
@@ -304,7 +304,7 @@ exports[`scenarios: chats chatAgents.removeMember: taken out of that chat only; 
 ]
 `;
 
-exports[`scenarios: chats chatAgents.removeProjectAgent: removed from that project only; removing again says so 1`] = `
+exports[`scenarios: chats chatAgents.removeSpaceAgent: removed from that space only; removing again says so 1`] = `
 [
   true,
   false,
@@ -315,7 +315,7 @@ exports[`scenarios: chats chatAgents.removeProjectAgent: removed from that proje
       "createdAt": {
         "$date": "2026-01-01T00:12:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000101",
+      "spaceId": "00000000-0000-4000-8000-000000000101",
     },
   ],
   [
@@ -325,7 +325,7 @@ exports[`scenarios: chats chatAgents.removeProjectAgent: removed from that proje
       "createdAt": {
         "$date": "2026-01-01T00:11:00.000Z",
       },
-      "projectId": "00000000-0000-4000-8000-000000000103",
+      "spaceId": "00000000-0000-4000-8000-000000000103",
     },
   ],
 ]
@@ -394,348 +394,6 @@ exports[`scenarios: chats chatModels.listImageModels: enabled image models by la
       "apiSurface": "images",
     },
   },
-]
-`;
-
-exports[`scenarios: chats chatProjects.appendMemory: appends and trims the oldest entries beyond keep 1`] = `
-{
-  "bob": [
-    "00000000-0000-4000-8000-000000000805",
-  ],
-  "rows": [
-    [
-      "entry",
-      "sealed-new",
-      "00000000-0000-4000-8000-000000000201",
-    ],
-    [
-      "entry",
-      "sealed-2",
-      null,
-    ],
-    [
-      "summary",
-      "sealed-4",
-      null,
-    ],
-  ],
-}
-`;
-
-exports[`scenarios: chats chatProjects.create: chat, code and local code projects 1`] = `
-[
-  {
-    "description": null,
-    "instructions": null,
-    "kind": "chat",
-    "local": false,
-    "name": "n",
-    "repo": [
-      null,
-      null,
-      null,
-    ],
-    "toolConfig": {
-      "connectors": [],
-    },
-    "workspaceId": null,
-  },
-  {
-    "description": "d",
-    "instructions": null,
-    "kind": "code",
-    "local": false,
-    "name": "c",
-    "repo": [
-      "github",
-      "a/b",
-      null,
-    ],
-    "toolConfig": null,
-    "workspaceId": null,
-  },
-  {
-    "description": null,
-    "instructions": null,
-    "kind": "code",
-    "local": true,
-    "name": "l",
-    "repo": [
-      null,
-      null,
-      null,
-    ],
-    "toolConfig": null,
-    "workspaceId": null,
-  },
-]
-`;
-
-exports[`scenarios: chats chatProjects.delete: owner only; memory goes, chats stay outside 1`] = `
-[
-  false,
-  true,
-  null,
-  [],
-  null,
-]
-`;
-
-exports[`scenarios: chats chatProjects.forgetMemory: by id within the project, or all 1`] = `
-[
-  0,
-  1,
-  [
-    "00000000-0000-4000-8000-000000000802",
-    "00000000-0000-4000-8000-000000000803",
-    "00000000-0000-4000-8000-000000000804",
-  ],
-  3,
-  [
-    "00000000-0000-4000-8000-000000000805",
-  ],
-]
-`;
-
-exports[`scenarios: chats chatProjects.get: chat and code projects; missing 1`] = `
-[
-  {
-    "createdAt": {
-      "$date": "2026-01-01T00:01:00.000Z",
-    },
-    "description": "first",
-    "id": "00000000-0000-4000-8000-000000000101",
-    "instructions": "sealed-instructions",
-    "kind": "chat",
-    "llmModelId": null,
-    "local": false,
-    "name": "alpha",
-    "ownerSubject": "ann",
-    "repoBranch": null,
-    "repoFullName": null,
-    "repoProvider": null,
-    "toolConfig": {
-      "connectors": [
-        "jira",
-      ],
-    },
-    "toolPermissions": null,
-    "updatedAt": {
-      "$date": "2026-01-01T00:10:00.000Z",
-    },
-    "workspaceId": null,
-  },
-  {
-    "createdAt": {
-      "$date": "2026-01-01T00:02:00.000Z",
-    },
-    "description": null,
-    "id": "00000000-0000-4000-8000-000000000102",
-    "instructions": null,
-    "kind": "code",
-    "llmModelId": null,
-    "local": false,
-    "name": "beta",
-    "ownerSubject": "ann",
-    "repoBranch": "main",
-    "repoFullName": "acme/beta",
-    "repoProvider": "github",
-    "toolConfig": null,
-    "toolPermissions": null,
-    "updatedAt": {
-      "$date": "2026-01-01T00:10:00.000Z",
-    },
-    "workspaceId": "00000000-0000-4000-8000-000000000901",
-  },
-  null,
-]
-`;
-
-exports[`scenarios: chats chatProjects.listByIds: by update or by name; unknown ids left out 1`] = `
-[
-  [
-    "00000000-0000-4000-8000-000000000101",
-    "00000000-0000-4000-8000-000000000102",
-    "00000000-0000-4000-8000-000000000103",
-  ],
-  [
-    "alpha",
-    "beta",
-    "gamma",
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: chats chatProjects.listMemory: newest first, ties by id, bounded 1`] = `
-[
-  [
-    {
-      "authorSubject": "bob",
-      "chatId": null,
-      "content": "sealed-2",
-      "createdAt": {
-        "$date": "2026-01-01T00:03:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000000802",
-      "kind": "entry",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "authorSubject": "ann",
-      "chatId": null,
-      "content": "sealed-3",
-      "createdAt": {
-        "$date": "2026-01-01T00:03:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000000803",
-      "kind": "entry",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "authorSubject": "bob",
-      "chatId": null,
-      "content": "sealed-4",
-      "createdAt": {
-        "$date": "2026-01-01T00:02:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000000804",
-      "kind": "summary",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-    {
-      "authorSubject": "ann",
-      "chatId": "00000000-0000-4000-8000-000000000201",
-      "content": "sealed-1",
-      "createdAt": {
-        "$date": "2026-01-01T00:01:00.000Z",
-      },
-      "id": "00000000-0000-4000-8000-000000000801",
-      "kind": "entry",
-      "projectId": "00000000-0000-4000-8000-000000000101",
-    },
-  ],
-  [
-    "00000000-0000-4000-8000-000000000802",
-    "00000000-0000-4000-8000-000000000803",
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: chats chatProjects.listOwned: newest first with id ties 1`] = `
-[
-  [
-    "00000000-0000-4000-8000-000000000101",
-    "00000000-0000-4000-8000-000000000102",
-  ],
-  [],
-]
-`;
-
-exports[`scenarios: chats chatProjects.update: a model of its own, set and then cleared 1`] = `
-{
-  "before": null,
-  "cleared": null,
-  "kept": "00000000-0000-4000-8000-000000000901",
-  "set": "00000000-0000-4000-8000-000000000901",
-}
-`;
-
-exports[`scenarios: chats chatProjects.update: fields set, others kept; missing is false 1`] = `
-{
-  "a": {
-    "createdAt": {
-      "$date": "2026-01-01T00:02:00.000Z",
-    },
-    "description": null,
-    "id": "00000000-0000-4000-8000-000000000102",
-    "instructions": "sealed",
-    "kind": "code",
-    "llmModelId": null,
-    "local": false,
-    "name": "beta",
-    "ownerSubject": "ann",
-    "repoBranch": null,
-    "repoFullName": "acme/gamma",
-    "repoProvider": "github",
-    "toolConfig": null,
-    "toolPermissions": null,
-    "workspaceId": null,
-  },
-  "b": {
-    "createdAt": {
-      "$date": "2026-01-01T00:01:00.000Z",
-    },
-    "description": "first",
-    "id": "00000000-0000-4000-8000-000000000101",
-    "instructions": null,
-    "kind": "chat",
-    "llmModelId": null,
-    "local": false,
-    "name": "renamed",
-    "ownerSubject": "ann",
-    "repoBranch": null,
-    "repoFullName": null,
-    "repoProvider": null,
-    "toolConfig": null,
-    "toolPermissions": null,
-    "workspaceId": null,
-  },
-  "results": [
-    true,
-    true,
-    false,
-  ],
-}
-`;
-
-exports[`scenarios: chats chatProjects.update: keepUpdatedAt leaves the timestamp; a plain update moves it 1`] = `
-{
-  "kept": true,
-  "moved": true,
-  "quietDescription": "quiet",
-}
-`;
-
-exports[`scenarios: chats chatProjects.update: tool settings for its chats, set and read back, then cleared, updatedAt kept 1`] = `
-[
-  {
-    "allow": [
-      "jira_create_issue",
-    ],
-    "ask": [
-      "jira_search",
-    ],
-  },
-  true,
-  null,
-]
-`;
-
-exports[`scenarios: chats chatProjects.withGrantCounts: unexpired grants counted, none is zero 1`] = `
-[
-  [
-    {
-      "grants": 1,
-      "id": "00000000-0000-4000-8000-000000000101",
-      "kind": "chat",
-      "name": "alpha",
-    },
-    {
-      "grants": 0,
-      "id": "00000000-0000-4000-8000-000000000102",
-      "kind": "code",
-      "name": "beta",
-    },
-    {
-      "grants": 1,
-      "id": "00000000-0000-4000-8000-000000000103",
-      "kind": "chat",
-      "name": "gamma",
-    },
-  ],
-  [],
 ]
 `;
 
@@ -2993,7 +2651,7 @@ exports[`scenarios: chats chats.create: defaults and given fields 1`] = `
     "lastMessageAt": null,
     "llmModelId": null,
     "owner": "cat",
-    "projectId": "00000000-0000-4000-8000-000000000103",
+    "spaceId": "00000000-0000-4000-8000-000000000103",
     "temporary": true,
     "thinkingEnabled": true,
     "title": null,
@@ -3070,6 +2728,7 @@ exports[`scenarios: chats chats.get: whole record, JSON parsed; missing is null 
     "llmModelId": null,
     "ownerSubject": "ann",
     "projectId": null,
+    "spaceId": null,
     "temporary": false,
     "thinkingEnabled": false,
     "title": null,
@@ -3097,7 +2756,8 @@ exports[`scenarios: chats chats.get: whole record, JSON parsed; missing is null 
     },
     "llmModelId": null,
     "ownerSubject": "ann",
-    "projectId": "00000000-0000-4000-8000-000000000102",
+    "projectId": null,
+    "spaceId": "00000000-0000-4000-8000-000000000102",
     "temporary": false,
     "thinkingEnabled": false,
     "title": "code chat",
@@ -3160,7 +2820,20 @@ exports[`scenarios: chats chats.listIdsUpdatedBefore: anyone’s, oldest first, 
 ]
 `;
 
-exports[`scenarios: chats chats.listInProjects: unarchived, excluding an owner, bounded 1`] = `
+exports[`scenarios: chats chats.listInProject: the unarchived chats about one project, newest first, limited 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000262",
+    "00000000-0000-4000-8000-000000000261",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000262",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listInSpaces: unarchived, excluding an owner, bounded 1`] = `
 [
   [
     "00000000-0000-4000-8000-000000000201",
@@ -3212,7 +2885,7 @@ exports[`scenarios: chats chats.listOwned: newest first with id ties, archived, 
 ]
 `;
 
-exports[`scenarios: chats chats.listOwnedInProject: the owner's unarchived chats in one project, newest first, limited 1`] = `
+exports[`scenarios: chats chats.listOwnedInSpace: the owner's unarchived chats in one space, newest first, limited 1`] = `
 [
   [
     "00000000-0000-4000-8000-000000000201",
@@ -3242,7 +2915,7 @@ exports[`scenarios: chats chats.listTemporaryIdleIds: temporary chats only, idle
 ]
 `;
 
-exports[`scenarios: chats chats.move: into and out of projects; owner only 1`] = `
+exports[`scenarios: chats chats.move: into and out of spaces; owner only 1`] = `
 [
   true,
   false,
@@ -3251,7 +2924,7 @@ exports[`scenarios: chats chats.move: into and out of projects; owner only 1`] =
     "archived": false,
     "autoMode": false,
     "llmModelId": null,
-    "projectId": "00000000-0000-4000-8000-000000000101",
+    "spaceId": "00000000-0000-4000-8000-000000000101",
     "thinkingEnabled": false,
     "title": null,
     "toolConfig": {
@@ -3265,7 +2938,7 @@ exports[`scenarios: chats chats.move: into and out of projects; owner only 1`] =
     "archived": false,
     "autoMode": false,
     "llmModelId": null,
-    "projectId": null,
+    "spaceId": null,
     "thinkingEnabled": false,
     "title": "A",
     "toolConfig": null,
@@ -3315,7 +2988,7 @@ exports[`scenarios: chats chats.touch: title only while missing, model when give
     "archived": false,
     "autoMode": false,
     "llmModelId": null,
-    "projectId": "00000000-0000-4000-8000-000000000101",
+    "spaceId": "00000000-0000-4000-8000-000000000101",
     "thinkingEnabled": false,
     "title": "A",
     "toolConfig": null,
@@ -3325,7 +2998,7 @@ exports[`scenarios: chats chats.touch: title only while missing, model when give
     "archived": false,
     "autoMode": false,
     "llmModelId": null,
-    "projectId": null,
+    "spaceId": null,
     "thinkingEnabled": false,
     "title": "first words",
     "toolConfig": {
@@ -3346,7 +3019,7 @@ exports[`scenarios: chats chats.update: owner's chat only; fields, archive and u
     "archived": true,
     "autoMode": true,
     "llmModelId": null,
-    "projectId": "00000000-0000-4000-8000-000000000101",
+    "spaceId": "00000000-0000-4000-8000-000000000101",
     "thinkingEnabled": true,
     "title": "renamed",
     "toolConfig": null,
@@ -3356,7 +3029,7 @@ exports[`scenarios: chats chats.update: owner's chat only; fields, archive and u
     "archived": false,
     "autoMode": false,
     "llmModelId": null,
-    "projectId": null,
+    "spaceId": null,
     "thinkingEnabled": false,
     "title": "old",
     "toolConfig": {

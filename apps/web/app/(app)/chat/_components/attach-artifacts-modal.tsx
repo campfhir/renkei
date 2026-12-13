@@ -3,7 +3,7 @@
 /**
  * Attach from the library: the viewer's own artifacts, the ones chats
  * generated, and the ones shared with them, each with where it is used
- * already. One copy, many projects — attaching never re-uploads.
+ * already. One copy, many spaces — attaching never re-uploads.
  */
 
 import { useEffect, useMemo, useState } from 'react';
@@ -18,14 +18,14 @@ import { buttonClass, fieldClass } from '@renkei/ui';
 type Source = 'mine' | 'generated' | 'shared';
 
 export default function AttachArtifactsModal({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   attachedIds,
   onAttached,
   onClose,
 }: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   attachedIds: string[];
   onAttached: () => void;
   onClose: () => void;
@@ -68,7 +68,7 @@ export default function AttachArtifactsModal({
     setError(null);
     let failed: string | null = null;
     for (const [id, mode] of chosen) {
-      const result = await chatClient.attachArtifact(projectId, id, mode);
+      const result = await chatClient.attachArtifact(spaceId, id, mode);
       if (result.error) failed = result.error;
     }
     setBusy(false);
@@ -95,10 +95,10 @@ export default function AttachArtifactsModal({
   );
 
   return (
-    <Modal title={`Attach artifacts to ${projectName}`} onClose={onClose} size="lg">
+    <Modal title={`Attach artifacts to ${spaceName}`} onClose={onClose} size="lg">
       <div className="space-y-3 text-sm">
         <p className="text-xs text-gray-500">
-          One copy, many projects: attaching here never re-uploads or re-indexes a file.
+          One copy, many spaces: attaching here never re-uploads or re-indexes a file.
         </p>
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800">
@@ -127,7 +127,7 @@ export default function AttachArtifactsModal({
                 ? 'Nothing has been shared with you.'
                 : source === 'generated'
                   ? 'No chat has generated a file yet.'
-                  : 'No artifacts yet. Upload one from the Artifacts page, or drop a file on the project.'}
+                  : 'No artifacts yet. Upload one from the Artifacts page, or drop a file on the space.'}
             </p>
           ) : (
             <ul className="divide-y divide-gray-100 dark:divide-gray-900">
@@ -154,15 +154,15 @@ export default function AttachArtifactsModal({
                         {sizeOf(item.sizeBytes)}
                         {already
                           ? ' · already attached'
-                          : item.projects.length > 0
-                            ? ` · in ${item.projects.map((project) => project.name).join(', ')}`
+                          : item.spaces.length > 0
+                            ? ` · in ${item.spaces.map((space) => space.name).join(', ')}`
                             : ' · not attached yet'}
                         {item.ownerName ? ` · shared by ${item.ownerName}` : ''}
                       </span>
                     </span>
                     {picked ? (
                       <ModeToggle
-                        label={`How ${projectName} uses ${item.filename}`}
+                        label={`How ${spaceName} uses ${item.filename}`}
                         value={chosen.get(item.id) ?? 'on_demand'}
                         onChange={(mode) =>
                           setChosen((current) => new Map(current).set(item.id, mode))

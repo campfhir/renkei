@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Files into a code project, from its chat's title bar: picked or
+ * Files into a code space, from its chat's title bar: picked or
  * dropped, then sent to one of two places the person chooses — the
  * repository's checkout, each at its name under an optional folder, as
  * an untracked file the chat's tools then see (git status lists it, the
- * diff shows it, a commit can take it); or the project's artifacts, the
- * files every chat in the project can read without them being part of
+ * diff shows it, a commit can take it); or the space's artifacts, the
+ * files every chat in the space can read without them being part of
  * the repository.
  *
  * Two screens in one dialog. Choosing: the destination, the folder, and
@@ -120,10 +120,10 @@ export function checkoutSender(filesBase: string, path: string): UploadSender {
   };
 }
 
-/** Keeps a file as one of the project's artifacts. */
-export function artifactSender(projectId: string): UploadSender {
+/** Keeps a file as one of the space's artifacts. */
+export function artifactSender(spaceId: string): UploadSender {
   return async (file, report) => {
-    const result = await chatClient.uploadArtifact({ projectId }, file, report);
+    const result = await chatClient.uploadArtifact({ spaceId }, file, report);
     if (result.error || !result.data) return { ok: false, error: result.error ?? 'Not added.' };
     return { ok: true };
   };
@@ -131,15 +131,15 @@ export function artifactSender(projectId: string): UploadSender {
 
 export default function AddFilesModal({
   base,
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   onClose,
   onUploaded,
 }: {
-  /** The chat's checkout routes (`codeProjectUrl(projectId, chatId)`). */
+  /** The chat's checkout routes (`codeSpaceUrl(spaceId, chatId)`). */
   base: string;
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   onClose: () => void;
   /** A file landed in the checkout at this path. */
   onUploaded?: (path: string) => void;
@@ -163,7 +163,7 @@ export default function AddFilesModal({
 
   const start = () => {
     if (!canAdd(state)) return;
-    const plan = batchPlan(state, projectName);
+    const plan = batchPlan(state, spaceName);
     const toCheckout = plan.destination === 'checkout';
     const id = queue.enqueue({
       title: plan.title,
@@ -171,13 +171,13 @@ export default function AddFilesModal({
       items: plan.items.map(({ file, label, path }) => ({
         file,
         label,
-        send: toCheckout ? checkoutSender(`${base}/files`, path) : artifactSender(projectId),
+        send: toCheckout ? checkoutSender(`${base}/files`, path) : artifactSender(spaceId),
       })),
       onItem: (job) => {
         if (job.status === 'done' && toCheckout) onUploaded?.(job.label);
       },
       onDone: () => {
-        // The project page's Artifacts card is server data.
+        // The space page's Artifacts card is server data.
         if (!toCheckout) router.refresh();
       },
     });
@@ -258,9 +258,9 @@ export default function AddFilesModal({
                 className="mt-1"
               />
               <span>
-                <span className="font-medium">The project’s artifacts</span>
+                <span className="font-medium">The space’s artifacts</span>
                 <span className="block text-xs text-gray-500">
-                  Kept beside the project for every chat in it to read; not part of the repository.
+                  Kept beside the space for every chat in it to read; not part of the repository.
                 </span>
               </span>
             </label>

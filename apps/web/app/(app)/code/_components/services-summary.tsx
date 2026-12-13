@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * The Services card on a code project's page: what runs beside the
- * checkout at a glance — how many, their names — with the project's
+ * The Services card on a code space's page: what runs beside the
+ * checkout at a glance — how many, their names — with the space's
  * Services page a click away for the addresses, the logs, and starting
  * or stopping one. Read once on open (the route's `?view=summary`,
  * counts and names only). Where the deployment offers no services the
@@ -21,11 +21,11 @@ const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800
 
 export default function ServicesSummaryCard({
   href,
-  projectId,
+  spaceId,
 }: {
-  /** The project's Services page. */
+  /** The space's Services page. */
   href: string;
-  projectId: string;
+  spaceId: string;
 }) {
   const [summary, setSummary] = useState<ServicesSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +34,7 @@ export default function ServicesSummaryCard({
     let cancelled = false;
     void (async () => {
       const result = await getJson<ServicesSummary>(
-        `/api/code/projects/${projectId}/services?view=summary`
+        `/api/code/spaces/${spaceId}/services?view=summary`
       );
       if (cancelled) return;
       if (result.data) setSummary(result.data);
@@ -43,7 +43,7 @@ export default function ServicesSummaryCard({
     return () => {
       cancelled = true;
     };
-  }, [projectId]);
+  }, [spaceId]);
 
   return (
     <section className={sectionClass} aria-busy={summary === null && !error}>
@@ -68,8 +68,7 @@ export default function ServicesSummaryCard({
           </Link>
         </div>
         <p className="text-xs text-gray-500">
-          Containers beside the checkout for the project&rsquo;s tests: a database, a cache, a
-          broker.
+          Containers beside the checkout for the space&rsquo;s tests: a database, a cache, a broker.
         </p>
       </div>
       {error ? (

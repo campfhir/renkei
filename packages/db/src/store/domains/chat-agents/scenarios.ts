@@ -1,6 +1,6 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, BOB, CHAT, PROJECT, at, chatWorld, uid } from '../chats/fixtures';
+import { ANN, BOB, CHAT, SPACE, at, chatWorld, uid } from '../chats/fixtures';
 
 const AGENT = { triage: uid(931), billing: uid(932), bobs: uid(933) };
 const RUN = {
@@ -82,10 +82,10 @@ const fixture = {
     { chat_id: CHAT.annA, agent_id: AGENT.billing, added_by: ANN, created_at: at(21) },
     { chat_id: CHAT.annB, agent_id: AGENT.bobs, added_by: ANN, created_at: at(21) },
   ],
-  chat_project_agents: [
-    { project_id: PROJECT.annChat, agent_id: AGENT.triage, added_by: ANN, created_at: at(12) },
-    { project_id: PROJECT.annChat, agent_id: AGENT.billing, added_by: ANN, created_at: at(11) },
-    { project_id: PROJECT.bobChat, agent_id: AGENT.bobs, added_by: BOB, created_at: at(11) },
+  space_agents: [
+    { space_id: SPACE.annChat, agent_id: AGENT.triage, added_by: ANN, created_at: at(12) },
+    { space_id: SPACE.annChat, agent_id: AGENT.billing, added_by: ANN, created_at: at(11) },
+    { space_id: SPACE.bobChat, agent_id: AGENT.bobs, added_by: BOB, created_at: at(11) },
   ],
 };
 
@@ -189,38 +189,38 @@ export const chatAgentScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
-    method: 'chatAgents.listProjectAgents',
-    name: 'in the order added; each project its own',
+    method: 'chatAgents.listSpaceAgents',
+    name: 'in the order added; each space its own',
     fixture,
     run: async (store) => [
-      await store.chatAgents.listProjectAgents(PROJECT.annChat),
-      await store.chatAgents.listProjectAgents(PROJECT.annCode),
+      await store.chatAgents.listSpaceAgents(SPACE.annChat),
+      await store.chatAgents.listSpaceAgents(SPACE.annCode),
     ],
   },
   {
-    method: 'chatAgents.addProjectAgent',
+    method: 'chatAgents.addSpaceAgent',
     name: 'added once; a second add is refused and changes nothing',
     fixture,
     run: async (store) => {
-      const first = await store.chatAgents.addProjectAgent(PROJECT.annCode, AGENT.triage, ANN);
-      const again = await store.chatAgents.addProjectAgent(PROJECT.annChat, AGENT.triage, BOB);
+      const first = await store.chatAgents.addSpaceAgent(SPACE.annCode, AGENT.triage, ANN);
+      const again = await store.chatAgents.addSpaceAgent(SPACE.annChat, AGENT.triage, BOB);
       return {
         first,
         again,
-        code: (await store.chatAgents.listProjectAgents(PROJECT.annCode)).map(timeless),
-        chat: await store.chatAgents.listProjectAgents(PROJECT.annChat),
+        code: (await store.chatAgents.listSpaceAgents(SPACE.annCode)).map(timeless),
+        chat: await store.chatAgents.listSpaceAgents(SPACE.annChat),
       };
     },
   },
   {
-    method: 'chatAgents.removeProjectAgent',
-    name: 'removed from that project only; removing again says so',
+    method: 'chatAgents.removeSpaceAgent',
+    name: 'removed from that space only; removing again says so',
     fixture,
     run: async (store) => [
-      await store.chatAgents.removeProjectAgent(PROJECT.annChat, AGENT.billing),
-      await store.chatAgents.removeProjectAgent(PROJECT.annChat, AGENT.billing),
-      await store.chatAgents.listProjectAgents(PROJECT.annChat),
-      await store.chatAgents.listProjectAgents(PROJECT.bobChat),
+      await store.chatAgents.removeSpaceAgent(SPACE.annChat, AGENT.billing),
+      await store.chatAgents.removeSpaceAgent(SPACE.annChat, AGENT.billing),
+      await store.chatAgents.listSpaceAgents(SPACE.annChat),
+      await store.chatAgents.listSpaceAgents(SPACE.bobChat),
     ],
   },
 ];

@@ -1,6 +1,6 @@
 /**
  * Where a chart's data comes from when the model does not hand over the
- * rows itself: a file of this chat or its project (CSV, TSV, or an Excel
+ * rows itself: a file of this chat or its space (CSV, TSV, or an Excel
  * sheet), or the table in the message the person just sent. The file is
  * read here, on the server, as the person; what comes back is the table
  * and a few words on where it is from, for the note under the chart.
@@ -17,7 +17,7 @@ import { fileCipherFor } from './artifact-access';
 import { findAttachment } from './attachment-tools';
 import {
   listAttachments,
-  listProjectArtifacts,
+  listSpaceArtifacts,
   readAttachmentBytes,
   type AttachmentRow,
 } from './attachments';
@@ -72,11 +72,11 @@ export function fileKindOf(filename: string, contentType: string): FileKind | nu
 export type ChartSourceRead =
   { ok: true; table: DataTable; origin: string } | { ok: false; message: string };
 
-/** The chat's own files, then its project's, oldest first within each. */
+/** The chat's own files, then its space's, oldest first within each. */
 async function filesOf(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
-  if (!context.projectId) return own;
-  return [...(await listProjectArtifacts(context.projectId)), ...own];
+  if (!context.spaceId) return own;
+  return [...(await listSpaceArtifacts(context.spaceId)), ...own];
 }
 
 async function readFile(

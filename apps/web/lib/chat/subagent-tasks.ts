@@ -1,6 +1,6 @@
 /**
  * A sub-agent that works a task of the chat's task list, shared by
- * `chat_delegate` (chat-delegate.ts) and a code project's `code_delegate`
+ * `chat_delegate` (chat-delegate.ts) and a code space's `code_delegate`
  * (lib/code/delegate.ts): the task goes in progress when the sub-agent
  * starts, its report completes the task (or fails it), and — in the
  * background — the delegating call answers at once while the sub-agent

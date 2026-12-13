@@ -1,19 +1,19 @@
 /**
- * Which connectors a chat offers the model — the per-chat/per-project
- * toolset. Stored as jsonb on the chat and the project; the chat's own
- * setting wins, the project's applies to chats without one, and what
+ * Which connectors a chat offers the model — the per-chat/per-space
+ * toolset. Stored as jsonb on the chat and the space; the chat's own
+ * setting wins, the space's applies to chats without one, and what
  * applies when neither says depends on where the chat is: an ordinary
  * chat starts from the person's own saved chat default (tool-prefs.ts),
- * else the core set; a code project's chat starts from the person's own
- * saved code-project default, else the code default — the connectors a
+ * else the core set; a code space's chat starts from the person's own
+ * saved code-space default, else the code default — the connectors a
  * developer's work reaches for. The two personal defaults are separate
  * preferences: one saved with mail and tickets in mind never leaks into
- * the other. A new code project is given its owner's code default at
- * creation, so most code chats find a toolset on their project.
+ * the other. A new code space is given its owner's code default at
+ * creation, so most code chats find a toolset on their space.
  *
  * Pure: the tool catalog and the MCP list are joined in tool-surface.ts.
  * The person's saved default is resolved by the caller (it needs the
- * database) and passed in, same as chat and project here.
+ * database) and passed in, same as chat and space here.
  */
 
 /**
@@ -27,32 +27,32 @@ export const CHAT_CORE_CONNECTORS: readonly string[] = ['agents', 'cards', 'know
 export const CHAT_ALWAYS_TOOLS: readonly string[] = ['whoami', 'resolve_date'];
 
 /**
- * On in every chat of a code project, whatever the toolset says: the
+ * On in every chat of a code space, whatever the toolset says: the
  * project's repository lives on Bitbucket or GitHub, and the code_*
  * tools stop at the push — opening the pull request, reading its
  * comments, watching the pipeline/workflow are the connector's own
  * tools. A code chat without them would be told by its own prompt to
  * call bitbucket_create_pull_request or github_create_pull_request and
- * have nowhere to find it. Both ride along on every code project
+ * have nowhere to find it. Both ride along on every code space
  * regardless of which one actually backs it — locking a connector
  * nobody connected is harmless (it simply registers no tools, same as
  * any other unconnected entry in a chosen toolset), and it spares every
- * caller here from having to know the project's repo provider just to
+ * caller here from having to know the space's repo provider just to
  * build its default toolset. The picker shows these checked and locked.
  */
-export const CODE_PROJECT_CONNECTORS: readonly string[] = ['atlassian-bitbucket', 'github'];
+export const CODE_SPACE_CONNECTORS: readonly string[] = ['atlassian-bitbucket', 'github'];
 
 /**
- * Where a code project's chat starts when neither it nor its project has
+ * Where a code space's chat starts when neither it nor its space has
  * chosen a toolset: the repository's host, the tracker and the wiki the
  * work is described in, the organization's knowledge, and the sandbox's
- * browser and fetch for anything at a URL, and how the project's
+ * browser and fetch for anything at a URL, and how the space's
  * environments stand (deployments and application health). Not the platform's own agents
  * and cards, which an ordinary chat starts with and a developer's chat
- * has no call for. What a person's own code-project default starts from
+ * has no call for. What a person's own code-space default starts from
  * (tool-prefs.ts) and falls back to. Sorted, like a parsed config.
  */
-export const CODE_PROJECT_DEFAULT_CONNECTORS: readonly string[] = [
+export const CODE_SPACE_DEFAULT_CONNECTORS: readonly string[] = [
   'atlassian-bitbucket',
   'atlassian-confluence',
   'deployments',
@@ -64,7 +64,7 @@ export const CODE_PROJECT_DEFAULT_CONNECTORS: readonly string[] = [
 ];
 
 /**
- * What a code project's chat is offered UP FRONT, on every request, rather
+ * What a code space's chat is offered UP FRONT, on every request, rather
  * than behind find_tools (tool-surface.ts): the core connectors' tools as
  * in any chat, plus the pull-request and pipeline tools of Bitbucket by
  * name — the calls the code brief names outright, so the model never has
@@ -73,7 +73,7 @@ export const CODE_PROJECT_DEFAULT_CONNECTORS: readonly string[] = [
  * of Jira and Confluence stay discoverable: one call away, never in the
  * prompt's prefix on every turn.
  */
-export const CODE_PROJECT_EAGER_TOOLS: readonly string[] = [
+export const CODE_SPACE_EAGER_TOOLS: readonly string[] = [
   'bitbucket_create_pull_request',
   'bitbucket_get_pull_request',
   'bitbucket_list_pull_requests',
@@ -85,10 +85,10 @@ export const CODE_PROJECT_EAGER_TOOLS: readonly string[] = [
   'bitbucket_list_pipelines',
   'bitbucket_get_pipeline',
   'bitbucket_get_pipeline_step_log',
-  // The GitHub equivalents — named here too so a GitHub-backed project
+  // The GitHub equivalents — named here too so a GitHub-backed space
   // gets the same eager treatment; naming a tool that never registers
-  // (the project's repository is on the other host) costs nothing, the
-  // same reasoning as CODE_PROJECT_CONNECTORS carrying both.
+  // (the space's repository is on the other host) costs nothing, the
+  // same reasoning as CODE_SPACE_CONNECTORS carrying both.
   'github_create_pull_request',
   'github_get_pull_request',
   'github_list_pull_requests',
@@ -106,17 +106,17 @@ export const CODE_PROJECT_EAGER_TOOLS: readonly string[] = [
  * The connectors whose plain act tools an auto-mode code chat is offered
  * instead of their preview cards: the repository's host, the tracker, the
  * wiki and the knowledge and sandbox the work reads and writes — the code
- * default plus the git hosts every code project carries. Auto mode accepts
+ * default plus the git hosts every code space carries. Auto mode accepts
  * their acts unasked (auto-mode.ts), and a card nobody is there to press
  * would only stall it. Every other connector a code chat has (mail, chat
  * messages, meetings, documents, directories) is not code development, so
  * even in auto mode its acts go through a preview card a person decides.
  */
 export const AUTO_DIRECT_CONNECTORS: readonly string[] = [
-  ...new Set([...CODE_PROJECT_CONNECTORS, ...CODE_PROJECT_DEFAULT_CONNECTORS]),
+  ...new Set([...CODE_SPACE_CONNECTORS, ...CODE_SPACE_DEFAULT_CONNECTORS]),
 ];
 
-/** Which default a chat falls back to: an ordinary chat's, or a code project's. */
+/** Which default a chat falls back to: an ordinary chat's, or a code space's. */
 export type ToolDefaultsKind = 'chat' | 'code';
 
 export interface ChatToolConfig {
@@ -153,22 +153,22 @@ export function parseToolConfig(value: unknown): ChatToolConfig | null {
 
 export function defaultToolConfig(kind: ToolDefaultsKind = 'chat'): ChatToolConfig {
   return {
-    connectors: [...(kind === 'code' ? CODE_PROJECT_DEFAULT_CONNECTORS : CHAT_CORE_CONNECTORS)],
+    connectors: [...(kind === 'code' ? CODE_SPACE_DEFAULT_CONNECTORS : CHAT_CORE_CONNECTORS)],
   };
 }
 
 /**
- * The toolset a chat runs with: its own, else its project's, else the
+ * The toolset a chat runs with: its own, else its space's, else the
  * person's saved default OF THIS KIND (the caller reads the right one —
  * tool-prefs.ts keeps two), else the built-in default for the kind.
  */
 export function effectiveToolConfig(
   chat: ChatToolConfig | null,
-  project: ChatToolConfig | null,
+  space: ChatToolConfig | null,
   userDefault: ChatToolConfig | null = null,
   kind: ToolDefaultsKind = 'chat'
 ): ChatToolConfig {
-  return chat ?? project ?? userDefault ?? defaultToolConfig(kind);
+  return chat ?? space ?? userDefault ?? defaultToolConfig(kind);
 }
 
 /**
@@ -182,12 +182,12 @@ export function withRequiredConnectors(
   return { connectors: [...new Set([...config.connectors, ...required])].sort() };
 }
 
-/** What a chat in this project gets: its toolset, plus what the project's kind requires. */
-export function projectToolConfig(
+/** What a chat in this space gets: its toolset, plus what the space's kind requires. */
+export function spaceToolConfig(
   config: ChatToolConfig,
-  projectKind: 'chat' | 'code' | null | undefined
+  spaceKind: 'chat' | 'code' | null | undefined
 ): ChatToolConfig {
-  return projectKind === 'code' ? withRequiredConnectors(config, CODE_PROJECT_CONNECTORS) : config;
+  return spaceKind === 'code' ? withRequiredConnectors(config, CODE_SPACE_CONNECTORS) : config;
 }
 
 /** The jsonb form — a fresh literal, since the pg driver serializes objects itself. */

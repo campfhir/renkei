@@ -1,16 +1,16 @@
 import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
-import { ANN, PROJECT, at, projectRow } from '../chats/fixtures';
+import { ANN, SPACE, at, spaceRow } from '../chats/fixtures';
 import type { CiEnvironmentRecord } from './types';
 
 const fixture = {
-  chat_projects: [
-    projectRow({ id: PROJECT.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
-    projectRow({ id: PROJECT.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
+  spaces: [
+    spaceRow({ id: SPACE.annCode, owner_subject: ANN, name: 'sync-worker', kind: 'code' }),
+    spaceRow({ id: SPACE.annChat, owner_subject: ANN, name: 'notes', kind: 'code' }),
   ],
   ci_environments: [
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       position: 1,
       name: 'dev',
       production: false,
@@ -20,7 +20,7 @@ const fixture = {
       updated_at: at(20),
     },
     {
-      project_id: PROJECT.annCode,
+      space_id: SPACE.annCode,
       position: 0,
       name: 'production',
       production: true,
@@ -33,7 +33,7 @@ const fixture = {
 };
 /** A row without the instant the database picks on a write. */
 const kept = (record: CiEnvironmentRecord) => ({
-  projectId: record.projectId,
+  spaceId: record.spaceId,
   name: record.name,
   production: record.production,
   branches: record.branches,
@@ -43,11 +43,11 @@ const kept = (record: CiEnvironmentRecord) => ({
 export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
   {
     method: 'ciEnvironments.list',
-    name: 'a project’s environments in their order, and none for another',
+    name: 'a space’s environments in their order, and none for another',
     fixture,
     run: async (store) => [
-      await store.ciEnvironments.list(PROJECT.annCode),
-      await store.ciEnvironments.list(PROJECT.annChat),
+      await store.ciEnvironments.list(SPACE.annCode),
+      await store.ciEnvironments.list(SPACE.annChat),
     ],
   },
   {
@@ -56,7 +56,7 @@ export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => {
       await store.ciEnvironments.replace(
-        PROJECT.annCode,
+        SPACE.annCode,
         [
           { name: 'staging', production: false, branches: [] },
           { name: 'live', production: true, branches: ['release'] },
@@ -64,14 +64,14 @@ export const ciEnvironmentScenarios: Scenario<DataStore>[] = [
         'bob'
       );
       await store.ciEnvironments.replace(
-        PROJECT.annChat,
+        SPACE.annChat,
         [{ name: 'production', production: true, branches: ['main'] }],
         'ann'
       );
-      const replaced = (await store.ciEnvironments.list(PROJECT.annCode)).map(kept);
-      const added = (await store.ciEnvironments.list(PROJECT.annChat)).map(kept);
-      await store.ciEnvironments.replace(PROJECT.annChat, [], 'ann');
-      return [replaced, added, await store.ciEnvironments.list(PROJECT.annChat)];
+      const replaced = (await store.ciEnvironments.list(SPACE.annCode)).map(kept);
+      const added = (await store.ciEnvironments.list(SPACE.annChat)).map(kept);
+      await store.ciEnvironments.replace(SPACE.annChat, [], 'ann');
+      return [replaced, added, await store.ciEnvironments.list(SPACE.annChat)];
     },
   },
 ];

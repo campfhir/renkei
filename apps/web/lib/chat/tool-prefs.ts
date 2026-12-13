@@ -1,10 +1,10 @@
 /**
  * A person's own default toolsets — the connectors a brand new chat (or a
- * project-less chat whose project has none either) starts with, before
+ * space-less chat whose space has none either) starts with, before
  * anyone has picked a toolset for that specific chat; and, apart from it,
- * the connectors a NEW CODE PROJECT is given the moment it is created
- * (code/projects/route.ts copies it onto the project, so a later change
- * to the preference leaves existing projects as they are). Two keys, one
+ * the connectors a NEW CODE SPACE is given the moment it is created
+ * (code/spaces/route.ts copies it onto the space, so a later change
+ * to the preference leaves existing spaces as they are). Two keys, one
  * shape: a developer's default has nothing to do with the chat default a
  * person saved for mail and tickets.
  *
@@ -32,11 +32,11 @@ import {
 
 /** The ordinary chat default's key, next to 'notifications' in the same table. */
 export const CHAT_TOOLS_PREF_KEY = 'chatTools';
-/** The code project default's key: what a new code project inherits. */
-export const CODE_PROJECT_TOOLS_PREF_KEY = 'codeProjectTools';
+/** The code space default's key: what a new code space inherits. */
+export const CODE_SPACE_TOOLS_PREF_KEY = 'codeSpaceTools';
 
 function prefKey(kind: ToolDefaultsKind): string {
-  return kind === 'code' ? CODE_PROJECT_TOOLS_PREF_KEY : CHAT_TOOLS_PREF_KEY;
+  return kind === 'code' ? CODE_SPACE_TOOLS_PREF_KEY : CHAT_TOOLS_PREF_KEY;
 }
 
 const CACHE_TTL_MS = 60_000;
@@ -52,7 +52,7 @@ const cacheKey = (subject: string, kind: ToolDefaultsKind) => `${subject} ${kind
 
 /**
  * This person's saved default toolset, or null when they have never set one
- * (a new chat then falls through to the project's toolset, then the core
+ * (a new chat then falls through to the space's toolset, then the core
  * set — see effectiveToolConfig).
  *
  * Never fails loudly: a database problem yields null, the same as "no

@@ -15,7 +15,7 @@ export interface FileTransferRecord {
   ownerSubject: string;
   artifactId: string;
   /**
-   * What kind of place it is going: `workspace` (a code project's
+   * What kind of place it is going: `workspace` (a code space's
    * checkout), `fileshare` (a network share) or `drive` (a OneDrive or
    * SharePoint folder).
    */

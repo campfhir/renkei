@@ -1,6 +1,6 @@
 /**
  * Code services from the operator's side, in a browser: the allow-list of
- * container images a code project's chat may start beside its checkout,
+ * container images a code space's chat may start beside its checkout,
  * at /admin/code-services. The sandbox worker is the stub in
  * sandbox-stub.mjs, which seeds the same public images migration 122 does
  * and normalizes a rule the way the worker would. The page renders the
@@ -31,12 +31,12 @@ import { reviewShot } from './support/screens';
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 /** Per-project registry: the Playwright projects share one stub tenant. */
-function registryFor(project: string): string {
-  const digit = { 'desktop-light': '1', 'desktop-dark': '2', mobile: '3' }[project] ?? '4';
+function registryFor(space: string): string {
+  const digit = { 'desktop-light': '1', 'desktop-dark': '2', mobile: '3' }[space] ?? '4';
   return `acme${digit}.azurecr.io`;
 }
 
-/** This project's own rule goes, through the routes the page calls (the stub keeps rules across runs). */
+/** This space's own rule goes, through the routes the page calls (the stub keeps rules across runs). */
 async function removeRule(request: APIRequestContext, pattern: string): Promise<void> {
   const listed: { rules: { id: string; pattern: string }[] } = await (
     await request.get('/api/admin/code-services/rules')

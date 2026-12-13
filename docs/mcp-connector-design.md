@@ -84,7 +84,7 @@ Each cached tool is registered as `<slug>__<tool>` under the capability key `mcp
 
 Because `mcp-<slug>` is a capability key, the existing gates apply per server: the org's `disabledConnectors`, an audience (`connectorAudiences`), the person's hidden capabilities, read-only mode.
 
-**In chat**, a server is a connector in the Tools dialog under its own name and icon, off until the chat (or its project, or the person's default) switches it on, exactly like a built-in connector. Once on, its tools are _discoverable_ and never offered up front: `find_tools` searches a server's name and its admin context as well as the tools' own words, so asking for "insurance claims" finds the server the admin described that way, and the result says what the server is for once per server. Matches become callable from the next reply and are recalled on later turns like any other discovery.
+**In chat**, a server is a connector in the Tools dialog under its own name and icon, off until the chat (or its space, or the person's default) switches it on, exactly like a built-in connector. Once on, its tools are _discoverable_ and never offered up front: `find_tools` searches a server's name and its admin context as well as the tools' own words, so asking for "insurance claims" finds the server the admin described that way, and the result says what the server is for once per server. Matches become callable from the next reply and are recalled on later turns like any other discovery.
 
 ## Tables
 

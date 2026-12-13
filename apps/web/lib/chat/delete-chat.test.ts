@@ -1,6 +1,6 @@
 /**
  * Deleting a chat on a test database: its own files go, bytes first; a
- * file a project holds, a person was shared or someone else owns is
+ * file a space holds, a person was shared or someone else owns is
  * detached and stays; one still under the chat's key that cannot be
  * moved keeps the chat in place.
  */
@@ -12,7 +12,7 @@ jest.mock('@renkei/blob-store', () => ({
 jest.mock('./chat-keys', () => ({
   createKey: jest.fn(),
   deleteKey: jest.fn(async () => undefined),
-  wrapKeyUnderProject: jest.fn(),
+  wrapKeyUnderSpace: jest.fn(),
 }));
 
 import { randomUUID } from 'node:crypto';
@@ -26,7 +26,7 @@ const OTHER = 'delete-chat-other';
 async function newChat(): Promise<string> {
   return getDataStore().chats.create({
     ownerSubject: OWNER,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,
@@ -68,7 +68,7 @@ describe('deleteChat and its files', () => {
     const shared = await file(chat, OWNER);
     const foreign = await file(chat, OTHER);
     const store = getDataStore();
-    const project = await store.chatProjects.create({
+    const space = await store.spaces.create({
       ownerSubject: OWNER,
       name: 'P',
       description: null,
@@ -76,7 +76,7 @@ describe('deleteChat and its files', () => {
     });
     await store.artifacts.addReference({
       artifactId: held.id,
-      projectId: project,
+      spaceId: space,
       mode: 'on_demand',
       addedBy: OWNER,
     });

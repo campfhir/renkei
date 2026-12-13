@@ -13,7 +13,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listChatConnectors } from '@/lib/chat/tool-surface';
 import { getDefaultChatTools } from '@/lib/chat/tool-prefs';
-import { CODE_PROJECT_CONNECTORS, CODE_PROJECT_DEFAULT_CONNECTORS } from '@/lib/chat/tool-config';
+import { CODE_SPACE_CONNECTORS, CODE_SPACE_DEFAULT_CONNECTORS } from '@/lib/chat/tool-config';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import { listChatModels } from '@/lib/chat/models';
 import CodeThemesEditor from '@/components/code-themes-editor';
@@ -25,7 +25,7 @@ import HighRiskForm from '../high-risk-form';
 import { chatToolOptions } from '../tool-options';
 
 /**
- * Preferences › Code projects: the model and tools a code chat starts with,
+ * Preferences › Code spaces: the model and tools a code chat starts with,
  * what it does about the pull requests it opens, what Auto mode still asks
  * about, and, under Appearance, the themes code is
  * drawn in.
@@ -61,7 +61,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
   ]);
   return (
     <PreferencesSectionBody
-      title="Code projects"
+      title="Code spaces"
       description="The model and tools a code chat starts with, what still stops and asks in Auto mode, and the colours code is drawn in."
     >
       {models.length > 0 ? (
@@ -75,8 +75,8 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
         connectors={chatToolOptions(chatConnectors)}
         initialDefault={codeDefault?.connectors ?? null}
         kind="code"
-        baseline={CODE_PROJECT_DEFAULT_CONNECTORS}
-        locked={CODE_PROJECT_CONNECTORS}
+        baseline={CODE_SPACE_DEFAULT_CONNECTORS}
+        locked={CODE_SPACE_CONNECTORS}
       />
       <CodeWatchForm initial={codeWatch} />
       <HighRiskForm

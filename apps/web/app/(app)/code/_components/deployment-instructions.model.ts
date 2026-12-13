@@ -1,6 +1,6 @@
 /**
  * The instructions for another tool (deployment-instructions.tsx): a
- * Markdown page a person copies into an LLM working in the project's own
+ * Markdown page a person copies into an LLM working in the space's own
  * repository, so that its deploys report to Renkei and its application
  * checks in. What it says is built from the same generators the pipeline
  * builder and the health card use (@renkei/ci-blocks report.ts,
@@ -20,8 +20,8 @@ const REPORT_PATH = '/api/deployments/report';
 export interface InstructionsInput {
   /** This Renkei's address, as the browser sees it: https://renkei.example.com. */
   origin: string;
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   repoFullName: string;
   host: Host;
   /** The environment names exactly as Renkei keeps them. */
@@ -39,9 +39,9 @@ export function deploymentInstructions(input: InstructionsInput): string | null 
     : 'none yet: add them on the Environments page first';
 
   const lines: string[] = [
-    `# Report deployments and health to Renkei: ${input.projectName}`,
+    `# Report deployments and health to Renkei: ${input.spaceName}`,
     '',
-    `Renkei (${base}) keeps track of the project **${input.projectName}**, whose repository is \`${input.repoFullName}\` on ${hostName}. Two things are optional and yours to implement in that repository:`,
+    `Renkei (${base}) keeps track of the space **${input.spaceName}**, whose repository is \`${input.repoFullName}\` on ${hostName}. Two things are optional and yours to implement in that repository:`,
     '',
     '1. **Deployment reports.** The deploy pipeline says when a deploy to an environment starts and whether it succeeded or failed.',
     '2. **Health check-ins.** The running application says how it is, on a schedule.',
@@ -52,7 +52,7 @@ export function deploymentInstructions(input: InstructionsInput): string | null 
     '',
     '## 1. Deployment reports',
     '',
-    `Renkei only accepts a report for a repository that one of its projects reports for. That is recorded when the project’s Pipeline tab prepares its report step, or when its pipeline is built in Renkei. Without it, Renkei answers 404.`,
+    `Renkei only accepts a report for a repository that one of its spaces reports for. That is recorded when the space’s Pipeline tab prepares its report step, or when its pipeline is built in Renkei. Without it, Renkei answers 404.`,
     '',
     `The step POSTs JSON to \`${to.url}\` with \`Authorization: Bearer <the host’s OpenID Connect token>\`. The token names the repository, so the body needs no secret. The body:`,
     '',
@@ -66,7 +66,7 @@ export function deploymentInstructions(input: InstructionsInput): string | null 
     '| `target` | no | a short lowercase name for where it went, such as `eu-west` |',
     '| `detail` | no | up to 200 characters, such as an exit code |',
     '',
-    'Renkei answers `200` with `{"recorded": true}`. `400` means the body is wrong, `401` that the token is missing or not valid, and `404` that no project reports for the repository. A report that cannot be sent must never fail the deploy.',
+    'Renkei answers `200` with `{"recorded": true}`. `400` means the body is wrong, `401` that the token is missing or not valid, and `404` that no space reports for the repository. A report that cannot be sent must never fail the deploy.',
     '',
     `Add one job or step per environment, below. Put the deploy commands where the placeholder is. The report for the start runs before the deploy and the one for the end after it. ${
       input.host === 'github'
@@ -91,7 +91,7 @@ export function deploymentInstructions(input: InstructionsInput): string | null 
   lines.push(
     '## 2. Health check-ins (optional)',
     '',
-    `On the Environments page of ${input.projectName}, each environment’s health card has **Set up health check-ins**. Renkei issues one token for that environment and shows it once. Store the token as the secret \`${HEALTH_TOKEN_VARIABLE}\`, and the address as \`${HEALTH_URL_VARIABLE}\` set to \`${base}${HEALTH_PATH}\`. Renkei’s **Save it for … pipeline** button can write both to the environment’s variables.`,
+    `On the Environments page of ${input.spaceName}, each environment’s health card has **Set up health check-ins**. Renkei issues one token for that environment and shows it once. Store the token as the secret \`${HEALTH_TOKEN_VARIABLE}\`, and the address as \`${HEALTH_URL_VARIABLE}\` set to \`${base}${HEALTH_PATH}\`. Renkei’s **Save it for … pipeline** button can write both to the environment’s variables.`,
     '',
     `The application POSTs JSON to \`${base}${HEALTH_PATH}\` with \`Authorization: Bearer $${HEALTH_TOKEN_VARIABLE}\`. The body:`,
     '',

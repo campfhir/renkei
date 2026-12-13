@@ -7,7 +7,7 @@
  * is picked, or the assistant asks for the values with chat_ask_form when it
  * is sent as written. It never saves anything: the editor shows the proposal
  * beside the draft, and the editor takes it into the field (then Save) or
- * discards it, as Refine does for a project's instructions
+ * discards it, as Refine does for a space's instructions
  * (refine-instructions.ts).
  *
  * The call forces `propose_prompt`; a model that answers in plain text has
@@ -86,7 +86,7 @@ export const REFINE_PROMPT_SYSTEM_PROMPT = [
   '',
   'How the variables are used: picking the prompt opens a form with one control per variable, and the filled-in prompt goes in the message box. Or the prompt is sent as written and the assistant asks the person for the values in a form in the chat. Either way the questions are the variables, so name and label them as a question a person would understand.',
   '',
-  'If the library is for code projects, the prompt is used in a chat that works in a checkout of a git repository: it may name files, branches, tests and pull requests. Do not assume any particular language or framework the draft does not mention.',
+  'If the library is for code spaces, the prompt is used in a chat that works in a checkout of a git repository: it may name files, branches, tests and pull requests. Do not assume any particular language or framework the draft does not mention.',
   'If the editor says what they want changed, or — when there is no draft — what the prompt is for, do that. If the title is empty, suggest a short one (a few words); otherwise leave the title alone.',
   'Call the propose_prompt tool once with the complete prompt. Do not write anything else.',
 ].join('\n');
@@ -116,7 +116,7 @@ export function buildRefinePromptMessage(input: RefinePromptInput, fix?: Fix): s
   const lines = [
     `Library: ${input.libraryName}`,
     input.scope === 'code'
-      ? 'Offered in: code projects only — chats that work in a checkout of a git repository.'
+      ? 'Offered in: code spaces only — chats that work in a checkout of a git repository.'
       : 'Offered in: every chat.',
   ];
   if (input.libraryDescription) lines.push(`Description: ${input.libraryDescription}`);

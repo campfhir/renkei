@@ -5,7 +5,7 @@
  * state is a compare-and-set, so two orchestrators acting on one sandbox
  * agree on who did it.
  */
-export type SandboxKind = 'user' | 'agent' | 'project' | 'system';
+export type SandboxKind = 'user' | 'agent' | 'space' | 'system';
 
 export type SandboxState =
   | 'provisioning'
@@ -19,7 +19,7 @@ export type SandboxState =
 
 export interface SandboxRecord {
   id: string;
-  /** The scope, as callers name it: a subject, `agent:<id>`, `code-project:<id>`, … */
+  /** The scope, as callers name it: a subject, `agent:<id>`, `code-space:<id>`, … */
   routeKey: string;
   kind: SandboxKind;
   /** Which provider made it: `docker`, `azure`, … */

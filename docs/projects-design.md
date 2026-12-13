@@ -1,0 +1,338 @@
+# Projects — design
+
+Written 2026-12-13, with stage 2, and brought up to date with each stage
+since. All six stages are code.
+
+## What a project is
+
+A project is a piece of work with an end: a plan of milestones, the
+deliverables under each, and the people working through it — some of whom,
+later, bring bots in to help. It is the place where that work is tracked:
+who has what, what is next, what is late, and what the people around the
+project were told.
+
+It is not a space. A **space** (what used to be called a chat project, or a
+code project) is shared context for chats: instructions, files and memory.
+A **project** is a plan and the people on it. Stage 1 renamed the old
+"projects" to spaces everywhere — tables, routes, tool names, the sandbox's
+keys, the audit trail — so the word was free for this.
+
+It is not Jira either. A team whose work lives in Jira keeps it there, and
+the Jira Admin connector (`docs/project-management-design.md`) takes the
+legwork around it. Projects are for work with no Jira space, and for the
+people around a project — a sponsor, a client lead — who would never open
+one.
+
+## Roles
+
+Four, one per person per project (`apps/web/lib/projects/roles.ts`; the
+routes refuse by these rules and the screens offer by them):
+
+|                                           | Stakeholder | Contributor | Product owner | Project manager |
+| ----------------------------------------- | ----------- | ----------- | ------------- | --------------- |
+| See the plan and who is on it             | ✓           | ✓           | ✓             | ✓               |
+| Keep their own deliverables up to date    |             | ✓           | ✓             | ✓               |
+| Take a deliverable nobody has             |             | ✓           | ✓             | ✓               |
+| Change milestones, dates and who has what |             |             | ✓             | ✓               |
+| Add people and change roles               |             |             |               | ✓               |
+
+- Whoever starts a project is its project manager. A project always has
+  one: the last cannot leave or step down until someone else is one.
+- Anyone may leave. Their deliverables go back to being nobody's.
+- A stakeholder follows along and changes nothing. From stage 5 they can
+  ask about the project and send a _request_; they never hand out work.
+  A sponsor is a stakeholder who approves the charter, not a fifth role.
+- People are the organization's own: someone is added from the directory,
+  so nobody is on a project who cannot sign in to see it.
+- A bot has no role. It comes in with a person, does on the project what
+  that person may, and leaves when they do ("Bots", below).
+
+## What is stored, and what is read off the plan
+
+Migration 239, behind `getDataStore().projects`:
+
+- `projects` — name, goal, the day it needs to be done, who started it.
+- `project_members` — who, in which role, a few words on what they are
+  there for, and who added them.
+- `project_milestones` — the plan's steps in order, each with a day and
+  the moment it was marked done.
+- `project_deliverables` — the work under a milestone: whose it is, when
+  it is due (its milestone's day when it has none of its own), and one of
+  not started, in progress, in review, done.
+- `project_requests` and `project_files` (migration 244), and
+  `chats.project_id` for a chat about a project ("Asking, requests and
+  files", below).
+- `project_updates` (migration 245) — the updates posted to the project
+  and the one draft of the next ("Updates", below).
+- `project_bots` (migration 242) — the bots on a project, who brought
+  each in and what it is there for (`focus`, migration 243); a
+  deliverable names the bot it was handed to; `project_bot_asks` keeps
+  what a bot was asked for on a deliverable; and `project_members.bots_lead`
+  (243) is a person's rule that their bots take their work.
+
+How a project is going is **not** stored. Planning, on track, needs
+attention or done; which milestone is next; how far along it is; the
+sentences under "Where things stand"; and what "Needs attention" lists are
+all worked out from the plan against today, each time it is shown
+(`apps/web/lib/projects/plan.ts`). A status nobody has to remember to
+update cannot be out of date.
+
+Days are calendar days, stored as `YYYY-MM-DD` text, so a due day is the
+same day in every zone.
+
+Names, goals and dates are plain, as a space's name is. What people write
+about a project at length is sealed under the project's own key: the
+charter, the note a charter or a deliverable is sent back with, what
+done looks like for a deliverable, and what a bot was asked. Its files and chats will be too
+(stage 5).
+
+## The project key
+
+A project has a resource key of kind `project`
+(`docs/delegate-key-design.md`), minted when the project is started and
+wrapped for each person on it (`lib/projects/project-keys.ts`). Being on
+the project is what shares it: there is no grant row, the wrapping
+follows `project_members`. A person is added by whoever is at the
+keyboard, so their wrapping is made from that person's own and the
+project's owner need not be around. Taking a person off forgets their
+wrapping; deleting the project deletes the key. If the person who started
+the project leaves, the project (and so whose key is opened when a
+wrapping has to be healed) becomes a remaining project manager's.
+
+When the key does not open for someone — they have not finished setting
+up their own key, or theirs has to be healed and the owner is away — the
+plan still shows, the sealed parts say they are locked, and writes that
+would need sealing are refused rather than stored plain.
+
+## The charter
+
+A charter says why the project exists, what done looks like, what is in
+and out of scope, who decides what, and the risks. It is written in
+versions (`project_charters`): a version is a draft, then waits for the
+sponsors, then is approved. The charter in force is the highest approved
+version, and one version is open at a time.
+
+A **sponsor** is a person on the project, in any role, named by the
+project manager (a mark on their membership); it is not a fifth role. A
+project can have several, and says how many of them a charter needs
+(`projects.charter_approval`): any one (the default), more than half, or
+all. Each sponsor's yes is recorded while a version waits, and the
+version is in force the moment there are enough; any sponsor can send it
+back with a note instead, which makes it a draft again and forgets the
+yeses. The project manager can approve on the sponsors' behalf, for a
+sponsor who has agreed but does not use the app; the history says so.
+
+The project manager or product owner writes the first charter. Once one
+is in force, anyone on the project, stakeholders included, may suggest a
+change, saying in a line what it changes. Its history is read off the
+versions.
+
+## Sign-off
+
+Done means signed off. A deliverable's owner (or whoever changes the
+plan) hands it in for a look; the product owner signs it off, which makes
+it done on the plan, or sends it back with a note saying what is missing.
+A project with no product owner is signed off by its project manager.
+Nobody else can set a deliverable to done, or open a done one again.
+
+Each deliverable has a page (`/projects/[id]/deliverables/[id]`) with
+what done looks like as a list its owner ticks off, who signs it off, and
+the step it is at.
+
+## Bots
+
+A bot contributes the way its person does. Anyone who does work on a
+project (everyone but a stakeholder) brings in bots of their own from
+the People tab, each with a few words on what it is there for (its
+focus). A bot has no role of its own: on the project it may do what its
+person may, as them, and its person stays answerable. A person who
+leaves takes their bots with them; they or the project manager take a
+bot off.
+
+**Work is always given to a person.** The project manager assigns a
+deliverable to someone, and that someone is accountable for it. Once it
+is theirs, they hand it to one of their bots on the deliverable's page
+("Handed to"), or keep the rule _My bots take the lead_ on the People
+tab (`project_members.bots_lead`): then a deliverable that becomes
+theirs goes to their bot at once. With several bots a model picks the
+one whose focus suits the work, or none (`lead-bot.ts`); and every bot
+is told what it is there for and to leave work it is not suited to with
+its person. A deliverable that changes hands loses its bot.
+
+**A bot handed work starts at once.** It is an ordinary run of the bot
+on its owner's accounts, told the project, the charter in force, the
+deliverable and what done looks like. A run that carries a project
+(`projectOfRun`, `packages/agents/src/project-work.ts`) has the
+project's tools (`lib/mcp-tools/projects`, `project_*`) whatever the bot
+has ticked:
+
+- reading: its projects, a project's plan and charter, a deliverable;
+- everyday work, which does not wait for anyone: changing a deliverable
+  (status, handing it in, what done looks like, dates and, for whoever
+  may change the plan, whose it is), adding one, saving a milestone,
+  drafting a charter;
+- what only a person decides, which the bot can only recommend: signing
+  a deliverable off or sending it back, approving or declining a
+  charter. These always wait for the bot's owner to accept
+  (`allowedActionsForRun` takes them out of what a bot may do unasked,
+  whatever its settings say).
+
+Each tool does what the screen's route does, through the same code
+(`lib/projects/acting.ts`), as the bot's person: so a project
+manager's bot can change the plan, and a contributor's bot can only
+move its person's deliverables. A deliverable sent back with a note
+starts its bot again on the note. Adding or removing people is not
+something a bot does or recommends yet.
+
+The same tools are a connector a bot can have ticked ("Renkei
+projects") for its other runs, a scheduled status report or a
+requirements pass among them; there every change waits for its owner
+unless they allowed it.
+
+A person can still ask the bot for something in the box under "Work so
+far". Asks are kept with the deliverable (`project_bot_asks`, what was
+typed sealed under the project key) and shown with the bot's answers to
+everyone on the project; only the bot's owner gets the link to the run.
+
+The rules are `lib/projects/bots.ts`; starting and reading the runs is
+`bot-work.ts`. Left for later: a teammate asking someone else's bot and
+per-project limits on what a bot may do.
+
+## Asking, requests and files
+
+**Ask.** Anyone on a project asks its assistant about it from the Ask
+tab. It is an ordinary chat that is about the project
+(`chats.project_id`, migration 244): each turn the assistant is told the
+project as the asker has it that day — goal, people, bots, the plan, the
+charter in force, the requests, the files (`askBrief`,
+`lib/projects/asking.ts`; `lib/projects/ask.ts` hands it to the turn).
+
+- A **stakeholder's** chat has two tools and no others: read one of the
+  project's files, and send a request. It reads; it cannot change
+  anything, on the project or anywhere else.
+- **Everyone else** also has their own tools and the project's
+  (`project_*`), which change what that person may change and ask first,
+  as any change from a chat does.
+
+A question is asked one of two ways. A **quick question** is a
+temporary chat: only the asker ever reads it, and it is cleared after a
+day. A **kept conversation** is read by the asker and the project
+manager, nobody else (`readsAsk`; `resolveChatAccess`); its key is
+wrapped under the project's so the manager opens it without the asker.
+
+**Requests.** Nobody hands out work by asking. What a person wants done
+or changed is a request (`project_requests`): typed on the Requests tab,
+or sent by the assistant once the person says yes to its card. The
+project manager and product owner are told, and either answers it once:
+takes it on as a deliverable under a milestone (unassigned, for them to
+give to a person), answers it with a note, or declines it with one. The
+asker is told. A stakeholder sees their own requests; everyone else sees
+all of them. What was asked and what was answered are sealed under the
+project key. A bot does not answer requests.
+
+**Files.** The Files tab holds the documents a project works from
+(`project_files`). A file is an artifact in its adder's library, put on
+the project with its key wrapped under the project's, so everyone on the
+project opens it (`resolveArtifactAccess`) and the assistant reads it.
+Everyone but a stakeholder adds and removes them; taking one off leaves
+it in its owner's library.
+
+Left for later: project memory and the assistant's own instructions, a
+bot answering a stakeholder, and chats shared with the whole project.
+
+## Updates
+
+An update is a short note on how the project stands, for everyone on it
+(`lib/projects/updates.ts`). The project manager or product owner asks
+for a draft on the Updates tab; it is written from the plan and the last
+seven days' work — what was signed off, what is handed in or was sent
+back, what is late or has nobody, the next milestone, a charter approved,
+requests that came in (`updateFacts`). The organization's model puts the
+facts into words (`update-draft.ts`); with no model, or one that does not
+answer, the draft is the facts under plain headings. A project has one
+draft at a time, only those who may post it see it, and it is edited
+freely.
+
+Nothing goes out until a person presses Post. Then the update cannot be
+changed, everyone on the project is notified, the Overview shows it as
+the latest update, and the assistant is told it when someone asks about
+the project. A bot of the project manager's or product owner's can
+prepare the draft (`project_update_draft`, in its own words or from the
+facts), on whatever schedule its owner runs it; its owner is told, and
+posting stays theirs. The note is sealed under the project key.
+
+Left for later: a copy by email or WebEx, and a view across projects.
+
+## What waits on someone
+
+The Overview lists what is waiting on the person looking: a charter to
+approve, work to sign off, something of theirs that came back with a
+note, a project with no charter yet, requests to answer. The same moments write a
+notification (and a push) to whoever it now waits on, and to whoever was
+waiting for the answer: a charter sent, approved or sent back; a
+deliverable handed in, signed off or sent back; an update posted; a request sent or
+answered. These are always on in
+the app; there is no per-person setting for them yet, and no email or
+WebEx copy.
+
+## Screens
+
+`/projects` lists the projects a person is on. `/projects/new` starts one:
+a name, what it is for, when, who, and a starter plan or a blank one.
+`/projects/[id]` has a tab each for the Overview, the Plan, the Charter,
+the People, Ask, Updates, Requests and Files, and a page for each deliverable.
+Behaviour is in the models beside the components (`new-project.model.ts`,
+`project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
+`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
+`lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
+`asking.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
+to end: a stakeholder's read-only view, and a charter and a deliverable
+taken to approved and signed off by two people, and a bot brought in,
+handed a deliverable, doing it and handing it in, read by a teammate.
+
+Projects is a row in the menu (a flag), above Spaces (a ringed planet).
+Alt+P opens Projects; Spaces moved to Alt+S.
+
+## Stages
+
+1. **Spaces.** The old projects renamed, inside and out. _Done._
+2. **Foundation.** Projects, the four roles, milestones and deliverables;
+   the list, start, Overview, Plan and People screens. _Done._
+3. **Charter and sign-off.** A charter the sponsor approves; a deliverable
+   handed in for a look and signed off by the product owner; notifications
+   for what waits on someone. The project key. _Done._
+4. **Bots as contributors.** A person brings in their own bots and
+   hands them work that was given to them, or lets them take the lead;
+   a bot works as its person, and what a person decides waits for its
+   owner. _Done._
+5. **Stakeholders ask.** A project assistant that answers from the plan,
+   in a quick question nobody keeps or a conversation the asker and
+   project manager read; a request the project manager or product owner
+   takes on, answers or declines; a project's own files. _Done._
+6. **Updates.** A weekly update drafted from the plan and the week's work,
+   on demand or by a bot, and posted by a person. _Done._
+
+## Decided
+
+- The project manager or the product owner drafts and posts an update.
+- A draft is written when one of them asks, or by their bot; nothing is
+  drafted or posted on a timer of the project's own.
+
+- A question can be asked without leaving a record: a quick question is
+  the asker's alone and is cleared after a day.
+- A kept conversation with the assistant is read by its asker and the
+  project manager only.
+- The project manager or the product owner answers a request.
+- Everyone but a stakeholder keeps the project's files.
+
+- Work is assigned to a person, never to a bot: the person is
+  accountable and delegates to their own bots.
+- A bot hands work in by itself; sign-off and charter decisions it only
+  recommends, and its owner accepts.
+
+- Projects are encrypted under a project key like spaces, once they hold
+  something to seal.
+- Stakeholders are people in the organization, for now.
+- A project has its own files and chats; it does not borrow a space's.
+- The rename to spaces was a clean break: no redirects from the old
+  addresses, no old tool names kept working.

@@ -169,11 +169,11 @@ const deploymentIdentity = [
     'A name for this one change; the same change never wakes a bot twice.'
   ),
   trigger(
-    'projectId',
-    'Project id',
-    'The id of the code project; pass it to deployments_status or deployments_history.'
+    'spaceId',
+    'Space id',
+    'The id of the code space; pass it to deployments_status or deployments_history.'
   ),
-  trigger('project', 'Project', 'The code project’s name.'),
+  trigger('space', 'Space', 'The code space’s name.'),
   trigger('repository', 'Repository', 'The repository, as owner/name.'),
   trigger('environment', 'Environment', 'The environment’s name, e.g. "production".'),
   trigger(
@@ -192,12 +192,12 @@ const deploymentEnvironmentContains = containsField(
   'the environment name contains "{value}"'
 );
 
-const deploymentProjectContains = containsField(
-  'projectContains',
-  'project',
-  'Project name contains',
-  'Case-insensitive. Leave empty for every code project you own or were given.',
-  'the project name contains "{value}"'
+const deploymentSpaceContains = containsField(
+  'spaceContains',
+  'space',
+  'Space name contains',
+  'Case-insensitive. Leave empty for every code space you own or were given.',
+  'the space name contains "{value}"'
 );
 
 /** What a finished batch says about itself, shared by both batch events. */
@@ -553,7 +553,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
     connector: 'deployments',
     label: 'A deployment starts, succeeds or fails',
     description:
-      'Runs when a pipeline’s deploy step reports to Renkei how deploying an environment of one of your code projects went — yours, or one shared with you. Needs a Bitbucket or GitHub connection, and the report step in the pipeline. Use deployments_status to see the project’s environments as they stand.',
+      'Runs when a pipeline’s deploy step reports to Renkei how deploying an environment of one of your code spaces went — yours, or one shared with you. Needs a Bitbucket or GitHub connection, and the report step in the pipeline. Use deployments_status to see the project’s environments as they stand.',
     provides: [
       ...deploymentIdentity,
       trigger('status', 'Status', '"started", "succeeded" or "failed".'),
@@ -587,7 +587,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         describeOne: 'when the deployment has {value}',
       },
       deploymentEnvironmentContains,
-      deploymentProjectContains,
+      deploymentSpaceContains,
     ],
   },
   {
@@ -597,7 +597,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
     connector: 'deployments',
     label: 'A deployed application’s health changes',
     description:
-      'Runs when the health of an environment of one of your code projects — yours, or one shared with you — changes: the application checked in with a different status, missed a check-in (potentially failing), missed three in a row (failed), stopped, or came back. Only for applications that send Renkei health check-ins. Needs a Bitbucket or GitHub connection.',
+      'Runs when the health of an environment of one of your code spaces — yours, or one shared with you — changes: the application checked in with a different status, missed a check-in (potentially failing), missed three in a row (failed), stopped, or came back. Only for applications that send Renkei health check-ins. Needs a Bitbucket or GitHub connection.',
     provides: [
       ...deploymentIdentity,
       trigger(
@@ -666,7 +666,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         describeOne: 'it was {value} before',
       },
       deploymentEnvironmentContains,
-      deploymentProjectContains,
+      deploymentSpaceContains,
     ],
   },
 ];

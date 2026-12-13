@@ -1,7 +1,7 @@
 /**
  * The chat composer's behaviour (composer.model.ts), as a person writing a
  * message would describe it: staging files (chips or one counter, the
- * mass-upload warning, the project question, OCR), the button in the send
+ * mass-upload warning, the space question, OCR), the button in the send
  * slot (Stop vs Queue vs Send), what Send does with files still being
  * placed, the queue row, and dictation into the box. The browser specs
  * (mass-upload, chat-compaction, composer-tools-menu) keep the screenshots,
@@ -57,10 +57,10 @@ const attachment = (id: string, more: Partial<AttachmentView> = {}): AttachmentV
 const run = (actions: ComposerAction[], from: ComposerState = initialComposer(undefined)) =>
   actions.reduce(composerReducer, from);
 
-/** Choose files outside a project and fold in whatever that leads to. */
+/** Choose files outside a space and fold in whatever that leads to. */
 function choose(state: ComposerState, chosen: NamedFile[]): ComposerState {
   const action = filesChosen(state, chosen, {
-    inProject: false,
+    inSpace: false,
     remembered: null,
     threshold: THRESHOLD,
   });
@@ -244,7 +244,7 @@ describe('staging files', () => {
 describe('a mass upload', () => {
   it('at the threshold nothing asks: the files upload at once', () => {
     const action = filesChosen(initialComposer(undefined), files(THRESHOLD), {
-      inProject: false,
+      inSpace: false,
       remembered: null,
       threshold: THRESHOLD,
     });
@@ -340,26 +340,26 @@ describe('a mass upload', () => {
   });
 });
 
-describe('in a project: where dropped files go', () => {
-  const inProject = (remembered: 'project' | 'message' | null) => ({
-    inProject: true,
+describe('in a space: where dropped files go', () => {
+  const inSpace = (remembered: 'space' | 'message' | null) => ({
+    inSpace: true,
     remembered,
     threshold: THRESHOLD,
   });
 
-  it('asks the first time files are dropped or pasted, starting on "keep it in the project"', () => {
+  it('asks the first time files are dropped or pasted, starting on "keep it in the space"', () => {
     const chosen = files(2);
-    const action = filesChosen(initialComposer(undefined), chosen, inProject(null));
+    const action = filesChosen(initialComposer(undefined), chosen, inSpace(null));
     expect(action).toEqual({ type: 'destinationAsked', files: chosen });
     const asked = run([{ type: 'dropChoiceChanged', choice: 'message' }, action!]);
-    expect(asked.dropChoice).toBe('project');
+    expect(asked.dropChoice).toBe('space');
     expect(dropQuestion(asked.pendingDrop!)).toBe('Where should these 2 files go?');
     expect(dropQuestion([file('cv.pdf')])).toBe('Where should cv.pdf go?');
   });
 
   it('files picked through the paperclip never ask: they go where its switch points', () => {
-    const picked = (remembered: 'project' | 'message' | null) => ({
-      ...inProject(remembered),
+    const picked = (remembered: 'space' | 'message' | null) => ({
+      ...inSpace(remembered),
       picked: true,
     });
     const first = filesChosen(initialComposer(undefined), files(1), picked(null));
@@ -369,16 +369,16 @@ describe('in a project: where dropped files go', () => {
   });
 
   it('a remembered answer is used without asking', () => {
-    const kept = filesChosen(initialComposer(undefined), files(1), inProject('project'));
+    const kept = filesChosen(initialComposer(undefined), files(1), inSpace('space'));
     expect(kept).toMatchObject({ type: 'uploadStarted', keep: true });
-    const message = filesChosen(initialComposer(undefined), files(1), inProject('message'));
+    const message = filesChosen(initialComposer(undefined), files(1), inSpace('message'));
     expect(message).toMatchObject({ type: 'uploadStarted', keep: false });
   });
 
-  it('outside a project files are never kept', () => {
+  it('outside a space files are never kept', () => {
     const action = filesChosen(initialComposer(undefined), files(1), {
-      inProject: false,
-      remembered: 'project',
+      inSpace: false,
+      remembered: 'space',
       threshold: THRESHOLD,
     });
     expect(action).toMatchObject({ type: 'uploadStarted', keep: false });
@@ -386,14 +386,14 @@ describe('in a project: where dropped files go', () => {
 
   it('Add always remembers the answer, whichever it was', () => {
     const asked = run([{ type: 'destinationAsked', files: files(1) }]);
-    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    const kept = run([{ type: 'dropConfirmed', inSpace: true }], asked);
     expect(kept.pendingDrop).toBeNull();
-    expect(kept.remembered).toBe('project');
+    expect(kept.remembered).toBe('space');
 
     const message = run(
       [
         { type: 'dropChoiceChanged', choice: 'message' },
-        { type: 'dropConfirmed', inProject: true },
+        { type: 'dropConfirmed', inSpace: true },
       ],
       asked
     );
@@ -402,7 +402,7 @@ describe('in a project: where dropped files go', () => {
 
   it('the remembered answer is a switch: on keeps uploads in artifacts, a press flips it', () => {
     const asked = run([{ type: 'destinationAsked', files: files(1) }]);
-    const kept = run([{ type: 'dropConfirmed', inProject: true }], asked);
+    const kept = run([{ type: 'dropConfirmed', inSpace: true }], asked);
     expect(dropSwitch(kept.remembered!)).toMatchObject({
       on: true,
       name: 'Keep uploads in artifacts',
@@ -411,11 +411,11 @@ describe('in a project: where dropped files go', () => {
     const flipped = run([{ type: 'dropSwitched' }], kept);
     expect(flipped.remembered).toBe('message');
     expect(dropSwitch(flipped.remembered!).on).toBe(false);
-    expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('project');
+    expect(run([{ type: 'dropSwitched' }], flipped).remembered).toBe('space');
   });
 
   it('before any answer the switch reads on, artifacts like the question, and a press turns it off', () => {
-    expect(switchDestination(null)).toBe('project');
+    expect(switchDestination(null)).toBe('space');
     expect(dropSwitch(null).on).toBe(true);
     expect(run([{ type: 'dropSwitched' }]).remembered).toBe('message');
   });
@@ -465,7 +465,7 @@ describe('Send', () => {
     expect(sendStep(state, false)).toMatchObject({ kind: 'submit', input: { text: '' } });
   });
 
-  it('with the project question open, Send answers it and goes once the files are up', () => {
+  it('with the space question open, Send answers it and goes once the files are up', () => {
     const asked = run([
       { type: 'typed', text: 'Have a look' },
       { type: 'destinationAsked', files: files(2) },
@@ -475,7 +475,7 @@ describe('Send', () => {
     const answered = run(
       [
         { type: 'sendQueuedBehindUploads' },
-        { type: 'dropConfirmed', inProject: true },
+        { type: 'dropConfirmed', inSpace: true },
         { type: 'uploadStarted', files: files(2), keep: true },
       ],
       asked

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The Auto switch beside the model picker, in a code project's chat:
+ * The Auto switch beside the model picker, in a code space's chat:
  * on, the chat works a task through unattended — its tools run without
  * asking, and a reply that ends with the task still open is told to
  * carry on until the model marks it complete (lib/chat/auto-mode.ts).

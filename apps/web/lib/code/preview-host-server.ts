@@ -8,7 +8,7 @@
 import type { NextRequest } from 'next/server';
 import { loadKeyring } from '@renkei/crypto';
 import { getOrgSettings } from '@renkei/settings';
-import { getProjectRow } from '@/lib/chat/projects';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { resolveResourceAccess } from '@/lib/chat/access';
 import { getChatRow } from '@/lib/chat/store';
 import { isUuid } from '@/lib/uuid';
@@ -26,20 +26,20 @@ export function previewHostKey(): Buffer | null {
   return keyring.ok ? previewSigningKey(keyring.val) : null;
 }
 
-/** Whether this person may look at a preview of the project (and, when named, of that chat's worktree). */
+/** Whether this person may look at a preview of the space (and, when named, of that chat's worktree). */
 export async function mayViewPreview(
   subject: string,
-  projectId: string,
+  spaceId: string,
   chatId: string | null
 ): Promise<boolean> {
-  if (!isUuid(projectId) || (chatId !== null && !isUuid(chatId))) return false;
-  const access = await resolveResourceAccess(subject, 'chat_project', projectId);
+  if (!isUuid(spaceId) || (chatId !== null && !isUuid(chatId))) return false;
+  const access = await resolveResourceAccess(subject, 'space', spaceId);
   if (!access) return false;
-  const project = await getProjectRow(projectId);
-  if (!project || project.kind !== 'code' || !project.repo) return false;
+  const space = await getSpaceRow(spaceId);
+  if (!space || space.kind !== 'code' || !space.repo) return false;
   if (chatId === null) return true;
   const chat = await getChatRow(chatId);
-  return Boolean(chat && chat.projectId === project.id);
+  return Boolean(chat && chat.spaceId === space.id);
 }
 
 /**

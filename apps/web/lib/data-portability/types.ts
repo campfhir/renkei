@@ -52,8 +52,8 @@ export interface ExportMessage {
 export interface ExportChat {
   id: string;
   title: string | null;
-  projectId: string | null;
-  projectName: string | null;
+  spaceId: string | null;
+  spaceName: string | null;
   archived: boolean;
   temporary: boolean;
   /** The chat's key could not be opened: its messages read as markers. */
@@ -66,7 +66,7 @@ export interface ExportChat {
   messages: ExportMessage[];
 }
 
-export interface ExportProject {
+export interface ExportSpace {
   id: string;
   kind: 'chat' | 'code';
   name: string;
@@ -84,7 +84,7 @@ export interface ExportData {
   /** Every preference the person saved, by key, values as stored. */
   preferences: { key: string; value: unknown }[];
   memory: ExportMemory;
-  projects: ExportProject[];
+  spaces: ExportSpace[];
   /** Most recently touched first. */
   chats: ExportChat[];
 }

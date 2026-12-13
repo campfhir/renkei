@@ -68,7 +68,7 @@ export interface DockerProviderOptions {
   cpus: number;
   suspend: 'stop' | 'pause';
   /**
-   * Let a sandbox run a container engine inside itself, for code project
+   * Let a sandbox run a container engine inside itself, for code space
    * services. An Azure sandbox is a microVM and simply can; a Docker
    * container can only when it is PRIVILEGED, which gives up the
    * capability limits above — a developer's machine, never a shared host.

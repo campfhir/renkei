@@ -1,8 +1,8 @@
 /**
  * The menu's chat list over the data store, on a test database: the
  * viewer's started chats, the ones shared with them by name and the ones
- * in their projects, each marked with how they got in and the project's
- * name; projects split into chat and code; an unexpired grant only; and
+ * in their spaces, each marked with how they got in and the space's
+ * name; spaces split into chat and code; an unexpired grant only; and
  * the "Load more" cursor when older chats exist.
  */
 
@@ -16,7 +16,7 @@ const db = useTestDataStore();
 
 /** Seeded rows, with the columns the reads look at. */
 const chat = (row: { id: string; owner_subject: string; title: string; updated_at: Date }) => ({
-  project_id: null,
+  space_id: null,
   llm_model_id: null,
   tool_config: null,
   archived_at: null,
@@ -29,7 +29,7 @@ const chat = (row: { id: string; owner_subject: string; title: string; updated_a
   created_at: row.updated_at,
   ...row,
 });
-const project = (row: { id: string; owner_subject: string; name: string }) => ({
+const space = (row: { id: string; owner_subject: string; name: string }) => ({
   kind: 'chat',
   description: null,
   instructions: null,
@@ -59,7 +59,7 @@ const grant = (row: {
 beforeEach(async () => {
   await db.seed({
     identities: [{ subject: 'bob', email: 'bob@example.test', display_name: 'Bob' }],
-    chat_projects: [
+    spaces: [
       { id: id(1), owner_subject: 'ann', name: 'Alpha' },
       {
         id: id(2),
@@ -69,7 +69,7 @@ beforeEach(async () => {
         repo_provider: 'github',
         repo_full_name: 'acme/beta',
       },
-    ].map(project),
+    ].map(space),
     chats: [
       {
         id: id(10),
@@ -97,7 +97,7 @@ beforeEach(async () => {
         id: id(14),
         owner_subject: 'bob',
         title: 'in beta',
-        project_id: id(2),
+        space_id: id(2),
         last_message_at: daysAgo(3),
         updated_at: daysAgo(3),
       },
@@ -119,7 +119,7 @@ beforeEach(async () => {
         expires_at: daysAgo(1),
       },
       {
-        resource_kind: 'chat_project',
+        resource_kind: 'space',
         resource_id: id(2),
         owner_subject: 'bob',
         grantee_subject: 'ann',
@@ -133,22 +133,20 @@ describe('loadChatSidebar', () => {
   it('lists started chats by how the viewer reaches them, within the window', async () => {
     const sidebar = await loadChatSidebar('ann', { since: chatSidebarActiveSince() });
     expect(
-      sidebar.chats.map((chat) => [chat.title, chat.via, chat.ownerName, chat.projectName])
+      sidebar.chats.map((chat) => [chat.title, chat.via, chat.ownerName, chat.spaceName])
     ).toEqual([
       ['mine', 'owner', null, null],
       ['shared', 'grant', 'Bob', null],
-      ['in beta', 'project', 'Bob', 'Beta'],
+      ['in beta', 'space', 'Bob', 'Beta'],
     ]);
     expect(sidebar.moreChatsBefore).not.toBeNull();
   });
 
-  it('splits chat projects from code projects, with the viewer’s role', async () => {
+  it('splits chat spaces from code spaces, with the viewer’s role', async () => {
     const sidebar = await loadChatSidebar('ann');
-    expect(sidebar.projects.map((project) => [project.name, project.role])).toEqual([
-      ['Alpha', 'owner'],
-    ]);
+    expect(sidebar.spaces.map((space) => [space.name, space.role])).toEqual([['Alpha', 'owner']]);
     expect(
-      sidebar.code.projects.map((project) => [project.name, project.role, project.repoFullName])
+      sidebar.code.spaces.map((space) => [space.name, space.role, space.repoFullName])
     ).toEqual([['Beta', 'member', 'acme/beta']]);
     expect(sidebar.moreChatsBefore).toBeNull();
     expect(sidebar.chats.map((chat) => chat.title)).toContain('old');
@@ -158,8 +156,8 @@ describe('loadChatSidebar', () => {
     const sidebar = await loadChatSidebar('cat');
     expect(sidebar).toEqual({
       chats: [],
-      projects: [],
-      code: { projects: [] },
+      spaces: [],
+      code: { spaces: [] },
       moreChatsBefore: null,
     });
   });

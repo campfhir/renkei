@@ -15,8 +15,8 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { asRecord } from '@renkei/guards';
 import { createDeploymentHealthSweep } from './deployment-health';
 
-/** The code project the environments belong to, made for each test. */
-let PROJECT: string;
+/** The code space the environments belong to, made for each test. */
+let SPACE: string;
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
@@ -24,7 +24,7 @@ const MINUTE = 60_000;
 async function checkedIn(status: string, environment = 'production'): Promise<void> {
   const store = getDataStore().ciHealth;
   const hash = `hash-${environment}`;
-  await store.issueToken(PROJECT, environment, {
+  await store.issueToken(SPACE, environment, {
     hash,
     hint: 'abcd',
     issuedBy: 'auth0|owner',
@@ -39,7 +39,7 @@ async function checkedIn(status: string, environment = 'production'): Promise<vo
     intervalSeconds: 60,
   });
   // What the check-in itself announced (the web app does this as it arrives).
-  await store.announce(PROJECT, environment, null, status);
+  await store.announce(SPACE, environment, null, status);
 }
 
 const sweepAt = (ms: number) => createDeploymentHealthSweep(() => new Date(AT + ms))();
@@ -58,7 +58,7 @@ useTestDataStore();
 
 beforeEach(async () => {
   enqueue.mockClear();
-  PROJECT = await getDataStore().chatProjects.create({
+  SPACE = await getDataStore().spaces.create({
     ownerSubject: 'auth0|owner',
     name: 'Shop',
     description: null,
@@ -104,10 +104,10 @@ it('carries what the application last said, and names the environment on the que
   expect(enqueue).toHaveBeenCalledWith({
     source: 'deployments',
     type: 'health.changed',
-    orderingKey: `deployments/${PROJECT}/staging`,
+    orderingKey: `deployments/${SPACE}/staging`,
     payload: {
       kind: 'health',
-      projectId: PROJECT,
+      spaceId: SPACE,
       environment: 'staging',
       state: 'late',
       previous: 'healthy',
@@ -120,7 +120,7 @@ it('carries what the application last said, and names the environment on the que
 });
 
 it('leaves an environment that never checked in alone', async () => {
-  await getDataStore().ciHealth.issueToken(PROJECT, 'production', {
+  await getDataStore().ciHealth.issueToken(SPACE, 'production', {
     hash: 'h',
     hint: 'abcd',
     issuedBy: 'auth0|owner',

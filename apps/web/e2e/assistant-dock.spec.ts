@@ -1,6 +1,6 @@
 /**
  * The assistant dock (components/assistant-dock), in a browser, where a
- * page puts an assistant in it (a code project's Pipeline tab): its
+ * page puts an assistant in it (a code space's Pipeline tab): its
  * button floats above the page in the bottom-right corner and opens the
  * dock above it; the dock's free corner resizes it, an outline
  * following the pointer until it lets go; dragged with the dock open,
@@ -22,7 +22,7 @@ import type { Locator, Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import {
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
   assignEnvironments,
   pipelineTab,
@@ -62,14 +62,14 @@ test('assistant dock: floats above the page, resizes with an outline, drags to a
   await page.setViewportSize({ width: 1280, height: 860 });
   await prepareCodeHost(request);
   await connectBitbucket(page);
-  const projectId = await createCodeProject(page.request, {
+  const spaceId = await createCodeSpace(page.request, {
     name: `Dock demo (${tag})`,
     repository: `acme/pipeline-dock-${tag}`,
     branch: 'main',
   });
 
-  await assignEnvironments(page.request, projectId);
-  await page.goto(pipelineTab(projectId));
+  await assignEnvironments(page.request, spaceId);
+  await page.goto(pipelineTab(spaceId));
   await expect(
     page.getByRole('main').getByRole('region', { name: 'Found in this repository' })
   ).toBeVisible({ timeout: 30_000 });

@@ -1,5 +1,5 @@
 /**
- * A chat's worktree, once the project's base clone is ready: the one the
+ * A chat's worktree, once the space's base clone is ready: the one the
  * chat has, or a new one. Shared by the chat turn (lib/code/turn.ts) and
  * the code pane's write routes (lib/code/route-access.ts), so a chat that
  * opens its pane or adds a file before its first message gets the same
@@ -8,21 +8,21 @@
 
 import { getPublicBaseUrl } from '@renkei/settings';
 import { sbWorkspaceGet, type WireWorkspace } from '@renkei/sandbox-client';
-import type { ProjectRow } from '@/lib/chat/projects';
+import type { SpaceRow } from '@/lib/chat/spaces';
 import { resolveWorkspaceGitAccess } from '@/lib/sandbox/workspace-git';
-import { startChatWorktree, type CodeOutcome } from './projects';
-import { codeProjectTarget } from './scope';
+import { startChatWorktree, type CodeOutcome } from './spaces';
+import { codeSpaceTarget } from './scope';
 
 export async function ensureChatWorktree(
-  project: ProjectRow,
+  space: SpaceRow,
   chat: { id: string; workspaceId: string | null },
   base: WireWorkspace,
   actor: { subject: string; origin?: string }
 ): Promise<CodeOutcome<WireWorkspace>> {
-  // A worktree of an older clone (the project was cloned again) is not the
+  // A worktree of an older clone (the space was cloned again) is not the
   // chat's any more — the worker took it with that clone.
   if (chat.workspaceId) {
-    const got = await sbWorkspaceGet(codeProjectTarget(project.id), chat.workspaceId);
+    const got = await sbWorkspaceGet(codeSpaceTarget(space.id), chat.workspaceId);
     if (got.ok && got.val.status === 'ready' && got.val.parentId === base.id) {
       return { ok: true, val: got.val };
     }
@@ -33,13 +33,13 @@ export async function ensureChatWorktree(
     {
       subject: actor.subject,
       origin: actor.origin ?? getPublicBaseUrl() ?? '',
-      provider: project.repo!.provider,
-      repo: project.repo!.fullName,
+      provider: space.repo!.provider,
+      repo: space.repo!.fullName,
     },
     { write: false }
   );
   return startChatWorktree(
-    project,
+    space,
     chat.id,
     base,
     typeof credential === 'string' ? undefined : credential.gitProxy

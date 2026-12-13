@@ -24,13 +24,13 @@ export function sample(): ExportData {
         },
       ],
     },
-    projects: [],
+    spaces: [],
     chats: [
       {
         id: '11111111-2222-3333-4444-555555555555',
         title: 'Budget review',
-        projectId: null,
-        projectName: null,
+        spaceId: null,
+        spaceName: null,
         archived: false,
         temporary: false,
         keyUnavailable: false,

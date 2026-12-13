@@ -100,7 +100,7 @@ const SETTINGS: AppPlaceEntry[] = [
   },
   {
     title: 'Default tools for code',
-    where: 'Preferences · Code projects',
+    where: 'Preferences · Code spaces',
     href: `${PREFERENCES}/code#default-tools-heading-code`,
     keywords: 'default tools code repository',
     section: 'Settings',
@@ -108,7 +108,7 @@ const SETTINGS: AppPlaceEntry[] = [
   },
   {
     title: 'Code themes',
-    where: 'Preferences · Code projects',
+    where: 'Preferences · Code spaces',
     href: `${PREFERENCES}/code#code-themes-heading`,
     keywords: 'syntax highlighting colours colors theme code appearance vs code import',
     section: 'Settings',
@@ -124,9 +124,9 @@ const SETTINGS: AppPlaceEntry[] = [
   },
   {
     title: 'Auto mode: what still asks',
-    where: 'Preferences · Code projects',
+    where: 'Preferences · Code spaces',
     href: `${PREFERENCES}/code#high-risk-heading-code`,
-    keywords: 'auto mode high risk code project approval ask',
+    keywords: 'auto mode high risk code space approval ask',
     section: 'Settings',
     operatorOnly: false,
   },

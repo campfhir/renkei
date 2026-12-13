@@ -8,7 +8,7 @@
  * activity the retention sweep deletes it, with what it holds
  * (apps/worker-agents/src/chat-sweep.ts); it is never archived instead.
  *
- * It stands outside projects, since a project would give it the project's
+ * It stands outside spaces, since a space would give it the space's
  * memory, and it becomes temporary (or stops being) only before its first
  * message: a chat that has already been shown memories stays as it is.
  */
@@ -19,8 +19,8 @@ import type { ChatToolConfig } from './tool-config';
 /** How long a temporary chat may sit untouched before it is deleted. */
 export const TEMPORARY_CHAT_IDLE_HOURS = 24;
 
-export const TEMPORARY_OUTSIDE_PROJECTS =
-  'A temporary chat stays outside projects: a project would give it the project’s memory.';
+export const TEMPORARY_OUTSIDE_SPACES =
+  'A temporary chat stays outside spaces: a space would give it the space’s memory.';
 
 export const TEMPORARY_ONLY_WHEN_EMPTY =
   'A chat becomes temporary, or stops being, only before its first message.';
@@ -30,9 +30,9 @@ export const MEMORY_TOOL_NAMES = [
   'chat_memory_remember',
   'chat_memory_forget',
   'chat_memory_list',
-  'project_memory_remember',
-  'project_memory_forget',
-  'project_memory_list',
+  'space_memory_remember',
+  'space_memory_forget',
+  'space_memory_list',
   'chat_recall_chats',
   'user_memory_list',
 ] as const;

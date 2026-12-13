@@ -35,7 +35,7 @@ import { proposalBranch, proposeFiles } from './repo';
 
 const repo = {
   host: 'github' as const,
-  project: {
+  space: {
     id: 'p1',
     name: 'Sales repo',
     repo: { provider: 'github', fullName: 'acme/sales', branch: 'main' },

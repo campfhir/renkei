@@ -13,8 +13,8 @@ export interface UploadRecord {
   /** The artifact this becomes: its id is chosen at the start, so its key and blob are too. */
   artifactId: string;
   chatId: string | null;
-  projectId: string | null;
-  /** How the project's chats will use it; null without a project. */
+  spaceId: string | null;
+  /** How the space's chats will use it; null without a space. */
   mode: string | null;
   /** Whose key seals it: `chat` (the chat's) or `artifact` (its own). */
   keyKind: string;
@@ -39,7 +39,7 @@ export interface NewUploadRecord {
   ownerSubject: string;
   artifactId: string;
   chatId: string | null;
-  projectId: string | null;
+  spaceId: string | null;
   mode: string | null;
   keyKind: string;
   blobKey: string;

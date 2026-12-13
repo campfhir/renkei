@@ -11,7 +11,7 @@ export function postgresCiAssistantJobs(db: () => Kysely<DB>): CiAssistantJobSto
         .values({
           id: job.id,
           subject: job.subject,
-          project_id: job.projectId,
+          space_id: job.spaceId,
           status: 'running',
           step: job.step,
           created_at: at,

@@ -1,6 +1,6 @@
 /**
  * A small client for the Docker Engine API — exactly the handful of
- * calls code project services need (services.ts): pull an image, make
+ * calls code space services need (services.ts): pull an image, make
  * sure a network exists and this worker's own container is on it, create
  * and start a container on it, look it up, read its logs, stop and
  * remove it. Plain node:http over the engine's unix socket (or a TCP
@@ -13,7 +13,7 @@
  * a caller's uid cannot open it), or `tcp://host:port` for a deployment
  * that puts a socket proxy between this worker and the engine, allowing
  * only the calls below. Either way the engine answers to this PROCESS,
- * which is root; nothing a project's command runs can reach it.
+ * which is root; nothing a space's command runs can reach it.
  *
  * The `DockerEngine` interface is what services.ts programs against, so
  * a test can hand it a scripted engine and never touch a socket.
@@ -282,7 +282,7 @@ export class DockerClient implements DockerEngine {
       body: {
         Name: name,
         Driver: 'bridge',
-        // No route out: a service is something the project's tests talk
+        // No route out: a service is something the space's tests talk
         // to, not something that talks to the internet.
         Internal: true,
         Labels: { 'renkei.sandbox': '1' },

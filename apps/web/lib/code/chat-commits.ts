@@ -93,8 +93,17 @@ const PR_TOOL_NAMES = new Set([
 function parsePrResult(
   toolName: string,
   content: string
-): { number: number; title: string | null; state: ChatPullRequestState; url: string | null } | null {
-  const first = content.split('\n').find((line) => line.trim() !== '')?.trim() ?? '';
+): {
+  number: number;
+  title: string | null;
+  state: ChatPullRequestState;
+  url: string | null;
+} | null {
+  const first =
+    content
+      .split('\n')
+      .find((line) => line.trim() !== '')
+      ?.trim() ?? '';
   const created = PR_CREATED.exec(first);
   const merged = created ? null : PR_MERGED.exec(first);
   const match = created ?? merged;
@@ -113,7 +122,7 @@ function parsePrResult(
  * This chat's most recent pull request — the last create or merge call
  * to succeed, newest first, whichever PR it names. Chats can touch
  * several PRs over time; this is deliberately just the one to show
- * inline, not a full history (the project screen's Pulls page is that).
+ * inline, not a full history (the space screen's Pulls page is that).
  */
 export function latestPrInTranscript(messages: ChatMessageView[]): ChatPullRequest | null {
   const ordered = [...messages].sort((a, b) => b.seq - a.seq);

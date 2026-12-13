@@ -37,7 +37,7 @@ function contextFor(overrides: Partial<LocalToolContext> = {}): LocalToolContext
       id: '00000000-0000-4000-8000-00000000c1fe',
       key: Buffer.alloc(32, 7),
     }),
-    projectId: null,
+    spaceId: null,
     readOnly: false,
     origin: 'https://renkei.example.org',
     ...overrides,
@@ -97,20 +97,20 @@ describe('the person\u2019s briefing', () => {
     expect((await getDataStore().briefings.get(ME))?.runningSince ?? null).toBeNull();
   });
 
-  it('is kept out of a project\u2019s chat and a temporary one, whatever was offered', async () => {
+  it('is kept out of a space\u2019s chat and a temporary one, whatever was offered', async () => {
     await write(ME, DOCUMENT);
-    const inProject = await call(contextFor({ projectId: '00000000-0000-4000-8000-0000000000aa' }));
-    expect(inProject.isError).toBe(true);
-    expect(inProject.text).not.toContain('Reply to Grace');
+    const inSpace = await call(contextFor({ spaceId: '00000000-0000-4000-8000-0000000000aa' }));
+    expect(inSpace.isError).toBe(true);
+    expect(inSpace.text).not.toContain('Reply to Grace');
     const temporary = await call(contextFor({ temporary: true }));
     expect(temporary.isError).toBe(true);
   });
 
   it('is offered to a regular chat alone', async () => {
-    expect(await briefingFor({ subject: ME, projectId: null })).toBe(true);
-    expect(await briefingFor({ subject: ME, projectId: null, temporary: true })).toBe(false);
+    expect(await briefingFor({ subject: ME, spaceId: null })).toBe(true);
+    expect(await briefingFor({ subject: ME, spaceId: null, temporary: true })).toBe(false);
     expect(
-      await briefingFor({ subject: ME, projectId: '00000000-0000-4000-8000-0000000000aa' })
+      await briefingFor({ subject: ME, spaceId: '00000000-0000-4000-8000-0000000000aa' })
     ).toBe(false);
   });
 });

@@ -12,7 +12,7 @@
  * lands on its address — so the first Send is a turn like any other: no
  * address change, no reload, nothing lost mid-reply.
  *
- * In a code project's chat the page also holds the **code pane**
+ * In a code space's chat the page also holds the **code pane**
  * (code/_components/code-pane.tsx): beside the chat, about 70% of the
  * main column with a drag handle between and the ratio remembered, when
  * the column is wide enough; under the title bar as the Code tab of a
@@ -27,7 +27,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
-import { CODE_PROJECT_CONNECTORS } from '@/lib/chat/tool-config';
+import { CODE_SPACE_CONNECTORS } from '@/lib/chat/tool-config';
 import {
   applyStreamEvent,
   initialThreadState,
@@ -147,9 +147,9 @@ interface ThreadProps {
   addressAgentId?: string | null;
 }
 
-/** A code project's page lives under Code; a chat project's under Chat. */
-function projectHref(projectId: string, kind: 'chat' | 'code' | null): string {
-  return kind === 'code' ? `/code/${projectId}` : `/chat/projects/${projectId}`;
+/** A code space's page lives under Code; a chat space's under Chat. */
+function spaceHref(spaceId: string, kind: 'chat' | 'code' | null): string {
+  return kind === 'code' ? `/code/${spaceId}` : `/spaces/${spaceId}`;
 }
 
 function parseEvent(data: string): ChatStreamEvent | null {
@@ -269,17 +269,17 @@ export default function ChatThread({
     initialChat.toolConfig?.connectors ?? null
   );
   const isOwner = chat.role === 'owner';
-  // A local code project's chat: the viewer's machine, null while it is
+  // A local code space's chat: the viewer's machine, null while it is
   // not connected (undefined for any other chat). The chat's watch keeps
   // it current; while it is away a Send waits in the queue.
   const [machine, setMachine] = useState<LocalMachine | undefined>(
     initialChat.local ? (initialChat.machine ?? null) : undefined
   );
   // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
-  // or chat project's chat may hand one of their agents a task — `@` in the
+  // or chat space's chat may hand one of their agents a task — `@` in the
   // composer, a name in the empty chat, Reply on an agent's card. A code
-  // project's chat has its own sub-agents and its `@` completes paths.
-  const agentsOffered = isOwner && chat.projectKind !== 'code';
+  // space's chat has its own sub-agents and its `@` completes paths.
+  const agentsOffered = isOwner && chat.spaceKind !== 'code';
   const [addressRequest, setAddressRequest] = useState<AddressRequest | null>(null);
   const addressAgent = useCallback((agent: AskableAgent) => {
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
@@ -290,8 +290,8 @@ export default function ChatThread({
   // keeps writing to.
   const chatMembers = useChatMembers({
     chatId: chat.id,
-    projectId: chat.projectId,
-    enabled: chat.projectKind !== 'code' && !chat.temporary,
+    spaceId: chat.spaceId,
+    enabled: chat.spaceKind !== 'code' && !chat.temporary,
     canEdit: isOwner,
     running,
   });
@@ -304,8 +304,8 @@ export default function ChatThread({
     const bot = directWith(chatMembers.members, firstPrompt);
     return bot ? askableOf(bot) : null;
   }, [chatMembers.members, firstPrompt]);
-  // A chat can be made temporary only before its first message, and never in a project.
-  const temporaryOffered = !chat.projectId && state.messages.length === 0 && !running;
+  // A chat can be made temporary only before its first message, and never in a space.
+  const temporaryOffered = !chat.spaceId && state.messages.length === 0 && !running;
   const wasRunning = useRef(running);
   useEffect(() => {
     if (wasRunning.current && !running) void refreshModels();
@@ -456,9 +456,9 @@ export default function ChatThread({
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
-  // A local code project has no checkout here: no code pane, none of its panels.
-  const codeProjectId =
-    chat.projectKind === 'code' && !chat.local && chat.projectId ? chat.projectId : null;
+  // A local code space has no checkout here: no code pane, none of its panels.
+  const codeSpaceId =
+    chat.spaceKind === 'code' && !chat.local && chat.spaceId ? chat.spaceId : null;
   const paneMode = paneLayoutFor(frameWidth);
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');
@@ -466,14 +466,14 @@ export default function ChatThread({
   // The chat keeps its minimum width however the saved ratio and the window fall.
   const codeRatio = codeRatioFor(ratio, frameWidth);
   useEffect(() => {
-    if (!codeProjectId) return;
+    if (!codeSpaceId) return;
     try {
       setPaneOpen(localStorage.getItem(PANE_OPEN_KEY) !== 'closed');
     } catch {
       // Left open.
     }
     setRatio(readRatio());
-  }, [codeProjectId]);
+  }, [codeSpaceId]);
   const togglePane = useCallback(() => {
     setPaneOpen((open) => {
       try {
@@ -485,7 +485,7 @@ export default function ChatThread({
     });
   }, []);
   const paneVisible =
-    codeProjectId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
+    codeSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
   // Bumped when a turn ends: the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
@@ -495,7 +495,7 @@ export default function ChatThread({
   const runningRef = useRef(false);
   const postNote = useCallback(
     async (note: ChatNote) => {
-      if (!codeProjectId) return;
+      if (!codeSpaceId) return;
       if (runningRef.current) {
         pendingNotes.current.push(note);
         return;
@@ -508,10 +508,10 @@ export default function ChatThread({
       if (result.data?.message) dispatch({ type: 'row', message: result.data.message });
       else if (result.status === 409) pendingNotes.current.push(note);
     },
-    [codeProjectId, chat.id]
+    [codeSpaceId, chat.id]
   );
   const pane = useCodePane({
-    projectId: codeProjectId,
+    spaceId: codeSpaceId,
     chatId: chat.id,
     enabled: paneVisible,
     refreshKey: checkoutVersion,
@@ -1198,48 +1198,47 @@ export default function ChatThread({
   );
 
   const currentModel = models.find((model) => model.id === modelId) ?? null;
-  // Untitled until its first reply names it; a project's says which.
-  const title = chat.title ?? (chat.projectName ? `New chat in ${chat.projectName}` : 'New chat');
-  // A chat in a project has a way back to it.
-  const backHref =
-    chat.projectId && chat.projectName ? projectHref(chat.projectId, chat.projectKind) : null;
-  // A chat in a code project: its checkout's changes and environment are
+  // Untitled until its first reply names it; a space's says which.
+  const title = chat.title ?? (chat.spaceName ? `New chat in ${chat.spaceName}` : 'New chat');
+  // A chat in a space has a way back to it.
+  const backHref = chat.spaceId && chat.spaceName ? spaceHref(chat.spaceId, chat.spaceKind) : null;
+  // A chat in a code space: its checkout's changes and environment are
   // a button away in the title bar.
   const codeTools = useCodeChatTools({
-    projectId: codeProjectId,
+    spaceId: codeSpaceId,
     chatId: chat.id,
     canEdit: isOwner,
     running,
     messages: state.messages,
     onAsk: isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null,
-    projectName: chat.projectName,
+    spaceName: chat.spaceName,
     onCheckoutChanged: bumpCheckout,
   });
-  // A new chat in the project: through the API, which gives a code project's
+  // A new chat in the space: through the API, which gives a code space's
   // chat its own worktree; outside one, the page that creates it.
   const startNewChat = useCallback(async () => {
-    if (!chat.projectId) {
+    if (!chat.spaceId) {
       router.push(`/chat/new`);
       return;
     }
     setError(null);
-    const created = await chatClient.createChat({ projectId: chat.projectId });
+    const created = await chatClient.createChat({ spaceId: chat.spaceId });
     if (created.error || !created.data) {
       setError(created.error ?? 'A new chat could not be started.');
       return;
     }
     router.push(`/chat/${created.data.chatId}`);
-  }, [chat.projectId, router]);
+  }, [chat.spaceId, router]);
   const openCommit = codeTools.openChanges;
   const codeActions = useMemo(
     () =>
-      codeProjectId
+      codeSpaceId
         ? {
             onShowCommit: (sha: string) => openCommit(sha),
             onOpenFile: openInPane,
           }
         : null,
-    [codeProjectId, openCommit, openInPane]
+    [codeSpaceId, openCommit, openInPane]
   );
   // A sub-agent's transcript, open from its card — in any chat, since any
   // chat may delegate (code_delegate over a checkout, chat_delegate over
@@ -1252,7 +1251,7 @@ export default function ChatThread({
   // override stands in until router.refresh() lands fresh data,
   // matching what the inline dropdown does for itself in place.
   const [branchOverride, setBranchOverride] = useState<string | null>(null);
-  const liveBranch = codeProjectId ? (codeTools.branch ?? chat.projectBranch) : null;
+  const liveBranch = codeSpaceId ? (codeTools.branch ?? chat.spaceBranch) : null;
   // Once the live source catches up (router.refresh() landed, or a tool
   // call moved the branch some other way), it wins again.
   useEffect(() => setBranchOverride(null), [liveBranch]);
@@ -1261,22 +1260,22 @@ export default function ChatThread({
     { label: 'New chat', icon: ICONS.plus, onSelect: () => void startNewChat() },
     { label: 'Tasks', icon: ICONS.checkboxChecked, onSelect: () => setTasksOpen(true) },
   ];
-  // A temporary chat stands outside projects (lib/chat/temporary.ts).
-  if (!chat.projectId) {
+  // A temporary chat stands outside spaces (lib/chat/temporary.ts).
+  if (!chat.spaceId) {
     overflow.push({
       label: 'New temporary chat',
       icon: ICONS.ghost,
       onSelect: () => router.push('/chat/new?temporary=1'),
     });
   }
-  if (codeProjectId) {
+  if (codeSpaceId) {
     overflow.push({ label: 'Environment', icon: ICONS.chip, onSelect: codeTools.openEnvironment });
     // Its environments, with each branch's pipeline, runs and variables; a new tab keeps the chat.
     overflow.push({
       // Named as the host names them: Actions on GitHub, Pipelines on Bitbucket.
-      label: chat.projectHost === 'github' ? 'Actions' : 'Pipelines',
+      label: chat.spaceHost === 'github' ? 'Actions' : 'Pipelines',
       icon: ICONS.deploy,
-      onSelect: () => window.open(`/code/${codeProjectId}/environments`, '_blank', 'noopener'),
+      onSelect: () => window.open(`/code/${codeSpaceId}/environments`, '_blank', 'noopener'),
     });
     if (isOwner)
       overflow.push({ label: 'Add files', icon: ICONS.upload, onSelect: codeTools.openFiles });
@@ -1299,7 +1298,7 @@ export default function ChatThread({
         onSelect: () => sendDispatch({ type: 'branchOpened' }),
       });
     }
-    // The project's own server, when a chat or a person has one up: opens
+    // The space's own server, when a chat or a person has one up: opens
     // in a new tab, signed in, through the app's relay.
     for (const preview of codeTools.previews) {
       overflow.push({
@@ -1311,11 +1310,11 @@ export default function ChatThread({
   }
   if (isOwner) {
     overflow.push({ label: 'Share', icon: ICONS.share, onSelect: () => setShare(true) });
-    // The sidebar row's menu offers the same move; a code project's chats
+    // The sidebar row's menu offers the same move; a code space's chats
     // and a temporary chat are never moved (chat-nav.model.ts's rowActions).
     if (rowActions(chat).includes('move')) {
       overflow.push({
-        label: 'Move to project…',
+        label: 'Move to space…',
         icon: ICONS.folder,
         onSelect: () => setMoving(true),
       });
@@ -1395,9 +1394,9 @@ export default function ChatThread({
     },
     [ratio]
   );
-  const codePane = codeProjectId ? (
+  const codePane = codeSpaceId ? (
     <CodePane
-      projectId={codeProjectId}
+      spaceId={codeSpaceId}
       chatId={chat.id}
       pane={pane}
       layout={paneMode === 'tabs' ? 'tab' : 'split'}
@@ -1419,7 +1418,7 @@ export default function ChatThread({
     (lastTurn?.status === 'failed' || lastTurn?.status === 'interrupted');
 
   return (
-    <FileLinkProvider value={codeProjectId ? openFileLink : null}>
+    <FileLinkProvider value={codeSpaceId ? openFileLink : null}>
       <div ref={frameRef} className="flex h-full min-h-0 min-w-0">
         {codePane && paneMode === 'split' && paneOpen ? (
           <>
@@ -1448,8 +1447,8 @@ export default function ChatThread({
             {backHref && !(codePane && paneMode === 'split' && paneOpen) ? (
               <Link
                 href={backHref}
-                aria-label="Back to project"
-                title="Back to the project"
+                aria-label="Back to space"
+                title="Back to the space"
                 className={`${iconButtonClass('sm')} shrink-0`}
               >
                 <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
@@ -1457,12 +1456,12 @@ export default function ChatThread({
             ) : null}
             <ChatTitle
               title={title}
-              project={
-                chat.projectId && chat.projectName
+              space={
+                chat.spaceId && chat.spaceName
                   ? {
-                      id: chat.projectId,
-                      name: chat.projectName,
-                      href: projectHref(chat.projectId, chat.projectKind),
+                      id: chat.spaceId,
+                      name: chat.spaceName,
+                      href: spaceHref(chat.spaceId, chat.spaceKind),
                       branch,
                     }
                   : null
@@ -1475,7 +1474,7 @@ export default function ChatThread({
                  goes through "Switch branch" in the overflow menu (the
                  `overflow` items above) and this stays the plain
                  read-only label ChatTitle renders on its own from
-                 `project.branch`. */
+                 `space.branch`. */
             />
             {chat.temporary ? (
               <TemporaryChatMark chatId={chat.id} updatedAt={chat.updatedAt} running={running} />
@@ -1549,22 +1548,22 @@ export default function ChatThread({
                 <ToolsDialog
                   selected={connectors}
                   onChange={changeConnectors}
-                  locked={codeProjectId ? CODE_PROJECT_CONNECTORS : undefined}
-                  kind={codeProjectId ? 'code' : 'chat'}
-                  projectDefault={chat.projectToolConfig?.connectors ?? null}
+                  locked={codeSpaceId ? CODE_SPACE_CONNECTORS : undefined}
+                  kind={codeSpaceId ? 'code' : 'chat'}
+                  spaceDefault={chat.spaceToolConfig?.connectors ?? null}
                   chatId={chat.id}
                 />
               ) : null
             ) : (
               <>
-                {codeProjectId ? <CodeChatButtons tools={codeTools} canEdit={isOwner} /> : null}
+                {codeSpaceId ? <CodeChatButtons tools={codeTools} canEdit={isOwner} /> : null}
                 {isOwner ? (
                   <ToolsDialog
                     selected={connectors}
                     onChange={changeConnectors}
-                    locked={codeProjectId ? CODE_PROJECT_CONNECTORS : undefined}
-                    kind={codeProjectId ? 'code' : 'chat'}
-                    projectDefault={chat.projectToolConfig?.connectors ?? null}
+                    locked={codeSpaceId ? CODE_SPACE_CONNECTORS : undefined}
+                    kind={codeSpaceId ? 'code' : 'chat'}
+                    spaceDefault={chat.spaceToolConfig?.connectors ?? null}
                     chatId={chat.id}
                   />
                 ) : null}
@@ -1651,9 +1650,7 @@ export default function ChatThread({
                     <EmptyState
                       hasModel={currentModel !== null}
                       temporary={chat.temporary}
-                      agents={
-                        agentsOffered ? { projectId: chat.projectId, onAsk: addressAgent } : null
-                      }
+                      agents={agentsOffered ? { spaceId: chat.spaceId, onAsk: addressAgent } : null}
                     />
                   ) : null
                 }
@@ -1743,18 +1740,14 @@ export default function ChatThread({
                   editing={editing ? { text: promptTextOf(editing) } : null}
                   offered={offered}
                   onCancelEdit={() => sendDispatch({ type: 'editCancelled' })}
-                  project={
-                    chat.projectId
-                      ? { id: chat.projectId, name: chat.projectName ?? 'this project' }
-                      : null
+                  space={
+                    chat.spaceId ? { id: chat.spaceId, name: chat.spaceName ?? 'this space' } : null
                   }
-                  pathCompletions={
-                    codeProjectId ? { projectId: codeProjectId, chatId: chat.id } : null
-                  }
+                  pathCompletions={codeSpaceId ? { spaceId: codeSpaceId, chatId: chat.id } : null}
                   agents={
                     agentsOffered
                       ? {
-                          projectId: chat.projectId,
+                          spaceId: chat.spaceId,
                           conversationWith,
                           addressRequest,
                           // Only an empty chat takes `?agent=`: a reload later leaves it alone.
@@ -1774,7 +1767,7 @@ export default function ChatThread({
                       contextTokens={initialChat.contextTokens}
                       onCompact={state.messages.length > 0 ? () => void queueOrCompact() : null}
                       mode={
-                        codeProjectId
+                        codeSpaceId
                           ? {
                               kind: 'auto',
                               on: autoMode,
@@ -1792,7 +1785,7 @@ export default function ChatThread({
                     />
                   }
                   modeControl={
-                    codeProjectId ? (
+                    codeSpaceId ? (
                       <AutoModeToggle
                         on={autoMode}
                         onChange={changeAutoMode}
@@ -1922,15 +1915,15 @@ export default function ChatThread({
         {moving ? (
           <MoveChatDialog
             chatId={chat.id}
-            currentProjectId={chat.projectId}
-            onMoved={(project) => {
+            currentSpaceId={chat.spaceId}
+            onMoved={(space) => {
               setMoving(false);
               // The page holds its own copy of the chat: the header follows at once.
               setChat((current) => ({
                 ...current,
-                projectId: project?.id ?? null,
-                projectName: project?.name ?? null,
-                projectKind: project ? 'chat' : null,
+                spaceId: space?.id ?? null,
+                spaceName: space?.name ?? null,
+                spaceKind: space ? 'chat' : null,
               }));
               router.refresh();
             }}
@@ -2000,9 +1993,9 @@ export default function ChatThread({
             />
           </Modal>
         ) : null}
-        {manageDialog === 'branch' && codeProjectId ? (
+        {manageDialog === 'branch' && codeSpaceId ? (
           <BranchPickerModal
-            projectId={codeProjectId}
+            spaceId={codeSpaceId}
             chatId={chat.id}
             branch={branch}
             onClose={() => sendDispatch({ type: 'dialogClosed' })}
@@ -2022,7 +2015,7 @@ function EmptyState({
   hasModel: boolean;
   temporary: boolean;
   /** Agents in chat: suggest the person's agents by name; null where they are not offered. */
-  agents: { projectId: string | null; onAsk: (agent: AskableAgent) => void } | null;
+  agents: { spaceId: string | null; onAsk: (agent: AskableAgent) => void } | null;
 }) {
   return (
     <div className="mx-auto max-w-md px-4 py-16 text-center text-sm text-gray-500">
@@ -2043,7 +2036,7 @@ function EmptyState({
             Ask about tickets, mail, documents or meetings. The assistant uses your own access to
             the organization's tools, and can read files you attach.
           </p>
-          {agents ? <AgentsHint projectId={agents.projectId} onAsk={agents.onAsk} /> : null}
+          {agents ? <AgentsHint spaceId={agents.spaceId} onAsk={agents.onAsk} /> : null}
         </>
       ) : (
         <p>

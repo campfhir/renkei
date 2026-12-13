@@ -28,7 +28,7 @@ type server struct {
 func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if r.URL.Path != "/api/code/local/projects/p1/machine" {
+	if r.URL.Path != "/api/code/local/spaces/p1/machine" {
 		var answer tools.Answer
 		_ = json.NewDecoder(r.Body).Decode(&answer)
 		s.answers[r.URL.Path] = answer
@@ -86,7 +86,7 @@ func TestACallIsRunInTheFolderAndItsAnswerPostedBack(t *testing.T) {
 	ctx, hangUp := context.WithCancel(context.Background())
 	defer hangUp()
 	first := Hold(ctx, serve(t, s), Options{
-		ProjectID: "p1", Root: "/work",
+		SpaceID: "p1", Root: "/work",
 		Run: func(_ context.Context, root, tool string, in tools.Input) tools.Answer {
 			return tools.Answer{Text: fmt.Sprintf("%s %s %v", root, tool, in["path"])}
 		},
@@ -110,7 +110,7 @@ func TestACallHandedOutAgainAfterADroppedLineIsNotRunTwice(t *testing.T) {
 	var runs sync.WaitGroup
 	ran := make(chan struct{}, 10)
 	Hold(ctx, serve(t, s), Options{
-		ProjectID: "p1", Root: "/work",
+		SpaceID: "p1", Root: "/work",
 		Run: func(context.Context, string, string, tools.Input) tools.Answer {
 			runs.Add(1)
 			defer runs.Done()
@@ -135,7 +135,7 @@ func TestACancelKillsTheCallAndNothingIsPosted(t *testing.T) {
 	defer hangUp()
 	killed := make(chan struct{})
 	Hold(ctx, serve(t, s), Options{
-		ProjectID: "p1", Root: "/work",
+		SpaceID: "p1", Root: "/work",
 		Run: func(ctx context.Context, _, _ string, _ tools.Input) tools.Answer {
 			<-ctx.Done()
 			close(killed)
@@ -154,7 +154,7 @@ func TestAMachineTheServerWillNotHaveIsRefusedNotRetried(t *testing.T) {
 	s := &server{status: http.StatusUnauthorized}
 	ctx, hangUp := context.WithCancel(context.Background())
 	defer hangUp()
-	line := wait(t, Hold(ctx, serve(t, s), Options{ProjectID: "p1", Root: "/work"}))
+	line := wait(t, Hold(ctx, serve(t, s), Options{SpaceID: "p1", Root: "/work"}))
 	if !line.Refused || line.Status != 401 || line.Why != "Not signed in" {
 		t.Fatalf("line %+v", line)
 	}

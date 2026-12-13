@@ -137,14 +137,14 @@ const fixture = {
     { id: agent(3), name: 'bob bot', owner_subject: 'bob', enabled: true, tools: [] },
     { id: agent(4), name: 'alpha', owner_subject: 'ann', enabled: true, tools: [] },
   ],
-  chat_projects: [
+  spaces: [
     { id: id('b9', 1), name: 'code', owner_subject: 'ann', kind: 'code' },
     { id: id('b9', 2), name: 'notes', owner_subject: 'ann' },
   ],
   chats: [
     { id: chat(1), owner_subject: 'ann' },
-    { id: chat(2), owner_subject: 'ann', project_id: id('b9', 1) },
-    { id: chat(3), owner_subject: 'ann', project_id: id('b9', 2) },
+    { id: chat(2), owner_subject: 'ann', space_id: id('b9', 1) },
+    { id: chat(3), owner_subject: 'ann', space_id: id('b9', 2) },
     { id: chat(4), owner_subject: 'bob' },
   ],
   chat_turns: [
@@ -341,7 +341,7 @@ async function perWindow<T>(call: (window: UsageWindow) => Promise<T>) {
 export const usageScenarios: Scenario<DataStore>[] = [
   {
     method: 'usage.surfaceTokens',
-    name: 'chat / project / code split, agents, images, documents, by window and owner',
+    name: 'chat / space / code split, agents, images, documents, by window and owner',
     fixture,
     run: (store) => grid((w, o) => store.usage.surfaceTokens(w, o)),
   },

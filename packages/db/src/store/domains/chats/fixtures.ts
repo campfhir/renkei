@@ -1,7 +1,7 @@
 /**
  * Shared fixture rows for the chat and code domains'
- * scenarios (chats, chat-threads, chat-projects, resource-grants,
- * prompt-libraries, user-memory, artifacts, code-projects): fixed ids and
+ * scenarios (chats, chat-threads, spaces, resource-grants,
+ * prompt-libraries, user-memory, artifacts, code-spaces): fixed ids and
  * times, so every answer is the same from run to run.
  */
 
@@ -19,23 +19,22 @@ export const ANN = 'ann';
 export const BOB = 'bob';
 export const CAT = 'cat';
 
-export const PROJECT = { annChat: uid(101), annCode: uid(102), bobChat: uid(103) };
+export const SPACE = { annChat: uid(101), annCode: uid(102), bobChat: uid(103) };
 export const CHAT = {
   annA: uid(201),
   annB: uid(202),
   annArchived: uid(203),
   annEmpty: uid(204),
-  bobInAnnProject: uid(205),
+  bobInAnnSpace: uid(205),
   bobShared: uid(206),
   catPrivate: uid(207),
   annCode: uid(208),
 };
 
-/** A whole chat_projects row: the given columns over the table's defaults. */
-export function projectRow(
-  values: Pick<Row<'chat_projects'>, 'id' | 'owner_subject' | 'name'> &
-    Partial<Row<'chat_projects'>>
-): Row<'chat_projects'> {
+/** A whole spaces row: the given columns over the table's defaults. */
+export function spaceRow(
+  values: Pick<Row<'spaces'>, 'id' | 'owner_subject' | 'name'> & Partial<Row<'spaces'>>
+): Row<'spaces'> {
   return {
     kind: 'chat',
     description: null,
@@ -61,6 +60,7 @@ export function chatRow(
 ): Row<'chats'> {
   return {
     title: null,
+    space_id: null,
     project_id: null,
     llm_model_id: null,
     tool_config: null,
@@ -97,16 +97,16 @@ export function identityRow(
   return { display_name: null, idp_groups: [], created_at: at(0), updated_at: at(0), ...values };
 }
 
-/** Projects, chats and grants: ann owns most of it, bob shares, cat stands outside. */
+/** Spaces, chats and grants: ann owns most of it, bob shares, cat stands outside. */
 export function chatWorld(): TableRows {
   return {
     identities: [
       identityRow({ subject: ANN, email: 'ann@example.test', display_name: 'Ann' }),
       identityRow({ subject: BOB, email: 'bob@example.test', display_name: null }),
     ],
-    chat_projects: [
-      projectRow({
-        id: PROJECT.annChat,
+    spaces: [
+      spaceRow({
+        id: SPACE.annChat,
         owner_subject: ANN,
         name: 'alpha',
         description: 'first',
@@ -115,8 +115,8 @@ export function chatWorld(): TableRows {
         created_at: at(1),
         updated_at: at(10),
       }),
-      projectRow({
-        id: PROJECT.annCode,
+      spaceRow({
+        id: SPACE.annCode,
         owner_subject: ANN,
         kind: 'code',
         name: 'beta',
@@ -127,8 +127,8 @@ export function chatWorld(): TableRows {
         created_at: at(2),
         updated_at: at(10),
       }),
-      projectRow({
-        id: PROJECT.bobChat,
+      spaceRow({
+        id: SPACE.bobChat,
         owner_subject: BOB,
         name: 'gamma',
         created_at: at(3),
@@ -140,7 +140,7 @@ export function chatWorld(): TableRows {
         id: CHAT.annA,
         owner_subject: ANN,
         title: 'A',
-        project_id: PROJECT.annChat,
+        space_id: SPACE.annChat,
         last_message_at: at(20),
         created_at: at(4),
         updated_at: at(20),
@@ -166,10 +166,10 @@ export function chatWorld(): TableRows {
       }),
       chatRow({ id: CHAT.annEmpty, owner_subject: ANN, created_at: at(30), updated_at: at(30) }),
       chatRow({
-        id: CHAT.bobInAnnProject,
+        id: CHAT.bobInAnnSpace,
         owner_subject: BOB,
         title: 'bob in alpha',
-        project_id: PROJECT.annChat,
+        space_id: SPACE.annChat,
         last_message_at: at(12),
         created_at: at(11),
         updated_at: at(12),
@@ -194,7 +194,7 @@ export function chatWorld(): TableRows {
         id: CHAT.annCode,
         owner_subject: ANN,
         title: 'code chat',
-        project_id: PROJECT.annCode,
+        space_id: SPACE.annCode,
         auto_mode: true,
         workspace_id: uid(902),
         last_message_at: at(8),
@@ -214,8 +214,8 @@ export function chatWorld(): TableRows {
       }),
       grantRow({
         id: uid(302),
-        resource_kind: 'chat_project',
-        resource_id: PROJECT.bobChat,
+        resource_kind: 'space',
+        resource_id: SPACE.bobChat,
         owner_subject: BOB,
         grantee_subject: ANN,
         role: 'editor',
@@ -224,8 +224,8 @@ export function chatWorld(): TableRows {
       }),
       grantRow({
         id: uid(303),
-        resource_kind: 'chat_project',
-        resource_id: PROJECT.annChat,
+        resource_kind: 'space',
+        resource_id: SPACE.annChat,
         owner_subject: ANN,
         grantee_subject: BOB,
         role: 'viewer',
@@ -243,8 +243,8 @@ export function chatWorld(): TableRows {
       }),
       grantRow({
         id: uid(305),
-        resource_kind: 'chat_project',
-        resource_id: PROJECT.annChat,
+        resource_kind: 'space',
+        resource_id: SPACE.annChat,
         owner_subject: ANN,
         grantee_subject: CAT,
         role: 'viewer',

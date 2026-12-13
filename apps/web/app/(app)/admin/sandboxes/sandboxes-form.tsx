@@ -491,7 +491,7 @@ export default function SandboxesForm({ initial }: { initial: SandboxesView | nu
                   }
                 />
                 <span>
-                  Run sandboxes privileged, so each can run code project services
+                  Run sandboxes privileged, so each can run code space services
                   <span className={`block ${hintClass}`}>
                     A developer’s machine only: a privileged container is not isolated from its
                     host.

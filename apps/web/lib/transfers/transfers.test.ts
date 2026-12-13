@@ -55,7 +55,7 @@ function row(id: string, status: string, touched: number) {
     owner_subject: 'ann',
     artifact_id: uid(100),
     destination_kind: 'workspace',
-    destination: toJson({ projectId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
+    destination: toJson({ spaceId: 'p1', workspaceId: 'w1', path: 'data/scan.bin' }),
     filename: 'scan.bin',
     size_bytes: '1000',
     offset_bytes: '10',

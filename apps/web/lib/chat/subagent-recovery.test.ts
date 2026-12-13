@@ -47,7 +47,7 @@ let TURN: string;
 beforeEach(async () => {
   CHAT = await getDataStore().chats.create({
     ownerSubject: 'ann',
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

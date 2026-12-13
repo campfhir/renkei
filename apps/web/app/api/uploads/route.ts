@@ -1,7 +1,7 @@
 /**
  * Start an upload in parts (docs/streaming-uploads-design.md). The JSON
  * body names the file (`filename`, `contentType`, `sizeBytes`) and where
- * it goes (`chatId`, `projectId`, `keep`, `mode`), as the one-shot
+ * it goes (`chatId`, `spaceId`, `keep`, `mode`), as the one-shot
  * upload's query does; the answer says how to cut it: the part size and
  * the part count.
  */

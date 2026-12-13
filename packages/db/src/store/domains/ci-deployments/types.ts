@@ -1,6 +1,6 @@
 /**
  * Deployments as pipelines report them (migration 186): one row per run of
- * a step deploying an environment of a code project, written when it
+ * a step deploying an environment of a code space, written when it
  * starts and updated when it ends. The caller says when (`at`), so a row
  * is the same in either store.
  */
@@ -9,7 +9,7 @@ export type CiDeploymentStatus = 'started' | 'succeeded' | 'failed';
 
 export interface CiDeploymentRecord {
   id: string;
-  projectId: string;
+  spaceId: string;
   environment: string;
   status: string;
   commitSha: string;
@@ -26,7 +26,7 @@ export interface CiDeploymentRecord {
 }
 
 export interface CiDeploymentReport {
-  projectId: string;
+  spaceId: string;
   environment: string;
   status: CiDeploymentStatus;
   commitSha: string;
@@ -47,8 +47,8 @@ export interface CiDeploymentStore {
    * Answers the row's id.
    */
   record(report: CiDeploymentReport): Promise<string>;
-  /** Each project's newest deployment of each environment, by project, then environment. */
-  latest(projectIds: string[]): Promise<CiDeploymentRecord[]>;
-  /** The newest deployments across the projects, newest first (ties by id). */
-  recent(projectIds: string[], limit: number): Promise<CiDeploymentRecord[]>;
+  /** Each space's newest deployment of each environment, by space, then environment. */
+  latest(spaceIds: string[]): Promise<CiDeploymentRecord[]>;
+  /** The newest deployments across the spaces, newest first (ties by id). */
+  recent(spaceIds: string[], limit: number): Promise<CiDeploymentRecord[]>;
 }

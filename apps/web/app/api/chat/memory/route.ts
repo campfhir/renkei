@@ -1,6 +1,6 @@
 /**
  * A person's own chat memory: read, written, edited and pruned by them
- * alone — unlike project memory there is no role to check, since nobody
+ * alone — unlike space memory there is no role to check, since nobody
  * but the owner can ever reach these rows (chat-local-tools.ts scopes the
  * model's own access to `context.subject` the same way).
  */

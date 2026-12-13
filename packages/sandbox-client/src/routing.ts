@@ -33,7 +33,7 @@
  * WITH AN ORCHESTRATOR (SANDBOX_ORCHESTRATOR_URL and
  * SANDBOX_ORCHESTRATOR_API_KEY set; docs/sandbox-orchestrator-design.md)
  * none of the above applies. There are no shared instances to be assigned
- * to: each scope — a person, an agent, a code project — has a sandbox of
+ * to: each scope — a person, an agent, a code space — has a sandbox of
  * its own, and the orchestrator is asked where it is before a call
  * (`POST /v1/ensure`), which makes the sandbox on the first call, resumes
  * it when it was suspended, and answers its address and its own bearer
@@ -118,7 +118,7 @@ export function resetSandboxRoutingForTests(): void {
   cache.clear();
   reachable.clear();
   suspect.clear();
-  chatProjects.clear();
+  spaces.clear();
 }
 
 /** A call to the caller's instance did not connect: look it up again next time. */
@@ -398,28 +398,28 @@ async function runningSandboxes(orchestrator: SandboxEndpoint): Promise<SandboxE
   }
 }
 
-/** How long a chat's project is remembered: a chat moved between projects is noticed within this. */
-const CHAT_PROJECT_CACHE_MS = 60_000;
-const chatProjects = new Map<string, { route: string | null; until: number }>();
+/** How long a chat's space is remembered: a chat moved between spaces is noticed within this. */
+const SPACE_CACHE_MS = 60_000;
+const spaces = new Map<string, { route: string | null; until: number }>();
 
 /**
- * The sandbox of the project a chat is in — `chat-project:<id>`, or
- * `code-project:<id>` for a code project — or null when the chat is in
+ * The sandbox of the space a chat is in — `chat-space:<id>`, or
+ * `code-space:<id>` for a code space — or null when the chat is in
  * none (or cannot be read: it is then served as its person's own).
  */
-async function projectRouteOfChat(chatId: string, now: number): Promise<string | null> {
-  const known = chatProjects.get(chatId);
+async function spaceRouteOfChat(chatId: string, now: number): Promise<string | null> {
+  const known = spaces.get(chatId);
   if (known && known.until > now) return known.route;
   let route: string | null = null;
   try {
     const store = getDataStore();
     const chat = await store.chats.get(chatId);
-    const project = chat?.projectId ? await store.chatProjects.get(chat.projectId) : null;
-    if (project) route = `${project.kind === 'code' ? 'code' : 'chat'}-project:${project.id}`;
+    const space = chat?.spaceId ? await store.spaces.get(chat.spaceId) : null;
+    if (space) route = `${space.kind === 'code' ? 'code' : 'chat'}-space:${space.id}`;
   } catch {
     return null;
   }
-  chatProjects.set(chatId, { route, until: now + CHAT_PROJECT_CACHE_MS });
+  spaces.set(chatId, { route, until: now + SPACE_CACHE_MS });
   return route;
 }
 
@@ -427,19 +427,19 @@ async function projectRouteOfChat(chatId: string, now: number): Promise<string |
  * The scope a call for `target` is served in: which sandbox.
  *
  * Its route when it names one (an agent's runs); else the caller's own.
- * With an orchestrator, a PROJECT has a sandbox of its own, and what is
- * done in a project is served there rather than in the sandbox of
+ * With an orchestrator, a SPACE has a sandbox of its own, and what is
+ * done in a space is served there rather than in the sandbox of
  * whoever is doing it:
  *
- *  - a call in a code project's scratch space (`project:<id>`) goes to
- *    `code-project:<id>`, beside the checkout;
+ *  - a call in a code space's scratch space (`space:<id>`) goes to
+ *    `code-space:<id>`, beside the checkout;
  *  - a call in a chat's scratch space (`chat:<id>`) goes to the sandbox
- *    of the project that chat is in, when it is in one — so a project
+ *    of the space that chat is in, when it is in one — so a space
  *    shared with others never works inside one member's personal
  *    sandbox, and each member is still their own caller (their own uid,
- *    their own files) inside the project's.
+ *    their own files) inside the space's.
  *
- * Who may work in a project at all is not decided here: the web app
+ * Who may work in a space at all is not decided here: the web app
  * checks that before it makes the call (lib/chat/access.ts), and nothing
  * else reaches a sandbox.
  */
@@ -449,12 +449,12 @@ export async function sandboxRouteKey(
 ): Promise<string> {
   if (target.route) return target.route;
   const scope = target.scope ?? '';
-  if (!scope || target.subject.startsWith('code-project:') || !sandboxOrchestratorConfig()) {
+  if (!scope || target.subject.startsWith('code-space:') || !sandboxOrchestratorConfig()) {
     return target.subject;
   }
-  if (scope.startsWith('project:')) return `code-project:${scope.slice('project:'.length)}`;
+  if (scope.startsWith('space:')) return `code-space:${scope.slice('space:'.length)}`;
   if (scope.startsWith('chat:')) {
-    return (await projectRouteOfChat(scope.slice('chat:'.length), now)) ?? target.subject;
+    return (await spaceRouteOfChat(scope.slice('chat:'.length), now)) ?? target.subject;
   }
   return target.subject;
 }

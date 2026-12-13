@@ -27,7 +27,7 @@ export function fabricScopeFor(toolName: string): string[] {
     case 'fabric_list_capacities':
       return ['Capacity.Read.All'];
 
-    // Pull requests on a code project: nothing reaches Fabric until merged,
+    // Pull requests on a code space: nothing reaches Fabric until merged,
     // so they stand on the workspace read the references resolve with; the
     // code host's own grant is what the commit and pull request use.
     case 'fabric_propose_items_preview':

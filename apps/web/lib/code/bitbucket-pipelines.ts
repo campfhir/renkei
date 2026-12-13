@@ -1,9 +1,9 @@
 /**
- * A code project's Bitbucket Pipelines, for its Pipelines page, the
- * summary card on the project page and the chat's pipeline-variable tools
+ * A code space's Bitbucket Pipelines, for its Pipelines page, the
+ * summary card on the space page and the chat's pipeline-variable tools
  * (pipeline-tools.ts): whether Pipelines is switched on for
  * the repository, whether a `bitbucket-pipelines.yml` sits on the
- * project's branch, the recent runs (and starting one), and the
+ * space's branch, the recent runs (and starting one), and the
  * variables the runs get — the repository's own, and each deployment
  * environment's. Read and written with the signed-in person's own grant.
  *
@@ -42,7 +42,7 @@ export const PIPELINES_READ_SCOPE = 'pipeline';
 export const PIPELINES_RUN_SCOPE = 'pipeline:write';
 
 export const PIPELINES_CONFIG_FILE = 'bitbucket-pipelines.yml';
-/** Committing the file: what a code project's pushes already stand on. */
+/** Committing the file: what a code space's pushes already stand on. */
 export const PIPELINES_FILE_SCOPE = 'repository:write';
 
 /** How many runs the page lists; the card shows the newest of them. */
@@ -90,7 +90,7 @@ export interface PipelineSetup {
   /** Null when the switch could not be read (the grant lacks repository:admin, or Bitbucket refused). */
   enabled: boolean | null;
   enabledError: string | null;
-  /** Whether the YAML is on the project's branch; unknown when the branch could not be read. */
+  /** Whether the YAML is on the space's branch; unknown when the branch could not be read. */
   configFile: 'present' | 'absent' | 'unknown';
   /** Newest first. */
   runs: PipelineRun[];
@@ -101,7 +101,7 @@ export interface PipelineSetup {
   environmentsError: string | null;
 }
 
-/** What the project page's card shows: the setup at a glance, and the last run. */
+/** What the space page's card shows: the setup at a glance, and the last run. */
 export interface PipelineSummary {
   enabled: boolean | null;
   enabledError: string | null;
@@ -179,7 +179,7 @@ async function readEnabled(
   return { enabled: config.body.enabled === true, error: null };
 }
 
-/** Whether the YAML is on the branch — the repository's main branch when the project names none. */
+/** Whether the YAML is on the branch — the repository's main branch when the space names none. */
 async function readConfigFile(
   auth: BitbucketAuth,
   base: string,
@@ -509,7 +509,7 @@ export async function deletePipelineVariable(
 
 // ——— The pipeline file itself: read, and committed from the page ———
 
-/** The branch to work on: the project's, else the repository's main branch. */
+/** The branch to work on: the space's, else the repository's main branch. */
 async function branchOf(
   auth: BitbucketAuth,
   base: string,

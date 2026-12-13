@@ -70,7 +70,7 @@ describe('createSubagentRecorder', () => {
     const store = db.store;
     const chatId = await store.chats.create({
       ownerSubject: 'ann',
-      projectId: null,
+      spaceId: null,
       llmModelId: null,
       toolConfig: null,
       thinkingEnabled: false,

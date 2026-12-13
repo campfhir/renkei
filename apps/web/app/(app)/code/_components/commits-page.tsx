@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * A code project's recent commit history on its own branch, read with
+ * A code space's recent commit history on its own branch, read with
  * the signed-in person's own grant on whichever host the repository is
  * on (repo-host.ts) — a scrollable list, "Load more" widening the page
  * rather than a true cursor (the adapter has no next-page token today;
  * raising `max` is the simple version of "keep going"; commits-page.model.ts).
- * Its summary card on the project page is commits-summary.tsx.
+ * Its summary card on the space page is commits-summary.tsx.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -26,12 +26,12 @@ import {
 import { buttonClass } from '@renkei/ui';
 
 export default function CommitsPage({
-  projectId,
-  projectName,
+  spaceId,
+  spaceName,
   repoFullName,
 }: {
-  projectId: string;
-  projectName: string;
+  spaceId: string;
+  spaceName: string;
   repoFullName: string;
 }) {
   const [state, dispatch] = useReducer(commitsReducer, initialCommits);
@@ -41,14 +41,14 @@ export default function CommitsPage({
     async (nextMax: number) => {
       dispatch({ type: 'reading' });
       const result = await getJson<{ commits: HostCommit[]; hasMore: boolean }>(
-        commitsUrl(projectId, nextMax)
+        commitsUrl(spaceId, nextMax)
       );
       if (result.data) {
         dispatch({ type: 'loaded', commits: result.data.commits, hasMore: result.data.hasMore });
       } else
         dispatch({ type: 'loadFailed', error: result.error ?? 'The commits could not be read.' });
     },
-    [projectId]
+    [spaceId]
   );
 
   useEffect(() => {
@@ -61,11 +61,11 @@ export default function CommitsPage({
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
       <header className="flex h-12 shrink-0 items-center gap-2 border-b border-gray-200 px-4 dark:border-gray-800">
-        <BackLink href={`/code/${projectId}?tab=repository`} label={projectName} />
+        <BackLink href={`/code/${spaceId}?tab=repository`} label={spaceName} />
         <div className="min-w-0 flex-1">
           <h1 className="truncate text-sm font-semibold">Commits</h1>
           <p className="truncate text-xs text-gray-500">
-            {projectName} · <span className="font-mono">{repoFullName}</span>
+            {spaceName} · <span className="font-mono">{repoFullName}</span>
           </p>
         </div>
         <button

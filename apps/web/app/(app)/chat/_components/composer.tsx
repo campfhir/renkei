@@ -105,21 +105,21 @@ const MAX_ROWS = 5;
 const QUEUE_STRIP =
   'flex items-center gap-2 rounded-t-[11px] border-b border-gray-200 bg-gray-50 px-3 py-1.5 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-950/40 dark:text-gray-400';
 
-const DROP_CHOICE_KEY = (projectId: string) => `renkei.artifact-drop.${projectId}`;
+const DROP_CHOICE_KEY = (spaceId: string) => `renkei.artifact-drop.${spaceId}`;
 
-/** The destination this browser remembers for the project, or null when it was never chosen. */
-function rememberedDropChoice(projectId: string): DropDestination | null {
+/** The destination this browser remembers for the space, or null when it was never chosen. */
+function rememberedDropChoice(spaceId: string): DropDestination | null {
   try {
-    const stored = window.localStorage.getItem(DROP_CHOICE_KEY(projectId));
-    return stored === 'project' || stored === 'message' ? stored : null;
+    const stored = window.localStorage.getItem(DROP_CHOICE_KEY(spaceId));
+    return stored === 'space' || stored === 'message' ? stored : null;
   } catch {
     return null;
   }
 }
 
-function rememberDropChoice(projectId: string, choice: DropDestination): void {
+function rememberDropChoice(spaceId: string, choice: DropDestination): void {
   try {
-    window.localStorage.setItem(DROP_CHOICE_KEY(projectId), choice);
+    window.localStorage.setItem(DROP_CHOICE_KEY(spaceId), choice);
   } catch {
     // Private windows and blocked storage: the question is simply asked again.
   }
@@ -147,7 +147,7 @@ export default function Composer({
   editing,
   offered = null,
   onCancelEdit,
-  project = null,
+  space = null,
   bare = false,
   draft,
   pathCompletions = null,
@@ -178,7 +178,7 @@ export default function Composer({
   onStop: () => Promise<void>;
   modelControl: ReactNode;
   /**
-   * The chat's mode switch as its own chip: Auto in a code project
+   * The chat's mode switch as its own chip: Auto in a code space
    * (auto-mode-toggle.tsx), Temporary on a chat not yet begun. A narrow
    * composer hides it, so the model picker in `modelControl` is given the
    * same switch as its `mode`.
@@ -204,11 +204,11 @@ export default function Composer({
    */
   offered?: { text: string } | null;
   /**
-   * The project the chat is in, when it is in one: a dropped file may then
-   * be kept as a project artifact (every chat in the project reads it) or
-   * attached to this message only. The choice is remembered per project.
+   * The space the chat is in, when it is in one: a dropped file may then
+   * be kept as a space artifact (every chat in the space reads it) or
+   * attached to this message only. The choice is remembered per space.
    */
-  project?: { id: string; name: string } | null;
+  space?: { id: string; name: string } | null;
   /**
    * No bar of its own: no background, border or padding around the box, for
    * a composer that sits inside a dialog which has its own edges.
@@ -221,7 +221,7 @@ export default function Composer({
    */
   draft?: string;
   /**
-   * In a code project's chat: `@` completes a path in the repository
+   * In a code space's chat: `@` completes a path in the repository
    * (path-autocomplete.tsx). Nothing elsewhere.
    */
   pathCompletions?: PathCompletionScope | null;
@@ -235,10 +235,10 @@ export default function Composer({
   /**
    * Agents in chat (agent-mention.tsx): `@` or "Ask an agent" addresses
    * the next message to one of the person's agents. Null where agents are
-   * not offered — a code project's chat, whose `@` completes paths.
+   * not offered — a code space's chat, whose `@` completes paths.
    */
   agents?: {
-    projectId: string | null;
+    spaceId: string | null;
     /** The bot this chat is a conversation with, if it is one (chat-members.model.ts). */
     conversationWith?: AskableAgent | null;
     addressRequest: AddressRequest | null;
@@ -267,14 +267,14 @@ export default function Composer({
   useEffect(() => {
     dispatch({
       type: 'rememberedLoaded',
-      choice: project ? rememberedDropChoice(project.id) : null,
+      choice: space ? rememberedDropChoice(space.id) : null,
     });
-  }, [project]);
+  }, [space]);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const completions = usePathCompletions({ scope: pathCompletions, textareaRef, text, setText });
   const mention = useAgentMention({
     enabled: agents !== null && pathCompletions === null,
-    projectId: agents?.projectId ?? null,
+    spaceId: agents?.spaceId ?? null,
     chatId,
     conversationWith: agents?.conversationWith ?? null,
     textareaRef,
@@ -405,11 +405,11 @@ export default function Composer({
       const lane = async () => {
         while (next < list.length) {
           const file = list[next++];
-          // Kept: an artifact of the person's, attached to the project as well
+          // Kept: an artifact of the person's, attached to the space as well
           // as sent with this message (artifact-routes.ts).
           const result =
-            keep && project
-              ? await chatClient.uploadArtifact({ chatId, keep: true, projectId: project.id }, file)
+            keep && space
+              ? await chatClient.uploadArtifact({ chatId, keep: true, spaceId: space.id }, file)
               : await chatClient.uploadAttachment({ chatId }, file);
           const attachment = result.data;
           if (result.error || !attachment) {
@@ -425,7 +425,7 @@ export default function Composer({
       const ids = needsOcr(stored);
       if (ids.length > 0) void runOcr(ids);
     },
-    [chatId, project, runOcr]
+    [chatId, space, runOcr]
   );
 
   /** Dispatch where the files go, and start them uploading when that is at once. */
@@ -440,43 +440,43 @@ export default function Composer({
 
   const upload = useCallback(
     (files: FileList | File[], via: 'picker' | 'drop' = 'drop') => {
-      // In a project, where a file goes is the person's call, remembered
-      // per project in this browser. The paperclip's menu holds the switch,
+      // In a space, where a file goes is the person's call, remembered
+      // per space in this browser. The paperclip's menu holds the switch,
       // so a file picked there goes where it points and that is remembered;
       // a dropped or pasted file had no such chance, and asks the first time.
-      const stored = project ? rememberedDropChoice(project.id) : null;
+      const stored = space ? rememberedDropChoice(space.id) : null;
       const picked = via === 'picker';
-      if (project && picked && files.length > 0 && stored === null) {
+      if (space && picked && files.length > 0 && stored === null) {
         const choice = switchDestination(stored);
-        rememberDropChoice(project.id, choice);
+        rememberDropChoice(space.id, choice);
         dispatch({ type: 'rememberedLoaded', choice });
       }
       place(
         filesChosen(state, [...files], {
-          inProject: Boolean(project),
+          inSpace: Boolean(space),
           remembered: stored,
           threshold: massUploadThreshold,
           picked,
         })
       );
     },
-    [state, project, massUploadThreshold, place]
+    [state, space, massUploadThreshold, place]
   );
 
   const confirmDrop = useCallback(() => {
     const list = pendingDrop;
     if (!list) return;
-    if (project) rememberDropChoice(project.id, dropChoice);
-    dispatch({ type: 'dropConfirmed', inProject: Boolean(project) });
-    place(proceedWith(state, list, dropChoice === 'project', massUploadThreshold));
-  }, [pendingDrop, project, dropChoice, state, massUploadThreshold, place]);
+    if (space) rememberDropChoice(space.id, dropChoice);
+    dispatch({ type: 'dropConfirmed', inSpace: Boolean(space) });
+    place(proceedWith(state, list, dropChoice === 'space', massUploadThreshold));
+  }, [pendingDrop, space, dropChoice, state, massUploadThreshold, place]);
 
   const switchDrop = useCallback(() => {
-    if (!project) return;
-    rememberDropChoice(project.id, otherDestination(switchDestination(remembered)));
+    if (!space) return;
+    rememberDropChoice(space.id, otherDestination(switchDestination(remembered)));
     dispatch({ type: 'dropSwitched' });
-  }, [project, remembered]);
-  const dropControl = project ? dropSwitch(remembered) : null;
+  }, [space, remembered]);
+  const dropControl = space ? dropSwitch(remembered) : null;
   const dropMenu = dropControl
     ? { name: dropControl.name, on: dropControl.on, onSwitch: switchDrop }
     : null;
@@ -761,7 +761,7 @@ export default function Composer({
             <span className="shrink-0 font-medium text-blue-600 dark:text-blue-400">View</span>
           </button>
         ) : null}
-        {pendingDrop && project ? (
+        {pendingDrop && space ? (
           <div
             role="group"
             aria-label="Where should the files go?"
@@ -772,14 +772,14 @@ export default function Composer({
               <input
                 type="radio"
                 name="drop-destination"
-                checked={dropChoice === 'project'}
-                onChange={() => dispatch({ type: 'dropChoiceChanged', choice: 'project' })}
+                checked={dropChoice === 'space'}
+                onChange={() => dispatch({ type: 'dropChoiceChanged', choice: 'space' })}
                 className="mt-0.5"
               />
               <span>
-                <span className="font-medium">Artifacts, attached to {project.name}</span>
+                <span className="font-medium">Artifacts, attached to {space.name}</span>
                 <span className="block text-blue-800/80 dark:text-blue-300/80">
-                  Kept for every chat in this project and reusable elsewhere. Sent with this message
+                  Kept for every chat in this space and reusable elsewhere. Sent with this message
                   too.
                 </span>
               </span>
@@ -795,7 +795,7 @@ export default function Composer({
               <span>
                 <span className="font-medium">This message only</span>
                 <span className="block text-blue-800/80 dark:text-blue-300/80">
-                  Readable in this chat; not part of the project.
+                  Readable in this chat; not part of the space.
                 </span>
               </span>
             </label>
@@ -811,7 +811,7 @@ export default function Composer({
                 Cancel
               </button>
               <span className="text-blue-800/80 dark:text-blue-300/80">
-                Remembered for {project.name}. Sending the message adds them too.
+                Remembered for {space.name}. Sending the message adds them too.
               </span>
             </div>
           </div>
@@ -1039,7 +1039,7 @@ export default function Composer({
       </p>
       {prompts ? (
         <PromptPicker
-          inCodeProject={pathCompletions !== null}
+          inCodeSpace={pathCompletions !== null}
           onClose={() => {
             dispatch({ type: 'promptsClosed' });
             textareaRef.current?.focus();

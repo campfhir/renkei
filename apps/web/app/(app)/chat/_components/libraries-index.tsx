@@ -178,7 +178,7 @@ export function ScopeSelect({
         className={fieldClass('sm')}
       >
         <option value="any">Every chat</option>
-        <option value="code">Code projects only</option>
+        <option value="code">Code spaces only</option>
       </select>
     </label>
   );

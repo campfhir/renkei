@@ -64,8 +64,9 @@ export interface ResourceKeyStore {
     holder: string
   ): Promise<{ id: string; wrappedKey: string | null } | null>;
   /**
-   * Delete the keys whose resource (chat, chat project, prompt library,
-   * artifact) no longer exists; how many went. Keys of other kinds stay.
+   * Delete the keys whose resource (chat, space, prompt library,
+   * artifact, project) no longer exists; how many went. Keys of other
+   * kinds stay.
    */
   pruneOrphans(): Promise<number>;
 }

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * "Instructions for another tool" on the Environments page: the project's
+ * "Instructions for another tool" on the Environments page: the space's
  * deploy reports and health check-ins as Markdown, to copy into an LLM
  * working in the repository (deployment-instructions.model.ts says what
  * the page holds). Shown once the browser knows its own address.

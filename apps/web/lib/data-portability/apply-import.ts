@@ -8,7 +8,7 @@
  *     it drops the oldest, so an import adds only as many as there is room
  *     for — it never pushes out what the person already has — and says how
  *     many it left out.
- *   - Chats are created as the person's own, outside any project, each
+ *   - Chats are created as the person's own, outside any space, each
  *     with its own key, the messages written in order as complete prompts
  *     and replies (text only). The title says where the chat came from.
  *     They can be continued like any chat: the request builder joins rows
@@ -53,7 +53,7 @@ async function importChat(
 ): Promise<number | null> {
   const chatId = await createChat({
     ownerSubject: subject,
-    projectId: null,
+    spaceId: null,
     llmModelId: null,
     toolConfig: null,
     thinkingEnabled: false,

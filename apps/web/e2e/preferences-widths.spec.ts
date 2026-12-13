@@ -130,7 +130,7 @@ for (const size of WIDTHS) {
     await main.locator('details', { hasText: 'WebEx' }).first().locator('summary').click();
     await shot(page, testInfo, `prefs-${size.name}.png`);
 
-    // The new sections fit too: Agents and Code projects.
+    // The new sections fit too: Agents and Code spaces.
     await page.goto(`/preferences/agents`);
     await expect(main.getByRole('region', { name: 'Runs without asking' })).toBeVisible();
     expect(await overflows(page)).toBe(false);

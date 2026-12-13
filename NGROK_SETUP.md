@@ -81,8 +81,8 @@ PUBLIC_BASE_URL=https://1a2b-3c4d-5e6f-7g8h.ngrok.io
 **Option B: Use ngrok subdomain** (requires paid plan)
 
 ```bash
-ngrok http 3000 --subdomain=your-project-name
-# URL will always be: https://your-project-name.ngrok.io
+ngrok http 3000 --subdomain=your-space-name
+# URL will always be: https://your-space-name.ngrok.io
 ```
 
 ### 5. Start the application
@@ -205,7 +205,7 @@ kill -9 <PID>
 ngrok http 3000 --region=eu
 
 # Start with custom subdomain (paid plan only)
-ngrok http 3000 --subdomain=my-project
+ngrok http 3000 --subdomain=my-space
 
 # Inspect traffic in real-time
 ngrok http 3000 --log=stdout

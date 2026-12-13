@@ -1,28 +1,28 @@
 'use client';
 
 /**
- * The sections that make a project a code project, in two pieces the
- * page places by how often they are touched (project-view.tsx lays them
+ * The sections that make a space a code space, in two pieces the
+ * page places by how often they are touched (space-view.tsx lays them
  * out): `CodeRepoStrip`, a one-line strip over the chats on the Chats
  * tab, and `CodeRail`, the cards of the Repository tab, two abreast on a
  * wide screen and one stack on a narrow one.
  *
- * The strip is the repository (fixed when the project was made — this page is
+ * The strip is the repository (fixed when the space was made — this page is
  * about the repository as a whole, so it carries no branch picker, or
  * mention of a branch at all; a chat's title bar is where the checkout's
  * current branch lives and switches) and the state of its checkout on
  * the sandbox — none until the first chat clones it, then ready,
- * cloning, or failed with why — with a link to the project's Environments
+ * cloning, or failed with why — with a link to the space's Environments
  * page, where each environment's branches are and, by branch, its
  * pipeline, runs and variables.
  *
- * The rail, most-looked-at first: a card summarizing the project's open pull
+ * The rail, most-looked-at first: a card summarizing the space's open pull
  * requests (pulls-summary.tsx / pulls-page.tsx) and its recent commits
  * (commits-summary.tsx / commits-page.tsx), both read through the
  * host-agnostic RepoHostAdapter (lib/code/repo-host.ts); a card summarizing
  * its services — the containers beside the checkout — opening its
  * Services page (services-summary.tsx, services-page.tsx); and last the
- * environment: the names of the variables the project's commands run
+ * environment: the names of the variables the space's commands run
  * with, replaced by pasting a `.env` again. Values are never shown; the
  * worker sealed them and only a command ever sees them.
  */
@@ -31,11 +31,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
-import type {
-  CodeCheckoutState,
-  CodeEnvVariableView,
-  CodeProjectView,
-} from '@/lib/code/project-view';
+import type { CodeCheckoutState, CodeEnvVariableView, CodeSpaceView } from '@/lib/code/space-view';
 import ExternalLink from '@/components/external-link';
 import LocalTime from '@/components/local-time';
 import ServicesSummaryCard from './services-summary';
@@ -58,16 +54,16 @@ function bytes(value: number): string {
 
 /** The repository and its checkout's state: one line under the header. */
 export function CodeRepoStrip({
-  projectId,
+  spaceId,
   code,
 }: {
-  projectId: string;
+  spaceId: string;
   /** The repository, whether workspaces run here, and the clone as the worker has it. */
   code: CodeCheckoutState &
-    Pick<CodeProjectView['code'], 'repoFullName' | 'repoProvider' | 'enabled'>;
+    Pick<CodeSpaceView['code'], 'repoFullName' | 'repoProvider' | 'enabled'>;
 }) {
   const router = useRouter();
-  const base = `/api/code/projects/${projectId}`;
+  const base = `/api/code/spaces/${spaceId}`;
   const workspace = code.workspace;
   const cloning = workspace?.status === 'cloning';
 
@@ -77,7 +73,7 @@ export function CodeRepoStrip({
     if (!cloning) return;
     const timer = setInterval(() => {
       void (async () => {
-        const view = await getJson<CodeProjectView>(base);
+        const view = await getJson<CodeSpaceView>(base);
         if (view.data && view.data.code.workspace?.status !== 'cloning') router.refresh();
       })();
     }, POLL_MS);
@@ -118,7 +114,7 @@ export function CodeRepoStrip({
         <span className="ml-auto flex items-center gap-3">
           {/* Its Environments page, named as the host names what runs there: each environment's branches, and a branch's pipeline, runs and variables. */}
           <Link
-            href={`/code/${projectId}/environments`}
+            href={`/code/${spaceId}/environments`}
             className="text-xs font-medium whitespace-nowrap text-blue-600 hover:underline dark:text-blue-400"
           >
             {isGitHub ? 'Actions' : 'Pipelines'}
@@ -137,7 +133,7 @@ export function CodeRepoStrip({
         {!code.enabled
           ? 'Code workspaces are not enabled on this deployment; chats here have no code tools.'
           : !workspace
-            ? `Opening a chat in this project clones it into the sandbox, with that person’s own ${hostLabel} access.`
+            ? `Opening a chat in this space clones it into the sandbox, with that person’s own ${hostLabel} access.`
             : workspace.status === 'failed'
               ? `The last clone failed: ${workspace.error ?? 'unknown reason'}. The next chat tries again.`
               : workspace.status === 'cloning'
@@ -153,7 +149,7 @@ export function CodeRepoStrip({
       </p>
       {code.enabled && workspace?.status === 'ready' ? (
         <SizeRequest
-          projectId={projectId}
+          spaceId={spaceId}
           limitBytes={code.sizeLimitBytes}
           request={code.sizeRequest}
         />
@@ -169,21 +165,21 @@ export function CodeRepoStrip({
  * Suspense boundary, since its names come from the sandbox worker).
  */
 export function CodeRail({
-  projectId,
+  spaceId,
   code,
   environment,
 }: {
-  projectId: string;
-  code: Pick<CodeProjectView['code'], 'repoProvider' | 'branch' | 'enabled'>;
+  spaceId: string;
+  code: Pick<CodeSpaceView['code'], 'repoProvider' | 'branch' | 'enabled'>;
   /** The Environment card, or its skeleton while it loads. */
   environment: ReactNode;
 }) {
   return (
     <>
-      <PullsSummary href={`/code/${projectId}/pulls`} projectId={projectId} />
-      <CommitsSummary href={`/code/${projectId}/commits`} projectId={projectId} />
+      <PullsSummary href={`/code/${spaceId}/pulls`} spaceId={spaceId} />
+      <CommitsSummary href={`/code/${spaceId}/commits`} spaceId={spaceId} />
       {code.enabled ? (
-        <ServicesSummaryCard href={`/code/${projectId}/services`} projectId={projectId} />
+        <ServicesSummaryCard href={`/code/${spaceId}/services`} spaceId={spaceId} />
       ) : null}
       {environment}
     </>
@@ -196,7 +192,7 @@ export function EnvironmentCardSkeleton() {
     <section className={sectionClass} aria-busy="true" data-testid="environment-loading">
       <div className="mb-2">
         <h2 className="text-sm font-semibold">Environment</h2>
-        <p className="text-xs text-gray-500">What the project’s commands run with.</p>
+        <p className="text-xs text-gray-500">What the space’s commands run with.</p>
       </div>
       <LoadingLine size="xs" label="Reading the variables…" />
     </section>
@@ -204,18 +200,18 @@ export function EnvironmentCardSkeleton() {
 }
 
 /**
- * The names of the variables the project's commands run with, replaced
+ * The names of the variables the space's commands run with, replaced
  * by pasting a `.env` again or pruned one at a time. Values are never
  * shown; the worker sealed them and only a command ever sees them.
  */
 export function EnvironmentCard({
-  projectId,
+  spaceId,
   env,
   enabled,
   canEdit,
   envProblems,
 }: {
-  projectId: string;
+  spaceId: string;
   env: CodeEnvVariableView[];
   enabled: boolean;
   canEdit: boolean;
@@ -223,7 +219,7 @@ export function EnvironmentCard({
   envProblems: string[];
 }) {
   const router = useRouter();
-  const base = `/api/code/projects/${projectId}`;
+  const base = `/api/code/spaces/${spaceId}`;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [envOpen, setEnvOpen] = useState(false);
@@ -277,7 +273,7 @@ export function EnvironmentCard({
               </button>
             ) : null}
           </div>
-          <p className="text-xs text-gray-500">What the project’s commands run with.</p>
+          <p className="text-xs text-gray-500">What the space’s commands run with.</p>
         </div>
         {env.length === 0 ? (
           <p className="text-sm text-gray-500">No environment variables.</p>

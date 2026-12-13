@@ -5,7 +5,7 @@
  * (lib/chat/subagent-runs.ts, migration 118) names the model that
  * actually answered, by the config's label, with where its time went.
  *
- * All of it runs for real on the suite's app: the project and chat are
+ * All of it runs for real on the suite's app: the space and chat are
  * the test's own person's (e2e/support/code-host.ts), the org's two models
  * are the stand-in (e2e/llm-stub.mjs) under two labels, and the stand-in
  * calls the tools the prompt scripts — the orchestrator `code_delegate`
@@ -26,7 +26,7 @@ import { test, expect } from './fixtures';
 import { LLM_STUB_REPLY } from './constants';
 import { addStubModel, toolStep, releaseStub, removeModel, scripted } from './support/stub-model';
 import { settled, startTurn } from './support/chat';
-import { askAndWait, setUpCode, stageCodeProject } from './support/code-host';
+import { askAndWait, setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 // The stand-in models are staged by an operator.
@@ -72,7 +72,7 @@ test('a code chat’s helper bot transcript names the model that answered', asyn
   const fastModelId = await addStubModel(page.request, `fast-${tag}`);
   const fastModelLabel = `Stub model fast-${tag}`;
   try {
-    const { chatIds } = await stageCodeProject(page.request, {
+    const { chatIds } = await stageCodeSpace(page.request, {
       name: `Billing service (helper bot ${tag})`,
       description: 'Invoices and the nightly jobs.',
       repository: 'acme/billing-service',
@@ -166,7 +166,7 @@ test('a helper bot still working is stopped from its modal, and the reply carrie
     });
   const modelId = await setUpCode(page, request, tag);
   try {
-    const { chatIds } = await stageCodeProject(page.request, {
+    const { chatIds } = await stageCodeSpace(page.request, {
       name: `Billing service (stop ${tag})`,
       description: 'Invoices and the nightly jobs.',
       repository: 'acme/billing-service',

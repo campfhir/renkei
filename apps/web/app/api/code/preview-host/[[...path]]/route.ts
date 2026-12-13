@@ -12,7 +12,7 @@
  * No app session exists on the preview host. A share link is its own
  * credential (the token); a member's preview is reached with the preview
  * host's own cookie, set by `/enter` from a ticket the app minted for the
- * signed-in person, and project access is checked against that subject on
+ * signed-in person, and space access is checked against that subject on
  * every request.
  */
 
@@ -24,7 +24,7 @@ import {
 } from '@renkei/connector-sandbox';
 import { getPublicBaseUrl } from '@renkei/settings';
 import { jsonError } from '@/lib/chat/route-support';
-import { codeProjectTarget } from '@/lib/code/scope';
+import { codeSpaceTarget } from '@/lib/code/scope';
 import { previewRelay } from '@/lib/code/previews';
 import {
   PREVIEW_ENTER_PATH,
@@ -113,12 +113,12 @@ async function serve(request: NextRequest, { params }: { params: Params }): Prom
     }
     return jsonError(401, 'unauthenticated', 'Open this preview from the app first.');
   }
-  if (!(await mayViewPreview(subject, route.projectId, route.chatId))) return NOT_FOUND();
+  if (!(await mayViewPreview(subject, route.spaceId, route.chatId))) return NOT_FOUND();
 
   return previewRelay(
     request,
     {
-      subject: codeProjectTarget(route.projectId).subject,
+      subject: codeSpaceTarget(route.spaceId).subject,
       name: name.name,
       ...(port ? { port: port.name } : {}),
     },

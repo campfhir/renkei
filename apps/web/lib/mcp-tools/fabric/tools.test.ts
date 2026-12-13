@@ -19,24 +19,24 @@ jest.mock('../widgets', () => ({
   previewToolMeta: (uri: string) => ({ ui: { resourceUri: uri, kind: 'approval' } }),
 }));
 
-// The code project side: a GitHub project the person edits, and what a
+// The code space side: a GitHub space the person edits, and what a
 // pull request would carry (lib/fabric/repo.ts is tested on its own).
 const proposed: { files: { path: string; text: string }[]; base: string; title: string }[] = [];
 const pipelineWrites: unknown[] = [];
 jest.mock('@/lib/fabric/repo', () => ({
-  resolveRepoProject: jest.fn(async (_subject: string, ref: string) =>
+  resolveRepoSpace: jest.fn(async (_subject: string, ref: string) =>
     ref === 'Sales repo' || ref === '99999999-9999-4999-8999-999999999999'
       ? {
           host: 'github',
-          project: {
+          space: {
             id: '99999999-9999-4999-8999-999999999999',
             name: 'Sales repo',
             repo: { provider: 'github', fullName: 'acme/sales', branch: 'main' },
           },
         }
-      : `No code project named "${ref}" that you can open.`
+      : `No code space named "${ref}" that you can open.`
   ),
-  proposalBase: jest.fn(async (_project: unknown, asked?: string) => asked ?? 'develop'),
+  proposalBase: jest.fn(async (_space: unknown, asked?: string) => asked ?? 'develop'),
   proposalBranch: () => 'renkei/fabric/test',
   existingLogicalId: jest.fn(async (_c: unknown, _r: unknown, _b: string, path: string) =>
     path === 'fabric/Load orders.Notebook/.platform' ? 'kept-logical-id' : null
@@ -365,7 +365,7 @@ describe('changes are pull requests', () => {
 
   it('a new notebook is previewed as the folder it becomes, and refused when it is not a notebook', async () => {
     const preview = await call('fabric_propose_items_preview', {
-      project: 'Sales repo',
+      space: 'Sales repo',
       items: [{ type: 'Notebook', displayName: 'Daily load', content: IPYNB }],
     });
     expect(preview.structuredContent).toMatchObject({
@@ -377,13 +377,13 @@ describe('changes are pull requests', () => {
           groups: ['New fabric/Daily load.Notebook/ — notebook, 2 cell(s), 1 code'],
         },
       ],
-      confirmArgs: { projectId: '99999999-9999-4999-8999-999999999999', base: 'develop' },
+      confirmArgs: { spaceId: '99999999-9999-4999-8999-999999999999', base: 'develop' },
     });
     expect(requests).toEqual([]);
     expect(proposed).toEqual([]);
 
     const refused = await call('fabric_propose_items_preview', {
-      project: 'Sales repo',
+      space: 'Sales repo',
       items: [{ type: 'Notebook', displayName: 'Broken', content: '{"cells": "no"}' }],
     });
     expect(refused.isError).toBe(true);
@@ -391,7 +391,7 @@ describe('changes are pull requests', () => {
 
   it('the confirm commits Fabric’s git format, keeping a replaced item’s logical id, and never calls Fabric', async () => {
     const result = await call('fabric_propose_items_confirm', {
-      projectId: '99999999-9999-4999-8999-999999999999',
+      spaceId: '99999999-9999-4999-8999-999999999999',
       base: 'develop',
       itemsDirectory: 'fabric',
       items: [{ type: 'Notebook', displayName: 'Load orders', content: IPYNB }],
@@ -435,7 +435,7 @@ describe('changes are pull requests', () => {
     const preview = await call('fabric_export_items_preview', {
       workspace: 'Sales',
       items: [{ type: 'Notebook', item: 'Load orders' }],
-      project: 'Sales repo',
+      space: 'Sales repo',
     });
     expect(preview.structuredContent).toMatchObject({
       groupLists: [{ groups: ['Replaces fabric/Load orders.Notebook/ — from “Sales”'] }],
@@ -452,10 +452,10 @@ describe('changes are pull requests', () => {
   });
 
   it('workspaces go through the pipeline: an environment’s workspace and capacity become its deploy step', async () => {
-    // The project's environments: dev deploys from develop; production has no branch yet.
-    // They belong to the project's row, which the database requires.
+    // The space's environments: dev deploys from develop; production has no branch yet.
+    // They belong to the space's row, which the database requires.
     await db.seed({
-      chat_projects: [
+      spaces: [
         {
           id: '99999999-9999-4999-8999-999999999999',
           owner_subject: 'ann',
@@ -479,7 +479,7 @@ describe('changes are pull requests', () => {
       },
     ];
     const preview = await call('fabric_setup_pipeline_preview', {
-      project: 'Sales repo',
+      space: 'Sales repo',
       environments: [
         { name: 'dev', workspaceName: 'Sales (dev)', capacity: 'F64 West' },
         { name: 'production', branch: 'main', workspaceName: 'Sales', existingWorkspace: 'Sales' },
@@ -541,9 +541,9 @@ describe('changes are pull requests', () => {
     expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
   });
 
-  it('a project the person cannot change is refused before any card', async () => {
+  it('a space the person cannot change is refused before any card', async () => {
     const result = await call('fabric_propose_items_preview', {
-      project: 'Someone else’s',
+      space: 'Someone else’s',
       items: [{ type: 'Notebook', displayName: 'X', content: IPYNB }],
     });
     expect(result.isError).toBe(true);

@@ -37,7 +37,7 @@ a{color:#2563eb}a:hover{color:#1d4ed8}
   </div>
 
   <div style="flex-grow: 1; min-height: 0; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; font-size: 14px; line-height: 1.45; overflow: hidden;">
-    <div style="align-self: flex-end; max-width: 88%; background: #f3f4f6; border-radius: 14px 14px 4px 14px; padding: 8px 12px;">Values from the project's <span class="mono">.env</span> still show up in <span class="mono">code_run</span> output. Mask them before the model sees anything.</div>
+    <div style="align-self: flex-end; max-width: 88%; background: #f3f4f6; border-radius: 14px 14px 4px 14px; padding: 8px 12px;">Values from the space's <span class="mono">.env</span> still show up in <span class="mono">code_run</span> output. Mask them before the model sees anything.</div>
     <div style="color: #6b7280; font-size: 12px; display: flex; align-items: center; gap: 6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>Thought · 4 tool calls</div>
     <div>Found it. The worker masks values in the command's environment but not in the output stream. I've added <span class="mono">maskValues</span> in <span class="mono">turn.ts</span> and a test for a value that spans two chunks.</div>
     <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; font-size: 12px;">

@@ -1,7 +1,7 @@
 /**
  * Rows still in a retired envelope form, as the per-user-key rollout
  * sweep (packages/user-keys/scripts/rekey-chats.ts) finds and rewrites
- * them: chat and project content not yet under the resource's key, and
+ * them: chat and space content not yet under the resource's key, and
  * a person's memories and connector credentials not yet under their own.
  * Every value is stored and returned sealed (or, for a pre-envelope
  * summary, as the plaintext it is); the sweep opens and re-seals.
@@ -28,7 +28,7 @@ export type LegacyEnvelopeCredentialTable =
 /** One re-sealed row; only the columns given change. */
 export type LegacyEnvelopeWrite =
   | {
-      table: 'chat_messages' | 'chat_summaries' | 'chat_project_memories' | 'chat_user_memories';
+      table: 'chat_messages' | 'chat_summaries' | 'space_memories' | 'chat_user_memories';
       id: string;
       content: string;
     }
@@ -41,7 +41,7 @@ export type LegacyEnvelopeWrite =
       report?: string;
     }
   | { table: 'artifacts'; id: string; extractedText: string }
-  | { table: 'chat_projects'; id: string; instructions: string }
+  | { table: 'spaces'; id: string; instructions: string }
   /** Every row of the person's in the table still holding `stored`. */
   | { table: LegacyEnvelopeCredentialTable; subject: string; stored: string; next: string }
   | {
@@ -55,21 +55,21 @@ export type LegacyEnvelopeWrite =
 export interface LegacyEnvelopeStore {
   /** Up to `limit` chats after `after` (null to start), by id. */
   chatsPage(after: string | null, limit: number): Promise<{ id: string; ownerSubject: string }[]>;
-  /** Every project, by id. */
-  projects(): Promise<{ id: string; ownerSubject: string; instructions: string | null }[]>;
+  /** Every space, by id. */
+  spaces(): Promise<{ id: string; ownerSubject: string; instructions: string | null }[]>;
   /** A chat's messages, summaries and sub-agent runs not matching `notLike` (task, for runs), each by id. */
   chatRows(chatId: string, notLike: string): Promise<LegacyEnvelopeChatRows>;
   /**
-   * The files still under a chat's or project's key (key_kind, key_ref)
+   * The files still under a chat's or space's key (key_kind, key_ref)
    * whose extracted text is set and does not match `notLike`, by id.
    */
   attachments(
-    keyKind: 'chat' | 'chat_project',
+    keyKind: 'chat' | 'space',
     keyRef: string,
     notLike: string
   ): Promise<{ id: string; extractedText: string }[]>;
-  /** A project's memories not matching `notLike`, by id. */
-  projectMemories(projectId: string, notLike: string): Promise<{ id: string; content: string }[]>;
+  /** A space's memories not matching `notLike`, by id. */
+  spaceMemories(spaceId: string, notLike: string): Promise<{ id: string; content: string }[]>;
   /** Every person's own memories not matching `notLike`, by id. */
   userMemories(notLike: string): Promise<{ id: string; ownerSubject: string; content: string }[]>;
   /** One credential table's rows not matching `notLike`, by subject (ties by the sealed value). */

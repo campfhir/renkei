@@ -26,7 +26,7 @@ import { test, expect } from './fixtures';
 import {
   assignEnvironments,
   connectBitbucket,
-  createCodeProject,
+  createCodeSpace,
   prepareCodeHost,
 } from './support/code-host';
 import { createAgent } from './support/agents';
@@ -60,7 +60,7 @@ test('deployment notifications: the settings, a failing application in the feed,
   // A dev server compiles each route the first time it is asked for one.
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  const projectName = `Health alerts (${tag})`;
+  const spaceName = `Health alerts (${tag})`;
   let modelId: string | null = null;
 
   // Someone without a code host connected has nothing about deployments in Preferences.
@@ -81,12 +81,12 @@ test('deployment notifications: the settings, a failing application in the feed,
   await prepareCodeHost(request);
   await connectBitbucket(page);
   try {
-    const projectId = await createCodeProject(page.request, {
-      name: projectName,
+    const spaceId = await createCodeSpace(page.request, {
+      name: spaceName,
       repository: `acme/pipeline-demo-alerts-${tag}`,
       branch: 'main',
     });
-    await assignEnvironments(page.request, projectId);
+    await assignEnvironments(page.request, spaceId);
     modelId = await addStubModel(page.request, tag);
     // An agent of the person's that wakes when one of their applications reports an error.
     const agentId = await createAgent(page.request, {
@@ -172,7 +172,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     });
 
     // The application checks in: healthy, then with an error, then healthy again.
-    const issued = await page.request.post(`/api/code/projects/${projectId}/health-token`, {
+    const issued = await page.request.post(`/api/code/spaces/${spaceId}/health-token`, {
       data: { environment: 'production' },
     });
     expect(issued.ok(), await issued.text()).toBe(true);
@@ -189,19 +189,19 @@ test('deployment notifications: the settings, a failing application in the feed,
 
     // The error is in the feed, from Deployments; a first healthy check-in was nobody's news.
     const errorRow = page
-      .getByRole('link', { name: `production of “${projectName}” reports an error` })
+      .getByRole('link', { name: `production of “${spaceName}” reports an error` })
       .filter({ visible: true });
     await expect(async () => {
       await page.goto('/notifications');
       await expect(errorRow).toBeVisible({ timeout: 3_000 });
     }).toPass({ timeout: 60_000 });
     await expect(
-      page.getByText(`production of “${projectName}” is healthy`, { exact: false })
+      page.getByText(`production of “${spaceName}” is healthy`, { exact: false })
     ).toHaveCount(0);
 
     await checkIn({ status: 'healthy', message: 'recovered' });
     const recovered = page
-      .getByRole('link', { name: `production of “${projectName}” is healthy again` })
+      .getByRole('link', { name: `production of “${spaceName}” is healthy again` })
       .filter({ visible: true });
     await expect(async () => {
       await page.reload();
@@ -226,7 +226,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     // The notification opens the environment it is about.
     await page.goto('/notifications');
     await errorRow.click();
-    await expect(page).toHaveURL(new RegExp(`/code/${projectId}/environments\\?env=production`));
+    await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments\\?env=production`));
     await expect(
       page.getByRole('main').getByRole('region', { name: 'production', exact: true })
     ).toContainText('Healthy', { timeout: 30_000 });

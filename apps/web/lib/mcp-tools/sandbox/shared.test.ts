@@ -12,9 +12,9 @@ const base: MCPToolContext = {
 
 describe('targetOf', () => {
   it('stages in the scratch space the caller’s token names', () => {
-    expect(targetOf({ ...base, sandboxScope: 'project:p1' })).toEqual({
+    expect(targetOf({ ...base, sandboxScope: 'space:p1' })).toEqual({
       subject: 'auth0|alice',
-      scope: 'project:p1',
+      scope: 'space:p1',
     });
   });
 

@@ -4,11 +4,11 @@
  * Which connectors this chat may use, in a dialog. The default for the
  * chat's kind is on when nothing has been chosen — the person's saved
  * chat default, else the core set, in an ordinary chat; their saved
- * code-project default, else the code default, in a code project's chat
- * or on a code project — and toggling anything pins an explicit list on
+ * code-space default, else the code default, in a code space's chat
+ * or on a code space — and toggling anything pins an explicit list on
  * the chat. The list comes from the person's own catalog, so a
  * connector they have not linked never appears here — except one the
- * chat's project requires (`locked`, e.g. Bitbucket in a code project),
+ * chat's space requires (`locked`, e.g. Bitbucket in a code space),
  * which is shown checked and cannot be unchecked, or, when the person
  * has not linked it, as missing, with where to link it.
  *
@@ -61,7 +61,7 @@ export default function ToolsDialog({
   kind = 'chat',
   locked,
   saveDefault,
-  projectDefault = null,
+  spaceDefault = null,
   open: controlledOpen,
   onOpenChange,
   trigger = true,
@@ -72,42 +72,42 @@ export default function ToolsDialog({
   onChange: (next: string[] | null) => void;
   /**
    * 'chat' (the default) offers "Save as my default" / "Clear my default" —
-   * both write the person's own cross-chat preference. 'project' hides
-   * them: a project's toolset is its own stored setting (already saved the
+   * both write the person's own cross-chat preference. 'space' hides
+   * them: a space's toolset is its own stored setting (already saved the
    * moment a box here is toggled), not a stand-in for that personal
    * default, and letting this dialog write the user-level preference from
-   * inside a project's settings reads as "set this project's default" when
+   * inside a space's settings reads as "set this space's default" when
    * it is actually changing something else entirely.
    */
-  context?: 'chat' | 'project';
+  context?: 'chat' | 'space';
   /**
    * Which defaults apply when nothing is chosen, and which personal default
    * the save actions write: 'chat' (the person's chat default, else the
-   * core set) or 'code' (their code-project default, else the code default
+   * core set) or 'code' (their code-space default, else the code default
    * — tool-config.ts, tool-prefs.ts).
    */
   kind?: 'chat' | 'code';
-  /** Offer the personal-default actions whatever the context (the new code project form). */
+  /** Offer the personal-default actions whatever the context (the new code space form). */
   saveDefault?: boolean;
   /**
-   * The chat's project's own toolset (null outside a project, or when the
-   * project has none) — the tier between "nothing chosen on this chat" and
-   * the person's personal default, matching the server's chat ?? project ??
+   * The chat's space's own toolset (null outside a space, or when the
+   * space has none) — the tier between "nothing chosen on this chat" and
+   * the person's personal default, matching the server's chat ?? space ??
    * userDefault ?? default chain (tool-config.ts's effectiveToolConfig).
-   * Only meaningful in `context: 'chat'`; a project's own dialog has no
+   * Only meaningful in `context: 'chat'`; a space's own dialog has no
    * higher tier than personal/built-in.
    */
-  projectDefault?: string[] | null;
+  spaceDefault?: string[] | null;
   /**
    * Connectors that are always on in this chat, whatever is chosen — a
-   * code project's Bitbucket and GitHub (tool-config.ts's
-   * CODE_PROJECT_CONNECTORS). The server adds them to every turn's
+   * code space's Bitbucket and GitHub (tool-config.ts's
+   * CODE_SPACE_CONNECTORS). The server adds them to every turn's
    * toolset too; here they render checked and disabled so the picker
    * says what the turn will do.
    */
   locked?: readonly string[];
   /**
-   * Opened from elsewhere — a menu item (the project page's "⋯" → Tools):
+   * Opened from elsewhere — a menu item (the space page's "⋯" → Tools):
    * the caller holds whether it is open and gets told when it should
    * close, and `trigger: false` leaves out the button.
    */
@@ -134,7 +134,7 @@ export default function ToolsDialog({
     context,
     kind,
     saveDefault,
-    projectDefault,
+    spaceDefault,
     locked: locked ?? [],
   };
 
@@ -243,7 +243,7 @@ export default function ToolsDialog({
                   return (
                     <React.Fragment key={option.key}>
                       <label
-                        title={isLocked ? 'Always on in a code project' : undefined}
+                        title={isLocked ? 'Always on in a code space' : undefined}
                         className={`flex items-center gap-2 rounded px-2 py-1.5 ${
                           isLocked ? 'cursor-default' : 'hover:bg-gray-100 dark:hover:bg-gray-800'
                         }`}
@@ -254,7 +254,7 @@ export default function ToolsDialog({
                           disabled={isLocked}
                           aria-label={
                             isLocked
-                              ? `${optionLabel(option)} (always on in a code project)`
+                              ? `${optionLabel(option)} (always on in a code space)`
                               : undefined
                           }
                           onChange={(event) =>
@@ -304,13 +304,13 @@ export default function ToolsDialog({
                 <div
                   key={key}
                   className="flex items-center gap-2 rounded px-2 py-1.5 text-gray-400"
-                  title="Always on in a code project, but not linked yet"
+                  title="Always on in a code space, but not linked yet"
                 >
                   <input
                     type="checkbox"
                     checked
                     disabled
-                    aria-label={`${connectorLabel(key)} (always on in a code project, not linked yet)`}
+                    aria-label={`${connectorLabel(key)} (always on in a code space, not linked yet)`}
                   />
                   <span className="flex-1">
                     {connectorLabel(key)}
@@ -327,10 +327,10 @@ export default function ToolsDialog({
               ))}
             </div>
             {chatId ? <ChatToolAnswers chatId={chatId} /> : null}
-            {foot.projectNote ? (
+            {foot.spaceNote ? (
               <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
-                Saved on the project as soon as you toggle it. Your personal default for new chats
-                outside this project lives in{' '}
+                Saved on the space as soon as you toggle it. Your personal default for new chats
+                outside this space lives in{' '}
                 <a
                   href={`/preferences/chats`}
                   className="text-blue-600 hover:underline dark:text-blue-400"

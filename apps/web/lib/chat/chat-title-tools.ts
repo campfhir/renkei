@@ -1,7 +1,7 @@
 /**
  * chat_rename — the model's handle on the chat's title. Offered in every
  * chat: a title is the chat's own metadata, never an organization system,
- * so it is not gated by project membership or read-only mode.
+ * so it is not gated by space membership or read-only mode.
  *
  * The first prompt also gets one automatic title (autoTitleChat). It runs
  * beside the reply, is asked for once per chat (`chats.auto_title_asked`),

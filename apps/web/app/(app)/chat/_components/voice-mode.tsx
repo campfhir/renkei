@@ -5,7 +5,7 @@
  * composer and the speaker as the message list. Opens over the thread,
  * listens through lib/voice/recorder.ts, sends each utterance as a turn
  * exactly as typing it would (so it lands in the same chat, with the same
- * tools, model and project), and reads the reply as it streams. The
+ * tools, model and space), and reads the reply as it streams. The
  * recognition starts at the utterance's first real pause, before the
  * recorder has decided it is over, so the words are usually back by then
  * and the turn goes out the moment it is. It is asked in the set language

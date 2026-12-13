@@ -41,13 +41,14 @@ import { mailReview } from './mail-review';
 import { resourceGrants } from './resource-grants';
 import { chats } from './chats';
 import { chatThreads } from './chat-threads';
-import { chatProjects } from './chat-projects';
+import { spaces } from './spaces';
 import { promptLibraries } from './prompt-libraries';
+import { projects } from './projects';
 import { userMemory } from './user-memory';
 import { chatTasks } from './chat-tasks';
 import { chatAgents } from './chat-agents';
 import { artifacts } from './artifacts';
-import { codeProjects } from './code-projects';
+import { codeSpaces } from './code-spaces';
 import { codeTemplates } from './code-templates';
 import { ciBlocks } from './ci-blocks';
 import { ciDeployments } from './ci-deployments';
@@ -149,13 +150,14 @@ export const DOMAINS = {
   resourceGrants,
   chats,
   chatThreads,
-  chatProjects,
+  spaces,
   promptLibraries,
+  projects,
   userMemory,
   chatTasks,
   chatAgents,
   artifacts,
-  codeProjects,
+  codeSpaces,
   codeTemplates,
   ciBlocks,
   ciDeployments,

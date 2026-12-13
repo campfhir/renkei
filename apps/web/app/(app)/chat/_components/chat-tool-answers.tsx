@@ -258,9 +258,9 @@ export default function ChatToolAnswers({ chatId }: { chatId: string }) {
                         Reset
                       </button>
                     ) : (
-                      // The project's and the organization's are changed where they live.
+                      // The space's and the organization's are changed where they live.
                       <span className="w-[4.25rem] shrink-0 text-center text-[11px] text-gray-400">
-                        {row.by === 'locked' ? 'Org' : 'Project'}
+                        {row.by === 'locked' ? 'Org' : 'Space'}
                       </span>
                     )}
                   </li>

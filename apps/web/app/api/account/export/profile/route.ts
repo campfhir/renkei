@@ -1,6 +1,6 @@
 /**
  * The portable profile (profile-markdown.ts): what your assistant knows
- * about you, the projects you own and what you have recently asked about,
+ * about you, the spaces you own and what you have recently asked about,
  * as one Markdown file to give ChatGPT, Claude, Gemini or any other
  * assistant. The signed-in person's own, only.
  */

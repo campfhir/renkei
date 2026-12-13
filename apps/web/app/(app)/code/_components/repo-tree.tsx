@@ -2,7 +2,7 @@
 
 /**
  * The repository's folders and files as a tree, one directory fetched as
- * it is opened (`…/code/projects/[id]/tree?path=`), directories first —
+ * it is opened (`…/code/spaces/[id]/tree?path=`), directories first —
  * from the checkout on the sandbox once a chat has made one, and from
  * the repository's git host (Bitbucket or GitHub) on the project's
  * branch before that, so the shape of the repository is there to look
@@ -25,9 +25,9 @@
  *
  * Every row has a "⋯" once there is a checkout: Download (a file as
  * itself, a folder as a zip of everything in it, ignored files too,
- * from …/code/projects/[id]/archive) for anyone who can see the tree;
+ * from …/code/spaces/[id]/archive) for anyone who can see the tree;
  * `canEdit` adds New file (folders)/Rename/Delete
- * against …/code/projects/[id]/files (POST create, PATCH rename, DELETE
+ * against …/code/spaces/[id]/files (POST create, PATCH rename, DELETE
  * remove) — only once there is a checkout to edit (`source ===
  * 'checkout'`; before a clone the tree is the git host's own read-only
  * view, nothing here to change). Renaming or deleting the file open in
@@ -49,7 +49,7 @@
  * refresh its marks.
  */
 
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import {
   forwardRef,
   useCallback,
@@ -119,8 +119,8 @@ function carriesTreePath(transfer: DataTransfer): boolean {
 const RepoTree = forwardRef<
   RepoTreeHandle,
   {
-    projectId: string;
-    /** A chat's worktree to show instead of the project's base clone. */
+    spaceId: string;
+    /** A chat's worktree to show instead of the space's base clone. */
     chatId?: string | null;
     /** Open a file; without it the tree is a look. */
     onOpen?: ((path: string) => void) | null;
@@ -148,7 +148,7 @@ const RepoTree = forwardRef<
   }
 >(function RepoTree(
   {
-    projectId,
+    spaceId,
     chatId = null,
     onOpen = null,
     selected = null,
@@ -163,9 +163,9 @@ const RepoTree = forwardRef<
   },
   ref
 ) {
-  const base = `${codeProjectUrl(projectId, chatId)}/tree`;
-  const filesBase = `${codeProjectUrl(projectId, chatId)}/files`;
-  const archiveBase = `${codeProjectUrl(projectId, chatId)}/archive`;
+  const base = `${codeSpaceUrl(spaceId, chatId)}/tree`;
+  const filesBase = `${codeSpaceUrl(spaceId, chatId)}/files`;
+  const archiveBase = `${codeSpaceUrl(spaceId, chatId)}/archive`;
   const queue = useOptionalUploadQueue();
   const [state, dispatch] = useReducer(treeReducer, initialTree);
   const { listings, open, dialog, busy, dialogError, moveError } = state;

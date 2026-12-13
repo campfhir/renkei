@@ -1,6 +1,6 @@
 /**
- * The code project's newer pieces at phone width, each driven (and, in a
- * review run, pictured): the project page's header with Download and its dialog;
+ * The code space's newer pieces at phone width, each driven (and, in a
+ * review run, pictured): the space page's header with Download and its dialog;
  * Add files from the title bar's "More", its picked list and live table;
  * the Uploads dialog from the indicator; the Code tab's tree with a
  * row's menu; and the composer's `@` completions over the box. Nothing
@@ -14,7 +14,7 @@ import { randomUUID } from 'node:crypto';
 import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -53,10 +53,10 @@ test('a phone: Download, Add files, the indicator, the tree menu and @ completio
   await page.setViewportSize(MOBILE_VIEWPORT);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
-  const projectName = `Phone project (${tag})`;
+  const spaceName = `Phone space (${tag})`;
   const chatTitle = `Phone chat (${tag})`;
-  const { projectId, chatIds } = await stageCodeProject(page.request, {
-    name: projectName,
+  const { spaceId, chatIds } = await stageCodeSpace(page.request, {
+    name: spaceName,
     repository: 'acme/billing-service',
     branch: 'main',
     chats: [chatTitle],
@@ -66,16 +66,16 @@ test('a phone: Download, Add files, the indicator, the tree menu and @ completio
   const main = page.getByRole('main');
 
   try {
-    // ── The project page and its Download dialog ──
-    await page.goto(`/code/${projectId}?tab=repository`);
-    await expect(page.getByRole('heading', { level: 1, name: projectName })).toBeVisible({
+    // ── The space page and its Download dialog ──
+    await page.goto(`/code/${spaceId}?tab=repository`);
+    await expect(page.getByRole('heading', { level: 1, name: spaceName })).toBeVisible({
       timeout: 30_000,
     });
     await expect(main.getByRole('heading', { level: 2, name: 'Environment' })).toBeVisible();
     await expectNoHorizontalOverflow(page);
-    await shot(page, testInfo, 'phone-code-project.png');
+    await shot(page, testInfo, 'phone-code-space.png');
     await main.getByRole('button', { name: 'More', exact: true }).click();
-    await shot(page, testInfo, 'phone-code-project-menu.png');
+    await shot(page, testInfo, 'phone-code-space-menu.png');
     await main.getByRole('menuitem', { name: 'Download offline copy' }).click();
     const downloadDialog = page.getByRole('dialog', { name: 'Download an offline copy' });
     await expect(downloadDialog.getByRole('link', { name: 'Download zip' })).toBeVisible({

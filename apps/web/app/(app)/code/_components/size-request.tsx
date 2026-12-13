@@ -1,18 +1,18 @@
 'use client';
 
 /**
- * The checkout's size limit on a code project's page, and the way to ask
+ * The checkout's size limit on a code space's page, and the way to ask
  * for more: a gigabyte figure and a reason go to an admin, who approves
- * or denies it from Admin → Settings. An approval raises this project's
+ * or denies it from Admin → Settings. An approval raises this space's
  * limit only. While a request waits the form is replaced by its state —
- * one open ask per project. What it decides is size-request.model.ts.
+ * one open ask per space. What it decides is size-request.model.ts.
  */
 
 import { useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendJsonFull } from '@/lib/fetch-json';
 import Modal from '@/components/modal';
-import type { CodeProjectView } from '@/lib/code/project-view';
+import type { CodeSpaceView } from '@/lib/code/space-view';
 import {
   MAX_GB,
   canSend,
@@ -30,13 +30,13 @@ import { buttonClass, fieldClass } from '@renkei/ui';
 const inputClass = fieldClass('sm', true);
 
 export default function SizeRequest({
-  projectId,
+  spaceId,
   limitBytes,
   request,
 }: {
-  projectId: string;
+  spaceId: string;
   limitBytes: number;
-  request: CodeProjectView['code']['sizeRequest'];
+  request: CodeSpaceView['code']['sizeRequest'];
 }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(sizeRequestReducer, limitBytes, initSizeRequest);
@@ -44,7 +44,7 @@ export default function SizeRequest({
   async function submit() {
     dispatch({ type: 'sent' });
     const result = await sendJsonFull(
-      `/api/code/projects/${projectId}/size-request`,
+      `/api/code/spaces/${spaceId}/size-request`,
       'POST',
       requestBody(state)
     );
@@ -80,8 +80,8 @@ export default function SizeRequest({
       {dialogShown(state, request) && (
         <Modal title="Ask for more space" onClose={() => dispatch({ type: 'closed' })}>
           <p className="mb-3 text-xs text-gray-500">
-            This project’s checkout may grow to {gbText(limitBytes)}. Ask for more and an admin will
-            approve or deny it; an approval raises this project only.
+            This space’s checkout may grow to {gbText(limitBytes)}. Ask for more and an admin will
+            approve or deny it; an approval raises this space only.
           </p>
           <div className="space-y-3 text-sm">
             <label className="flex flex-col gap-1">

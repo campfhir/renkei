@@ -54,8 +54,8 @@ export async function POST(
   recordAuditEvent({
     actorSubject: access.subject,
     action: 'code.size_request_decided',
-    targetKind: 'code_project',
-    targetLabel: outcome.request.projectName,
+    targetKind: 'code_space',
+    targetLabel: outcome.request.spaceName,
     details: {
       decision,
       requestedBytes: outcome.request.requestedBytes,

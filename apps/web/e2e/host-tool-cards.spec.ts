@@ -1,8 +1,8 @@
 /**
  * Git-host calls in a thread, drawn on the real server at desktop and
  * phone width: a plain chat whose pull request folds with the reads, and
- * a chat of a GitHub code project (e2e/support/code-host.ts: the person
- * connected through the fake OAuth, the project cloned on the sandbox
+ * a chat of a GitHub code space (e2e/support/code-host.ts: the person
+ * connected through the fake OAuth, the space cloned on the sandbox
  * stub) where the pull request stands as a card with the host's link. The
  * stand-in model reaches for two host reads, then the pull request; the
  * sandbox stub answers it as GitHub would (#12).
@@ -24,7 +24,7 @@ import { createChat, send } from './support/chat';
 import {
   askAndWait,
   connectCodeHost,
-  createCodeProject,
+  createCodeSpace,
   createChat as createCodeChat,
   setUpCode,
 } from './support/code-host';
@@ -79,7 +79,7 @@ test('host calls render in a plain and a code chat, the pull request card with i
     });
     await send(page.request, plainChat, scripted(PROMPT, PULL_REQUEST), modelId, { allow: true });
 
-    const projectId = await createCodeProject(page.request, {
+    const spaceId = await createCodeSpace(page.request, {
       provider: 'github',
       name: `Demo service (host cards ${tag})`,
       repository: 'acme/demo',
@@ -87,7 +87,7 @@ test('host calls render in a plain and a code chat, the pull request card with i
       description: 'The demo service.',
     });
     const codeChat = await createCodeChat(page.request, {
-      projectId,
+      spaceId,
       title: `Open a pull request for the timeout fix (code, ${tag})`,
       llmModelId: modelId,
     });
@@ -120,7 +120,7 @@ test('host calls render in a plain and a code chat, the pull request card with i
     await expectNoHorizontalOverflow(page);
     await shot('host-tool-cards-plain.png');
 
-    // ── The code project's chat: the pull request's card unfolds to the
+    // ── The code space's chat: the pull request's card unfolds to the
     //    host's link ──
     await page.goto(`/chat/${codeChat}`);
     await expect(main.getByText(REPLY)).toBeVisible();

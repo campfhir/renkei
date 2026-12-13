@@ -2,7 +2,7 @@
  * The code pane's file tree (repo-tree.model.ts), as a person using it
  * would describe it. What the server does with a create — a trailing "/"
  * makes a folder, a nested path makes its parents — is the files route's
- * test (app/api/code/projects/[projectId]/files/route.test.ts). The
+ * test (app/api/code/spaces/[spaceId]/files/route.test.ts). The
  * browser spec (code-file-management.spec.ts) keeps one create, a deleted
  * file's ghost opening its diff, and the dimming as drawn.
  */

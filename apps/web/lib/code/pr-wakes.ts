@@ -46,14 +46,14 @@ function groupByChat(pending: PendingPrWakeRecord[]): {
 
 async function skipAll(wakes: PendingPrWakeRecord[]): Promise<void> {
   for (const wake of wakes)
-    await getDataStore().codeProjects.movePrWake(wake.id, 'pending', 'skipped');
+    await getDataStore().codeSpaces.movePrWake(wake.id, 'pending', 'skipped');
 }
 
 /** Claim what no other process has; the claimed ones, oldest first. */
 async function claim(wakes: PendingPrWakeRecord[]): Promise<PendingPrWakeRecord[]> {
   const claimed: PendingPrWakeRecord[] = [];
   for (const wake of wakes) {
-    if (await getDataStore().codeProjects.movePrWake(wake.id, 'pending', 'woken')) {
+    if (await getDataStore().codeSpaces.movePrWake(wake.id, 'pending', 'woken')) {
       claimed.push(wake);
     }
   }
@@ -82,7 +82,7 @@ async function noteFor(chatId: string, wakes: PendingPrWakeRecord[]): Promise<st
           prNumber: first.prNumber,
           events: arrived,
           instruction: instruction && !cipher.unavailable ? instruction : null,
-          failureWakes: await getDataStore().codeProjects.countPrWakes(
+          failureWakes: await getDataStore().codeSpaces.countPrWakes(
             subscriptionId,
             'pipeline',
             'failure'
@@ -137,7 +137,7 @@ async function wakeChat(
     // Still answering something else, or refused: back to pending, for a
     // later pass (a running turn ends; a refusal is retried and logged).
     for (const wake of claimed) {
-      await getDataStore().codeProjects.movePrWake(wake.id, 'woken', 'pending');
+      await getDataStore().codeSpaces.movePrWake(wake.id, 'woken', 'pending');
     }
     if (!opened.running) {
       logger.warn(
@@ -148,7 +148,7 @@ async function wakeChat(
     return false;
   } catch (error) {
     for (const wake of claimed) {
-      await getDataStore().codeProjects.movePrWake(wake.id, 'woken', 'pending');
+      await getDataStore().codeSpaces.movePrWake(wake.id, 'woken', 'pending');
     }
     logger.warn(
       "pull request #{pr} on {repo} could not wake {actor}'s chat; the update waits for the next pass: {error}",
@@ -160,7 +160,7 @@ async function wakeChat(
 
 /** One pass over the waiting events; how many chats were woken. */
 export async function firePendingPrWakes(open: OpenWakeTurn = openNoteTurn): Promise<number> {
-  const pending = await getDataStore().codeProjects.listPendingPrWakes(PASS_LIMIT);
+  const pending = await getDataStore().codeSpaces.listPendingPrWakes(PASS_LIMIT);
   if (pending.length === 0) return 0;
   const { chats, orphans } = groupByChat(pending);
   await skipAll(orphans);

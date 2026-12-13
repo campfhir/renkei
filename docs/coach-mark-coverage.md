@@ -38,8 +38,8 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 | Compaction (`/compact`)      | thread                  | everyone | `chat-composer-more`                 | Partial |
 | Tool permission asks         | thread                  | everyone | `chat-permission`                    | Covered |
 | Sharing a chat               | thread title bar        | everyone | `chat-composer-more`                 | Covered |
-| Projects                     | `/[slug]/chat/projects` | everyone | `projects`, `project`                | Covered |
-| Code projects                | `/[slug]/code`          | everyone | `code`, `code-new`                   | Covered |
+| Spaces                       | `/[slug]/spaces`        | everyone | `spaces`, `space`                    | Covered |
+| Code spaces                  | `/[slug]/code`          | everyone | `code`, `code-new`                   | Covered |
 | Code pane file tree          | code pane, tree heading | everyone | `code-tree`                          | Covered |
 | Notebooks in the code pane   | code pane, a `.ipynb`   | everyone | `code-notebook`                      | Covered |
 | Prompt libraries             | `/[slug]/chat/prompts`  | everyone | `prompt-libraries`, `prompt-library` | Covered |

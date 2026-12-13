@@ -22,7 +22,7 @@ Those forms are **retired**. No reader in the web app or a worker opens a `renc1
  KEK_user  (never stored; the salt is — user_encryption_keys.mode says which derivation)
    │  secretbox-wrap
    ▼
- DEK_resource  (32 random bytes per chat / project; stored only wrapped — resource_key_grants, one row per holder)
+ DEK_resource  (32 random bytes per chat / space; stored only wrapped — resource_key_grants, one row per holder)
    │  secretbox
    ▼
  renc2:<key id>:v1.<iv>.<tag>.<ciphertext>    on every row the resource owns
@@ -30,11 +30,11 @@ Those forms are **retired**. No reader in the web app or a worker opens a `renc1
 
 > **Superseded in part.** Since phases 2–5 of [`delegate-key-design.md`](./delegate-key-design.md) a person's key-encryption key is the user key their browser holds, not a derivation from a master; the resource keys, envelopes and sharing model below are unchanged, the "Your own key" passphrase section is retired, and the master is a migration-only aid. Read that document first.
 
-**Master.** `USER_KEY_ENCRYPTION_KEY`, with no fallback, set on exactly one process: the delegate (`apps/worker-delegate`, [`delegate-key-design.md`](./delegate-key-design.md)). Every other process asks the delegate for the one key its request needs — a chat's or project's data key — and never derives a person's key itself.
+**Master.** `USER_KEY_ENCRYPTION_KEY`, with no fallback, set on exactly one process: the delegate (`apps/worker-delegate`, [`delegate-key-design.md`](./delegate-key-design.md)). Every other process asks the delegate for the one key its request needs — a chat's or space's data key — and never derives a person's key itself.
 
 **A person's managed KEK** is derived from the master, a random 32-byte salt kept for them in `user_encryption_keys`, and their identity (tenant id, OIDC subject) as the HKDF info. It is recomputed on every use and written nowhere. The salt is what makes it rotatable: `rotateUserKek` writes a new salt and, in the same transaction, rewraps everything the person holds — every `resource_key_grants` row and every `uenc1:` value in the registry `SEALED_FOR_SUBJECT` names (provider tokens, the three credential tables, personal memory) — bumping `version` so a wrapping says which KEK it is under. Deleting the row (`shredUserKek`) makes every wrapping for that person, and every value sealed directly under their KEK, unopenable at once.
 
-**A resource's DEK** is minted when the resource is created (`createChat` and `createProject` → `createKey`), wrapped for its owner. It exists at rest only wrapped. `resource_keys` is the resource ↔ key relationship (one row per chat or project; `resource_kind` + `resource_id`, polymorphic like `resource_access_grants`); `resource_key_grants` is the set of people who can open it (`wrapped_key` under each person's KEK, `granted_by` for the sharer, `kek_version`).
+**A resource's DEK** is minted when the resource is created (`createChat` and `createSpace` → `createKey`), wrapped for its owner. It exists at rest only wrapped. `resource_keys` is the resource ↔ key relationship (one row per chat or space; `resource_kind` + `resource_id`, polymorphic like `resource_access_grants`); `resource_key_grants` is the set of people who can open it (`wrapped_key` under each person's KEK, `granted_by` for the sharer, `kek_version`).
 
 **Content** under the DEK carries the key id in the envelope, so a reader knows which key a row wants before it tries, and a row sealed under another key is reported as such rather than as an opaque failure.
 
@@ -42,15 +42,15 @@ Those forms are **retired**. No reader in the web app or a worker opens a `renc1
 
 One rule: a row is sealed under the key of the thing it belongs to, and under nothing else.
 
-| Rows                                                                                                                     | Key               | Envelope |
-| ------------------------------------------------------------------------------------------------------------------------ | ----------------- | -------- |
-| `chat_messages.content`, `chat_summaries.content`, `chat_subagent_runs.{task,instructions,transcript,report}`            | the chat's DEK    | `renc2`  |
-| `chat_attachments.extracted_text` for a file in a chat                                                                   | the chat's DEK    | `renc2`  |
-| `chat_projects.instructions`, `chat_project_memories.content`, `chat_attachments.extracted_text` for a file in a project | the project's DEK | `renc2`  |
-| `chat_user_memories.content` (a person's own memory)                                                                     | the person's KEK  | `uenc1`  |
-| `provider_grants` tokens, `mirth_instance_connections`, `admanager_instance_connections`, `file_share_connections`       | the person's KEK  | `uenc1`  |
+| Rows                                                                                                               | Key              | Envelope |
+| ------------------------------------------------------------------------------------------------------------------ | ---------------- | -------- |
+| `chat_messages.content`, `chat_summaries.content`, `chat_subagent_runs.{task,instructions,transcript,report}`      | the chat's DEK   | `renc2`  |
+| `chat_attachments.extracted_text` for a file in a chat                                                             | the chat's DEK   | `renc2`  |
+| `spaces.instructions`, `space_memories.content`, `chat_attachments.extracted_text` for a file in a space           | the space's DEK  | `renc2`  |
+| `chat_user_memories.content` (a person's own memory)                                                               | the person's KEK | `uenc1`  |
+| `provider_grants` tokens, `mirth_instance_connections`, `admanager_instance_connections`, `file_share_connections` | the person's KEK | `uenc1`  |
 
-A **project** has a key of its own kind because its instructions, its memory and its files are per project, not per chat; `resolveProjectAccess` returns the project's cipher to its members the way `resolveChatAccess` returns the chat's. A file copied between chats is re-sealed under the destination's key at copy time.
+A **space** has a key of its own kind because its instructions, its memory and its files are per space, not per chat; `resolveSpaceAccess` returns the space's cipher to its members the way `resolveChatAccess` returns the chat's. A file copied between chats is re-sealed under the destination's key at copy time.
 
 ## Sharing
 
@@ -68,7 +68,7 @@ The access grant is the decision; the wrapping follows it. If a share's rewrap d
 | ---------------------------------------------------------------------------- | ---------------------------------------------------------- |
 | The owner                                                                    | Themselves                                                 |
 | A named viewer (`resource_access_grants`)                                    | Themselves, through the share's wrapping; healed if absent |
-| A project member reading a fellow member's chat                              | The chat's owner                                           |
+| A space member reading a fellow member's chat                                | The chat's owner                                           |
 | A process with nobody signed in: a resumed turn, a worker's note, the sweeps | The chat's owner                                           |
 | Search across the sidebar (`chatCiphersFor`)                                 | The viewer where they hold the key, else the owner         |
 
@@ -101,19 +101,19 @@ The readers are strict: a `renc1` row or a deployment-key credential does not op
 
 ```
 cd packages/user-keys
-DATABASE_URL=… pnpm rekey-chats          # every chat and project: a key, and its rows under it; personal memory too
+DATABASE_URL=… pnpm rekey-chats          # every chat and space: a key, and its rows under it; personal memory too
 DATABASE_URL=… pnpm rekey-chats --all    # …plus provider_grants and the three credential tables
 ```
 
 Batched and resumable; a row already under its target key is skipped. The sweep is the one program that still holds the retired key logic (`renc1` under `CONTENT_ENCRYPTION_KEY`/`TOKEN_ENCRYPTION_KEY`, credentials under `TOKEN_ENCRYPTION_KEY`), and the one reason those variables are still read for anything but the master chain. `chat_summaries.content` predates both envelopes and may be plaintext — the sweep seals those too. A chat shared before it had a key gets its key wrapped for everyone in `resource_access_grants`.
 
-The orphan prune in `apps/worker-agents/src/chat-sweep.ts` removes a key whose chat or project is gone, the same way it removes an orphaned access grant.
+The orphan prune in `apps/worker-agents/src/chat-sweep.ts` removes a key whose chat or space is gone, the same way it removes an orphaned access grant.
 
 ## What is not here
 
 - **End-to-end encryption.** On the managed key the server derives every KEK; on an own key the server holds the KEK for the unlock window. Both are a deliberate trade for turns that resume and workers that act for a person who is not on the page.
 - **Rotation and shred have no UI or route.** `rotateUserKek` and `shredUserKek` are callable; what triggers them (an offboarding, an admin action) is a product decision.
-- **A project-level key hierarchy.** A project's DEK seals the project's own rows; a member chat's DEK is still wrapped per person, not under the project's. `resource_keys.resource_kind` admits `prompt_library` too, for when a library's prompts want a key of their own.
+- **A space-level key hierarchy.** A space's DEK seals the space's own rows; a member chat's DEK is still wrapped per person, not under the space's. `resource_keys.resource_kind` admits `prompt_library` too, for when a library's prompts want a key of their own.
 
 ## Files
 
@@ -127,9 +127,9 @@ The orphan prune in `apps/worker-agents/src/chat-sweep.ts` removes a key whose c
 | `packages/user-keys/src/user-sealed.ts`                                   | `sealForSubject` / `openForSubject` for person-only values                                               |
 | `packages/user-keys/scripts/rekey-chats.ts`                               | The rollout sweep — the one reader of the retired forms                                                  |
 | `apps/web/lib/chat/content-crypto.ts`                                     | `ContentCipher`, `resourceCipher`, `userCipher`, `unavailableCipher`, the markers                        |
-| `apps/web/lib/chat/chat-keys.ts`                                          | The chat's and project's use of the key store: who opens as whom, share, revoke, delete                  |
-| `apps/web/lib/chat/access.ts`                                             | `ChatAccess.cipher`, `ProjectAccess.cipher`                                                              |
-| `apps/web/app/(app)/preferences/encryption-key-form.tsx`                 | The person's controls; `…/api/encryption-key` behind it                                |
+| `apps/web/lib/chat/chat-keys.ts`                                          | The chat's and space's use of the key store: who opens as whom, share, revoke, delete                    |
+| `apps/web/lib/chat/access.ts`                                             | `ChatAccess.cipher`, `SpaceAccess.cipher`                                                                |
+| `apps/web/app/(app)/preferences/encryption-key-form.tsx`                  | The person's controls; `…/api/encryption-key` behind it                                                  |
 | `apps/web/e2e/encryption-key.spec.ts`                                     | Adopt → lock → unlock → revert in a browser, with the chat opening at every unlocked step                |
 | `apps/worker/src/handlers/chat-note.ts`                                   | A worker writing into a chat under its key                                                               |
 | `packages/provider-grants/src/store.ts`                                   | Tokens under the owner's key, and only there                                                             |

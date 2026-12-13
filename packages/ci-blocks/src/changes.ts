@@ -7,7 +7,7 @@
  * wakes agents share one shape and one wording. Tested in changes.test.ts.
  *
  * A change rides the events queue as `deployments/deployment.changed` or
- * `deployments/health.changed`. It names the project and the environment
+ * `deployments/health.changed`. It names the space and the environment
  * and says what happened; it never carries a variable, a token or a body.
  */
 
@@ -24,7 +24,7 @@ export type DeploymentStatus = (typeof DEPLOYMENT_STATUSES)[number];
 
 export interface DeploymentChange {
   kind: 'deployment';
-  projectId: string;
+  spaceId: string;
   environment: string;
   status: DeploymentStatus;
   /** The deployment's row, which one run keeps through its statuses. */
@@ -39,7 +39,7 @@ export interface DeploymentChange {
 
 export interface HealthChanged {
   kind: 'health';
-  projectId: string;
+  spaceId: string;
   environment: string;
   state: HealthState;
   /** The state before, as last announced; null for a first check-in. */
@@ -64,10 +64,10 @@ const text = (value: unknown): string | null => (isString(value) && value ? valu
 /** A change as it came off the queue; null when it is not one. */
 export function readChange(payload: unknown): DeploymentsChange | null {
   if (!isRecord(payload)) return null;
-  const projectId = text(payload.projectId);
+  const spaceId = text(payload.spaceId);
   const environment = text(payload.environment);
   const at = text(payload.at);
-  if (!projectId || !environment || !at) return null;
+  if (!spaceId || !environment || !at) return null;
   if (payload.kind === 'deployment') {
     const status = DEPLOYMENT_STATUSES.find((s) => s === payload.status);
     const deploymentId = text(payload.deploymentId);
@@ -75,7 +75,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
     if (!status || !deploymentId || !commit) return null;
     return {
       kind: 'deployment',
-      projectId,
+      spaceId,
       environment,
       status,
       deploymentId,
@@ -91,7 +91,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
     if (!state) return null;
     return {
       kind: 'health',
-      projectId,
+      spaceId,
       environment,
       state,
       previous: text(payload.previous),
@@ -112,7 +112,7 @@ export function readChange(payload: unknown): DeploymentsChange | null {
 export function changeId(change: DeploymentsChange): string {
   return change.kind === 'deployment'
     ? `deployment:${change.deploymentId}:${change.status}`
-    : `health:${change.projectId}:${change.environment}:${change.state}:${change.at}`;
+    : `health:${change.spaceId}:${change.environment}:${change.state}:${change.at}`;
 }
 
 /** The settings a person has for these, in Preferences (`NotificationPrefs`). */
@@ -160,8 +160,8 @@ export function changeKind(setting: ChangeSetting): string {
 }
 
 /** The line a person reads first. */
-export function changeHeadline(change: DeploymentsChange, project: string): string {
-  const where = `${change.environment} of “${project}”`;
+export function changeHeadline(change: DeploymentsChange, space: string): string {
+  const where = `${change.environment} of “${space}”`;
   if (change.kind === 'deployment') {
     if (change.status === 'failed') return `Deploying ${where} failed`;
     return change.status === 'succeeded' ? `${where} was deployed` : `${where} is being deployed`;
@@ -206,9 +206,9 @@ export function changeDetail(change: DeploymentsChange): string {
   }
 }
 
-/** Where the change is looked at: the environment, on the project's page. */
+/** Where the change is looked at: the environment, on the space's page. */
 export function changePath(change: DeploymentsChange): string {
-  return `/code/${change.projectId}/environments?env=${encodeURIComponent(change.environment)}`;
+  return `/code/${change.spaceId}/environments?env=${encodeURIComponent(change.environment)}`;
 }
 
 /**
@@ -218,15 +218,15 @@ export function changePath(change: DeploymentsChange): string {
  */
 export function changeVariables(
   change: DeploymentsChange,
-  project: { name: string; repository: string | null }
+  space: { name: string; repository: string | null }
 ): Record<string, string> {
   const shared = {
     changeId: changeId(change),
-    projectId: change.projectId,
-    project: project.name,
-    repository: project.repository ?? '',
+    spaceId: change.spaceId,
+    space: space.name,
+    repository: space.repository ?? '',
     environment: change.environment,
-    summary: `${changeHeadline(change, project.name)}. ${changeDetail(change)}`,
+    summary: `${changeHeadline(change, space.name)}. ${changeDetail(change)}`,
     at: change.at,
   };
   if (change.kind === 'deployment') {

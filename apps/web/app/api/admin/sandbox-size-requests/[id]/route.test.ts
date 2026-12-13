@@ -1,7 +1,7 @@
 /**
  * An admin deciding a request for a larger checkout
  * (POST /api/admin/sandbox-size-requests/:id), on a test database: an
- * approval raises that project's limit only (to what the admin approved),
+ * approval raises that space's limit only (to what the admin approved),
  * a denial keeps the limit and carries the note, and a request already
  * decided is refused. These were sandbox-size-requests.spec.ts's approve
  * and deny steps; the row's own rules are size-requests.model.test.ts.
@@ -15,7 +15,7 @@ import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { getWorkspaceLimitBytes, invalidateSettingsCache } from '@renkei/settings';
 import { createSizeRequest, latestSizeRequest, listSizeRequests } from '@/lib/code/size-requests';
-import { codeProjectTarget } from '@/lib/code/scope';
+import { codeSpaceTarget } from '@/lib/code/scope';
 import { POST } from './route';
 
 const { checkAccess: mockCheckAccess } = jest.requireMock<{ checkAccess: jest.Mock }>(
@@ -38,7 +38,7 @@ afterEach(() => {
 });
 
 async function waitingRequest(name = 'Monorepo', bytes = 24 * GB) {
-  const projectId = await getDataStore().chatProjects.create({
+  const spaceId = await getDataStore().spaces.create({
     ownerSubject: MEMBER,
     name,
     description: null,
@@ -46,14 +46,14 @@ async function waitingRequest(name = 'Monorepo', bytes = 24 * GB) {
     repo: { provider: 'bitbucket', fullName: `acme/${name.toLowerCase()}`, branch: 'main' },
   });
   const created = await createSizeRequest({
-    projectId,
-    projectName: name,
+    spaceId,
+    spaceName: name,
     requestedBy: MEMBER,
     requestedBytes: bytes,
     reason: 'Monorepo with vendored toolchains',
   });
   if (!created) throw new Error('request not created');
-  return { projectId, requestId: created.id };
+  return { spaceId, requestId: created.id };
 }
 
 function decide(id: string, body: unknown) {
@@ -66,18 +66,18 @@ function decide(id: string, body: unknown) {
   );
 }
 
-async function limitOf(projectId: string): Promise<number> {
-  const limit = await getWorkspaceLimitBytes(codeProjectTarget(projectId).subject);
+async function limitOf(spaceId: string): Promise<number> {
+  const limit = await getWorkspaceLimitBytes(codeSpaceTarget(spaceId).subject);
   if (!limit.ok) throw new Error('no limit');
   return limit.val;
 }
 
 describe('POST /api/admin/sandbox-size-requests/:id', () => {
-  it('lists the waiting request for the admin, with its project, size and reason', async () => {
+  it('lists the waiting request for the admin, with its space, size and reason', async () => {
     await waitingRequest();
     expect(await listSizeRequests()).toEqual([
       expect.objectContaining({
-        projectName: 'Monorepo',
+        spaceName: 'Monorepo',
         requestedBytes: 24 * GB,
         reason: 'Monorepo with vendored toolchains',
         status: 'pending',
@@ -85,10 +85,10 @@ describe('POST /api/admin/sandbox-size-requests/:id', () => {
     ]);
   });
 
-  it('approving less than was asked raises that project’s limit to the approved size, and no other', async () => {
-    const { projectId, requestId } = await waitingRequest();
+  it('approving less than was asked raises that space’s limit to the approved size, and no other', async () => {
+    const { spaceId, requestId } = await waitingRequest();
     const other = await waitingRequest('Other', 30 * GB);
-    expect(await limitOf(projectId)).toBe(8 * GB);
+    expect(await limitOf(spaceId)).toBe(8 * GB);
 
     const response = await decide(requestId, {
       decision: 'approved',
@@ -97,9 +97,9 @@ describe('POST /api/admin/sandbox-size-requests/:id', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await limitOf(projectId)).toBe(20 * GB);
-    expect(await limitOf(other.projectId)).toBe(8 * GB);
-    expect(await latestSizeRequest(projectId)).toMatchObject({
+    expect(await limitOf(spaceId)).toBe(20 * GB);
+    expect(await limitOf(other.spaceId)).toBe(8 * GB);
+    expect(await latestSizeRequest(spaceId)).toMatchObject({
       status: 'approved',
       requestedBytes: 20 * GB,
       decisionNote: null,
@@ -107,7 +107,7 @@ describe('POST /api/admin/sandbox-size-requests/:id', () => {
   });
 
   it('a denial keeps the limit and carries the note the person sees', async () => {
-    const { projectId, requestId } = await waitingRequest();
+    const { spaceId, requestId } = await waitingRequest();
 
     const response = await decide(requestId, {
       decision: 'denied',
@@ -115,8 +115,8 @@ describe('POST /api/admin/sandbox-size-requests/:id', () => {
     });
 
     expect(response.status).toBe(200);
-    expect(await limitOf(projectId)).toBe(8 * GB);
-    expect(await latestSizeRequest(projectId)).toMatchObject({
+    expect(await limitOf(spaceId)).toBe(8 * GB);
+    expect(await latestSizeRequest(spaceId)).toMatchObject({
       status: 'denied',
       decisionNote: 'Prune build output first',
     });
@@ -133,12 +133,12 @@ describe('POST /api/admin/sandbox-size-requests/:id', () => {
   });
 
   it('refuses a decision that is neither, and an approval outside 1–64 GB', async () => {
-    const { projectId, requestId } = await waitingRequest();
+    const { spaceId, requestId } = await waitingRequest();
     expect((await decide(requestId, { decision: 'maybe' })).status).toBe(400);
     expect(
       (await decide(requestId, { decision: 'approved', approvedBytes: 100 * GB })).status
     ).toBe(400);
-    expect((await latestSizeRequest(projectId))?.status).toBe('pending');
+    expect((await latestSizeRequest(spaceId))?.status).toBe('pending');
   });
 
   it('is an operator’s', async () => {

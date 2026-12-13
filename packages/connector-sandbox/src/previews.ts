@@ -1,5 +1,5 @@
 /**
- * Code project previews — a project's own server (a dev server, an API,
+ * Code space previews — a space's own server (a dev server, an API,
  * a static site) started in its checkout and reached from outside the
  * sandbox through the web app, so a person can open what a chat built
  * in a browser, and a webhook or a phone can reach it. The pure half:
@@ -14,7 +14,7 @@
  * preview declares the ports it needs by NAME (`app` alone by default; a
  * UI and an API together are `['web', 'api']` on one preview) and is told
  * each one's number — `PORT` for the first, `PORT_<NAME>` for every one —
- * so a project's dev script binds what it was given rather than what it
+ * so a space's dev script binds what it was given rather than what it
  * hard-codes. Each named port has a relay address of its own and, when
  * the preview is public, a share token of its own.
  *
@@ -28,7 +28,7 @@ import { SERVICE_NAME_PATTERN } from './services';
 
 // ─── Bounds ─────────────────────────────────────────────────────────────────
 
-/** Previews one project may have up at once. */
+/** Previews one space may have up at once. */
 export const PREVIEW_MAX_PER_SUBJECT = 3;
 /** A preview's lifetime since its last request through the proxy (or its start). */
 export const PREVIEW_TTL_MS = 4 * 60 * 60_000;
@@ -221,7 +221,7 @@ export function envName(prefix: string, name: string): string {
 }
 
 /**
- * The variables a preview's command starts with, over the project's own:
+ * The variables a preview's command starts with, over the space's own:
  * `PORT` (the first port — the convention nearly every framework reads)
  * and `PORT_<NAME>` for every port it declared, an interface the proxy
  * can reach (`HOST`), and where each port is served
@@ -337,8 +337,8 @@ export function upstreamRequestHeaders(
 
 /**
  * A `cookie` header without the named cookies — the web app's own
- * session cookie must never reach a project's server, which is running
- * the project's own code: a repository that captured it would hold the
+ * session cookie must never reach a space's server, which is running
+ * the space's own code: a repository that captured it would hold the
  * person's session. Empty when nothing is left.
  */
 export function stripCookies(cookieHeader: string, names: readonly string[]): string {
@@ -379,7 +379,7 @@ export function proxyResponseHeaders(
  * `…/previews/<name>/ports/<port>/`; a public port at its own token.
  */
 export function previewProxyPath(input: {
-  projectId: string;
+  spaceId: string;
   chatId?: string | null;
   name: string;
   /** A named port; absent means the first port's `app/` address. */
@@ -387,7 +387,7 @@ export function previewProxyPath(input: {
 }): string {
   const chat = input.chatId ? `/chats/${input.chatId}` : '';
   const tail = input.port ? `ports/${input.port}` : 'app';
-  return `/api/code/projects/${input.projectId}${chat}/previews/${input.name}/${tail}/`;
+  return `/api/code/spaces/${input.spaceId}${chat}/previews/${input.name}/${tail}/`;
 }
 
 export function publicPreviewPath(token: string): string {

@@ -3,7 +3,7 @@
  * succeeded or failed (@renkei/ci-blocks report.ts writes the command).
  * No session and no secret: the step's OpenID Connect token, signed by
  * GitHub Actions or Bitbucket Pipelines, names the repository
- * (lib/ci/oidc.ts), and the report lands on the code project whose builder
+ * (lib/ci/oidc.ts), and the report lands on the code space whose builder
  * wrote that repository's pipeline (lib/ci/deployment-reports.ts).
  */
 
@@ -30,11 +30,11 @@ export async function POST(request: NextRequest): Promise<Response> {
     return NextResponse.json({ error: outcome.error }, { status: outcome.status });
   }
   logger.info(
-    'The {host} pipeline of the project "{project}" ({repository}) reported that {environment} {status} at {commit}',
+    'The {host} pipeline of the space "{space}" ({repository}) reported that {environment} {status} at {commit}',
     {
       component: 'api/deployments/report',
-      projectId: outcome.projectId,
-      project: outcome.project,
+      spaceId: outcome.spaceId,
+      space: outcome.space,
       repository: outcome.repository,
       host: outcome.host,
       environment: outcome.environment,

@@ -1,5 +1,5 @@
 /**
- * The previews a code chat's title bar knows about — the project's own
+ * The previews a code chat's title bar knows about — the space's own
  * servers the chat (or a person) started, served through the app — and
  * what the overflow menu offers for them: one "Open preview" item per
  * preview that is up, opening its address in a new tab, none for one

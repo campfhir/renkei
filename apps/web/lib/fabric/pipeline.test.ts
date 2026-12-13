@@ -1,5 +1,5 @@
 /**
- * Fabric's place in a code project's pipeline: the check once among the
+ * Fabric's place in a code space's pipeline: the check once among the
  * checks, one deploy step per environment naming its workspace, and a
  * refusal for what a shell word cannot carry — the plan a card shows and
  * its confirm writes.
@@ -21,7 +21,7 @@ const existing: PipelineSpec = {
 };
 
 describe('putting Fabric in a pipeline', () => {
-  it('adds the check after the project’s own and replaces an environment’s deploy step', () => {
+  it('adds the check after the space’s own and replaces an environment’s deploy step', () => {
     const plan = planFabricPipeline(
       existing,
       [{ name: 'dev', workspaceName: 'Sales (dev)' }],
@@ -70,7 +70,7 @@ describe('putting Fabric in a pipeline', () => {
     );
   });
 
-  it('starts a pipeline when the project has none', () => {
+  it('starts a pipeline when the space has none', () => {
     const plan = planFabricPipeline(
       null,
       [{ name: 'dev', branch: 'develop', workspaceName: 'Dev' }],

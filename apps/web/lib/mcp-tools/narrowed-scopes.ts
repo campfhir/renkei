@@ -14,7 +14,7 @@
  * alone, exactly like a token whose scopes are simply unknown.
  *
  * This is THE rule for reading a Bitbucket grant's scopes: the tool
- * registry (registry.ts) and the code-project access check
+ * registry (registry.ts) and the code-space access check
  * (lib/code/access.ts) both stand on it, so that what the tools can do
  * and what the Code page says they can do never disagree. It lives in
  * its own module because registry.ts pulls in every tool at import time,

@@ -1,13 +1,13 @@
 /**
  * The rollout sweep for per-user keys (docs/user-encryption-keys-design.md):
- * give every chat and project a key and move their rows under it, move
+ * give every chat and space a key and move their rows under it, move
  * every person's own memory under their key, and move every person's
  * connector credential under their own key. Batched and resumable —
  * killing it mid-run loses nothing but progress, and a row already under
  * its target key is skipped, so it can run again any time.
  *
  * THIS IS THE ONE READER OF THE RETIRED FORMS. The application opens only
- * the keyed envelopes (`renc2` on chat and project rows, `uenc1` on a
+ * the keyed envelopes (`renc2` on chat and space rows, `uenc1` on a
  * person's values); a row still in the old deployment-key form (`renc1`,
  * bare secretbox) or in plaintext renders as "content unavailable" / does
  * not open until this sweep has moved it. Run it as part of the deploy
@@ -20,7 +20,7 @@
  *   DATABASE_URL=postgres://… pnpm rekey-chats --connectors
  *   DATABASE_URL=postgres://… pnpm rekey-chats --all
  *
- * A chat's or project's key is wrapped for its owner and for everyone the
+ * A chat's or space's key is wrapped for its owner and for everyone the
  * resource is currently shared with, under MANAGED keys (legacy.ts): the
  * sweep runs before anyone has enrolled, and enrollment moves each
  * person's wrappings to the key they hold. A person already enrolled is
@@ -77,7 +77,7 @@ interface Resealer {
 
 /** The resource's key, minted for its owner and wrapped for its grantees; the resealer over it. */
 async function resealerFor(
-  kind: 'chat' | 'chat_project',
+  kind: 'chat' | 'space',
   resource: { id: string; ownerSubject: string },
   contentKey: Buffer
 ): Promise<Resealer | null> {
@@ -112,14 +112,14 @@ async function resealerFor(
   };
 }
 
-/** The files of a chat or a project: their extracted text under the home's key. */
+/** The files of a chat or a space: their extracted text under the home's key. */
 async function resealAttachments(
-  keyKind: 'chat' | 'chat_project',
+  keyKind: 'chat' | 'space',
   keyRef: string,
   resealer: Resealer
 ): Promise<void> {
   const store = getDataStore().legacyEnvelopes;
-  // A row still under its chat's or project's key names it (migration 163).
+  // A row still under its chat's or space's key names it (migration 163).
   for (const row of await store.attachments(keyKind, keyRef, KEYED)) {
     const next = resealer.reseal(row.extractedText, false);
     if (next !== undefined) {
@@ -169,39 +169,39 @@ async function rekeyChat(
   return { rows: resealer.rows(), skipped: resealer.skipped() };
 }
 
-/** A project: its instructions, its memory, and its files under the project's key. */
-async function rekeyProject(
-  project: { id: string; ownerSubject: string; instructions: string | null },
+/** A space: its instructions, its memory, and its files under the space's key. */
+async function rekeySpace(
+  space: { id: string; ownerSubject: string; instructions: string | null },
   contentKey: Buffer
 ): Promise<{ rows: number; skipped: number }> {
-  const resealer = await resealerFor('chat_project', project, contentKey);
+  const resealer = await resealerFor('space', space, contentKey);
   if (!resealer) return { rows: 0, skipped: 1 };
   const store = getDataStore().legacyEnvelopes;
-  const instructions = resealer.reseal(project.instructions, false);
+  const instructions = resealer.reseal(space.instructions, false);
   if (instructions !== undefined) {
-    await store.reseal({ table: 'chat_projects', id: project.id, instructions });
+    await store.reseal({ table: 'spaces', id: space.id, instructions });
   }
-  for (const row of await store.projectMemories(project.id, KEYED)) {
+  for (const row of await store.spaceMemories(space.id, KEYED)) {
     const next = resealer.reseal(row.content, false);
     if (next !== undefined) {
-      await store.reseal({ table: 'chat_project_memories', id: row.id, content: next });
+      await store.reseal({ table: 'space_memories', id: row.id, content: next });
     }
   }
-  await resealAttachments('chat_project', project.id, resealer);
+  await resealAttachments('space', space.id, resealer);
   return { rows: resealer.rows(), skipped: resealer.skipped() };
 }
 
-async function rekeyProjects(contentKey: Buffer): Promise<void> {
-  const projects = await getDataStore().legacyEnvelopes.projects();
+async function rekeySpaces(contentKey: Buffer): Promise<void> {
+  const spaces = await getDataStore().legacyEnvelopes.spaces();
   let rows = 0;
   let skipped = 0;
-  for (const project of projects) {
-    const done = await rekeyProject(project, contentKey);
+  for (const space of spaces) {
+    const done = await rekeySpace(space, contentKey);
     rows += done.rows;
     skipped += done.skipped;
   }
   console.log(
-    `projects: ${projects.length} keyed, ${rows} row(s) re-sealed, ${skipped} row(s) skipped.`
+    `spaces: ${spaces.length} keyed, ${rows} row(s) re-sealed, ${skipped} row(s) skipped.`
   );
 }
 
@@ -248,7 +248,7 @@ async function rekeyChats(): Promise<void> {
   console.log(
     `Done — ${chats} chat(s) keyed, ${rows} row(s) re-sealed, ${skipped} row(s) skipped.`
   );
-  await rekeyProjects(contentKey);
+  await rekeySpaces(contentKey);
   await rekeyUserMemories(contentKey);
 }
 

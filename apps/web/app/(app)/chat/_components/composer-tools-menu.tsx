@@ -42,7 +42,7 @@ export default function ComposerToolsMenu({
   canAttach: boolean;
   onAttach: () => void;
   onPrompts: () => void;
-  /** The switch for where uploads go, in a project's chat: on keeps them in artifacts. */
+  /** The switch for where uploads go, in a space's chat: on keeps them in artifacts. */
   drop?: { name: string; on: boolean; onSwitch: () => void } | null;
   /** The voice panel, as the menu's second level; absent when the org has no speaker menu. */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
@@ -57,7 +57,7 @@ export default function ComposerToolsMenu({
   const items = menuItems({
     canAttach,
     hasVoice: Boolean(voicePanel),
-    inProject: Boolean(drop),
+    inSpace: Boolean(drop),
   });
 
   const item =

@@ -1,5 +1,5 @@
 /**
- * What the chat's menu offers for the project's previews: an item per
+ * What the chat's menu offers for the space's previews: an item per
  * preview that is up, named when there are several, nothing for one that
  * exited or when nothing runs; and the server's answer read into entries,
  * with anything malformed left out.
@@ -14,13 +14,13 @@ import {
 const web = {
   name: 'web',
   status: 'running' as const,
-  url: 'https://r.example/api/code/projects/p/chats/c/previews/web/app/',
+  url: 'https://r.example/api/code/spaces/p/chats/c/previews/web/app/',
   publicUrl: null,
 };
 const api = {
   ...web,
   name: 'api',
-  url: 'https://r.example/api/code/projects/p/chats/c/previews/api/app/',
+  url: 'https://r.example/api/code/spaces/p/chats/c/previews/api/app/',
 };
 
 describe('the Open preview items', () => {
@@ -55,7 +55,7 @@ describe('the Open preview items', () => {
     expect(previewMenuItems(state)).toHaveLength(1);
   });
 
-  it('clears when the chat leaves its project', () => {
+  it('clears when the chat leaves its space', () => {
     const loaded = codeChatPreviewsReducer(initialCodeChatPreviews, {
       type: 'loaded',
       previews: [web],

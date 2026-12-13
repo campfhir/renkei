@@ -1,6 +1,6 @@
 /**
  * The organization's CI building blocks, as the admin pages and the code
- * projects read them (the ciBlocks store domain; @renkei/ci-blocks says
+ * spaces read them (the ciBlocks store domain; @renkei/ci-blocks says
  * what a definition is).
  *
  * A block is edited as a draft and published as a numbered version that

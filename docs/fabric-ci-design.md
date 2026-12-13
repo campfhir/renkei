@@ -8,9 +8,9 @@ A point-in-time design doc (see [`README.md`](./README.md)); it follows
 
 The first Fabric connector wrote to Fabric directly: create and rename workspaces, create notebooks
 and pipelines, replace their content — each behind a confirm card. Then CI and deployments landed
-(building blocks, targets, a pipeline builder per code project, the Deployments page fed by each
+(building blocks, targets, a pipeline builder per code space, the Deployments page fed by each
 deploy step's own OIDC-signed report). Fabric changes now follow the same road as code: a pull
-request on a code project, merged to an environment's branch, deployed by that project's pipeline.
+request on a code space, merged to an environment's branch, deployed by that space's pipeline.
 
 Decided with the person who asked for it:
 
@@ -28,7 +28,7 @@ A repository holds items the way Fabric's git integration writes them: `<name>.<
 `.platform` (type, display name, a logical id that makes the folder the same item in every
 workspace) and the content (`notebook-content.py` in Fabric's source format,
 `pipeline-content.json`). Microsoft's `fabric-cicd` deploys exactly that layout, with
-per-environment parameters (`parameter.yml`) when a project needs them, so the deploy block is a
+per-environment parameters (`parameter.yml`) when a space needs them, so the deploy block is a
 thin wrapper rather than a re-implementation of Fabric's item APIs. A replaced item keeps the
 logical id its folder already had; a new one gets a fresh one.
 
@@ -64,4 +64,4 @@ connection no longer asks for `Workspace.ReadWrite.All`.
 The first two commit item folders to a fresh `renkei/fabric/…` branch and open a pull request into
 the first environment's branch (usually `develop`); the third saves the pipeline and opens the
 pipeline builder's own pull request, so the builder page shows the same spec. Nothing in Renkei
-calls a Fabric write API any more; a deploy shows on the code project's Environments page through the step's report.
+calls a Fabric write API any more; a deploy shows on the code space's Environments page through the step's report.

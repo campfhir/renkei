@@ -11,24 +11,24 @@ import { PreferencesSectionBody } from '../section-body';
 import ToolPermissionsForm from '../tool-permissions-form';
 
 const KINDS: { kind: ChatSessionKind; label: string; about: string }[] = [
-  { kind: 'chat', label: 'Chats', about: 'Ordinary chats, outside any project.' },
+  { kind: 'chat', label: 'Chats', about: 'Ordinary chats, outside any space.' },
   {
-    kind: 'project',
-    label: 'Chat projects',
-    about: 'Chats in a chat project. The project can also allow or ask for its own chats.',
+    kind: 'space',
+    label: 'Chat spaces',
+    about: 'Chats in a chat space. The space can also allow or ask for its own chats.',
   },
   {
     kind: 'code',
-    label: 'Code projects',
+    label: 'Code spaces',
     about:
-      'Chats in a code project. In Auto mode, what nothing decides runs unless you mark it high risk under Code projects.',
+      'Chats in a code space. In Auto mode, what nothing decides runs unless you mark it high risk under Code spaces.',
   },
 ];
 
 /**
  * Preferences › Tool permissions: what a chat may do without asking, and
  * what it may never do — kept per kind of chat (an ordinary chat, a chat
- * project's, a code project's), picked by the tabs at the top.
+ * space's, a code space's), picked by the tabs at the top.
  */
 export default async function PermissionsPage({
   searchParams,

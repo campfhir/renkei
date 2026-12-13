@@ -1,5 +1,5 @@
 /**
- * The people a chat, project or library can be shared with: the tenant's
+ * The people a chat, space or library can be shared with: the tenant's
  * identity spine, as names and emails. Anyone signed in may look — the
  * same list the agents' sharing modal shows.
  */

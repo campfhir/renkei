@@ -87,11 +87,11 @@ export const TRANSFER_SLICE_MS = 4 * 60_000;
 /** Deliveries a slice that keeps failing gets before the transfer pauses (the queue's own limit). */
 const LAST_ATTEMPT = 5;
 
-/** Where a transfer goes: a code project's checkout, a folder's file on a share, or a drive folder. */
+/** Where a transfer goes: a code space's checkout, a folder's file on a share, or a drive folder. */
 export type TransferDestination =
   | {
       kind: 'workspace';
-      projectId: string;
+      spaceId: string;
       workspaceId: string;
       path: string;
       /** The chat to tell when it ends, if a chat asked for it. */
@@ -132,15 +132,15 @@ export interface Kept {
 }
 
 function destinationOf(transfer: FileTransferRecord): TransferDestination | null {
-  const { projectId, workspaceId, shareId, path, chatId } = transfer.destination;
+  const { spaceId, workspaceId, shareId, path, chatId } = transfer.destination;
   const chat = isString(chatId) ? chatId : null;
   if (!isString(path)) return null;
   const { accountId, driveId, parentItemId, ifNameTaken, uploadId } = transfer.destination;
   if (transfer.destinationKind === 'copy' && isString(uploadId)) {
     return { kind: 'copy', uploadId, sourceId: transfer.artifactId, path, chatId: chat };
   }
-  if (transfer.destinationKind === 'workspace' && isString(projectId) && isString(workspaceId)) {
-    return { kind: 'workspace', projectId, workspaceId, path, chatId: chat };
+  if (transfer.destinationKind === 'workspace' && isString(spaceId) && isString(workspaceId)) {
+    return { kind: 'workspace', spaceId, workspaceId, path, chatId: chat };
   }
   if (transfer.destinationKind === 'fileshare' && isString(shareId)) {
     return { kind: 'fileshare', shareId, path, chatId: chat };
@@ -213,14 +213,14 @@ export interface FileTransferDeps {
  */
 async function openKey(artifact: ArtifactRecord, subject: string): Promise<OpenedKey> {
   const store = getDataStore();
-  let ref: { kind: 'artifact' | 'chat' | 'chat_project'; resourceId: string };
+  let ref: { kind: 'artifact' | 'chat' | 'space'; resourceId: string };
   let owner: string | null;
   if (artifact.keyKind === 'chat' && artifact.keyRef) {
     ref = { kind: 'chat', resourceId: artifact.keyRef };
     owner = (await store.chats.get(artifact.keyRef))?.ownerSubject ?? null;
-  } else if (artifact.keyKind === 'chat_project' && artifact.keyRef) {
-    ref = { kind: 'chat_project', resourceId: artifact.keyRef };
-    owner = (await store.chatProjects.get(artifact.keyRef))?.ownerSubject ?? null;
+  } else if (artifact.keyKind === 'space' && artifact.keyRef) {
+    ref = { kind: 'space', resourceId: artifact.keyRef };
+    owner = (await store.spaces.get(artifact.keyRef))?.ownerSubject ?? null;
   } else {
     ref = { kind: 'artifact', resourceId: artifact.id };
     owner = artifact.ownerSubject;
@@ -469,7 +469,7 @@ const defaults: FileTransferDeps = {
       return sent.ok ? sent : { ok: false, ...shareFailure(sent.err) };
     }
     const sent = await sbWorkspaceUploadPart(
-      { subject: `code-project:${destination.projectId}` },
+      { subject: `code-space:${destination.spaceId}` },
       { id: destination.workspaceId, path: destination.path, offset, total, body }
     );
     return sent.ok ? sent : { ok: false, ...clientFailure(sent.err) };
@@ -496,7 +496,7 @@ const defaults: FileTransferDeps = {
       return;
     }
     await sbWorkspaceUploadCancel(
-      { subject: `code-project:${destination.projectId}` },
+      { subject: `code-space:${destination.spaceId}` },
       { id: destination.workspaceId, path: destination.path }
     );
   },
@@ -716,7 +716,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       if (!header) {
         // Sealed in one pass, before files were sealed in chunks: always a small file.
         await fail(
-          'It is stored in an older form; add it to the project from the chat instead.',
+          'It is stored in an older form; add it to the space from the chat instead.',
           'not sealed in chunks'
         );
         return;

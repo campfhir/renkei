@@ -25,7 +25,7 @@ const OUTLOOK: ActToolGroup = {
 };
 const CODE: ActToolGroup = {
   key: 'code',
-  label: 'Code projects',
+  label: 'Code spaces',
   tools: [
     { name: 'code_git_commit', label: 'Commit' },
     { name: 'code_git_push', label: 'Push' },
@@ -110,7 +110,7 @@ describe('Preferences › Bots: my high-risk tools', () => {
   });
 });
 
-describe('Preferences › Code projects: high risk in Auto mode', () => {
+describe('Preferences › Code spaces: high risk in Auto mode', () => {
   const start = () => initHighRiskForm({ kind: 'code', locked: LOCKED });
 
   it("starts with everything high risk except the checkout's own work", () => {

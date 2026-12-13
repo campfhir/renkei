@@ -4,11 +4,11 @@
  * The dialogs an artifact's owner and the people it is shared with
  * meet (docs/artifacts-design.md):
  *
- *   - Delete: the impact first — the projects (and how many people read
+ *   - Delete: the impact first — the spaces (and how many people read
  *     it there), the direct shares, the chat it came from — and, when
  *     anyone else uses it, hand-over as the default over deletion.
  *   - Copy: a file someone shared becomes one of the viewer's own, named
- *     by them, optionally attached to a project in place of the original;
+ *     by them, optionally attached to a space in place of the original;
  *     the original's owner is told.
  *   - Rename: the name, for everyone who sees it.
  */
@@ -30,7 +30,7 @@ import {
   deleteFooter,
   deleteReducer,
   deleteRequest,
-  impactProjectLine,
+  impactSpaceLine,
   initialCopy,
   initialDelete,
   initialRename,
@@ -156,10 +156,10 @@ export function DeleteArtifactModal({
           <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200">
             <p className="mb-1 font-medium">Deleting removes the file for everyone</p>
             <ul className="space-y-0.5">
-              {impact.projects.map((project) => (
-                <li key={project.id} className="flex gap-2">
-                  <Icon path={ICONS.pages} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                  <span className="flex-1">{impactProjectLine(project)}</span>
+              {impact.spaces.map((space) => (
+                <li key={space.id} className="flex gap-2">
+                  <Icon path={ICONS.planet} className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span className="flex-1">{impactSpaceLine(space)}</span>
                 </li>
               ))}
               {impact.sharedWith.length > 0 ? (
@@ -197,7 +197,7 @@ export function DeleteArtifactModal({
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">Hand it over instead</span>
                 <span className="block text-xs text-gray-500">
-                  The new owner keeps the file, every project attachment and every share. Your own
+                  The new owner keeps the file, every space attachment and every share. Your own
                   access ends; they can share it back.
                 </span>
                 {choice === 'transfer' ? (
@@ -225,7 +225,7 @@ export function DeleteArtifactModal({
               <span className="min-w-0 flex-1">
                 <span className="block font-medium">Delete it for everyone</span>
                 <span className="block text-xs text-gray-500">
-                  Detached from every project and gone from everyone’s list. Cannot be undone.
+                  Detached from every space and gone from everyone’s list. Cannot be undone.
                 </span>
               </span>
             </label>
@@ -247,20 +247,20 @@ export function DeleteArtifactModal({
 
 export function CopyArtifactModal({
   item,
-  projects,
+  spaces,
   onDone,
   onStarted,
   onClose,
 }: {
   item: LibraryItem;
-  projects: { id: string; name: string }[];
+  spaces: { id: string; name: string }[];
   onDone: (artifactId: string) => void;
   /** The file is large: the copy is being made in the background. */
   onStarted: () => void;
   onClose: () => void;
 }) {
   const [state, dispatch] = useReducer(copyReducer, item.filename, initialCopy);
-  const { filename, attachProjectId, busy, error } = state;
+  const { filename, attachSpaceId, busy, error } = state;
 
   const copy = async () => {
     dispatch({ type: 'sent' });
@@ -299,20 +299,18 @@ export function CopyArtifactModal({
             className={fieldClass('sm')}
           />
         </label>
-        {projects.length > 0 ? (
+        {spaces.length > 0 ? (
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-gray-500">Attach the copy to</span>
             <select
-              value={attachProjectId}
-              onChange={(event) =>
-                dispatch({ type: 'projectChosen', projectId: event.target.value })
-              }
+              value={attachSpaceId}
+              onChange={(event) => dispatch({ type: 'spaceChosen', spaceId: event.target.value })}
               className={fieldClass('sm')}
             >
               <option value="">Nowhere yet</option>
-              {projects.map((project) => (
-                <option key={project.id} value={project.id}>
-                  {project.name}
+              {spaces.map((space) => (
+                <option key={space.id} value={space.id}>
+                  {space.name}
                 </option>
               ))}
             </select>

@@ -31,7 +31,7 @@ a{color:#2563eb}a:hover{color:#1d4ed8}
     <div style="width: 288px; box-sizing: border-box; padding: 16px; background: #ffffff; border-right: 1px solid #e5e7eb; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #374151;">
       <div style="padding: 6px 8px; color: #6b7280; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;">Chat</div>
       <div style="padding: 6px 8px; display: flex; gap: 8px; align-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><circle cx="12" cy="12" r="9"/></svg>Chat</div>
-      <div style="padding: 6px 8px; display: flex; gap: 8px; align-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M3 19V5h6l2 3h10v11z"/></svg>Projects</div>
+      <div style="padding: 6px 8px; display: flex; gap: 8px; align-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M3 19V5h6l2 3h10v11z"/></svg>Spaces</div>
       <div style="padding: 6px 8px; display: flex; gap: 8px; align-items: center; background: #f3f4f6; border-radius: 6px;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2"><path d="M8 7l-5 5 5 5M16 7l5 5-5 5M14 4l-4 16"/></svg>Code</div>
       <div style="padding: 6px 8px; display: flex; gap: 8px; align-items: center;"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/></svg>Prompt libraries</div>
       <div style="padding: 12px 8px 4px; color: #6b7280; font-size: 11px; text-transform: uppercase; letter-spacing: .04em;">Today</div>
@@ -98,7 +98,7 @@ a{color:#2563eb}a:hover{color:#1d4ed8}
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">1</span><span><span style="color: #cf222e;">import</span> { sbWorkspaceExec } <span style="color: #cf222e;">from</span> <span style="color: #0a3069;">'@renkei/sandbox-client'</span>;</span></div>
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">2</span><span><span style="color: #cf222e;">import</span> { maskValues } <span style="color: #cf222e;">from</span> <span style="color: #0a3069;">'./mask'</span>;</span></div>
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">3</span><span></span></div>
-              <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">4</span><span style="color: #6e7781;">/** Run one command in the project's checkout, its secrets masked out. */</span></div>
+              <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">4</span><span style="color: #6e7781;">/** Run one command in the space's checkout, its secrets masked out. */</span></div>
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">5</span><span><span style="color: #cf222e;">export async function</span> <span style="color: #8250df;">runInCheckout</span>(</span></div>
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">6</span><span>&nbsp;&nbsp;target: <span style="color: #953800;">SandboxTarget</span>,</span></div>
               <div style="display: flex;"><span style="width: 48px; text-align: right; padding-right: 14px; color: #9ca3af;">7</span><span>&nbsp;&nbsp;input: { workspaceId: <span style="color: #953800;">string</span>; command: <span style="color: #953800;">string</span>; timeoutMs?: <span style="color: #953800;">number</span> }</span></div>
@@ -149,7 +149,7 @@ a{color:#2563eb}a:hover{color:#1d4ed8}
         </div>
 
         <div style="flex-grow: 1; min-height: 0; padding: 16px 14px; display: flex; flex-direction: column; gap: 14px; font-size: 13px; line-height: 1.45; overflow: hidden;">
-          <div style="align-self: flex-end; max-width: 92%; background: #f3f4f6; border-radius: 14px 14px 4px 14px; padding: 8px 12px;">Values from the project's <span class="mono">.env</span> still show up in <span class="mono">code_run</span> output. Mask them before the model sees anything.</div>
+          <div style="align-self: flex-end; max-width: 92%; background: #f3f4f6; border-radius: 14px 14px 4px 14px; padding: 8px 12px;">Values from the space's <span class="mono">.env</span> still show up in <span class="mono">code_run</span> output. Mask them before the model sees anything.</div>
           <div style="color: #6b7280; font-size: 12px; display: flex; align-items: center; gap: 6px;"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>Thought · 4 tool calls</div>
           <div>Found it. The worker masks values in the command's environment but not in the output stream. I've added <span class="mono">maskValues</span> in <span class="mono">turn.ts</span> and a test for a value that spans two chunks.</div>
           <div style="border: 1px solid #e5e7eb; border-radius: 8px; overflow: hidden; font-size: 12px;">

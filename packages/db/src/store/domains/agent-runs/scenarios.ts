@@ -1183,7 +1183,7 @@ export const agentRunScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.agentRuns.markResumed(id(61), {
         resumedBy: 'ann',
-        guidance: 'try the other project',
+        guidance: 'try the other space',
         failure: 'boom',
       }),
       await store.agentRuns.markResumed(id(61), {

@@ -37,7 +37,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Your chats',
         target: 'nav-chat',
         placement: 'right',
-        body: 'New chat starts one, and your recent chats are listed here. Projects group chats; prompt libraries and Memory, what the assistant has learned about you, are behind your avatar.',
+        body: 'New chat starts one, and your recent chats are listed here. Spaces group chats; prompt libraries and Memory, what the assistant has learned about you, are behind your avatar.',
       },
       {
         id: 'account',
@@ -71,7 +71,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
         title: 'Search from anywhere',
         target: 'nav-search',
         placement: 'bottom',
-        body: 'Press {shortcut:search} on any page to search chats, projects and settings, then use the arrow keys and Enter to open one.',
+        body: 'Press {shortcut:search} on any page to search chats, spaces and settings, then use the arrow keys and Enter to open one.',
       },
       {
         id: 'new-chat',
@@ -86,7 +86,7 @@ export const GETTING_STARTED_TOURS: CoachMarkTour[] = [
       {
         id: 'go-to',
         title: 'Jump to any page',
-        body: 'Go straight to a page: {shortcut:home} for Home, {shortcut:projects} for Projects, {shortcut:artifacts} for Artifacts, {shortcut:code} for Code and {shortcut:preferences} for Preferences. {shortcut:tutorials} opens Tutorials.',
+        body: 'Go straight to a page: {shortcut:home} for Home, {shortcut:spaces} for Spaces, {shortcut:artifacts} for Artifacts, {shortcut:code} for Code and {shortcut:preferences} for Preferences. {shortcut:tutorials} opens Tutorials.',
       },
     ],
   },

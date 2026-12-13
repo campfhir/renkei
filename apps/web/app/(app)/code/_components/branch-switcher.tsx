@@ -3,7 +3,7 @@
 /**
  * Switching a code chat's worktree to another branch — the read-only
  * branch label in the chat's title bar (chat-title.tsx, rendered from
- * `project.branch` there, not by anything in this file) has a "Switch
+ * `space.branch` there, not by anything in this file) has a "Switch
  * branch" entry in the title bar's overflow menu, which opens
  * `BranchPickerModal`: the branch list and the switch POST, inside the
  * shared `Modal`, portalled to `<body>` so it answers only to the
@@ -14,8 +14,8 @@
  * transcript, and a wide viewport still narrows this column when the
  * code pane sits beside it), so the modal is the one way to switch, at
  * every width. It calls the chat's own route
- * (…/code/projects/[projectId]/chats/[chatId]/branch), which refuses
- * mid-turn and dirty-tree switches with a clear reason — the project
+ * (…/code/spaces/[spaceId]/chats/[chatId]/branch), which refuses
+ * mid-turn and dirty-tree switches with a clear reason — the space
  * screen carries no branch picker or mention of one, since it is about
  * the repository as a whole, not any chat's branch.
  *
@@ -23,14 +23,14 @@
  * to leave a person stuck — an error line with no way to actually clean
  * the tree short of asking a chat to run git. `useBranchSwitch` tracks
  * the failure's own `code` and, on 'dirty', offers "Discard changes and
- * switch" — …/code/projects/[id]/discard (git reset --hard + git clean
+ * switch" — …/code/spaces/[id]/discard (git reset --hard + git clean
  * -fd on the sandbox), then the same switch retried automatically.
  *
  * What each answer leaves on screen — the refusal, the discard offer,
  * the branch shown — is branch-switcher.model.ts.
  */
 
-import { codeProjectUrl } from '@/lib/code/urls';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import { useEffect, useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -52,7 +52,7 @@ function useBranchSwitch(base: string, discardBase: string, branch: string | nul
   const [state, dispatch] = useReducer(branchReducer, branch, initialBranch);
   // Shown immediately on a successful switch, rather than waiting on the
   // server round-trip a router.refresh() triggers — the person just
-  // watched it happen. Re-synced whenever the project's own idea of the
+  // watched it happen. Re-synced whenever the space's own idea of the
   // branch moves for some other reason (a new chat cloning fresh, say).
   useEffect(() => dispatch({ type: 'branchChanged', branch }), [branch]);
 
@@ -137,13 +137,13 @@ function SwitchBlockedNotice({
  * the chat title bar's overflow menu (see this file's header comment).
  */
 export function BranchPickerModal({
-  projectId,
+  spaceId,
   chatId,
   branch,
   onClose,
   onSwitched,
 }: {
-  projectId: string;
+  spaceId: string;
   /** The chat whose worktree is switched. */
   chatId: string;
   branch: string | null;
@@ -156,8 +156,8 @@ export function BranchPickerModal({
    */
   onSwitched?: (branch: string) => void;
 }) {
-  const base = `${codeProjectUrl(projectId, chatId)}/branch`;
-  const discardBase = `${codeProjectUrl(projectId, chatId)}/discard`;
+  const base = `${codeSpaceUrl(spaceId, chatId)}/branch`;
+  const discardBase = `${codeSpaceUrl(spaceId, chatId)}/discard`;
   const switcher = useBranchSwitch(base, discardBase, branch);
   const {
     branches,

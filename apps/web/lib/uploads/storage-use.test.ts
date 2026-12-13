@@ -42,7 +42,7 @@ async function upload(owner: string, n: number, sizeBytes: number) {
     ownerSubject: owner,
     artifactId: uid(n + 500),
     chatId: null,
-    projectId: null,
+    spaceId: null,
     mode: null,
     keyKind: 'artifact',
     blobKey: `blob/${n}`,

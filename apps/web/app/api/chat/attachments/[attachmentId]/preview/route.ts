@@ -2,7 +2,7 @@
  * What the thread draws inline for a file it cannot lay out from the raw
  * bytes in the browser: the corner of a workbook's first sheet (or a
  * CSV), or — for a legacy Office file — the text extracted at upload. Same access
- * as the download (whoever may read the chat or project); JSON only, so
+ * as the download (whoever may read the chat or space); JSON only, so
  * nothing here is ever rendered as markup.
  */
 

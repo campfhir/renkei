@@ -290,7 +290,7 @@ describe('DELETE with people still on the model', () => {
     );
   const other: ModelConfigRow = { ...baseRow, id: ROW_2, label: 'Other', is_default: true };
 
-  /** ann prefers the model and has a project and a chat on it; bob prefers it for code projects and has a chat. */
+  /** ann prefers the model and has a space and a chat on it; bob prefers it for code spaces and has a chat. */
   async function inUse() {
     const db = await withModels([{ ...baseRow }, other]);
     const store = getDataStore();
@@ -298,17 +298,17 @@ describe('DELETE with people still on the model', () => {
     const bob = `auth0|bob-${randomUUID()}`;
     await patchChatModelPrefs(ann, { modelId: ROW_1 });
     await patchCodeModelPrefs(bob, { modelId: ROW_1 });
-    const project = await store.chatProjects.create({
+    const space = await store.spaces.create({
       ownerSubject: ann,
       name: 'p',
       description: null,
       toolConfig: null,
     });
-    await store.chatProjects.update(project, { llmModelId: ROW_1 });
+    await store.spaces.update(space, { llmModelId: ROW_1 });
     const chatOf = (ownerSubject: string) =>
       store.chats.create({
         ownerSubject,
-        projectId: null,
+        spaceId: null,
         llmModelId: ROW_1,
         toolConfig: null,
         thinkingEnabled: false,
@@ -319,7 +319,7 @@ describe('DELETE with people still on the model', () => {
     const bobChat = await chatOf(bob);
     const headlines = async (subject: string) =>
       (await store.notifications.list(subject, { limit: 10 })).map((row) => row.headline);
-    return { db, store, ann, bob, project, annChat, bobChat, headlines };
+    return { db, store, ann, bob, space, annChat, bobChat, headlines };
   }
 
   it('moves what was set to it to the replacement and tells each person', async () => {
@@ -329,16 +329,16 @@ describe('DELETE with people still on the model', () => {
 
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ deleted: true, notified: 2 });
-    expect((await world.store.chatProjects.get(world.project))?.llmModelId).toBe(ROW_2);
+    expect((await world.store.spaces.get(world.space))?.llmModelId).toBe(ROW_2);
     expect((await world.store.chats.get(world.annChat))?.llmModelId).toBe(ROW_2);
     expect((await world.store.chats.get(world.bobChat))?.llmModelId).toBe(ROW_2);
     expect((await getChatModelPrefs(world.ann, { fresh: true })).modelId).toBe(ROW_2);
     expect((await getCodeModelPrefs(world.bob, { fresh: true })).modelId).toBe(ROW_2);
     expect(await world.headlines(world.ann)).toEqual([
-      'An administrator removed the model "Prod Claude". "Other" replaced it for your preferred chat model, 1 project and 1 chat.',
+      'An administrator removed the model "Prod Claude". "Other" replaced it for your preferred chat model, 1 space and 1 chat.',
     ]);
     expect(await world.headlines(world.bob)).toEqual([
-      'An administrator removed the model "Prod Claude". "Other" replaced it for your preferred code project model and 1 chat.',
+      'An administrator removed the model "Prod Claude". "Other" replaced it for your preferred code space model and 1 chat.',
     ]);
   });
 
@@ -348,11 +348,11 @@ describe('DELETE with people still on the model', () => {
     const response = await DELETE(deleteReq(), { params: paramsOf() });
 
     expect(response.status).toBe(200);
-    expect((await world.store.chatProjects.get(world.project))?.llmModelId).toBeNull();
+    expect((await world.store.spaces.get(world.space))?.llmModelId).toBeNull();
     expect((await world.store.chats.get(world.bobChat))?.llmModelId).toBeNull();
     expect((await getChatModelPrefs(world.ann, { fresh: true })).modelId).toBeNull();
     expect(await world.headlines(world.bob)).toEqual([
-      'An administrator removed the model "Prod Claude". The organization\'s default model replaced it for your preferred code project model and 1 chat.',
+      'An administrator removed the model "Prod Claude". The organization\'s default model replaced it for your preferred code space model and 1 chat.',
     ]);
   });
 
@@ -394,7 +394,7 @@ describe('DELETE with people still on the model', () => {
       names: ['Ann Example'],
       preferences: 1,
       codePreferences: 1,
-      projects: 1,
+      spaces: 1,
       chats: 2,
       agents: 0,
     });

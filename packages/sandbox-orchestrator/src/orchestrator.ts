@@ -126,7 +126,7 @@ const DEFAULT_SWEEP_BATCH = 100;
 const DEFAULT_EVICT_RETRY_MS = 15 * 60_000;
 /** How often a long transfer says it is still at it, so nobody takes it for abandoned. */
 const KEEP_ALIVE_MS = 60_000;
-/** How many people one sandbox may serve: a shared project's members, with room. */
+/** How many people one sandbox may serve: a shared space's members, with room. */
 const MAX_SUBJECTS = 500;
 const POLL_MS = 500;
 const PROBE_TIMEOUT_MS = 2_000;
@@ -411,11 +411,10 @@ export class Orchestrator {
   /**
    * Whom a sandbox may make data store calls for: the subjects it has
    * been asked to serve. A person's own sandbox serves that person, and
-   * a code project's serves the project's checkout, from the start.
+   * a code space's serves the space's checkout, from the start.
    */
   static servedBy(row: SandboxRecord): string[] {
-    const own =
-      row.kind === 'user' || row.routeKey.startsWith('code-project:') ? [row.routeKey] : [];
+    const own = row.kind === 'user' || row.routeKey.startsWith('code-space:') ? [row.routeKey] : [];
     return [...new Set([...own, ...row.subjects])];
   }
 

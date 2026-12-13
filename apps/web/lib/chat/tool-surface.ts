@@ -13,8 +13,8 @@
  * nothing in particular costs no token row.
  *
  * The result is split in two rather than handed over whole. `tools` (the
- * CORE connectors plus the always-on set — and, in a code project's chat,
- * the pull-request and pipeline tools named in CODE_PROJECT_EAGER_TOOLS)
+ * CORE connectors plus the always-on set — and, in a code space's chat,
+ * the pull-request and pipeline tools named in CODE_SPACE_EAGER_TOOLS)
  * is small and offered up front on every turn. Everything else the person
  * turned on — a chat can have a dozen connectors enabled at once — becomes
  * `discoverable`: schemas the model never sees until it asks for them
@@ -58,7 +58,7 @@ const PREVIEW_SUFFIX = '_preview';
  *
  * `directConnectors` are the exception: connectors whose plain tools stay
  * offered (and whose previews are not), because the chat is an unattended
- * code project in auto mode and those connectors are the work itself — the
+ * code space in auto mode and those connectors are the work itself — the
  * repository's host, the tracker, the wiki (auto-mode.ts). Every other
  * connector in the same chat is still previewed.
  *
@@ -340,7 +340,7 @@ export async function resolveChatToolSurface(input: {
   /**
    * Connectors whose plain act tools are offered instead of their
    * previews — see PreviewRouting. Empty unless the chat is a code
-   * project's in auto mode.
+   * space's in auto mode.
    */
   directConnectors?: ReadonlySet<string>;
   /** Offered up front beyond the core connectors — see partitionChatTools. */

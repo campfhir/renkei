@@ -1,5 +1,5 @@
 /**
- * Code project services (sandbox_services): the row describing a
+ * Code space services (sandbox_services): the row describing a
  * container the sandbox worker created on its Docker engine. Every
  * per-caller read names the subject; updates by id are the worker's own
  * bookkeeping, and the sweep's walks read across callers. Lifetimes are

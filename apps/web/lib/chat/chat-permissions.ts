@@ -12,8 +12,8 @@
  *
  * The organization's locked high-risk tools ask whatever is allowed here:
  * the card does not offer to allow one and tool-decision.ts asks anyway.
- * A chat project keeps the same kind of lists for its chats
- * (project-permissions.ts), with Allow and Ask only.
+ * A chat space keeps the same kind of lists for its chats
+ * (space-permissions.ts), with Allow and Ask only.
  */
 
 import { getDataStore } from '@renkei/db';

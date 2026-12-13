@@ -33,7 +33,7 @@ const context: LocalToolContext = {
   subject: 'auth0|ada',
   chatId: 'chat-1',
   cipher: resourceCipher({ id: '00000000-0000-4000-8000-00000000c1fe', key: Buffer.alloc(32, 7) }),
-  projectId: 'p1',
+  spaceId: 'p1',
   userEmail: 'ada@example.com',
   readOnly: false,
 };
@@ -137,8 +137,8 @@ describe('code_salesforce_pull', () => {
     );
     expect(exec.command).toContain('sf project convert mdapi');
     expect(exec.command).toContain('trap \'rm -rf "$zip" "$dir"\' EXIT');
-    // Unpacked outside the checkout (a project's .forceignore hides a dot directory in it),
-    // and the project's package directories are made before the CLI looks for them.
+    // Unpacked outside the checkout (a space's .forceignore hides a dot directory in it),
+    // and the space's package directories are made before the CLI looks for them.
     expect(exec.command).toContain('dir=$(mktemp -d)');
     expect(exec.command.indexOf('mkdir -p -- "$package_dir"')).toBeLessThan(
       exec.command.indexOf('sf project convert mdapi')

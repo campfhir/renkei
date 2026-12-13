@@ -99,7 +99,7 @@ export interface SandboxTarget {
   subject: string;
   /**
    * The scratch space within the subject's (migration 169): `chat:<id>`,
-   * `project:<id>`, or '' / absent for the person's own. Staged files are
+   * `space:<id>`, or '' / absent for the person's own. Staged files are
    * listed and read back only in the scope they were staged in.
    */
   scope?: string;
@@ -107,7 +107,7 @@ export interface SandboxTarget {
    * Which instance assignment the call goes by (routing.ts), when it is
    * not the subject's own: an agent's runs act as the agent's owner — the
    * owner's files, grants and uid — but are served by the instance the
-   * AGENT is assigned to (`agent:<id>`), as a code project is by its own.
+   * AGENT is assigned to (`agent:<id>`), as a code space is by its own.
    * Never sent to the worker: it decides where a call goes, not whose it is.
    */
   route?: string;
@@ -294,7 +294,7 @@ export async function sandboxWorkspacesEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).workspaces;
 }
 
-/** Whether this organization gets code project services (needs workspaces). */
+/** Whether this organization gets code space services (needs workspaces). */
 export async function sandboxServicesEnabled(): Promise<boolean> {
   return (await sandboxFeatures()).services;
 }
@@ -974,7 +974,7 @@ export async function sbWorkspaceClone(
 
 /**
  * A worktree of a ready base clone, on a new branch of its own — one per
- * chat working in a code project. Asked again for the same branch it
+ * chat working in a code space. Asked again for the same branch it
  * answers the worktree it already made. With a git proxy the remote is
  * fetched first so the branch starts where the remote is now; with
  * `startLocal` it starts at that local branch's last commit instead (a
@@ -1321,7 +1321,7 @@ export async function sbWorkspaceUploadPart(
 
 /**
  * A file uploaded into the checkout as bytes — a person's gesture from the
- * project page, not the model's. The body is the file; the target, the
+ * space page, not the model's. The body is the file; the target, the
  * workspace and the destination path ride the query string.
  */
 export async function sbWorkspaceUpload(
@@ -2145,7 +2145,7 @@ export async function sbEnvDelete(
   return { ok: true, val: { name: str(result.val.name) } };
 }
 
-// ─── Code project services ──────────────────────────────────────────────────
+// ─── Code space services ──────────────────────────────────────────────────
 
 export type WireServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gone';
 
@@ -2211,7 +2211,7 @@ function servicesOf(value: unknown): WireService[] | null {
   return services;
 }
 
-/** The project's services, each checked against the engine as it is listed. */
+/** The space's services, each checked against the engine as it is listed. */
 export async function sbServiceList(target: SandboxTarget): Promise<ClientResult<WireService[]>> {
   const result = await callJson('services/list', { ...target });
   if (!result.ok) return result;
@@ -2870,7 +2870,7 @@ export function clientFailure(error: SandboxClientError): { status: number; mess
     case 'services_unavailable':
       return {
         status: 503,
-        message: error.message ?? 'Code project services are not enabled on this deployment.',
+        message: error.message ?? 'Code space services are not enabled on this deployment.',
       };
     case 'scripts_unavailable':
       return {

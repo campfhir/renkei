@@ -182,14 +182,14 @@ describe('importing a Claude export', () => {
         {
           conversations_memory:
             '**Work context**\n\nSam is a nurse manager at a regional hospital.\n\n**Personal context**\n\nSam runs half-marathons and is learning Portuguese.',
-          project_memories: { p1: 'The hiring project tracks three open roles.' },
+          space_memories: { p1: 'The hiring space tracks three open roles.' },
         },
       ]),
     ]);
     expect(plan.memories).toEqual([
       'Sam is a nurse manager at a regional hospital.',
       'Sam runs half-marathons and is learning Portuguese.',
-      'The hiring project tracks three open roles.',
+      'The hiring space tracks three open roles.',
     ]);
     expect(plan.chats).toEqual([]);
   });

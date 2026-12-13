@@ -48,7 +48,7 @@ describe('previewRelay', () => {
       })
     );
     const request = new NextRequest(
-      'https://r.example/api/code/projects/p1/chats/c1/previews/web/app/page/a?x=1',
+      'https://r.example/api/code/spaces/p1/chats/c1/previews/web/app/page/a?x=1',
       {
         method: 'POST',
         headers: {
@@ -64,8 +64,8 @@ describe('previewRelay', () => {
     );
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
-      { prefix: '/api/code/projects/p1/chats/c1/previews/web/app/', path: ['page', 'a'] }
+      { subject: 'code-space:p1', name: 'web' },
+      { prefix: '/api/code/spaces/p1/chats/c1/previews/web/app/', path: ['page', 'a'] }
     );
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0]!;
@@ -74,13 +74,13 @@ describe('previewRelay', () => {
     expect(init).toEqual(expect.objectContaining({ duplex: 'half', redirect: 'manual' }));
     const sent = new Headers(init?.headers);
     expect(sent.get('authorization')).toBe('Bearer test-key');
-    expect(sent.get('x-sandbox-subject')).toBe('code-project:p1');
+    expect(sent.get('x-sandbox-subject')).toBe('code-space:p1');
     expect(sent.get('cookie')).toBe('theme=dark');
     expect(sent.get('accept-encoding')).toBe('identity');
     expect(sent.get('connection')).toBeNull();
     expect(sent.get('x-forwarded-host')).toBe('r.example');
     expect(sent.get('x-forwarded-proto')).toBe('https');
-    expect(sent.get('x-forwarded-prefix')).toBe('/api/code/projects/p1/chats/c1/previews/web/app');
+    expect(sent.get('x-forwarded-prefix')).toBe('/api/code/spaces/p1/chats/c1/previews/web/app');
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('text/html');
     expect(response.headers.get('set-cookie')).toBe('app=1; Path=/');
@@ -99,7 +99,7 @@ describe('previewRelay', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response('ok', { status: 200, headers: upstream }));
     const request = new NextRequest(
-      'https://r.example/api/code/projects/p1/chats/c1/previews/web/app/',
+      'https://r.example/api/code/spaces/p1/chats/c1/previews/web/app/',
       {
         headers: {
           cookie: 'renkei_session=secret; oidc_state=s; connect_state_x=c; theme=dark',
@@ -108,8 +108,8 @@ describe('previewRelay', () => {
     );
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
-      { prefix: '/api/code/projects/p1/chats/c1/previews/web/app/', path: [] }
+      { subject: 'code-space:p1', name: 'web' },
+      { prefix: '/api/code/spaces/p1/chats/c1/previews/web/app/', path: [] }
     );
     const [, init] = fetchSpy.mock.calls[0]!;
     expect(new Headers(init?.headers).get('cookie')).toBe('theme=dark');
@@ -141,23 +141,23 @@ describe('previewRelay', () => {
     jest
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(null, { status: 302, headers: { location: '/login' } }));
-    const request = new NextRequest('https://r.example/api/code/projects/p1/previews/web/app/');
+    const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/');
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
-      { prefix: '/api/code/projects/p1/previews/web/app/', path: undefined }
+      { subject: 'code-space:p1', name: 'web' },
+      { prefix: '/api/code/spaces/p1/previews/web/app/', path: undefined }
     );
     expect(response.status).toBe(302);
-    expect(response.headers.get('location')).toBe('/api/code/projects/p1/previews/web/app/login');
+    expect(response.headers.get('location')).toBe('/api/code/spaces/p1/previews/web/app/login');
   });
 
   it('refuses a dot segment in the path before anything is relayed', async () => {
     const fetchSpy = jest.spyOn(globalThis, 'fetch');
-    const request = new NextRequest('https://r.example/api/code/projects/p1/previews/web/app/x');
+    const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/x');
     const response = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
-      { prefix: '/api/code/projects/p1/previews/web/app/', path: ['..', 'env', 'list'] }
+      { subject: 'code-space:p1', name: 'web' },
+      { prefix: '/api/code/spaces/p1/previews/web/app/', path: ['..', 'env', 'list'] }
     );
     expect(response.status).toBe(404);
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -165,10 +165,10 @@ describe('previewRelay', () => {
 
   it('answers 503 when the sandbox is not configured and 502 when it cannot be reached', async () => {
     delete process.env.SANDBOX_WORKER_URL;
-    const request = new NextRequest('https://r.example/api/code/projects/p1/previews/web/app/');
+    const request = new NextRequest('https://r.example/api/code/spaces/p1/previews/web/app/');
     const unconfigured = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/p/', path: undefined }
     );
     expect(unconfigured.status).toBe(503);
@@ -176,7 +176,7 @@ describe('previewRelay', () => {
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('ECONNREFUSED'));
     const down = await previewRelay(
       request,
-      { subject: 'code-project:p1', name: 'web' },
+      { subject: 'code-space:p1', name: 'web' },
       { prefix: '/p/', path: undefined }
     );
     expect(down.status).toBe(502);
@@ -219,7 +219,7 @@ describe('the start payload and the addresses', () => {
     expect(token).toMatch(/^[A-Za-z0-9_-]{43}$/);
     expect(mintPreviewToken()).not.toBe(token);
     const addresses = previewAddresses('https://r.example/', {
-      projectId: 'p1',
+      spaceId: 'p1',
       chatId: 'c1',
       name: 'web',
       ports: [
@@ -228,18 +228,18 @@ describe('the start payload and the addresses', () => {
       ],
     });
     expect(addresses).toEqual({
-      url: 'https://r.example/api/code/projects/p1/chats/c1/previews/web/app/',
+      url: 'https://r.example/api/code/spaces/p1/chats/c1/previews/web/app/',
       publicUrl: `https://r.example/api/code/preview/${token}/`,
       ports: [
         {
           name: 'app',
-          url: 'https://r.example/api/code/projects/p1/chats/c1/previews/web/app/',
+          url: 'https://r.example/api/code/spaces/p1/chats/c1/previews/web/app/',
           publicUrl: `https://r.example/api/code/preview/${token}/`,
           token,
         },
         {
           name: 'api',
-          url: 'https://r.example/api/code/projects/p1/chats/c1/previews/web/ports/api/',
+          url: 'https://r.example/api/code/spaces/p1/chats/c1/previews/web/ports/api/',
           publicUrl: null,
           token: null,
         },
@@ -250,17 +250,17 @@ describe('the start payload and the addresses', () => {
       { name: 'app', url: `https://r.example/api/code/preview/${token}/`, token },
       {
         name: 'api',
-        url: 'https://r.example/api/code/projects/p1/chats/c1/previews/web/ports/api/',
+        url: 'https://r.example/api/code/spaces/p1/chats/c1/previews/web/ports/api/',
       },
     ]);
     expect(
       previewAddresses('https://r.example', {
-        projectId: 'p1',
+        spaceId: 'p1',
         chatId: null,
         name: 'web',
         ports: [{ name: 'app', token: null }],
       }).url
-    ).toBe('https://r.example/api/code/projects/p1/previews/web/app/');
+    ).toBe('https://r.example/api/code/spaces/p1/previews/web/app/');
   });
 });
 
@@ -269,7 +269,7 @@ describe('addresses on the organization’s preview host', () => {
     const addresses = previewAddresses(
       'https://app.example.com',
       {
-        projectId: 'p1',
+        spaceId: 'p1',
         chatId: 'c1',
         name: 'web',
         ports: [

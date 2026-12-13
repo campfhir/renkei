@@ -1,7 +1,7 @@
 /**
  * Download and delete. A download goes through the app under the
  * caller's session — to whoever may read the artifact (artifact-access.ts:
- * its owner, a person it is shared with, a member of a project holding
+ * its owner, a person it is shared with, a member of a space holding
  * it, a reader of its chat), opened under the key their access resolves,
  * since the store holds the bytes sealed — as an attachment with the
  * content type forced to something a browser will not execute, unless it
@@ -10,9 +10,9 @@
  * bytes: that is what lets a browser pause a download, resume it, and
  * pick it up after a dropped connection, each part under a fresh session
  * check. Delete is the
- * owner's and removes the file for everyone; a project editor deleting
- * someone else's file detaches it from the project instead
- * (`?projectId=`).
+ * owner's and removes the file for everyone; a space editor deleting
+ * someone else's file detaches it from the space instead
+ * (`?spaceId=`).
  */
 
 import type { NextRequest } from 'next/server';
@@ -22,7 +22,7 @@ import { chatRequestContext, jsonError, readBytesError } from '@/lib/chat/route-
 import { openAttachmentStream } from '@/lib/chat/attachments';
 import { parseRange, rangeStillApplies } from '@/lib/http-range';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
-import { deleteArtifact, detachFromProject } from '@/lib/chat/artifact-library';
+import { deleteArtifact, detachFromSpace } from '@/lib/chat/artifact-library';
 
 export const runtime = 'nodejs';
 
@@ -101,27 +101,27 @@ export async function DELETE(
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
-  const projectId = new URL(request.url).searchParams.get('projectId');
+  const spaceId = new URL(request.url).searchParams.get('spaceId');
   const access = await resolveArtifactAccess(
     session.subject,
     attachmentId,
-    projectId && isUuid(projectId) ? projectId : null
+    spaceId && isUuid(spaceId) ? spaceId : null
   );
   if (!access) return jsonError(404, 'not-found', 'No such file');
-  if (access.role === 'owner' && !projectId) {
+  if (access.role === 'owner' && !spaceId) {
     await deleteArtifact(access.row);
     return NextResponse.json({ ok: true, detached: false });
   }
-  const target = projectId && isUuid(projectId) ? projectId : access.projectId;
+  const target = spaceId && isUuid(spaceId) ? spaceId : access.spaceId;
   if (!target) return jsonError(404, 'not-found', 'No such file');
-  const detached = await detachFromProject({
+  const detached = await detachFromSpace({
     actorSubject: session.subject,
     artifactId: access.row.id,
-    projectId: target,
+    spaceId: target,
   });
   if (!detached.ok) {
     return detached.err.type === 'FORBIDDEN'
-      ? jsonError(403, 'read-only', 'Only the project’s owner and editors can remove its files.')
+      ? jsonError(403, 'read-only', 'Only the space’s owner and editors can remove its files.')
       : jsonError(404, 'not-found', 'No such file');
   }
   return NextResponse.json({ ok: true, detached: true });

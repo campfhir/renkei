@@ -1,11 +1,6 @@
 import type { Instrumentation } from 'next';
 import { logger } from '@/lib/logger';
-import {
-  checkDataStore,
-  createLogAdapter,
-  e2eDatabaseActive,
-  migrateLogTables,
-} from '@renkei/db';
+import { checkDataStore, createLogAdapter, e2eDatabaseActive, migrateLogTables } from '@renkei/db';
 import { developmentDelegateKeyRefusal } from '@renkei/delegate-client';
 import { publicBaseUrlRefusal, watchLogLevel } from '@renkei/settings';
 import type { LogCipher } from '@/lib/log-encryption';
@@ -157,7 +152,7 @@ export async function register() {
       await import('@/lib/jira-admin/apply-job');
     startJiraApplyJobRecovery();
 
-    // The library's bulk acts (delete, OCR, add to a project) run the same
+    // The library's bulk acts (delete, OCR, add to a space) run the same
     // way: started in after() by the route, picked up here when the process
     // that took them went away. See lib/chat/artifact-bulk-job.ts.
     const { startBulkJobRecovery } = await import('@/lib/chat/artifact-bulk-job');

@@ -190,7 +190,7 @@ describe('a checkout that vanished from disk', () => {
     });
   });
 
-  it('says when this worker never had the project at all', async () => {
+  it('says when this worker never had the space at all', async () => {
     workspaceStore.getWorkspace.mockImplementation(
       async (target: { subject: string }, id: string) =>
         target.subject === 'alice' && id === 'ws-elsewhere'
@@ -201,7 +201,7 @@ describe('a checkout that vanished from disk', () => {
     const result = await post(enabledBase, 'workspaces/ls', { ...TARGET, id: 'ws-elsewhere' });
     expect(result.status).toBe(409);
     expect(result.json.error.message).toMatch(
-      /no files for this project at all.*moved to this instance from one that stopped answering/
+      /no files for this space at all.*moved to this instance from one that stopped answering/
     );
   });
 

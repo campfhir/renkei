@@ -7,7 +7,7 @@
  *    person accept any batch holding one of these (@renkei/agents'
  *    act-approval.ts). Nothing is high risk by default — the organization's
  *    locked list is what covers mail, merges and deletes out of the box.
- *  - 'code': a code project's chat in Auto mode still stops and asks before
+ *  - 'code': a code space's chat in Auto mode still stops and asks before
  *    calling one of these (apps/web's start-turn.ts). Everything is high
  *    risk by default except the work Auto mode exists for — the checkout's
  *    own tools (`code_*`: edit, commit, push, pull, run…), the sandbox's
@@ -70,7 +70,7 @@ export function parseHighRiskPrefs(stored: unknown): HighRiskPrefs {
   return { marked, unmarked };
 }
 
-/** Prefixes a code project's Auto mode runs without asking unless the person says otherwise. */
+/** Prefixes a code space's Auto mode runs without asking unless the person says otherwise. */
 export const CODE_WORK_PREFIXES: readonly string[] = ['code_', 'sandbox_', 'chat_'];
 
 /** Whether a tool is high risk before the person has said anything about it. */

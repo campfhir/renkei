@@ -26,7 +26,7 @@ function run(actions: FilesAction[], from: FilesState = initialFilesState(connec
   return actions.reduce(filesReducer, from);
 }
 
-/** The project folder listed, src opened and listed, and src/app.ts open as "v1". */
+/** The space folder listed, src opened and listed, and src/app.ts open as "v1". */
 const opened = run([
   {
     type: 'folderListed',
@@ -42,7 +42,7 @@ const opened = run([
   { type: 'fileRead', path: 'src/app.ts', read: read('v1', 'sha-1') },
 ]);
 
-describe('the Files tab of a local project', () => {
+describe('the Files tab of a local space', () => {
   it('shows the folder as a tree, an open folder’s files under it', () => {
     expect(treeRows(opened).map((row) => [row.path, row.depth, row.open])).toEqual([
       ['src', 0, true],

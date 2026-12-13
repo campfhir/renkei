@@ -5,8 +5,8 @@
  * One rule: a row is sealed under the KEY OF THE THING IT BELONGS TO, and
  * under nothing else (docs/user-encryption-keys-design.md). A chat's
  * messages, summaries, sub-agent runs and files are under the chat's key
- * (`renc2:<key id>:…`); a project's instructions, memory and files under
- * the project's key (the same envelope); a person's own memory directly
+ * (`renc2:<key id>:…`); a space's instructions, memory and files under
+ * the space's key (the same envelope); a person's own memory directly
  * under that person's key (`uenc1:…`). There is no deployment-wide key
  * for any of it any more, so a `ContentCipher` is never optional: every
  * seal and open takes one, and the key behind it is the whole access
@@ -51,7 +51,7 @@ export type CipherUnavailable =
   /** The delegate, the one process that holds keys, could not be reached. */
   | 'delegate';
 
-/** How one chat's, project's or person's content is sealed and opened. */
+/** How one chat's, space's or person's content is sealed and opened. */
 export interface ContentCipher {
   /** The resource key this cipher seals under; null for a person's own key and for an unavailable cipher. */
   readonly keyId: string | null;
@@ -124,7 +124,7 @@ const MARKERS = {
 };
 
 /**
- * A chat's or project's own key: seals `renc2` under it and opens only
+ * A chat's or space's own key: seals `renc2` under it and opens only
  * rows sealed under it.
  */
 export function resourceCipher(resource: ResourceKey): ContentCipher {

@@ -1,12 +1,12 @@
 /**
- * A code project's chat sits beside the code pane (and the app menu), so at
+ * A code space's chat sits beside the code pane (and the app menu), so at
  * desktop widths its column is far narrower than the window. Checks that the
  * chat keeps a minimum width there, that the composer's row — tools, model,
  * Auto switch, context ring, send — folds its tools into one menu and stays
  * inside the column, and that nothing scrolls sideways. A window width is a
  * resized Chromium viewport (see AGENTS.md's "UI changes").
  *
- * The project and chat are the test's own person's (e2e/support/code-host.ts);
+ * The space and chat are the test's own person's (e2e/support/code-host.ts);
  * a speech provider is configured for the organization (its voice list
  * from the sandbox stub);
  * the chat's one reply comes from the stand-in model (e2e/llm-stub.mjs), put
@@ -20,12 +20,7 @@ import type { Page, TestInfo } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { enableVoiceService } from './support/voice';
-import {
-  askAndWait,
-  connectBitbucket,
-  prepareCodeHost,
-  stageCodeProject,
-} from './support/code-host';
+import { askAndWait, connectBitbucket, prepareCodeHost, stageCodeSpace } from './support/code-host';
 import { reviewShot } from './support/screens';
 
 // The stand-in model is staged by an operator.
@@ -34,7 +29,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const SCREENS = path.join(import.meta.dirname, '..', 'test-results', 'screens');
 
 let chatId = '';
-let projectId = '';
+let spaceId = '';
 let modelId = '';
 
 test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
@@ -49,15 +44,15 @@ test.beforeEach(async ({ page, request, person: _person }, testInfo) => {
   await enableVoiceService(page.request);
   // A model with a window and one measured reply, so the context ring shows.
   modelId = await addStubModel(page.request, tag, { contextWindow: 200_000 });
-  const staged = await stageCodeProject(page.request, {
+  const staged = await stageCodeSpace(page.request, {
     name: `Tools menu service (${tag})`,
-    description: 'A code project.',
+    description: 'A code space.',
     repository: 'acme/chat-width',
     branch: 'main',
     chats: [`Which endpoint posts refunds? (${tag})`],
     llmModelId: modelId,
   });
-  projectId = staged.projectId;
+  spaceId = staged.spaceId;
   chatId = staged.chatIds[0];
   await askAndWait(page.request, chatId, {
     text: 'Which endpoint posts refunds?',
@@ -82,7 +77,7 @@ for (const width of [1024, 1280, 1440, 1920]) {
     // row where the composer has room for it, and in the tools menu where not.
     await page.addInitScript(
       (key) => localStorage.setItem(key, 'message'),
-      `renkei.artifact-drop.${projectId}`
+      `renkei.artifact-drop.${spaceId}`
     );
     await page.goto(`/chat/${chatId}`);
     await expect(

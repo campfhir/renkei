@@ -1,5 +1,5 @@
 /**
- * The library's bulk acts — delete, run OCR, add to a project — done on the
+ * The library's bulk acts — delete, run OCR, add to a space — done on the
  * server, so nobody has to keep the page open while they work through the
  * files (migration 178).
  *
@@ -30,7 +30,7 @@ import { whoIs } from '@/lib/log-actor';
 import { isShuttingDown, onShutdown } from '@/lib/shutdown';
 import { resolveResourceAccess } from './access';
 import { resolveArtifactAccess } from './artifact-access';
-import { attachToProject, deleteArtifact, leaveArtifact } from './artifact-library';
+import { attachToSpace, deleteArtifact, leaveArtifact } from './artifact-library';
 import { claimArtifactOcr, ocrRefusalFor, runArtifactOcr } from './artifact-ocr';
 import { actErrorMessage, OCR_REFUSALS } from './artifact-routes';
 import { isReferenceMode, type ReferenceMode } from './attachments';
@@ -52,7 +52,7 @@ export type BulkAction = 'delete' | 'ocr' | 'attach';
 
 export type BulkRequest =
   | { action: 'delete' | 'ocr'; artifactIds: string[] }
-  | { action: 'attach'; artifactIds: string[]; projectId: string; mode: ReferenceMode };
+  | { action: 'attach'; artifactIds: string[]; spaceId: string; mode: ReferenceMode };
 
 /** Why a request was not taken: the status, code and sentence its answer carries. */
 export interface BulkRefusal {
@@ -92,23 +92,23 @@ export function parseBulkRequest(body: unknown): Taken<BulkRequest> {
     return err(refusal(400, 'too-many', `At most ${BULK_MAX_FILES} files at a time`));
   }
   if (action !== 'attach') return ok({ action, artifactIds });
-  const projectId = typeof body.projectId === 'string' ? body.projectId : '';
-  if (!isUuid(projectId)) return err(refusal(400, 'invalid', 'Choose a project'));
+  const spaceId = typeof body.spaceId === 'string' ? body.spaceId : '';
+  if (!isUuid(spaceId)) return err(refusal(400, 'invalid', 'Choose a space'));
   const mode: ReferenceMode = isReferenceMode(body.mode) ? body.mode : 'on_demand';
-  return ok({ action, artifactIds, projectId, mode });
+  return ok({ action, artifactIds, spaceId, mode });
 }
 
-/** "delete 26 files", "run OCR on 1 file", "add 3 files to a project": the act, for log lines. */
+/** "delete 26 files", "run OCR on 1 file", "add 3 files to a space": the act, for log lines. */
 function actOf(job: Pick<ArtifactBulkJobRecord, 'action' | 'artifactIds'>): string {
   const count = `${job.artifactIds.length} ${job.artifactIds.length === 1 ? 'file' : 'files'}`;
   if (job.action === 'ocr') return `run OCR on ${count}`;
-  if (job.action === 'attach') return `add ${count} to a project`;
+  if (job.action === 'attach') return `add ${count} to a space`;
   return `delete ${count}`;
 }
 
 /**
  * Takes a request: checks what can be checked once for every file (the
- * project, whether OCR is set up), writes the job and hands back its row.
+ * space, whether OCR is set up), writes the job and hands back its row.
  * The caller starts it (`runBulkJob`, in after()).
  */
 export async function queueBulkJob(
@@ -116,10 +116,10 @@ export async function queueBulkJob(
   request: BulkRequest
 ): Promise<Taken<ArtifactBulkJobRecord>> {
   if (request.action === 'attach') {
-    const project = await resolveResourceAccess(subject, 'chat_project', request.projectId);
-    if (!project) return err(refusal(404, 'not-found', 'No such project'));
-    if (project.role === 'viewer') {
-      return err(refusal(403, 'forbidden', 'You may read this project, not add files to it.'));
+    const space = await resolveResourceAccess(subject, 'space', request.spaceId);
+    if (!space) return err(refusal(404, 'not-found', 'No such space'));
+    if (space.role === 'viewer') {
+      return err(refusal(403, 'forbidden', 'You may read this space, not add files to it.'));
     }
   }
   if (request.action === 'ocr' && !(await resolveMistralOcrConfig()).ok) {
@@ -129,7 +129,7 @@ export async function queueBulkJob(
     id: randomUUID(),
     subject,
     action: request.action,
-    projectId: request.action === 'attach' ? request.projectId : null,
+    spaceId: request.action === 'attach' ? request.spaceId : null,
     mode: request.action === 'attach' ? request.mode : null,
     artifactIds: request.artifactIds,
   });
@@ -140,7 +140,7 @@ export async function queueBulkJob(
     jobId: job.id,
     action: job.action,
     files: job.artifactIds.length,
-    ...(job.projectId ? { projectId: job.projectId } : {}),
+    ...(job.spaceId ? { spaceId: job.spaceId } : {}),
   });
   return ok(job);
 }
@@ -180,11 +180,11 @@ export const actOnFile: BulkAct = async (job, artifactId) => {
     await runArtifactOcr(artifactId, job.subject);
     return answer(null);
   }
-  if (job.action === 'attach' && job.projectId) {
-    const attached = await attachToProject({
+  if (job.action === 'attach' && job.spaceId) {
+    const attached = await attachToSpace({
       actorSubject: job.subject,
       artifactId,
-      projectId: job.projectId,
+      spaceId: job.spaceId,
       mode: isReferenceMode(job.mode) ? job.mode : 'on_demand',
     });
     return answer(attached.ok ? null : actErrorMessage(attached.err.type));
@@ -354,7 +354,7 @@ export interface BulkJobView {
   action: BulkAction;
   /** 'queued' | 'running' | 'done' | 'partial' | 'failed'. */
   status: string;
-  projectId: string | null;
+  spaceId: string | null;
   total: number;
   /** Files answered so far. */
   answered: number;
@@ -377,7 +377,7 @@ export function bulkJobView(job: ArtifactBulkJobRecord): BulkJobView | null {
     id: job.id,
     action: job.action,
     status: job.status,
-    projectId: job.projectId,
+    spaceId: job.spaceId,
     total: job.artifactIds.length,
     answered: job.results.length,
     pendingIds: live ? job.artifactIds.filter((id) => !answered.has(id)) : [],

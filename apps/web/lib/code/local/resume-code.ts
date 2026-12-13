@@ -1,13 +1,13 @@
 /**
  * A chat's resume code: the short handle the Renkei CLI is given to pick
- * a local code project's chat up again (`renkei resume 1a2b3c4d`), after
+ * a local code space's chat up again (`renkei resume 1a2b3c4d`), after
  * the CLI was closed, on another day, or from another terminal.
  *
  * It is the head of the chat's id, the way a commit is named by the head
  * of its hash: nothing more to store, the page and the CLI derive the
- * same one, and it is unique in practice within one project. The CLI
- * looks it up inside the project of the folder it is in
- * (`GET /api/code/local/projects/[projectId]/chats/[code]`), among the
+ * same one, and it is unique in practice within one space. The CLI
+ * looks it up inside the space of the folder it is in
+ * (`GET /api/code/local/spaces/[spaceId]/chats/[code]`), among the
  * person's own chats; should two share a head, the answer says so and a
  * longer head tells them apart. It grants nothing: it only names a chat
  * to someone who may already continue it.

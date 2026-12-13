@@ -5,7 +5,7 @@
  *
  * Whose briefing is never an input: it is the subject the turn runs as.
  * It is built only for a regular chat of a person who has a briefing
- * (index.ts): a project's thread is read by its other members and a
+ * (index.ts): a space's thread is read by its other members and a
  * briefing is made of one person's mail and calendar, and a temporary
  * chat reaches for nothing of the person's. It checks both again when
  * called. It only reads: a new briefing is asked for on Home, not here.
@@ -18,9 +18,9 @@ import { markdownLink } from './shared';
 export const MY_BRIEFING_TOOL = 'renkei_my_briefing';
 
 async function myBriefing(_input: Record<string, unknown>, context: LocalToolContext) {
-  if (context.projectId) {
+  if (context.spaceId) {
     return errorResult(
-      'A briefing is one person\u2019s own and is not read into a project\u2019s chat.'
+      'A briefing is one person\u2019s own and is not read into a space\u2019s chat.'
     );
   }
   if (context.temporary) {

@@ -34,21 +34,19 @@ function Card({ icon, card }: { icon: string; card: IssueCard }) {
   );
 }
 
-export default function IssueCards({ projectId, chatId }: { projectId: string; chatId: string }) {
+export default function IssueCards({ spaceId, chatId }: { spaceId: string; chatId: string }) {
   const [cards, setCards] = useState<IssueCard[]>([]);
 
   useEffect(() => {
     let cancelled = false;
     void (async () => {
-      const result = await getJson<unknown>(
-        `/api/code/projects/${projectId}/chats/${chatId}/issues`
-      );
+      const result = await getJson<unknown>(`/api/code/spaces/${spaceId}/chats/${chatId}/issues`);
       if (!cancelled && result.data) setCards(issueCardsOf(result.data));
     })();
     return () => {
       cancelled = true;
     };
-  }, [projectId, chatId]);
+  }, [spaceId, chatId]);
 
   if (cards.length === 0) return null;
 

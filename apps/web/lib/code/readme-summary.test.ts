@@ -17,12 +17,15 @@ describe('a description from the README', () => {
   });
 
   it('passes over code, tables and raw HTML', () => {
-    const text = '<p align="center">\n```\nnpm i\n```\n| a | b |\n\nReal words about the project here.';
-    expect(summarizeReadme(text)).toBe('Real words about the project here.');
+    const text =
+      '<p align="center">\n```\nnpm i\n```\n| a | b |\n\nReal words about the space here.';
+    expect(summarizeReadme(text)).toBe('Real words about the space here.');
   });
 
   it('leaves no markup behind, even when stripping one tag would join another', () => {
-    const joined = summarizeReadme('Hello <scr<script>ipt>alert(1)</scr</script>ipt> world and more words.')!;
+    const joined = summarizeReadme(
+      'Hello <scr<script>ipt>alert(1)</scr</script>ipt> world and more words.'
+    )!;
     expect(joined).not.toMatch(/[<>]/);
     expect(summarizeReadme('A stray < bracket and a > one in the prose here.')).not.toMatch(/[<>]/);
   });

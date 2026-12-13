@@ -16,7 +16,7 @@ jest.mock('./bitbucket-browse', () => ({ bitbucketAuthOf: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('./pipeline-secrets', () => ({
   ...jest.requireActual('./pipeline-secrets'),
-  projectEnvironmentNamed: jest.fn(),
+  spaceEnvironmentNamed: jest.fn(),
 }));
 
 import { pipelineVariableTools } from './pipeline-tools';
@@ -27,13 +27,13 @@ const access = jest.requireMock<{ grantScopes: jest.Mock }>('./access');
 const github = jest.requireMock<{ githubAuthOf: jest.Mock }>('./github-browse');
 const bitbucket = jest.requireMock<{ bitbucketAuthOf: jest.Mock }>('./bitbucket-browse');
 const audit = jest.requireMock<{ recordAuditEvent: jest.Mock }>('@/lib/audit-events');
-const secrets = jest.requireMock<{ projectEnvironmentNamed: jest.Mock }>('./pipeline-secrets');
+const secrets = jest.requireMock<{ spaceEnvironmentNamed: jest.Mock }>('./pipeline-secrets');
 
 const context: LocalToolContext = {
   subject: 'auth0|alice',
   chatId: 'chat-1',
   cipher: resourceCipher({ id: '00000000-0000-4000-8000-00000000c1fe', key: Buffer.alloc(32, 7) }),
-  projectId: 'p1',
+  spaceId: 'p1',
   userEmail: 'alice@example.com',
   readOnly: false,
 };
@@ -285,7 +285,7 @@ describe('code_pipeline_request_secrets', () => {
     expect(result.isError).toBe(false);
     expect(text(result)).toContain('you will not see the values');
     expect(result.structuredContent).toMatchObject({
-      projectId: 'p1',
+      spaceId: 'p1',
       repository: 'acme/demo',
       host: 'github',
       environment: null,
@@ -308,7 +308,7 @@ describe('code_pipeline_request_secrets', () => {
     expect(
       text(await request.execute({ secrets: [{ name: 'A' }, { name: 'A' }] }, context))
     ).toContain('named twice');
-    secrets.projectEnvironmentNamed.mockResolvedValue(null);
+    secrets.spaceEnvironmentNamed.mockResolvedValue(null);
     expect(
       text(await request.execute({ secrets: [{ name: 'A' }], environment: 'moon' }, context))
     ).toContain('no environment named “moon”');

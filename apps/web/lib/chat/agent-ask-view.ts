@@ -38,7 +38,7 @@ export interface AskableAgent {
   description: string | null;
   /** Someone else's agent shared with the person: whose it is, in words. Null for their own. */
   ownerName: string | null;
-  /** On the chat's project team (chat_project_agents). */
+  /** On the chat's space team (space_agents). */
   onTeam: boolean;
   /** Already in the chat the list was asked for (chat_members). */
   inChat: boolean;
@@ -56,8 +56,8 @@ export interface ChatMember {
   addedAt: string;
 }
 
-/** One agent on a project's team, as its page lists it. */
-export interface ProjectTeamMember {
+/** One agent on a space's team, as its page lists it. */
+export interface SpaceTeamMember {
   agentId: string;
   name: string;
   description: string | null;
@@ -176,7 +176,7 @@ export function replyOfAttempts(attempts: readonly { detail?: unknown }[]): stri
 
 /**
  * The agents in the order a picker offers them: the chat's own first, then
- * the project's team,
+ * the space's team,
  * in the order they joined it, then the person's own, then those shared
  * with them, each by name. `query` narrows by name or description,
  * ignoring case.

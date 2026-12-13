@@ -14,8 +14,8 @@
  *
  * The screens: a chat with the menu beside it, the Artifacts and Memory
  * pages, the agents list, a new agent's setup, an existing agent and its
- * editor, the Code index, a code project and a code chat, Home, Connectors,
- * Preferences and the chat projects.
+ * editor, the Code index, a code space and a code chat, Home, Connectors,
+ * Preferences and the chat spaces.
  */
 
 import path from 'node:path';
@@ -23,7 +23,7 @@ import type { Page } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createAgent } from './support/agents';
 import { createChat, send } from './support/chat';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { settled } from './support/settle';
 
 // Adding a model to the roster, and connecting a code host for the org, are an operator's.
@@ -98,7 +98,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
     instructions: 'Read new invoices and flag the ones over budget.',
     llmModelId: modelId,
   });
-  const { projectId, chatIds } = await stageCodeProject(page.request, {
+  const { spaceId, chatIds } = await stageCodeSpace(page.request, {
     name: 'Billing service',
     description: 'Invoices, dunning and the nightly jobs.',
     instructions: '',
@@ -124,7 +124,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
     { name: '05-agent-new', path: '/agents/new', ready: (p) => p.getByRole('main') },
     { name: '06-agent', path: `/agents/${agentId}`, ready: (p) => p.getByRole('main') },
     { name: '07-code', path: '/code', ready: heading('Code') },
-    { name: '08-code-project', path: `/code/${projectId}`, ready: heading('Billing service') },
+    { name: '08-code-space', path: `/code/${spaceId}`, ready: heading('Billing service') },
     {
       name: '09-code-chat',
       path: `/chat/${chatIds[0]}`,
@@ -133,7 +133,7 @@ test('the high-use screens, light and dark', async ({ page, person: _person, req
     { name: '10-home', path: '/home', ready: (p) => p.getByRole('main') },
     { name: '11-connectors', path: '/connectors', ready: heading('Connect what you use') },
     { name: '12-preferences', path: '/preferences', ready: (p) => p.getByRole('main') },
-    { name: '13-chat-projects', path: '/chat/projects', ready: (p) => p.getByRole('main') },
+    { name: '13-spaces', path: '/spaces', ready: (p) => p.getByRole('main') },
     {
       name: '14-agent-watches',
       path: `/agents/${agentId}?tab=watches`,

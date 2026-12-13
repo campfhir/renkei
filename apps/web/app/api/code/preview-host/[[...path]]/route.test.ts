@@ -34,7 +34,7 @@ const { getSessionFromRequest: mockSession } = jest.requireMock<{
 }>('@/lib/session');
 
 const key = previewSigningKey(Buffer.alloc(32, 3));
-const PROJECT = '11111111-1111-4111-8111-111111111111';
+const SPACE = '11111111-1111-4111-8111-111111111111';
 const TOKEN = Buffer.alloc(32, 9).toString('base64url');
 
 /** A request as the operator's proxy forwards it: the app's prefix, the preview host named. */
@@ -70,7 +70,7 @@ describe('which requests it answers', () => {
 
   it('nothing for a request that arrived for the app’s own host', async () => {
     expect((await call(`/t/${TOKEN}/`, { forHost: 'app.example.com' })).status).toBe(404);
-    expect((await call(`/p/${PROJECT}/web/app/`, { forHost: 'app.example.com' })).status).toBe(404);
+    expect((await call(`/p/${SPACE}/web/app/`, { forHost: 'app.example.com' })).status).toBe(404);
     expect(relay).not.toHaveBeenCalled();
   });
 
@@ -97,7 +97,7 @@ describe('a share link', () => {
 });
 
 describe('a member’s preview', () => {
-  const path = `/p/${PROJECT}/web/app/page?x=1`;
+  const path = `/p/${SPACE}/web/app/page?x=1`;
 
   it('sends a page load without the preview cookie to the app to be handed over', async () => {
     const response = await call(path);
@@ -113,19 +113,19 @@ describe('a member’s preview', () => {
     expect((await call(path, { method: 'POST' })).status).toBe(401);
   });
 
-  it('is relayed for the person the cookie names, when they may see the project', async () => {
+  it('is relayed for the person the cookie names, when they may see the space', async () => {
     const cookie = `${PREVIEW_SESSION_COOKIE}=${mintPreviewSession(key, 'auth0|ann', Date.now())}`;
     const response = await call(path, { cookie });
     expect(await response.text()).toBe('relayed');
-    expect(mayView).toHaveBeenCalledWith('auth0|ann', PROJECT, null);
+    expect(mayView).toHaveBeenCalledWith('auth0|ann', SPACE, null);
     expect(relay).toHaveBeenCalledWith(
       expect.anything(),
-      { subject: `code-project:${PROJECT}`, name: 'web' },
-      { prefix: `/p/${PROJECT}/web/app/`, path: ['page'] }
+      { subject: `code-space:${SPACE}`, name: 'web' },
+      { prefix: `/p/${SPACE}/web/app/`, path: ['page'] }
     );
   });
 
-  it('is nothing for someone the project is not shared with', async () => {
+  it('is nothing for someone the space is not shared with', async () => {
     mayView.mockResolvedValue(false);
     const cookie = `${PREVIEW_SESSION_COOKIE}=${mintPreviewSession(key, 'auth0|eve', Date.now())}`;
     expect((await call(path, { cookie })).status).toBe(404);
@@ -143,7 +143,7 @@ describe('a member’s preview', () => {
 describe('the handoff', () => {
   it('the app gives a signed-in person a ticket and sends them to the preview host', async () => {
     mockSession.mockResolvedValue({ subject: 'auth0|ann', roles: ['renkei-user'] });
-    const to = `/p/${PROJECT}/web/app/`;
+    const to = `/p/${SPACE}/web/app/`;
     const response = await enterGET(
       new NextRequest(`https://app.example.com/api/code/preview-enter?to=${encodeURIComponent(to)}`)
     );
@@ -161,7 +161,7 @@ describe('the handoff', () => {
   it('the app sends someone not signed in to sign in, and back', async () => {
     mockSession.mockResolvedValue(null);
     const response = await enterGET(
-      new NextRequest(`https://app.example.com/api/code/preview-enter?to=/p/${PROJECT}/web/app/`)
+      new NextRequest(`https://app.example.com/api/code/preview-enter?to=/p/${SPACE}/web/app/`)
     );
     const location = new URL(response.headers.get('location')!);
     expect(location.pathname).toBe('/api/auth/oidc/login');
@@ -176,13 +176,13 @@ describe('the handoff', () => {
     expect(bad.status).toBe(404);
     host = '';
     const off = await enterGET(
-      new NextRequest(`https://app.example.com/api/code/preview-enter?to=/p/${PROJECT}/web/app/`)
+      new NextRequest(`https://app.example.com/api/code/preview-enter?to=/p/${SPACE}/web/app/`)
     );
     expect(off.status).toBe(404);
   });
 
   it('the preview host turns a ticket into its cookie and goes on to the preview', async () => {
-    const to = `/p/${PROJECT}/web/app/`;
+    const to = `/p/${SPACE}/web/app/`;
     const ticket = mintPreviewTicket(key, 'auth0|ann', Date.now());
     const response = await call(`/enter?ticket=${ticket}&to=${encodeURIComponent(to)}`);
     expect(response.status).toBe(303);
@@ -195,7 +195,7 @@ describe('the handoff', () => {
   });
 
   it('refuses a bad ticket, a session used as a ticket, and a way out of the host', async () => {
-    const to = encodeURIComponent(`/p/${PROJECT}/web/app/`);
+    const to = encodeURIComponent(`/p/${SPACE}/web/app/`);
     expect((await call(`/enter?ticket=junk&to=${to}`)).status).toBe(403);
     const session = mintPreviewSession(key, 'auth0|ann', Date.now());
     expect((await call(`/enter?ticket=${session}&to=${to}`)).status).toBe(403);

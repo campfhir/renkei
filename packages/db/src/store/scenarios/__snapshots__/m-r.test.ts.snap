@@ -3734,6 +3734,1017 @@ exports[`scenarios: m-r platformSettings.update: replaces a stored value; a miss
 ]
 `;
 
+exports[`scenarios: m-r projects.addBot: one new to the project; one already on it 1`] = `
+[
+  true,
+  false,
+  [
+    "42 ann null",
+    "41 bob null",
+    "43 bob Research",
+  ],
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the first; refused while one is open 1`] = `
+[
+  {
+    "approvedBy": [],
+    "authorSubject": "bob",
+    "body": "sealed body 3",
+    "decidedAt": null,
+    "decidedBy": null,
+    "note": null,
+    "override": false,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "sentAt": null,
+    "status": "draft",
+    "summary": "sealed summary 3",
+    "version": 3,
+  },
+  {
+    "approvedBy": [],
+    "authorSubject": "bob",
+    "body": "sealed first",
+    "decidedAt": null,
+    "decidedBy": null,
+    "note": null,
+    "override": false,
+    "projectId": "00000000-0000-4000-8000-000000000003",
+    "sentAt": null,
+    "status": "draft",
+    "summary": null,
+    "version": 1,
+  },
+  true,
+  null,
+  null,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.addDeliverable: goes last under its milestone; another project's milestone 1`] = `
+[
+  "string",
+  "string",
+  [
+    "11.0 Project charter ann not_started null",
+    "12.0 Pilot client list ann done null",
+    "12.1 Onboarding flow design bob in_review null",
+    "12.2 Welcome emails null not_started null",
+    "12.3 Security checklist null not_started 2026-12-18",
+  ],
+  true,
+  null,
+]
+`;
+
+exports[`scenarios: m-r projects.addFile: once per project 1`] = `
+[
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000000071",
+      "bob",
+    ],
+    [
+      "00000000-0000-4000-8000-000000000072",
+      "ann",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.addMilestone: goes last; first of an empty plan 1`] = `
+[
+  [
+    "0 Charter approved",
+    "1 Design signed off",
+    "2 Launch",
+  ],
+  [
+    "0 Start",
+  ],
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.addRequest: recorded open, newest first in the list 1`] = `
+[
+  true,
+  {
+    "askedBy": "bob",
+    "body": "sealed new request",
+    "status": "open",
+  },
+  [
+    "00000000-0000-4000-8000-000000000061",
+    "00000000-0000-4000-8000-000000000062",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.answerRequest: an open one is answered once; not another project's 1`] = `
+[
+  false,
+  true,
+  false,
+  false,
+  {
+    "answeredAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "answeredBy": "ann",
+    "askedBy": "cat",
+    "body": "sealed request 31",
+    "createdAt": {
+      "$date": "2026-01-01T00:31:00.000Z",
+    },
+    "deliverableId": "00000000-0000-4000-8000-000000000021",
+    "id": "00000000-0000-4000-8000-000000000061",
+    "note": "sealed answer",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "status": "accepted",
+  },
+]
+`;
+
+exports[`scenarios: m-r projects.approveCharter: a yes, once however often it is said; another project's 1`] = `
+[
+  true,
+  true,
+  [
+    "ann",
+    "bob",
+    "cat",
+  ],
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`] = `
+[
+  {
+    "charterApproval": "any",
+    "goal": "One place for new clients",
+    "name": "Portal",
+    "ownerSubject": "ann",
+    "targetDate": "2027-03-12",
+  },
+  [
+    "ann manager null by ann",
+    "bob stakeholder Sponsor by ann",
+  ],
+  [
+    "0 Charter approved",
+    "1 Launch",
+  ],
+  [
+    "0.0 Project charter ann not_started null",
+    "0.1 Stakeholder list null not_started 2026-11-18",
+  ],
+  {
+    "charterApproval": "any",
+    "goal": null,
+    "name": "Bare",
+    "ownerSubject": "bob",
+    "targetDate": null,
+  },
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.delete: takes its people and plan; missing 1`] = `
+[
+  true,
+  null,
+  [],
+  [],
+  [],
+  [
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteCharter: one; another project's 1`] = `
+[
+  false,
+  true,
+  [],
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteDeliverable: one; another project's 1`] = `
+[
+  false,
+  true,
+  [
+    "Pilot client list",
+    "Onboarding flow design",
+  ],
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteMilestone: takes its deliverables; another project's 1`] = `
+[
+  false,
+  true,
+  [
+    "0 Charter approved",
+  ],
+  [],
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted update stays 1`] = `
+[
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000081",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.get: one; missing 1`] = `
+[
+  {
+    "charterApproval": "any",
+    "createdAt": {
+      "$date": "2026-01-01T00:00:00.000Z",
+    },
+    "goal": "Portal goal",
+    "id": "00000000-0000-4000-8000-000000000001",
+    "name": "Portal",
+    "ownerSubject": "ann",
+    "targetDate": "2027-03-12",
+    "updatedAt": {
+      "$date": "2026-01-01T00:05:00.000Z",
+    },
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r projects.listBotAsks: one deliverable's, oldest first; another project's 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "askedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "runId": "00000000-0000-4000-8000-000000000051",
+      "task": "sealed task 21",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "askedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:22:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "runId": "00000000-0000-4000-8000-000000000052",
+      "task": "sealed task 22",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listBots: by project, in the order they came 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000042",
+      "broughtBy": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "focus": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "broughtBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "focus": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "broughtBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "focus": null,
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listCharters: by project, oldest version first 1`] = `
+[
+  [
+    {
+      "approvedBy": [],
+      "authorSubject": "ann",
+      "body": "sealed body 1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:15:00.000Z",
+      },
+      "decidedBy": "cat",
+      "id": "00000000-0000-4000-8000-000000000031",
+      "note": null,
+      "override": false,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sentAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "status": "approved",
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "version": 1,
+    },
+    {
+      "approvedBy": [
+        "cat",
+      ],
+      "authorSubject": "ann",
+      "body": "sealed body 2",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "decidedBy": "cat",
+      "id": "00000000-0000-4000-8000-000000000032",
+      "note": null,
+      "override": false,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sentAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "status": "approved",
+      "summary": "sealed summary",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "version": 2,
+    },
+  ],
+  [
+    "portal 1",
+    "portal 2",
+    "move 1",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in order 1`] = `
+[
+  [
+    {
+      "doneWhen": null,
+      "dueDate": null,
+      "handedInAt": null,
+      "helperAgentId": null,
+      "id": "00000000-0000-4000-8000-000000000021",
+      "milestoneId": "00000000-0000-4000-8000-000000000012",
+      "name": "Pilot client list",
+      "ownerSubject": "ann",
+      "position": 0,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "status": "done",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    {
+      "doneWhen": null,
+      "dueDate": null,
+      "handedInAt": null,
+      "helperAgentId": "00000000-0000-4000-8000-000000000041",
+      "id": "00000000-0000-4000-8000-000000000022",
+      "milestoneId": "00000000-0000-4000-8000-000000000012",
+      "name": "Onboarding flow design",
+      "ownerSubject": "bob",
+      "position": 1,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "status": "in_review",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    {
+      "doneWhen": null,
+      "dueDate": null,
+      "handedInAt": null,
+      "helperAgentId": null,
+      "id": "00000000-0000-4000-8000-000000000023",
+      "milestoneId": "00000000-0000-4000-8000-000000000012",
+      "name": "Welcome emails",
+      "ownerSubject": null,
+      "position": 2,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "status": "not_started",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+    {
+      "doneWhen": null,
+      "dueDate": null,
+      "handedInAt": null,
+      "helperAgentId": null,
+      "id": "00000000-0000-4000-8000-000000000024",
+      "milestoneId": "00000000-0000-4000-8000-000000000013",
+      "name": "Floor plan",
+      "ownerSubject": "bob",
+      "position": 0,
+      "projectId": "00000000-0000-4000-8000-000000000002",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
+      "status": "not_started",
+      "updatedAt": {
+        "$date": "2026-01-01T00:00:00.000Z",
+      },
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listFileProjects: every project that holds it 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
+[
+  [
+    {
+      "addedBy": "ann",
+      "artifactId": "00000000-0000-4000-8000-000000000071",
+      "createdAt": {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "artifactId": "00000000-0000-4000-8000-000000000072",
+      "createdAt": {
+        "$date": "2026-01-01T00:42:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "artifactId": "00000000-0000-4000-8000-000000000071",
+      "createdAt": {
+        "$date": "2026-01-01T00:43:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listForMember: the ones a person is on, newest first with id ties 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000001",
+    "00000000-0000-4000-8000-000000000002",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000003",
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000001",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listMembers: by project, oldest first with subject ties 1`] = `
+[
+  [
+    "1 ann manager",
+    "1 bob contributor",
+    "1 cat stakeholder",
+    "2 ann manager",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listMilestones: by project, in plan order 1`] = `
+[
+  [
+    {
+      "doneAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "dueDate": "2026-12-10",
+      "id": "00000000-0000-4000-8000-000000000011",
+      "name": "Charter approved",
+      "position": 0,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "doneAt": null,
+      "dueDate": "2026-12-11",
+      "id": "00000000-0000-4000-8000-000000000012",
+      "name": "Design signed off",
+      "position": 1,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "doneAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "dueDate": "2026-12-10",
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Floor plan agreed",
+      "position": 0,
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listRequests: one project's, newest first; none 1`] = `
+[
+  [
+    {
+      "answeredAt": null,
+      "answeredBy": null,
+      "askedBy": "cat",
+      "body": "sealed request 31",
+      "createdAt": {
+        "$date": "2026-01-01T00:31:00.000Z",
+      },
+      "deliverableId": null,
+      "id": "00000000-0000-4000-8000-000000000061",
+      "note": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "open",
+    },
+    {
+      "answeredAt": {
+        "$date": "2026-01-01T00:35:00.000Z",
+      },
+      "answeredBy": "ann",
+      "askedBy": "cat",
+      "body": "sealed request 30",
+      "createdAt": {
+        "$date": "2026-01-01T00:30:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000023",
+      "id": "00000000-0000-4000-8000-000000000062",
+      "note": "sealed note",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "accepted",
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000063",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listUpdates: one project's, newest first; none 1`] = `
+[
+  [
+    {
+      "body": "sealed update 52",
+      "createdAt": {
+        "$date": "2026-01-01T00:52:00.000Z",
+      },
+      "draftedBy": "ann",
+      "draftedByAgentId": "00000000-0000-4000-8000-000000000042",
+      "id": "00000000-0000-4000-8000-000000000082",
+      "periodEnd": "2026-12-13",
+      "periodStart": "2026-12-07",
+      "postedAt": null,
+      "postedBy": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "draft",
+      "updatedAt": {
+        "$date": "2026-01-01T00:52:00.000Z",
+      },
+    },
+    {
+      "body": "sealed update 50",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "id": "00000000-0000-4000-8000-000000000081",
+      "periodEnd": "2026-12-13",
+      "periodStart": "2026-12-07",
+      "postedAt": {
+        "$date": "2026-01-01T00:51:00.000Z",
+      },
+      "postedBy": "ann",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "posted",
+      "updatedAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000083",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.member: on it; not on it 1`] = `
+[
+  {
+    "addedBy": "ann",
+    "botsLead": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "note": "Sponsor",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "role": "stakeholder",
+    "sponsor": true,
+    "subject": "cat",
+  },
+  null,
+]
+`;
+
+exports[`scenarios: m-r projects.postUpdate: a draft is posted once, with its text; not another project's, not a posted one 1`] = `
+[
+  false,
+  false,
+  true,
+  false,
+  [
+    {
+      "body": "sealed as posted",
+      "id": "00000000-0000-4000-8000-000000000082",
+      "postedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "postedBy": "bob",
+      "status": "posted",
+    },
+    {
+      "body": "sealed update 50",
+      "id": "00000000-0000-4000-8000-000000000081",
+      "postedAt": {
+        "$date": "2026-01-01T00:51:00.000Z",
+      },
+      "postedBy": "ann",
+      "status": "posted",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping who added them 1`] = `
+[
+  {
+    "addedBy": "ann",
+    "botsLead": false,
+    "note": "Training",
+    "projectId": "00000000-0000-4000-8000-000000000002",
+    "role": "contributor",
+    "sponsor": false,
+    "subject": "cat",
+  },
+  {
+    "addedBy": "ann",
+    "botsLead": false,
+    "createdAt": {
+      "$date": "2026-01-01T00:01:00.000Z",
+    },
+    "note": null,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "role": "product_owner",
+    "sponsor": true,
+    "subject": "cat",
+  },
+  true,
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.recordBotAsk: kept with its deliverable 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000041",
+    "askedBy": "bob",
+    "deliverableId": "00000000-0000-4000-8000-000000000023",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "runId": "00000000-0000-4000-8000-000000000053",
+    "task": "sealed task 20",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-000000000042",
+    "askedBy": "ann",
+    "deliverableId": "00000000-0000-4000-8000-000000000023",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "runId": "00000000-0000-4000-8000-000000000059",
+    "task": "sealed new task",
+  },
+]
+`;
+
+exports[`scenarios: m-r projects.removeBot: off the project and the deliverables it helped with; not on it 1`] = `
+[
+  true,
+  [
+    "portal 42",
+    "move 41",
+  ],
+  [
+    null,
+    null,
+    null,
+  ],
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.removeFile: off one project, kept on the other 1`] = `
+[
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000002",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's and their yes to a waiting charter goes; not on it 1`] = `
+[
+  true,
+  [
+    "1: ",
+    "2: cat",
+    "1: bob",
+  ],
+  true,
+  [
+    "portal ann",
+    "move bob",
+  ],
+  [
+    null,
+    null,
+    null,
+  ],
+  null,
+  [
+    "Pilot client list: ann",
+    "Onboarding flow design: null",
+    "Welcome emails: null",
+    "Floor plan: bob",
+  ],
+  true,
+  false,
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.saveUpdateDraft: replaces the one draft; the first draft of a project without one 1`] = `
+[
+  true,
+  true,
+  [
+    {
+      "body": "sealed new draft",
+      "draftedBy": "bob",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-14",
+      "status": "draft",
+    },
+    {
+      "body": "sealed update 50",
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-07",
+      "status": "posted",
+    },
+  ],
+  [
+    {
+      "body": "sealed new draft",
+      "draftedBy": "bob",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-14",
+      "status": "draft",
+    },
+    {
+      "body": "sealed update 51",
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-07",
+      "status": "posted",
+    },
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.setBotFocus: said, then taken back; not on the project 1`] = `
+[
+  true,
+  [
+    "42 null",
+    "41 Drafts and emails",
+  ],
+  true,
+  [
+    "42 null",
+    "41 null",
+  ],
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.setBotsLead: on for one person; not on the project 1`] = `
+[
+  true,
+  [
+    "ann false",
+    "bob true",
+    "cat false",
+  ],
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.setSponsors: exactly these, of the people on it; none 1`] = `
+[
+  [
+    "portal ann",
+    "portal bob",
+  ],
+  [],
+  true,
+]
+`;
+
+exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
+[
+  true,
+  true,
+  {
+    "charterApproval": "all",
+    "goal": "Portal goal",
+    "name": "Client portal",
+    "ownerSubject": "bob",
+    "targetDate": null,
+  },
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateCharter: given fields only, a draft again loses its yeses; another project's 1`] = `
+[
+  true,
+  {
+    "approvedBy": [],
+    "authorSubject": "ann",
+    "body": "sealed body 1",
+    "decidedAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "decidedBy": "cat",
+    "note": "sealed note",
+    "override": true,
+    "projectId": "00000000-0000-4000-8000-000000000002",
+    "sentAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "status": "draft",
+    "summary": null,
+    "version": 1,
+  },
+  true,
+  true,
+  false,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateDeliverable: given fields only; another project's 1`] = `
+[
+  true,
+  {
+    "doneWhen": "sealed list",
+    "dueDate": "2026-12-16",
+    "handedInAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
+    "helperAgentId": "00000000-0000-4000-8000-000000000042",
+    "milestoneId": "00000000-0000-4000-8000-000000000012",
+    "name": "Welcome emails",
+    "ownerSubject": "bob",
+    "position": 2,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "reviewNote": "sealed note",
+    "reviewedAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "reviewedBy": "cat",
+    "status": "in_progress",
+  },
+  true,
+  true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateMilestone: given fields only; done and open again; another project's 1`] = `
+[
+  true,
+  {
+    "doneAt": {
+      "$date": "2026-01-01T01:30:00.000Z",
+    },
+    "dueDate": "2026-12-11",
+    "id": "00000000-0000-4000-8000-000000000012",
+    "name": "Design agreed",
+    "position": 1,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+  },
+  {
+    "doneAt": null,
+    "dueDate": "2026-12-11",
+    "id": "00000000-0000-4000-8000-000000000012",
+    "name": "Design agreed",
+    "position": 1,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+  },
+  true,
+  true,
+  false,
+  false,
+]
+`;
+
 exports[`scenarios: m-r promptLibraries.create: read back 1`] = `
 [
   "ann",
@@ -5703,7 +6714,7 @@ exports[`scenarios: m-r resourceGrants.listForGrantee: unexpired, oldest first, 
       "id": "00000000-0000-4000-8000-000000000302",
       "ownerSubject": "bob",
       "resourceId": "00000000-0000-4000-8000-000000000103",
-      "resourceKind": "chat_project",
+      "resourceKind": "space",
       "role": "editor",
     },
   ],
@@ -5728,7 +6739,7 @@ exports[`scenarios: m-r resourceGrants.listForOwner: expired included, newest fi
       "id": "00000000-0000-4000-8000-000000000305",
       "ownerSubject": "ann",
       "resourceId": "00000000-0000-4000-8000-000000000101",
-      "resourceKind": "chat_project",
+      "resourceKind": "space",
       "role": "viewer",
     },
     {
@@ -5742,7 +6753,7 @@ exports[`scenarios: m-r resourceGrants.listForOwner: expired included, newest fi
       "id": "00000000-0000-4000-8000-000000000303",
       "ownerSubject": "ann",
       "resourceId": "00000000-0000-4000-8000-000000000101",
-      "resourceKind": "chat_project",
+      "resourceKind": "space",
       "role": "viewer",
     },
   ],
@@ -5790,7 +6801,7 @@ exports[`scenarios: m-r resourceGrants.pruneOrphans: grants naming a missing res
       "id": "00000000-0000-4000-8000-000000000303",
       "ownerSubject": "ann",
       "resourceId": "00000000-0000-4000-8000-000000000101",
-      "resourceKind": "chat_project",
+      "resourceKind": "space",
       "role": "viewer",
     },
   ],
@@ -6020,7 +7031,7 @@ exports[`scenarios: m-r resourceKeys.insertWrappingIfAbsent: writes a new wrappi
 
 exports[`scenarios: m-r resourceKeys.pruneOrphans: keys of vanished resources go, with their wrappings; live ones stay 1`] = `
 [
-  4,
+  5,
   [
     {
       "id": "00000000-0000-4000-8000-130000000001",
@@ -6035,6 +7046,12 @@ exports[`scenarios: m-r resourceKeys.pruneOrphans: keys of vanished resources go
   ],
   null,
   null,
+  [
+    {
+      "id": "00000000-0000-4000-8000-130000000007",
+      "resourceId": "00000000-0000-4000-8000-130000000053",
+    },
+  ],
   [],
   0,
 ]

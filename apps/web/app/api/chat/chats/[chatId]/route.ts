@@ -15,11 +15,11 @@ import {
 import { resolveChatAccess } from '@/lib/chat/access';
 import { loadChatView } from '@/lib/chat/chat-view';
 import { deleteChat, getChatForOwner, updateChat, type ChatPatch } from '@/lib/chat/store';
-import { deleteChatWorktree } from '@/lib/code/projects';
+import { deleteChatWorktree } from '@/lib/code/spaces';
 import { startCheckoutPreparation } from '@/lib/code/checkout';
 import { getOrigin } from '@/lib/get-origin';
 import { parseToolConfig } from '@/lib/chat/tool-config';
-import { TEMPORARY_ONLY_WHEN_EMPTY, TEMPORARY_OUTSIDE_PROJECTS } from '@/lib/chat/temporary';
+import { TEMPORARY_ONLY_WHEN_EMPTY, TEMPORARY_OUTSIDE_SPACES } from '@/lib/chat/temporary';
 
 const TITLE_MAX_CHARS = 200;
 
@@ -35,7 +35,7 @@ export async function GET(
   if (!access) return jsonError(404, 'not-found', 'No such chat');
   // Opening a code chat prepares its checkout behind the answer — the
   // owner's own grant clones; a chat already prepared costs one read.
-  if (access.role === 'owner' && access.chat.projectId) {
+  if (access.role === 'owner' && access.chat.spaceId) {
     const origin = await getOrigin(request);
     after(() =>
       startCheckoutPreparation({
@@ -82,8 +82,8 @@ export async function PATCH(
       if (chat.lastMessageAt !== null) {
         return jsonError(409, 'not-empty', TEMPORARY_ONLY_WHEN_EMPTY);
       }
-      if (body.temporary && chat.projectId) {
-        return jsonError(400, 'temporary-project', TEMPORARY_OUTSIDE_PROJECTS);
+      if (body.temporary && chat.spaceId) {
+        return jsonError(400, 'temporary-space', TEMPORARY_OUTSIDE_SPACES);
       }
       patch.temporary = body.temporary;
     }
@@ -106,6 +106,6 @@ export async function DELETE(
   const deleted = await deleteChat(session.subject, chatId);
   if (!deleted) return jsonError(404, 'not-found', 'No such chat');
   // A code chat's worktree goes with it; what this misses the worker's sweep takes.
-  if (chat?.projectId) await deleteChatWorktree(chat.projectId, chat.workspaceId);
+  if (chat?.spaceId) await deleteChatWorktree(chat.spaceId, chat.workspaceId);
   return NextResponse.json({ ok: true });
 }

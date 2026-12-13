@@ -112,9 +112,9 @@ export async function deleteObjectChunks(
  * scope-shaped counterpart to deleteObjectChunks.
  *
  * Atlassian refIds are issue keys and page ids with no scope in them, so a
- * ref-id prefix cannot express "everything from project ENG". The poller
+ * ref-id prefix cannot express "everything from space ENG". The poller
  * records the scope in metadata precisely so purging a watch is possible
- * without re-listing the whole project from the provider.
+ * without re-listing the whole space from the provider.
  */
 export async function deleteChunksByMetadata(
   provider: string,

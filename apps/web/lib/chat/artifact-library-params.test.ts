@@ -15,24 +15,24 @@ describe('parseLibraryQuery', () => {
         new URLSearchParams({
           q: ' rounding ',
           show: 'shared',
-          project: ID,
+          space: ID,
           page: '3',
           artifact: ID,
         })
       )
-    ).toEqual({ show: 'shared', projectId: ID, query: 'rounding', page: 3, focus: ID });
+    ).toEqual({ show: 'shared', spaceId: ID, query: 'rounding', page: 3, focus: ID });
   });
 
   it('falls back on anything malformed, and takes the first of a repeated one', () => {
     expect(
       parseLibraryQuery({
         show: 'mine',
-        project: 'not-a-uuid',
+        space: 'not-a-uuid',
         page: '0',
         artifact: 'x',
         q: undefined,
       })
-    ).toEqual({ show: 'all', projectId: null, query: '', page: 1, focus: null });
+    ).toEqual({ show: 'all', spaceId: null, query: '', page: 1, focus: null });
     expect(parseLibraryQuery({ page: ['2', '9'], show: ['generated'] })).toMatchObject({
       page: 2,
       show: 'generated',
@@ -44,9 +44,9 @@ describe('parseLibraryQuery', () => {
 
 describe('libraryQueryString', () => {
   it('writes only what differs from the default', () => {
-    expect(libraryQueryString({ show: 'all', projectId: null, query: '' }, 1)).toBe('');
-    expect(libraryQueryString({ show: 'uploaded', projectId: ID, query: 'a b' }, 2, ID)).toBe(
-      `?q=a+b&show=uploaded&project=${ID}&page=2&artifact=${ID}`
+    expect(libraryQueryString({ show: 'all', spaceId: null, query: '' }, 1)).toBe('');
+    expect(libraryQueryString({ show: 'uploaded', spaceId: ID, query: 'a b' }, 2, ID)).toBe(
+      `?q=a+b&show=uploaded&space=${ID}&page=2&artifact=${ID}`
     );
   });
 });

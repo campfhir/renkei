@@ -1,8 +1,8 @@
 /**
- * A stored file put into a code project's checkout in the background,
+ * A stored file put into a code space's checkout in the background,
  * end to end on the real server (docs/streaming-uploads-design.md,
  * "Transfers"): a file uploaded in parts, a transfer started through the
- * project's route, the worker's handler — in the server's own process
+ * space's route, the worker's handler — in the server's own process
  * here (lib/embedded-workers.ts) — opening it from the store and handing
  * it to the (stubbed) sandbox worker in pieces, and the checkout's tree
  * showing it. What only this shows is the whole path: route, queue,
@@ -22,7 +22,7 @@ import type { APIRequestContext } from '@playwright/test';
 import { test, expect } from './fixtures';
 import { createPerson } from './support/person';
 import { removeModel } from './support/stub-model';
-import { setUpCode, stageCodeProject } from './support/code-host';
+import { setUpCode, stageCodeSpace } from './support/code-host';
 import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
@@ -61,8 +61,8 @@ test('a stored file is put into a checkout in the background and shows in its tr
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await setUpCode(page, request, tag);
   try {
-    const { projectId, chatIds } = await stageCodeProject(page.request, {
-      name: `Transfers project (${tag})`,
+    const { spaceId, chatIds } = await stageCodeSpace(page.request, {
+      name: `Transfers space (${tag})`,
       repository: 'acme/billing-service',
       branch: 'main',
       chats: [`Transfers chat (${tag})`],
@@ -73,7 +73,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
     // Past two of the megabyte chunks a file is sealed in.
     const content = Buffer.from('renkei transfers\n'.repeat(Math.ceil((2.5 * MIB) / 17)));
     const artifactId = await uploaded(page.request, `ledger-${tag}.txt`, content);
-    const transfersOf = `/api/code/projects/${projectId}/chats/${chatId}/transfers`;
+    const transfersOf = `/api/code/spaces/${spaceId}/chats/${chatId}/transfers`;
 
     // A path that leaves the checkout, and a file that is not theirs to read, start nothing.
     const outside = await page.request.post(transfersOf, {
@@ -93,7 +93,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
     expect(transfer).toMatchObject({
       filename: `ledger-${tag}.txt`,
       sizeBytes: content.byteLength,
-      destination: `data/ledger-${tag}.txt in Transfers project (${tag})`,
+      destination: `data/ledger-${tag}.txt in Transfers space (${tag})`,
     });
 
     // The worker moves it; the row says when it is there.
@@ -107,12 +107,12 @@ test('a stored file is put into a checkout in the background and shows in its tr
 
     // The checkout holds it, whole.
     const tree = await page.request.get(
-      `/api/code/projects/${projectId}/chats/${chatId}/tree?path=data`
+      `/api/code/spaces/${spaceId}/chats/${chatId}/tree?path=data`
     );
     expect(tree.status()).toBe(200);
     expect(JSON.stringify(await tree.json())).toContain(`ledger-${tag}.txt`);
     const file = await page.request.get(
-      `/api/code/projects/${projectId}/chats/${chatId}/files?path=${encodeURIComponent(`data/ledger-${tag}.txt`)}`
+      `/api/code/spaces/${spaceId}/chats/${chatId}/files?path=${encodeURIComponent(`data/ledger-${tag}.txt`)}`
     );
     expect(file.status()).toBe(200);
     expect((await file.json()).sizeBytes).toBe(content.byteLength);
@@ -188,7 +188,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
       ),
     });
 
-    // ── The project's own transfers sit above its file tree, in the chat ──
+    // ── The space's own transfers sit above its file tree, in the chat ──
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto(`/chat/${chatId}`);
     await hydrated(page);
@@ -199,9 +199,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
     await expect(
       inPane.getByRole('listitem').filter({ hasText: `worker-away/ledger-${tag}.txt` })
     ).toContainText('Cancelled');
-    const scoped = await (
-      await page.request.get(`/api/transfers?projectId=${randomUUID()}`)
-    ).json();
+    const scoped = await (await page.request.get(`/api/transfers?spaceId=${randomUUID()}`)).json();
     expect(scoped.transfers).toEqual([]);
   } finally {
     await removeModel(page.request, modelId);

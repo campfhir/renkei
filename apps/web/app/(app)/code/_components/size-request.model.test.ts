@@ -121,10 +121,10 @@ describe('the "Ask for more space" dialog', () => {
       { type: 'opened' },
       { type: 'reasonChanged', reason: 'again' },
       { type: 'sent' },
-      { type: 'failed', error: 'A request for this project is already waiting' }
+      { type: 'failed', error: 'A request for this space is already waiting' }
     );
     expect(state.open).toBe(true);
-    expect(state.error).toBe('A request for this project is already waiting');
+    expect(state.error).toBe('A request for this space is already waiting');
     expect(canSend(state)).toBe(true);
     expect(sizeRequestReducer(state, { type: 'sent' }).error).toBeNull();
   });

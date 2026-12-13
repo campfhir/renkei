@@ -7,7 +7,7 @@ const date = (value: Date | string | null) => (value ? new Date(value) : null);
 export function codeMachineFromRow(row: Selectable<CodeMachines>): CodeMachineRecord {
   return {
     id: row.id,
-    projectId: row.project_id,
+    spaceId: row.space_id,
     subject: row.subject,
     label: row.label,
     root: row.root,

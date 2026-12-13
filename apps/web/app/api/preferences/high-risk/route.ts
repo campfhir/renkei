@@ -1,7 +1,7 @@
 /**
  * This person's high-risk lists (@renkei/user-prefs' high-risk.ts): kind
  * 'agents' (what still waits for them when an agent accepts its own
- * actions) and 'code' (what a code project's Auto mode still asks before).
+ * actions) and 'code' (what a code space's Auto mode still asks before).
  * PUT replaces one kind's lists wholesale and answers what was stored.
  * The organization's locked tools are high risk whatever these say, so
  * they are not the person's to store and are left as given.

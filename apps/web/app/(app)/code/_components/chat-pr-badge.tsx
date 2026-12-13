@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * A small pill on a project's chat row: the chat's most recent pull
+ * A small pill on a space's chat row: the chat's most recent pull
  * request (lib/code/chat-commits.ts's latestPrInTranscript, read
  * through …/chat/chats/[chatId]/pr-summary), or nothing when the chat
  * never touched one. Fetched per row rather than carried in the
- * project's own initial data, since it means reading that chat's own
+ * space's own initial data, since it means reading that chat's own
  * transcript — capped by the caller to the rows actually worth asking
- * (the most recent chats), not every chat a project has ever had. What
+ * (the most recent chats), not every chat a space has ever had. What
  * the answer shows is chat-pr-badge.model.ts.
  */
 

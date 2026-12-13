@@ -230,7 +230,7 @@ function workflowRunEvent(prNumbers: number[]): ClaimedEvent {
   };
 }
 
-const PROJECT = '00000000-0000-4000-8000-000000000100';
+const SPACE = '00000000-0000-4000-8000-000000000100';
 const CHAT = '00000000-0000-4000-8000-000000000200';
 const SUB = '00000000-0000-4000-8000-000000000001';
 
@@ -252,12 +252,12 @@ interface Subscription {
 
 async function seedSubscription(subscription: Subscription): Promise<void> {
   await db.seed({
-    chat_projects: [{ id: PROJECT, name: 'site', owner_subject: subscription.subscriber_subject }],
+    spaces: [{ id: SPACE, name: 'site', owner_subject: subscription.subscriber_subject }],
     chats: [{ id: CHAT, owner_subject: subscription.subscriber_subject }],
     pr_subscriptions: [
       {
         id: SUB,
-        project_id: PROJECT,
+        space_id: SPACE,
         provider: 'github',
         repo_full_name: 'acme/site',
         watch_pipelines: true,
@@ -275,7 +275,7 @@ async function seedSubscription(subscription: Subscription): Promise<void> {
 
 /** What the handler recorded last, or null. */
 async function recorded() {
-  const [latest] = await db.store.codeProjects.listPrEvents(SUB, 1);
+  const [latest] = await db.store.codeSpaces.listPrEvents(SUB, 1);
   return latest ?? null;
 }
 
@@ -325,10 +325,10 @@ describe('createGitHubPrPipelineHandler', () => {
       wakeState: null,
       detail: { workflow: 'CI', url: 'https://github.com/acme/site/actions/runs/999' },
     });
-    expect(await db.store.codeProjects.hasPrPipelineEvent(SUB, '999')).toBe(true);
+    expect(await db.store.codeSpaces.hasPrPipelineEvent(SUB, '999')).toBe(true);
     // Merged: nothing more is to come, so the watch is over.
     expect(
-      await db.store.codeProjects.listWatchingSubscriptions('github', 'acme/site', 'pipeline')
+      await db.store.codeSpaces.listWatchingSubscriptions('github', 'acme/site', 'pipeline')
     ).toEqual([]);
   });
 
@@ -345,7 +345,7 @@ describe('createGitHubPrPipelineHandler', () => {
 
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
-    const [watch] = await db.store.codeProjects.listChatPrSubscriptions(CHAT);
+    const [watch] = await db.store.codeSpaces.listChatPrSubscriptions(CHAT);
     // Seeded to end in a minute; now days away.
     expect(watch!.expiresAt.getTime()).toBeGreaterThan(Date.now() + 6 * 24 * 60 * 60 * 1000);
   });
@@ -461,7 +461,7 @@ describe('createGitHubPrPipelineHandler', () => {
     expect(mockInsertChatNote).not.toHaveBeenCalled();
     await handler(runEvent(MAX_FAILURE_WAKES + 1));
 
-    const states = (await db.store.codeProjects.listPrEvents(SUB, 10)).map((e) => e.wakeState);
+    const states = (await db.store.codeSpaces.listPrEvents(SUB, 10)).map((e) => e.wakeState);
     expect(states.filter((state) => state === 'pending')).toHaveLength(MAX_FAILURE_WAKES);
     expect(states.filter((state) => state === 'skipped')).toHaveLength(1);
     expect(mockInsertChatNote).toHaveBeenCalledWith(CHAT, expect.stringContaining('#42'));
@@ -566,7 +566,7 @@ describe('createGitHubPrReviewHandler', () => {
     await createGitHubPrReviewHandler()(reviewEvent());
     await createGitHubPrReviewHandler()(reviewEvent());
 
-    const events = await db.store.codeProjects.listPrEvents(SUB, 10);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 10);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({ conclusion: 'dismissed', wakeState: null });
   });
@@ -587,7 +587,7 @@ describe('a re-run on GitHub', () => {
     runIs('success', 2);
     await createGitHubPrPipelineHandler()(workflowRunEvent([42]));
 
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events.map((event) => event.conclusion).sort()).toEqual(['failure', 'success']);
     expect(events.every((event) => event.wakeState === 'pending')).toBe(true);
   });
@@ -662,7 +662,7 @@ describe('createBitbucketPrPipelineHandler', () => {
     statusIs('success', '2026-12-06T10:05:00Z');
     await createBitbucketPrPipelineHandler()(commitStatusEvent());
 
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events.map((event) => event.conclusion).sort()).toEqual(['running', 'success']);
     expect(events.find((event) => event.conclusion === 'success')?.wakeState).toBe('pending');
   });
@@ -672,7 +672,7 @@ describe('createBitbucketPrPipelineHandler', () => {
     statusIs('success', '2026-12-06T10:05:00Z');
     await createBitbucketPrPipelineHandler()(commitStatusEvent());
     await createBitbucketPrPipelineHandler()(commitStatusEvent());
-    expect(await db.store.codeProjects.listPrEvents(SUB, 5)).toHaveLength(1);
+    expect(await db.store.codeSpaces.listPrEvents(SUB, 5)).toHaveLength(1);
   });
 
   it('a second run on the same commit wakes the chat again', async () => {
@@ -682,7 +682,7 @@ describe('createBitbucketPrPipelineHandler', () => {
     statusIs('failure', '2026-12-06T11:30:00Z');
     await createBitbucketPrPipelineHandler()(commitStatusEvent());
 
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events.map((event) => event.wakeState)).toEqual(['pending', 'pending']);
   });
 });
@@ -718,7 +718,7 @@ describe('createBitbucketPrReviewHandler', () => {
       42,
       '{erin}'
     );
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       kind: 'review',
@@ -753,7 +753,7 @@ describe('createBitbucketPrClosedHandler', () => {
     expect(await createBitbucketPrClosedHandler()(merged)).toBeUndefined();
     expect(await createBitbucketPrClosedHandler()(merged)).toBe('skipped');
 
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       kind: 'closed',
@@ -762,7 +762,7 @@ describe('createBitbucketPrClosedHandler', () => {
       detail: { by: 'Dana' },
     });
     // Still watched: the chat decides.
-    expect(await db.store.codeProjects.listChatPrSubscriptions(CHAT)).toHaveLength(1);
+    expect(await db.store.codeSpaces.listChatPrSubscriptions(CHAT)).toHaveLength(1);
   });
 
   it('reaches a watch of reviews alone too', async () => {
@@ -816,7 +816,7 @@ describe('createBitbucketPrCommentHandler', () => {
       42,
       7
     );
-    const events = await db.store.codeProjects.listPrEvents(SUB, 5);
+    const events = await db.store.codeSpaces.listPrEvents(SUB, 5);
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       kind: 'review',

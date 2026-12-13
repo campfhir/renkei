@@ -9,12 +9,12 @@ import (
 // it is named back to the model.
 type place struct {
 	abs string
-	// name is relative to the project folder for what is inside it, and
+	// name is relative to the space folder for what is inside it, and
 	// the absolute path for what is not.
 	name string
 }
 
-// locate resolves a tool's path. A relative path is taken from the project
+// locate resolves a tool's path. A relative path is taken from the space
 // folder; "..", and an absolute path, lead wherever they say. Nothing
 // here keeps a tool inside the folder: the model is told to stay in it
 // unless the work calls for more, and the person is told, before the
@@ -42,7 +42,7 @@ func (p place) shown() string {
 	return p.name
 }
 
-// inGit says whether the path is the project's .git or under it, which no
+// inGit says whether the path is the space's .git or under it, which no
 // tool writes by hand.
 func (p place) inGit() bool {
 	return p.name == ".git" || strings.HasPrefix(p.name, ".git/")

@@ -10,7 +10,7 @@ func unknownTool(tool string) Answer {
 	return failed("This machine's Renkei CLI does not know the tool %s; it may need updating.", tool)
 }
 
-// Run runs one tool call in the project folder and answers it. A tool
+// Run runs one tool call in the space folder and answers it. A tool
 // this CLI does not know — a newer server — answers so, as a failure the
 // model can read; so does anything that panics.
 func Run(ctx context.Context, root, tool string, in Input) (answer Answer) {

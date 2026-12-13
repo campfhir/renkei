@@ -390,7 +390,7 @@ describe('scratch-space scope', () => {
     );
   });
 
-  it('refuses a scope that is not a chat or a project', async () => {
+  it('refuses a scope that is not a chat or a space', async () => {
     const response = await post('/v1/list', { ...TARGET, scope: 'chat:../../other' });
     expect(response.status).toBe(400);
     expect(store.listFiles).not.toHaveBeenCalled();

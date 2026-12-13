@@ -1,7 +1,7 @@
 /**
  * How a code workspace reaches its git host: through the delegate
  * (docs/delegate-key-design.md). `resolveWorkspaceGitAccess` dispatches on
- * the project's `repo.provider` (migration 102's `repo_provider`, one of
+ * the space's `repo.provider` (migration 102's `repo_provider`, one of
  * ATLASSIAN_BITBUCKET or GITHUB) to the matching provider's own scope
  * rule, then asks the delegate for a git TICKET (`grant/git-ticket`): a
  * proxy base the sandbox worker's git uses in place of the host for the
