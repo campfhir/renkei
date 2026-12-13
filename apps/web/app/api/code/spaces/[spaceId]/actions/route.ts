@@ -115,7 +115,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: subject,
     action: set.enabled ? 'code.actions.enabled' : 'code.actions.disabled',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, repository: space.repo.fullName },
   });

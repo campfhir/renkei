@@ -56,7 +56,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.pr.unsubscribed',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: watch.repoFullName,
     details: { spaceId: chat.spaceId, chatId: chat.id, number: watch.prNumber },
   });

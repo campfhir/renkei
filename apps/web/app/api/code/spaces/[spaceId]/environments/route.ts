@@ -70,7 +70,7 @@ export async function PUT(
     recordAuditEvent({
       actorSubject: subject,
       action: 'ci.environments_saved',
-      targetKind: 'code_project',
+      targetKind: 'code_space',
       targetLabel: space.name,
       details: { spaceId, repository: space.repo.fullName, changes },
     });

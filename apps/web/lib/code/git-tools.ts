@@ -615,7 +615,7 @@ export function moreGitTools(deps: GitToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.branch_cleaned_up',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
             spaceId: context.spaceId,

@@ -55,7 +55,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: subject,
     action: 'code.pipelines.run',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: {
       spaceId,

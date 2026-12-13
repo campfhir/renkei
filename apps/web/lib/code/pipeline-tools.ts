@@ -310,7 +310,7 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
               host === GITHUB
                 ? 'code.actions.variables.replaced'
                 : 'code.pipelines.variables.replaced',
-            targetKind: 'code_project',
+            targetKind: 'code_space',
             targetLabel: deps.repoFullName,
             details: {
               spaceId: context.spaceId,

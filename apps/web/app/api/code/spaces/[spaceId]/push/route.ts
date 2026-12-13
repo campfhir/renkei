@@ -73,7 +73,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.push',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, branch: pushed.val.branch, remoteBranch: pushed.val.remoteBranch },
   });

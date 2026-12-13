@@ -137,7 +137,7 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
     recordAuditEvent({
       actorSubject: input.subject,
       action: 'code.variables.saved',
-      targetKind: 'code_project',
+      targetKind: 'code_space',
       targetLabel: space.name,
       details: {
         spaceId: input.spaceId,

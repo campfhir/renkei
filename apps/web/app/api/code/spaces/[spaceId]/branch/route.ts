@@ -167,7 +167,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.branch_switch',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, branch: pulled.val.branch },
   });

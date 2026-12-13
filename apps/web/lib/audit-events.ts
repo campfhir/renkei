@@ -148,9 +148,9 @@ export type AuditAction =
   | 'sandbox.secret.unlocked'
   | 'sandbox.secret.locked'
   | 'sandbox.secret.revoked'
-  | 'code.project.created'
-  | 'code.project.cloned'
-  | 'code.project.deleted'
+  | 'code.space.created'
+  | 'code.space.cloned'
+  | 'code.space.deleted'
   | 'code.env.replaced'
   | 'code.env.deleted'
   /** A person asked for a larger checkout on a code space (details: requestedBytes). */

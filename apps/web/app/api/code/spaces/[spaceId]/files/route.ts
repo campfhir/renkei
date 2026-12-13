@@ -230,7 +230,7 @@ export async function PUT(
       recordAuditEvent({
         actorSubject: session.subject,
         action: 'code.files.uploaded',
-        targetKind: 'code_project',
+        targetKind: 'code_space',
         targetLabel: space.name,
         details: { spaceId, path: path.path, sizeBytes: total },
       });
@@ -295,7 +295,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: session.subject,
     action: fromEditor ? 'code.files.saved' : 'code.files.uploaded',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, path: written.val.path, sizeBytes: written.val.sizeBytes },
   });
@@ -359,7 +359,7 @@ export async function POST(
     recordAuditEvent({
       actorSubject: session.subject,
       action: 'code.files.folder-created',
-      targetKind: 'code_project',
+      targetKind: 'code_space',
       targetLabel: space.name,
       details: { spaceId, path: made.val.path },
     });
@@ -397,7 +397,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.files.created',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, path: written.val.path },
   });
@@ -451,7 +451,7 @@ export async function DELETE(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.files.deleted',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, path: path.path },
   });
@@ -507,7 +507,7 @@ export async function PATCH(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.files.renamed',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, from: from.path, to: to.path },
   });

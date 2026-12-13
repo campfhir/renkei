@@ -160,8 +160,8 @@ export async function createCodeSpace(
   }
   recordAuditEvent({
     actorSubject: subject,
-    action: 'code.project.created',
-    targetKind: 'code_project',
+    action: 'code.space.created',
+    targetKind: 'code_space',
     targetLabel: name,
     details: { spaceId, repository: repo.fullName, branch: branch || null },
   });

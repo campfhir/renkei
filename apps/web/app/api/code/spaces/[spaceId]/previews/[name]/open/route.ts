@@ -85,7 +85,7 @@ export async function GET(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.previews.opened',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, chatId: chatId ?? null, name: preview.name, port: port.port },
   });

@@ -196,7 +196,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
             recordAuditEvent({
               actorSubject: context.subject,
               action: 'ci.pipeline_written',
-              targetKind: 'code_project',
+              targetKind: 'code_space',
               targetLabel: space.name,
               details: {
                 spaceId: context.spaceId,
@@ -321,7 +321,7 @@ export function ciTools(deps: CiToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'ci.pipeline_saved',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: space.name,
           details: {
             spaceId: context.spaceId,

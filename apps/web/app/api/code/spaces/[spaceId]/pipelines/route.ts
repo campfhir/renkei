@@ -101,7 +101,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: subject,
     action: set.enabled ? 'code.pipelines.enabled' : 'code.pipelines.disabled',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, repository: space.repo.fullName },
   });

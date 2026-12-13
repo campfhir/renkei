@@ -70,7 +70,7 @@ export async function GET(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.files.downloaded',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, chatId: chatId ?? null, path: path.path || '.', kind: got.val.kind },
   });

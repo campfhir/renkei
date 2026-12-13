@@ -275,7 +275,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.subscribed',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
             spaceId: context.spaceId,
@@ -331,7 +331,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.unsubscribed',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: { spaceId: context.spaceId, chatId: context.chatId, number },
         });
@@ -426,7 +426,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.pr.merged',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
             spaceId: context.spaceId,

@@ -22,9 +22,8 @@ import { Kysely, sql } from 'kysely';
  *     the address in a notification already sent, and the two tours
  *     (`projects`, `project`) a person has already seen.
  *
- * Left as they were, on purpose: the audit trail's `code_project` /
- * `code.project.*` (append-only; a rename would split one history in
- * two). The sandbox's own names for a space follow in migration 237.
+ * The sandbox's own names for a space follow in migration 237, and the
+ * audit trail's in 238.
  */
 
 /** The tours of the Spaces list and of one space, by the id their progress is kept under. */

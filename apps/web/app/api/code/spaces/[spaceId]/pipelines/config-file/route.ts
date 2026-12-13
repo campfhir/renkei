@@ -94,7 +94,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: subject,
     action: 'code.pipelines.file.committed',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, repository: space.repo.fullName, ref: committed.ref, message },
   });

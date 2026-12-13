@@ -49,7 +49,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: subject,
     action: 'ci.health_token_issued',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     // The hint tells one token from another; the token itself is never recorded.
     details: { spaceId, environment, tokenHint: issued.hint },
@@ -75,7 +75,7 @@ export async function DELETE(
     recordAuditEvent({
       actorSubject: subject,
       action: 'ci.health_token_revoked',
-      targetKind: 'code_project',
+      targetKind: 'code_space',
       targetLabel: space.name,
       details: { spaceId, environment },
     });

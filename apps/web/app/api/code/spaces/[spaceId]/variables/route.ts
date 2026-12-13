@@ -151,7 +151,7 @@ export async function PUT(
     recordAuditEvent({
       actorSubject: subject,
       action: 'code.variables.saved',
-      targetKind: 'code_project',
+      targetKind: 'code_space',
       targetLabel: space.name,
       details: {
         spaceId,

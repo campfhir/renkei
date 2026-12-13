@@ -109,7 +109,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: ready.context.session.subject,
     action: 'code.services.started',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: ready.context.space.name,
     details: {
       spaceId,

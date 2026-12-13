@@ -348,7 +348,7 @@ export function salesforcePullTools(deps: SalesforcePullDeps): LocalTool[] {
         recordAuditEvent({
           actorSubject: context.subject,
           action: 'code.salesforce.pulled',
-          targetKind: 'code_project',
+          targetKind: 'code_space',
           targetLabel: deps.repoFullName,
           details: {
             spaceId: context.spaceId,

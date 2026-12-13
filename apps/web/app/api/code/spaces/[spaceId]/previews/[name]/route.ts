@@ -92,7 +92,7 @@ export async function DELETE(
   recordAuditEvent({
     actorSubject: ready.context.session.subject,
     action: 'code.previews.stopped',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: ready.context.space.name,
     details: { spaceId, chatId: chatId ?? null, name: stopped.val.name, port: stopped.val.port },
   });

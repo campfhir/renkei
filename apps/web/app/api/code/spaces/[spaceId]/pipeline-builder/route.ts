@@ -68,7 +68,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: subject,
     action: 'ci.pipeline_saved',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: {
       spaceId,

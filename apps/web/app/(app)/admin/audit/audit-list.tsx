@@ -47,11 +47,11 @@ function describe(event: AuditEventRow): string {
       return `saved sanitizer script “${event.targetLabel ?? 'unnamed'}”`;
     case 'sanitizer.script_deleted':
       return `deleted sanitizer script “${event.targetLabel ?? 'unnamed'}”`;
-    case 'code.project.created':
+    case 'code.space.created':
       return `created code space “${event.targetLabel ?? 'unnamed'}”`;
-    case 'code.project.cloned':
+    case 'code.space.cloned':
       return `cloned the repository of code space “${event.targetLabel ?? 'unnamed'}”`;
-    case 'code.project.deleted':
+    case 'code.space.deleted':
       return `deleted code space “${event.targetLabel ?? 'unnamed'}”`;
     case 'code.size_requested':
       return `asked for a larger checkout on code space “${event.targetLabel ?? 'unnamed'}”`;

@@ -71,7 +71,7 @@ export async function PUT(
   recordAuditEvent({
     actorSubject: found.session.subject,
     action: 'code.env.replaced',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: found.space.name,
     details: { spaceId, names: replaced.val.variables.map((variable) => variable.name) },
   });
@@ -113,7 +113,7 @@ export async function DELETE(
   recordAuditEvent({
     actorSubject: found.session.subject,
     action: 'code.env.deleted',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: found.space.name,
     details: { spaceId, name: name.name },
   });

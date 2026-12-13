@@ -68,7 +68,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.discard_changes',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, branch: discarded.val.branch },
   });

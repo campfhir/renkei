@@ -63,7 +63,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.size_requested',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, requestedBytes: bytes },
   });

@@ -43,8 +43,8 @@ export async function DELETE(
   if (!deleted || !space) return jsonError(404, 'not-found', 'No such space');
   recordAuditEvent({
     actorSubject: session.subject,
-    action: 'code.project.deleted',
-    targetKind: 'code_project',
+    action: 'code.space.deleted',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: { spaceId, repository: space.repo?.fullName ?? null },
   });

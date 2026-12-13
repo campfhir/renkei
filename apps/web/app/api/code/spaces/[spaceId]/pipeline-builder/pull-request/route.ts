@@ -69,7 +69,7 @@ export async function POST(
   recordAuditEvent({
     actorSubject: subject,
     action: 'ci.pipeline_pull_request',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: space.name,
     details: {
       spaceId,

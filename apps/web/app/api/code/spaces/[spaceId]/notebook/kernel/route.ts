@@ -203,7 +203,7 @@ function started(
   recordAuditEvent({
     actorSubject: session.subject,
     action: 'code.notebook.run',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: spaceName,
     details: { spaceId, path, engine: kernel.engine, python: kernel.python },
   });

@@ -91,7 +91,7 @@ export async function DELETE(
   recordAuditEvent({
     actorSubject: ready.context.session.subject,
     action: 'code.services.stopped',
-    targetKind: 'code_project',
+    targetKind: 'code_space',
     targetLabel: ready.context.space.name,
     details: { spaceId, name: stopped.val.name, image: stopped.val.image },
   });
