@@ -1633,6 +1633,7 @@ export interface ProjectBots {
   agent_id: string;
   brought_by: string;
   created_at: Generated<Timestamp>;
+  focus: string | null;
   project_id: string;
 }
 
@@ -1680,6 +1681,7 @@ export interface ProjectDeliverables {
 
 export interface ProjectMembers {
   added_by: string;
+  bots_lead: Generated<boolean>;
   created_at: Generated<Timestamp>;
   note: string | null;
   project_id: string;

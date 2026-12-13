@@ -23,6 +23,8 @@ export interface MemberView {
   note: string | null;
   /** One of the people who say yes to the charter. */
   sponsor: boolean;
+  /** Their rule here: work given to them goes straight to one of their bots. */
+  botsLead: boolean;
 }
 
 export interface DeliverableView {

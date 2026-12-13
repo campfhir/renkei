@@ -54,9 +54,11 @@ export default function BotWork({
     if (result.data) dispatch({ type: 'loaded', work: result.data.work });
   }, [url]);
 
+  // Handing the work to a bot starts it, so look again when the bot changes.
+  const helperId = helper?.agentId ?? null;
   useEffect(() => {
     void load();
-  }, [load]);
+  }, [load, helperId]);
 
   const again = looksAgain(state);
   useEffect(() => {
@@ -104,7 +106,7 @@ export default function BotWork({
               Ask
             </Button>
             <span className="text-xs text-gray-500 dark:text-gray-400">
-              It is told about this deliverable and the project. Its answer shows here for everyone.
+              It knows this deliverable and the project. What it does shows here for everyone.
             </span>
           </div>
           {state.error ? <Notice tone="error">{state.error}</Notice> : null}
@@ -115,7 +117,7 @@ export default function BotWork({
           {state.work === null
             ? 'Loading…'
             : helper
-              ? `${helper.name} has not been asked for anything here yet.`
+              ? `${helper.name} has not started on this yet.`
               : null}
         </p>
       ) : (

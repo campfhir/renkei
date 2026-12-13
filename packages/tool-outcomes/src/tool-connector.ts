@@ -67,6 +67,7 @@ const PREFIXES: [string, string][] = [
   ['mirth_', 'mirth'],
   ['admanager_', 'admanager'],
   ['card_', 'cards'],
+  ['project_', 'projects'],
   ['agent_', 'agents'],
   ['log_', 'logs'],
   ['user_memory_', 'user-memory'],

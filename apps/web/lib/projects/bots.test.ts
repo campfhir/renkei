@@ -1,6 +1,10 @@
 import {
   askBotRefusal,
+  botDeliverableRefusal,
   botTask,
+  leadCandidates,
+  leadChoice,
+  leadPrompt,
   bringBotRefusal,
   helperOptions,
   helperRefusal,
@@ -8,8 +12,8 @@ import {
   workIsLive,
 } from './bots';
 
-const writer = { agentId: 'writer', broughtBy: 'bob', enabled: true };
-const watcher = { agentId: 'watcher', broughtBy: 'ann', enabled: true };
+const writer = { agentId: 'writer', broughtBy: 'bob', enabled: true, focus: null };
+const watcher = { agentId: 'watcher', broughtBy: 'ann', enabled: true, focus: null };
 const bots = [writer, watcher];
 
 describe('bringing a bot in', () => {
@@ -34,20 +38,69 @@ describe('a bot helping with a deliverable', () => {
     expect(helperOptions(bots, { ownerSubject: null })).toEqual([]);
   });
 
-  it('is chosen by its owner or whoever changes the plan', () => {
+  it('is handed the work by the person it was given to, and by nobody else', () => {
     const bobs = { ownerSubject: 'bob' };
-    expect(helperRefusal('contributor', 'bob', bobs, bots, 'writer')).toBeNull();
-    expect(helperRefusal('manager', 'ann', bobs, bots, 'writer')).toBeNull();
-    expect(helperRefusal('contributor', 'dan', bobs, bots, 'writer')).toMatch(/someone else/);
-    expect(helperRefusal('contributor', 'bob', bobs, bots, 'watcher')).toMatch(/brought it in/);
-    expect(helperRefusal('manager', 'ann', { ownerSubject: null }, bots, 'watcher')).toMatch(
-      /owner first/
+    expect(helperRefusal('bob', bobs, bots, 'writer')).toBeNull();
+    expect(helperRefusal('ann', bobs, bots, 'writer')).toMatch(/person it was given to/);
+    expect(helperRefusal('bob', bobs, bots, 'watcher')).toMatch(/brought it in/);
+    expect(helperRefusal('ann', { ownerSubject: null }, bots, 'watcher')).toMatch(/owner first/);
+  });
+
+  it('is taken back by that person', () => {
+    expect(helperRefusal('bob', { ownerSubject: 'bob' }, bots, null)).toBeNull();
+    expect(helperRefusal('ann', { ownerSubject: 'bob' }, bots, null)).toMatch(/given to/);
+  });
+
+  it('changes only the work handed to it, unless its person changes the plan', () => {
+    expect(botDeliverableRefusal('contributor', { helperAgentId: 'writer' }, 'writer')).toBeNull();
+    expect(botDeliverableRefusal('contributor', { helperAgentId: null }, 'writer')).toMatch(
+      /not handed to you/
+    );
+    expect(botDeliverableRefusal('manager', { helperAgentId: null }, 'watcher')).toBeNull();
+    expect(
+      botDeliverableRefusal('product_owner', { helperAgentId: 'writer' }, 'watcher')
+    ).toBeNull();
+  });
+});
+
+describe("a person's bots taking the lead", () => {
+  const reader = { agentId: 'reader', broughtBy: 'bob', enabled: false, focus: 'Research' };
+
+  it('is among their own bots that are switched on', () => {
+    expect(leadCandidates([writer, watcher, reader], 'bob')).toEqual([writer]);
+    expect(leadCandidates([writer, watcher], 'cat')).toEqual([]);
+  });
+
+  it('shows the model the work and what each bot is for', () => {
+    expect(
+      leadPrompt(
+        {
+          name: 'Welcome emails',
+          milestone: 'Design',
+          doneWhen: [{ text: 'Three drafted', met: false }],
+        },
+        [
+          { agentId: 'writer', name: 'Writer', description: 'Drafts text', focus: 'Emails' },
+          { agentId: 'reader', name: 'Reader', description: null, focus: null },
+        ]
+      )
+    ).toBe(
+      [
+        'Work to hand out: Welcome emails (milestone: Design)',
+        'It is done when:',
+        '- Three drafted',
+        '',
+        'The bots that could take it:',
+        '- writer: Writer — here for: Emails — Drafts text',
+        '- reader: Reader',
+      ].join('\n')
     );
   });
 
-  it('can always be taken off by them', () => {
-    expect(helperRefusal('contributor', 'bob', { ownerSubject: 'bob' }, bots, null)).toBeNull();
-    expect(helperRefusal('manager', 'ann', { ownerSubject: null }, bots, null)).toBeNull();
+  it('takes the choice only when it is one of them', () => {
+    expect(leadChoice([writer], 'writer')).toBe('writer');
+    expect(leadChoice([writer], 'watcher')).toBeNull();
+    expect(leadChoice([writer], undefined)).toBeNull();
   });
 });
 
@@ -71,58 +124,71 @@ describe('asking the bot for work', () => {
     expect(workIsLive([])).toBe(false);
   });
 
+  const emails = {
+    ask: '  Draft the welcome email. ',
+    person: 'Bob',
+    focus: 'Emails and copy',
+    project: { id: 'p1', name: 'Client portal', goal: 'Onboard clients in a day' },
+    charter: {
+      why: 'Onboarding takes weeks',
+      done: [],
+      inScope: ['Welcome emails'],
+      outOfScope: ['Billing'],
+      decides: [],
+      risks: [],
+    },
+    milestone: 'Design',
+    deliverable: {
+      id: 'd1',
+      name: 'Welcome emails',
+      dueDate: '2027-03-12',
+      doneWhen: [
+        { text: 'Three emails drafted', met: false },
+        { text: 'Tone agreed', met: true },
+      ],
+    },
+  };
+
   it('hands the bot the ask and what it is part of', () => {
-    const task = botTask({
-      ask: '  Draft the welcome email. ',
-      project: { name: 'Client portal', goal: 'Onboard clients in a day' },
-      charter: {
-        why: 'Onboarding takes weeks',
-        done: [],
-        inScope: ['Welcome emails'],
-        outOfScope: ['Billing'],
-        decides: [],
-        risks: [],
-      },
-      milestone: 'Design',
-      deliverable: {
-        name: 'Welcome emails',
-        dueDate: '2027-03-12',
-        doneWhen: [
-          { text: 'Three emails drafted', met: false },
-          { text: 'Tone agreed', met: true },
-        ],
-      },
-    });
-    expect(task).toBe(
-      [
-        'Draft the welcome email.',
-        '',
-        'This is for a deliverable on a project. What it is part of:',
-        'Project: Client portal — Onboard clients in a day',
-        'Deliverable: Welcome emails (milestone: Design, due 2027-03-12)',
-        'It is done when:',
-        '- Three emails drafted',
-        '- Tone agreed (already met)',
-        'Why the project exists: Onboarding takes weeks',
-        'In scope:',
-        '- Welcome emails',
-        'Not in scope:',
-        '- Billing',
-      ].join('\n')
-    );
+    expect(botTask(emails).split('\n').slice(0, 13)).toEqual([
+      'Draft the welcome email.',
+      '',
+      'This is a deliverable on a project. It was given to Bob, who handed it to you and stays answerable for it.',
+      'Project: Client portal — Onboard clients in a day (projectId p1)',
+      'Deliverable: Welcome emails (deliverableId d1; milestone: Design, due 2027-03-12)',
+      'It is done when:',
+      '- Three emails drafted',
+      '- Tone agreed (already met)',
+      'Why the project exists: Onboarding takes weeks',
+      'In scope:',
+      '- Welcome emails',
+      'Not in scope:',
+      '- Billing',
+    ]);
+  });
+
+  it('tells the bot what it is there for, to leave alone what does not suit it, and that sign-off is a person’s', () => {
+    const how = botTask(emails).split('How to work on it:\n')[1];
+    expect(how).toContain('you are there for: Emails and copy');
+    expect(how).toMatch(/outside what you are for.*do not attempt it.*stays with Bob/);
+    expect(how).toMatch(/hand it in \(status in_review\). A person signs it off/);
+    expect(botTask({ ...emails, focus: null })).not.toContain('you are there for');
   });
 
   it('says only what there is to say', () => {
     const task = botTask({
       ask: 'Find the client list',
-      project: { name: 'Move', goal: null },
+      person: 'Ann',
+      focus: null,
+      project: { id: 'p2', name: 'Move', goal: null },
       charter: null,
       milestone: 'Prep',
-      deliverable: { name: 'List', dueDate: null, doneWhen: [] },
+      deliverable: { id: 'd2', name: 'List', dueDate: null, doneWhen: [] },
     });
-    expect(task.split('\n').slice(3)).toEqual([
-      'Project: Move',
-      'Deliverable: List (milestone: Prep)',
+    expect(task.split('\n').slice(3, 6)).toEqual([
+      'Project: Move (projectId p2)',
+      'Deliverable: List (deliverableId d2; milestone: Prep)',
+      '',
     ]);
   });
 });

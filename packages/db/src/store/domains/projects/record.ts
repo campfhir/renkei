@@ -38,6 +38,7 @@ export function memberFromRow(row: Selectable<ProjectMembers>): ProjectMemberRec
     role: row.role,
     note: row.note,
     sponsor: row.sponsor,
+    botsLead: row.bots_lead,
     addedBy: row.added_by,
     createdAt: new Date(row.created_at),
   };

@@ -305,8 +305,9 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       fields = (
         <>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            A bot helps with your deliverables. It works with its own tools on your accounts, and
-            only you can ask it for work. Everyone on the project can read what it answers.
+            A bot does work that was given to you, once you hand it over. It works with its own
+            tools on your accounts and may do here what you may. You stay answerable for the work,
+            and everyone on the project can read what it did.
           </p>
           {state.myBots === null ? (
             <p className="text-sm text-gray-500">Loading your bots…</p>
@@ -347,6 +348,22 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
               </ul>
             </fieldset>
           )}
+          {mine.length > 0 ? (
+            <Field
+              label="What is it here for? (optional)"
+              hint="Work is handed to the bot it suits, and a bot leaves alone what is not its to do."
+            >
+              {(id) => (
+                <Input
+                  id={id}
+                  value={form.focus}
+                  onChange={set('focus')}
+                  maxLength={200}
+                  placeholder="Drafting emails and web copy"
+                />
+              )}
+            </Field>
+          ) : null}
         </>
       );
       break;
@@ -354,8 +371,8 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
     case 'removeBot':
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
-          {form.name} stops helping with this project’s deliverables. What it already answered stays
-          where it is.
+          {form.name} stops working on this project’s deliverables. What it already did stays where
+          it is.
         </p>
       );
       break;

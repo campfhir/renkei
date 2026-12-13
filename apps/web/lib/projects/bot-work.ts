@@ -2,8 +2,9 @@
  * A bot's work on a deliverable, server side: handing it a task and
  * reading back what it answered. The task is an ordinary run of the bot
  * (as a chat's ask is: lib/chat/agent-asks.ts), with its own tools and
- * guardrails on its owner's accounts; being on a project gives it
- * nothing more. Who may ask is bots.ts's.
+ * guardrails on its owner's accounts, plus the project's own tools for
+ * that run (`projectOfRun`, packages/agents/src/project-work.ts). Who
+ * may ask is bots.ts's.
  */
 
 import { getDataStore, type ProjectBotAskRecord } from '@renkei/db';
@@ -67,6 +68,9 @@ export async function askProjectBot(input: {
         message: input.task,
         from,
         chat: `${input.deliverable.name} (${input.project.name})`,
+        // What makes this a run on a project: the engine gives it the project's tools.
+        project: input.project.id,
+        deliverable: input.deliverable.id,
       },
     },
     { log: (line, meta) => logger.debug(line, meta) }

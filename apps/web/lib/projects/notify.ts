@@ -24,8 +24,10 @@ export type ProjectNotificationKind =
 
 export function notifyProject(input: {
   kind: ProjectNotificationKind;
-  /** Who did it: they are not told. */
+  /** Who did it: they are not told, unless a bot did it for them. */
   actorSubject: string;
+  /** A bot acted for `actorSubject`: they hear of it like anyone else it concerns. */
+  tellActor?: boolean;
   to: readonly (string | null)[];
   headline: string;
   projectName: string;
@@ -33,7 +35,8 @@ export function notifyProject(input: {
   refUrl: string;
 }): void {
   const readers = [...new Set(input.to)].filter(
-    (subject): subject is string => subject !== null && subject !== input.actorSubject
+    (subject): subject is string =>
+      subject !== null && (input.tellActor === true || subject !== input.actorSubject)
   );
   void (async () => {
     const keyring = loadKeyring('TOKEN_ENCRYPTION_KEY');

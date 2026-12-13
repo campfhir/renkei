@@ -1,14 +1,21 @@
 /**
- * Bots on a project: a person who does work on it brings in a bot of
- * their own to help them. The bot has no role. It works for the person
- * who brought it, with its own tools on that person's accounts, and it
- * leaves the project when they do.
+ * Bots on a project: a person who does work on it brings in bots of
+ * their own, each for what it is good at. A bot has no role. It works
+ * for the person who brought it, with its own tools on that person's
+ * accounts; on the project it may do what that person may, and it
+ * leaves when they do.
  *
- * A bot helps with a deliverable once it is put on one, and only on a
- * deliverable that belongs to the person who brought it. That person
- * asks it for work from the deliverable's page; what it answers is kept
- * there for everyone on the project to read. Pure: the routes refuse by
- * these rules and the screens offer by them.
+ * Work is always given to a person, who stays answerable for it. Once a
+ * deliverable is theirs they hand it to one of their bots, or keep a
+ * rule that their bots take the lead on whatever lands with them. The
+ * bot starts at once: it moves the deliverable along, and hands it in
+ * when what done looks like is met. A bot that is not suited to the
+ * work says so and leaves it with its person. What is a person's to
+ * decide (signing work off, saying yes to a charter) a bot only
+ * proposes, and its owner accepts.
+ *
+ * Pure: the routes and the bots' tools refuse by these rules and the
+ * screens offer by them.
  */
 
 import type { AskPhase } from '@/lib/chat/agent-ask-view';
@@ -18,6 +25,14 @@ import type { DoneWhenItem } from './sign-off';
 
 /** How much a person may hand a bot in one go. */
 export const BOT_TASK_MAX_CHARS = 4_000;
+/** How much a person says about what a bot is on the project for. */
+export const BOT_FOCUS_MAX_CHARS = 200;
+
+/** What a bot is told when work is handed to it with nothing more said. */
+export const PICKUP_ASK = 'Take this on.';
+/** What a bot is told when its work comes back with a note. */
+export const returnedAsk = (note: string): string =>
+  `This was sent back. Put right what the note says, then hand it in again:\n${note}`;
 
 /** A bot on a project, as its screens show it. */
 export interface ProjectBotView {
@@ -26,6 +41,8 @@ export interface ProjectBotView {
   description: string | null;
   /** The subject of who brought it in: whose bot it is. */
   broughtBy: string;
+  /** What it is on the project for, in their words; null when they said nothing. */
+  focus: string | null;
   /** Switched off by its owner: on the project, but not to be asked. */
   enabled: boolean;
 }
@@ -80,24 +97,46 @@ export function helperOptions<T extends Bot>(
 }
 
 /**
- * Why this person may not put `agentId` on a deliverable (null takes the
- * bot off it), or null when they may: its owner or whoever changes the
- * plan chooses, from the bots its owner brought in.
+ * Why this person may not hand a deliverable to the bot `agentId` (null
+ * takes it back), or null when they may: work is given to a person, and
+ * it is theirs to hand on to one of their own bots.
  */
 export function helperRefusal(
-  role: ProjectRole,
   subject: string,
   deliverable: { ownerSubject: string | null },
   bots: readonly Bot[],
   agentId: string | null
 ): string | null {
-  if (deliverable.ownerSubject !== subject && !canChangePlan(role))
-    return 'This deliverable belongs to someone else.';
-  if (agentId === null) return null;
   if (deliverable.ownerSubject === null) return 'Give the deliverable an owner first.';
+  if (deliverable.ownerSubject !== subject)
+    return 'Work is handed to a bot by the person it was given to.';
+  if (agentId === null) return null;
   return helperOptions(bots, deliverable).some((bot) => bot.agentId === agentId)
     ? null
-    : 'A bot helps with the work of the person who brought it in.';
+    : 'A bot works on what was given to the person who brought it in.';
+}
+
+/**
+ * Why a bot may not change this deliverable, or null when it may: a bot
+ * of someone who changes the plan may, as they may; any other bot only
+ * the work that was handed to it.
+ */
+export function botDeliverableRefusal(
+  role: ProjectRole,
+  deliverable: { helperAgentId: string | null },
+  agentId: string
+): string | null {
+  return canChangePlan(role) || deliverable.helperAgentId === agentId
+    ? null
+    : 'This deliverable was not handed to you. Leave it to whoever it was given to.';
+}
+
+/** The bots that could take the lead on a person's work: theirs, and switched on. */
+export function leadCandidates<T extends Bot & { enabled: boolean }>(
+  bots: readonly T[],
+  ownerSubject: string
+): T[] {
+  return bots.filter((bot) => bot.broughtBy === ownerSubject && bot.enabled);
 }
 
 /** Why this person may not ask the deliverable's bot for work, or null when they may. */
@@ -124,21 +163,31 @@ const list = (title: string, lines: readonly string[]): string[] =>
   lines.length > 0 ? [`${title}:`, ...lines.map((line) => `- ${line}`)] : [];
 
 /**
- * What a bot is handed: the person's ask, then what it is for — the
+ * What a bot is handed: what it is asked, then what it is part of — the
  * project, the charter in force and the deliverable with what done
- * looks like — so its answer fits the work and not just the sentence.
+ * looks like — and how to work on it: move it along, hand it in when it
+ * is done, and leave alone what it is not suited for.
  */
 export function botTask(input: {
   ask: string;
-  project: { name: string; goal: string | null };
+  /** Who the bot works for here, by name. */
+  person: string;
+  /** What the bot is on the project for, in its person's words. */
+  focus: string | null;
+  project: { id: string; name: string; goal: string | null };
   charter: CharterText | null;
   milestone: string;
-  deliverable: { name: string; dueDate: string | null; doneWhen: readonly DoneWhenItem[] };
+  deliverable: {
+    id: string;
+    name: string;
+    dueDate: string | null;
+    doneWhen: readonly DoneWhenItem[];
+  };
 }): string {
-  const { project, charter, deliverable } = input;
+  const { project, charter, deliverable, person } = input;
   const about = [
-    `Project: ${project.name}${project.goal ? ` — ${project.goal}` : ''}`,
-    `Deliverable: ${deliverable.name} (milestone: ${input.milestone}${deliverable.dueDate ? `, due ${deliverable.dueDate}` : ''})`,
+    `Project: ${project.name}${project.goal ? ` — ${project.goal}` : ''} (projectId ${project.id})`,
+    `Deliverable: ${deliverable.name} (deliverableId ${deliverable.id}; milestone: ${input.milestone}${deliverable.dueDate ? `, due ${deliverable.dueDate}` : ''})`,
     ...list(
       'It is done when',
       deliverable.doneWhen.map((item) => `${item.text}${item.met ? ' (already met)' : ''}`)
@@ -154,7 +203,41 @@ export function botTask(input: {
   return [
     input.ask.trim(),
     '',
-    'This is for a deliverable on a project. What it is part of:',
+    `This is a deliverable on a project. It was given to ${person}, who handed it to you and stays answerable for it.`,
     ...about,
+    '',
+    'How to work on it:',
+    ...(input.focus ? [`- On this project you are there for: ${input.focus}`] : []),
+    `- First decide whether this is work for you. If it is outside what you are for, or your tools cannot do it, do not attempt it and change nothing: finish, and say what is missing. It stays with ${person}.`,
+    '- Otherwise mark it in progress (project_deliverable_update), do the work, and tick off what done looks like as each line is met.',
+    `- When every line is met, hand it in (status in_review). A person signs it off; that is never yours to do. If something is still open, leave it in progress and say what ${person} needs to do.`,
+    '- Your finish_run `result` is shown on the deliverable as your work, for everyone on the project: put the work itself there, complete on its own.',
   ].join('\n');
+}
+
+/** What the model choosing a lead bot is shown: the work, and each bot with what it is for. */
+export function leadPrompt(
+  deliverable: { name: string; milestone: string; doneWhen: readonly DoneWhenItem[] },
+  candidates: readonly Pick<ProjectBotView, 'agentId' | 'name' | 'description' | 'focus'>[]
+): string {
+  return [
+    `Work to hand out: ${deliverable.name} (milestone: ${deliverable.milestone})`,
+    ...list(
+      'It is done when',
+      deliverable.doneWhen.map((item) => item.text)
+    ),
+    '',
+    'The bots that could take it:',
+    ...candidates.map(
+      (bot) =>
+        `- ${bot.agentId}: ${bot.name}${bot.focus ? ` — here for: ${bot.focus}` : ''}${bot.description ? ` — ${bot.description}` : ''}`
+    ),
+  ].join('\n');
+}
+
+/** The bot the model chose, when it is one of the candidates; null for none of them. */
+export function leadChoice(candidates: readonly Bot[], chosen: unknown): string | null {
+  return typeof chosen === 'string' && candidates.some((bot) => bot.agentId === chosen)
+    ? chosen
+    : null;
 }

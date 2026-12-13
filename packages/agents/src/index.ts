@@ -121,6 +121,15 @@ export {
   type BotAudience,
   type RunOwnership,
 } from './organization-bot';
+export {
+  allowedActionsForRun,
+  PROJECT_OWNER_DECIDES_TOOLS,
+  PROJECT_READ_TOOLS,
+  PROJECT_TOOLS,
+  PROJECT_WORK_TOOLS,
+  projectOfRun,
+  toolsForRun,
+} from './project-work';
 export { UNTRUSTED_RULE, UNTRUSTED_TAG, unfenceUntrusted, untrustedBlock } from './untrusted';
 export {
   computeNextRun,

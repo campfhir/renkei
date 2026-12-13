@@ -86,6 +86,7 @@ async function viewsOf(
                 role: member.role,
                 note: member.note,
                 sponsor: member.sponsor,
+                botsLead: member.botsLead,
               },
             ]
           : []
@@ -151,6 +152,7 @@ async function viewsOf(
                     name: agent.name,
                     description: agent.description,
                     broughtBy: bot.broughtBy,
+                    focus: bot.focus,
                     enabled: agent.enabled,
                   },
                 ]

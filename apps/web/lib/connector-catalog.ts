@@ -622,6 +622,23 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
+    capabilityKey: 'projects',
+    // No connector_configs row: projects are Renkei's own and need no
+    // credentials. A bot brought into a project gets these on the work it
+    // is handed there whether or not they are ticked for it; ticking them
+    // lets it read and change its projects in its other runs too.
+    configKey: 'projects',
+    label: 'Renkei projects',
+    summary:
+      'Read a project’s plan, charter and people, and do on it what its person may: move work along, change the plan, draft the charter.',
+    toolPrefix: 'project_*',
+    category: 'renkei',
+    keywords: ['plan', 'milestone', 'deliverable', 'charter', 'status report'],
+    grantProviders: [],
+    userConnectable: false,
+    togglable: true,
+  },
+  {
     capabilityKey: 'agents',
     // No connector_configs row: agents live entirely in Renkei's own
     // store — the key exists so the identifier stays consistent.

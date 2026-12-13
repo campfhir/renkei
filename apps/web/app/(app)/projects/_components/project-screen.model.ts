@@ -80,8 +80,8 @@ export type Form =
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
   | { kind: 'removePerson'; subject: string; name: string }
-  /** One of this person's own bots, to bring in to help them. */
-  | { kind: 'bot'; chosen: string }
+  /** One of this person's own bots to bring in, and what it is there for. */
+  | { kind: 'bot'; chosen: string; focus: string }
   /** The yes-or-no before a bot is taken off the project. */
   | { kind: 'removeBot'; agentId: string; name: string }
   /** Who says yes to the charter, and how many of them it needs. */
@@ -116,6 +116,7 @@ export type FormField =
   | 'note'
   | 'summary'
   | 'lines'
+  | 'focus'
   | keyof CharterText;
 
 /** One of the person's own bots, as the bring-in form lists it. */
@@ -307,22 +308,37 @@ export function bringable(state: ScreenState): MyBot[] {
 export const mayRemoveBot = (project: ProjectView, me: string, bot: ProjectBotView): boolean =>
   removeBotRefusal(project.myRole, me, bot) === null;
 
+export interface LeadOffers {
+  /** Offered the rule at all: they do work here and have a bot on the project. */
+  offered: boolean;
+  /** Their bots take the lead on work given to them. */
+  on: boolean;
+}
+
+/** This person's "my bots take the lead" rule on the project. */
+export function leadOffers(project: ProjectView, me: string): LeadOffers {
+  return {
+    offered: mayBringBot(project, me) && project.bots.some((bot) => bot.broughtBy === me),
+    on: project.members.find((member) => member.subject === me)?.botsLead ?? false,
+  };
+}
+
 export interface HelperOffers {
-  /** The bot helping with the deliverable; null for none. */
+  /** The bot the deliverable was handed to; null for none. */
   helper: ProjectBotView | null;
-  /** The bots this person may put on it; empty when that is not theirs to choose, or its owner brought none. */
+  /** The bots this person may hand it to: their own, when the deliverable is theirs; else empty. */
   options: ProjectBotView[];
   /** Why this person cannot ask the bot for work; null when they can. */
   askRefusal: string | null;
 }
 
-/** A deliverable's bot: which it is, who may change it, and who may ask it. */
+/** A deliverable's bot: which it is, who may hand the work over, and who may ask it. */
 export function helperOffers(
   project: ProjectView,
   me: string,
   deliverable: DeliverableView
 ): HelperOffers {
-  const mayChoose = helperRefusal(project.myRole, me, deliverable, project.bots, null) === null;
+  const mayChoose = helperRefusal(me, deliverable, project.bots, null) === null;
   return {
     helper: project.bots.find((bot) => bot.agentId === deliverable.helperAgentId) ?? null,
     options: mayChoose ? helperOptions(project.bots, deliverable) : [],
@@ -566,7 +582,11 @@ export function formCall(state: ScreenState): Call | null {
       return { method: 'DELETE', url: `${base}/members`, body: { subject: form.subject } };
     case 'bot':
       if (!form.chosen) return null;
-      return { method: 'PUT', url: `${base}/bots`, body: { agentId: form.chosen } };
+      return {
+        method: 'PUT',
+        url: `${base}/bots`,
+        body: { agentId: form.chosen, focus: form.focus.trim() || null },
+      };
     case 'removeBot':
       return { method: 'DELETE', url: `${base}/bots`, body: { agentId: form.agentId } };
     case 'sponsors':
@@ -634,6 +654,8 @@ export const calls = (projectId: string) => {
       body: { done },
     }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
+    /** This person's bots take the lead on work given to them, or stop. */
+    botsLead: (lead: boolean): Call => ({ method: 'PATCH', url: `${base}/bots`, body: { lead } }),
     /** Send the draft to the sponsor, or (the sponsor) approve it. */
     charterStep: (id: string, step: 'send' | 'approve'): Call => ({
       method: 'PATCH',

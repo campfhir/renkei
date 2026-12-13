@@ -1,0 +1,530 @@
+/**
+ * What is done to a project, by a person or by a bot acting for one:
+ * the plan changed, a deliverable moved along, handed to a bot, handed
+ * in, signed off or sent back, the charter written and answered. The
+ * project's routes and the bots' tools (lib/mcp-tools/projects) both
+ * end here, so a bot is held to exactly what its person may do
+ * (roles.ts, charter.ts, sign-off.ts, bots.ts say what that is).
+ *
+ * Each answers done, or the refusal to pass on: a status, a code and
+ * the sentence.
+ */
+
+import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
+import { openText, sealText } from '@/lib/chat/content-crypto';
+import { getIdentityDisplay } from '@/lib/identity';
+import { logger } from '@/lib/logger';
+import { whoIs } from '@/lib/log-actor';
+import { isUuid } from '@/lib/uuid';
+import { askProjectBot } from './bot-work';
+import {
+  botDeliverableRefusal,
+  botTask,
+  helperRefusal,
+  leadCandidates,
+  PICKUP_ASK,
+  returnedAsk,
+} from './bots';
+import { charterInForce, charterRefusal, openCharter } from './charter';
+import { pickLeadBot } from './lead-bot';
+import { notifyProject } from './notify';
+import { lockedReason, projectCipher } from './project-keys';
+import { loadProject, ownerRefusal } from './projects';
+import {
+  readCharterDecision,
+  readCharterDraft,
+  readDeliverable,
+  readDeliverableChange,
+  readHelper,
+  readMilestone,
+  readMilestoneChange,
+  readSendBack,
+} from './requests';
+import { canChangePlan, deliverableChangeRefusal, isProjectRole, type ProjectRole } from './roles';
+import { settleCharter } from './settle-charter';
+import { sendBackRefusal, signersOf, signsOff } from './sign-off';
+
+/** Who is acting on a project: a person on it, or one of their bots for them. */
+export interface ProjectActor {
+  /** The person: the one at the keyboard, or the bot's. */
+  subject: string;
+  role: ProjectRole;
+  project: ProjectRecord;
+  /** The bot acting for them; null when it is the person themselves. */
+  bot: { agentId: string; name: string } | null;
+}
+
+export interface Refused {
+  ok: false;
+  status: number;
+  code: string;
+  error: string;
+}
+export type Done<T = unknown> = ({ ok: true } & T) | Refused;
+
+const refuse = (status: number, code: string, error: string): Refused => ({
+  ok: false,
+  status,
+  code,
+  error,
+});
+const invalid = (error: string): Refused => refuse(400, 'invalid', error);
+const refused = (error: string): Refused => refuse(403, 'refused', error);
+const PLAN_ONLY = refuse(
+  403,
+  'read-only',
+  'Only the project manager and product owner change the plan.'
+);
+const NO_DELIVERABLE = refuse(404, 'not-found', 'No such deliverable');
+const NO_MILESTONE = refuse(404, 'not-found', 'No such milestone');
+const NO_DRAFT = refuse(404, 'not-found', 'No such draft of the charter');
+const NO_PROJECT = refuse(404, 'not-found', 'No such project');
+
+async function personName(subject: string): Promise<string> {
+  const identity = await getIdentityDisplay(subject);
+  return identity?.displayName || identity?.email || 'Someone';
+}
+
+/** Who did it, as a headline says it: "Ada Lovelace", or "Writer, for Ada Lovelace". */
+async function nameOf(actor: ProjectActor): Promise<string> {
+  const person = await personName(actor.subject);
+  return actor.bot ? `${actor.bot.name}, for ${person}` : person;
+}
+
+/** What a notification about this actor's step starts from; a bot's person hears of it too. */
+const told = (actor: ProjectActor, refUrl: string) => ({
+  actorSubject: actor.subject,
+  tellActor: actor.bot !== null,
+  projectName: actor.project.name,
+  refUrl,
+});
+
+/** The project's seal as the actor, or the refusal when its key does not open for them. */
+async function sealer(
+  actor: ProjectActor
+): Promise<{ ok: true; seal: (text: string) => string } | Refused> {
+  const cipher = await projectCipher(actor.project, actor.subject);
+  if (cipher.unavailable)
+    return refuse(
+      409,
+      'locked',
+      lockedReason(cipher) ?? 'This could not be sealed under the project’s key; nothing was saved.'
+    );
+  return {
+    ok: true,
+    seal: (text) => {
+      const sealed = sealText(text, cipher);
+      if (!sealed.ok) throw new Error('the project key stopped sealing mid-request');
+      return sealed.val;
+    },
+  };
+}
+
+// ——— a bot starting on work ———
+
+/**
+ * Start a bot on a deliverable that was handed to it. Best effort: the
+ * step that led here has been made, and a bot that could not be started
+ * is a line in the log and nothing under "Work so far".
+ */
+async function startBot(
+  actor: ProjectActor,
+  deliverableId: string,
+  agentId: string,
+  ask: string
+): Promise<void> {
+  const projectId = actor.project.id;
+  try {
+    const project = await loadProject(actor.subject, projectId);
+    const milestone = project?.milestones.find((item) =>
+      item.deliverables.some((deliverable) => deliverable.id === deliverableId)
+    );
+    const deliverable = milestone?.deliverables.find((item) => item.id === deliverableId);
+    const bot = project?.bots.find((item) => item.agentId === agentId);
+    if (!project || !milestone || !deliverable || !bot || !bot.enabled) return;
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return;
+    await askProjectBot({
+      subject: bot.broughtBy,
+      project,
+      deliverable,
+      agentId,
+      task: botTask({
+        ask,
+        person: await personName(bot.broughtBy),
+        focus: bot.focus,
+        project,
+        charter: charterInForce(project.charters)?.text ?? null,
+        milestone: milestone.name,
+        deliverable,
+      }),
+      sealed: sealing.seal(ask),
+    });
+  } catch (error) {
+    logger.warn(
+      'a bot was handed work on the project "{project}" by {actor} but could not be started on it; the work stays with its person: {error}',
+      {
+        component: 'projects/acting',
+        ...(await whoIs(actor.subject)),
+        project: actor.project.name,
+        projectId,
+        deliverableId,
+        agentId,
+        error: error instanceof Error ? error.message : String(error),
+      }
+    );
+  }
+}
+
+/**
+ * A deliverable has just become `ownerSubject`'s: when their rule is
+ * that their bots take the lead, hand it to the one it suits and start
+ * it.
+ */
+async function leadOn(
+  actor: ProjectActor,
+  deliverableId: string,
+  ownerSubject: string | null
+): Promise<void> {
+  if (!ownerSubject) return;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const member = await store.projects.member(projectId, ownerSubject);
+  if (!member?.botsLead) return;
+  const project = await loadProject(actor.subject, projectId);
+  const milestone = project?.milestones.find((item) =>
+    item.deliverables.some((deliverable) => deliverable.id === deliverableId)
+  );
+  const deliverable = milestone?.deliverables.find((item) => item.id === deliverableId);
+  if (!project || !milestone || !deliverable) return;
+  const agentId = await pickLeadBot(
+    ownerSubject,
+    { name: deliverable.name, milestone: milestone.name, doneWhen: deliverable.doneWhen },
+    leadCandidates(project.bots, ownerSubject)
+  );
+  if (!agentId) return;
+  await store.projects.updateDeliverable(projectId, deliverableId, { helperAgentId: agentId });
+  await startBot(actor, deliverableId, agentId, PICKUP_ASK);
+}
+
+// ——— the plan ———
+
+export async function addMilestone(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ milestoneId: string }>> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  const read = readMilestone(body);
+  if (!read.ok) return invalid(read.error);
+  const milestoneId = await getDataStore().projects.addMilestone(actor.project.id, read.value);
+  return { ok: true, milestoneId };
+}
+
+export async function changeMilestone(
+  actor: ProjectActor,
+  milestoneId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  if (!isUuid(milestoneId)) return NO_MILESTONE;
+  const read = readMilestoneChange(body);
+  if (!read.ok) return invalid(read.error);
+  const { done, ...rest } = read.value;
+  const updated = await getDataStore().projects.updateMilestone(actor.project.id, milestoneId, {
+    ...rest,
+    ...(done === undefined ? {} : { doneAt: done ? new Date() : null }),
+  });
+  return updated ? { ok: true } : NO_MILESTONE;
+}
+
+export async function addDeliverable(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ deliverableId: string }>> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  const read = readDeliverable(body);
+  if (!read.ok) return invalid(read.error);
+  const { milestoneId, ...deliverable } = read.value;
+  const projectId = actor.project.id;
+  const unfit = await ownerRefusal(projectId, deliverable.ownerSubject);
+  if (unfit) return invalid(unfit);
+  const deliverableId = isUuid(milestoneId)
+    ? await getDataStore().projects.addDeliverable(projectId, milestoneId, deliverable)
+    : null;
+  if (!deliverableId) return NO_MILESTONE;
+  await leadOn(actor, deliverableId, deliverable.ownerSubject);
+  return { ok: true, deliverableId };
+}
+
+// ——— one deliverable ———
+
+/**
+ * Change a deliverable: `{ sendBack: note }` sends it back, `{ helper }`
+ * hands it to one of its owner's bots (or takes it back), anything else
+ * is a change to its name, date, owner, status or what done looks like.
+ * `decides` false is a caller that may move work along but not judge it:
+ * it cannot make a deliverable done or open a done one again.
+ */
+export async function changeDeliverable(
+  actor: ProjectActor,
+  deliverableId: string,
+  body: unknown,
+  decides = true
+): Promise<Done> {
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const [deliverables, memberRows] = await Promise.all([
+    store.projects.listDeliverables([projectId]),
+    store.projects.listMembers([projectId]),
+  ]);
+  const deliverable = deliverables.find((row) => row.id === deliverableId);
+  if (!deliverable) return NO_DELIVERABLE;
+  if (actor.bot) {
+    const notItsOwn = botDeliverableRefusal(actor.role, deliverable, actor.bot.agentId);
+    if (notItsOwn) return refused(notItsOwn);
+  }
+  const members = memberRows.flatMap((member) =>
+    isProjectRole(member.role) ? [{ subject: member.subject, role: member.role }] : []
+  );
+  const me = actor.subject;
+  const tell = told(actor, `/projects/${projectId}/deliverables/${deliverableId}`);
+
+  const sentBack = readSendBack(body);
+  if (sentBack) {
+    if (!sentBack.ok) return invalid(sentBack.error);
+    if (!decides) return refused('Sending work back is a person’s to decide.');
+    const refusal = sendBackRefusal(members, me, deliverable);
+    if (refusal) return refused(refusal);
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    await store.projects.updateDeliverable(projectId, deliverableId, {
+      status: 'in_progress',
+      reviewedBy: me,
+      reviewedAt: new Date(),
+      reviewNote: sealing.seal(sentBack.value),
+    });
+    notifyProject({
+      ...tell,
+      kind: 'project_sent_back',
+      to: [deliverable.ownerSubject],
+      headline: `${await nameOf(actor)} sent “${deliverable.name}” back with a note`,
+    });
+    // The bot that did the work puts right what the note says.
+    if (deliverable.helperAgentId)
+      await startBot(actor, deliverableId, deliverable.helperAgentId, returnedAsk(sentBack.value));
+    return { ok: true };
+  }
+
+  const helper = readHelper(body);
+  if (helper) {
+    if (actor.bot) return refused('Work is handed to a bot by the person it was given to.');
+    const bots = await store.projects.listBots([projectId]);
+    const refusal = helperRefusal(me, deliverable, bots, helper.agentId);
+    if (refusal) return refused(refusal);
+    await store.projects.updateDeliverable(projectId, deliverableId, {
+      helperAgentId: helper.agentId,
+    });
+    if (helper.agentId && helper.agentId !== deliverable.helperAgentId)
+      await startBot(actor, deliverableId, helper.agentId, PICKUP_ASK);
+    return { ok: true };
+  }
+
+  const read = readDeliverableChange(body);
+  if (!read.ok) return invalid(read.error);
+  const { doneWhen, ...change } = read.value;
+  const moved = change.status !== undefined && change.status !== deliverable.status;
+  if (!decides && moved && (change.status === 'done' || deliverable.status === 'done'))
+    return refused(
+      'Signing work off, and opening it again, is a person’s to decide. Propose it with project_deliverable_sign_off.'
+    );
+  const refusal = deliverableChangeRefusal(
+    actor.role,
+    me,
+    deliverable,
+    read.value,
+    signsOff(members, me)
+  );
+  if (refusal) return refused(refusal);
+  if (change.ownerSubject) {
+    const unfit = await ownerRefusal(projectId, change.ownerSubject);
+    if (unfit) return invalid(unfit);
+  }
+  const patch: DeliverablePatch = { ...change };
+  const handedOn =
+    change.ownerSubject !== undefined && change.ownerSubject !== deliverable.ownerSubject;
+  // A bot works on what was given to its person: it does not follow the work to someone else.
+  if (handedOn) patch.helperAgentId = null;
+  if (doneWhen !== undefined) {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    patch.doneWhen = doneWhen.length > 0 ? sealing.seal(JSON.stringify(doneWhen)) : null;
+  }
+  if (moved && change.status === 'in_review') patch.handedInAt = new Date();
+  if (moved && change.status === 'done') {
+    patch.reviewedBy = me;
+    patch.reviewedAt = new Date();
+    patch.reviewNote = null;
+  }
+  const updated = await store.projects.updateDeliverable(projectId, deliverableId, patch);
+  if (!updated) return NO_DELIVERABLE;
+  if (moved && change.status === 'in_review')
+    notifyProject({
+      ...tell,
+      kind: 'project_sign_off_waiting',
+      to: signersOf(members).map((member) => member.subject),
+      headline: `${await nameOf(actor)} handed in “${deliverable.name}” for you to sign off`,
+    });
+  if (moved && change.status === 'done')
+    notifyProject({
+      ...tell,
+      kind: 'project_signed_off',
+      to: [change.ownerSubject ?? deliverable.ownerSubject],
+      headline: `${await nameOf(actor)} signed off “${deliverable.name}”`,
+    });
+  if (handedOn) await leadOn(actor, deliverableId, change.ownerSubject ?? null);
+  return { ok: true };
+}
+
+// ——— the charter ———
+
+/** A new version of the charter, as a draft; its id. */
+export async function writeCharter(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ id: string }>> {
+  const read = readCharterDraft(body);
+  if (!read.ok) return invalid(read.error);
+  const project = await loadProject(actor.subject, actor.project.id);
+  if (!project) return NO_PROJECT;
+  const refusal = charterRefusal(actor, project, 'write');
+  if (refusal) return refused(refusal);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const id = await getDataStore().projects.addCharter(project.id, {
+    authorSubject: actor.subject,
+    body: sealing.seal(JSON.stringify(read.value.text)),
+    summary: read.value.summary ? sealing.seal(read.value.summary) : null,
+  });
+  return id
+    ? { ok: true, id }
+    : refuse(409, 'refused', 'A version is already being written. One at a time.');
+}
+
+/**
+ * The version being written: its text changed, or a step taken with it
+ * (`{ step }`: send, approve, override, sendBack with a note).
+ */
+export async function changeCharter(
+  actor: ProjectActor,
+  charterId: string,
+  body: unknown
+): Promise<Done> {
+  const me = actor.subject;
+  const projectId = actor.project.id;
+  const project = await loadProject(me, projectId);
+  if (!project) return NO_PROJECT;
+  const open = openCharter(project.charters);
+  if (!open || open.id !== charterId) return NO_DRAFT;
+  const store = getDataStore();
+  const tell = told(actor, `/projects/${projectId}?tab=charter`);
+
+  const decision = readCharterDecision(body);
+  if (!decision) {
+    const read = readCharterDraft(body);
+    if (!read.ok) return invalid(read.error);
+    const refusal = charterRefusal(actor, project, 'edit');
+    if (refusal) return refused(refusal);
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    await store.projects.updateCharter(projectId, charterId, {
+      body: sealing.seal(JSON.stringify(read.value.text)),
+      summary: read.value.summary ? sealing.seal(read.value.summary) : null,
+    });
+    return { ok: true };
+  }
+  if (!decision.ok) return invalid(decision.error);
+  const refusal = charterRefusal(actor, project, decision.value.step);
+  if (refusal) return refused(refusal);
+  const name = await nameOf(actor);
+
+  if (decision.value.step === 'send') {
+    await store.projects.updateCharter(projectId, charterId, {
+      status: 'waiting',
+      sentAt: new Date(),
+    });
+    notifyProject({
+      ...tell,
+      kind: 'project_charter_waiting',
+      to: project.sponsors,
+      headline: `${name} sent you the charter of “${project.name}” to approve`,
+    });
+    return { ok: true };
+  }
+  if (decision.value.step === 'sendBack') {
+    const sealing = await sealer(actor);
+    if (!sealing.ok) return sealing;
+    await store.projects.updateCharter(projectId, charterId, {
+      status: 'draft',
+      decidedBy: me,
+      decidedAt: new Date(),
+      note: sealing.seal(decision.value.note),
+    });
+    notifyProject({
+      ...tell,
+      kind: 'project_charter_sent_back',
+      to: [open.authorSubject],
+      headline: `${name} sent the charter of “${project.name}” back with a note`,
+    });
+    return { ok: true };
+  }
+  const fields = {
+    component: 'projects/acting',
+    ...(await whoIs(me)),
+    version: open.version,
+    project: project.name,
+    projectId,
+    ...(actor.bot ? { agentId: actor.bot.agentId, bot: actor.bot.name } : {}),
+  };
+  if (decision.value.step === 'override') {
+    await store.projects.updateCharter(projectId, charterId, {
+      status: 'approved',
+      decidedBy: me,
+      decidedAt: new Date(),
+      note: null,
+      override: true,
+    });
+    logger.info(
+      '{actor} approved version {version} of the charter of the project "{project}" on its sponsors’ behalf',
+      fields
+    );
+  } else {
+    await store.projects.approveCharter(projectId, charterId, me);
+    const settled = await settleCharter({
+      ...project,
+      charters: project.charters.map((charter) =>
+        charter.id === charterId ? { ...charter, approvedBy: [...charter.approvedBy, me] } : charter
+      ),
+    });
+    logger.info(
+      settled
+        ? '{actor} said yes to version {version} of the charter of the project "{project}", which puts it in force'
+        : '{actor} said yes to version {version} of the charter of the project "{project}"; it waits for more sponsors',
+      fields
+    );
+    if (!settled) return { ok: true };
+  }
+  notifyProject({
+    ...tell,
+    kind: 'project_charter_approved',
+    to: [open.authorSubject],
+    headline: `${name} approved the charter of “${project.name}”`,
+  });
+  return { ok: true };
+}
+
+/** What a sealed field of the project says, as the actor; null when its key does not open. */
+export async function openAs(actor: ProjectActor, stored: string | null): Promise<string | null> {
+  if (stored === null) return null;
+  const cipher = await projectCipher(actor.project, actor.subject);
+  return cipher.unavailable ? null : openText(stored, cipher);
+}

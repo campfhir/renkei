@@ -8,7 +8,7 @@
 
 import { isRecord, isString } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
-import { BOT_TASK_MAX_CHARS } from './bots';
+import { BOT_FOCUS_MAX_CHARS, BOT_TASK_MAX_CHARS } from './bots';
 import {
   CHARTER_LINE_MAX_CHARS,
   CHARTER_NOTE_MAX_CHARS,
@@ -152,6 +152,17 @@ export function readBot(body: unknown): string | null {
   return isRecord(body) && typeof body.agentId === 'string' && isUuid(body.agentId)
     ? body.agentId
     : null;
+}
+
+/** `{ focus }`: what a bot is on the project for; undefined when the body does not say. */
+export function readBotFocus(body: unknown): string | null | undefined {
+  if (!isRecord(body) || body.focus === undefined) return undefined;
+  return text(body.focus, BOT_FOCUS_MAX_CHARS);
+}
+
+/** `{ lead }`: a person's "my bots take the lead" rule, on or off; null for anything else. */
+export function readBotsLead(body: unknown): boolean | null {
+  return isRecord(body) && typeof body.lead === 'boolean' ? body.lead : null;
 }
 
 /** `{ task }`: what a bot is asked for, trimmed; refused when empty or too long. */

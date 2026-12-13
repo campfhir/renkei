@@ -286,16 +286,16 @@ export default function DeliverableScreen({
             </Detail>
             <Detail label="Signs off">{signers}</Detail>
             {bot.helper || bot.options.length > 0 ? (
-              <Detail label="Helping">
+              <Detail label="Handed to">
                 {bot.options.length > 0 ? (
                   <Select
                     uiSize="sm"
-                    aria-label="Bot helping with this"
+                    aria-label="Bot doing this work"
                     value={deliverable.helperAgentId ?? ''}
                     disabled={busy}
                     onChange={(event) => change({ helper: event.target.value || null })}
                   >
-                    <option value="">No bot</option>
+                    <option value="">Nobody, I am doing it</option>
                     {bot.options.map((option) => (
                       <option key={option.agentId} value={option.agentId}>
                         {option.name}

@@ -44,8 +44,8 @@ routes refuse by these rules and the screens offer by them):
   A sponsor is a stakeholder who approves the charter, not a fifth role.
 - People are the organization's own: someone is added from the directory,
   so nobody is on a project who cannot sign in to see it.
-- A bot has no role. It comes in with a person, can do no more than that
-  person can, and leaves when they do ("Bots", below).
+- A bot has no role. It comes in with a person, does on the project what
+  that person may, and leaves when they do ("Bots", below).
 
 ## What is stored, and what is read off the plan
 
@@ -59,9 +59,11 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverables` — the work under a milestone: whose it is, when
   it is due (its milestone's day when it has none of its own), and one of
   not started, in progress, in review, done.
-- `project_bots` (migration 242) — the bots on a project and who brought
-  each in; a deliverable names the one helping with it; and
-  `project_bot_asks` keeps what a bot was asked for on a deliverable.
+- `project_bots` (migration 242) — the bots on a project, who brought
+  each in and what it is there for (`focus`, migration 243); a
+  deliverable names the bot it was handed to; `project_bot_asks` keeps
+  what a bot was asked for on a deliverable; and `project_members.bots_lead`
+  (243) is a person's rule that their bots take their work.
 
 How a project is going is **not** stored. Planning, on track, needs
 attention or done; which milestone is next; how far along it is; the
@@ -134,28 +136,62 @@ the step it is at.
 
 ## Bots
 
-Anyone who does work on a project (everyone but a stakeholder) brings in
-a bot of their own from the People tab. The bot helps that person: it is
-put on a deliverable only while the deliverable is theirs, by them or by
-whoever changes the plan, and only they ask it for work. A deliverable
-that changes hands loses its bot; a person who leaves takes their bots
-with them; they or the project manager take a bot off.
+A bot contributes the way its person does. Anyone who does work on a
+project (everyone but a stakeholder) brings in bots of their own from
+the People tab, each with a few words on what it is there for (its
+focus). A bot has no role of its own: on the project it may do what its
+person may, as them, and its person stays answerable. A person who
+leaves takes their bots with them; they or the project manager take a
+bot off.
 
-Asking is a box on the deliverable's page. What is typed goes to the bot
-with what it is part of — the project, the deliverable and what done
-looks like for it, the charter in force — and starts an ordinary run of
-the bot, the same as asking it in a chat: its own tools and guardrails,
-on its owner's accounts, its approvals still its owner's. Being on a
-project gives a bot nothing it did not have, which is why nobody else
-may ask it. The ask is kept with the deliverable (`project_bot_asks`,
-what was typed sealed under the project key), and "Work so far" shows
-each ask and the bot's answer to everyone on the project. Only the
-bot's owner gets the link to the run itself.
+**Work is always given to a person.** The project manager assigns a
+deliverable to someone, and that someone is accountable for it. Once it
+is theirs, they hand it to one of their bots on the deliverable's page
+("Handed to"), or keep the rule _My bots take the lead_ on the People
+tab (`project_members.bots_lead`): then a deliverable that becomes
+theirs goes to their bot at once. With several bots a model picks the
+one whose focus suits the work, or none (`lead-bot.ts`); and every bot
+is told what it is there for and to leave work it is not suited to with
+its person. A deliverable that changes hands loses its bot.
+
+**A bot handed work starts at once.** It is an ordinary run of the bot
+on its owner's accounts, told the project, the charter in force, the
+deliverable and what done looks like. A run that carries a project
+(`projectOfRun`, `packages/agents/src/project-work.ts`) has the
+project's tools (`lib/mcp-tools/projects`, `project_*`) whatever the bot
+has ticked:
+
+- reading: its projects, a project's plan and charter, a deliverable;
+- everyday work, which does not wait for anyone: changing a deliverable
+  (status, handing it in, what done looks like, dates and, for whoever
+  may change the plan, whose it is), adding one, saving a milestone,
+  drafting a charter;
+- what only a person decides, which the bot can only recommend: signing
+  a deliverable off or sending it back, approving or declining a
+  charter. These always wait for the bot's owner to accept
+  (`allowedActionsForRun` takes them out of what a bot may do unasked,
+  whatever its settings say).
+
+Each tool does what the screen's route does, through the same code
+(`lib/projects/acting.ts`), as the bot's person: so a project
+manager's bot can change the plan, and a contributor's bot can only
+move its person's deliverables. A deliverable sent back with a note
+starts its bot again on the note. Adding or removing people is not
+something a bot does or recommends yet.
+
+The same tools are a connector a bot can have ticked ("Renkei
+projects") for its other runs, a scheduled status report or a
+requirements pass among them; there every change waits for its owner
+unless they allowed it.
+
+A person can still ask the bot for something in the box under "Work so
+far". Asks are kept with the deliverable (`project_bot_asks`, what was
+typed sealed under the project key) and shown with the bot's answers to
+everyone on the project; only the bot's owner gets the link to the run.
 
 The rules are `lib/projects/bots.ts`; starting and reading the runs is
-`bot-work.ts`. Left for later: a teammate asking someone else's bot, a
-bot changing the plan or a deliverable itself, and per-project limits on
-what a bot may do.
+`bot-work.ts`. Left for later: a teammate asking someone else's bot and
+per-project limits on what a bot may do.
 
 ## What waits on someone
 
@@ -179,7 +215,7 @@ models beside the components (`new-project.model.ts`,
 `charter.ts`, `sign-off.ts`, `bots.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
 taken to approved and signed off by two people, and a bot brought in,
-asked for work on a deliverable and read by a teammate.
+handed a deliverable, doing it and handing it in, read by a teammate.
 
 Projects is a row in the menu (a flag), above Spaces (a ringed planet).
 Alt+P opens Projects; Spaces moved to Alt+S.
@@ -192,9 +228,10 @@ Alt+P opens Projects; Spaces moved to Alt+S.
 3. **Charter and sign-off.** A charter the sponsor approves; a deliverable
    handed in for a look and signed off by the product owner; notifications
    for what waits on someone. The project key. _Done._
-4. **Bots as contributors.** A contributor brings in their own bot,
-   puts it on a deliverable of theirs and asks it for work there; the
-   person stays answerable for it. _Done._
+4. **Bots as contributors.** A person brings in their own bots and
+   hands them work that was given to them, or lets them take the lead;
+   a bot works as its person, and what a person decides waits for its
+   owner. _Done._
 5. **Stakeholders ask.** A project assistant that answers from the plan; a
    stakeholder's instruction becomes a request the project manager
    answers. A project's own files and chats.
@@ -202,6 +239,11 @@ Alt+P opens Projects; Spaces moved to Alt+S.
    posted by a person.
 
 ## Decided
+
+- Work is assigned to a person, never to a bot: the person is
+  accountable and delegates to their own bots.
+- A bot hands work in by itself; sign-off and charter decisions it only
+  recommends, and its owner accepts.
 
 - Projects are encrypted under a project key like spaces, once they hold
   something to seal.

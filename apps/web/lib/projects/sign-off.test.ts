@@ -14,6 +14,7 @@ const member = (subject: string, role: MemberView['role']): MemberView => ({
   role,
   note: null,
   sponsor: false,
+  botsLead: false,
 });
 const ada = member('ada', 'manager');
 const grace = member('grace', 'product_owner');

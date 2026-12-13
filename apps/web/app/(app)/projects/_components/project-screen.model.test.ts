@@ -13,6 +13,7 @@ import {
   formCall,
   helperOffers,
   initScreen,
+  leadOffers,
   mayBringBot,
   mayRemoveBot,
   memberOffers,
@@ -54,16 +55,38 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     targetDate: '2027-03-12',
     myRole,
     members: [
-      { subject: ADA, name: 'Ada Lovelace', role: 'manager', note: null, sponsor: false },
-      { subject: 'grace', name: 'Grace Hopper', role: 'product_owner', note: null, sponsor: false },
+      {
+        subject: ADA,
+        name: 'Ada Lovelace',
+        role: 'manager',
+        note: null,
+        sponsor: false,
+        botsLead: false,
+      },
+      {
+        subject: 'grace',
+        name: 'Grace Hopper',
+        role: 'product_owner',
+        note: null,
+        sponsor: false,
+        botsLead: false,
+      },
       {
         subject: KAT,
         name: 'Katherine Johnson',
         role: 'contributor',
         note: 'Design',
         sponsor: false,
+        botsLead: false,
       },
-      { subject: 'alan', name: 'Alan Turing', role: 'stakeholder', note: 'Sponsor', sponsor: true },
+      {
+        subject: 'alan',
+        name: 'Alan Turing',
+        role: 'stakeholder',
+        note: 'Sponsor',
+        sponsor: true,
+        botsLead: false,
+      },
     ],
     bots: [],
     milestones: [
@@ -644,6 +667,7 @@ describe('bots on the project', () => {
     name: 'Writer',
     description: 'Drafts things',
     broughtBy: KAT,
+    focus: 'Emails',
     enabled: true,
   };
   const withBot = (myRole: ProjectRole, helperAgentId: string | null = null): ProjectView => {
@@ -669,7 +693,7 @@ describe('bots on the project', () => {
 
   it('the form lists their bots that are not on the project yet, and sends the one picked', () => {
     const opened = [
-      { type: 'opened', form: { kind: 'bot', chosen: '' } },
+      { type: 'opened', form: { kind: 'bot', chosen: '', focus: '' } },
       {
         type: 'botsLoaded',
         bots: [
@@ -687,7 +711,7 @@ describe('bots on the project', () => {
     expect(formCall(screenReducer(state, { type: 'botChosen', agentId: 'reader' }))).toEqual({
       method: 'PUT',
       url: '/api/projects/p1/bots',
-      body: { agentId: 'reader' },
+      body: { agentId: 'reader', focus: null },
     });
   });
 
@@ -706,14 +730,34 @@ describe('bots on the project', () => {
     });
   });
 
-  it("a deliverable's owner picks from the bots they brought in; so does whoever changes the plan", () => {
+  it('work is handed to a bot by the person it was given to, from their own bots', () => {
     const mine = withBot('contributor');
     expect(helperOffers(mine, KAT, flowOf(mine)).options).toEqual([writer]);
     const managed = withBot('manager');
-    expect(helperOffers(managed, ADA, flowOf(managed)).options).toEqual([writer]);
+    expect(helperOffers(managed, ADA, flowOf(managed)).options).toEqual([]);
     expect(helperOffers(managed, ADA, checklist).options).toEqual([]);
-    const watching = withBot('stakeholder');
-    expect(helperOffers(watching, 'alan', flowOf(watching)).options).toEqual([]);
+  });
+
+  it('the rule that their bots take the lead is offered to someone with a bot here, and is one press', () => {
+    expect(leadOffers(withBot('contributor'), KAT)).toEqual({ offered: true, on: false });
+    expect(leadOffers(withBot('manager'), ADA)).toEqual({ offered: false, on: false });
+    expect(leadOffers(portal('contributor'), KAT).offered).toBe(false);
+    expect(calls('p1').botsLead(true)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/bots',
+      body: { lead: true },
+    });
+  });
+
+  it('what a bot is there for goes with it when it is brought in', () => {
+    const state = screenReducer(
+      screenReducer(initScreen({ project: portal('contributor'), me: KAT }), {
+        type: 'opened',
+        form: { kind: 'bot', chosen: 'reader', focus: '' },
+      }),
+      { type: 'fieldChanged', field: 'focus', value: ' Research ' }
+    );
+    expect(formCall(state)).toMatchObject({ body: { agentId: 'reader', focus: 'Research' } });
   });
 
   it('only the person who brought the bot in is offered asking it', () => {

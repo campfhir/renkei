@@ -76,6 +76,7 @@ it('tells the connectors apart', async () => {
       "onedrive",
       "onenote",
       "powerbi",
+      "projects",
       "salesforce",
       "salesforce-admin",
       "sandbox",

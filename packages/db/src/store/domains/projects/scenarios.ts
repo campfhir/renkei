@@ -508,14 +508,44 @@ export const projectScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'projects.setBotsLead',
+    name: 'on for one person; not on the project',
+    fixture,
+    run: async (store) => [
+      await store.projects.setBotsLead(PROJECT.portal, BOB, true),
+      (await store.projects.listMembers([PROJECT.portal])).map(
+        (row) => `${row.subject} ${row.botsLead}`
+      ),
+      await store.projects.setBotsLead(PROJECT.move, BOB, true),
+    ],
+  },
+  {
+    method: 'projects.setBotFocus',
+    name: 'said, then taken back; not on the project',
+    fixture,
+    run: async (store) => {
+      const focus = async () =>
+        (await store.projects.listBots([PROJECT.portal])).map(
+          (row) => `${row.agentId.slice(-2)} ${row.focus}`
+        );
+      return [
+        await store.projects.setBotFocus(PROJECT.portal, BOT.writer, 'Drafts and emails'),
+        await focus(),
+        await store.projects.setBotFocus(PROJECT.portal, BOT.writer, null),
+        await focus(),
+        await store.projects.setBotFocus(PROJECT.portal, BOT.bobs, 'Nothing'),
+      ];
+    },
+  },
+  {
     method: 'projects.addBot',
     name: 'one new to the project; one already on it',
     fixture,
     run: async (store) => [
-      await store.projects.addBot(PROJECT.portal, BOT.bobs, BOB),
+      await store.projects.addBot(PROJECT.portal, BOT.bobs, BOB, 'Research'),
       await store.projects.addBot(PROJECT.portal, BOT.writer, ANN),
       (await store.projects.listBots([PROJECT.portal])).map(
-        (row) => `${row.agentId.slice(-2)} ${row.broughtBy}`
+        (row) => `${row.agentId.slice(-2)} ${row.broughtBy} ${row.focus}`
       ),
       await touched(store, PROJECT.portal),
       await touched(store, PROJECT.move),

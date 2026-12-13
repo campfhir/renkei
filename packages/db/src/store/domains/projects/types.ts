@@ -31,6 +31,8 @@ export interface ProjectMemberRecord {
   note: string | null;
   /** Whether they are one of the people who say yes to its charter. */
   sponsor: boolean;
+  /** Their own rule here: work that lands with them goes straight to one of their bots. */
+  botsLead: boolean;
   addedBy: string;
   createdAt: Date;
 }
@@ -74,6 +76,8 @@ export interface ProjectBotRecord {
   projectId: string;
   agentId: string;
   broughtBy: string;
+  /** What it is on the project for, in its person's words; null when they said nothing. */
+  focus: string | null;
   createdAt: Date;
 }
 
@@ -216,13 +220,15 @@ export interface ProjectStore {
    * added them, and whether they are a sponsor, stays).
    */
   putMember(projectId: string, member: NewProjectMember & { addedBy: string }): Promise<void>;
+  /** Make exactly these people on the project its sponsors; anyone not on it is ignored. */
+  setSponsors(projectId: string, subjects: string[]): Promise<void>;
+  /** Turn a person's "my bots take the lead" rule on or off; false when they are not on it. */
+  setBotsLead(projectId: string, subject: string, on: boolean): Promise<boolean>;
   /**
    * Take a person off; their deliverables become nobody's, their yes to
    * a charter that is waiting is forgotten, and the bots they brought
    * leave with them. False when they were not on it.
    */
-  /** Make exactly these people on the project its sponsors; anyone not on it is ignored. */
-  setSponsors(projectId: string, subjects: string[]): Promise<void>;
   removeMember(projectId: string, subject: string): Promise<boolean>;
 
   /** These projects' milestones, by project, then in plan order (ties by id). */
@@ -274,8 +280,15 @@ export interface ProjectStore {
 
   /** The bots on these projects, by project, then in the order they came (ties by agent id). */
   listBots(projectIds: string[]): Promise<ProjectBotRecord[]>;
-  /** Bring a bot onto a project; false when it is already on it. */
-  addBot(projectId: string, agentId: string, broughtBy: string): Promise<boolean>;
+  /** Bring a bot onto a project, with what it is there for; false when it is already on it. */
+  addBot(
+    projectId: string,
+    agentId: string,
+    broughtBy: string,
+    focus?: string | null
+  ): Promise<boolean>;
+  /** Say again what a bot is on the project for (null for nothing); false when it is not on it. */
+  setBotFocus(projectId: string, agentId: string, focus: string | null): Promise<boolean>;
   /** Take a bot off a project, and off the deliverables it helped with; false when it was not on it. */
   removeBot(projectId: string, agentId: string): Promise<boolean>;
   /** Record what a bot was asked for on a deliverable (its run already exists). */

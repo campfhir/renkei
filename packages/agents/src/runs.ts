@@ -458,6 +458,8 @@ export interface RecordLlmCallInput {
    * `briefing`: a person's Home briefing written in the background
    * (apps/worker-agents/src/briefing.ts), one row per model call. Never
    * counted against their token limits (the store's UNMETERED_PURPOSES).
+   * `project_lead`: choosing which of a person's bots takes a project
+   * deliverable (apps/web/lib/projects/lead-bot.ts), attributed to them.
    */
   purpose:
     | 'run'
@@ -468,7 +470,8 @@ export interface RecordLlmCallInput {
     | 'instructions_refine'
     | 'prompt_refine'
     | 'pipeline_assistant'
-    | 'briefing';
+    | 'briefing'
+    | 'project_lead';
   /** Every prompt token the model read, cache-served or not. */
   inputTokens: number;
   outputTokens: number;

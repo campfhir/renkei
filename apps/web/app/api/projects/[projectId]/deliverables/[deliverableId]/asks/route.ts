@@ -55,6 +55,8 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
     agentId: deliverable.helperAgentId,
     task: botTask({
       ask: read.value,
+      person: project.members.find((member) => member.subject === me)?.name ?? 'its owner',
+      focus: project.bots.find((bot) => bot.agentId === deliverable.helperAgentId)?.focus ?? null,
       project,
       charter: charterInForce(project.charters)?.text ?? null,
       milestone: milestone.name,

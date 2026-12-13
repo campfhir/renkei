@@ -5,11 +5,12 @@
  */
 
 import type { NextRequest } from 'next/server';
-import type { NextResponse } from 'next/server';
+import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError } from '@/lib/chat/route-support';
 import { sealText, type ContentCipher } from '@/lib/chat/content-crypto';
 import type { Session } from '@/lib/session';
 import { lockedReason, projectCipher } from './project-keys';
+import type { Done, ProjectActor } from './acting';
 import { projectAccess, type ProjectAccess } from './projects';
 
 export type ProjectRequest =
@@ -58,4 +59,22 @@ export async function projectSeal(ready: {
       return sealed.val;
     },
   };
+}
+
+/** The person behind a request, as the one acting on the project. */
+export const actorOf = (ready: { session: Session; access: ProjectAccess }): ProjectActor => ({
+  subject: ready.session.subject,
+  role: ready.access.role,
+  project: ready.access.project,
+  bot: null,
+});
+
+/** What a route sends for a step that was taken or refused (lib/projects/acting.ts). */
+export function answer<T>(
+  done: Done<T>,
+  body: (done: { ok: true } & T) => Record<string, unknown> = () => ({ ok: true }),
+  status = 200
+): NextResponse {
+  if (!done.ok) return jsonError(done.status, done.code, done.error);
+  return NextResponse.json(body(done), { status });
 }

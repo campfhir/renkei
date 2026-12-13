@@ -202,6 +202,15 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           return true;
         });
     },
+    async setBotsLead(projectId, subject, on) {
+      const result = await db()
+        .updateTable('project_members')
+        .set({ bots_lead: on })
+        .where('project_id', '=', projectId)
+        .where('subject', '=', subject)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
     async setSponsors(projectId, subjects) {
       await db()
         .updateTable('project_members')
@@ -438,13 +447,25 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         projectId: row.project_id,
         agentId: row.agent_id,
         broughtBy: row.brought_by,
+        focus: row.focus,
         createdAt: new Date(row.created_at),
       }));
     },
-    async addBot(projectId, agentId, broughtBy) {
+    async setBotFocus(projectId, agentId, focus) {
+      const result = await db()
+        .updateTable('project_bots')
+        .set({ focus })
+        .where('project_id', '=', projectId)
+        .where('agent_id', '=', agentId)
+        .executeTakeFirst();
+      const changed = Number(result.numUpdatedRows) > 0;
+      if (changed) await touch(db(), projectId);
+      return changed;
+    },
+    async addBot(projectId, agentId, broughtBy, focus = null) {
       const result = await db()
         .insertInto('project_bots')
-        .values({ project_id: projectId, agent_id: agentId, brought_by: broughtBy })
+        .values({ project_id: projectId, agent_id: agentId, brought_by: broughtBy, focus })
         .onConflict((conflict) => conflict.doNothing())
         .executeTakeFirst();
       const added = Number(result.numInsertedOrUpdatedRows ?? 0) > 0;

@@ -67,6 +67,9 @@ import {
   foldRequestText,
   summaryOpening,
   parseStagedActions,
+  allowedActionsForRun,
+  projectOfRun,
+  toolsForRun,
   parseStoredActions,
   parseStoredResults,
   resolveTime,
@@ -718,6 +721,10 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await finalizeRun(run, 'failed', 'config', 'The saved instructions could not be read.', {});
       return;
     }
+    // A run started from a project may use the project tools too
+    // (@renkei/agents' project-work.ts).
+    const onProject = projectOfRun(run) !== null;
+    const runTools = toolsForRun(definition.tools, onProject);
 
     // Guardrails and the question/auto-accept switches are LIVE-READ: a
     // rule tightened mid-flight bites this run's next model call.
@@ -797,7 +804,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
 
     const phiRefusal = phiCoveredModelRefusal(
       settings.phiConnectorsRequireCoveredModel,
-      definition.tools,
+      runTools,
       llm
     );
     if (phiRefusal) {
@@ -824,7 +831,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       subject: run.ownerSubject,
       agentId: run.agentId,
       ttlSeconds: tokenTtl,
-      tools: [...new Set([...definition.tools, ...NOTIFIER_TOOLS])],
+      tools: [...new Set([...runTools, ...NOTIFIER_TOOLS])],
       connectorInstances,
       askedBy: personAskedFor(run) ?? otherAsker(run),
     });
@@ -834,7 +841,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       await probe.initialize();
       const listed = await probe.listTools();
       const toolsByName = new Map(listed.map((tool) => [tool.name, tool]));
-      const selected = definition.tools.flatMap((name) => {
+      const selected = runTools.flatMap((name) => {
         const info = toolsByName.get(name);
         return info ? [info] : [];
       });
@@ -846,7 +853,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
       const actTools = askerMayChange(asker.standing)
         ? selected.filter((tool) => tool.kind !== 'read')
         : [];
-      const missing = definition.tools.filter((name) => !toolsByName.has(name));
+      const missing = runTools.filter((name) => !toolsByName.has(name));
 
       const context = await loadRunContext(run.agentId);
       // Who this run may hand part of its task to (teammates.ts).
@@ -946,7 +953,7 @@ export function createAgentRunHandler(deps: EngineDeps) {
         // The actions this agent runs without asking its owner, read live:
         // a batch holding anything else waits, as does one with a tool the
         // organization locks (act-approval.ts).
-        allowedActions: new Set(agentRow.allowedActions),
+        allowedActions: allowedActionsForRun(agentRow.allowedActions, onProject),
         lockedTools: new Set(settings.lockedHighRiskTools),
         externallyTriggered: outsideFor(asker.standing) ?? (await runIsExternallyTriggered(run)),
         ownerDecides: ownerDecidesFor(asker.standing),

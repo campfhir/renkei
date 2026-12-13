@@ -8,10 +8,12 @@
 
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Button, Card, IconButton } from '@renkei/ui';
+import { Button, Card, IconButton, Switch } from '@renkei/ui';
 import type { MemberView } from '@/lib/projects/plan';
 import { PROJECT_ROLES, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
 import {
+  calls,
+  leadOffers,
   mayBringBot,
   mayRemoveBot,
   memberOffers,
@@ -42,15 +44,16 @@ const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
     roles: ['contributor', 'product_owner', 'manager'],
   },
   { label: 'Take a deliverable nobody has', roles: ['contributor', 'product_owner', 'manager'] },
-  { label: 'Bring in a bot to help them', roles: ['contributor', 'product_owner', 'manager'] },
+  { label: 'Bring in bots to do their work', roles: ['contributor', 'product_owner', 'manager'] },
   { label: 'Change milestones, dates and who has what', roles: ['product_owner', 'manager'] },
   { label: 'Add people and change roles', roles: ['manager'] },
 ];
 
 const COLUMNS: ProjectRole[] = ['stakeholder', 'contributor', 'product_owner', 'manager'];
 
-export default function PeopleTab({ state, dispatch }: TabProps) {
+export default function PeopleTab({ state, dispatch, act }: TabProps) {
   const { project } = state;
+  const lead = leadOffers(project, state.me);
   const may = offers(project);
   const nameOf = (subject: string) =>
     project.members.find((member) => member.subject === subject)?.name ?? 'someone';
@@ -104,7 +107,9 @@ export default function PeopleTab({ state, dispatch }: TabProps) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => dispatch({ type: 'opened', form: { kind: 'bot', chosen: '' } })}
+              onClick={() =>
+                dispatch({ type: 'opened', form: { kind: 'bot', chosen: '', focus: '' } })
+              }
             >
               Bring in a bot
             </Button>
@@ -112,9 +117,26 @@ export default function PeopleTab({ state, dispatch }: TabProps) {
         }
       >
         <p className="-mt-2 text-sm text-gray-600 dark:text-gray-400">
-          Helpers that people on the project brought in. A bot works for the person who brought it,
-          and leaves when they do.
+          Brought in by people on the project to do work that was given to them. A bot may do here
+          what its person may, its person stays answerable, and it leaves when they do.
         </p>
+        {lead.offered ? (
+          <label className="mt-3 flex items-center gap-3 text-sm">
+            <Switch
+              label="My bots take the lead"
+              checked={lead.on}
+              disabled={state.busy}
+              onChange={() => void act(calls(project.id).botsLead(!lead.on))}
+            />
+            <span>
+              <span className="block font-medium">My bots take the lead</span>
+              <span className="block text-xs text-gray-500 dark:text-gray-400">
+                Work given to you here goes straight to the bot of yours it suits. Off, you hand
+                work over yourself.
+              </span>
+            </span>
+          </label>
+        ) : null}
         {project.bots.length === 0 ? (
           <p className="mt-3 text-sm text-gray-500">No bots yet.</p>
         ) : (
@@ -128,8 +150,8 @@ export default function PeopleTab({ state, dispatch }: TabProps) {
                   <span className="block truncate font-medium">{bot.name}</span>
                   <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
                     {[
-                      bot.broughtBy === state.me ? 'Yours' : `Helps ${nameOf(bot.broughtBy)}`,
-                      bot.enabled ? bot.description : 'Switched off',
+                      bot.broughtBy === state.me ? 'Yours' : `Works for ${nameOf(bot.broughtBy)}`,
+                      bot.enabled ? (bot.focus ?? bot.description) : 'Switched off',
                     ]
                       .filter(Boolean)
                       .join(' · ')}
