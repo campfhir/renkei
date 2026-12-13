@@ -137,3 +137,16 @@ describe('isQuietBriefing', () => {
     ).toBe(false);
   });
 });
+
+describe('a canceled meeting', () => {
+  it('keeps its mark, and one that was not canceled carries none', () => {
+    const doc = parseBriefingDocument({
+      day: [
+        { start: '09:00', title: 'Sync', canceled: true },
+        { start: '10:00', title: 'Review' },
+      ],
+    });
+    expect(doc?.day[0].canceled).toBe(true);
+    expect(doc?.day[1].canceled).toBeUndefined();
+  });
+});

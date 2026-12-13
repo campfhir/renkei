@@ -37,6 +37,8 @@ export interface BriefingEvent {
   minutes: number | null;
   /** It takes the whole day (a holiday, a day out of office): it has no hours of its own. */
   allDay: boolean;
+  /** The meeting was canceled. Left out when it was not. */
+  canceled?: boolean;
 }
 
 /** A count worth showing as a figure: "12 new emails, 3 want a reply". */
@@ -126,11 +128,13 @@ function event(value: unknown): BriefingEvent | null {
   const title = text(value.title, BRIEFING_LIMITS.titleChars);
   if (!title) return null;
   // A whole day needs no start, and whatever start or length came with it means nothing.
-  if (value.allDay === true) return { start: '00:00', title, minutes: null, allDay: true };
+  const canceled = value.canceled === true ? { canceled: true } : {};
+  if (value.allDay === true)
+    return { start: '00:00', title, minutes: null, allDay: true, ...canceled };
   if (!isString(value.start) || !START.test(value.start)) return null;
   const minutes = value.minutes;
   const known = typeof minutes === 'number' && Number.isInteger(minutes) && minutes > 0;
-  return { start: value.start, title, minutes: known ? minutes : null, allDay: false };
+  return { start: value.start, title, minutes: known ? minutes : null, allDay: false, ...canceled };
 }
 
 function count(value: unknown): number | null {
@@ -238,6 +242,10 @@ export const WRITE_BRIEFING_DEF = {
             allDay: {
               type: 'boolean',
               description: 'True for one that takes the whole day: a holiday, a day out of office.',
+            },
+            canceled: {
+              type: 'boolean',
+              description: 'True when the notes say the meeting was canceled. Still list it.',
             },
           },
           required: ['title'],

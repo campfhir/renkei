@@ -146,23 +146,39 @@ describe('a block’s words', () => {
 describe('what takes the whole day', () => {
   it('is a row over the strip, not a block on it, and does not stretch the strip', () => {
     const day = layoutDay([wholeDay('Company holiday'), event('11:00', 30, 'Budget call')], ACTIVE);
-    expect(day.wholeDays).toEqual(['Company holiday']);
+    expect(day.wholeDays.map((d) => d.title)).toEqual(['Company holiday']);
     expect(day.blocks.map((block) => block.title)).toEqual(['Budget call']);
     expect([day.from, day.to]).toEqual([480, 1200]);
   });
 
   it('is shown three rows at most, the rest counted', () => {
     const day = layoutDay(['A', 'B', 'C', 'D', 'E'].map(wholeDay), ACTIVE);
-    expect(day.wholeDays).toEqual(['A', 'B', 'C']);
+    expect(day.wholeDays.map((d) => d.title)).toEqual(['A', 'B', 'C']);
     expect(day.moreWholeDays).toBe(2);
   });
 
   it('leads the list behind the popup, and the words for a reader that cannot see it', () => {
     const day = layoutDay([event('11:00', 30, 'Budget call'), wholeDay('Out of office')], ACTIVE);
     expect(day.all).toEqual([
-      { title: 'Out of office', when: 'All day' },
-      { title: 'Budget call', when: '11:00 AM to 11:30 AM' },
+      { title: 'Out of office', when: 'All day', canceled: false },
+      { title: 'Budget call', when: '11:00 AM to 11:30 AM', canceled: false },
     ]);
     expect(dayInWords(day)).toBe('1 all day, 1 meeting between 8:00 AM and 8:00 PM');
+  });
+});
+
+describe('canceled meetings', () => {
+  it('stay on the strip, marked canceled, in the block and in the list', () => {
+    const day = layoutDay(
+      [{ ...event('09:00', 30, 'Sync'), canceled: true }, event('10:00', 30)],
+      ACTIVE
+    );
+    expect(day.blocks.map((b) => b.canceled)).toEqual([true, false]);
+    expect(day.all.map((a) => a.canceled)).toEqual([true, false]);
+  });
+
+  it('are marked on an all-day row too', () => {
+    const day = layoutDay([{ ...wholeDay('Offsite'), canceled: true }], ACTIVE);
+    expect(day.wholeDays).toEqual([{ title: 'Offsite', canceled: true }]);
   });
 });

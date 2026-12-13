@@ -25,6 +25,8 @@ export interface DayEvent {
   minutes: number | null;
   /** It takes the whole day: it has no place on the strip. */
   allDay: boolean;
+  /** It was canceled: still drawn, struck through. */
+  canceled?: boolean;
 }
 
 /** The most meetings drawn beside one another. */
@@ -44,6 +46,7 @@ export interface DayBlock {
   title: string;
   /** "11:00 AM to 11:30 AM", for the popup and for a reader that cannot see the strip. */
   when: string;
+  canceled: boolean;
   /** Where it starts and how tall it is, as fractions of the strip. */
   top: number;
   height: number;
@@ -59,7 +62,7 @@ export interface DayLayout {
   /** The hour lines to draw: each hour's label and where it sits. */
   hours: { label: string; top: number }[];
   /** What takes the whole day, a row each over the strip, and how many more were left out. */
-  wholeDays: string[];
+  wholeDays: { title: string; canceled: boolean }[];
   moreWholeDays: number;
   blocks: DayBlock[];
   /**
@@ -68,7 +71,7 @@ export interface DayLayout {
    */
   more: { count: number; top: number }[];
   /** Every meeting in order, drawn or not, for the popup's list. */
-  all: { title: string; when: string }[];
+  all: { title: string; when: string; canceled: boolean }[];
 }
 
 function minutesOf(start: string): number | null {
@@ -91,6 +94,7 @@ function hourLabel(minutes: number): string {
 
 interface Placed {
   title: string;
+  canceled: boolean;
   start: number;
   end: number;
   when: string;
@@ -100,7 +104,9 @@ export function layoutDay(
   events: readonly DayEvent[],
   active: { from: number; to: number }
 ): DayLayout {
-  const wholeDays = events.filter((event) => event.allDay).map((event) => event.title);
+  const wholeDays = events
+    .filter((event) => event.allDay)
+    .map((event) => ({ title: event.title, canceled: event.canceled === true }));
   const placed: Placed[] = events
     .filter((event) => !event.allDay)
     .flatMap((event) => {
@@ -111,6 +117,7 @@ export function layoutDay(
       return [
         {
           title: event.title,
+          canceled: event.canceled === true,
           start,
           end,
           when: event.minutes ? `${clock(start)} to ${clock(end)}` : clock(start),
@@ -163,6 +170,7 @@ export function layoutDay(
     for (const { event, column } of drawn) {
       blocks.push({
         title: event.title,
+        canceled: event.canceled,
         when: event.when,
         top: at(event.start),
         height: at(laidOutEnd(event)) - at(event.start),
@@ -182,8 +190,8 @@ export function layoutDay(
     blocks,
     more,
     all: [
-      ...wholeDays.map((title) => ({ title, when: 'All day' })),
-      ...placed.map(({ title, when }) => ({ title, when })),
+      ...wholeDays.map(({ title, canceled }) => ({ title, when: 'All day', canceled })),
+      ...placed.map(({ title, when, canceled }) => ({ title, when, canceled })),
     ],
   };
 }

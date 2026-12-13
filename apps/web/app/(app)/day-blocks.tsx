@@ -61,16 +61,19 @@ export default function DayBlocks({
       <p className="sr-only">{dayInWords(day)}</p>
       {day.wholeDays.length > 0 ? (
         <ul className="mt-3 space-y-1" aria-label="All day">
-          {day.wholeDays.map((title) => (
+          {day.wholeDays.map(({ title, canceled }) => (
             <li key={title}>
               <button
                 type="button"
                 onClick={() => setOpen(`All day|${title}`)}
                 className="block w-full truncate rounded-md border-l-[3px] border-teal-600 bg-teal-100 px-1.5 py-0.5 text-left text-xs leading-4 font-medium text-teal-950 hover:bg-teal-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-600 dark:border-teal-400 dark:bg-teal-900/50 dark:text-teal-50 dark:hover:bg-teal-900/80"
               >
-                <span title={`${title} · All day`}>
+                <span
+                  title={`${title} · All day`}
+                  className={canceled ? 'line-through opacity-60' : undefined}
+                >
                   {title}
-                  <span className="sr-only">, all day</span>
+                  <span className="sr-only">, all day{canceled ? ', canceled' : ''}</span>
                 </span>
               </button>
             </li>
@@ -119,11 +122,11 @@ export default function DayBlocks({
                 <button
                   type="button"
                   onClick={() => setOpen(key)}
-                  className="flex h-full w-full items-start overflow-hidden rounded-md border-l-[3px] border-blue-600 bg-blue-100 px-1.5 py-0.5 text-left text-xs leading-4 font-medium text-blue-950 hover:bg-blue-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 dark:border-blue-400 dark:bg-blue-900/50 dark:text-blue-50 dark:hover:bg-blue-900/80"
+                  className={`flex h-full w-full items-start overflow-hidden rounded-md border-l-[3px] ${block.canceled ? 'opacity-60' : ''} border-blue-600 bg-blue-100 px-1.5 py-0.5 text-left text-xs leading-4 font-medium text-blue-950 hover:bg-blue-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-blue-600 dark:border-blue-400 dark:bg-blue-900/50 dark:text-blue-50 dark:hover:bg-blue-900/80`}
                 >
                   <span
                     title={`${block.title} · ${block.when}`}
-                    className="break-words [overflow-wrap:anywhere]"
+                    className={`break-words [overflow-wrap:anywhere] ${block.canceled ? 'line-through' : ''}`}
                     style={{
                       display: '-webkit-box',
                       WebkitBoxOrient: 'vertical',
@@ -132,7 +135,10 @@ export default function DayBlocks({
                     }}
                   >
                     {block.title}
-                    <span className="sr-only">, {block.when}</span>
+                    <span className="sr-only">
+                      , {block.when}
+                      {block.canceled ? ', canceled' : ''}
+                    </span>
                   </span>
                 </button>
               </li>
@@ -185,7 +191,12 @@ export default function DayBlocks({
                   <span className="block text-sm text-gray-600 tabular-nums dark:text-gray-400">
                     {entry.when}
                   </span>
-                  <span className="block font-medium break-words">{entry.title}</span>
+                  <span
+                    className={`block font-medium break-words ${entry.canceled ? 'line-through opacity-60' : ''}`}
+                  >
+                    {entry.title}
+                    {entry.canceled ? <span className="sr-only"> (canceled)</span> : null}
+                  </span>
                 </li>
               );
             })}
