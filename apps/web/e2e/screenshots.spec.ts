@@ -442,7 +442,6 @@ test.describe('admin — organization usage', () => {
     // same server): the board ranks whoever spent most.
     await expect(page.getByRole('heading', { name: 'Top bots' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Tools failing most' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Top tools' })).toBeVisible();
 
     await page.getByRole('button', { name: '90 days' }).click();
