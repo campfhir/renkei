@@ -6,7 +6,8 @@
  */
 
 /** Which connector an account is an account of. */
-export type OrganizationAccountProduct = 'jira' | 'jsm' | 'confluence' | 'salesforce';
+export type OrganizationAccountProduct =
+  'jira' | 'jsm' | 'confluence' | 'salesforce' | 'sharepoint';
 
 /** The most anything may do through an account: read, or make changes too. */
 export type OrganizationAccountCeiling = 'read' | 'write';

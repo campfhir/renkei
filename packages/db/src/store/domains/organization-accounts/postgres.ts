@@ -8,7 +8,12 @@ import type {
 } from './types';
 
 function productOf(value: string): OrganizationAccountProduct {
-  return value === 'jsm' || value === 'confluence' || value === 'salesforce' ? value : 'jira';
+  return value === 'jsm' ||
+    value === 'confluence' ||
+    value === 'salesforce' ||
+    value === 'sharepoint'
+    ? value
+    : 'jira';
 }
 
 function ceilingOf(value: string): OrganizationAccountCeiling {

@@ -301,6 +301,8 @@ export async function listAvailableTools(
     zoomScopes: availability.zoomAvailable ? availability.zoomScopes : undefined,
     confluenceScopes: availability.confluenceAvailable ? availability.confluenceScopes : undefined,
     confluenceOrganizationAccountId: availability.organization?.confluence?.row.provider_account_id,
+    sharepointScopes: availability.sharepointAvailable ? availability.sharepointScopes : undefined,
+    sharepointOrganizationAccountId: availability.organization?.sharepoint?.row.provider_account_id,
     jiraAdminScopes: availability.jiraAdminAvailable ? availability.jiraAdminScopes : undefined,
     jiraAdminTokenAvailable: availability.jiraAdminTokenAvailable,
     entraDeveloperScopes: availability.entraDeveloperAvailable
@@ -367,6 +369,7 @@ const EVERY_SCOPED_CONNECTOR: ConnectorAvailability = {
   microsoftAvailable: true,
   graphScopes: [],
   sharepointAvailable: true,
+  sharepointScopes: [],
   onedriveAvailable: true,
   teamsAvailable: true,
   onenoteAvailable: true,

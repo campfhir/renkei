@@ -118,6 +118,18 @@ export interface MCPToolContext {
    */
   confluenceOrganizationAccountId?: string;
   /**
+   * The scopes SharePoint's tools are gated on, when they are not the
+   * caller's own Microsoft grant's: an organization account's, narrowed to
+   * SharePoint and its ceiling. Absent = `graphScopes`.
+   */
+  sharepointScopes?: string[];
+  /**
+   * The organization account SharePoint calls go out on, by the service
+   * account's Microsoft id, when the caller has no SharePoint of their own
+   * (lib/organization-accounts/connection.ts). Absent = the caller's own.
+   */
+  sharepointOrganizationAccountId?: string;
+  /**
    * Who a shared bot's task is for, when not `subject` (a run token's
    * `askedBy`): a tool that resolves its connection per call reads it to
    * choose among the organization's accounts.

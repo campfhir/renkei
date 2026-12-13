@@ -13,6 +13,9 @@
  *   another product is another account.
  * - A Salesforce account is an account of one org, chosen with the
  *   product; Salesforce is offered only when the organization has an org.
+ * - A signed-in SharePoint account whose ceiling is changed is signed out
+ *   by the save, and the dialog says so first: its sign-in carries the
+ *   ceiling.
  * - Save is off until the account has a name (and, for Salesforce, an
  *   org), and while a request is out.
  * - An account nobody may use is allowed, and the list says so: it is
@@ -31,6 +34,7 @@ import {
   CONNECTABLE_PRODUCTS,
   PRODUCT_LABELS,
   audienceLine,
+  signInFollowsCeiling,
   type OrganizationAccountCeiling,
   type OrganizationAccountProduct,
 } from '@/lib/organization-accounts/rules';
@@ -207,6 +211,23 @@ export function reducer(state: State, action: Action): State {
 export function canSave(dialog: DialogState): boolean {
   if (dialog.product === 'salesforce' && !dialog.org) return false;
   return dialog.name.trim().length > 0 && !dialog.saving;
+}
+
+/**
+ * What the dialog says when a change of ceiling will sign the service
+ * account out: a SharePoint account's sign-in asks Microsoft for no more
+ * than its ceiling allows, so a new ceiling needs a new sign-in
+ * (lib/organization-accounts/accounts.ts). Null when nothing will.
+ */
+export function ceilingChangeNote(state: State): string | null {
+  const dialog = state.dialog;
+  if (!dialog?.editing) return null;
+  const account = state.accounts.find((one) => one.id === dialog.editing);
+  if (!account || !signInFollowsCeiling(account.product) || !account.connectedAs) return null;
+  if (account.ceiling === dialog.ceiling) return null;
+  return `Saving signs out ${account.connectedAs}: sign the service account in again afterwards, so that Microsoft grants it ${
+    dialog.ceiling === 'read' ? 'reading alone' : 'changes too'
+  }.`;
 }
 
 /** The products the dialog offers: Salesforce only when there is an org to be an account of. */

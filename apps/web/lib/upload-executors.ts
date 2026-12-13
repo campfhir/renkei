@@ -30,9 +30,12 @@ import {
   graphPost,
   graphPutContent,
   resolveGraphAccess,
+  resolveOrganizationGraphAccess,
   str,
   rec,
+  type GraphAccess,
 } from '@/lib/mcp-tools/graph/client';
+import { organizationAccountMayChange } from '@/lib/organization-accounts/connection';
 import { confluenceUpload, resolveConfluenceAccess } from '@/lib/mcp-tools/confluence/client';
 import { resolveWebexAccess } from '@/lib/mcp-tools/webex/webex-auth';
 import { recordSentWebexMessage } from '@/lib/mcp-tools/webex/sent-ledger';
@@ -237,6 +240,34 @@ export function retryableDriveError(error: string): boolean {
   return /timed out|Could not reach|try again/i.test(error);
 }
 
+/**
+ * The Graph access a drive upload goes out on: the person's own grant, or
+ * for a SharePoint upload asked through the organization's account, that
+ * account — if, now the file is here, it is still open to everyone the
+ * work is for and still may make changes. An admin may have narrowed it
+ * since the slot was made.
+ */
+async function driveAccess(
+  slot: UploadSlotRow,
+  destination: Record<string, unknown>
+): Promise<GraphAccess | string> {
+  const organizationAccountId = str(destination.organizationAccountId);
+  if (!organizationAccountId || slot.kind !== 'sharepoint-document') {
+    return resolveGraphAccess(graphContextOf(slot));
+  }
+  const open = await organizationAccountMayChange('sharepoint', organizationAccountId, {
+    subject: slot.subject,
+    askedBy: str(destination.askedBy) || null,
+  });
+  if (!open) {
+    return (
+      'The organization’s SharePoint account this upload was for is no longer open to this ' +
+      'work, or no longer may make changes.'
+    );
+  }
+  return resolveOrganizationGraphAccess(graphContextOf(slot), organizationAccountId);
+}
+
 async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const destination = destinationOf(slot);
   const driveId = str(destination.driveId);
@@ -246,7 +277,7 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   if (!driveId || (!parentItemId && !replaceItemId)) {
     return { ok: false, detail: 'The upload slot carries no drive destination.' };
   }
-  const access = await resolveGraphAccess(graphContextOf(slot));
+  const access = await driveAccess(slot, destination);
   if (typeof access === 'string') return { ok: false, detail: access };
 
   const conflict = str(destination.ifNameTaken) || 'rename';

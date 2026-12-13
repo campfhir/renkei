@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'added',
+        title: 'SharePoint organization accounts',
+        detail:
+          "Admins can add a SharePoint service account under Organization accounts, for the people and groups they choose, either read only or allowed to make changes such as uploading files. Bots whose people have no SharePoint of their own work through it; it is never indexed into anyone's Library, and changing what it may do asks for it to be signed in again.",
+      },
+      {
         kind: 'fixed',
         title: 'Canceled meetings in your briefing',
         detail:

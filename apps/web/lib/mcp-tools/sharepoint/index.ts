@@ -35,7 +35,9 @@ export async function registerSharePointTools(
   context: MCPToolContext,
   auth: GraphAuth
 ): Promise<void> {
-  const server = withScopeGate(rawServer, context.graphScopes, (name) => sharepointScopeFor(name));
+  const server = withScopeGate(rawServer, context.sharepointScopes ?? context.graphScopes, (name) =>
+    sharepointScopeFor(name)
+  );
 
   registerSharePointPreviewLookups(context, auth);
   registerSiteTools(server, context, auth);
@@ -44,7 +46,9 @@ export async function registerSharePointTools(
   registerListTools(server, context, auth);
   registerListSchemaTools(server, context, auth);
   registerSiteUserTools(server, context, auth);
-  registerWatchTools(server, context, auth);
+  // Watching a library indexes it into the Library: never through the
+  // organization's account (docs/organization-accounts.md).
+  if (!context.sharepointOrganizationAccountId) registerWatchTools(server, context, auth);
   registerDocumentTools(server, context, auth, {
     prefix: 'sharepoint',
     title: 'SharePoint',

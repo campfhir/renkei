@@ -1,7 +1,7 @@
 # Organization accounts
 
-A connection to Jira, Jira Service Management, Confluence or Salesforce is
-normally one person's own: they sign in, and their bots act as them. An
+A connection to Jira, Jira Service Management, Confluence, Salesforce or
+SharePoint is normally one person's own: they sign in, and their bots act as them. An
 **organization account** is a connection that is the organization's
 instead: a service account an admin signs in once, for the people and
 groups the admin names. It is for bots whose owner has not connected the
@@ -88,6 +88,37 @@ administrator's.
 The sign-in asks Salesforce for its login page even when the admin is
 signed in to the org, so that they sign in as the service account.
 
+## SharePoint
+
+SharePoint rides the one Microsoft sign-in a person makes for Outlook,
+OneDrive, Teams and OneNote, and those stay individual. So:
+
+- **A person has SharePoint of their own** only when their Microsoft
+  sign-in carries SharePoint's scopes (`Sites.*`). Someone who connected
+  Microsoft for mail alone goes through an organization account for
+  SharePoint, and through nothing for the rest.
+- **The service account signs in for SharePoint alone**, and for no more
+  of it than the ceiling: _Read only_ asks Microsoft for `Sites.Read.All`;
+  _May make changes_ for `Sites.ReadWrite.All` and `Sites.Manage.All` too,
+  as far as the organization's Microsoft app allows
+  (`sharepointAccountScopes`, `lib/organization-accounts/rules.ts`). Never
+  mail, files, chats or notes. Microsoft may still put every scope the
+  tenant consented to into the token, so the grant is taken to carry only
+  what was asked for and granted, and of that no more than the ceiling.
+- **A new ceiling signs the service account out.** Its sign-in carries the
+  old ceiling, so a SharePoint account whose ceiling changes is signed out
+  by the save (the dialog says so first), and an admin signs it in again.
+- **Uploads go out on the account they were asked through.** An upload's
+  file arrives after the tool answered, so the slot remembers the account
+  and who the work was for; when the file comes, it is sent only if that
+  account is still open to all of them and may still make changes
+  (`organizationAccountMayChange`).
+- **Never indexed.** No Graph subscriptions are made for the
+  organization's Microsoft sign-in, and the worker's subscription sweep
+  passes over it; the tools that watch a library into the Library are not
+  offered through it, nor is the "what changed in SharePoint" summary.
+- **Organization bots may use it**, as they may the other products' accounts.
+
 ## How it is kept
 
 An account is a row in `organization_accounts` and, once signed in, a
@@ -112,7 +143,10 @@ another account is signed in as the same one.
   routes do (`app/api/admin/organization-accounts/`).
 - `app/(app)/admin/organization-accounts/accounts.model.ts` — the page.
 - `handleOrganizationAccountCallback` in `app/api/oauth/callback/route.ts`
-  — the sign-in coming back.
+  — the sign-in coming back (`organizationSharePointCallback` for
+  SharePoint).
+- `organizationGraphAuth` in `lib/mcp-tools/graph/graph-auth.ts` — the
+  SharePoint tools' calls on the organization's Microsoft sign-in.
 
 ## Not built yet
 

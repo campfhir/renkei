@@ -12,6 +12,12 @@
  * through the organization's account — until the admin makes the account
  * read only, and the same ask is offered nothing that changes anything.
  *
+ * The third is SharePoint's, which rides the one Microsoft sign-in with
+ * Outlook: the service account signs in for SharePoint alone and no more
+ * of it than the ceiling, a colleague with no Microsoft of their own finds
+ * a site through it, and a new ceiling signs it out until it is signed in
+ * again with what that ceiling allows.
+ *
  * Accounts are organization-wide: each carries the test's own tag and is
  * removed again.
  */
@@ -19,7 +25,7 @@
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { createChat, send } from './support/chat';
-import { registerJira } from './support/connectors';
+import { fakeConsentRequest, registerJira, registerMicrosoft } from './support/connectors';
 import { createPerson, signIn } from './support/person';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted } from './support/stub-model';
@@ -157,6 +163,106 @@ test('a colleague with no Jira of their own works through the account, up to its
   } finally {
     await context.close();
     await page.request.delete(`/api/admin/organization-accounts/${accountId}`);
+    await removeModel(page.request, modelId);
+  }
+});
+
+test('a colleague with no Microsoft of their own reaches SharePoint through the account, and its sign-in follows the ceiling', async ({
+  page,
+  browser,
+  request,
+  person: _person,
+}, testInfo) => {
+  test.setTimeout(240_000);
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  await registerMicrosoft(page.request);
+  const colleague = await createPerson(request);
+  const modelId = await addStubModel(page.request, tag);
+
+  const created = await page.request.post('/api/admin/organization-accounts', {
+    data: {
+      product: 'sharepoint',
+      name: `Intranet ${tag}`,
+      ceiling: 'read',
+      subjects: [colleague.subject],
+      groups: [],
+    },
+  });
+  expect(created.ok(), await created.text()).toBe(true);
+  const accountId: unknown = (await created.json()).account?.id;
+  expect(typeof accountId).toBe('string');
+  const authorize = `/api/admin/organization-accounts/${String(accountId)}/authorize`;
+
+  /** The scopes the sign-in asks Microsoft for, from the fake consent's record of it. */
+  const asked = async (): Promise<string[]> => {
+    const consent = await page.request.get(authorize, { maxRedirects: 0 });
+    const location = consent.headers().location ?? '';
+    return (
+      fakeConsentRequest(new URL(location, page.url()).toString()).searchParams.get('scope') ?? ''
+    )
+      .split(' ')
+      .filter(
+        (scope) => scope.startsWith('Sites.') || /^(Mail|Files|Calendars|Chat)\./.test(scope)
+      );
+  };
+
+  const context = await browser.newContext({ reducedMotion: 'reduce' });
+  try {
+    await page.goto('/admin/organization-accounts');
+    // Read only: SharePoint's reading scope alone — no mail, no files, no writing.
+    expect(await asked()).toEqual(['Sites.Read.All']);
+    await page.goto(authorize);
+    await page.waitForURL(/\/admin\/organization-accounts$/, { timeout: 60_000 });
+
+    await signIn(context, colleague);
+    const theirs = await context.newPage();
+    /** The colleague asks a new chat with SharePoint; the reply, as text. */
+    const ask = async (
+      text: string,
+      tool: { name: string; input: Record<string, unknown> }
+    ): Promise<string> => {
+      const chatId = await createChat(theirs.request, {
+        llmModelId: modelId,
+        toolConfig: { connectors: ['sharepoint'] },
+      });
+      const view = await send(
+        theirs.request,
+        chatId,
+        scripted(text, [{ text: 'Looking.', tools: [tool] }, { text: 'Done.' }]),
+        modelId,
+        { allow: true, timeout: 120_000 }
+      );
+      return JSON.stringify(view.messages);
+    };
+    const findSites = { name: 'sharepoint_find_sites', input: { query: 'Intranet' } };
+    const newFolder = {
+      name: 'sharepoint_create_folder_preview',
+      input: { site: 'contoso.sharepoint.com,site-1,web-1', name: 'Minutes' },
+    };
+
+    // The search goes out on the organization's account and finds the site.
+    expect(await ask('Find the intranet site.', findSites)).toContain(
+      'https://contoso.sharepoint.com/sites/intranet'
+    );
+    // Read only: nothing that changes anything is offered.
+    expect(await ask('Make a Minutes folder there.', newFolder)).not.toContain('previewId');
+
+    // A new ceiling signs the service account out: its sign-in carried the old one.
+    const widened = await page.request.patch(
+      `/api/admin/organization-accounts/${String(accountId)}`,
+      { data: { ceiling: 'write' } }
+    );
+    expect(widened.ok(), await widened.text()).toBe(true);
+    expect((await widened.json()).account?.connectedAs).toBeNull();
+
+    // Signed in again, for writing too; the folder can be prepared.
+    expect(await asked()).toEqual(['Sites.Read.All', 'Sites.ReadWrite.All', 'Sites.Manage.All']);
+    await page.goto(authorize);
+    await page.waitForURL(/\/admin\/organization-accounts$/, { timeout: 60_000 });
+    expect(await ask('Make a Minutes folder there.', newFolder)).toContain('previewId');
+  } finally {
+    await context.close();
+    await page.request.delete(`/api/admin/organization-accounts/${String(accountId)}`);
     await removeModel(page.request, modelId);
   }
 });

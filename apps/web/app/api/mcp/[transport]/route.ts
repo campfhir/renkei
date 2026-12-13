@@ -540,6 +540,11 @@ const handler = async (request: NextRequest): Promise<Response> => {
               askedBy,
               confluenceOrganizationAccountId:
                 availability.organization?.confluence?.row.provider_account_id,
+              sharepointScopes: availability.sharepointAvailable
+                ? availability.sharepointScopes
+                : undefined,
+              sharepointOrganizationAccountId:
+                availability.organization?.sharepoint?.row.provider_account_id,
               jiraAdminScopes: jiraAdminAvailable ? jiraAdminScopes : undefined,
               jiraAdminTokenAvailable: availability.jiraAdminTokenAvailable,
               entraDeveloperScopes: entraDeveloperAvailable ? entraDeveloperScopes : undefined,

@@ -106,6 +106,28 @@ export const organizationAccountScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'organizationAccounts.create',
+    name: 'a SharePoint account, which names no org',
+    fixture,
+    run: async (store) => {
+      const id = await store.organizationAccounts.create({
+        product: 'sharepoint',
+        connectorKey: null,
+        name: 'Intranet uploader',
+        ceiling: 'write',
+        subjects: [],
+        groups: ['Communications'],
+        createdBy: 'ada',
+      });
+      return {
+        created: plain(await store.organizationAccounts.get(id)),
+        listed: (await store.organizationAccounts.listForProduct('sharepoint')).map(
+          (row) => row.name
+        ),
+      };
+    },
+  },
+  {
     method: 'organizationAccounts.update',
     name: 'changes what the patch names and nothing else; false for an unknown id',
     fixture,

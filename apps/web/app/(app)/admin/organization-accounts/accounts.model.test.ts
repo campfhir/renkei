@@ -2,6 +2,7 @@ import {
   accountLine,
   accountsByProduct,
   canSave,
+  ceilingChangeNote,
   dialogWords,
   init,
   problemText,
@@ -239,5 +240,68 @@ describe('an account of a Salesforce org', () => {
   it('says which org on its row', () => {
     const sales: Account = { ...desk, id: 'a3', product: 'salesforce', connectorKey: 'uat' };
     expect(accountLine(sales, people, orgs)).toContain('Salesforce UAT · ');
+  });
+});
+
+describe('an account of SharePoint', () => {
+  const intranet: Account = {
+    id: 'a3',
+    product: 'sharepoint',
+    connectorKey: null,
+    name: 'Intranet uploader',
+    ceiling: 'write',
+    subjects: [],
+    groups: ['Communications'],
+    connectedAs: 'svc-intranet@example.com',
+  };
+
+  it('is offered with the other products, and sends no org', () => {
+    expect(productChoices([]).map((choice) => choice.value)).toContain('sharepoint');
+    const { dialog } = after([
+      { type: 'addOpened' },
+      { type: 'productPicked', product: 'sharepoint' },
+      { type: 'nameTyped', name: 'Intranet uploader' },
+      { type: 'ceilingPicked', ceiling: 'write' },
+    ]);
+    expect(dialog && canSave(dialog)).toBe(true);
+    expect(dialog && requestOf(dialog).body).toEqual({
+      product: 'sharepoint',
+      name: 'Intranet uploader',
+      ceiling: 'write',
+      subjects: [],
+      groups: [],
+    });
+  });
+
+  it('warns before a new ceiling signs its service account out, and only then', () => {
+    const start = init([desk, intranet]);
+    const opened = after([{ type: 'changeOpened', accountId: 'a3' }], start);
+    expect(ceilingChangeNote(opened)).toBeNull();
+    const lowered = after([{ type: 'ceilingPicked', ceiling: 'read' }], opened);
+    expect(ceilingChangeNote(lowered)).toBe(
+      'Saving signs out svc-intranet@example.com: sign the service account in again afterwards, so that Microsoft grants it reading alone.'
+    );
+    expect(
+      ceilingChangeNote(after([{ type: 'ceilingPicked', ceiling: 'write' }], lowered))
+    ).toBeNull();
+  });
+
+  it('says nothing of signing out for another product, or one not signed in yet', () => {
+    const jira = after(
+      [
+        { type: 'changeOpened', accountId: 'a1' },
+        { type: 'ceilingPicked', ceiling: 'read' },
+      ],
+      init([desk, intranet])
+    );
+    expect(ceilingChangeNote(jira)).toBeNull();
+    const signedOut = after(
+      [
+        { type: 'changeOpened', accountId: 'a3' },
+        { type: 'ceilingPicked', ceiling: 'read' },
+      ],
+      init([{ ...intranet, connectedAs: null }])
+    );
+    expect(ceilingChangeNote(signedOut)).toBeNull();
   });
 });

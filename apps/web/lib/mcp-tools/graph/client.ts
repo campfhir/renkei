@@ -106,8 +106,26 @@ function truncateForLog(text: string): string {
  */
 export async function resolveGraphAccess(context: GraphCallContext): Promise<GraphAccess | string> {
   if (!context.subject) return 'No signed-in identity on this request.';
+  return graphAccessOn({ provider: MICROSOFT, subject: context.subject });
+}
 
-  const grant = { provider: MICROSOFT, subject: context.subject };
+/**
+ * Graph access on one of the organization's Microsoft sign-ins (a
+ * SharePoint organization account), by the service account's id: for a
+ * caller who has no SharePoint of their own and was let through to it
+ * (lib/organization-accounts/connection.ts decides that, never this).
+ */
+export async function resolveOrganizationGraphAccess(
+  context: GraphCallContext,
+  accountId: string
+): Promise<GraphAccess | string> {
+  if (!context.subject) return 'No signed-in identity on this request.';
+  return graphAccessOn({ provider: MICROSOFT, accountId });
+}
+
+async function graphAccessOn(
+  grant: { provider: string; subject: string } | { provider: string; accountId: string }
+): Promise<GraphAccess | string> {
   const described = await delegateGrants().describe(grant);
   if (!described.ok) return grantRefusalText(described.err.type, LABEL);
 

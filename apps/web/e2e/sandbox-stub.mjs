@@ -4013,6 +4013,19 @@ function handleAtlassian(request, url, response) {
  * item answers with the fields its card names. Anything else is Graph's 404.
  */
 const GRAPH_ITEMS = new Map([
+  // SharePoint's site search (sharepoint_find_sites): the one site there is.
+  [
+    '/sites',
+    {
+      value: [
+        {
+          id: 'contoso.sharepoint.com,site-1,web-1',
+          displayName: 'Intranet',
+          webUrl: 'https://contoso.sharepoint.com/sites/intranet',
+        },
+      ],
+    },
+  ],
   ['/me/messages/AAMk', { id: 'AAMk', subject: 'Q3 invoices' }],
   ['/me/mailFolders/archive', { id: 'archive', displayName: 'Archive' }],
   [
