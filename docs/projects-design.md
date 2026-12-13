@@ -44,8 +44,8 @@ routes refuse by these rules and the screens offer by them):
   A sponsor is a stakeholder who approves the charter, not a fifth role.
 - People are the organization's own: someone is added from the directory,
   so nobody is on a project who cannot sign in to see it.
-- A bot has no role (stage 4). It comes in with a person, can do no more
-  than that person can, and leaves when they do.
+- A bot has no role. It comes in with a person, can do no more than that
+  person can, and leaves when they do ("Bots", below).
 
 ## What is stored, and what is read off the plan
 
@@ -59,6 +59,9 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverables` — the work under a milestone: whose it is, when
   it is due (its milestone's day when it has none of its own), and one of
   not started, in progress, in review, done.
+- `project_bots` (migration 242) — the bots on a project and who brought
+  each in; a deliverable names the one helping with it; and
+  `project_bot_asks` keeps what a bot was asked for on a deliverable.
 
 How a project is going is **not** stored. Planning, on track, needs
 attention or done; which milestone is next; how far along it is; the
@@ -72,8 +75,8 @@ same day in every zone.
 
 Names, goals and dates are plain, as a space's name is. What people write
 about a project at length is sealed under the project's own key: the
-charter, the note a charter or a deliverable is sent back with, and what
-done looks like for a deliverable. Its files and chats will be too
+charter, the note a charter or a deliverable is sent back with, what
+done looks like for a deliverable, and what a bot was asked. Its files and chats will be too
 (stage 5).
 
 ## The project key
@@ -129,6 +132,31 @@ Each deliverable has a page (`/projects/[id]/deliverables/[id]`) with
 what done looks like as a list its owner ticks off, who signs it off, and
 the step it is at.
 
+## Bots
+
+Anyone who does work on a project (everyone but a stakeholder) brings in
+a bot of their own from the People tab. The bot helps that person: it is
+put on a deliverable only while the deliverable is theirs, by them or by
+whoever changes the plan, and only they ask it for work. A deliverable
+that changes hands loses its bot; a person who leaves takes their bots
+with them; they or the project manager take a bot off.
+
+Asking is a box on the deliverable's page. What is typed goes to the bot
+with what it is part of — the project, the deliverable and what done
+looks like for it, the charter in force — and starts an ordinary run of
+the bot, the same as asking it in a chat: its own tools and guardrails,
+on its owner's accounts, its approvals still its owner's. Being on a
+project gives a bot nothing it did not have, which is why nobody else
+may ask it. The ask is kept with the deliverable (`project_bot_asks`,
+what was typed sealed under the project key), and "Work so far" shows
+each ask and the bot's answer to everyone on the project. Only the
+bot's owner gets the link to the run itself.
+
+The rules are `lib/projects/bots.ts`; starting and reading the runs is
+`bot-work.ts`. Left for later: a teammate asking someone else's bot, a
+bot changing the plan or a deliverable itself, and per-project limits on
+what a bot may do.
+
 ## What waits on someone
 
 The Overview lists what is waiting on the person looking: a charter to
@@ -147,10 +175,11 @@ a name, what it is for, when, who, and a starter plan or a blank one.
 `/projects/[id]` has a tab each for the Overview, the Plan, the Charter
 and the People, and a page for each deliverable. Behaviour is in the
 models beside the components (`new-project.model.ts`,
-`project-screen.model.ts`) and the rules in `lib/projects/` (`roles.ts`,
-`charter.ts`, `sign-off.ts`); `e2e/projects.spec.ts` walks the paths end
+`project-screen.model.ts`, `bot-work.model.ts`) and the rules in `lib/projects/` (`roles.ts`,
+`charter.ts`, `sign-off.ts`, `bots.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
-taken to approved and signed off by two people.
+taken to approved and signed off by two people, and a bot brought in,
+asked for work on a deliverable and read by a teammate.
 
 Projects is a row in the menu (a flag), above Spaces (a ringed planet).
 Alt+P opens Projects; Spaces moved to Alt+S.
@@ -163,8 +192,9 @@ Alt+P opens Projects; Spaces moved to Alt+S.
 3. **Charter and sign-off.** A charter the sponsor approves; a deliverable
    handed in for a look and signed off by the product owner; notifications
    for what waits on someone. The project key. _Done._
-4. **Bots as contributors.** A contributor brings in their own bot and
-   puts it on a deliverable; the person stays answerable for it.
+4. **Bots as contributors.** A contributor brings in their own bot,
+   puts it on a deliverable of theirs and asks it for work there; the
+   person stays answerable for it. _Done._
 5. **Stakeholders ask.** A project assistant that answers from the plan; a
    stakeholder's instruction becomes a request the project manager
    answers. A project's own files and chats.

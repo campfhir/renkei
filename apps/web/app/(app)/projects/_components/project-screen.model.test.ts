@@ -3,13 +3,18 @@ import type { ProjectRole } from '@/lib/projects/roles';
 import type { CharterView } from '@/lib/projects/charter';
 import {
   approvalLine,
+  bringable,
   calls,
   charterForm,
   charterOffers,
   deliverableOffers,
   doneWhenFrom,
+  findDeliverable,
   formCall,
+  helperOffers,
   initScreen,
+  mayBringBot,
+  mayRemoveBot,
   memberOffers,
   membersByRole,
   memberSuggestions,
@@ -60,6 +65,7 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
       },
       { subject: 'alan', name: 'Alan Turing', role: 'stakeholder', note: 'Sponsor', sponsor: true },
     ],
+    bots: [],
     milestones: [
       {
         id: 'm1',
@@ -629,5 +635,96 @@ describe('the charter', () => {
       url: '/api/projects/p1/charter/c1',
       body: { step: 'approve' },
     });
+  });
+});
+
+describe('bots on the project', () => {
+  const writer = {
+    agentId: 'writer',
+    name: 'Writer',
+    description: 'Drafts things',
+    broughtBy: KAT,
+    enabled: true,
+  };
+  const withBot = (myRole: ProjectRole, helperAgentId: string | null = null): ProjectView => {
+    const project = portal(myRole);
+    return {
+      ...project,
+      bots: [writer],
+      milestones: project.milestones.map((milestone) => ({
+        ...milestone,
+        deliverables: milestone.deliverables.map((item) =>
+          item.id === flow.id ? { ...item, helperAgentId } : item
+        ),
+      })),
+    };
+  };
+  const flowOf = (project: ProjectView) => findDeliverable(project, flow.id)?.deliverable ?? flow;
+
+  it('anyone who does work is offered bringing one in; a stakeholder is not', () => {
+    expect(mayBringBot(portal('contributor'), KAT)).toBe(true);
+    expect(mayBringBot(portal('manager'), ADA)).toBe(true);
+    expect(mayBringBot(portal('stakeholder'), 'alan')).toBe(false);
+  });
+
+  it('the form lists their bots that are not on the project yet, and sends the one picked', () => {
+    const opened = [
+      { type: 'opened', form: { kind: 'bot', chosen: '' } },
+      {
+        type: 'botsLoaded',
+        bots: [
+          { id: 'writer', name: 'Writer', description: null },
+          { id: 'reader', name: 'Reader', description: null },
+        ],
+      },
+    ] satisfies ScreenAction[];
+    const state = opened.reduce(
+      screenReducer,
+      initScreen({ project: withBot('contributor'), me: KAT })
+    );
+    expect(bringable(state).map((bot) => bot.name)).toEqual(['Reader']);
+    expect(formCall(state)).toBeNull();
+    expect(formCall(screenReducer(state, { type: 'botChosen', agentId: 'reader' }))).toEqual({
+      method: 'PUT',
+      url: '/api/projects/p1/bots',
+      body: { agentId: 'reader' },
+    });
+  });
+
+  it('a bot is taken off by whoever brought it or the project manager, after a yes', () => {
+    expect(mayRemoveBot(withBot('contributor'), KAT, writer)).toBe(true);
+    expect(mayRemoveBot(withBot('manager'), ADA, writer)).toBe(true);
+    expect(mayRemoveBot(withBot('product_owner'), 'grace', writer)).toBe(false);
+    const state = screenReducer(initScreen({ project: withBot('manager'), me: ADA }), {
+      type: 'opened',
+      form: { kind: 'removeBot', agentId: 'writer', name: 'Writer' },
+    });
+    expect(formCall(state)).toEqual({
+      method: 'DELETE',
+      url: '/api/projects/p1/bots',
+      body: { agentId: 'writer' },
+    });
+  });
+
+  it("a deliverable's owner picks from the bots they brought in; so does whoever changes the plan", () => {
+    const mine = withBot('contributor');
+    expect(helperOffers(mine, KAT, flowOf(mine)).options).toEqual([writer]);
+    const managed = withBot('manager');
+    expect(helperOffers(managed, ADA, flowOf(managed)).options).toEqual([writer]);
+    expect(helperOffers(managed, ADA, checklist).options).toEqual([]);
+    const watching = withBot('stakeholder');
+    expect(helperOffers(watching, 'alan', flowOf(watching)).options).toEqual([]);
+  });
+
+  it('only the person who brought the bot in is offered asking it', () => {
+    const mine = withBot('contributor', 'writer');
+    expect(helperOffers(mine, KAT, flowOf(mine))).toMatchObject({
+      helper: writer,
+      askRefusal: null,
+    });
+    const managed = withBot('manager', 'writer');
+    expect(helperOffers(managed, ADA, flowOf(managed)).askRefusal).toMatch(/brought it in/);
+    const none = withBot('contributor');
+    expect(helperOffers(none, KAT, flowOf(none))).toMatchObject({ helper: null });
   });
 });

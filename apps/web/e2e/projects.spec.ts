@@ -5,7 +5,8 @@
  * there after a reload, the People tab, a stakeholder's read-only view of
  * the same project, the plan at phone width, and one charter and one
  * deliverable taken from written to approved and signed off by two
- * people, each opening what the other sealed under the project's key.
+ * people, each opening what the other sealed under the project's key,
+ * and a bot brought in, asked for work on a deliverable and answering.
  *
  * The rules are the model tests': what Create sends and when it is on
  * (new-project.model.test.ts), what each role is offered and what a form
@@ -21,7 +22,10 @@ import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { createPerson, signIn } from './support/person';
+import { createAgent } from './support/agents';
+import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
+import { addStubModel, removeModel, stubScript, toolStep } from './support/stub-model';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -352,6 +356,107 @@ test('a charter that needs every sponsor waits for them, or for the manager on t
   await expect(charter.getByText('Approved', { exact: true })).toBeVisible();
   await expect(charter).toContainText('on the sponsors’ behalf');
   await expect(main.getByText('Version 1 approved on the sponsors’ behalf')).toBeVisible();
+});
+
+test.describe('a bot on a project', () => {
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('is brought in, put on a deliverable, asked, and read by a teammate', async ({
+    page,
+    person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const modelId = await addStubModel(page.request, tag);
+    const botName = `Writer ${tag}`;
+    const draft = `A first draft of the welcome email, ${tag}.`;
+    const agentId = await createAgent(page.request, {
+      name: botName,
+      llmModelId: modelId,
+      instructions: `Draft what you are asked for. ${stubScript([
+        toolStep('finish_run', { outcome: 'done', summary: 'Drafted it.', result: draft }),
+      ])}`,
+    });
+    const grace = await createPerson(request, { displayName: `Grace ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Launch ${tag}`,
+        members: [{ subject: grace.subject, role: 'contributor', note: null }],
+        milestones: [{ name: 'Content ready', dueDate: null, deliverables: ['Welcome emails'] }],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const loaded = await page.request.get(`/api/projects/${projectId}`);
+    const plan: { milestones: { deliverables: { id: string }[] }[] } = await loaded.json();
+    const deliverableId = plan.milestones[0].deliverables[0].id;
+    const deliverableApi = `/api/projects/${projectId}/deliverables/${deliverableId}`;
+    const mine = await page.request.patch(deliverableApi, {
+      data: { ownerSubject: person.subject },
+    });
+    expect(mine.status(), await mine.text()).toBe(200);
+
+    try {
+      // Bring the bot in from the People tab.
+      await page.goto(`/projects/${projectId}?tab=people`);
+      await hydrated(page);
+      const main = page.getByRole('main');
+      const bots = main.getByRole('region', { name: 'Bots' });
+      await expect(bots.getByText('No bots yet.')).toBeVisible();
+      await bots.getByRole('button', { name: 'Bring in a bot' }).click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel(botName).check();
+      const brought = page.waitForRequest(
+        (sent) => sent.method() === 'PUT' && sent.url().endsWith(`/api/projects/${projectId}/bots`)
+      );
+      await dialog.getByRole('button', { name: 'Bring in', exact: true }).click();
+      expect((await brought).postDataJSON()).toEqual({ agentId });
+      await expect(bots.getByText(botName)).toBeVisible();
+      await expect(main.getByText('2 people, 1 bot')).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('bot-people.png'), fullPage: true });
+
+      // Put it on the deliverable and ask it for a draft.
+      await page.goto(`/projects/${projectId}/deliverables/${deliverableId}`);
+      await hydrated(page);
+      await main.getByLabel('Bot helping with this').selectOption({ label: botName });
+      const work = main.getByRole('region', { name: 'Work so far' });
+      await work.getByLabel(`Ask ${botName}`).fill('Draft the first welcome email.');
+      const asked = page.waitForRequest(
+        (sent) => sent.method() === 'POST' && sent.url().endsWith(`${deliverableApi}/asks`)
+      );
+      await work.getByRole('button', { name: 'Ask', exact: true }).click();
+      expect((await asked).postDataJSON()).toEqual({ task: 'Draft the first welcome email.' });
+      // The bot's run is a model's turn on the in-process worker.
+      await expect(work.getByText(draft)).toBeVisible({ timeout: 60_000 });
+      await expect(work.getByLabel(`Ask ${botName}`)).toHaveValue('');
+      await expect(work.getByRole('link', { name: 'See how it worked' })).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('bot-work.png'), fullPage: true });
+
+      // A teammate reads the ask and the answer, and is not offered the bot.
+      const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
+      try {
+        await signIn(context, grace);
+        const hers = await context.newPage();
+        await hers.goto(`/projects/${projectId}/deliverables/${deliverableId}`);
+        await hydrated(hers);
+        const hersWork = hers.getByRole('main').getByRole('region', { name: 'Work so far' });
+        await expect(hersWork.getByText('“Draft the first welcome email.”')).toBeVisible();
+        await expect(hersWork.getByText(draft)).toBeVisible();
+        await expect(hersWork.getByRole('textbox')).toHaveCount(0);
+        await expect(hersWork.getByRole('link', { name: 'See how it worked' })).toHaveCount(0);
+        const refused = await hers.request.post(`${deliverableApi}/asks`, {
+          data: { task: 'Do my work too.' },
+        });
+        expect(refused.status()).toBe(403);
+      } finally {
+        await context.close();
+      }
+    } finally {
+      await page.request.delete(`/api/agents/${agentId}`);
+      await removeModel(page.request, modelId);
+    }
+  });
 });
 
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {

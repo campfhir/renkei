@@ -8,6 +8,7 @@
  */
 
 import type { ReactNode } from 'react';
+import Link from 'next/link';
 import Modal from '@/components/modal';
 import { Button, Field, Input, menuClass, menuItemClass, Select, Textarea } from '@renkei/ui';
 import {
@@ -23,6 +24,7 @@ import { isProjectRole, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib
 import { DialogFooter } from '../../chat/_components/chat-nav';
 import { personName } from '../../chat/_components/share-modal.model';
 import {
+  bringable,
   calls,
   formCall,
   memberSuggestions,
@@ -44,6 +46,8 @@ const TITLE: Record<Form['kind'], string> = {
   person: 'Add a person',
   editPerson: 'Change role',
   removePerson: 'Take off the project?',
+  bot: 'Bring in a bot',
+  removeBot: 'Take this bot off the project?',
   sponsors: 'Sponsors',
   overrideCharter: 'Approve on the sponsors’ behalf?',
   charter: 'Project charter',
@@ -63,6 +67,8 @@ const SAVE: Record<Form['kind'], string> = {
   person: 'Add to project',
   editPerson: 'Save',
   removePerson: 'Remove',
+  bot: 'Bring in',
+  removeBot: 'Take off',
   sponsors: 'Save',
   overrideCharter: 'Approve',
   charter: 'Save draft',
@@ -83,6 +89,7 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
   const danger =
     form.kind === 'deleteProject' ||
     form.kind === 'removePerson' ||
+    form.kind === 'removeBot' ||
     form.kind === 'withdrawCharter';
 
   let fields: ReactNode;
@@ -288,8 +295,67 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
       fields = (
         <p className="text-sm text-gray-600 dark:text-gray-400">
           {leaving
-            ? 'You will no longer see this project. Deliverables that are yours go back to having no owner.'
-            : `${form.name} will no longer see this project. Deliverables that are theirs go back to having no owner.`}
+            ? 'You will no longer see this project. Deliverables that are yours go back to having no owner, and your bots leave with you.'
+            : `${form.name} will no longer see this project. Deliverables that are theirs go back to having no owner, and their bots leave with them.`}
+        </p>
+      );
+      break;
+    case 'bot': {
+      const mine = bringable(state);
+      fields = (
+        <>
+          <p className="text-sm text-gray-600 dark:text-gray-400">
+            A bot helps with your deliverables. It works with its own tools on your accounts, and
+            only you can ask it for work. Everyone on the project can read what it answers.
+          </p>
+          {state.myBots === null ? (
+            <p className="text-sm text-gray-500">Loading your bots…</p>
+          ) : mine.length === 0 ? (
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {state.myBots.length === 0
+                ? 'You have no bots yet. '
+                : 'All of your bots are on this project already. '}
+              <Link href="/agents" className="text-blue-600 hover:underline dark:text-blue-400">
+                Make one under Bots
+              </Link>
+            </p>
+          ) : (
+            <fieldset>
+              <legend className="text-sm font-medium">Your bots</legend>
+              <ul className="mt-2 space-y-2">
+                {mine.map((bot) => (
+                  <li key={bot.id}>
+                    <label className="flex items-start gap-2.5 text-sm">
+                      <input
+                        type="radio"
+                        name="bot"
+                        className="mt-1 h-4 w-4 border-gray-300"
+                        checked={form.chosen === bot.id}
+                        onChange={() => dispatch({ type: 'botChosen', agentId: bot.id })}
+                      />
+                      <span className="min-w-0">
+                        <span className="block font-medium">{bot.name}</span>
+                        {bot.description ? (
+                          <span className="block text-xs text-gray-500 dark:text-gray-400">
+                            {bot.description}
+                          </span>
+                        ) : null}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            </fieldset>
+          )}
+        </>
+      );
+      break;
+    }
+    case 'removeBot':
+      fields = (
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          {form.name} stops helping with this project’s deliverables. What it already answered stays
+          where it is.
         </p>
       );
       break;
@@ -442,7 +508,10 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
     <Modal
       title={leaving ? 'Leave this project?' : TITLE[form.kind]}
       subtitle={
-        form.kind === 'editPerson' || form.kind === 'sendBack' || form.kind === 'doneWhen'
+        form.kind === 'editPerson' ||
+        form.kind === 'removeBot' ||
+        form.kind === 'sendBack' ||
+        form.kind === 'doneWhen'
           ? form.name
           : undefined
       }

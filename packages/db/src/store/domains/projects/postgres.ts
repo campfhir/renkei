@@ -181,6 +181,23 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
                 .where('project_id', '=', projectId)
             )
             .execute();
+          const bots = await trx
+            .deleteFrom('project_bots')
+            .where('project_id', '=', projectId)
+            .where('brought_by', '=', subject)
+            .returning('agent_id')
+            .execute();
+          if (bots.length > 0)
+            await trx
+              .updateTable('project_deliverables')
+              .set({ helper_agent_id: null })
+              .where('project_id', '=', projectId)
+              .where(
+                'helper_agent_id',
+                'in',
+                bots.map((bot) => bot.agent_id)
+              )
+              .execute();
           await touch(trx, projectId);
           return true;
         });
@@ -406,6 +423,85 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           .execute();
       await touch(db(), projectId);
       return true;
+    },
+    async listBots(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_bots')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('agent_id')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        agentId: row.agent_id,
+        broughtBy: row.brought_by,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async addBot(projectId, agentId, broughtBy) {
+      const result = await db()
+        .insertInto('project_bots')
+        .values({ project_id: projectId, agent_id: agentId, brought_by: broughtBy })
+        .onConflict((conflict) => conflict.doNothing())
+        .executeTakeFirst();
+      const added = Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+      if (added) await touch(db(), projectId);
+      return added;
+    },
+    async removeBot(projectId, agentId) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const result = await trx
+            .deleteFrom('project_bots')
+            .where('project_id', '=', projectId)
+            .where('agent_id', '=', agentId)
+            .executeTakeFirst();
+          if (Number(result.numDeletedRows) === 0) return false;
+          await trx
+            .updateTable('project_deliverables')
+            .set({ helper_agent_id: null })
+            .where('project_id', '=', projectId)
+            .where('helper_agent_id', '=', agentId)
+            .execute();
+          await touch(trx, projectId);
+          return true;
+        });
+    },
+    async recordBotAsk(ask) {
+      await db()
+        .insertInto('project_bot_asks')
+        .values({
+          run_id: ask.runId,
+          project_id: ask.projectId,
+          deliverable_id: ask.deliverableId,
+          agent_id: ask.agentId,
+          asked_by: ask.askedBy,
+          task: ask.task,
+        })
+        .execute();
+    },
+    async listBotAsks(projectId, deliverableId) {
+      const rows = await db()
+        .selectFrom('project_bot_asks')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .where('deliverable_id', '=', deliverableId)
+        .orderBy('created_at')
+        .orderBy('run_id')
+        .execute();
+      return rows.map((row) => ({
+        runId: row.run_id,
+        projectId: row.project_id,
+        deliverableId: row.deliverable_id,
+        agentId: row.agent_id,
+        askedBy: row.asked_by,
+        task: row.task,
+        createdAt: new Date(row.created_at),
+      }));
     },
     async deleteCharter(projectId, charterId) {
       const result = await db()

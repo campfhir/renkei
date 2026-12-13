@@ -5,9 +5,10 @@
  * plan is plan.ts's.
  */
 
-import { getDataStore, type ProjectRecord } from '@renkei/db';
+import { getDataStore, type AgentRecord, type ProjectRecord } from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
+import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
@@ -55,8 +56,9 @@ async function viewsOf(
 ): Promise<ProjectView[]> {
   const store = getDataStore();
   const ids = projects.map((project) => project.id);
-  const [members, milestones, deliverables, charters] = await Promise.all([
+  const [members, botRows, milestones, deliverables, charters] = await Promise.all([
     store.projects.listMembers(ids),
+    store.projects.listBots(ids),
     store.projects.listMilestones(ids),
     store.projects.listDeliverables(ids),
     cipher ? store.projects.listCharters(ids) : [],
@@ -66,6 +68,10 @@ async function viewsOf(
     stored !== null && opens ? openText(stored, opens) : null;
   const subjects = [...new Set(members.map((member) => member.subject))];
   const identities = subjects.length > 0 ? await store.identities.listBySubjects(subjects) : [];
+  const agentIds = [...new Set(botRows.map((bot) => bot.agentId))];
+  const agents = new Map<string, AgentRecord>();
+  for (const agent of await Promise.all(agentIds.map((id) => store.agents.find(id))))
+    if (agent) agents.set(agent.id, agent);
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
 
   return projects.flatMap((project) => {
@@ -106,6 +112,7 @@ async function viewsOf(
             reviewedBy: deliverable.reviewedBy,
             reviewedAt: iso(deliverable.reviewedAt),
             reviewNote: opened(deliverable.reviewNote),
+            helperAgentId: deliverable.helperAgentId,
           })),
       }));
     const versions: CharterView[] = charters
@@ -133,6 +140,22 @@ async function viewsOf(
         targetDate: project.targetDate,
         myRole: mine.role,
         members: people,
+        bots: botRows
+          .filter((bot) => bot.projectId === project.id)
+          .flatMap((bot): ProjectBotView[] => {
+            const agent = agents.get(bot.agentId);
+            return agent
+              ? [
+                  {
+                    agentId: agent.id,
+                    name: agent.name,
+                    description: agent.description,
+                    broughtBy: bot.broughtBy,
+                    enabled: agent.enabled,
+                  },
+                ]
+              : [];
+          }),
         milestones: plan,
         sponsors: people.filter((member) => member.sponsor).map((member) => member.subject),
         charterApproval: isApprovalRule(project.charterApproval) ? project.charterApproval : 'any',

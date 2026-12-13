@@ -10,13 +10,21 @@
 import Link from 'next/link';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
-import { Button, Card, Notice } from '@renkei/ui';
+import { Button, Card, Notice, Select } from '@renkei/ui';
 import { dayLabel, shortDay, type ProjectView } from '@/lib/projects/plan';
 import { signerNames } from '@/lib/projects/sign-off';
 import { StatusBadge } from './bits';
+import BotWork from './bot-work';
 import ProjectForms from './project-forms';
 import { useProjectScreen } from './project-screen';
-import { calls, deliverableOffers, findDeliverable, offers, ownerOf } from './project-screen.model';
+import {
+  calls,
+  deliverableOffers,
+  findDeliverable,
+  helperOffers,
+  offers,
+  ownerOf,
+} from './project-screen.model';
 
 const LINK = 'text-blue-600 hover:underline dark:text-blue-400';
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
@@ -54,6 +62,7 @@ export default function DeliverableScreen({
   const { deliverable, milestone } = found;
   const may = deliverableOffers(project, me, deliverable);
   const owner = ownerOf(project, deliverable);
+  const bot = helperOffers(project, me, deliverable);
   const signers = signerNames(project.members);
   const nameOf = (subject: string | null) =>
     project.members.find((member) => member.subject === subject)?.name ?? 'Someone who has left';
@@ -248,6 +257,15 @@ export default function DeliverableScreen({
               </Button>
             ) : null}
           </Step>
+
+          <BotWork
+            projectId={project.id}
+            deliverableId={deliverable.id}
+            helper={bot.helper}
+            askRefusal={bot.askRefusal}
+            nameOf={nameOf}
+            today={today}
+          />
         </div>
 
         <Card padding="lg" title="Details" className="self-start">
@@ -267,6 +285,31 @@ export default function DeliverableScreen({
               )}
             </Detail>
             <Detail label="Signs off">{signers}</Detail>
+            {bot.helper || bot.options.length > 0 ? (
+              <Detail label="Helping">
+                {bot.options.length > 0 ? (
+                  <Select
+                    uiSize="sm"
+                    aria-label="Bot helping with this"
+                    value={deliverable.helperAgentId ?? ''}
+                    disabled={busy}
+                    onChange={(event) => change({ helper: event.target.value || null })}
+                  >
+                    <option value="">No bot</option>
+                    {bot.options.map((option) => (
+                      <option key={option.agentId} value={option.agentId}>
+                        {option.name}
+                      </option>
+                    ))}
+                  </Select>
+                ) : (
+                  <span className="flex items-center gap-1.5">
+                    <Icon path={ICONS.agent} className="h-4 w-4" />
+                    {bot.helper?.name}
+                  </span>
+                )}
+              </Detail>
+            ) : null}
           </dl>
         </Card>
       </div>

@@ -10,6 +10,7 @@
  * browser.
  */
 
+import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
 import type { DoneWhenItem } from './sign-off';
@@ -38,6 +39,8 @@ export interface DeliverableView {
   reviewedAt: string | null;
   /** The note it was sent back with; null once it is signed off. */
   reviewNote: string | null;
+  /** The bot helping with it, one its owner brought in; null for none. */
+  helperAgentId: string | null;
 }
 
 /** The sign-off fields of a deliverable nobody has handed in or written a list for. */
@@ -47,6 +50,7 @@ export const NOT_HANDED_IN = {
   reviewedBy: null,
   reviewedAt: null,
   reviewNote: null,
+  helperAgentId: null,
 } satisfies Partial<DeliverableView>;
 
 export interface MilestoneView {
@@ -66,6 +70,8 @@ export interface ProjectView {
   /** The role of the person looking. */
   myRole: ProjectRole;
   members: MemberView[];
+  /** The bots people brought in to help them, in the order they came. */
+  bots: ProjectBotView[];
   milestones: MilestoneView[];
   /** The subjects of who says yes to the charter; empty until someone is named. */
   sponsors: string[];
@@ -249,9 +255,12 @@ export function health(project: Pick<ProjectView, 'milestones'>, today: string):
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** "5 people": who is on a project, counted. */
-export const peopleCount = (members: readonly unknown[]): string =>
-  count(members.length, 'person', 'people');
+/** "5 people", or "5 people, 2 bots": who is on a project, counted. */
+export const peopleCount = (members: readonly unknown[], bots: readonly unknown[] = []): string =>
+  [
+    count(members.length, 'person', 'people'),
+    ...(bots.length > 0 ? [count(bots.length, 'bot', 'bots')] : []),
+  ].join(', ');
 
 /**
  * Where things stand, in a sentence or two written from the plan: how it

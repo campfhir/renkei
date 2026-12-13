@@ -27,6 +27,7 @@ import {
   PROJECT_TABS,
   screenReducer,
   type Call,
+  type MyBot,
   type ProjectTab,
   type ScreenAction,
   type ScreenState,
@@ -62,6 +63,21 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
       if (result.data) dispatch({ type: 'peopleLoaded', people: result.data.people });
     });
   }, [may.people]);
+
+  const choosingBot = state.form?.kind === 'bot' && state.myBots === null;
+  useEffect(() => {
+    if (!choosingBot) return;
+    void getJson<{ agents: MyBot[] }>('/api/agents').then((result) => {
+      dispatch({
+        type: 'botsLoaded',
+        bots: (result.data?.agents ?? []).map(({ id, name, description }) => ({
+          id,
+          name,
+          description,
+        })),
+      });
+    });
+  }, [choosingBot]);
 
   const act = async (call: Call | null) => {
     if (!call) return;
@@ -120,7 +136,7 @@ export default function ProjectScreen({
           <span className="flex-1" />
           <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
             <Faces members={project.members} most={6} />
-            {peopleCount(project.members)}
+            {peopleCount(project.members, project.bots)}
           </span>
           {may.plan ? (
             <Button

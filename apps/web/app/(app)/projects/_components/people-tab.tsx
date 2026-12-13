@@ -11,7 +11,13 @@ import { Icon, ICONS } from '@/components/icons';
 import { Button, Card, IconButton } from '@renkei/ui';
 import type { MemberView } from '@/lib/projects/plan';
 import { PROJECT_ROLES, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
-import { memberOffers, membersByRole, offers } from './project-screen.model';
+import {
+  mayBringBot,
+  mayRemoveBot,
+  memberOffers,
+  membersByRole,
+  offers,
+} from './project-screen.model';
 import type { TabProps } from './project-screen';
 
 const HEADING: Record<ProjectRole, string> = {
@@ -36,6 +42,7 @@ const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
     roles: ['contributor', 'product_owner', 'manager'],
   },
   { label: 'Take a deliverable nobody has', roles: ['contributor', 'product_owner', 'manager'] },
+  { label: 'Bring in a bot to help them', roles: ['contributor', 'product_owner', 'manager'] },
   { label: 'Change milestones, dates and who has what', roles: ['product_owner', 'manager'] },
   { label: 'Add people and change roles', roles: ['manager'] },
 ];
@@ -45,6 +52,8 @@ const COLUMNS: ProjectRole[] = ['stakeholder', 'contributor', 'product_owner', '
 export default function PeopleTab({ state, dispatch }: TabProps) {
   const { project } = state;
   const may = offers(project);
+  const nameOf = (subject: string) =>
+    project.members.find((member) => member.subject === subject)?.name ?? 'someone';
 
   return (
     <div className="space-y-4">
@@ -84,6 +93,68 @@ export default function PeopleTab({ state, dispatch }: TabProps) {
           )}
         </Card>
       ))}
+
+      <Card
+        padding="lg"
+        role="region"
+        aria-label="Bots"
+        title="Bots"
+        actions={
+          mayBringBot(project, state.me) ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => dispatch({ type: 'opened', form: { kind: 'bot', chosen: '' } })}
+            >
+              Bring in a bot
+            </Button>
+          ) : null
+        }
+      >
+        <p className="-mt-2 text-sm text-gray-600 dark:text-gray-400">
+          Helpers that people on the project brought in. A bot works for the person who brought it,
+          and leaves when they do.
+        </p>
+        {project.bots.length === 0 ? (
+          <p className="mt-3 text-sm text-gray-500">No bots yet.</p>
+        ) : (
+          <ul className="mt-3 space-y-3">
+            {project.bots.map((bot) => (
+              <li key={bot.agentId} className="flex items-center gap-3 text-sm">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
+                  <Icon path={ICONS.agent} className="h-4 w-4" />
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium">{bot.name}</span>
+                  <span className="block truncate text-xs text-gray-500 dark:text-gray-400">
+                    {[
+                      bot.broughtBy === state.me ? 'Yours' : `Helps ${nameOf(bot.broughtBy)}`,
+                      bot.enabled ? bot.description : 'Switched off',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </span>
+                </span>
+                {mayRemoveBot(project, state.me, bot) ? (
+                  <Button
+                    variant="quiet"
+                    size="sm"
+                    aria-label={`Take ${bot.name} off the project`}
+                    onClick={() =>
+                      dispatch({
+                        type: 'opened',
+                        form: { kind: 'removeBot', agentId: bot.agentId, name: bot.name },
+                      })
+                    }
+                  >
+                    Remove
+                  </Button>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card padding="lg" title="What each role can do">
         <div className="overflow-x-auto">

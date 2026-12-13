@@ -69,6 +69,7 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     reviewedBy: row.reviewed_by,
     reviewedAt: row.reviewed_at ? new Date(row.reviewed_at) : null,
     reviewNote: row.review_note,
+    helperAgentId: row.helper_agent_id,
     updatedAt: new Date(row.updated_at),
   };
 }
@@ -125,6 +126,7 @@ export function deliverablePatchValues(patch: DeliverablePatch) {
     ...(patch.reviewedBy !== undefined ? { reviewed_by: patch.reviewedBy } : {}),
     ...(patch.reviewedAt !== undefined ? { reviewed_at: patch.reviewedAt } : {}),
     ...(patch.reviewNote !== undefined ? { review_note: patch.reviewNote } : {}),
+    ...(patch.helperAgentId !== undefined ? { helper_agent_id: patch.helperAgentId } : {}),
   };
 }
 

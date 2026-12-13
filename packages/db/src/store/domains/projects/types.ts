@@ -64,8 +64,32 @@ export interface ProjectDeliverableRecord {
   reviewedAt: Date | null;
   /** The note it was sent back with, as the caller sealed it. */
   reviewNote: string | null;
+  /** The bot helping with it, if one is. */
+  helperAgentId: string | null;
   updatedAt: Date;
 }
+
+/** A bot a person brought onto a project. */
+export interface ProjectBotRecord {
+  projectId: string;
+  agentId: string;
+  broughtBy: string;
+  createdAt: Date;
+}
+
+/** What a bot was asked for on a deliverable: one agent run. */
+export interface ProjectBotAskRecord {
+  runId: string;
+  projectId: string;
+  deliverableId: string;
+  agentId: string;
+  askedBy: string;
+  /** What was asked, as the caller sealed it. */
+  task: string;
+  createdAt: Date;
+}
+
+export type NewProjectBotAsk = Omit<ProjectBotAskRecord, 'createdAt'>;
 
 export interface ProjectCharterRecord {
   id: string;
@@ -168,6 +192,7 @@ export interface DeliverablePatch {
   reviewedBy?: string | null;
   reviewedAt?: Date | null;
   reviewNote?: string | null;
+  helperAgentId?: string | null;
 }
 
 /** Every change to a project's people or plan also bumps the project's `updatedAt`. */
@@ -192,9 +217,9 @@ export interface ProjectStore {
    */
   putMember(projectId: string, member: NewProjectMember & { addedBy: string }): Promise<void>;
   /**
-   * Take a person off; their deliverables become nobody's, and their yes
-   * to a charter that is waiting is forgotten. False when they were not
-   * on it.
+   * Take a person off; their deliverables become nobody's, their yes to
+   * a charter that is waiting is forgotten, and the bots they brought
+   * leave with them. False when they were not on it.
    */
   /** Make exactly these people on the project its sponsors; anyone not on it is ignored. */
   setSponsors(projectId: string, subjects: string[]): Promise<void>;
@@ -246,4 +271,15 @@ export interface ProjectStore {
   updateCharter(projectId: string, charterId: string, patch: CharterPatch): Promise<boolean>;
   /** Delete one of a project's charter versions; false when it has none such. */
   deleteCharter(projectId: string, charterId: string): Promise<boolean>;
+
+  /** The bots on these projects, by project, then in the order they came (ties by agent id). */
+  listBots(projectIds: string[]): Promise<ProjectBotRecord[]>;
+  /** Bring a bot onto a project; false when it is already on it. */
+  addBot(projectId: string, agentId: string, broughtBy: string): Promise<boolean>;
+  /** Take a bot off a project, and off the deliverables it helped with; false when it was not on it. */
+  removeBot(projectId: string, agentId: string): Promise<boolean>;
+  /** Record what a bot was asked for on a deliverable (its run already exists). */
+  recordBotAsk(ask: NewProjectBotAsk): Promise<void>;
+  /** What bots were asked for on one of a project's deliverables, oldest first (ties by run id). */
+  listBotAsks(projectId: string, deliverableId: string): Promise<ProjectBotAskRecord[]>;
 }

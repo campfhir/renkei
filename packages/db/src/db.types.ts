@@ -1619,6 +1619,23 @@ export interface PlatformSettings {
   value: Json;
 }
 
+export interface ProjectBotAsks {
+  agent_id: string;
+  asked_by: string;
+  created_at: Generated<Timestamp>;
+  deliverable_id: string;
+  project_id: string;
+  run_id: string;
+  task: string;
+}
+
+export interface ProjectBots {
+  agent_id: string;
+  brought_by: string;
+  created_at: Generated<Timestamp>;
+  project_id: string;
+}
+
 export interface ProjectCharterApprovals {
   charter_id: string;
   created_at: Generated<Timestamp>;
@@ -1647,6 +1664,7 @@ export interface ProjectDeliverables {
   done_when: string | null;
   due_date: string | null;
   handed_in_at: Timestamp | null;
+  helper_agent_id: string | null;
   id: Generated<string>;
   milestone_id: string;
   name: string;
@@ -2311,6 +2329,8 @@ export interface DB {
   platform_settings: PlatformSettings;
   pr_pipeline_events: PrPipelineEvents;
   pr_subscriptions: PrSubscriptions;
+  project_bot_asks: ProjectBotAsks;
+  project_bots: ProjectBots;
   project_charter_approvals: ProjectCharterApprovals;
   project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;

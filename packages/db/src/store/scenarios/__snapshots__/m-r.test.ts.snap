@@ -3734,6 +3734,20 @@ exports[`scenarios: m-r platformSettings.update: replaces a stored value; a miss
 ]
 `;
 
+exports[`scenarios: m-r projects.addBot: one new to the project; one already on it 1`] = `
+[
+  true,
+  false,
+  [
+    "42 ann",
+    "41 bob",
+    "43 bob",
+  ],
+  true,
+  false,
+]
+`;
+
 exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the first; refused while one is open 1`] = `
 [
   {
@@ -3916,6 +3930,69 @@ exports[`scenarios: m-r projects.get: one; missing 1`] = `
 ]
 `;
 
+exports[`scenarios: m-r projects.listBotAsks: one deliverable's, oldest first; another project's 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "askedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:21:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "runId": "00000000-0000-4000-8000-000000000051",
+      "task": "sealed task 21",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "askedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:22:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "runId": "00000000-0000-4000-8000-000000000052",
+      "task": "sealed task 22",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listBots: by project, in the order they came 1`] = `
+[
+  [
+    {
+      "agentId": "00000000-0000-4000-8000-000000000042",
+      "broughtBy": "ann",
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "broughtBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:08:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "agentId": "00000000-0000-4000-8000-000000000041",
+      "broughtBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:07:00.000Z",
+      },
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+  [],
+]
+`;
+
 exports[`scenarios: m-r projects.listCharters: by project, oldest version first 1`] = `
 [
   [
@@ -3988,6 +4065,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
+      "helperAgentId": null,
       "id": "00000000-0000-4000-8000-000000000021",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Pilot client list",
@@ -4006,6 +4084,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
+      "helperAgentId": "00000000-0000-4000-8000-000000000041",
       "id": "00000000-0000-4000-8000-000000000022",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Onboarding flow design",
@@ -4024,6 +4103,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
+      "helperAgentId": null,
       "id": "00000000-0000-4000-8000-000000000023",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Welcome emails",
@@ -4042,6 +4122,7 @@ exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in 
       "doneWhen": null,
       "dueDate": null,
       "handedInAt": null,
+      "helperAgentId": null,
       "id": "00000000-0000-4000-8000-000000000024",
       "milestoneId": "00000000-0000-4000-8000-000000000013",
       "name": "Floor plan",
@@ -4169,6 +4250,44 @@ exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping
 ]
 `;
 
+exports[`scenarios: m-r projects.recordBotAsk: kept with its deliverable 1`] = `
+[
+  {
+    "agentId": "00000000-0000-4000-8000-000000000041",
+    "askedBy": "bob",
+    "deliverableId": "00000000-0000-4000-8000-000000000023",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "runId": "00000000-0000-4000-8000-000000000053",
+    "task": "sealed task 20",
+  },
+  {
+    "agentId": "00000000-0000-4000-8000-000000000042",
+    "askedBy": "ann",
+    "deliverableId": "00000000-0000-4000-8000-000000000023",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "runId": "00000000-0000-4000-8000-000000000059",
+    "task": "sealed new task",
+  },
+]
+`;
+
+exports[`scenarios: m-r projects.removeBot: off the project and the deliverables it helped with; not on it 1`] = `
+[
+  true,
+  [
+    "portal 42",
+    "move 41",
+  ],
+  [
+    null,
+    null,
+    null,
+  ],
+  true,
+  false,
+]
+`;
+
 exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's and their yes to a waiting charter goes; not on it 1`] = `
 [
   true,
@@ -4178,6 +4297,15 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
     "1: bob",
   ],
   true,
+  [
+    "portal ann",
+    "move bob",
+  ],
+  [
+    null,
+    null,
+    null,
+  ],
   null,
   [
     "Pilot client list: ann",
@@ -4255,6 +4383,7 @@ exports[`scenarios: m-r projects.updateDeliverable: given fields only; another p
     "handedInAt": {
       "$date": "2026-01-01T00:40:00.000Z",
     },
+    "helperAgentId": "00000000-0000-4000-8000-000000000042",
     "milestoneId": "00000000-0000-4000-8000-000000000012",
     "name": "Welcome emails",
     "ownerSubject": "bob",

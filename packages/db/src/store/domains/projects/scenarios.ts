@@ -4,6 +4,8 @@ import { ANN, BOB, CAT, at, uid } from '../chats/fixtures';
 
 const PROJECT = { portal: uid(1), move: uid(2), bobs: uid(3) };
 const STEP = { charter: uid(11), design: uid(12), floor: uid(13) };
+const BOT = { writer: uid(41), watcher: uid(42), bobs: uid(43) };
+const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
@@ -83,7 +85,37 @@ function charter(id: string, projectId: string, version: number, status: string)
   };
 }
 
+function bot(id: string, owner: string, name: string) {
+  return {
+    id,
+    owner_subject: owner,
+    name,
+    instructions: `do ${name}`,
+    tools: [],
+    enabled: true,
+    created_at: at(1),
+    updated_at: at(1),
+  };
+}
+
+function ask(runId: string, deliverableId: string, agentId: string, minute: number) {
+  return {
+    run_id: runId,
+    project_id: PROJECT.portal,
+    deliverable_id: deliverableId,
+    agent_id: agentId,
+    asked_by: BOB,
+    task: `sealed task ${minute}`,
+    created_at: at(minute),
+  };
+}
+
 const fixture = {
+  agents: [
+    bot(BOT.writer, BOB, 'writer'),
+    bot(BOT.watcher, ANN, 'watcher'),
+    bot(BOT.bobs, BOB, 'bobs'),
+  ],
   projects: [
     project(PROJECT.portal, ANN, 'Portal', 5),
     project(PROJECT.move, ANN, 'Move', 5),
@@ -102,10 +134,23 @@ const fixture = {
     milestone(STEP.floor, PROJECT.move, 'Floor plan agreed', 0),
   ],
   project_deliverables: [
-    deliverable(WORK.flow, STEP.design, 'Onboarding flow design', 1, BOB, 'in_review'),
+    {
+      ...deliverable(WORK.flow, STEP.design, 'Onboarding flow design', 1, BOB, 'in_review'),
+      helper_agent_id: BOT.writer,
+    },
     deliverable(WORK.list, STEP.design, 'Pilot client list', 0, ANN, 'done'),
     deliverable(WORK.emails, STEP.design, 'Welcome emails', 2, null),
     deliverable(WORK.plan, STEP.floor, 'Floor plan', 0, BOB),
+  ],
+  project_bots: [
+    { project_id: PROJECT.portal, agent_id: BOT.writer, brought_by: BOB, created_at: at(8) },
+    { project_id: PROJECT.portal, agent_id: BOT.watcher, brought_by: ANN, created_at: at(7) },
+    { project_id: PROJECT.move, agent_id: BOT.writer, brought_by: BOB, created_at: at(7) },
+  ],
+  project_bot_asks: [
+    ask(RUN.second, WORK.flow, BOT.writer, 22),
+    ask(RUN.first, WORK.flow, BOT.writer, 21),
+    ask(RUN.other, WORK.emails, BOT.writer, 20),
   ],
   project_charters: [
     charter(CHARTER.second, PROJECT.portal, 2, 'approved'),
@@ -284,6 +329,10 @@ export const projectScenarios: Scenario<DataStore>[] = [
         (row) => `${row.version}: ${row.approvedBy.join(' ')}`
       ),
       await store.projects.removeMember(PROJECT.portal, BOB),
+      (await store.projects.listBots([PROJECT.portal, PROJECT.move])).map(
+        (row) => `${row.projectId === PROJECT.portal ? 'portal' : 'move'} ${row.broughtBy}`
+      ),
+      (await store.projects.listDeliverables([PROJECT.portal])).map((row) => row.helperAgentId),
       await store.projects.member(PROJECT.portal, BOB),
       (await store.projects.listDeliverables([PROJECT.portal, PROJECT.move])).map(
         (row) => `${row.name}: ${row.ownerSubject}`
@@ -423,6 +472,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
         reviewedBy: CAT,
         reviewedAt: at(50),
         reviewNote: 'sealed note',
+        helperAgentId: BOT.watcher,
       });
       const emails = (await store.projects.listDeliverables([PROJECT.portal])).find(
         (row) => row.id === WORK.emails
@@ -445,6 +495,71 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.deleteDeliverable(PROJECT.portal, WORK.emails),
       (await store.projects.listDeliverables([PROJECT.portal])).map((row) => row.name),
       await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.listBots',
+    name: 'by project, in the order they came',
+    fixture,
+    run: async (store) => [
+      await store.projects.listBots([PROJECT.move, PROJECT.portal]),
+      await store.projects.listBots([PROJECT.bobs]),
+      await store.projects.listBots([]),
+    ],
+  },
+  {
+    method: 'projects.addBot',
+    name: 'one new to the project; one already on it',
+    fixture,
+    run: async (store) => [
+      await store.projects.addBot(PROJECT.portal, BOT.bobs, BOB),
+      await store.projects.addBot(PROJECT.portal, BOT.writer, ANN),
+      (await store.projects.listBots([PROJECT.portal])).map(
+        (row) => `${row.agentId.slice(-2)} ${row.broughtBy}`
+      ),
+      await touched(store, PROJECT.portal),
+      await touched(store, PROJECT.move),
+    ],
+  },
+  {
+    method: 'projects.removeBot',
+    name: 'off the project and the deliverables it helped with; not on it',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeBot(PROJECT.portal, BOT.writer),
+      (await store.projects.listBots([PROJECT.portal, PROJECT.move])).map(
+        (row) => `${row.projectId === PROJECT.portal ? 'portal' : 'move'} ${row.agentId.slice(-2)}`
+      ),
+      (await store.projects.listDeliverables([PROJECT.portal])).map((row) => row.helperAgentId),
+      await touched(store, PROJECT.portal),
+      await store.projects.removeBot(PROJECT.portal, BOT.bobs),
+    ],
+  },
+  {
+    method: 'projects.recordBotAsk',
+    name: 'kept with its deliverable',
+    fixture,
+    run: async (store) => {
+      await store.projects.recordBotAsk({
+        runId: uid(59),
+        projectId: PROJECT.portal,
+        deliverableId: WORK.emails,
+        agentId: BOT.watcher,
+        askedBy: ANN,
+        task: 'sealed new task',
+      });
+      return (await store.projects.listBotAsks(PROJECT.portal, WORK.emails)).map(
+        ({ createdAt: _at, ...row }) => row
+      );
+    },
+  },
+  {
+    method: 'projects.listBotAsks',
+    name: "one deliverable's, oldest first; another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.listBotAsks(PROJECT.portal, WORK.flow),
+      await store.projects.listBotAsks(PROJECT.move, WORK.flow),
     ],
   },
   {

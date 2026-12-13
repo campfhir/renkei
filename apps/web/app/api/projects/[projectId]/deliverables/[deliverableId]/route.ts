@@ -4,6 +4,9 @@
  * that is nobody's (lib/projects/roles.ts says which). Handing it in
  * tells whoever signs work off; they make it done, or send it back with
  * a note (`{ sendBack: note }`), and its owner is told either way.
+ * `{ helper: agentId | null }` puts one of its owner's bots on it, or
+ * takes the bot off (lib/projects/bots.ts); a deliverable that changes
+ * hands loses its bot.
  */
 
 import type { NextRequest } from 'next/server';
@@ -11,9 +14,10 @@ import { NextResponse } from 'next/server';
 import { getDataStore, type DeliverablePatch } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 import { jsonError, readJsonBody } from '@/lib/chat/route-support';
+import { helperRefusal } from '@/lib/projects/bots';
 import { notifyProject } from '@/lib/projects/notify';
 import { ownerRefusal } from '@/lib/projects/projects';
-import { readDeliverableChange, readSendBack } from '@/lib/projects/requests';
+import { readDeliverableChange, readHelper, readSendBack } from '@/lib/projects/requests';
 import { canChangePlan, deliverableChangeRefusal, isProjectRole } from '@/lib/projects/roles';
 import { projectRequest, projectSeal } from '@/lib/projects/route-support';
 import { sendBackRefusal, signersOf, signsOff } from '@/lib/projects/sign-off';
@@ -72,6 +76,20 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<R
     return NextResponse.json({ ok: true });
   }
 
+  const helper = readHelper(body);
+  if (helper) {
+    const bots = (await store.projects.listBots([projectId])).map((bot) => ({
+      agentId: bot.agentId,
+      broughtBy: bot.broughtBy,
+    }));
+    const refusal = helperRefusal(ready.access.role, me, deliverable, bots, helper.agentId);
+    if (refusal) return jsonError(403, 'refused', refusal);
+    await store.projects.updateDeliverable(projectId, deliverableId, {
+      helperAgentId: helper.agentId,
+    });
+    return NextResponse.json({ ok: true });
+  }
+
   const read = readDeliverableChange(body);
   if (!read.ok) return jsonError(400, 'invalid', read.error);
   const { doneWhen, ...change } = read.value;
@@ -88,6 +106,9 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<R
     if (unfit) return jsonError(400, 'invalid', unfit);
   }
   const patch: DeliverablePatch = { ...change };
+  // A bot helps the person who brought it in: it does not follow the work to someone else.
+  if (change.ownerSubject !== undefined && change.ownerSubject !== deliverable.ownerSubject)
+    patch.helperAgentId = null;
   if (doneWhen !== undefined) {
     const sealing = await projectSeal(ready);
     if (!sealing.ok) return sealing.response;

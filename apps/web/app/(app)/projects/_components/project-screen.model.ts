@@ -13,6 +13,14 @@
  */
 
 import {
+  askBotRefusal,
+  bringBotRefusal,
+  helperOptions,
+  helperRefusal,
+  removeBotRefusal,
+  type ProjectBotView,
+} from '@/lib/projects/bots';
+import {
   approvalCount,
   CHARTER_LISTS,
   charterInForce,
@@ -72,6 +80,10 @@ export type Form =
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
   | { kind: 'removePerson'; subject: string; name: string }
+  /** One of this person's own bots, to bring in to help them. */
+  | { kind: 'bot'; chosen: string }
+  /** The yes-or-no before a bot is taken off the project. */
+  | { kind: 'removeBot'; agentId: string; name: string }
   /** Who says yes to the charter, and how many of them it needs. */
   | { kind: 'sponsors'; chosen: string[]; rule: ApprovalRule }
   /** The yes-or-no before the project manager approves on the sponsors' behalf. */
@@ -106,6 +118,13 @@ export type FormField =
   | 'lines'
   | keyof CharterText;
 
+/** One of the person's own bots, as the bring-in form lists it. */
+export interface MyBot {
+  id: string;
+  name: string;
+  description: string | null;
+}
+
 export interface ScreenState {
   project: ProjectView;
   /** The subject of the person looking. */
@@ -113,6 +132,8 @@ export interface ScreenState {
   form: Form | null;
   /** The organization's people, to add from; empty until they are loaded. */
   people: Person[];
+  /** This person's own bots, to bring in from; null until they are loaded. */
+  myBots: MyBot[] | null;
   busy: boolean;
   error: string | null;
 }
@@ -128,6 +149,8 @@ export type ScreenAction =
   | { type: 'sponsorToggled'; subject: string }
   | { type: 'ruleChanged'; rule: ApprovalRule }
   | { type: 'peopleLoaded'; people: Person[] }
+  | { type: 'botsLoaded'; bots: MyBot[] }
+  | { type: 'botChosen'; agentId: string }
   /** A change went out. */
   | { type: 'sent' }
   /** It was made: the project as it is now. */
@@ -135,7 +158,15 @@ export type ScreenAction =
   | { type: 'failed'; error: string };
 
 export function initScreen(props: { project: ProjectView; me: string }): ScreenState {
-  return { project: props.project, me: props.me, form: null, people: [], busy: false, error: null };
+  return {
+    project: props.project,
+    me: props.me,
+    form: null,
+    people: [],
+    myBots: null,
+    busy: false,
+    error: null,
+  };
 }
 
 export function screenReducer(state: ScreenState, action: ScreenAction): ScreenState {
@@ -174,6 +205,11 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
       return { ...state, form: { ...state.form, rule: action.rule } };
     case 'peopleLoaded':
       return { ...state, people: action.people };
+    case 'botsLoaded':
+      return { ...state, myBots: action.bots };
+    case 'botChosen':
+      if (state.form?.kind !== 'bot') return state;
+      return { ...state, form: { ...state.form, chosen: action.agentId } };
     case 'sent':
       return { ...state, busy: true, error: null };
     case 'saved':
@@ -253,6 +289,45 @@ export function doneWhenFrom(typed: string, before: readonly DoneWhenItem[]): Do
     text,
     met: before.some((item) => item.text === text && item.met),
   }));
+}
+
+// ——— bots ———
+
+/** Whether this person may bring a bot of theirs in: anyone who does work on the project. */
+export const mayBringBot = (project: ProjectView, me: string): boolean =>
+  bringBotRefusal(project.myRole, me, { ownerSubject: me }) === null;
+
+/** This person's bots that are not on the project yet, for the bring-in form. */
+export function bringable(state: ScreenState): MyBot[] {
+  const on = new Set(state.project.bots.map((bot) => bot.agentId));
+  return (state.myBots ?? []).filter((bot) => !on.has(bot.id));
+}
+
+/** Whether this person may take a bot off the project. */
+export const mayRemoveBot = (project: ProjectView, me: string, bot: ProjectBotView): boolean =>
+  removeBotRefusal(project.myRole, me, bot) === null;
+
+export interface HelperOffers {
+  /** The bot helping with the deliverable; null for none. */
+  helper: ProjectBotView | null;
+  /** The bots this person may put on it; empty when that is not theirs to choose, or its owner brought none. */
+  options: ProjectBotView[];
+  /** Why this person cannot ask the bot for work; null when they can. */
+  askRefusal: string | null;
+}
+
+/** A deliverable's bot: which it is, who may change it, and who may ask it. */
+export function helperOffers(
+  project: ProjectView,
+  me: string,
+  deliverable: DeliverableView
+): HelperOffers {
+  const mayChoose = helperRefusal(project.myRole, me, deliverable, project.bots, null) === null;
+  return {
+    helper: project.bots.find((bot) => bot.agentId === deliverable.helperAgentId) ?? null,
+    options: mayChoose ? helperOptions(project.bots, deliverable) : [],
+    askRefusal: askBotRefusal(me, deliverable, project.bots),
+  };
 }
 
 // ——— the charter ———
@@ -489,6 +564,11 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'removePerson':
       return { method: 'DELETE', url: `${base}/members`, body: { subject: form.subject } };
+    case 'bot':
+      if (!form.chosen) return null;
+      return { method: 'PUT', url: `${base}/bots`, body: { agentId: form.chosen } };
+    case 'removeBot':
+      return { method: 'DELETE', url: `${base}/bots`, body: { agentId: form.agentId } };
     case 'sponsors':
       return {
         method: 'PATCH',

@@ -7,6 +7,8 @@
  */
 
 import { isRecord, isString } from '@renkei/guards';
+import { isUuid } from '@/lib/uuid';
+import { BOT_TASK_MAX_CHARS } from './bots';
 import {
   CHARTER_LINE_MAX_CHARS,
   CHARTER_NOTE_MAX_CHARS,
@@ -137,6 +139,28 @@ export function readSendBack(body: unknown): Read<string> | null {
   if (!isRecord(body) || body.sendBack === undefined) return null;
   const note = text(body.sendBack, REVIEW_NOTE_MAX_CHARS);
   return note ? { ok: true, value: note } : refuse('Say what is missing, so they know what to do.');
+}
+
+/** `{ helper }`: the bot to put on a deliverable, or null to take it off. Null when the body is not that. */
+export function readHelper(body: unknown): { agentId: string | null } | null {
+  if (!isRecord(body) || body.helper === undefined) return null;
+  return { agentId: typeof body.helper === 'string' && body.helper ? body.helper : null };
+}
+
+/** `{ agentId }`: a bot named by id; null for anything else. */
+export function readBot(body: unknown): string | null {
+  return isRecord(body) && typeof body.agentId === 'string' && isUuid(body.agentId)
+    ? body.agentId
+    : null;
+}
+
+/** `{ task }`: what a bot is asked for, trimmed; refused when empty or too long. */
+export function readBotTask(body: unknown): Read<string> {
+  const task = isRecord(body) && typeof body.task === 'string' ? body.task.trim() : '';
+  if (!task) return refuse('Say what you want the bot to do.');
+  if (task.length > BOT_TASK_MAX_CHARS)
+    return refuse(`Keep it under ${BOT_TASK_MAX_CHARS.toLocaleString('en-US')} characters.`);
+  return { ok: true, value: task };
 }
 
 export function readDeliverableChange(body: unknown): Read<DeliverableChange> {
