@@ -5,7 +5,6 @@
  * else.
  */
 
-import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { getThemePrefs } from '@renkei/user-prefs';
 import { UTILIZATION_PERIODS } from '@/app/(app)/utilization/window';
@@ -207,29 +206,12 @@ describe('renkei_link', () => {
     expect(theirs.isError).toBe(true);
   });
 
-  it('leads to the Fabric page only for someone who connected Fabric', async () => {
-    const before = await call('renkei_link', { to: 'lakehouse' });
-    expect(before.text).toContain(`${ORIGIN}/connectors#connector-fabric`);
-    expect(before.text).not.toContain(`${ORIGIN}/fabric)`);
-
-    await getDataStore().providerGrants.upsertSealed('fabric', {
-      accountId: 'oid-ada',
-      clientId: 'client',
-      displayName: 'Ada',
-      subject: ME,
-      encryptedAccessToken: 'sealed',
-      encryptedRefreshToken: 'sealed',
-      keepStoredRefreshToken: false,
-      expiresAt: new Date(Date.now() + 3600_000),
-      requestedScopes: [],
-      grantedScopes: null,
-      metadata: {},
-    });
-    const after = await call('renkei_link', { to: 'lakehouse' });
-    expect(after.text).toContain(`${ORIGIN}/fabric)`);
-    expect(after.text).not.toContain('#connector-fabric');
+  it('leads to the Fabric connector card, which has no page of its own', async () => {
+    const found = await call('renkei_link', { to: 'lakehouse' });
+    expect(found.text).toContain(`${ORIGIN}/connectors#connector-fabric`);
+    expect(found.text).not.toContain(`${ORIGIN}/fabric)`);
     const listed = await call('renkei_link', {});
-    expect(listed.text).toContain(`[Fabric](${ORIGIN}/fabric)`);
+    expect(listed.text).not.toContain(`${ORIGIN}/fabric)`);
   });
 
   it('lists the main pages when asked for nothing in particular', async () => {
