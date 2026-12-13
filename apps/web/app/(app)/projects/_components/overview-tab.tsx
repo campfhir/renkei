@@ -3,7 +3,8 @@
 /**
  * A project's Overview: where things stand in a few sentences read off
  * the plan, the milestones as a line from first to last, what wants
- * someone's eye today, and who is on it.
+ * someone's eye today, what is waiting on the person looking, and who
+ * is on it.
  */
 
 import Link from 'next/link';
@@ -22,6 +23,7 @@ import {
   type ProjectView,
 } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
+import { waitingOn } from '@/lib/projects/sign-off';
 import { ProgressBar } from './bits';
 import { membersByRole } from './project-screen.model';
 import type { TabProps } from './project-screen';
@@ -34,6 +36,7 @@ export default function OverviewTab({ state, today }: TabProps) {
   const next = nextMilestone(project);
   const items = attention(project, today);
   const plan = `/projects/${project.id}?tab=plan`;
+  const waiting = waitingOn(project, state.me);
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -58,6 +61,31 @@ export default function OverviewTab({ state, today }: TabProps) {
                 />
               ))}
             </ol>
+          </Card>
+        ) : null}
+
+        {waiting.length > 0 ? (
+          <Card padding="lg" title="Waiting on you">
+            <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+              {waiting.map((item) => (
+                <li
+                  key={`${item.kind}-${item.deliverableId}`}
+                  className="flex items-center gap-3 py-2.5 text-sm"
+                >
+                  <span className="flex-1">{item.text}</span>
+                  <Link
+                    href={
+                      item.deliverableId
+                        ? `/projects/${project.id}/deliverables/${item.deliverableId}`
+                        : `/projects/${project.id}?tab=charter`
+                    }
+                    className={buttonClass('secondary', 'sm')}
+                  >
+                    {item.kind === 'no_charter' ? 'Write it' : 'Open'}
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </Card>
         ) : null}
 

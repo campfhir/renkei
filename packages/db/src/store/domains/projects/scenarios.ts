@@ -4,6 +4,7 @@ import { ANN, BOB, CAT, at, uid } from '../chats/fixtures';
 
 const PROJECT = { portal: uid(1), move: uid(2), bobs: uid(3) };
 const STEP = { charter: uid(11), design: uid(12), floor: uid(13) };
+const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
 function project(id: string, owner: string, name: string, minute: number) {
@@ -63,6 +64,24 @@ function deliverable(
   };
 }
 
+function charter(id: string, projectId: string, version: number, status: string) {
+  return {
+    id,
+    project_id: projectId,
+    version,
+    status,
+    body: `sealed body ${version}`,
+    summary: version === 1 ? null : 'sealed summary',
+    author_subject: ANN,
+    sent_at: at(10 * version),
+    decided_by: status === 'approved' ? CAT : null,
+    decided_at: status === 'approved' ? at(10 * version + 5) : null,
+    note: null,
+    created_at: at(version),
+    updated_at: at(version),
+  };
+}
+
 const fixture = {
   projects: [
     project(PROJECT.portal, ANN, 'Portal', 5),
@@ -86,6 +105,11 @@ const fixture = {
     deliverable(WORK.list, STEP.design, 'Pilot client list', 0, ANN, 'done'),
     deliverable(WORK.emails, STEP.design, 'Welcome emails', 2, null),
     deliverable(WORK.plan, STEP.floor, 'Floor plan', 0, BOB),
+  ],
+  project_charters: [
+    charter(CHARTER.second, PROJECT.portal, 2, 'approved'),
+    charter(CHARTER.first, PROJECT.portal, 1, 'approved'),
+    charter(CHARTER.moves, PROJECT.move, 1, 'waiting'),
   ],
 };
 
@@ -178,6 +202,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.projects.update(PROJECT.portal, { name: 'Client portal', targetDate: null }),
+      await store.projects.update(PROJECT.portal, { sponsorSubject: CAT, ownerSubject: BOB }),
       settled(await store.projects.get(PROJECT.portal)),
       await touched(store, PROJECT.portal),
       await store.projects.update(uid(999), { name: 'x' }),
@@ -245,10 +270,14 @@ export const projectScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'projects.removeMember',
-    name: "their deliverables become nobody's; not on it",
+    name: "their deliverables become nobody's and their project has no sponsor; not on it",
     fixture,
     run: async (store) => [
+      await store.projects.update(PROJECT.portal, { sponsorSubject: BOB }),
+      await store.projects.update(PROJECT.move, { sponsorSubject: BOB }),
       await store.projects.removeMember(PROJECT.portal, BOB),
+      (await store.projects.get(PROJECT.portal))?.sponsorSubject,
+      (await store.projects.get(PROJECT.move))?.sponsorSubject,
       await store.projects.member(PROJECT.portal, BOB),
       (await store.projects.listDeliverables([PROJECT.portal, PROJECT.move])).map(
         (row) => `${row.name}: ${row.ownerSubject}`
@@ -368,6 +397,11 @@ export const projectScenarios: Scenario<DataStore>[] = [
         ownerSubject: BOB,
         status: 'in_progress',
         dueDate: '2026-12-16',
+        doneWhen: 'sealed list',
+        handedInAt: at(40),
+        reviewedBy: CAT,
+        reviewedAt: at(50),
+        reviewNote: 'sealed note',
       });
       const emails = (await store.projects.listDeliverables([PROJECT.portal])).find(
         (row) => row.id === WORK.emails
@@ -389,6 +423,86 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.deleteDeliverable(PROJECT.move, WORK.emails),
       await store.projects.deleteDeliverable(PROJECT.portal, WORK.emails),
       (await store.projects.listDeliverables([PROJECT.portal])).map((row) => row.name),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.listCharters',
+    name: 'by project, oldest version first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listCharters([PROJECT.portal]),
+      (await store.projects.listCharters([PROJECT.move, PROJECT.portal, PROJECT.bobs])).map(
+        (row) => `${row.projectId === PROJECT.portal ? 'portal' : 'move'} ${row.version}`
+      ),
+      await store.projects.listCharters([]),
+    ],
+  },
+  {
+    method: 'projects.addCharter',
+    name: 'the next version, as a draft; the first; refused while one is open',
+    fixture,
+    run: async (store) => {
+      const third = await store.projects.addCharter(PROJECT.portal, {
+        authorSubject: BOB,
+        body: 'sealed body 3',
+        summary: 'sealed summary 3',
+      });
+      const first = await store.projects.addCharter(PROJECT.bobs, {
+        authorSubject: BOB,
+        body: 'sealed first',
+        summary: null,
+      });
+      const charters = await store.projects.listCharters([PROJECT.portal, PROJECT.bobs]);
+      return [
+        settled(charters.find((row) => row.id === third) ?? null),
+        settled(charters.find((row) => row.id === first) ?? null),
+        await touched(store, PROJECT.portal),
+        await store.projects.addCharter(PROJECT.portal, {
+          authorSubject: ANN,
+          body: 'x',
+          summary: null,
+        }),
+        await store.projects.addCharter(PROJECT.move, {
+          authorSubject: ANN,
+          body: 'x',
+          summary: null,
+        }),
+        await touched(store, PROJECT.move),
+      ];
+    },
+  },
+  {
+    method: 'projects.updateCharter',
+    name: "given fields only; another project's",
+    fixture,
+    run: async (store) => {
+      const updated = await store.projects.updateCharter(PROJECT.move, CHARTER.moves, {
+        status: 'draft',
+        decidedBy: CAT,
+        decidedAt: at(60),
+        note: 'sealed note',
+      });
+      const [moves] = await store.projects.listCharters([PROJECT.move]);
+      return [
+        updated,
+        settled(moves ?? null),
+        moves?.updatedAt.getTime() !== at(1).getTime(),
+        await touched(store, PROJECT.move),
+        await store.projects.updateCharter(PROJECT.portal, CHARTER.moves, { status: 'approved' }),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.deleteCharter',
+    name: "one; another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteCharter(PROJECT.portal, CHARTER.moves),
+      await store.projects.deleteCharter(PROJECT.move, CHARTER.moves),
+      await store.projects.listCharters([PROJECT.move]),
+      await touched(store, PROJECT.move),
       await touched(store, PROJECT.portal),
     ],
   },

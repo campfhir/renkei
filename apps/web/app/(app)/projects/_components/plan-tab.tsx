@@ -8,6 +8,7 @@
  */
 
 import PersonFace from '@/components/person-face';
+import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { Badge, Button, Card, IconButton, Select, type BadgeTone } from '@renkei/ui';
 import {
@@ -20,7 +21,7 @@ import {
   type MilestoneProgress,
   type MilestoneView,
 } from '@/lib/projects/plan';
-import { DELIVERABLE_STATUSES, STATUS_LABEL } from '@/lib/projects/roles';
+import { STATUS_LABEL } from '@/lib/projects/roles';
 import { StatusBadge } from './bits';
 import { calls, deliverableOffers, offers, ownerOf } from './project-screen.model';
 import type { TabProps } from './project-screen';
@@ -228,14 +229,21 @@ function DeliverableRow({
   return (
     <li aria-label={deliverable.name} className={`${ROW} items-center gap-y-1.5 py-2.5 text-sm`}>
       <span className="font-medium">
+        <Link
+          href={`/projects/${project.id}/deliverables/${deliverable.id}`}
+          className="hover:underline"
+        >
+          {deliverable.name}
+        </Link>
         {may.plan ? (
-          <button type="button" className="text-left hover:underline" onClick={edit}>
-            {deliverable.name}
-            <span className="sr-only"> (edit)</span>
+          <button
+            type="button"
+            onClick={edit}
+            className="ml-2 text-xs font-normal text-blue-600 hover:underline dark:text-blue-400"
+          >
+            Edit<span className="sr-only"> {deliverable.name}</span>
           </button>
-        ) : (
-          deliverable.name
-        )}
+        ) : null}
       </span>
       <span className="flex min-w-0 items-center gap-2">
         {owner ? (
@@ -271,7 +279,7 @@ function DeliverableRow({
         {deliverable.dueDate ? shortDay(deliverable.dueDate, today) : '—'}
       </span>
       <span>
-        {mine.status ? (
+        {mine.statuses.length > 0 ? (
           <Select
             uiSize="xs"
             aria-label={`How far along ${deliverable.name} is`}
@@ -280,7 +288,7 @@ function DeliverableRow({
             onChange={(event) => change({ status: event.target.value })}
             className="w-auto"
           >
-            {DELIVERABLE_STATUSES.map((status) => (
+            {mine.statuses.map((status) => (
               <option key={status} value={status}>
                 {STATUS_LABEL[status]}
               </option>

@@ -6,10 +6,14 @@
  */
 
 import { getDataStore, type ProjectRecord } from '@renkei/db';
+import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
+import { isCharterStatus, parseCharter, type CharterView } from './charter';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
+import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
 import { canOwnWork, isDeliverableStatus, isProjectRole, type ProjectRole } from './roles';
+import { parseDoneWhen } from './sign-off';
 
 export interface ProjectAccess {
   project: ProjectRecord;
@@ -36,15 +40,30 @@ export async function loadProjects(subject: string): Promise<ProjectView[]> {
   return viewsOf(subject, await getDataStore().projects.listForMember(subject));
 }
 
-/** These projects as `subject` sees them; one they are not on is left out. */
-async function viewsOf(subject: string, projects: ProjectRecord[]): Promise<ProjectView[]> {
+const iso = (instant: Date | null): string | null => (instant ? instant.toISOString() : null);
+
+/**
+ * These projects as `subject` sees them; one they are not on is left
+ * out. What is sealed (the charter, notes, what done looks like) is
+ * opened with `cipher` and left out without one: a list of projects
+ * shows none of it.
+ */
+async function viewsOf(
+  subject: string,
+  projects: ProjectRecord[],
+  cipher: ContentCipher | null = null
+): Promise<ProjectView[]> {
   const store = getDataStore();
   const ids = projects.map((project) => project.id);
-  const [members, milestones, deliverables] = await Promise.all([
+  const [members, milestones, deliverables, charters] = await Promise.all([
     store.projects.listMembers(ids),
     store.projects.listMilestones(ids),
     store.projects.listDeliverables(ids),
+    cipher ? store.projects.listCharters(ids) : [],
   ]);
+  const opens = cipher !== null && cipher.unavailable === null ? cipher : null;
+  const opened = (stored: string | null): string | null =>
+    stored !== null && opens ? openText(stored, opens) : null;
   const subjects = [...new Set(members.map((member) => member.subject))];
   const identities = subjects.length > 0 ? await store.identities.listBySubjects(subjects) : [];
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
@@ -81,7 +100,27 @@ async function viewsOf(subject: string, projects: ProjectRecord[]): Promise<Proj
             ownerSubject: deliverable.ownerSubject,
             status: isDeliverableStatus(deliverable.status) ? deliverable.status : 'not_started',
             dueDate: deliverable.dueDate,
+            doneWhen: parseDoneWhen(opened(deliverable.doneWhen)),
+            handedInAt: iso(deliverable.handedInAt),
+            reviewedBy: deliverable.reviewedBy,
+            reviewedAt: iso(deliverable.reviewedAt),
+            reviewNote: opened(deliverable.reviewNote),
           })),
+      }));
+    const versions: CharterView[] = charters
+      .filter((charter) => charter.projectId === project.id)
+      .map((charter) => ({
+        id: charter.id,
+        version: charter.version,
+        status: isCharterStatus(charter.status) ? charter.status : 'draft',
+        text: parseCharter(opened(charter.body) ?? ''),
+        summary: opened(charter.summary),
+        authorSubject: charter.authorSubject,
+        createdAt: charter.createdAt.toISOString(),
+        sentAt: iso(charter.sentAt),
+        decidedBy: charter.decidedBy,
+        decidedAt: iso(charter.decidedAt),
+        note: opened(charter.note),
       }));
     return [
       {
@@ -92,6 +131,9 @@ async function viewsOf(subject: string, projects: ProjectRecord[]): Promise<Proj
         myRole: mine.role,
         members: people,
         milestones: plan,
+        sponsorSubject: project.sponsorSubject,
+        charters: versions,
+        locked: cipher ? lockedReason(cipher) : null,
       },
     ];
   });
@@ -102,7 +144,8 @@ export async function loadProject(subject: string, projectId: string): Promise<P
   if (!isUuid(projectId)) return null;
   const project = await getDataStore().projects.get(projectId);
   if (!project) return null;
-  const [view] = await viewsOf(subject, [project]);
+  if (!(await getDataStore().projects.member(projectId, subject))) return null;
+  const [view] = await viewsOf(subject, [project], await projectCipher(project, subject));
   return view ?? null;
 }
 
@@ -137,6 +180,10 @@ export async function startProject(
       })),
     })),
   });
+  await createProjectKey(
+    { id: projectId, ownerSubject: subject },
+    others.map((member) => member.subject)
+  );
   return { ok: true, projectId };
 }
 

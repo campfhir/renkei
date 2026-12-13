@@ -1,13 +1,16 @@
 import type { Selectable } from 'kysely';
 import type {
+  ProjectCharters,
   ProjectDeliverables,
   ProjectMembers,
   ProjectMilestones,
   Projects,
 } from '../../../db.types';
 import type {
+  CharterPatch,
   DeliverablePatch,
   MilestonePatch,
+  ProjectCharterRecord,
   ProjectDeliverableRecord,
   ProjectMemberRecord,
   ProjectMilestoneRecord,
@@ -22,6 +25,7 @@ export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
     name: row.name,
     goal: row.goal,
     targetDate: row.target_date,
+    sponsorSubject: row.sponsor_subject,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -59,6 +63,29 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
     status: row.status,
     dueDate: row.due_date,
     position: row.position,
+    doneWhen: row.done_when,
+    handedInAt: row.handed_in_at ? new Date(row.handed_in_at) : null,
+    reviewedBy: row.reviewed_by,
+    reviewedAt: row.reviewed_at ? new Date(row.reviewed_at) : null,
+    reviewNote: row.review_note,
+    updatedAt: new Date(row.updated_at),
+  };
+}
+
+export function charterFromRow(row: Selectable<ProjectCharters>): ProjectCharterRecord {
+  return {
+    id: row.id,
+    projectId: row.project_id,
+    version: row.version,
+    status: row.status,
+    body: row.body,
+    summary: row.summary,
+    authorSubject: row.author_subject,
+    sentAt: row.sent_at ? new Date(row.sent_at) : null,
+    decidedBy: row.decided_by,
+    decidedAt: row.decided_at ? new Date(row.decided_at) : null,
+    note: row.note,
+    createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
 }
@@ -68,6 +95,8 @@ export function projectPatchValues(patch: ProjectPatch) {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
     ...(patch.targetDate !== undefined ? { target_date: patch.targetDate } : {}),
+    ...(patch.sponsorSubject !== undefined ? { sponsor_subject: patch.sponsorSubject } : {}),
+    ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
   };
 }
 
@@ -85,5 +114,22 @@ export function deliverablePatchValues(patch: DeliverablePatch) {
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
     ...(patch.status !== undefined ? { status: patch.status } : {}),
     ...(patch.dueDate !== undefined ? { due_date: patch.dueDate } : {}),
+    ...(patch.doneWhen !== undefined ? { done_when: patch.doneWhen } : {}),
+    ...(patch.handedInAt !== undefined ? { handed_in_at: patch.handedInAt } : {}),
+    ...(patch.reviewedBy !== undefined ? { reviewed_by: patch.reviewedBy } : {}),
+    ...(patch.reviewedAt !== undefined ? { reviewed_at: patch.reviewedAt } : {}),
+    ...(patch.reviewNote !== undefined ? { review_note: patch.reviewNote } : {}),
+  };
+}
+
+export function charterPatchValues(patch: CharterPatch) {
+  return {
+    ...(patch.status !== undefined ? { status: patch.status } : {}),
+    ...(patch.body !== undefined ? { body: patch.body } : {}),
+    ...(patch.summary !== undefined ? { summary: patch.summary } : {}),
+    ...(patch.sentAt !== undefined ? { sent_at: patch.sentAt } : {}),
+    ...(patch.decidedBy !== undefined ? { decided_by: patch.decidedBy } : {}),
+    ...(patch.decidedAt !== undefined ? { decided_at: patch.decidedAt } : {}),
+    ...(patch.note !== undefined ? { note: patch.note } : {}),
   };
 }

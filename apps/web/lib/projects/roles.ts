@@ -34,7 +34,7 @@ export const ROLE_PURPOSE: Record<ProjectRole, string> = {
 export const STATUS_LABEL: Record<DeliverableStatus, string> = {
   not_started: 'Not started',
   in_progress: 'In progress',
-  in_review: 'In review',
+  in_review: 'Ready for a look',
   done: 'Done',
 };
 
@@ -62,29 +62,40 @@ export interface DeliverableChange {
   ownerSubject?: string | null;
   status?: DeliverableStatus;
   dueDate?: string | null;
+  /** What done looks like: the whole list, as it should now read. */
+  doneWhen?: { text: string; met: boolean }[];
 }
 
 /**
  * Why this person may not make this change to a deliverable, or null when
- * they may. Whoever changes the plan may change anything. A contributor
- * may move their own deliverable along, and may take one nobody has;
- * its name, its date and whose it is otherwise are the plan's.
+ * they may. Done is a sign-off: only whoever signs work off (`signs`,
+ * sign-off.ts says who) makes a deliverable done or opens a done one
+ * again. Otherwise whoever changes the plan may change anything. A
+ * contributor may move their own deliverable along, up to handing it in,
+ * and may take one nobody has; its name, its date and whose it is
+ * otherwise are the plan's.
  */
 export function deliverableChangeRefusal(
   role: ProjectRole,
   subject: string,
-  deliverable: { ownerSubject: string | null },
-  change: DeliverableChange
+  deliverable: { ownerSubject: string | null; status: string },
+  change: DeliverableChange,
+  signs: boolean
 ): string | null {
-  if (canChangePlan(role)) return null;
   if (role === 'stakeholder') return 'Stakeholders follow the plan but do not change it.';
+  if (change.status !== undefined && change.status !== deliverable.status && !signs) {
+    if (change.status === 'done') return 'Done means signed off. Hand it in for a look instead.';
+    if (deliverable.status === 'done')
+      return 'This was signed off. Whoever signed it off can open it again.';
+  }
+  if (canChangePlan(role)) return null;
   if (change.name !== undefined || change.dueDate !== undefined)
     return 'Only the project manager and product owner change names and dates.';
   if (change.ownerSubject !== undefined) {
     const taking = deliverable.ownerSubject === null && change.ownerSubject === subject;
     if (!taking) return 'Only the project manager and product owner hand out work.';
   }
-  if (change.status !== undefined) {
+  if (change.status !== undefined || change.doneWhen !== undefined) {
     const mine = deliverable.ownerSubject === subject || change.ownerSubject === subject;
     if (!mine) return 'This deliverable belongs to someone else.';
   }

@@ -1,15 +1,28 @@
 /**
- * One project's screen (project-screen.tsx): the project as last loaded,
- * the one form that is open — a milestone, a deliverable, a person, the
- * project's own details — and what is in flight.
+ * One project's screen (project-screen.tsx) and one deliverable's
+ * (deliverable-screen.tsx): the project as last loaded, the one form
+ * that is open — a milestone, a deliverable, a person, the charter, a
+ * note something is sent back with, the project's own details — and
+ * what is in flight.
  *
  * The screen makes the calls and dispatches what the person did and what
  * the server answered. What each role is offered, who is suggested, and
  * what a form sends are here, and tested in project-screen.model.test.ts.
- * The rules themselves are lib/projects/roles.ts's: the routes refuse by
- * them and this offers by them.
+ * The rules themselves are lib/projects' (roles.ts, charter.ts,
+ * sign-off.ts): the routes refuse by them and this offers by them.
  */
 
+import {
+  CHARTER_LISTS,
+  charterInForce,
+  charterRefusal,
+  emptyCharter,
+  linesOf,
+  openCharter,
+  type CharterStep,
+  type CharterText,
+  type CharterView,
+} from '@/lib/projects/charter';
 import type { DeliverableView, MemberView, ProjectView } from '@/lib/projects/plan';
 import {
   canChangePlan,
@@ -17,16 +30,20 @@ import {
   canOwnWork,
   deliverableChangeRefusal,
   memberChangeRefusal,
+  DELIVERABLE_STATUSES,
   PROJECT_ROLES,
+  type DeliverableStatus,
   type ProjectRole,
 } from '@/lib/projects/roles';
+import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sign-off';
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
-export type ProjectTab = 'overview' | 'plan' | 'people';
+export type ProjectTab = 'overview' | 'plan' | 'charter' | 'people';
 
 export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
   { id: 'plan', label: 'Plan' },
+  { id: 'charter', label: 'Charter' },
   { id: 'people', label: 'People' },
 ];
 
@@ -52,10 +69,39 @@ export type Form =
   | { kind: 'person'; query: string; chosen: Person | null; role: ProjectRole; note: string }
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
-  | { kind: 'removePerson'; subject: string; name: string };
+  | { kind: 'removePerson'; subject: string; name: string }
+  /** Who says yes to the charter; empty for nobody. */
+  | { kind: 'sponsor'; sponsorSubject: string }
+  /**
+   * A version of the charter being written: a new one (`id` null) or
+   * the open draft. Each list is a box of lines. `summary` says what a
+   * change to a charter in force changes, and is asked for only then.
+   */
+  | ({ kind: 'charter'; id: string | null; summary: string; changes: boolean } & CharterBoxes)
+  /** The yes-or-no before a draft of the charter is thrown away. */
+  | { kind: 'withdrawCharter'; id: string }
+  /** The sponsor sending the charter back, with what should change. */
+  | { kind: 'returnCharter'; id: string; note: string }
+  /** A deliverable sent back, with what is missing. */
+  | { kind: 'sendBack'; id: string; name: string; note: string }
+  /** What done looks like for a deliverable, a line each. */
+  | { kind: 'doneWhen'; id: string; name: string; lines: string };
+
+/** A charter's text as its form holds it: the lists as typed, one item a line. */
+export type CharterBoxes = Record<keyof CharterText, string>;
 
 export type FormField =
-  'name' | 'goal' | 'targetDate' | 'dueDate' | 'ownerSubject' | 'query' | 'note';
+  | 'name'
+  | 'goal'
+  | 'targetDate'
+  | 'dueDate'
+  | 'ownerSubject'
+  | 'query'
+  | 'note'
+  | 'sponsorSubject'
+  | 'summary'
+  | 'lines'
+  | keyof CharterText;
 
 export interface ScreenState {
   project: ProjectView;
@@ -130,10 +176,16 @@ export const offers = (project: ProjectView): Offers => ({
 });
 
 export interface DeliverableOffers {
-  /** Change how far along it is. */
-  status: boolean;
+  /** How far along this person may say it is; empty when that is not theirs to say. */
+  statuses: DeliverableStatus[];
   /** Take it, as one nobody has. */
   take: boolean;
+  /** Hand it in for a look: theirs to move, and not handed in or done yet. */
+  handIn: boolean;
+  /** Sign it off, or send it back with a note: handed in, and theirs to judge. */
+  review: boolean;
+  /** Tick off, or rewrite, what done looks like. */
+  doneWhen: boolean;
 }
 
 /** What this person may do with one deliverable, beyond what changing the plan allows. */
@@ -142,14 +194,115 @@ export function deliverableOffers(
   me: string,
   deliverable: DeliverableView
 ): DeliverableOffers {
+  const signs = signsOff(project.members, me);
   const may = (change: Parameters<typeof deliverableChangeRefusal>[3]) =>
-    deliverableChangeRefusal(project.myRole, me, deliverable, change) === null;
+    deliverableChangeRefusal(project.myRole, me, deliverable, change, signs) === null;
+  const statuses = DELIVERABLE_STATUSES.filter(
+    (status) => status === deliverable.status || may({ status })
+  );
   return {
-    status: may({ status: 'in_progress' }),
+    statuses: statuses.length > 1 ? statuses : [],
     take:
       deliverable.ownerSubject === null && canOwnWork(project.myRole) && may({ ownerSubject: me }),
+    handIn:
+      deliverable.status !== 'in_review' &&
+      deliverable.status !== 'done' &&
+      may({ status: 'in_review' }),
+    review: sendBackRefusal(project.members, me, deliverable) === null,
+    doneWhen: may({ doneWhen: [] }),
   };
 }
+
+/** A deliverable and the milestone it is under, by id; null when the plan has none such. */
+export function findDeliverable(
+  project: ProjectView,
+  deliverableId: string
+): { deliverable: DeliverableView; milestone: ProjectView['milestones'][number] } | null {
+  for (const milestone of project.milestones) {
+    const deliverable = milestone.deliverables.find((item) => item.id === deliverableId);
+    if (deliverable) return { deliverable, milestone };
+  }
+  return null;
+}
+
+/** The list a deliverable's lines now make: a line that was there keeps its tick. */
+export function doneWhenFrom(typed: string, before: readonly DoneWhenItem[]): DoneWhenItem[] {
+  return linesOf(typed).map((text) => ({
+    text,
+    met: before.some((item) => item.text === text && item.met),
+  }));
+}
+
+// ——— the charter ———
+
+export interface CharterOffers {
+  /** Start a version: "Write the charter" for the first, "Suggest a change" after; null when not offered. */
+  write: 'Write the charter' | 'Suggest a change' | null;
+  /** Change the open draft, or throw it away. */
+  edit: boolean;
+  /** Send the open draft to the sponsor; `sendRefusal` says why not when it is theirs but not ready. */
+  send: boolean;
+  sendRefusal: string | null;
+  /** Approve it or send it back: the sponsor, while it waits. */
+  decide: boolean;
+  /** Name the sponsor. */
+  sponsor: boolean;
+}
+
+export function charterOffers(project: ProjectView, me: string): CharterOffers {
+  const actor = { subject: me, role: project.myRole };
+  const refusal = (step: CharterStep) => charterRefusal(actor, project, step);
+  const edit = refusal('edit') === null;
+  const sendRefusal = refusal('send');
+  return {
+    write:
+      refusal('write') !== null
+        ? null
+        : charterInForce(project.charters)
+          ? 'Suggest a change'
+          : 'Write the charter',
+    edit,
+    send: sendRefusal === null,
+    sendRefusal: edit ? sendRefusal : null,
+    decide: refusal('approve') === null,
+    sponsor: canManagePeople(project.myRole),
+  };
+}
+
+const boxes = (text: CharterText): CharterBoxes => ({
+  why: text.why,
+  done: text.done.join('\n'),
+  inScope: text.inScope.join('\n'),
+  outOfScope: text.outOfScope.join('\n'),
+  decides: text.decides.join('\n'),
+  risks: text.risks.join('\n'),
+});
+
+/**
+ * The charter form as it opens: the open draft to go on with, else a
+ * new version starting from the charter in force (a change to it), else
+ * from nothing.
+ */
+export function charterForm(project: ProjectView): Form {
+  const open: CharterView | null = openCharter(project.charters);
+  const inForce = charterInForce(project.charters);
+  return {
+    kind: 'charter',
+    id: open?.id ?? null,
+    summary: open?.summary ?? '',
+    changes: inForce !== null,
+    ...boxes(open?.text ?? inForce?.text ?? emptyCharter()),
+  };
+}
+
+const charterTextOf = (form: CharterBoxes): CharterText => ({
+  why: form.why.trim(),
+  done: linesOf(form.done),
+  inScope: linesOf(form.inScope),
+  outOfScope: linesOf(form.outOfScope),
+  decides: linesOf(form.decides),
+  risks: linesOf(form.risks),
+});
 
 /** The people a deliverable can be given to: everyone on the project who does work. */
 export const ownerOptions = (project: ProjectView): MemberView[] =>
@@ -288,6 +441,43 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'removePerson':
       return { method: 'DELETE', url: `${base}/members`, body: { subject: form.subject } };
+    case 'sponsor':
+      return { method: 'PATCH', url: base, body: { sponsorSubject: form.sponsorSubject || null } };
+    case 'charter': {
+      const text = charterTextOf(form);
+      if (!text.why && CHARTER_LISTS.every((list) => text[list.key].length === 0)) return null;
+      const summary = form.changes ? form.summary.trim() : '';
+      if (form.changes && !summary) return null;
+      return {
+        method: form.id ? 'PATCH' : 'POST',
+        url: form.id ? `${base}/charter/${form.id}` : `${base}/charter`,
+        body: { text, summary: summary || null },
+      };
+    }
+    case 'withdrawCharter':
+      return { method: 'DELETE', url: `${base}/charter/${form.id}` };
+    case 'returnCharter':
+      if (!form.note.trim()) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/charter/${form.id}`,
+        body: { step: 'sendBack', note: form.note.trim() },
+      };
+    case 'sendBack':
+      if (!form.note.trim()) return null;
+      return {
+        method: 'PATCH',
+        url: `${base}/deliverables/${form.id}`,
+        body: { sendBack: form.note.trim() },
+      };
+    case 'doneWhen': {
+      const before = findDeliverable(state.project, form.id)?.deliverable.doneWhen ?? [];
+      return {
+        method: 'PATCH',
+        url: `${base}/deliverables/${form.id}`,
+        body: { doneWhen: doneWhenFrom(form.lines, before) },
+      };
+    }
   }
 }
 
@@ -310,5 +500,11 @@ export const calls = (projectId: string) => {
       body: { done },
     }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
+    /** Send the draft to the sponsor, or (the sponsor) approve it. */
+    charterStep: (id: string, step: 'send' | 'approve'): Call => ({
+      method: 'PATCH',
+      url: `${base}/charter/${id}`,
+      body: { step },
+    }),
   };
 };

@@ -2,7 +2,7 @@
 
 /**
  * One project: its name and how it is going, then a tab each for where
- * things stand, the plan and the people. Every change is one call, after
+ * things stand, the plan, the charter and the people. Every change is one call, after
  * which the project is read again and drawn as it now is. What each
  * person is offered and what a form sends are project-screen.model.ts's.
  */
@@ -16,6 +16,7 @@ import { ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Notice } from '@renkei/ui';
 import type { Person } from '../../chat/_components/share-modal.model';
 import { Faces, HealthBadge } from './bits';
+import CharterTab from './charter-tab';
 import OverviewTab from './overview-tab';
 import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
@@ -44,17 +45,12 @@ const TAB_ON = 'border-blue-600 text-blue-700 font-medium dark:border-blue-400 d
 const TAB_OFF =
   'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
 
-export default function ProjectScreen({
-  project: loaded,
-  me,
-  tab,
-  today,
-}: {
-  project: ProjectView;
-  me: string;
-  tab: ProjectTab;
-  today: string;
-}) {
+/**
+ * A project screen's state and its one way of changing the project: make
+ * the call, then read the project again. Shared by the project's own
+ * screen and a deliverable's.
+ */
+export function useProjectScreen(loaded: ProjectView, me: string, today: string): TabProps {
   const router = useRouter();
   const [state, dispatch] = useReducer(screenReducer, { project: loaded, me }, initScreen);
   const { project } = state;
@@ -86,7 +82,24 @@ export default function ProjectScreen({
     router.refresh();
   };
 
-  const tabProps: TabProps = { state, dispatch, act, today };
+  return { state, dispatch, act, today };
+}
+
+export default function ProjectScreen({
+  project: loaded,
+  me,
+  tab,
+  today,
+}: {
+  project: ProjectView;
+  me: string;
+  tab: ProjectTab;
+  today: string;
+}) {
+  const tabProps = useProjectScreen(loaded, me, today);
+  const { state, dispatch } = tabProps;
+  const { project } = state;
+  const may = offers(project);
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -150,6 +163,8 @@ export default function ProjectScreen({
         {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
         {tab === 'plan' ? (
           <PlanTab {...tabProps} />
+        ) : tab === 'charter' ? (
+          <CharterTab {...tabProps} />
         ) : tab === 'people' ? (
           <PeopleTab {...tabProps} />
         ) : (

@@ -10,6 +10,12 @@
 import type { ReactNode } from 'react';
 import Modal from '@/components/modal';
 import { Button, Field, Input, menuClass, menuItemClass, Select, Textarea } from '@renkei/ui';
+import {
+  CHARTER_LINE_MAX_CHARS,
+  CHARTER_LISTS,
+  CHARTER_WHY_LABEL,
+  CHARTER_WHY_MAX_CHARS,
+} from '@/lib/projects/charter';
 import { isProjectRole, ROLE_LABEL, ROLE_PURPOSE, type ProjectRole } from '@/lib/projects/roles';
 import { DialogFooter } from '../../chat/_components/chat-nav';
 import { personName } from '../../chat/_components/share-modal.model';
@@ -35,6 +41,12 @@ const TITLE: Record<Form['kind'], string> = {
   person: 'Add a person',
   editPerson: 'Change role',
   removePerson: 'Take off the project?',
+  sponsor: 'Sponsor',
+  charter: 'Project charter',
+  withdrawCharter: 'Throw this draft away?',
+  returnCharter: 'Send the charter back',
+  sendBack: 'Send back with a note',
+  doneWhen: 'What done looks like',
 };
 
 const SAVE: Record<Form['kind'], string> = {
@@ -47,6 +59,12 @@ const SAVE: Record<Form['kind'], string> = {
   person: 'Add to project',
   editPerson: 'Save',
   removePerson: 'Remove',
+  sponsor: 'Save',
+  charter: 'Save draft',
+  withdrawCharter: 'Throw away',
+  returnCharter: 'Send back',
+  sendBack: 'Send back',
+  doneWhen: 'Save',
 };
 
 export default function ProjectForms({ state, dispatch, act, today }: TabProps) {
@@ -57,7 +75,10 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
     dispatch({ type: 'fieldChanged', field, value: event.target.value });
   const to = calls(project.id);
   const leaving = form.kind === 'removePerson' && form.subject === me;
-  const danger = form.kind === 'deleteProject' || form.kind === 'removePerson';
+  const danger =
+    form.kind === 'deleteProject' ||
+    form.kind === 'removePerson' ||
+    form.kind === 'withdrawCharter';
 
   let fields: ReactNode;
   switch (form.kind) {
@@ -267,13 +288,118 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         </p>
       );
       break;
+    case 'sponsor':
+      fields = (
+        <Field
+          label="Who says yes to the charter"
+          hint="Someone on the project. They approve the charter and any change to it."
+        >
+          {(id) => (
+            <Select id={id} value={form.sponsorSubject} onChange={set('sponsorSubject')}>
+              <option value="">Nobody yet</option>
+              {project.members.map((member) => (
+                <option key={member.subject} value={member.subject}>
+                  {member.name} · {ROLE_LABEL[member.role]}
+                </option>
+              ))}
+            </Select>
+          )}
+        </Field>
+      );
+      break;
+    case 'charter':
+      fields = (
+        <>
+          {form.changes ? (
+            <Field label="What this changes" hint="One line, for the sponsor and the history.">
+              {(id) => (
+                <Input
+                  id={id}
+                  autoFocus
+                  value={form.summary}
+                  onChange={set('summary')}
+                  maxLength={CHARTER_LINE_MAX_CHARS}
+                  placeholder="Scope narrowed: billing taken out"
+                />
+              )}
+            </Field>
+          ) : null}
+          <Field label={CHARTER_WHY_LABEL}>
+            {(id) => (
+              <Textarea
+                id={id}
+                rows={3}
+                autoFocus={!form.changes}
+                value={form.why}
+                onChange={set('why')}
+                maxLength={CHARTER_WHY_MAX_CHARS}
+              />
+            )}
+          </Field>
+          {CHARTER_LISTS.map((list) => (
+            <Field key={list.key} label={list.label} hint={`${list.hint} One a line.`}>
+              {(id) => (
+                <Textarea id={id} rows={3} value={form[list.key]} onChange={set(list.key)} />
+              )}
+            </Field>
+          ))}
+        </>
+      );
+      break;
+    case 'withdrawCharter':
+      fields = (
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          The draft goes for everyone. The charter in force, if there is one, stays as it is.
+        </p>
+      );
+      break;
+    case 'returnCharter':
+    case 'sendBack':
+      fields = (
+        <Field
+          label={form.kind === 'sendBack' ? 'What is missing' : 'What should change'}
+          hint={
+            form.kind === 'sendBack'
+              ? 'Its owner sees this and can hand it in again.'
+              : 'Whoever wrote it sees this and can send it again.'
+          }
+        >
+          {(id) => (
+            <Textarea
+              id={id}
+              rows={3}
+              autoFocus
+              value={form.note}
+              onChange={set('note')}
+              maxLength={500}
+            />
+          )}
+        </Field>
+      );
+      break;
+    case 'doneWhen':
+      fields = (
+        <Field
+          label="This is done when"
+          hint="One a line. Whoever signs it off holds the work to this list."
+        >
+          {(id) => (
+            <Textarea id={id} rows={5} autoFocus value={form.lines} onChange={set('lines')} />
+          )}
+        </Field>
+      );
+      break;
   }
 
   return (
     <Modal
       title={leaving ? 'Leave this project?' : TITLE[form.kind]}
-      subtitle={form.kind === 'editPerson' ? form.name : undefined}
-      size={danger ? 'sm' : 'md'}
+      subtitle={
+        form.kind === 'editPerson' || form.kind === 'sendBack' || form.kind === 'doneWhen'
+          ? form.name
+          : undefined
+      }
+      size={danger ? 'sm' : form.kind === 'charter' ? 'lg' : 'md'}
       onClose={close}
     >
       <form

@@ -8,6 +8,7 @@ import {
   parseDay,
   progress,
   standing,
+  NOT_HANDED_IN,
   type DeliverableView,
   type MilestoneView,
 } from './plan';
@@ -23,6 +24,7 @@ function work(over: Partial<DeliverableView> = {}): DeliverableView {
     ownerSubject: 'kat',
     status: 'not_started',
     dueDate: null,
+    ...NOT_HANDED_IN,
     ...over,
   };
 }

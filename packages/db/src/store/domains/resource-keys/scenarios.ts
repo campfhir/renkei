@@ -19,6 +19,7 @@ function grant(key: number, kind: string, holder: string, minute: number, wrappe
 const fixture = {
   chats: [{ id: id(51), owner_subject: 'ann' }],
   spaces: [{ id: id(52), owner_subject: 'ann', name: 'P' }],
+  projects: [{ id: id(53), owner_subject: 'ann', name: 'J' }],
   resource_keys: [
     { id: id(1), resource_kind: 'chat', resource_id: id(51) },
     { id: id(2), resource_kind: 'chat', resource_id: id(61) },
@@ -26,6 +27,8 @@ const fixture = {
     { id: id(4), resource_kind: 'space', resource_id: id(62) },
     { id: id(5), resource_kind: 'prompt_library', resource_id: id(63) },
     { id: id(6), resource_kind: 'artifact', resource_id: id(64) },
+    { id: id(7), resource_kind: 'project', resource_id: id(53) },
+    { id: id(8), resource_kind: 'project', resource_id: id(65) },
   ],
   resource_key_grants: [
     grant(1, 'user', 'ann', 2),
@@ -198,6 +201,7 @@ export const resourceKeyScenarios: Scenario<DataStore>[] = [
       await store.resourceKeys.findMany('space', [id(52), id(62)]),
       await store.resourceKeys.find('prompt_library', id(63)),
       await store.resourceKeys.find('artifact', id(64)),
+      await store.resourceKeys.findMany('project', [id(53), id(65)]),
       await store.resourceKeys.wrappings([id(2)]),
       await store.resourceKeys.pruneOrphans(),
     ],

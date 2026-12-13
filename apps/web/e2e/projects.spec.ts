@@ -3,7 +3,9 @@
  * door in the menu, starting a project through its form (the request out,
  * the project's own page back), the plan changed in place and still
  * there after a reload, the People tab, a stakeholder's read-only view of
- * the same project, and the plan at phone width.
+ * the same project, the plan at phone width, and one charter and one
+ * deliverable taken from written to approved and signed off by two
+ * people, each opening what the other sealed under the project's key.
  *
  * The rules are the model tests': what Create sends and when it is on
  * (new-project.model.test.ts), what each role is offered and what a form
@@ -157,6 +159,129 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   const outsider = await createPerson(request);
   const hidden = await request.get(`/api/projects/${projectId}`, { headers: outsider.headers });
   expect(hidden.status()).toBe(404);
+});
+
+test('a charter is approved by its sponsor and a deliverable signed off by the product owner', async ({
+  page,
+  person: _person,
+  browser,
+  request,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const grace = await createPerson(request, { displayName: `Grace ${tag}` });
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Onboarding ${tag}`,
+      members: [{ subject: grace.subject, role: 'product_owner', note: null }],
+      milestones: [
+        { name: 'Design signed off', dueDate: '2031-12-18', deliverables: ['Welcome emails'] },
+      ],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+
+  // The project manager names the sponsor, writes the charter and sends it.
+  await page.goto(`/projects/${projectId}?tab=charter`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  await expect(main.getByRole('heading', { name: 'No charter yet' })).toBeVisible();
+  await main.getByRole('button', { name: 'Name a sponsor' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Who says yes to the charter').selectOption(grace.subject);
+  await dialog.getByRole('button', { name: 'Save' }).click();
+  await expect(main.getByText(`Grace ${tag} says yes to the charter`)).toBeVisible();
+
+  await main.getByRole('button', { name: 'Write the charter' }).click();
+  await dialog.getByLabel('Why we are doing this').fill('New clients get lost in email.');
+  await dialog.getByLabel('In scope', { exact: true }).fill('Welcome pages\nFive welcome emails');
+  const drafted = page.waitForRequest(
+    (sent) => sent.method() === 'POST' && sent.url().endsWith(`/api/projects/${projectId}/charter`)
+  );
+  await dialog.getByRole('button', { name: 'Save draft' }).click();
+  expect((await drafted).postDataJSON()).toMatchObject({
+    text: {
+      why: 'New clients get lost in email.',
+      inScope: ['Welcome pages', 'Five welcome emails'],
+    },
+  });
+  const charter = main.getByRole('region', { name: 'Project charter' });
+  await expect(charter.getByText('Draft', { exact: true })).toBeVisible();
+  await main.getByRole('button', { name: `Send to Grace ${tag}` }).click();
+  await expect(charter.getByText(`Waiting for Grace ${tag}`)).toBeVisible();
+  await expect(main.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+
+  // They hand the deliverable in; signing it off is not theirs.
+  await main.getByRole('link', { name: 'Plan', exact: true }).click();
+  await main.getByRole('link', { name: 'Welcome emails' }).click();
+  await expect(page).toHaveURL(/\/deliverables\/[0-9a-f-]{36}$/);
+  await hydrated(page);
+  const step = main.getByRole('region', { name: 'Sign-off' });
+  await step.getByRole('button', { name: 'Hand in for a look' }).click();
+  await expect(step.getByRole('heading')).toHaveText(`Waiting for Grace ${tag} to sign off`);
+  await expect(step.getByRole('button', { name: 'Sign off' })).toHaveCount(0);
+  const deliverableUrl = page.url();
+
+  // The product owner, who is also the sponsor, finds both waiting on her.
+  const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
+  await signIn(context, grace);
+  try {
+    const hers = await context.newPage();
+    await hers.goto(`/projects/${projectId}`);
+    await hydrated(hers);
+    const view = hers.getByRole('main');
+    await expect(view.getByText('The charter is waiting for your yes.')).toBeVisible();
+    await expect(view.getByText('“Welcome emails” is ready for you to sign off.')).toBeVisible();
+    const told = await hers.request.get('/api/notifications');
+    const feed: { notifications: { headline: string }[] } = await told.json();
+    const headlines = feed.notifications.map((row) => row.headline).join(' | ');
+    expect(headlines).toContain('sent you the charter');
+    expect(headlines).toContain('handed in “Welcome emails”');
+
+    // She reads what the manager sealed, and says yes.
+    await view.getByRole('link', { name: 'Charter', exact: true }).click();
+    await hydrated(hers);
+    await expect(view.getByText('New clients get lost in email.')).toBeVisible();
+    await view.getByRole('button', { name: 'Approve' }).click();
+    await expect(
+      view.getByRole('region', { name: 'Project charter' }).getByText('Approved', { exact: true })
+    ).toBeVisible();
+    await expect(view.getByText('Version 1 approved')).toBeVisible();
+
+    // The deliverable goes back with a note.
+    await hers.goto(deliverableUrl);
+    await hydrated(hers);
+    const herStep = view.getByRole('region', { name: 'Sign-off' });
+    await herStep.getByRole('button', { name: 'Send back with a note' }).click();
+    const note = hers.getByRole('dialog');
+    await note.getByLabel('What is missing').fill('Email 4 mentions billing.');
+    await note.getByRole('button', { name: 'Send back' }).click();
+    await expect(herStep.getByRole('heading')).toHaveText(`Sent back by Grace ${tag}`);
+
+    // The manager reads the note she sealed, and hands it in again.
+    await page.reload();
+    await hydrated(page);
+    await expect(step.getByText('Email 4 mentions billing.')).toBeVisible();
+    await step.getByRole('button', { name: 'Hand in again' }).click();
+    await expect(step.getByRole('heading')).toHaveText(`Waiting for Grace ${tag} to sign off`);
+
+    // Signed off: done on the plan.
+    await hers.reload();
+    await hydrated(hers);
+    await herStep.getByRole('button', { name: 'Sign off' }).click();
+    await expect(herStep.getByRole('heading')).toContainText(`Signed off by Grace ${tag}`);
+  } finally {
+    await context.close();
+  }
+  await page.goto(`/projects/${projectId}?tab=plan`);
+  await expect(
+    main.getByRole('listitem', { name: 'Welcome emails' }).getByText('Done', { exact: true })
+  ).toBeVisible();
+  // The charter is now in force for the manager too.
+  await main.getByRole('link', { name: 'Charter', exact: true }).click();
+  await expect(
+    main.getByRole('region', { name: 'Project charter' }).getByText('Approved', { exact: true })
+  ).toBeVisible();
 });
 
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {

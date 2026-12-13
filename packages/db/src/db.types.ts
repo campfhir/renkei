@@ -1619,15 +1619,36 @@ export interface PlatformSettings {
   value: Json;
 }
 
+export interface ProjectCharters {
+  author_subject: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  decided_at: Timestamp | null;
+  decided_by: string | null;
+  id: Generated<string>;
+  note: string | null;
+  project_id: string;
+  sent_at: Timestamp | null;
+  status: Generated<string>;
+  summary: string | null;
+  updated_at: Generated<Timestamp>;
+  version: number;
+}
+
 export interface ProjectDeliverables {
   created_at: Generated<Timestamp>;
+  done_when: string | null;
   due_date: string | null;
+  handed_in_at: Timestamp | null;
   id: Generated<string>;
   milestone_id: string;
   name: string;
   owner_subject: string | null;
   position: number;
   project_id: string;
+  review_note: string | null;
+  reviewed_at: Timestamp | null;
+  reviewed_by: string | null;
   status: Generated<string>;
   updated_at: Generated<Timestamp>;
 }
@@ -1657,6 +1678,7 @@ export interface Projects {
   id: Generated<string>;
   name: string;
   owner_subject: string;
+  sponsor_subject: string | null;
   target_date: string | null;
   updated_at: Generated<Timestamp>;
 }
@@ -2281,6 +2303,7 @@ export interface DB {
   platform_settings: PlatformSettings;
   pr_pipeline_events: PrPipelineEvents;
   pr_subscriptions: PrSubscriptions;
+  project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;

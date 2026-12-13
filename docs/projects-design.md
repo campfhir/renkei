@@ -1,7 +1,7 @@
 # Projects — design
 
-Written 2026-12-13, with stage 2. Stages 1 and 2 are code; the rest is the
-agreed direction.
+Written 2026-12-13, with stage 2, and brought up to date with stage 3.
+Stages 1 to 3 are code; the rest is the agreed direction.
 
 ## What a project is
 
@@ -70,20 +70,80 @@ update cannot be out of date.
 Days are calendar days, stored as `YYYY-MM-DD` text, so a due day is the
 same day in every zone.
 
-Names, goals and dates are plain, as a space's name is. What a project
-will hold that is sealed — its charter, its files, its chats — comes with
-a key of its own, wrapped to the people on it the way a space's is
-(`docs/delegate-key-design.md`); that arrives with the first sealed
-content, in stage 3.
+Names, goals and dates are plain, as a space's name is. What people write
+about a project at length is sealed under the project's own key: the
+charter, the note a charter or a deliverable is sent back with, and what
+done looks like for a deliverable. Its files and chats will be too
+(stage 5).
+
+## The project key
+
+A project has a resource key of kind `project`
+(`docs/delegate-key-design.md`), minted when the project is started and
+wrapped for each person on it (`lib/projects/project-keys.ts`). Being on
+the project is what shares it: there is no grant row, the wrapping
+follows `project_members`. A person is added by whoever is at the
+keyboard, so their wrapping is made from that person's own and the
+project's owner need not be around. Taking a person off forgets their
+wrapping; deleting the project deletes the key. If the person who started
+the project leaves, the project (and so whose key is opened when a
+wrapping has to be healed) becomes a remaining project manager's.
+
+When the key does not open for someone — they have not finished setting
+up their own key, or theirs has to be healed and the owner is away — the
+plan still shows, the sealed parts say they are locked, and writes that
+would need sealing are refused rather than stored plain.
+
+## The charter
+
+A charter says why the project exists, what done looks like, what is in
+and out of scope, who decides what, and the risks. It is written in
+versions (`project_charters`): a version is a draft, then waits for the
+sponsor, then is approved. The charter in force is the highest approved
+version, and one version is open at a time.
+
+The **sponsor** is a person on the project, in any role, named by the
+project manager (`projects.sponsor_subject`); it is not a fifth role. The
+project manager or product owner writes the first charter. Once one is in
+force, anyone on the project, stakeholders included, may suggest a change,
+saying in a line what it changes. Nothing takes effect until the sponsor
+approves it; they can send it back with a note instead, and it is a draft
+again. Its history is read off the versions.
+
+## Sign-off
+
+Done means signed off. A deliverable's owner (or whoever changes the
+plan) hands it in for a look; the product owner signs it off, which makes
+it done on the plan, or sends it back with a note saying what is missing.
+A project with no product owner is signed off by its project manager.
+Nobody else can set a deliverable to done, or open a done one again.
+
+Each deliverable has a page (`/projects/[id]/deliverables/[id]`) with
+what done looks like as a list its owner ticks off, who signs it off, and
+the step it is at.
+
+## What waits on someone
+
+The Overview lists what is waiting on the person looking: a charter to
+approve, work to sign off, something of theirs that came back with a
+note, a project with no charter yet. The same moments write a
+notification (and a push) to whoever it now waits on, and to whoever was
+waiting for the answer: a charter sent, approved or sent back; a
+deliverable handed in, signed off or sent back. These are always on in
+the app; there is no per-person setting for them yet, and no email or
+WebEx copy.
 
 ## Screens
 
 `/projects` lists the projects a person is on. `/projects/new` starts one:
 a name, what it is for, when, who, and a starter plan or a blank one.
-`/projects/[id]` has a tab each for the Overview, the Plan and the People.
-Behaviour is in the models beside the components
-(`new-project.model.ts`, `project-screen.model.ts`); `e2e/projects.spec.ts`
-walks the path end to end, a stakeholder's read-only view included.
+`/projects/[id]` has a tab each for the Overview, the Plan, the Charter
+and the People, and a page for each deliverable. Behaviour is in the
+models beside the components (`new-project.model.ts`,
+`project-screen.model.ts`) and the rules in `lib/projects/` (`roles.ts`,
+`charter.ts`, `sign-off.ts`); `e2e/projects.spec.ts` walks the paths end
+to end: a stakeholder's read-only view, and a charter and a deliverable
+taken to approved and signed off by two people.
 
 Projects is a row in the menu (a flag), above Spaces (a ringed planet).
 Alt+P opens Projects; Spaces moved to Alt+S.
@@ -94,9 +154,8 @@ Alt+P opens Projects; Spaces moved to Alt+S.
 2. **Foundation.** Projects, the four roles, milestones and deliverables;
    the list, start, Overview, Plan and People screens. _Done._
 3. **Charter and sign-off.** A charter the sponsor approves; a deliverable
-   handed in for review and signed off by the product owner (until then
-   whoever changes the plan, or its owner, marks it done); notifications
-   for what waits on someone. The project key.
+   handed in for a look and signed off by the product owner; notifications
+   for what waits on someone. The project key. _Done._
 4. **Bots as contributors.** A contributor brings in their own bot and
    puts it on a deliverable; the person stays answerable for it.
 5. **Stakeholders ask.** A project assistant that answers from the plan; a

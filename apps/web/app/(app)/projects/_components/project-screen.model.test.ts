@@ -1,8 +1,12 @@
-import type { DeliverableView, ProjectView } from '@/lib/projects/plan';
+import { NOT_HANDED_IN, type DeliverableView, type ProjectView } from '@/lib/projects/plan';
 import type { ProjectRole } from '@/lib/projects/roles';
+import type { CharterView } from '@/lib/projects/charter';
 import {
   calls,
+  charterForm,
+  charterOffers,
   deliverableOffers,
+  doneWhenFrom,
   formCall,
   initScreen,
   memberOffers,
@@ -25,6 +29,7 @@ const checklist: DeliverableView = {
   ownerSubject: null,
   status: 'not_started',
   dueDate: '2026-12-18',
+  ...NOT_HANDED_IN,
 };
 const flow: DeliverableView = {
   id: 'd1',
@@ -32,6 +37,7 @@ const flow: DeliverableView = {
   ownerSubject: KAT,
   status: 'in_progress',
   dueDate: null,
+  ...NOT_HANDED_IN,
 };
 
 function portal(myRole: ProjectRole = 'manager'): ProjectView {
@@ -56,6 +62,9 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
         deliverables: [flow, checklist],
       },
     ],
+    sponsorSubject: 'alan',
+    charters: [],
+    locked: null,
   };
 }
 
@@ -68,7 +77,8 @@ const screen = (me = ADA, role: ProjectRole = 'manager', ...actions: ScreenActio
 describe('the tabs', () => {
   it('an address with no tab, or one that is not a tab, opens Overview', () => {
     expect(tabOf(undefined)).toBe('overview');
-    expect(tabOf('charter')).toBe('overview');
+    expect(tabOf('updates')).toBe('overview');
+    expect(tabOf('charter')).toBe('charter');
     expect(tabOf('people')).toBe('people');
   });
 });
@@ -88,18 +98,25 @@ describe('what each role is offered', () => {
   });
 
   it("a contributor moves their own deliverable along, and no one else's", () => {
-    expect(deliverableOffers(portal('contributor'), KAT, flow).status).toBe(true);
-    expect(deliverableOffers(portal('contributor'), 'hedy', flow).status).toBe(false);
+    expect(deliverableOffers(portal('contributor'), KAT, flow).statuses).toEqual([
+      'not_started',
+      'in_progress',
+      'in_review',
+    ]);
+    expect(deliverableOffers(portal('contributor'), 'hedy', flow).statuses).toEqual([]);
   });
 
   it('a contributor is offered a deliverable nobody has; a stakeholder is not', () => {
-    expect(deliverableOffers(portal('contributor'), KAT, checklist)).toEqual({
-      status: false,
+    expect(deliverableOffers(portal('contributor'), KAT, checklist)).toMatchObject({
+      statuses: [],
       take: true,
     });
     expect(deliverableOffers(portal('stakeholder'), 'alan', checklist)).toEqual({
-      status: false,
+      statuses: [],
       take: false,
+      handIn: false,
+      review: false,
+      doneWhen: false,
     });
   });
 
@@ -346,5 +363,222 @@ describe('a press with no form', () => {
   it('marking a milestone done, and opening it again', () => {
     expect(to.milestoneDone('m1', true).body).toEqual({ done: true });
     expect(to.milestoneDone('m1', false).body).toEqual({ done: false });
+  });
+});
+
+// ——— sign-off ———
+
+describe('handing in and signing off', () => {
+  const handedIn: DeliverableView = { ...flow, status: 'in_review' };
+  const withWork = (myRole: ProjectRole, work: DeliverableView): ProjectView => {
+    const project = portal(myRole);
+    return {
+      ...project,
+      milestones: project.milestones.map((step) => ({ ...step, deliverables: [work] })),
+    };
+  };
+
+  it('its owner is offered handing it in, and never Done', () => {
+    const mine = deliverableOffers(portal('contributor'), KAT, flow);
+    expect(mine.handIn).toBe(true);
+    expect(mine.statuses).not.toContain('done');
+    expect(mine.review).toBe(false);
+  });
+
+  it('once handed in, the product owner is offered signing off or sending back', () => {
+    const project = withWork('product_owner', handedIn);
+    expect(deliverableOffers(project, 'grace', handedIn)).toMatchObject({
+      review: true,
+      handIn: false,
+    });
+    expect(deliverableOffers(project, 'grace', handedIn).statuses).toContain('done');
+  });
+
+  it('the project manager does not sign off while there is a product owner', () => {
+    const project = withWork('manager', handedIn);
+    expect(deliverableOffers(project, ADA, handedIn).review).toBe(false);
+    expect(deliverableOffers(project, ADA, handedIn).statuses).not.toContain('done');
+  });
+
+  it('with no product owner, the project manager signs off', () => {
+    const project = withWork('manager', handedIn);
+    const lone = {
+      ...project,
+      members: project.members.filter((member) => member.role !== 'product_owner'),
+    };
+    expect(deliverableOffers(lone, ADA, handedIn).review).toBe(true);
+  });
+
+  it('sending back needs a note, and sends it', () => {
+    const state = (note: string) => ({
+      ...initScreen({ project: withWork('product_owner', handedIn), me: 'grace' }),
+      form: { kind: 'sendBack' as const, id: 'd1', name: handedIn.name, note },
+    });
+    expect(formCall(state('  '))).toBeNull();
+    expect(formCall(state(' Email 4 mentions billing '))).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/deliverables/d1',
+      body: { sendBack: 'Email 4 mentions billing' },
+    });
+  });
+
+  it('rewriting what done looks like keeps the tick on a line that stayed', () => {
+    expect(
+      doneWhenFrom('Five emails\n\n New line ', [
+        { text: 'Five emails', met: true },
+        { text: 'Gone', met: true },
+      ])
+    ).toEqual([
+      { text: 'Five emails', met: true },
+      { text: 'New line', met: false },
+    ]);
+  });
+});
+
+// ——— the charter ———
+
+describe('the charter', () => {
+  const version = (over: Partial<CharterView>): CharterView => ({
+    id: 'c1',
+    version: 1,
+    status: 'draft',
+    text: { why: 'Because.', done: [], inScope: [], outOfScope: [], decides: [], risks: [] },
+    summary: null,
+    authorSubject: ADA,
+    createdAt: '2026-11-12T10:00:00.000Z',
+    sentAt: null,
+    decidedBy: null,
+    decidedAt: null,
+    note: null,
+    ...over,
+  });
+  const chartered = (myRole: ProjectRole, charters: CharterView[]): ProjectView => ({
+    ...portal(myRole),
+    charters,
+  });
+
+  it('the first is offered to whoever changes the plan, as "Write the charter"', () => {
+    expect(charterOffers(chartered('manager', []), ADA).write).toBe('Write the charter');
+    expect(charterOffers(chartered('contributor', []), KAT).write).toBeNull();
+  });
+
+  it('once one is in force, anyone on the project is offered "Suggest a change"', () => {
+    const inForce = [version({ status: 'approved' })];
+    expect(charterOffers(chartered('contributor', inForce), KAT).write).toBe('Suggest a change');
+    expect(charterOffers(chartered('stakeholder', inForce), 'alan').write).toBe('Suggest a change');
+  });
+
+  it('a draft is sent by its author; only the sponsor is offered the answer', () => {
+    const waiting = [version({ status: 'waiting' })];
+    expect(charterOffers(chartered('manager', [version({})]), ADA)).toMatchObject({
+      edit: true,
+      send: true,
+      decide: false,
+    });
+    expect(charterOffers(chartered('manager', waiting), ADA)).toMatchObject({
+      edit: false,
+      decide: false,
+    });
+    expect(charterOffers(chartered('stakeholder', waiting), 'alan').decide).toBe(true);
+  });
+
+  it('with no sponsor a draft cannot be sent, and says why', () => {
+    const project = { ...chartered('manager', [version({})]), sponsorSubject: null };
+    expect(charterOffers(project, ADA)).toMatchObject({ send: false });
+    expect(charterOffers(project, ADA).sendRefusal).toMatch(/sponsor/);
+  });
+
+  it('only the project manager names the sponsor', () => {
+    expect(charterOffers(chartered('manager', []), ADA).sponsor).toBe(true);
+    expect(charterOffers(chartered('product_owner', []), 'grace').sponsor).toBe(false);
+  });
+
+  it('the form opens empty for the first, and from the charter in force for a change', () => {
+    expect(charterForm(chartered('manager', []))).toMatchObject({
+      id: null,
+      changes: false,
+      why: '',
+    });
+    expect(charterForm(chartered('manager', [version({ status: 'approved' })]))).toMatchObject({
+      id: null,
+      changes: true,
+      why: 'Because.',
+    });
+  });
+
+  it('the form goes on with the open draft', () => {
+    const form = charterForm(
+      chartered('manager', [
+        version({ status: 'approved' }),
+        version({ id: 'c2', version: 2, summary: 'Billing out', text: null }),
+      ])
+    );
+    expect(form).toMatchObject({ id: 'c2', summary: 'Billing out', changes: true });
+  });
+
+  it('Save sends the text with each list a line an item; an empty charter is not sent', () => {
+    const state = initScreen({ project: chartered('manager', []), me: ADA });
+    const form = charterForm(state.project);
+    expect(formCall({ ...state, form })).toBeNull();
+    if (form.kind !== 'charter') throw new Error('not the charter form');
+    expect(
+      formCall({ ...state, form: { ...form, why: ' Why ', inScope: 'Pages\n\nEmails ' } })
+    ).toEqual({
+      method: 'POST',
+      url: '/api/projects/p1/charter',
+      body: {
+        text: {
+          why: 'Why',
+          done: [],
+          inScope: ['Pages', 'Emails'],
+          outOfScope: [],
+          decides: [],
+          risks: [],
+        },
+        summary: null,
+      },
+    });
+  });
+
+  it('a change to a charter in force must say what it changes, and saves over its draft', () => {
+    const project = chartered('contributor', [
+      version({ status: 'approved' }),
+      version({ id: 'c2', version: 2, authorSubject: KAT }),
+    ]);
+    const state = initScreen({ project, me: KAT });
+    const form = charterForm(project);
+    expect(formCall({ ...state, form })).toBeNull();
+    if (form.kind !== 'charter') throw new Error('not the charter form');
+    expect(formCall({ ...state, form: { ...form, summary: 'Billing out' } })).toMatchObject({
+      method: 'PATCH',
+      url: '/api/projects/p1/charter/c2',
+      body: { summary: 'Billing out' },
+    });
+  });
+
+  it('sending back needs a note; approving and sending are one press each', () => {
+    const state = initScreen({ project: chartered('stakeholder', []), me: 'alan' });
+    expect(formCall({ ...state, form: { kind: 'returnCharter', id: 'c1', note: '' } })).toBeNull();
+    expect(
+      formCall({ ...state, form: { kind: 'returnCharter', id: 'c1', note: 'Add risks' } })
+    ).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/charter/c1',
+      body: { step: 'sendBack', note: 'Add risks' },
+    });
+    expect(calls('p1').charterStep('c1', 'approve')).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/charter/c1',
+      body: { step: 'approve' },
+    });
+  });
+
+  it('naming nobody as sponsor clears it', () => {
+    const state = initScreen({ project: chartered('manager', []), me: ADA });
+    expect(formCall({ ...state, form: { kind: 'sponsor', sponsorSubject: '' } })).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1',
+      body: { sponsorSubject: null },
+    });
   });
 });

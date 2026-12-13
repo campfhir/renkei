@@ -55,7 +55,7 @@ export interface KeyedResource {
   ownerSubject: string;
 }
 
-export type KeyedKind = Extract<ResourceKeyKind, 'chat' | 'space' | 'artifact'>;
+export type KeyedKind = Extract<ResourceKeyKind, 'chat' | 'space' | 'artifact' | 'project'>;
 
 const ref = (kind: KeyedKind, resourceId: string): ResourceRef => ({
   kind,
@@ -101,6 +101,11 @@ function failedCipher(reason: KeyOpError): ContentCipher {
 
 /** Everyone the resource is currently shared with, for wrapping a newly minted key. */
 async function activeGrantees(kind: KeyedKind, resourceId: string): Promise<string[]> {
+  // A project is shared by being on it, not by a grant.
+  if (kind === 'project') {
+    const members = await getDataStore().projects.listMembers([resourceId]);
+    return members.map((member) => member.subject);
+  }
   return getDataStore().resourceGrants.activeGrantees(kind, resourceId);
 }
 

@@ -7,6 +7,12 @@
  */
 
 import { isRecord } from '@renkei/guards';
+import {
+  CHARTER_LINE_MAX_CHARS,
+  CHARTER_NOTE_MAX_CHARS,
+  readCharterText,
+  type CharterText,
+} from './charter';
 import { parseDay } from './plan';
 import {
   isDeliverableStatus,
@@ -14,6 +20,7 @@ import {
   type DeliverableChange,
   type ProjectRole,
 } from './roles';
+import { readDoneWhen, REVIEW_NOTE_MAX_CHARS } from './sign-off';
 
 export const PROJECT_NAME_MAX_CHARS = 200;
 export const PROJECT_GOAL_MAX_CHARS = 2_000;
@@ -123,9 +130,21 @@ export function readDeliverable(body: unknown): Read<DeliverableRequest> {
   };
 }
 
+/** A deliverable sent back: `{ sendBack: note }`, the note saying what is missing. */
+export function readSendBack(body: unknown): Read<string> | null {
+  if (!isRecord(body) || body.sendBack === undefined) return null;
+  const note = text(body.sendBack, REVIEW_NOTE_MAX_CHARS);
+  return note ? { ok: true, value: note } : refuse('Say what is missing, so they know what to do.');
+}
+
 export function readDeliverableChange(body: unknown): Read<DeliverableChange> {
   if (!isRecord(body)) return refuse('Nothing to change.');
   const change: DeliverableChange = {};
+  if (body.doneWhen !== undefined) {
+    const doneWhen = readDoneWhen(body.doneWhen);
+    if (!doneWhen) return refuse('Give what done looks like as a list.');
+    change.doneWhen = doneWhen;
+  }
   if (body.name !== undefined) {
     const name = text(body.name, PROJECT_NAME_MAX_CHARS);
     if (!name) return refuse('The name cannot be empty.');
@@ -150,6 +169,8 @@ export interface ProjectChange {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
+  /** Who says yes to the charter; null for nobody. */
+  sponsorSubject?: string | null;
 }
 
 export function readProjectChange(body: unknown): Read<ProjectChange> {
@@ -161,6 +182,9 @@ export function readProjectChange(body: unknown): Read<ProjectChange> {
     change.name = name;
   }
   if (body.goal !== undefined) change.goal = text(body.goal, PROJECT_GOAL_MAX_CHARS);
+  if (body.sponsorSubject === null) change.sponsorSubject = null;
+  else if (typeof body.sponsorSubject === 'string' && body.sponsorSubject)
+    change.sponsorSubject = body.sponsorSubject;
   const target = dayField(body.targetDate);
   if (!target.ok) return target;
   if (target.value !== undefined) change.targetDate = target.value;
@@ -222,4 +246,34 @@ export function readNewProject(body: unknown): Read<NewProjectRequest> {
       milestones,
     },
   };
+}
+
+/** A charter version as written: its text and, for a change to one in force, what it changes. */
+export interface CharterDraft {
+  text: CharterText;
+  summary: string | null;
+}
+
+export function readCharterDraft(body: unknown): Read<CharterDraft> {
+  const charter = isRecord(body) ? readCharterText(body.text) : null;
+  if (!isRecord(body) || !charter) return refuse('Send the charter’s text.');
+  return {
+    ok: true,
+    value: { text: charter, summary: text(body.summary, CHARTER_LINE_MAX_CHARS) },
+  };
+}
+
+/** What is done with a charter version: sent to the sponsor, approved, or sent back with a note. */
+export type CharterDecision =
+  { step: 'send' } | { step: 'approve' } | { step: 'sendBack'; note: string };
+
+export function readCharterDecision(body: unknown): Read<CharterDecision> | null {
+  if (!isRecord(body) || body.step === undefined) return null;
+  if (body.step === 'send' || body.step === 'approve')
+    return { ok: true, value: { step: body.step } };
+  if (body.step !== 'sendBack') return refuse('That is not something done with a charter.');
+  const note = text(body.note, CHARTER_NOTE_MAX_CHARS);
+  return note
+    ? { ok: true, value: { step: 'sendBack', note } }
+    : refuse('Say what should change, so they know what to do.');
 }

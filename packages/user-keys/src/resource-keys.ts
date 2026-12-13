@@ -37,7 +37,7 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import { getKeyRing, readKeyRow, type KeyError, type KeyRing } from './keyring';
 
-export type ResourceKeyKind = 'chat' | 'space' | 'prompt_library' | 'artifact';
+export type ResourceKeyKind = 'chat' | 'space' | 'prompt_library' | 'artifact' | 'project';
 export type HolderKind = 'user' | 'automation' | 'public' | 'resource';
 
 /** A resource's data key, opened: what a cipher seals and opens with. */

@@ -3734,6 +3734,39 @@ exports[`scenarios: m-r platformSettings.update: replaces a stored value; a miss
 ]
 `;
 
+exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the first; refused while one is open 1`] = `
+[
+  {
+    "authorSubject": "bob",
+    "body": "sealed body 3",
+    "decidedAt": null,
+    "decidedBy": null,
+    "note": null,
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "sentAt": null,
+    "status": "draft",
+    "summary": "sealed summary 3",
+    "version": 3,
+  },
+  {
+    "authorSubject": "bob",
+    "body": "sealed first",
+    "decidedAt": null,
+    "decidedBy": null,
+    "note": null,
+    "projectId": "00000000-0000-4000-8000-000000000003",
+    "sentAt": null,
+    "status": "draft",
+    "summary": null,
+    "version": 1,
+  },
+  true,
+  null,
+  null,
+  false,
+]
+`;
+
 exports[`scenarios: m-r projects.addDeliverable: goes last under its milestone; another project's milestone 1`] = `
 [
   "string",
@@ -3770,6 +3803,7 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "goal": "One place for new clients",
     "name": "Portal",
     "ownerSubject": "ann",
+    "sponsorSubject": null,
     "targetDate": "2027-03-12",
   },
   [
@@ -3788,6 +3822,7 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "goal": null,
     "name": "Bare",
     "ownerSubject": "bob",
+    "sponsorSubject": null,
     "targetDate": null,
   },
   [],
@@ -3804,6 +3839,16 @@ exports[`scenarios: m-r projects.delete: takes its people and plan; missing 1`] 
   [
     "00000000-0000-4000-8000-000000000002",
   ],
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.deleteCharter: one; another project's 1`] = `
+[
+  false,
+  true,
+  [],
+  true,
   false,
 ]
 `;
@@ -3842,6 +3887,7 @@ exports[`scenarios: m-r projects.get: one; missing 1`] = `
     "id": "00000000-0000-4000-8000-000000000001",
     "name": "Portal",
     "ownerSubject": "ann",
+    "sponsorSubject": null,
     "targetDate": "2027-03-12",
     "updatedAt": {
       "$date": "2026-01-01T00:05:00.000Z",
@@ -3851,56 +3897,135 @@ exports[`scenarios: m-r projects.get: one; missing 1`] = `
 ]
 `;
 
+exports[`scenarios: m-r projects.listCharters: by project, oldest version first 1`] = `
+[
+  [
+    {
+      "authorSubject": "ann",
+      "body": "sealed body 1",
+      "createdAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:15:00.000Z",
+      },
+      "decidedBy": "cat",
+      "id": "00000000-0000-4000-8000-000000000031",
+      "note": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sentAt": {
+        "$date": "2026-01-01T00:10:00.000Z",
+      },
+      "status": "approved",
+      "summary": null,
+      "updatedAt": {
+        "$date": "2026-01-01T00:01:00.000Z",
+      },
+      "version": 1,
+    },
+    {
+      "authorSubject": "ann",
+      "body": "sealed body 2",
+      "createdAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "decidedAt": {
+        "$date": "2026-01-01T00:25:00.000Z",
+      },
+      "decidedBy": "cat",
+      "id": "00000000-0000-4000-8000-000000000032",
+      "note": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sentAt": {
+        "$date": "2026-01-01T00:20:00.000Z",
+      },
+      "status": "approved",
+      "summary": "sealed summary",
+      "updatedAt": {
+        "$date": "2026-01-01T00:02:00.000Z",
+      },
+      "version": 2,
+    },
+  ],
+  [
+    "portal 1",
+    "portal 2",
+    "move 1",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: m-r projects.listDeliverables: by project and milestone, in order 1`] = `
 [
   [
     {
+      "doneWhen": null,
       "dueDate": null,
+      "handedInAt": null,
       "id": "00000000-0000-4000-8000-000000000021",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Pilot client list",
       "ownerSubject": "ann",
       "position": 0,
       "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
       "status": "done",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
       },
     },
     {
+      "doneWhen": null,
       "dueDate": null,
+      "handedInAt": null,
       "id": "00000000-0000-4000-8000-000000000022",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Onboarding flow design",
       "ownerSubject": "bob",
       "position": 1,
       "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
       "status": "in_review",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
       },
     },
     {
+      "doneWhen": null,
       "dueDate": null,
+      "handedInAt": null,
       "id": "00000000-0000-4000-8000-000000000023",
       "milestoneId": "00000000-0000-4000-8000-000000000012",
       "name": "Welcome emails",
       "ownerSubject": null,
       "position": 2,
       "projectId": "00000000-0000-4000-8000-000000000001",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
       "status": "not_started",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
       },
     },
     {
+      "doneWhen": null,
       "dueDate": null,
+      "handedInAt": null,
       "id": "00000000-0000-4000-8000-000000000024",
       "milestoneId": "00000000-0000-4000-8000-000000000013",
       "name": "Floor plan",
       "ownerSubject": "bob",
       "position": 0,
       "projectId": "00000000-0000-4000-8000-000000000002",
+      "reviewNote": null,
+      "reviewedAt": null,
+      "reviewedBy": null,
       "status": "not_started",
       "updatedAt": {
         "$date": "2026-01-01T00:00:00.000Z",
@@ -4016,9 +4141,13 @@ exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping
 ]
 `;
 
-exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's; not on it 1`] = `
+exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's and their project has no sponsor; not on it 1`] = `
 [
   true,
+  true,
+  true,
+  null,
+  "bob",
   null,
   [
     "Pilot client list: ann",
@@ -4028,20 +4157,48 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
   ],
   true,
   false,
-  false,
+  true,
 ]
 `;
 
 exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
 [
   true,
+  true,
   {
     "goal": "Portal goal",
     "name": "Client portal",
-    "ownerSubject": "ann",
+    "ownerSubject": "bob",
+    "sponsorSubject": "cat",
     "targetDate": null,
   },
   true,
+  false,
+]
+`;
+
+exports[`scenarios: m-r projects.updateCharter: given fields only; another project's 1`] = `
+[
+  true,
+  {
+    "authorSubject": "ann",
+    "body": "sealed body 1",
+    "decidedAt": {
+      "$date": "2026-01-01T01:00:00.000Z",
+    },
+    "decidedBy": "cat",
+    "note": "sealed note",
+    "projectId": "00000000-0000-4000-8000-000000000002",
+    "sentAt": {
+      "$date": "2026-01-01T00:10:00.000Z",
+    },
+    "status": "draft",
+    "summary": null,
+    "version": 1,
+  },
+  true,
+  true,
+  false,
   false,
 ]
 `;
@@ -4050,12 +4207,21 @@ exports[`scenarios: m-r projects.updateDeliverable: given fields only; another p
 [
   true,
   {
+    "doneWhen": "sealed list",
     "dueDate": "2026-12-16",
+    "handedInAt": {
+      "$date": "2026-01-01T00:40:00.000Z",
+    },
     "milestoneId": "00000000-0000-4000-8000-000000000012",
     "name": "Welcome emails",
     "ownerSubject": "bob",
     "position": 2,
     "projectId": "00000000-0000-4000-8000-000000000001",
+    "reviewNote": "sealed note",
+    "reviewedAt": {
+      "$date": "2026-01-01T00:50:00.000Z",
+    },
+    "reviewedBy": "cat",
     "status": "in_progress",
   },
   true,
@@ -6378,7 +6544,7 @@ exports[`scenarios: m-r resourceKeys.insertWrappingIfAbsent: writes a new wrappi
 
 exports[`scenarios: m-r resourceKeys.pruneOrphans: keys of vanished resources go, with their wrappings; live ones stay 1`] = `
 [
-  4,
+  5,
   [
     {
       "id": "00000000-0000-4000-8000-130000000001",
@@ -6393,6 +6559,12 @@ exports[`scenarios: m-r resourceKeys.pruneOrphans: keys of vanished resources go
   ],
   null,
   null,
+  [
+    {
+      "id": "00000000-0000-4000-8000-130000000007",
+      "resourceId": "00000000-0000-4000-8000-130000000053",
+    },
+  ],
   [],
   0,
 ]

@@ -1,9 +1,12 @@
 /**
- * Projects (migration 239): a piece of work with a plan — milestones in
- * order, deliverables under them — and the people on it, each in one
- * role. Roles and statuses come back as stored; what a role may do, and
- * that a project keeps a manager, is apps/web/lib/projects' decision.
- * Days are `YYYY-MM-DD`.
+ * Projects (migrations 239, 240): a piece of work with a plan —
+ * milestones in order, deliverables under them — the people on it, each
+ * in one role, and its charter's versions. Roles and statuses come back
+ * as stored; what a role may do, that a project keeps a manager, and who
+ * signs what off is apps/web/lib/projects' decision. Days are
+ * `YYYY-MM-DD`. A charter's body, summary and note, and a deliverable's
+ * `doneWhen` and `reviewNote`, are sealed by the caller under the
+ * project's key: here they are text, kept as given.
  */
 
 export interface ProjectRecord {
@@ -13,6 +16,8 @@ export interface ProjectRecord {
   name: string;
   goal: string | null;
   targetDate: string | null;
+  /** The person on it who says yes to its charter; null until one is named. */
+  sponsorSubject: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -48,7 +53,55 @@ export interface ProjectDeliverableRecord {
   status: string;
   dueDate: string | null;
   position: number;
+  /** What done looks like, as the caller sealed it. */
+  doneWhen: string | null;
+  /** When it was last handed in for a look. */
+  handedInAt: Date | null;
+  /** Who last signed it off or sent it back, and when. */
+  reviewedBy: string | null;
+  reviewedAt: Date | null;
+  /** The note it was sent back with, as the caller sealed it. */
+  reviewNote: string | null;
   updatedAt: Date;
+}
+
+export interface ProjectCharterRecord {
+  id: string;
+  projectId: string;
+  /** 1 for a project's first charter, one more for each after. */
+  version: number;
+  /** `draft`, `waiting` (for the sponsor) or `approved`, as stored. */
+  status: string;
+  body: string;
+  /** What this version changes, in a line. */
+  summary: string | null;
+  authorSubject: string;
+  /** When it was last sent to the sponsor. */
+  sentAt: Date | null;
+  /** Who last approved it or sent it back, and when. */
+  decidedBy: string | null;
+  decidedAt: Date | null;
+  /** The note it was sent back with. */
+  note: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface NewCharter {
+  authorSubject: string;
+  body: string;
+  summary: string | null;
+}
+
+/** Absent fields stay. */
+export interface CharterPatch {
+  status?: string;
+  body?: string;
+  summary?: string | null;
+  sentAt?: Date | null;
+  decidedBy?: string | null;
+  decidedAt?: Date | null;
+  note?: string | null;
 }
 
 export interface NewProjectMember {
@@ -84,6 +137,9 @@ export interface ProjectPatch {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
+  sponsorSubject?: string | null;
+  /** Whose the project is: who its key is opened as when nobody is looking. */
+  ownerSubject?: string;
 }
 
 /** Absent fields stay. */
@@ -100,6 +156,11 @@ export interface DeliverablePatch {
   ownerSubject?: string | null;
   status?: string;
   dueDate?: string | null;
+  doneWhen?: string | null;
+  handedInAt?: Date | null;
+  reviewedBy?: string | null;
+  reviewedAt?: Date | null;
+  reviewNote?: string | null;
 }
 
 /** Every change to a project's people or plan also bumps the project's `updatedAt`. */
@@ -120,7 +181,10 @@ export interface ProjectStore {
   listMembers(projectIds: string[]): Promise<ProjectMemberRecord[]>;
   /** Add a person, or change the role and note of one already on it (who added them stays). */
   putMember(projectId: string, member: NewProjectMember & { addedBy: string }): Promise<void>;
-  /** Take a person off; their deliverables become nobody's. False when they were not on it. */
+  /**
+   * Take a person off; their deliverables become nobody's, and a project
+   * they sponsored has no sponsor. False when they were not on it.
+   */
   removeMember(projectId: string, subject: string): Promise<boolean>;
 
   /** These projects' milestones, by project, then in plan order (ties by id). */
@@ -148,4 +212,17 @@ export interface ProjectStore {
   ): Promise<boolean>;
   /** Delete one of a project's deliverables; false when it has none such. */
   deleteDeliverable(projectId: string, deliverableId: string): Promise<boolean>;
+
+  /** These projects' charter versions, by project, then oldest version first. */
+  listCharters(projectIds: string[]): Promise<ProjectCharterRecord[]>;
+  /**
+   * A project's next charter version, as a draft; its id. Null when the
+   * project already has a version that is not approved: one is written
+   * at a time.
+   */
+  addCharter(projectId: string, charter: NewCharter): Promise<string | null>;
+  /** Change one of a project's charter versions; false when it has none such. */
+  updateCharter(projectId: string, charterId: string, patch: CharterPatch): Promise<boolean>;
+  /** Delete one of a project's charter versions; false when it has none such. */
+  deleteCharter(projectId: string, charterId: string): Promise<boolean>;
 }

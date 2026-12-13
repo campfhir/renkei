@@ -1,6 +1,8 @@
 import { sql, type Kysely } from 'kysely';
 import type { DB } from '../../../db.types';
 import {
+  charterFromRow,
+  charterPatchValues,
   deliverableFromRow,
   deliverablePatchValues,
   memberFromRow,
@@ -169,6 +171,12 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
             .where('project_id', '=', projectId)
             .where('owner_subject', '=', subject)
             .execute();
+          await trx
+            .updateTable('projects')
+            .set({ sponsor_subject: null })
+            .where('id', '=', projectId)
+            .where('sponsor_subject', '=', subject)
+            .execute();
           await touch(trx, projectId);
           return true;
         });
@@ -288,6 +296,71 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .deleteFrom('project_deliverables')
         .where('project_id', '=', projectId)
         .where('id', '=', deliverableId)
+        .executeTakeFirst();
+      const deleted = Number(result.numDeletedRows) > 0;
+      if (deleted) await touch(db(), projectId);
+      return deleted;
+    },
+
+    async listCharters(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_charters')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('version')
+        .execute();
+      return rows.map(charterFromRow);
+    },
+    async addCharter(projectId, charter) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          // One writer at a time per project, so two drafts cannot both find none open.
+          await trx
+            .selectFrom('projects')
+            .select('id')
+            .where('id', '=', projectId)
+            .forUpdate()
+            .execute();
+          const versions = await trx
+            .selectFrom('project_charters')
+            .select(['version', 'status'])
+            .where('project_id', '=', projectId)
+            .execute();
+          if (versions.some((row) => row.status !== 'approved')) return null;
+          const inserted = await trx
+            .insertInto('project_charters')
+            .values({
+              project_id: projectId,
+              version: Math.max(0, ...versions.map((row) => row.version)) + 1,
+              body: charter.body,
+              summary: charter.summary,
+              author_subject: charter.authorSubject,
+            })
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          await touch(trx, projectId);
+          return inserted.id;
+        });
+    },
+    async updateCharter(projectId, charterId, patch) {
+      const result = await db()
+        .updateTable('project_charters')
+        .set({ ...charterPatchValues(patch), updated_at: sql<Date>`NOW()` })
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
+        .executeTakeFirst();
+      const updated = Number(result.numUpdatedRows) > 0;
+      if (updated) await touch(db(), projectId);
+      return updated;
+    },
+    async deleteCharter(projectId, charterId) {
+      const result = await db()
+        .deleteFrom('project_charters')
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
         .executeTakeFirst();
       const deleted = Number(result.numDeletedRows) > 0;
       if (deleted) await touch(db(), projectId);

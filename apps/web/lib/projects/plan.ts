@@ -10,7 +10,9 @@
  * browser.
  */
 
+import type { CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
+import type { DoneWhenItem } from './sign-off';
 
 export interface MemberView {
   subject: string;
@@ -26,7 +28,24 @@ export interface DeliverableView {
   ownerSubject: string | null;
   status: DeliverableStatus;
   dueDate: string | null;
+  /** What done looks like, line by line. */
+  doneWhen: DoneWhenItem[];
+  /** ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
+  handedInAt: string | null;
+  reviewedBy: string | null;
+  reviewedAt: string | null;
+  /** The note it was sent back with; null once it is signed off. */
+  reviewNote: string | null;
 }
+
+/** The sign-off fields of a deliverable nobody has handed in or written a list for. */
+export const NOT_HANDED_IN = {
+  doneWhen: [],
+  handedInAt: null,
+  reviewedBy: null,
+  reviewedAt: null,
+  reviewNote: null,
+} satisfies Partial<DeliverableView>;
 
 export interface MilestoneView {
   id: string;
@@ -46,6 +65,12 @@ export interface ProjectView {
   myRole: ProjectRole;
   members: MemberView[];
   milestones: MilestoneView[];
+  /** Who says yes to the charter; null until someone is named. */
+  sponsorSubject: string | null;
+  /** The charter's versions, oldest first. Empty in a list of projects. */
+  charters: CharterView[];
+  /** Why the charter and notes cannot be read or written right now; null when they can. */
+  locked: string | null;
 }
 
 export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done';
