@@ -627,6 +627,82 @@ test.describe('asking about a project', () => {
   });
 });
 
+test.describe('a project’s updates', () => {
+  test('the manager drafts an update, edits it and posts it; a stakeholder reads it and drafts nothing', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const hedy = await createPerson(request, { displayName: `Hedy ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Updates ${tag}`,
+        members: [{ subject: hedy.subject, role: 'stakeholder', note: 'Finance' }],
+        milestones: [
+          { name: 'Design signed off', dueDate: '2031-12-18', deliverables: ['Welcome emails'] },
+        ],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const note = `Design is a week behind, ${tag}.`;
+
+    await page.goto(`/projects/${projectId}?tab=updates`);
+    await hydrated(page);
+    const main = page.getByRole('main');
+    const next = main.getByRole('region', { name: 'Next update' });
+    const updates = main.getByRole('region', { name: 'Updates', exact: true });
+    await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
+    // The draft's words are a model's or the plain facts; either way it names what comes next.
+    await next.getByRole('button', { name: 'Draft this week’s update' }).click();
+    const box = next.getByLabel('Draft update');
+    await expect(box).toHaveValue(/Design signed off/, { timeout: 60_000 });
+    await reviewShot(page, { path: testInfo.outputPath('update-draft.png'), fullPage: true });
+
+    // Nobody else sees a draft.
+    const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
+    try {
+      await signIn(context, hedy);
+      const hers = await context.newPage();
+      await hers.goto(`/projects/${projectId}?tab=updates`);
+      await hydrated(hers);
+      const hersMain = hers.getByRole('main');
+      await expect(hersMain.getByText('No update has been posted yet.')).toBeVisible();
+      await expect(hersMain.getByRole('region', { name: 'Next update' })).toHaveCount(0);
+      const refusedDraft = await hers.request.post(`/api/projects/${projectId}/updates`, {
+        data: {},
+      });
+      expect(refusedDraft.status()).toBe(403);
+
+      // The manager says it in their own words and posts it.
+      await box.fill(note);
+      const posting = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/updates/')
+      );
+      await next.getByRole('button', { name: 'Post update' }).click();
+      expect((await posting).postDataJSON()).toEqual({ post: true, text: note });
+      await expect(updates.getByText(note)).toBeVisible();
+      await expect(next.getByRole('button', { name: 'Draft this week’s update' })).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('update-posted.png'), fullPage: true });
+
+      // Everyone on the project reads it, on the tab and on the Overview.
+      await hers.goto(`/projects/${projectId}`);
+      await hydrated(hers);
+      await expect(hersMain.getByText('Latest update')).toBeVisible();
+      await expect(hersMain.getByText(note)).toBeVisible();
+      await reviewShot(hers, { path: testInfo.outputPath('update-overview.png'), fullPage: true });
+      await hersMain.getByRole('link', { name: 'All updates' }).click();
+      await expect(
+        hersMain.getByRole('region', { name: 'Updates', exact: true }).getByText(note)
+      ).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const created = await page.request.post('/api/projects', {

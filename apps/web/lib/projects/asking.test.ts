@@ -94,6 +94,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
     charterApproval: 'any',
     charters: [],
     requests: [],
+    updates: [],
     files: [],
     locked: null,
     ...extra,
@@ -214,6 +215,29 @@ describe('what the assistant is told about a project', () => {
     );
     expect(brief).toContain('- Hedy asked: Add a pricing page (declined: Out of scope.)');
     expect(brief).toContain('- Brief.pdf');
+  });
+
+  it('gives the latest update posted, never a draft', () => {
+    const update = {
+      id: 'u1',
+      status: 'posted' as const,
+      text: 'A week behind on design.',
+      periodStart: '2026-12-07',
+      periodEnd: '2026-12-13',
+      draftedBy: 'ada',
+      draftedByBot: null,
+      postedBy: 'ada',
+      postedAt: '2026-12-13T10:00:00.000Z',
+      createdAt: '2026-12-13T09:00:00.000Z',
+    };
+    const brief = askBrief(
+      project({
+        updates: [{ ...update, id: 'u2', status: 'draft', text: 'Not for anyone yet.' }, update],
+      }),
+      asker
+    );
+    expect(brief).toContain('A week behind on design.');
+    expect(brief).not.toContain('Not for anyone yet.');
   });
 
   it('gives the charter in force', () => {

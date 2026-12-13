@@ -33,6 +33,7 @@ import { charterInForce, charterRefusal, openCharter } from './charter';
 import { pickLeadBot } from './lead-bot';
 import { notifyProject } from './notify';
 import { lockedReason, projectCipher } from './project-keys';
+import { dayOf } from './plan';
 import { loadProject, ownerRefusal } from './projects';
 import {
   readCharterDecision,
@@ -47,6 +48,8 @@ import {
 import { canChangePlan, deliverableChangeRefusal, isProjectRole, type ProjectRole } from './roles';
 import { settleCharter } from './settle-charter';
 import { sendBackRefusal, signersOf, signsOff } from './sign-off';
+import { writeUpdate } from './update-draft';
+import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
 
 /** Who is acting on a project: a person on it, or one of their bots for them. */
 export interface ProjectActor {
@@ -618,6 +621,113 @@ export async function answerRequest(
           : `${name} declined your request on “${actor.project.name}”`,
   });
   return { ok: true, deliverableId };
+}
+
+// ——— updates ———
+
+const NO_UPDATE = refuse(404, 'not-found', 'No such draft of an update');
+const UPDATES_ONLY = refused('The project manager or product owner writes the project’s updates.');
+
+/**
+ * Write the project's draft update, replacing the one it had: with
+ * `{ text }` as given, otherwise from the plan and the last days'
+ * work. It reaches nobody until a person posts it; a bot that drafted
+ * one tells its person it is waiting.
+ */
+export async function draftUpdate(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ updateId: string }>> {
+  if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const projectId = actor.project.id;
+  const period = updatePeriod(dayOf(new Date()));
+  let text: string;
+  if (isRecord(body) && body.text !== undefined) {
+    const read = readUpdateText(body);
+    if (!read.ok) return invalid(read.error);
+    text = read.value;
+  } else {
+    const project = await loadProject(actor.subject, projectId);
+    if (!project) return NO_PROJECT;
+    text = await writeUpdate(actor.subject, project, period, updateFacts(project, period));
+  }
+  const updateId = await getDataStore().projects.saveUpdateDraft(projectId, {
+    body: sealing.seal(text),
+    periodStart: period.start,
+    periodEnd: period.end,
+    draftedBy: actor.subject,
+    draftedByAgentId: actor.bot?.agentId ?? null,
+  });
+  if (actor.bot)
+    notifyProject({
+      ...told(actor, `/projects/${projectId}?tab=updates`),
+      kind: 'project_update_drafted',
+      to: [actor.subject],
+      headline: `${actor.bot.name} drafted an update of “${actor.project.name}” for you to post`,
+    });
+  return { ok: true, updateId };
+}
+
+/**
+ * The draft update: `{ text }` saves it as edited; `{ post: true }`
+ * (with the text as it stands on screen) posts it to everyone on the
+ * project. Posting is a person's.
+ */
+export async function changeUpdate(
+  actor: ProjectActor,
+  updateId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
+  if (!isUuid(updateId)) return NO_UPDATE;
+  const posting = isRecord(body) && body.post === true;
+  if (posting && actor.bot) return refused('An update is posted by a person.');
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const draft = (await store.projects.listUpdates(projectId)).find(
+    (update) => update.id === updateId && update.status === 'draft'
+  );
+  if (!draft) return NO_UPDATE;
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const written = isRecord(body) && body.text !== undefined ? readUpdateText(body) : null;
+  if (written && !written.ok) return invalid(written.error);
+  const sealed = written ? sealing.seal(written.value) : draft.body;
+  if (!posting) {
+    if (!written) return invalid('An update needs something in it.');
+    await store.projects.saveUpdateDraft(projectId, {
+      body: sealed,
+      periodStart: draft.periodStart,
+      periodEnd: draft.periodEnd,
+      draftedBy: draft.draftedBy,
+      draftedByAgentId: draft.draftedByAgentId,
+    });
+    return { ok: true };
+  }
+  const posted = await store.projects.postUpdate(projectId, updateId, {
+    body: sealed,
+    postedBy: actor.subject,
+    postedAt: new Date(),
+  });
+  if (!posted) return NO_UPDATE;
+  const members = await store.projects.listMembers([projectId]);
+  notifyProject({
+    ...told(actor, `/projects/${projectId}?tab=updates`),
+    kind: 'project_update_posted',
+    to: members.map((member) => member.subject),
+    headline: `${await nameOf(actor)} posted an update on “${actor.project.name}”`,
+  });
+  return { ok: true };
+}
+
+/** Throw the draft update away. */
+export async function discardUpdate(actor: ProjectActor, updateId: string): Promise<Done> {
+  if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
+  if (!isUuid(updateId)) return NO_UPDATE;
+  const gone = await getDataStore().projects.discardUpdateDraft(actor.project.id, updateId);
+  return gone ? { ok: true } : NO_UPDATE;
 }
 
 // ——— files ———

@@ -30,6 +30,7 @@ export const PROJECT_WORK_TOOLS = [
   'project_deliverable_add',
   'project_milestone_save',
   'project_charter_draft',
+  'project_update_draft',
 ] as const;
 
 /** A person's decisions: a bot only ever proposes them to its owner. */

@@ -621,5 +621,76 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .execute();
       return rows.map((row) => row.project_id);
     },
+    async listUpdates(projectId) {
+      const rows = await db()
+        .selectFrom('project_updates')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        status: row.status,
+        body: row.body,
+        periodStart: row.period_start,
+        periodEnd: row.period_end,
+        draftedBy: row.drafted_by,
+        draftedByAgentId: row.drafted_by_agent_id,
+        postedBy: row.posted_by,
+        postedAt: row.posted_at ? new Date(row.posted_at) : null,
+        createdAt: new Date(row.created_at),
+        updatedAt: new Date(row.updated_at),
+      }));
+    },
+    async saveUpdateDraft(projectId, draft) {
+      const values = {
+        body: draft.body,
+        period_start: draft.periodStart,
+        period_end: draft.periodEnd,
+        drafted_by: draft.draftedBy,
+        drafted_by_agent_id: draft.draftedByAgentId,
+      };
+      const row = await db()
+        .insertInto('project_updates')
+        .values({ project_id: projectId, ...values })
+        .onConflict((conflict) =>
+          conflict
+            .column('project_id')
+            .where('status', '=', 'draft')
+            .doUpdateSet({ ...values, updated_at: sql<Date>`NOW()` })
+        )
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async postUpdate(projectId, updateId, posted) {
+      const result = await db()
+        .updateTable('project_updates')
+        .set({
+          status: 'posted',
+          body: posted.body,
+          posted_by: posted.postedBy,
+          posted_at: posted.postedAt,
+          updated_at: sql<Date>`NOW()`,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'draft')
+        .executeTakeFirst();
+      const done = Number(result.numUpdatedRows) > 0;
+      if (done) await touch(db(), projectId);
+      return done;
+    },
+    async discardUpdateDraft(projectId, updateId) {
+      const result = await db()
+        .deleteFrom('project_updates')
+        .where('project_id', '=', projectId)
+        .where('id', '=', updateId)
+        .where('status', '=', 'draft')
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
   };
 }

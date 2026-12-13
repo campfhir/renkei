@@ -1732,6 +1732,21 @@ export interface Projects {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ProjectUpdates {
+  body: string;
+  created_at: Generated<Timestamp>;
+  drafted_by: string;
+  drafted_by_agent_id: string | null;
+  id: Generated<string>;
+  period_end: string;
+  period_start: string;
+  posted_at: Timestamp | null;
+  posted_by: string | null;
+  project_id: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PromptLibraries {
   created_at: Generated<Timestamp>;
   description: string | null;
@@ -2361,6 +2376,7 @@ export interface DB {
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
   project_requests: ProjectRequests;
+  project_updates: ProjectUpdates;
   projects: Projects;
   prompt_libraries: PromptLibraries;
   prompts: Prompts;

@@ -15,6 +15,7 @@ import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
 import type { DoneWhenItem } from './sign-off';
+import type { UpdateView } from './updates';
 
 export interface MemberView {
   subject: string;
@@ -84,6 +85,8 @@ export interface ProjectView {
   charters: CharterView[];
   /** What was asked for on it that the person looking may see, newest first. Empty in a list of projects. */
   requests: RequestView[];
+  /** Its updates, newest first: the posted ones, and the draft for whoever may post it. Empty in a list of projects. */
+  updates: UpdateView[];
   /** The files it holds, oldest first. Empty in a list of projects. */
   files: ProjectFileView[];
   /** Why the charter and notes cannot be read or written right now; null when they can. */

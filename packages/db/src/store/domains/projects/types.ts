@@ -147,6 +147,34 @@ export interface ProjectRequestAnswer {
   deliverableId: string | null;
 }
 
+/** A note on how a project stands: a draft, or posted for everyone on it. */
+export interface ProjectUpdateRecord {
+  id: string;
+  projectId: string;
+  /** draft or posted. */
+  status: string;
+  /** The note, as stored (the application seals it). */
+  body: string;
+  /** The days it covers, first and last. */
+  periodStart: string;
+  periodEnd: string;
+  draftedBy: string;
+  /** The bot that drafted it for that person, when one did. */
+  draftedByAgentId: string | null;
+  postedBy: string | null;
+  postedAt: Date | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface ProjectUpdateDraft {
+  body: string;
+  periodStart: string;
+  periodEnd: string;
+  draftedBy: string;
+  draftedByAgentId: string | null;
+}
+
 /** A file a project holds. */
 export interface ProjectFileRecord {
   projectId: string;
@@ -349,4 +377,20 @@ export interface ProjectStore {
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
   /** The projects that hold a file, by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
+
+  /** A project's updates, newest first (ties by id). */
+  listUpdates(projectId: string): Promise<ProjectUpdateRecord[]>;
+  /** Write the project's one draft update, replacing the draft it had; its id. */
+  saveUpdateDraft(projectId: string, draft: ProjectUpdateDraft): Promise<string>;
+  /**
+   * Post one of a project's draft updates, with its text as it is posted;
+   * false when the project has no such draft.
+   */
+  postUpdate(
+    projectId: string,
+    updateId: string,
+    posted: { body: string; postedBy: string; postedAt: Date }
+  ): Promise<boolean>;
+  /** Throw a draft update away; false when the project has no such draft. */
+  discardUpdateDraft(projectId: string, updateId: string): Promise<boolean>;
 }

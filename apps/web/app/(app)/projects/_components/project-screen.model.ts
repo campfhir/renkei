@@ -48,7 +48,8 @@ import {
 import { sendBackRefusal, signsOff, type DoneWhenItem } from '@/lib/projects/sign-off';
 import { personSuggestions, type Person } from '../../chat/_components/share-modal.model';
 
-export type ProjectTab = 'overview' | 'plan' | 'charter' | 'people' | 'ask' | 'requests' | 'files';
+export type ProjectTab =
+  'overview' | 'plan' | 'charter' | 'people' | 'ask' | 'updates' | 'requests' | 'files';
 
 export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'overview', label: 'Overview' },
@@ -56,6 +57,7 @@ export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'charter', label: 'Charter' },
   { id: 'people', label: 'People' },
   { id: 'ask', label: 'Ask' },
+  { id: 'updates', label: 'Updates' },
   { id: 'requests', label: 'Requests' },
   { id: 'files', label: 'Files' },
 ];

@@ -460,6 +460,8 @@ export interface RecordLlmCallInput {
    * counted against their token limits (the store's UNMETERED_PURPOSES).
    * `project_lead`: choosing which of a person's bots takes a project
    * deliverable (apps/web/lib/projects/lead-bot.ts), attributed to them.
+   * `project_update`: drafting a project's update from its plan
+   * (apps/web/lib/projects/update-draft.ts), attributed to who asked.
    */
   purpose:
     | 'run'
@@ -471,7 +473,8 @@ export interface RecordLlmCallInput {
     | 'prompt_refine'
     | 'pipeline_assistant'
     | 'briefing'
-    | 'project_lead';
+    | 'project_lead'
+    | 'project_update';
   /** Every prompt token the model read, cache-served or not. */
   inputTokens: number;
   outputTokens: number;

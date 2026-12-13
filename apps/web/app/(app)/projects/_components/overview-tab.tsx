@@ -24,6 +24,7 @@ import {
 } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { waitingOn } from '@/lib/projects/sign-off';
+import { postedUpdates } from '@/lib/projects/updates';
 import { ProgressBar } from './bits';
 import { membersByRole } from './project-screen.model';
 import type { TabProps } from './project-screen';
@@ -37,6 +38,7 @@ export default function OverviewTab({ state, today }: TabProps) {
   const items = attention(project, today);
   const plan = `/projects/${project.id}?tab=plan`;
   const waiting = waitingOn(project, state.me);
+  const latest = postedUpdates(project.updates)[0] ?? null;
 
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -48,6 +50,23 @@ export default function OverviewTab({ state, today }: TabProps) {
             <p className="mt-3 text-sm text-gray-600 dark:text-gray-400">{project.goal}</p>
           ) : null}
         </Card>
+
+        {latest ? (
+          <Card padding="lg">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className={EYEBROW}>Latest update</p>
+              <Link href={`/projects/${project.id}?tab=updates`} className={LINK}>
+                All updates
+              </Link>
+            </div>
+            <p className="mt-2 line-clamp-6 whitespace-pre-wrap text-sm leading-relaxed">
+              {latest.text ?? 'This update cannot be read right now.'}
+            </p>
+            <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+              Posted {shortDay((latest.postedAt ?? latest.createdAt).slice(0, 10), today)}
+            </p>
+          </Card>
+        ) : null}
 
         {project.milestones.length > 0 ? (
           <Card padding="lg">

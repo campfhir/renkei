@@ -15,6 +15,7 @@
  * (@renkei/agents' project-work.ts, which also names these tools).
  */
 
+import { UPDATE_MAX_CHARS } from '@/lib/projects/updates';
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore } from '@renkei/db';
@@ -25,6 +26,7 @@ import {
   addDeliverable,
   addMilestone,
   changeCharter,
+  draftUpdate,
   changeDeliverable,
   changeMilestone,
   writeCharter,
@@ -392,6 +394,27 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         },
         (done) =>
           done.sent ? 'Draft saved and sent to the sponsors.' : 'Draft saved. It is not sent yet.'
+      )
+  );
+
+  server.registerTool(
+    'project_update_draft',
+    {
+      title: 'Projects · Act — Draft the project’s update',
+      description:
+        'Write the draft of the project’s status update for everyone on it, replacing the draft that is open. Give `text` to say it in your own words (read the project first); leave it out and the draft is written from the plan and the last week’s work. For whoever runs the plan. A draft reaches nobody: a person reads it and posts it.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        text: z.string().max(UPDATE_MAX_CHARS).optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_update_draft',
+        args,
+        (actor) => draftUpdate(actor, args.text === undefined ? {} : { text: args.text }),
+        () => 'Draft saved. It is waiting for a person to post it.'
       )
   );
 

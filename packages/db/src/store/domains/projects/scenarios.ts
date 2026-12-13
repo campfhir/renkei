@@ -8,6 +8,7 @@ const BOT = { writer: uid(41), watcher: uid(42), bobs: uid(43) };
 const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
+const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
 const FILE = { brief: uid(71), notes: uid(72) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
@@ -115,6 +116,23 @@ function request(id: string, projectId: string, minute: number, status = 'open')
   };
 }
 
+function update(id: string, projectId: string, minute: number, status = 'posted') {
+  return {
+    id,
+    project_id: projectId,
+    status,
+    body: `sealed update ${minute}`,
+    period_start: '2026-12-07',
+    period_end: '2026-12-13',
+    drafted_by: ANN,
+    drafted_by_agent_id: status === 'draft' ? BOT.watcher : null,
+    posted_by: status === 'posted' ? ANN : null,
+    posted_at: status === 'posted' ? at(minute + 1) : null,
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
 function file(id: string, minute: number) {
   return {
     id,
@@ -183,6 +201,11 @@ const fixture = {
     request(ASK.moves, PROJECT.move, 32),
   ],
   artifacts: [file(FILE.brief, 40), file(FILE.notes, 41)],
+  project_updates: [
+    update(NOTE.first, PROJECT.portal, 50),
+    update(NOTE.draft, PROJECT.portal, 52, 'draft'),
+    update(NOTE.moves, PROJECT.move, 51),
+  ],
   project_files: [
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
@@ -683,6 +706,76 @@ export const projectScenarios: Scenario<DataStore>[] = [
         (await store.projects.listRequests(PROJECT.portal)).find((row) => row.id === ASK.open),
       ];
     },
+  },
+  {
+    method: 'projects.listUpdates',
+    name: "one project's, newest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listUpdates(PROJECT.portal),
+      (await store.projects.listUpdates(PROJECT.move)).map((row) => row.id),
+      await store.projects.listUpdates(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.saveUpdateDraft',
+    name: 'replaces the one draft; the first draft of a project without one',
+    fixture,
+    run: async (store) => {
+      const draft = {
+        body: 'sealed new draft',
+        periodStart: '2026-12-14',
+        periodEnd: '2026-12-20',
+        draftedBy: BOB,
+        draftedByAgentId: null,
+      };
+      const replaced = await store.projects.saveUpdateDraft(PROJECT.portal, draft);
+      const first = await store.projects.saveUpdateDraft(PROJECT.move, draft);
+      const shape = async (projectId: string) =>
+        (await store.projects.listUpdates(projectId)).map(
+          ({ status, body, periodStart, draftedBy, draftedByAgentId }) => ({
+            status,
+            body,
+            periodStart,
+            draftedBy,
+            draftedByAgentId,
+          })
+        );
+      return [
+        replaced === NOTE.draft,
+        first !== NOTE.moves,
+        await shape(PROJECT.portal),
+        await shape(PROJECT.move),
+      ];
+    },
+  },
+  {
+    method: 'projects.postUpdate',
+    name: "a draft is posted once, with its text; not another project's, not a posted one",
+    fixture,
+    run: async (store) => {
+      const posted = { body: 'sealed as posted', postedBy: BOB, postedAt: at(60) };
+      return [
+        await store.projects.postUpdate(PROJECT.move, NOTE.draft, posted),
+        await store.projects.postUpdate(PROJECT.portal, NOTE.first, posted),
+        await store.projects.postUpdate(PROJECT.portal, NOTE.draft, posted),
+        await store.projects.postUpdate(PROJECT.portal, NOTE.draft, posted),
+        (await store.projects.listUpdates(PROJECT.portal)).map(
+          ({ id, status, body, postedBy, postedAt }) => ({ id, status, body, postedBy, postedAt })
+        ),
+      ];
+    },
+  },
+  {
+    method: 'projects.discardUpdateDraft',
+    name: 'a draft goes; a posted update stays',
+    fixture,
+    run: async (store) => [
+      await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.first),
+      await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
+      await store.projects.discardUpdateDraft(PROJECT.portal, NOTE.draft),
+      (await store.projects.listUpdates(PROJECT.portal)).map((row) => row.id),
+    ],
   },
   {
     method: 'projects.listFiles',

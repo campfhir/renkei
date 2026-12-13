@@ -3967,6 +3967,17 @@ exports[`scenarios: m-r projects.deleteMilestone: takes its deliverables; anothe
 ]
 `;
 
+exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted update stays 1`] = `
+[
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000081",
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.get: one; missing 1`] = `
 [
   {
@@ -4353,6 +4364,55 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
 ]
 `;
 
+exports[`scenarios: m-r projects.listUpdates: one project's, newest first; none 1`] = `
+[
+  [
+    {
+      "body": "sealed update 52",
+      "createdAt": {
+        "$date": "2026-01-01T00:52:00.000Z",
+      },
+      "draftedBy": "ann",
+      "draftedByAgentId": "00000000-0000-4000-8000-000000000042",
+      "id": "00000000-0000-4000-8000-000000000082",
+      "periodEnd": "2026-12-13",
+      "periodStart": "2026-12-07",
+      "postedAt": null,
+      "postedBy": null,
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "draft",
+      "updatedAt": {
+        "$date": "2026-01-01T00:52:00.000Z",
+      },
+    },
+    {
+      "body": "sealed update 50",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "id": "00000000-0000-4000-8000-000000000081",
+      "periodEnd": "2026-12-13",
+      "periodStart": "2026-12-07",
+      "postedAt": {
+        "$date": "2026-01-01T00:51:00.000Z",
+      },
+      "postedBy": "ann",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "status": "posted",
+      "updatedAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    },
+  ],
+  [
+    "00000000-0000-4000-8000-000000000083",
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: m-r projects.member: on it; not on it 1`] = `
 [
   {
@@ -4368,6 +4428,35 @@ exports[`scenarios: m-r projects.member: on it; not on it 1`] = `
     "subject": "cat",
   },
   null,
+]
+`;
+
+exports[`scenarios: m-r projects.postUpdate: a draft is posted once, with its text; not another project's, not a posted one 1`] = `
+[
+  false,
+  false,
+  true,
+  false,
+  [
+    {
+      "body": "sealed as posted",
+      "id": "00000000-0000-4000-8000-000000000082",
+      "postedAt": {
+        "$date": "2026-01-01T01:00:00.000Z",
+      },
+      "postedBy": "bob",
+      "status": "posted",
+    },
+    {
+      "body": "sealed update 50",
+      "id": "00000000-0000-4000-8000-000000000081",
+      "postedAt": {
+        "$date": "2026-01-01T00:51:00.000Z",
+      },
+      "postedBy": "ann",
+      "status": "posted",
+    },
+  ],
 ]
 `;
 
@@ -4475,6 +4564,45 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
   true,
   false,
   true,
+]
+`;
+
+exports[`scenarios: m-r projects.saveUpdateDraft: replaces the one draft; the first draft of a project without one 1`] = `
+[
+  true,
+  true,
+  [
+    {
+      "body": "sealed new draft",
+      "draftedBy": "bob",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-14",
+      "status": "draft",
+    },
+    {
+      "body": "sealed update 50",
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-07",
+      "status": "posted",
+    },
+  ],
+  [
+    {
+      "body": "sealed new draft",
+      "draftedBy": "bob",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-14",
+      "status": "draft",
+    },
+    {
+      "body": "sealed update 51",
+      "draftedBy": "ann",
+      "draftedByAgentId": null,
+      "periodStart": "2026-12-07",
+      "status": "posted",
+    },
+  ],
 ]
 `;
 

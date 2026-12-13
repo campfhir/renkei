@@ -5,6 +5,7 @@
  * plan is plan.ts's.
  */
 
+import { isUpdateStatus, updatesFor } from './updates';
 import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
 import { getDataStore, type AgentRecord, type ProjectRecord } from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
@@ -65,12 +66,13 @@ async function viewsOf(
     cipher ? store.projects.listCharters(ids) : [],
   ]);
   // Requests and files show on a project's own page, not in a list of projects.
-  const [requests, fileRows] = cipher
+  const [requests, fileRows, updates] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
+        Promise.all(ids.map((id) => store.projects.listUpdates(id))).then((lists) => lists.flat()),
       ])
-    : [[], []];
+    : [[], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
@@ -189,6 +191,23 @@ async function viewsOf(
           note: opened(request.note),
           deliverableId: request.deliverableId,
           askedAt: request.createdAt.toISOString(),
+        })),
+        updates: updatesFor(
+          updates.filter((update) => update.projectId === project.id),
+          mine.role
+        ).map((update) => ({
+          id: update.id,
+          status: isUpdateStatus(update.status) ? update.status : 'draft',
+          text: opened(update.body),
+          periodStart: update.periodStart,
+          periodEnd: update.periodEnd,
+          draftedBy: update.draftedBy,
+          draftedByBot: update.draftedByAgentId
+            ? (agents.get(update.draftedByAgentId)?.name ?? 'a bot')
+            : null,
+          postedBy: update.postedBy,
+          postedAt: iso(update.postedAt),
+          createdAt: update.createdAt.toISOString(),
         })),
         files: fileRows
           .filter((file) => file.projectId === project.id)

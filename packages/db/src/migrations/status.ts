@@ -268,6 +268,7 @@ export const EXPECTED_MIGRATIONS = [
   '242-project-bots',
   '243-project-bots-lead',
   '244-project-ask',
+  '245-project-updates',
 ];
 
 export interface MigrationStatus {

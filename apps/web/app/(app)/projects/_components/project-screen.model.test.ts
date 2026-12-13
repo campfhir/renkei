@@ -102,6 +102,7 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     charterApproval: 'any',
     charters: [],
     requests: [],
+    updates: [],
     files: [],
     locked: null,
   };
@@ -116,7 +117,8 @@ const screen = (me = ADA, role: ProjectRole = 'manager', ...actions: ScreenActio
 describe('the tabs', () => {
   it('an address with no tab, or one that is not a tab, opens Overview', () => {
     expect(tabOf(undefined)).toBe('overview');
-    expect(tabOf('updates')).toBe('overview');
+    expect(tabOf('portfolio')).toBe('overview');
+    expect(tabOf('updates')).toBe('updates');
     expect(tabOf('charter')).toBe('charter');
     expect(tabOf('people')).toBe('people');
   });

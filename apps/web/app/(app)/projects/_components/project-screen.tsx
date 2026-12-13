@@ -25,6 +25,7 @@ import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
 import RequestsTab from './requests-tab';
+import UpdatesTab from './updates-tab';
 import {
   initScreen,
   offers,
@@ -195,6 +196,8 @@ export default function ProjectScreen({
           <PeopleTab {...tabProps} />
         ) : tab === 'ask' ? (
           <AskTab {...tabProps} />
+        ) : tab === 'updates' ? (
+          <UpdatesTab {...tabProps} />
         ) : tab === 'requests' ? (
           <RequestsTab {...tabProps} />
         ) : tab === 'files' ? (

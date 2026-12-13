@@ -22,7 +22,9 @@ export type ProjectNotificationKind =
   | 'project_signed_off'
   | 'project_sent_back'
   | 'project_request_waiting'
-  | 'project_request_answered';
+  | 'project_request_answered'
+  | 'project_update_drafted'
+  | 'project_update_posted';
 
 export function notifyProject(input: {
   kind: ProjectNotificationKind;

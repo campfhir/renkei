@@ -1,0 +1,129 @@
+'use client';
+
+/**
+ * A project's Updates tab: the updates posted to everyone on it, and
+ * for whoever runs the plan the draft of the next one. What each press
+ * sends is updates-tab.model.ts's.
+ */
+
+import { useReducer } from 'react';
+import { Button, Card, Notice, Textarea } from '@renkei/ui';
+import { shortDay } from '@/lib/projects/plan';
+import { canPostUpdates, postedUpdates, UPDATE_MAX_CHARS } from '@/lib/projects/updates';
+import type { Call } from './project-screen.model';
+import type { TabProps } from './project-screen';
+import {
+  discardCall,
+  draftedLine,
+  draftText,
+  initUpdates,
+  openDraft,
+  postCall,
+  saveCall,
+  updatesReducer,
+  writeCall,
+} from './updates-tab.model';
+
+const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
+const BUTTONS = 'flex flex-wrap gap-2 [&>button]:whitespace-nowrap';
+
+export default function UpdatesTab({ state: screen, act, today }: TabProps) {
+  const { project, busy } = screen;
+  const [state, dispatch] = useReducer(updatesReducer, undefined, initUpdates);
+  const nameOf = (subject: string | null) =>
+    project.members.find((member) => member.subject === subject)?.name ?? 'Someone who has left';
+  const on = (day: string) => shortDay(day.slice(0, 10), today);
+  const draft = openDraft(project);
+  const posted = postedUpdates(project.updates);
+
+  const send = async (call: Call | null) => {
+    if (call && (await act(call))) dispatch({ type: 'saved' });
+  };
+
+  return (
+    <div className="space-y-4">
+      {project.locked ? <Notice tone="warning">{project.locked}</Notice> : null}
+      {canPostUpdates(project.myRole) ? (
+        <Card padding="lg" title="Next update" role="region" aria-label="Next update">
+          {draft ? (
+            <>
+              <p className={MUTED}>
+                {draftedLine(draft, nameOf)} Covers {on(draft.periodStart)} to {on(draft.periodEnd)}
+                . Nobody else sees it until you post it.
+              </p>
+              <Textarea
+                aria-label="Draft update"
+                className="mt-3"
+                rows={12}
+                maxLength={UPDATE_MAX_CHARS}
+                value={draftText(state, draft)}
+                onChange={(event) => dispatch({ type: 'typed', text: event.target.value })}
+              />
+              <div className={`${BUTTONS} mt-3`}>
+                <Button
+                  disabled={busy || postCall(state, project) === null}
+                  onClick={() => void send(postCall(state, project))}
+                >
+                  Post update
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy || saveCall(state, project) === null}
+                  onClick={() => void send(saveCall(state, project))}
+                >
+                  Save draft
+                </Button>
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => void send(writeCall(project))}
+                >
+                  Write it again
+                </Button>
+                <Button
+                  variant="quiet"
+                  disabled={busy}
+                  onClick={() => void send(discardCall(project))}
+                >
+                  Discard
+                </Button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className={MUTED}>
+                A draft is written from the plan and the last week’s work: what was done, what is
+                waiting and what needs attention. You read and change it, then post it to everyone
+                on the project.
+              </p>
+              <div className="mt-3">
+                <Button disabled={busy} onClick={() => void send(writeCall(project))}>
+                  {busy ? 'Writing…' : 'Draft this week’s update'}
+                </Button>
+              </div>
+            </>
+          )}
+        </Card>
+      ) : null}
+
+      <Card padding="lg" title="Updates" role="region" aria-label="Updates">
+        {posted.length === 0 ? (
+          <p className={MUTED}>No update has been posted yet.</p>
+        ) : (
+          <ul className="divide-y divide-gray-200 dark:divide-gray-800">
+            {posted.map((update) => (
+              <li key={update.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                <p className={MUTED}>
+                  {nameOf(update.postedBy)} · {on(update.postedAt ?? update.createdAt)}
+                </p>
+                <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                  {update.text ?? 'This update cannot be read right now.'}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
+    </div>
+  );
+}

@@ -138,7 +138,11 @@ const list = (label: string, items: readonly string[]): string[] =>
 type Asked = Pick<
   ProjectView,
   'name' | 'goal' | 'targetDate' | 'myRole' | 'members' | 'bots' | 'milestones' | 'charters'
-> & { requests: readonly RequestView[]; files: readonly ProjectFileView[] };
+> & {
+  requests: readonly RequestView[];
+  files: readonly ProjectFileView[];
+  updates?: readonly { status: string; text: string | null; periodEnd: string }[];
+};
 
 /**
  * What the assistant is told about the project in a chat about it, as
@@ -205,6 +209,15 @@ export function askBrief(project: Asked, asker: { subject: string; name: string 
         (request) =>
           `- ${nameOf(request.askedBy)} asked: ${request.text} (${REQUEST_STATUS_LABEL[request.status].toLowerCase()}${request.note ? `: ${request.note}` : ''})`
       )
+    );
+  const update = (project.updates ?? []).find(
+    (item) => item.status === 'posted' && item.text !== null
+  );
+  if (update)
+    lines.push(
+      '',
+      `Latest update posted to the project (to ${update.periodEnd}):`,
+      update.text ?? ''
     );
   if (project.files.length > 0)
     lines.push(

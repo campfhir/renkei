@@ -1,7 +1,7 @@
 # Projects — design
 
 Written 2026-12-13, with stage 2, and brought up to date with each stage
-since. Stages 1 to 5 are code; stage 6 is the agreed direction.
+since. All six stages are code.
 
 ## What a project is
 
@@ -62,6 +62,8 @@ Migration 239, behind `getDataStore().projects`:
 - `project_requests` and `project_files` (migration 244), and
   `chats.project_id` for a chat about a project ("Asking, requests and
   files", below).
+- `project_updates` (migration 245) — the updates posted to the project
+  and the one draft of the next ("Updates", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
   each in and what it is there for (`focus`, migration 243); a
   deliverable names the bot it was handed to; `project_bot_asks` keeps
@@ -238,6 +240,29 @@ it in its owner's library.
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
 
+## Updates
+
+An update is a short note on how the project stands, for everyone on it
+(`lib/projects/updates.ts`). The project manager or product owner asks
+for a draft on the Updates tab; it is written from the plan and the last
+seven days' work — what was signed off, what is handed in or was sent
+back, what is late or has nobody, the next milestone, a charter approved,
+requests that came in (`updateFacts`). The organization's model puts the
+facts into words (`update-draft.ts`); with no model, or one that does not
+answer, the draft is the facts under plain headings. A project has one
+draft at a time, only those who may post it see it, and it is edited
+freely.
+
+Nothing goes out until a person presses Post. Then the update cannot be
+changed, everyone on the project is notified, the Overview shows it as
+the latest update, and the assistant is told it when someone asks about
+the project. A bot of the project manager's or product owner's can
+prepare the draft (`project_update_draft`, in its own words or from the
+facts), on whatever schedule its owner runs it; its owner is told, and
+posting stays theirs. The note is sealed under the project key.
+
+Left for later: a copy by email or WebEx, and a view across projects.
+
 ## What waits on someone
 
 The Overview lists what is waiting on the person looking: a charter to
@@ -245,7 +270,7 @@ approve, work to sign off, something of theirs that came back with a
 note, a project with no charter yet, requests to answer. The same moments write a
 notification (and a push) to whoever it now waits on, and to whoever was
 waiting for the answer: a charter sent, approved or sent back; a
-deliverable handed in, signed off or sent back; a request sent or
+deliverable handed in, signed off or sent back; an update posted; a request sent or
 answered. These are always on in
 the app; there is no per-person setting for them yet, and no email or
 WebEx copy.
@@ -255,12 +280,12 @@ WebEx copy.
 `/projects` lists the projects a person is on. `/projects/new` starts one:
 a name, what it is for, when, who, and a starter plan or a blank one.
 `/projects/[id]` has a tab each for the Overview, the Plan, the Charter,
-the People, Ask, Requests and Files, and a page for each deliverable.
+the People, Ask, Updates, Requests and Files, and a page for each deliverable.
 Behaviour is in the models beside the components (`new-project.model.ts`,
 `project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
-`requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
+`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
 `lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
-`asking.ts`); `e2e/projects.spec.ts` walks the paths end
+`asking.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
 taken to approved and signed off by two people, and a bot brought in,
 handed a deliverable, doing it and handing it in, read by a teammate.
@@ -285,9 +310,13 @@ Alt+P opens Projects; Spaces moved to Alt+S.
    project manager read; a request the project manager or product owner
    takes on, answers or declines; a project's own files. _Done._
 6. **Updates.** A weekly update drafted from the plan and the week's work,
-   posted by a person.
+   on demand or by a bot, and posted by a person. _Done._
 
 ## Decided
+
+- The project manager or the product owner drafts and posts an update.
+- A draft is written when one of them asks, or by their bot; nothing is
+  drafted or posted on a timer of the project's own.
 
 - A question can be asked without leaving a record: a quick question is
   the asker's alone and is cleared after a day.
