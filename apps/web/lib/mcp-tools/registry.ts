@@ -28,6 +28,7 @@ import {
   type ProductConnection,
   type WorkFor,
 } from '@/lib/organization-accounts/connection';
+import { grantsSharePoint } from '@/lib/organization-accounts/rules';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { CapabilityProjection } from '@renkei/capability-registry';
 import {
@@ -71,7 +72,7 @@ import { registerOneDriveTools, ONEDRIVE_MCP_CONNECTOR } from '@/lib/mcp-tools/o
 import { registerTeamsTools, TEAMS_MCP_CONNECTOR } from '@/lib/mcp-tools/teams';
 import { grantsTeams } from '@/lib/mcp-tools/teams/scopes';
 import { registerOneNoteTools, ONENOTE_MCP_CONNECTOR } from '@/lib/mcp-tools/onenote';
-import { oauthGraphAuth } from '@/lib/mcp-tools/graph/graph-auth';
+import { oauthGraphAuth, organizationGraphAuth } from '@/lib/mcp-tools/graph/graph-auth';
 import { registerZoomTools, ZOOM_MCP_CONNECTOR } from '@/lib/mcp-tools/zoom';
 import { oauthZoomAuth } from '@/lib/mcp-tools/zoom/zoom-auth';
 import { registerConfluenceTools, CONFLUENCE_MCP_CONNECTOR } from '@/lib/mcp-tools/confluence';
@@ -167,6 +168,11 @@ export interface ConnectorAvailability {
   microsoftAvailable: boolean;
   graphScopes: string[];
   sharepointAvailable: boolean;
+  /**
+   * The scopes SharePoint's tools are gated on: the caller's own Microsoft
+   * grant's, or the organization account's that stands in for it.
+   */
+  sharepointScopes: string[];
   onedriveAvailable: boolean;
   teamsAvailable: boolean;
   onenoteAvailable: boolean;
@@ -239,6 +245,7 @@ export interface ConnectorAvailability {
     jira?: ProductConnection;
     jsm?: ProductConnection;
     confluence?: ProductConnection;
+    sharepoint?: ProductConnection;
   };
   /**
    * Connectors whose account allows reading only (an organization account
@@ -338,8 +345,19 @@ export async function resolveConnectorAvailability(
   // One Microsoft grant backs three namespaces, so which of them a caller
   // has is a question about the SCOPES on that grant, not about a separate
   // connection: someone who connected for mail alone has no SharePoint.
-  const sharepointAvailable =
-    microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Sites.'));
+  //
+  // Where the caller has no SharePoint of their own, an organization
+  // account of SharePoint may stand in (lib/organization-accounts): its own
+  // Microsoft sign-in, carrying SharePoint's scopes alone. Outlook,
+  // OneDrive, Teams and OneNote stay the caller's own, always.
+  const ownSharepoint = microsoftAvailable && grantsSharePoint(graphScopes);
+  const sharepointConnection = ownSharepoint
+    ? undefined
+    : await organizationConnectionFor('sharepoint', work);
+  const sharepointAvailable = ownSharepoint || sharepointConnection !== undefined;
+  const sharepointScopes = ownSharepoint
+    ? graphScopes
+    : (sharepointConnection?.row.granted_scopes ?? []);
   const onedriveAvailable =
     microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Files.'));
   // Teams and OneNote are the fourth and fifth namespaces on that grant,
@@ -550,6 +568,7 @@ export async function resolveConnectorAvailability(
     microsoftAvailable,
     graphScopes,
     sharepointAvailable,
+    sharepointScopes,
     onedriveAvailable,
     teamsAvailable,
     onenoteAvailable,
@@ -588,20 +607,21 @@ export async function resolveConnectorAvailability(
     sandboxAvailable,
     webSearchAvailable,
     mcpServers,
-    ...(await organizationStandIns(work, confluenceConnection)),
+    ...(await organizationStandIns(work, confluenceConnection, sharepointConnection)),
   };
 }
 
 /**
  * Where the organization's accounts stand in for this caller: Jira and
  * Service Management when the caller has connected neither themselves,
- * and Confluence as resolved above. Service Management's tools run on the
+ * and Confluence and SharePoint as resolved above. Service Management's tools run on the
  * Jira connection where there is no connection of their own, so they
  * read only when that one does.
  */
 async function organizationStandIns(
   work: WorkFor,
-  confluence: ProductConnection | undefined
+  confluence: ProductConnection | undefined,
+  sharepoint: ProductConnection | undefined
 ): Promise<Pick<ConnectorAvailability, 'organization' | 'readOnlyConnectors'>> {
   const [ownJira, ownJsm] = await Promise.all([
     grantRow(ATLASSIAN, work.subject),
@@ -613,6 +633,7 @@ async function organizationStandIns(
     ...(jira ? { jira } : {}),
     ...(jsm ? { jsm } : {}),
     ...(confluence?.organization ? { confluence } : {}),
+    ...(sharepoint?.organization ? { sharepoint } : {}),
   };
   if (Object.keys(organization).length === 0) return {};
   const jsmReadsOnly = jsm ? readsOnly(jsm) : !ownJsm && readsOnly(jira);
@@ -622,6 +643,7 @@ async function organizationStandIns(
       ...(readsOnly(jira) ? [JIRA_CONNECTOR] : []),
       ...(jsmReadsOnly ? [JSM_CONNECTOR] : []),
       ...(readsOnly(confluence) ? [CONFLUENCE_MCP_CONNECTOR] : []),
+      ...(readsOnly(sharepoint) ? [SHAREPOINT_MCP_CONNECTOR] : []),
     ],
   };
 }
@@ -912,7 +934,9 @@ export async function registerRenkeiTools(
       toolName: 'work_item_summary',
       collect: collectWorkItems,
     },
-    ...(sharepointAvailable
+    // "What changed for me" is a person's own question: never asked of
+    // the organization's account.
+    ...(sharepointAvailable && !context.sharepointOrganizationAccountId
       ? [
           {
             connector: SHAREPOINT_MCP_CONNECTOR,
@@ -973,11 +997,15 @@ export async function registerRenkeiTools(
 
   // graphAuth (declared above, shared with Outlook) covers SharePoint,
   // OneDrive, Teams and OneNote too — all five close over the same context.
+  // SharePoint alone may go out on the organization's account instead,
+  // where the caller has none of their own (resolveConnectorAvailability).
   if (sharepointAvailable) {
     await registerSharePointTools(
       withCapabilityGate(server, projection, SHAREPOINT_MCP_CONNECTOR),
       context,
-      graphAuth
+      context.sharepointOrganizationAccountId
+        ? organizationGraphAuth(context, context.sharepointOrganizationAccountId)
+        : graphAuth
     );
   }
   if (onedriveAvailable) {

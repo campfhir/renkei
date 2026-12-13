@@ -16,6 +16,7 @@ import {
   accountLine,
   accountsByProduct,
   canSave,
+  ceilingChangeNote,
   dialogWords,
   init,
   personLabel,
@@ -76,10 +77,13 @@ function AccountDialog({
   dialog,
   people,
   orgs,
+  signOutNote,
   dispatch,
   onSave,
 }: {
   dialog: DialogState;
+  /** What saving will sign out, when the ceiling changes on a signed-in SharePoint account. */
+  signOutNote: string | null;
   people: Person[];
   orgs: SalesforceOrgChoice[];
   dispatch: (action: Action) => void;
@@ -179,6 +183,7 @@ function AccountDialog({
           disabled={dialog.saving}
           onPick={(ceiling) => dispatch({ type: 'ceilingPicked', ceiling })}
         />
+        {signOutNote ? <Notice tone="warning">{signOutNote}</Notice> : null}
 
         <div className="space-y-3">
           <p className="text-sm font-medium">Who can use it</p>
@@ -369,6 +374,7 @@ export default function AccountsClient({
       {state.dialog ? (
         <AccountDialog
           dialog={state.dialog}
+          signOutNote={ceilingChangeNote(state)}
           people={people}
           orgs={orgs}
           dispatch={dispatch}

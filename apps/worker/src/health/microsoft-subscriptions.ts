@@ -25,6 +25,9 @@ import { ensureMicrosoftSubscriptions, runSubscriptionSync } from '../handlers/m
 
 const COMPONENT = 'microsoft/subscription-health';
 
+/** Whose grant is the organization's rather than a person's (@renkei/user-keys says the same). */
+const ORGANIZATION_SUBJECT_PREFIX = 'org:';
+
 /** Same cadence as the WebEx sweep; renewal margin is 24h, so plenty. */
 export const MICROSOFT_SUBSCRIPTION_INTERVAL_MS = 15 * 60_000;
 
@@ -130,6 +133,10 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
   // cannot be opened without them, and asking every pass only fills the log.
   const away = await awayCheck(new Date());
   for (const { accountId, subject } of grants) {
+    // The organization's own Microsoft sign-ins (a SharePoint organization
+    // account, docs/organization-accounts.md) are for bots' tools alone:
+    // never subscribed to, never indexed into anybody's Library.
+    if (subject?.startsWith(ORGANIZATION_SUBJECT_PREFIX)) continue;
     if (away.isAway(subject)) continue;
     const owner = await whoHas(accountId);
     try {

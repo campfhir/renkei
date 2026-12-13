@@ -2547,3 +2547,59 @@ describe('attachmentBlocksOfMeta', () => {
     expect(blocks[0]).toMatchObject({ type: 'document', title: 'small.pdf' });
   });
 });
+
+describe('runChatTurn saving the reply while it streams', () => {
+  it('lands the finished reply last, even when a timed save of the streamed one is still writing', async () => {
+    // The flush timer saves what has streamed so far; the finished reply
+    // is saved once the request resolves. A timed save still writing when
+    // the final one starts must not land after it, or the row keeps the
+    // streamed blocks: a tool call's `{}` placeholder instead of its
+    // arguments, drawn as a step with no subject.
+    const fake = fakeStore();
+    const saves: string[] = [];
+    let slowSaves = 1;
+    const inner = fake.store.flushAssistant;
+    fake.store.flushAssistant = async (id, blocks, patch) => {
+      const label = JSON.stringify(blocks);
+      if (slowSaves > 0 && !patch.status) {
+        slowSaves -= 1;
+        await new Promise((resolve) => setTimeout(resolve, 40));
+      }
+      saves.push(label);
+      await inner(id, blocks, patch);
+    };
+    const channel = openTurnChannel('turn-flush-order');
+    const streamed: LlmProvider = {
+      async complete() {
+        throw new Error('not used: this test drives stream()');
+      },
+      async stream(_request, options) {
+        options.onEvent({ type: 'message_start' });
+        options.onEvent({ type: 'block_start', index: 0, block: { type: 'text', text: '' } });
+        options.onEvent({ type: 'text_delta', index: 0, text: 'Hel' });
+        // Long enough for the timer to start a save of "Hel".
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        return ok(text('Hello there'));
+      },
+    };
+    const outcome = await runChatTurn(
+      {
+        llm: llmOf(streamed),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([]),
+        localContext,
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5 },
+      },
+      inputFor('turn-flush-order')
+    );
+    expect(outcome.status).toBe('completed');
+    // Whatever was still writing has had its time.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(fake.rows.get('m1')?.blocks).toEqual([{ type: 'text', text: 'Hello there' }]);
+    expect(saves[0]).toContain('"Hel"');
+    expect(saves.at(-1)).toContain('Hello there');
+  });
+});

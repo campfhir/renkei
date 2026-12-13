@@ -21,6 +21,7 @@ import {
   ATLASSIAN,
   ATLASSIAN_CONFLUENCE,
   ATLASSIAN_JSM,
+  MICROSOFT,
   SALESFORCE,
 } from '@renkei/provider-grants';
 import { isRecord, isString } from '@renkei/guards';
@@ -29,6 +30,7 @@ import {
   PRODUCT_LABELS,
   ceilingOf,
   productOf,
+  signInFollowsCeiling,
   type OrganizationAccountCeiling,
   type OrganizationAccountProduct,
 } from './rules';
@@ -39,6 +41,7 @@ export const PROVIDER_OF_PRODUCT: Record<OrganizationAccountProduct, string> = {
   jsm: ATLASSIAN_JSM,
   confluence: ATLASSIAN_CONFLUENCE,
   salesforce: SALESFORCE,
+  sharepoint: MICROSOFT,
 };
 
 /** What the pending row of a service account's sign-in carries in `connectorKey`. */
@@ -64,17 +67,19 @@ export interface OrganizationAccountView extends OrganizationAccountRecord {
 }
 
 export async function listOrganizationAccounts(): Promise<OrganizationAccountView[]> {
-  const store = getDataStore();
-  const accounts = await store.organizationAccounts.list();
+  const accounts = await getDataStore().organizationAccounts.list();
   const views: OrganizationAccountView[] = [];
-  for (const account of accounts) {
-    const grant =
-      account.provider && account.providerAccountId
-        ? await store.providerGrants.find(account.provider, account.providerAccountId)
-        : null;
-    views.push({ ...account, connectedAs: grant ? grant.displayName : null });
-  }
+  for (const account of accounts) views.push(await viewOf(account));
   return views;
+}
+
+/** An account with who its service account signed in as, for the page. */
+async function viewOf(account: OrganizationAccountRecord): Promise<OrganizationAccountView> {
+  const grant =
+    account.provider && account.providerAccountId
+      ? await getDataStore().providerGrants.find(account.provider, account.providerAccountId)
+      : null;
+  return { ...account, connectedAs: grant ? grant.displayName : null };
 }
 
 function stringsOf(value: unknown): string[] | null {
@@ -111,11 +116,14 @@ function isUniqueViolation(error: unknown): boolean {
 export async function createOrganizationAccount(
   body: unknown,
   createdBy: string
-): Promise<AccountWrite<OrganizationAccountRecord>> {
+): Promise<AccountWrite<OrganizationAccountView>> {
   if (!isRecord(body)) return refused(400, 'Send the account as JSON.');
   const product = productOf(body.product);
   if (!product)
-    return refused(400, 'Choose Jira, Jira Service Management, Confluence or Salesforce.');
+    return refused(
+      400,
+      'Choose Jira, Jira Service Management, Confluence, Salesforce or SharePoint.'
+    );
   if (!CONNECTABLE_PRODUCTS.includes(product)) {
     return refused(400, `${PRODUCT_LABELS[product]} accounts cannot be added yet.`);
   }
@@ -146,7 +154,9 @@ export async function createOrganizationAccount(
       createdBy,
     });
     const created = await store.get(id);
-    return created ? { ok: true, value: created } : refused(500, 'The account was not saved.');
+    return created
+      ? { ok: true, value: { ...created, connectedAs: null } }
+      : refused(500, 'The account was not saved.');
   } catch (error) {
     if (isUniqueViolation(error))
       return refused(409, `There is already an account called ${name}.`);
@@ -158,7 +168,7 @@ export async function createOrganizationAccount(
 export async function updateOrganizationAccount(
   id: string,
   body: unknown
-): Promise<AccountWrite<OrganizationAccountRecord>> {
+): Promise<AccountWrite<OrganizationAccountView>> {
   if (!isRecord(body)) return refused(400, 'Send the changes as JSON.');
   const patch: OrganizationAccountPatch = {};
   if (body.name !== undefined) {
@@ -186,6 +196,7 @@ export async function updateOrganizationAccount(
     patch.groups = groups;
   }
   const store = getDataStore().organizationAccounts;
+  const before = patch.ceiling ? await store.get(id) : null;
   try {
     if (!(await store.update(id, patch))) return refused(404, 'There is no such account.');
   } catch (error) {
@@ -193,8 +204,37 @@ export async function updateOrganizationAccount(
       return refused(409, 'There is already an account with that name.');
     throw error;
   }
+  if (before && signInFollowsCeiling(before.product) && before.ceiling !== patch.ceiling) {
+    await signOut(before);
+  }
   const updated = await store.get(id);
-  return updated ? { ok: true, value: updated } : refused(404, 'There is no such account.');
+  return updated
+    ? { ok: true, value: await viewOf(updated) }
+    : refused(404, 'There is no such account.');
+}
+
+/**
+ * Take the service account's sign-in off an account: the row first, then
+ * the grant itself unless another account of ours is the same service
+ * account. Whether the grant was revoked.
+ */
+async function signOut(account: OrganizationAccountRecord): Promise<boolean> {
+  if (!account.provider || !account.providerAccountId) return false;
+  const store = getDataStore().organizationAccounts;
+  await store.setGrant(account.id, null, null);
+  const others = await store.list();
+  const shared = others.some(
+    (other) =>
+      other.id !== account.id &&
+      other.provider === account.provider &&
+      other.providerAccountId === account.providerAccountId
+  );
+  if (shared) return false;
+  const revoked = await delegateGrants().revoke({
+    provider: account.provider,
+    accountId: account.providerAccountId,
+  });
+  return revoked.ok;
 }
 
 /**
@@ -209,18 +249,5 @@ export async function removeOrganizationAccount(
   const account = await store.get(id);
   if (!account) return refused(404, 'There is no such account.');
   await store.delete(id);
-  if (!account.provider || !account.providerAccountId) {
-    return { ok: true, value: { account, signedOut: false } };
-  }
-  const others = await store.list();
-  const shared = others.some(
-    (other) =>
-      other.provider === account.provider && other.providerAccountId === account.providerAccountId
-  );
-  if (shared) return { ok: true, value: { account, signedOut: false } };
-  const revoked = await delegateGrants().revoke({
-    provider: account.provider,
-    accountId: account.providerAccountId,
-  });
-  return { ok: true, value: { account, signedOut: revoked.ok } };
+  return { ok: true, value: { account, signedOut: await signOut(account) } };
 }

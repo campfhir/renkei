@@ -19,6 +19,7 @@ import {
   createUploadSlot,
   hashUploadToken,
   registerUploadStatusTool,
+  throughAccount,
 } from './upload-slots';
 
 const { getPublicBaseUrl: mockGetPublicBaseUrl } = jest.requireMock<{
@@ -153,6 +154,31 @@ describe('createUploadSlot', () => {
     if (!slot.ok) throw new Error(slot.error);
     expect((await db.store.uploadSlots.get(slot.uploadId))?.maxBytes).toBe(100 * 1024 * 1024);
     expect(slot.instructions).toContain('up to 100 MB.');
+  });
+
+  it('keeps the organization account an upload was asked through, and who asked, for when the file comes', async () => {
+    const slot = await createUploadSlot(
+      context(),
+      'confluence-attachment',
+      throughAccount({ contentId: '12345' }, 'svc-robot', 'grace'),
+      { filename: 'report.pdf' }
+    );
+    if (!slot.ok) throw new Error(slot.error);
+    expect((await db.store.uploadSlots.get(slot.uploadId))?.destination).toEqual({
+      contentId: '12345',
+      organizationAccountId: 'svc-robot',
+      askedBy: 'grace',
+    });
+  });
+
+  it('leaves a destination as it is when the caller’s own connection was used', () => {
+    expect(throughAccount({ contentId: '12345' }, undefined, 'grace')).toEqual({
+      contentId: '12345',
+    });
+    expect(throughAccount({ contentId: '12345' }, 'svc-robot', null)).toEqual({
+      contentId: '12345',
+      organizationAccountId: 'svc-robot',
+    });
   });
 
   it('hashUploadToken is plain sha256 hex — what the route recomputes', () => {

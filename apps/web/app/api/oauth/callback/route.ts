@@ -436,7 +436,8 @@ async function handleCallback(
         pendingSignIn.subject,
         code,
         organizationAccountId,
-        pendingSignIn.codeVerifier
+        pendingSignIn.codeVerifier,
+        pendingSignIn.scopes
       );
     }
 
@@ -1011,7 +1012,8 @@ async function handleOrganizationAccountCallback(
   adminSubject: string,
   code: string,
   organizationAccountId: string,
-  codeVerifier: string | null
+  codeVerifier: string | null,
+  requestedScopes: string | null
 ): Promise<NextResponse> {
   const actor = await whoIs(adminSubject);
   const store = getDataStore();
@@ -1034,6 +1036,14 @@ async function handleOrganizationAccountCallback(
       account,
       code,
       codeVerifier
+    );
+  }
+  if (account.product === 'sharepoint') {
+    return organizationSharePointCallback(
+      { adminSubject, actor, label, origin: originResult.val },
+      account,
+      code,
+      requestedScopes
     );
   }
   const app =
@@ -1275,6 +1285,97 @@ async function organizationSalesforceCallback(
     targetKind: 'organization account',
     targetLabel: account.name,
     details: { product: account.product, connectedAs: displayName },
+  });
+  return back();
+}
+
+/**
+ * The same for an organization account of SharePoint: the organization's
+ * Microsoft app, the scopes the authorize step asked for (SharePoint's
+ * alone, within the account's ceiling), and the grant held by the
+ * organization instead of the admin. Unlike a person's own Microsoft
+ * connect, no `grant.connected` event is queued: an organization account
+ * is never indexed into anybody's Library, and holds no Graph
+ * subscriptions (the worker's sweep passes over it too).
+ */
+async function organizationSharePointCallback(
+  from: {
+    adminSubject: string;
+    actor: Awaited<ReturnType<typeof whoIs>>;
+    label: string;
+    origin: string;
+  },
+  account: OrganizationAccountRecord,
+  code: string,
+  requestedScopes: string | null
+): Promise<NextResponse> {
+  const { actor, label } = from;
+  const back = (problem?: string): NextResponse => {
+    const url = new URL('/admin/organization-accounts', from.origin);
+    if (problem) url.searchParams.set('problem', problem);
+    return NextResponse.redirect(url);
+  };
+  const app = await getMicrosoftApp(from.origin);
+  if (!app || !requestedScopes) {
+    logger.error(
+      '{actor} came back from Microsoft for {label}, but the organization’s Microsoft app is not set up any more or the sign-in carried no scopes; nothing was stored',
+      { component: 'auth/oauth', ...actor, label, accountId: account.id }
+    );
+    return back('not-stored');
+  }
+
+  const exchanged = await exchangeMicrosoftCode(
+    label,
+    app,
+    MICROSOFT,
+    code,
+    requestedScopes,
+    actor
+  );
+  if (exchanged instanceof NextResponse) return exchanged;
+  const { handle, oid, tid, upn, displayName, email } = exchanged;
+
+  const stored = await delegateGrants().commit({
+    provider: MICROSOFT,
+    handle,
+    subject: ORGANIZATION_GRANT_SUBJECT,
+    accountId: oid,
+    displayName: displayName ?? upn,
+    clientId: app.clientId,
+    requestedScopes: requestedScopes.split(' '),
+    metadata: { tid, upn, email: email ?? null },
+  });
+  if (!stored.ok) {
+    logger.warn(
+      '{actor} signed in the service account of {label} as "{microsoftUser}", but the grant was not stored ({reason}); they were sent back to the accounts page',
+      {
+        component: 'auth/oauth',
+        ...actor,
+        label,
+        accountId: account.id,
+        microsoftUser: upn,
+        reason: stored.err.type,
+      }
+    );
+    return back(stored.err.type === 'ACCOUNT_TAKEN' ? 'personal-account' : 'not-stored');
+  }
+  await getDataStore().organizationAccounts.setGrant(account.id, MICROSOFT, oid);
+  // The account is usable from now: everyone it is open to has more tools.
+  invalidateToolCatalogCache();
+
+  logger.info('{actor} signed in the service account of {label} as "{microsoftUser}"', {
+    component: 'auth/oauth',
+    ...actor,
+    label,
+    accountId: account.id,
+    microsoftUser: upn,
+  });
+  recordAuditEvent({
+    actorSubject: from.adminSubject,
+    action: 'organization-account.connected',
+    targetKind: 'organization account',
+    targetLabel: account.name,
+    details: { product: account.product, connectedAs: displayName ?? upn },
   });
   return back();
 }

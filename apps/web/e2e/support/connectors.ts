@@ -138,6 +138,25 @@ export async function registerJira(request: APIRequestContext): Promise<void> {
 }
 
 /**
+ * The organization's Microsoft 365 app registered for a test, on its
+ * default scopes: what a person connects Outlook and the rest through,
+ * and what an organization account of SharePoint signs its service
+ * account in through.
+ */
+export async function registerMicrosoft(request: APIRequestContext): Promise<void> {
+  await registerConnector(
+    request,
+    'microsoft',
+    {
+      clientId: 'e2e-microsoft-client',
+      clientSecret: 'e2e-microsoft-secret',
+      directoryTenantId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+    },
+    ['directoryTenantId']
+  );
+}
+
+/**
  * Everyday Jira registered for the org and connected for the page's
  * person, through the card's Connect link. Every spec registers it with
  * the same scopes — the defaults and the board writes a sprint card acts

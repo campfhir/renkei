@@ -20,6 +20,8 @@ import {
   type AtlassianApp,
 } from '@/lib/atlassian-app';
 import { redirectToConsent } from '@/lib/consent-redirect';
+import { getMicrosoftApp } from '@/lib/microsoft-app';
+import { MICROSOFT_REQUIRED_SCOPES } from '@/lib/microsoft-scopes';
 import { getSalesforceConnector } from '@/lib/salesforce-app';
 import { SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 import { SALESFORCE_OAUTH_SCOPES } from '@/lib/salesforce-scopes';
@@ -27,7 +29,12 @@ import { getOrigin } from '@/lib/get-origin';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { PROVIDER_OF_PRODUCT, pendingKeyOf } from '@/lib/organization-accounts/accounts';
-import { PRODUCT_LABELS, type OrganizationAccountProduct } from '@/lib/organization-accounts/rules';
+import {
+  PRODUCT_LABELS,
+  sharepointAccountScopes,
+  type OrganizationAccountCeiling,
+  type OrganizationAccountProduct,
+} from '@/lib/organization-accounts/rules';
 
 /** The organization's app registration a product's sign-in goes through; null when it has none. */
 async function appFor(
@@ -70,6 +77,9 @@ export async function GET(
   }
   if (account.product === 'salesforce') {
     return salesforceSignIn(account.id, account.connectorKey, access.subject, origin.val);
+  }
+  if (account.product === 'sharepoint') {
+    return sharepointSignIn(account.id, account.ceiling, access.subject, origin.val);
   }
   const app = await appFor(account.product, origin.val);
   if (!app) {
@@ -160,6 +170,54 @@ async function salesforceSignIn(
   authUrl.searchParams.append('code_challenge_method', 'S256');
   // Ask for the login page even when the admin is signed in to the org:
   // the point is to sign in as the service account, not as themselves.
+  authUrl.searchParams.append('prompt', 'login');
+  return redirectToConsent(authUrl, state);
+}
+
+/**
+ * The same for a SharePoint account: the organization's Microsoft app,
+ * asking for SharePoint's scopes alone and no more of them than the
+ * account's ceiling (rules.ts, `sharepointAccountScopes`), so the
+ * organization's Microsoft sign-in is never a way into anybody's mail or
+ * files. Microsoft is asked for its sign-in page even when the admin is
+ * signed in, so that they sign in as the service account.
+ */
+async function sharepointSignIn(
+  accountId: string,
+  ceiling: OrganizationAccountCeiling,
+  adminSubject: string,
+  origin: string
+): Promise<NextResponse> {
+  const app = await getMicrosoftApp(origin);
+  const sites = app ? sharepointAccountScopes(ceiling, app.scopes.split(/\s+/)) : [];
+  if (!app || sites.length === 0) {
+    return NextResponse.json(
+      { error: 'The organization’s Microsoft app is not set up for SharePoint yet.' },
+      { status: 503 }
+    );
+  }
+  const scopes = [...MICROSOFT_REQUIRED_SCOPES, ...sites].join(' ');
+  const state = randomUUID();
+  await getDataStore().pendingSignins.create({
+    id: randomUUID(),
+    state,
+    nonce: randomUUID(),
+    subject: adminSubject,
+    provider: PROVIDER_OF_PRODUCT.sharepoint,
+    scopes,
+    connectorKey: pendingKeyOf(accountId),
+    expiresAt: new Date(Date.now() + 10 * 60 * 1000),
+  });
+
+  const authUrl = new URL(
+    `https://login.microsoftonline.com/${encodeURIComponent(app.directoryTenantId)}/oauth2/v2.0/authorize`
+  );
+  authUrl.searchParams.append('client_id', app.clientId);
+  authUrl.searchParams.append('redirect_uri', app.redirectUri);
+  authUrl.searchParams.append('response_type', 'code');
+  authUrl.searchParams.append('response_mode', 'query');
+  authUrl.searchParams.append('scope', scopes);
+  authUrl.searchParams.append('state', state);
   authUrl.searchParams.append('prompt', 'login');
   return redirectToConsent(authUrl, state);
 }

@@ -7,18 +7,11 @@
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import {
-  confluenceGet,
-  confluenceDelete,
-  values,
-  textResult,
-  errText,
-  str,
-} from './client';
+import { confluenceGet, confluenceDelete, values, textResult, errText, str } from './client';
 import { withPresentationHint } from '../common';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
-import { createUploadSlot } from '../upload-slots';
+import { createUploadSlot, throughAccount } from '../upload-slots';
 
 /** Fallback when no limit is on the context; matches the org-settings default. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // 20MB
@@ -100,7 +93,13 @@ export async function registerAttachmentTools(
       const slot = await createUploadSlot(
         context,
         'confluence-attachment',
-        { contentId, ...(str(args.comment) ? { comment: str(args.comment) } : {}) },
+        // Through the organization's account, when the caller has no
+        // Confluence of their own: the file goes out on it when it arrives.
+        throughAccount(
+          { contentId, ...(str(args.comment) ? { comment: str(args.comment) } : {}) },
+          context.confluenceOrganizationAccountId,
+          context.askedBy
+        ),
         {
           filename,
           contentType: str(args.contentType) || undefined,

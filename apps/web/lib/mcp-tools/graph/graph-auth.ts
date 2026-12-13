@@ -36,7 +36,12 @@
  * sharepoint/onedrive "no-sandbox" suites.
  */
 
-import { resolveGraphAccess, type GraphAccess, type GraphCallContext } from './client';
+import {
+  resolveGraphAccess,
+  resolveOrganizationGraphAccess,
+  type GraphAccess,
+  type GraphCallContext,
+} from './client';
 
 export interface GraphAuth {
   /** For log/error context — which mechanism actually made the call. */
@@ -57,6 +62,18 @@ export function oauthGraphAuth(context: GraphCallContext): GraphAuth {
   return {
     kind: 'oauth',
     resolve: () => resolveGraphAccess(context),
+  };
+}
+
+/**
+ * The organization's Microsoft sign-in for one SharePoint organization
+ * account, by the service account's id: SharePoint's tools alone go out on
+ * it, for a caller with no SharePoint of their own (registry.ts).
+ */
+export function organizationGraphAuth(context: GraphCallContext, accountId: string): GraphAuth {
+  return {
+    kind: 'oauth',
+    resolve: () => resolveOrganizationGraphAccess(context, accountId),
   };
 }
 

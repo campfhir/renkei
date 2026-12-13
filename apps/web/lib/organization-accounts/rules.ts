@@ -36,6 +36,7 @@ export const ACCOUNT_PRODUCTS: readonly OrganizationAccountProduct[] = [
   'jsm',
   'confluence',
   'salesforce',
+  'sharepoint',
 ];
 
 /**
@@ -51,6 +52,7 @@ export const PRODUCT_LABELS: Record<OrganizationAccountProduct, string> = {
   jsm: 'Jira Service Management',
   confluence: 'Confluence',
   salesforce: 'Salesforce',
+  sharepoint: 'SharePoint',
 };
 
 export function productOf(value: unknown): OrganizationAccountProduct | null {
@@ -150,6 +152,7 @@ export const CONNECTOR_OF_PRODUCT: Record<OrganizationAccountProduct, string> = 
   jsm: 'jsm',
   confluence: 'atlassian-confluence',
   salesforce: 'salesforce',
+  sharepoint: 'sharepoint',
 };
 
 /**
@@ -193,6 +196,43 @@ export function mostCapableFirst<T extends Pick<AccountAccess, 'ceiling'>>(
     ...accounts.filter((account) => ceilingAllowsChanges(account.ceiling)),
     ...accounts.filter((account) => !ceilingAllowsChanges(account.ceiling)),
   ];
+}
+
+/**
+ * The Microsoft Graph scopes a SharePoint account's service account signs
+ * in with: SharePoint's alone, so the organization's Microsoft sign-in can
+ * never read anybody's mail, files, chats or notes, and no more of them
+ * than its ceiling lets a bot use. A read-only account cannot change
+ * anything even if a tool that does slipped through; one that may make
+ * changes gets what the organization's app allows of writing and of
+ * changing a list's shape. `allowed` is the app's own scope list, so the
+ * sign-in never asks for what the organization did not register.
+ */
+export function sharepointAccountScopes(
+  ceiling: OrganizationAccountCeiling,
+  allowed: readonly string[]
+): string[] {
+  const wanted = ceilingAllowsChanges(ceiling)
+    ? ['Sites.Read.All', 'Sites.ReadWrite.All', 'Sites.Manage.All']
+    : ['Sites.Read.All'];
+  return wanted.filter((scope) => allowed.includes(scope));
+}
+
+/**
+ * Whether the service account's sign-in carries the ceiling itself, so a
+ * new ceiling needs a new sign-in: SharePoint's asks Microsoft for no more
+ * than the ceiling allows (`sharepointAccountScopes`, above). A sign-in
+ * made for "may make changes" would go on carrying the write scopes under
+ * "read only", and one made for "read only" cannot write; so it is signed
+ * out and the admin signs it in again.
+ */
+export function signInFollowsCeiling(product: OrganizationAccountProduct): boolean {
+  return product === 'sharepoint';
+}
+
+/** Whether a Microsoft grant's scopes carry SharePoint at all. */
+export function grantsSharePoint(scopes: readonly string[]): boolean {
+  return scopes.some((scope) => scope.startsWith('Sites.'));
 }
 
 /** Whether a tool that changes something may be offered through an account. */

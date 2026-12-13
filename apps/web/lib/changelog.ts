@@ -62,6 +62,18 @@ export const CHANGELOG: ChangelogRelease[] = [
       },
       {
         kind: 'fixed',
+        title: 'Confluence uploads through an organization account',
+        detail:
+          "A bot attaching a file to a Confluence page through the organization's Confluence account now uploads it on that account, instead of failing for want of the person's own Confluence connection.",
+      },
+      {
+        kind: 'added',
+        title: 'SharePoint organization accounts',
+        detail:
+          "Admins can add a SharePoint service account under Organization accounts, for the people and groups they choose, either read only or allowed to make changes such as uploading files. Bots whose people have no SharePoint of their own work through it; it is never indexed into anyone's Library, and changing what it may do asks for it to be signed in again.",
+      },
+      {
+        kind: 'fixed',
         title: 'Canceled meetings in your briefing',
         detail:
           'Canceled meetings now show struck through in Your day, and Your day is hidden when the briefing was not written today.',

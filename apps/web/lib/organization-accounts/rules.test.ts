@@ -4,9 +4,11 @@ import {
   audienceLine,
   ceilingAllowsChanges,
   chooseAccount,
+  grantsSharePoint,
   keptToAccounts,
   mayUse,
   mostCapableFirst,
+  sharepointAccountScopes,
   type AccountAccess,
   type AccountUser,
 } from './rules';
@@ -142,5 +144,41 @@ describe('the accounts a bot is kept to', () => {
 
   it('never falls back to one it was kept away from when the named one is gone', () => {
     expect(keptToAccounts([writer], 'jira', ['jira:reader'])).toEqual([]);
+  });
+});
+
+describe('a SharePoint account’s sign-in', () => {
+  const everything = [
+    'openid',
+    'Mail.Read',
+    'Files.ReadWrite.All',
+    'Sites.Read.All',
+    'Sites.ReadWrite.All',
+    'Sites.Manage.All',
+  ];
+
+  it('asks for reading SharePoint alone when the account only reads', () => {
+    expect(sharepointAccountScopes('read', everything)).toEqual(['Sites.Read.All']);
+  });
+
+  it('asks for writing and a list’s shape too when it may make changes, and never for mail or files', () => {
+    expect(sharepointAccountScopes('write', everything)).toEqual([
+      'Sites.Read.All',
+      'Sites.ReadWrite.All',
+      'Sites.Manage.All',
+    ]);
+  });
+
+  it('never asks for more than the organization’s app allows', () => {
+    expect(sharepointAccountScopes('write', ['Sites.Read.All', 'Sites.ReadWrite.All'])).toEqual([
+      'Sites.Read.All',
+      'Sites.ReadWrite.All',
+    ]);
+    expect(sharepointAccountScopes('read', ['Mail.Read'])).toEqual([]);
+  });
+
+  it('counts a person’s Microsoft connection as SharePoint only when it carries a Sites scope', () => {
+    expect(grantsSharePoint(['Mail.Read', 'Files.Read'])).toBe(false);
+    expect(grantsSharePoint(['Mail.Read', 'Sites.Read.All'])).toBe(true);
   });
 });

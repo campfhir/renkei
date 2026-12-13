@@ -30,9 +30,12 @@ import {
   graphPost,
   graphPutContent,
   resolveGraphAccess,
+  resolveOrganizationGraphAccess,
   str,
   rec,
+  type GraphAccess,
 } from '@/lib/mcp-tools/graph/client';
+import { organizationAccountMayChange } from '@/lib/organization-accounts/connection';
 import { confluenceUpload, resolveConfluenceAccess } from '@/lib/mcp-tools/confluence/client';
 import { resolveWebexAccess } from '@/lib/mcp-tools/webex/webex-auth';
 import { recordSentWebexMessage } from '@/lib/mcp-tools/webex/sent-ledger';
@@ -185,9 +188,16 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
   const destination = destinationOf(slot);
   const contentId = str(destination.contentId);
   if (!contentId) return { ok: false, detail: 'The upload slot carries no content id.' };
-  // resolveConfluenceAccess reads only tenantId + subject from the context.
+  const through = await accountStillMayChange(slot, destination, 'confluence', 'Confluence');
+  if (!through.ok) return { ok: false, detail: through.refusal };
+  // resolveConfluenceAccess reads only the subject and the organization
+  // account from the context.
+  const context = {
+    ...graphContextOf(slot),
+    ...(through.accountId ? { confluenceOrganizationAccountId: through.accountId } : {}),
+  };
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  const access = await resolveConfluenceAccess(graphContextOf(slot) as MCPToolContext);
+  const access = await resolveConfluenceAccess(context as MCPToolContext);
   if (typeof access === 'string') return { ok: false, detail: access };
 
   const form = new FormData();
@@ -237,6 +247,51 @@ export function retryableDriveError(error: string): boolean {
   return /timed out|Could not reach|try again/i.test(error);
 }
 
+/**
+ * The Graph access a drive upload goes out on: the person's own grant, or
+ * for a SharePoint upload asked through the organization's account, that
+ * account while it still may (`accountStillMayChange`).
+ */
+async function driveAccess(
+  slot: UploadSlotRow,
+  destination: Record<string, unknown>
+): Promise<GraphAccess | string> {
+  if (slot.kind !== 'sharepoint-document') return resolveGraphAccess(graphContextOf(slot));
+  const through = await accountStillMayChange(slot, destination, 'sharepoint', 'SharePoint');
+  if (!through.ok) return through.refusal;
+  return through.accountId
+    ? resolveOrganizationGraphAccess(graphContextOf(slot), through.accountId)
+    : resolveGraphAccess(graphContextOf(slot));
+}
+
+/**
+ * The organization account an upload was asked through, now the file is
+ * here: its service account's id while it is still open to everyone the
+ * work is for and still may make changes; null when the caller's own
+ * connection was used; refused, with why, when the account no longer may
+ * (an admin may have narrowed it since the slot was made).
+ */
+async function accountStillMayChange(
+  slot: UploadSlotRow,
+  destination: Record<string, unknown>,
+  product: 'sharepoint' | 'confluence',
+  label: string
+): Promise<{ ok: true; accountId: string | null } | { ok: false; refusal: string }> {
+  const organizationAccountId = str(destination.organizationAccountId);
+  if (!organizationAccountId) return { ok: true, accountId: null };
+  const open = await organizationAccountMayChange(product, organizationAccountId, {
+    subject: slot.subject,
+    askedBy: str(destination.askedBy) || null,
+  });
+  if (open) return { ok: true, accountId: organizationAccountId };
+  return {
+    ok: false,
+    refusal:
+      `The organization’s ${label} account this upload was for is no longer open to this ` +
+      'work, or no longer may make changes. Nothing was saved.',
+  };
+}
+
 async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const destination = destinationOf(slot);
   const driveId = str(destination.driveId);
@@ -246,7 +301,7 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   if (!driveId || (!parentItemId && !replaceItemId)) {
     return { ok: false, detail: 'The upload slot carries no drive destination.' };
   }
-  const access = await resolveGraphAccess(graphContextOf(slot));
+  const access = await driveAccess(slot, destination);
   if (typeof access === 'string') return { ok: false, detail: access };
 
   const conflict = str(destination.ifNameTaken) || 'rename';

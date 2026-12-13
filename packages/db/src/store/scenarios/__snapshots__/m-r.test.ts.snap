@@ -3197,6 +3197,27 @@ exports[`scenarios: m-r orgAccess.revokeGrant: the grant and its owner’s token
 }
 `;
 
+exports[`scenarios: m-r organizationAccounts.create: a SharePoint account, which names no org 1`] = `
+{
+  "created": {
+    "ceiling": "write",
+    "connectorKey": null,
+    "createdBy": "ada",
+    "groups": [
+      "Communications",
+    ],
+    "name": "Intranet uploader",
+    "product": "sharepoint",
+    "provider": null,
+    "providerAccountId": null,
+    "subjects": [],
+  },
+  "listed": [
+    "Intranet uploader",
+  ],
+}
+`;
+
 exports[`scenarios: m-r organizationAccounts.create: starts signed out; lists are stored sorted and without repeats; a taken name is refused 1`] = `
 {
   "created": {
