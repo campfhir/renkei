@@ -11,6 +11,9 @@ import type { ReactNode } from 'react';
 import Modal from '@/components/modal';
 import { Button, Field, Input, menuClass, menuItemClass, Select, Textarea } from '@renkei/ui';
 import {
+  APPROVAL_RULE_LABEL,
+  APPROVAL_RULES,
+  isApprovalRule,
   CHARTER_LINE_MAX_CHARS,
   CHARTER_LISTS,
   CHARTER_WHY_LABEL,
@@ -41,7 +44,8 @@ const TITLE: Record<Form['kind'], string> = {
   person: 'Add a person',
   editPerson: 'Change role',
   removePerson: 'Take off the project?',
-  sponsor: 'Sponsor',
+  sponsors: 'Sponsors',
+  overrideCharter: 'Approve on the sponsors’ behalf?',
   charter: 'Project charter',
   withdrawCharter: 'Throw this draft away?',
   returnCharter: 'Send the charter back',
@@ -59,7 +63,8 @@ const SAVE: Record<Form['kind'], string> = {
   person: 'Add to project',
   editPerson: 'Save',
   removePerson: 'Remove',
-  sponsor: 'Save',
+  sponsors: 'Save',
+  overrideCharter: 'Approve',
   charter: 'Save draft',
   withdrawCharter: 'Throw away',
   returnCharter: 'Send back',
@@ -288,23 +293,65 @@ export default function ProjectForms({ state, dispatch, act, today }: TabProps) 
         </p>
       );
       break;
-    case 'sponsor':
+    case 'sponsors':
       fields = (
-        <Field
-          label="Who says yes to the charter"
-          hint="Someone on the project. They approve the charter and any change to it."
-        >
-          {(id) => (
-            <Select id={id} value={form.sponsorSubject} onChange={set('sponsorSubject')}>
-              <option value="">Nobody yet</option>
+        <>
+          <fieldset>
+            <legend className="text-sm font-medium">Who says yes to the charter</legend>
+            <p className="text-xs text-gray-500 dark:text-gray-400">
+              People on the project. They approve the charter and any change to it.
+            </p>
+            <ul className="mt-2 space-y-1.5">
               {project.members.map((member) => (
-                <option key={member.subject} value={member.subject}>
-                  {member.name} · {ROLE_LABEL[member.role]}
-                </option>
+                <li key={member.subject}>
+                  <label className="flex items-center gap-2.5 text-sm">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 rounded border-gray-300"
+                      checked={form.chosen.includes(member.subject)}
+                      onChange={() => dispatch({ type: 'sponsorToggled', subject: member.subject })}
+                    />
+                    <span>{member.name}</span>
+                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                      {ROLE_LABEL[member.role]}
+                    </span>
+                  </label>
+                </li>
               ))}
-            </Select>
-          )}
-        </Field>
+            </ul>
+          </fieldset>
+          {form.chosen.length > 1 ? (
+            <Field
+              label="The charter is approved when"
+              hint="You can always approve on their behalf if a sponsor does not use Renkei."
+            >
+              {(id) => (
+                <Select
+                  id={id}
+                  value={form.rule}
+                  onChange={(event) => {
+                    if (isApprovalRule(event.target.value))
+                      dispatch({ type: 'ruleChanged', rule: event.target.value });
+                  }}
+                >
+                  {APPROVAL_RULES.map((rule) => (
+                    <option key={rule} value={rule}>
+                      {APPROVAL_RULE_LABEL[rule]}
+                    </option>
+                  ))}
+                </Select>
+              )}
+            </Field>
+          ) : null}
+        </>
+      );
+      break;
+    case 'overrideCharter':
+      fields = (
+        <p className="text-sm text-gray-600 dark:text-gray-400">
+          Use this when a sponsor has agreed but does not use Renkei. The charter takes effect now,
+          and the history says you approved it on their behalf.
+        </p>
       );
       break;
     case 'charter':

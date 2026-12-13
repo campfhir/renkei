@@ -10,7 +10,7 @@
  * browser.
  */
 
-import type { CharterView } from './charter';
+import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
 import type { DoneWhenItem } from './sign-off';
 
@@ -20,6 +20,8 @@ export interface MemberView {
   name: string;
   role: ProjectRole;
   note: string | null;
+  /** One of the people who say yes to the charter. */
+  sponsor: boolean;
 }
 
 export interface DeliverableView {
@@ -65,8 +67,10 @@ export interface ProjectView {
   myRole: ProjectRole;
   members: MemberView[];
   milestones: MilestoneView[];
-  /** Who says yes to the charter; null until someone is named. */
-  sponsorSubject: string | null;
+  /** The subjects of who says yes to the charter; empty until someone is named. */
+  sponsors: string[];
+  /** How many of them a charter needs. */
+  charterApproval: ApprovalRule;
   /** The charter's versions, oldest first. Empty in a list of projects. */
   charters: CharterView[];
   /** Why the charter and notes cannot be read or written right now; null when they can. */

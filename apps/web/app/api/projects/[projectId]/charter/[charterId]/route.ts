@@ -1,10 +1,13 @@
 /**
  * The version of a charter that is being written: its text changed or
  * the draft withdrawn (its author, or whoever changes the plan), sent
- * to the sponsor (`{ step: 'send' }`), and approved or sent back with a
- * note by the sponsor (`{ step: 'approve' }`, `{ step: 'sendBack', note
- * }`). The sponsor is told when it is theirs to answer, and its author
- * when it is answered. An approved version is never changed.
+ * to the sponsors (`{ step: 'send' }`), and a sponsor's yes (`{ step:
+ * 'approve' }`) or its return with a note (`{ step: 'sendBack', note
+ * }`). It is in force once as many sponsors have said yes as the
+ * project asks for, or when the project manager approves on their
+ * behalf (`{ step: 'override' }`). The sponsors are told when it is
+ * theirs to answer, and its author when it is answered. An approved
+ * version is never changed.
  */
 
 import type { NextRequest } from 'next/server';
@@ -16,6 +19,7 @@ import { notifyProject } from '@/lib/projects/notify';
 import { loadProject } from '@/lib/projects/projects';
 import { readCharterDecision, readCharterDraft } from '@/lib/projects/requests';
 import { noSuchProject, projectRequest, projectSeal } from '@/lib/projects/route-support';
+import { settleCharter } from '@/lib/projects/settle-charter';
 import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -74,7 +78,7 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<R
     notifyProject({
       ...told,
       kind: 'project_charter_waiting',
-      to: [project.sponsorSubject],
+      to: project.sponsors,
       headline: `${name} sent you the charter of “${project.name}” to approve`,
     });
     return NextResponse.json({ ok: true });
@@ -96,19 +100,41 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<R
     });
     return NextResponse.json({ ok: true });
   }
-  await store.projects.updateCharter(projectId, charterId, {
-    status: 'approved',
-    decidedBy: me,
-    decidedAt: new Date(),
-    note: null,
-  });
-  logger.info('{actor} approved version {version} of the charter of the project "{project}"', {
+  const fields = {
     component: 'api/projects',
     ...who(ready.session),
     version: open.version,
     project: project.name,
     projectId,
-  });
+  };
+  if (decision.value.step === 'override') {
+    await store.projects.updateCharter(projectId, charterId, {
+      status: 'approved',
+      decidedBy: me,
+      decidedAt: new Date(),
+      note: null,
+      override: true,
+    });
+    logger.info(
+      '{actor} approved version {version} of the charter of the project "{project}" on its sponsors’ behalf',
+      fields
+    );
+  } else {
+    await store.projects.approveCharter(projectId, charterId, me);
+    const settled = await settleCharter({
+      ...project,
+      charters: project.charters.map((charter) =>
+        charter.id === charterId ? { ...charter, approvedBy: [...charter.approvedBy, me] } : charter
+      ),
+    });
+    logger.info(
+      settled
+        ? '{actor} said yes to version {version} of the charter of the project "{project}", which puts it in force'
+        : '{actor} said yes to version {version} of the charter of the project "{project}"; it waits for more sponsors',
+      fields
+    );
+    if (!settled) return NextResponse.json({ ok: true });
+  }
   notifyProject({
     ...told,
     kind: 'project_charter_approved',

@@ -87,7 +87,7 @@ export interface Waiting {
   deliverableId: string | null;
 }
 
-type Looked = Pick<ProjectView, 'members' | 'milestones' | 'sponsorSubject' | 'myRole'> & {
+type Looked = Pick<ProjectView, 'members' | 'milestones' | 'sponsors' | 'myRole'> & {
   charters: readonly CharterView[];
 };
 
@@ -95,7 +95,11 @@ type Looked = Pick<ProjectView, 'members' | 'milestones' | 'sponsorSubject' | 'm
 export function waitingOn(project: Looked, subject: string): Waiting[] {
   const waiting: Waiting[] = [];
   const open = openCharter(project.charters);
-  if (open?.status === 'waiting' && project.sponsorSubject === subject)
+  if (
+    open?.status === 'waiting' &&
+    project.sponsors.includes(subject) &&
+    !open.approvedBy.includes(subject)
+  )
     waiting.push({
       kind: 'charter_to_approve',
       text: 'The charter is waiting for your yes.',

@@ -172,14 +172,26 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
             .where('owner_subject', '=', subject)
             .execute();
           await trx
-            .updateTable('projects')
-            .set({ sponsor_subject: null })
-            .where('id', '=', projectId)
-            .where('sponsor_subject', '=', subject)
+            .deleteFrom('project_charter_approvals')
+            .where('subject', '=', subject)
+            .where('charter_id', 'in', (charters) =>
+              charters
+                .selectFrom('project_charters')
+                .select('id')
+                .where('project_id', '=', projectId)
+            )
             .execute();
           await touch(trx, projectId);
           return true;
         });
+    },
+    async setSponsors(projectId, subjects) {
+      await db()
+        .updateTable('project_members')
+        .set({ sponsor: sql<boolean>`subject = ANY(${subjects}::text[])` })
+        .where('project_id', '=', projectId)
+        .execute();
+      await touch(db(), projectId);
     },
 
     async listMilestones(projectIds) {
@@ -311,7 +323,24 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .orderBy('project_id')
         .orderBy('version')
         .execute();
-      return rows.map(charterFromRow);
+      if (rows.length === 0) return [];
+      const approvals = await db()
+        .selectFrom('project_charter_approvals')
+        .select(['charter_id', 'subject'])
+        .where(
+          'charter_id',
+          'in',
+          rows.map((row) => row.id)
+        )
+        .orderBy('created_at')
+        .orderBy('subject')
+        .execute();
+      return rows.map((row) =>
+        charterFromRow(
+          row,
+          approvals.filter((yes) => yes.charter_id === row.id).map((yes) => yes.subject)
+        )
+      );
     },
     async addCharter(projectId, charter) {
       return db()
@@ -345,6 +374,22 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           return inserted.id;
         });
     },
+    async approveCharter(projectId, charterId, subject) {
+      const charter = await db()
+        .selectFrom('project_charters')
+        .select('id')
+        .where('project_id', '=', projectId)
+        .where('id', '=', charterId)
+        .executeTakeFirst();
+      if (!charter) return false;
+      await db()
+        .insertInto('project_charter_approvals')
+        .values({ charter_id: charterId, subject })
+        .onConflict((conflict) => conflict.doNothing())
+        .execute();
+      await touch(db(), projectId);
+      return true;
+    },
     async updateCharter(projectId, charterId, patch) {
       const result = await db()
         .updateTable('project_charters')
@@ -353,8 +398,14 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .where('id', '=', charterId)
         .executeTakeFirst();
       const updated = Number(result.numUpdatedRows) > 0;
-      if (updated) await touch(db(), projectId);
-      return updated;
+      if (!updated) return false;
+      if (patch.status === 'draft')
+        await db()
+          .deleteFrom('project_charter_approvals')
+          .where('charter_id', '=', charterId)
+          .execute();
+      await touch(db(), projectId);
+      return true;
     },
     async deleteCharter(projectId, charterId) {
       const result = await db()

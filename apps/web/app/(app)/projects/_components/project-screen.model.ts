@@ -13,12 +13,14 @@
  */
 
 import {
+  approvalCount,
   CHARTER_LISTS,
   charterInForce,
   charterRefusal,
   emptyCharter,
   linesOf,
   openCharter,
+  type ApprovalRule,
   type CharterStep,
   type CharterText,
   type CharterView,
@@ -70,8 +72,10 @@ export type Form =
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
   /** The yes-or-no before a person is taken off, or leaves. */
   | { kind: 'removePerson'; subject: string; name: string }
-  /** Who says yes to the charter; empty for nobody. */
-  | { kind: 'sponsor'; sponsorSubject: string }
+  /** Who says yes to the charter, and how many of them it needs. */
+  | { kind: 'sponsors'; chosen: string[]; rule: ApprovalRule }
+  /** The yes-or-no before the project manager approves on the sponsors' behalf. */
+  | { kind: 'overrideCharter'; id: string }
   /**
    * A version of the charter being written: a new one (`id` null) or
    * the open draft. Each list is a box of lines. `summary` says what a
@@ -98,7 +102,6 @@ export type FormField =
   | 'ownerSubject'
   | 'query'
   | 'note'
-  | 'sponsorSubject'
   | 'summary'
   | 'lines'
   | keyof CharterText;
@@ -121,6 +124,9 @@ export type ScreenAction =
   | { type: 'roleChanged'; role: ProjectRole }
   | { type: 'personChosen'; person: Person }
   | { type: 'personUnchosen' }
+  /** A person ticked or unticked as a sponsor. */
+  | { type: 'sponsorToggled'; subject: string }
+  | { type: 'ruleChanged'; rule: ApprovalRule }
   | { type: 'peopleLoaded'; people: Person[] }
   /** A change went out. */
   | { type: 'sent' }
@@ -150,6 +156,22 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
     case 'personUnchosen':
       if (state.form?.kind !== 'person') return state;
       return { ...state, form: { ...state.form, chosen: null } };
+    case 'sponsorToggled': {
+      if (state.form?.kind !== 'sponsors') return state;
+      const { chosen } = state.form;
+      return {
+        ...state,
+        form: {
+          ...state.form,
+          chosen: chosen.includes(action.subject)
+            ? chosen.filter((subject) => subject !== action.subject)
+            : [...chosen, action.subject],
+        },
+      };
+    }
+    case 'ruleChanged':
+      if (state.form?.kind !== 'sponsors') return state;
+      return { ...state, form: { ...state.form, rule: action.rule } };
     case 'peopleLoaded':
       return { ...state, people: action.people };
     case 'sent':
@@ -243,10 +265,34 @@ export interface CharterOffers {
   /** Send the open draft to the sponsor; `sendRefusal` says why not when it is theirs but not ready. */
   send: boolean;
   sendRefusal: string | null;
-  /** Approve it or send it back: the sponsor, while it waits. */
-  decide: boolean;
-  /** Name the sponsor. */
-  sponsor: boolean;
+  /** Say yes to it: a sponsor who has not yet, while it waits. */
+  approve: boolean;
+  /** Send it back with a note: a sponsor, while it waits. */
+  sendBack: boolean;
+  /** Approve it on the sponsors' behalf: the project manager, while it waits. */
+  override: boolean;
+  /** Name the sponsors and how many of them a charter needs. */
+  sponsors: boolean;
+}
+
+/**
+ * Where a waiting charter stands, in a line: "Waiting for Alan Turing",
+ * "1 of 2 sponsors have said yes; it needs both", and so on.
+ */
+export function approvalLine(project: ProjectView, charter: CharterView): string {
+  const count = approvalCount(project, charter);
+  const names = (subjects: string[]) =>
+    subjects
+      .map((subject) => project.members.find((member) => member.subject === subject)?.name)
+      .filter((name) => name !== undefined);
+  const total = project.sponsors.length;
+  if (total === 0) return 'There is no sponsor to say yes to it.';
+  if (total === 1) return `Waiting for ${names(count.waiting).join('')}.`;
+  const needs =
+    count.needed === total ? 'all of them' : count.needed === 1 ? 'one' : `${count.needed}`;
+  if (count.said.length === 0)
+    return `Waiting for ${names(count.waiting).join(', ')}. It needs a yes from ${needs}.`;
+  return `${names(count.said).join(', ')} said yes. It needs ${needs}; still waiting for ${names(count.waiting).join(', ')}.`;
 }
 
 export function charterOffers(project: ProjectView, me: string): CharterOffers {
@@ -264,8 +310,10 @@ export function charterOffers(project: ProjectView, me: string): CharterOffers {
     edit,
     send: sendRefusal === null,
     sendRefusal: edit ? sendRefusal : null,
-    decide: refusal('approve') === null,
-    sponsor: canManagePeople(project.myRole),
+    approve: refusal('approve') === null,
+    sendBack: refusal('sendBack') === null,
+    override: refusal('override') === null,
+    sponsors: canManagePeople(project.myRole),
   };
 }
 
@@ -441,8 +489,14 @@ export function formCall(state: ScreenState): Call | null {
       };
     case 'removePerson':
       return { method: 'DELETE', url: `${base}/members`, body: { subject: form.subject } };
-    case 'sponsor':
-      return { method: 'PATCH', url: base, body: { sponsorSubject: form.sponsorSubject || null } };
+    case 'sponsors':
+      return {
+        method: 'PATCH',
+        url: base,
+        body: { sponsors: form.chosen, charterApproval: form.rule },
+      };
+    case 'overrideCharter':
+      return { method: 'PATCH', url: `${base}/charter/${form.id}`, body: { step: 'override' } };
     case 'charter': {
       const text = charterTextOf(form);
       if (!text.why && CHARTER_LISTS.every((list) => text[list.key].length === 0)) return null;

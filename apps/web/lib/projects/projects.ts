@@ -8,7 +8,7 @@
 import { getDataStore, type ProjectRecord } from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
-import { isCharterStatus, parseCharter, type CharterView } from './charter';
+import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
@@ -79,6 +79,7 @@ async function viewsOf(
                 name: names.get(member.subject) ?? member.subject,
                 role: member.role,
                 note: member.note,
+                sponsor: member.sponsor,
               },
             ]
           : []
@@ -121,6 +122,8 @@ async function viewsOf(
         decidedBy: charter.decidedBy,
         decidedAt: iso(charter.decidedAt),
         note: opened(charter.note),
+        approvedBy: charter.approvedBy,
+        override: charter.override,
       }));
     return [
       {
@@ -131,7 +134,8 @@ async function viewsOf(
         myRole: mine.role,
         members: people,
         milestones: plan,
-        sponsorSubject: project.sponsorSubject,
+        sponsors: people.filter((member) => member.sponsor).map((member) => member.subject),
+        charterApproval: isApprovalRule(project.charterApproval) ? project.charterApproval : 'any',
         charters: versions,
         locked: cipher ? lockedReason(cipher) : null,
       },

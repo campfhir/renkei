@@ -2,13 +2,18 @@
  * A project's charter: why the project exists, what done looks like,
  * what is in and out, who decides what, and the risks. It is written in
  * versions. A version is a draft while it is written, waits once it is
- * sent to the sponsor, and is in force when the sponsor says yes; the
- * charter in force is the highest approved version, and only one
+ * sent to the sponsors, and is in force when enough of them say yes;
+ * the charter in force is the highest approved version, and only one
  * version is open at a time.
  *
+ * A project has one sponsor or several, and its own rule for how many
+ * of them a charter needs: any one (the default), most, or all. The
+ * project manager can approve on their behalf, for sponsors who do not
+ * use the app; that is recorded as such.
+ *
  * The manager or product owner writes the first. After that anyone on
- * the project may suggest a change, and nothing changes until the
- * sponsor approves it. Nothing here is stored or fetched: the rules are
+ * the project may suggest a change, and nothing changes until it is
+ * approved. Nothing here is stored or fetched: the rules are
  * read by the routes that refuse and the screens that hide.
  */
 
@@ -20,6 +25,25 @@ export type CharterStatus = (typeof CHARTER_STATUSES)[number];
 
 export const isCharterStatus = (value: unknown): value is CharterStatus =>
   CHARTER_STATUSES.some((status) => status === value);
+
+export const APPROVAL_RULES = ['any', 'majority', 'all'] as const;
+export type ApprovalRule = (typeof APPROVAL_RULES)[number];
+
+export const isApprovalRule = (value: unknown): value is ApprovalRule =>
+  APPROVAL_RULES.some((rule) => rule === value);
+
+export const APPROVAL_RULE_LABEL: Record<ApprovalRule, string> = {
+  any: 'Any one sponsor says yes',
+  majority: 'Most sponsors say yes',
+  all: 'Every sponsor says yes',
+};
+
+/** How many of `sponsors` sponsors must say yes under the rule: at least one, however few there are. */
+export function approvalsNeeded(rule: ApprovalRule, sponsors: number): number {
+  if (rule === 'all') return Math.max(1, sponsors);
+  if (rule === 'majority') return Math.floor(sponsors / 2) + 1;
+  return 1;
+}
 
 export interface CharterText {
   why: string;
@@ -109,6 +133,10 @@ export interface CharterView {
   decidedAt: string | null;
   /** The note it was sent back with. */
   note: string | null;
+  /** Who has said yes to it while it waits, first first. */
+  approvedBy: string[];
+  /** Approved by the project manager on the sponsors' behalf. */
+  override: boolean;
 }
 
 /** The charter in force: the highest approved version. */
@@ -124,7 +152,8 @@ export const charterInForce = (charters: readonly CharterView[]): CharterView | 
 export const openCharter = (charters: readonly CharterView[]): CharterView | null =>
   charters.find((charter) => charter.status !== 'approved') ?? null;
 
-export type CharterStep = 'write' | 'edit' | 'withdraw' | 'send' | 'approve' | 'sendBack';
+export type CharterStep =
+  'write' | 'edit' | 'withdraw' | 'send' | 'approve' | 'sendBack' | 'override';
 
 interface Actor {
   subject: string;
@@ -132,8 +161,35 @@ interface Actor {
 }
 
 interface Chartered {
-  sponsorSubject: string | null;
+  /** The subjects of the project's sponsors. */
+  sponsors: readonly string[];
+  charterApproval: ApprovalRule;
   charters: readonly CharterView[];
+}
+
+export interface ApprovalCount {
+  /** The sponsors who have said yes. A yes from someone no longer a sponsor does not count. */
+  said: string[];
+  /** The sponsors who have not. */
+  waiting: string[];
+  needed: number;
+  /** Enough have said yes for the charter to be in force. */
+  enough: boolean;
+}
+
+/** Where a waiting version stands against the project's rule. */
+export function approvalCount(
+  project: Omit<Chartered, 'charters'>,
+  charter: CharterView
+): ApprovalCount {
+  const said = project.sponsors.filter((subject) => charter.approvedBy.includes(subject));
+  const needed = approvalsNeeded(project.charterApproval, project.sponsors.length);
+  return {
+    said,
+    waiting: project.sponsors.filter((subject) => !said.includes(subject)),
+    needed,
+    enough: project.sponsors.length > 0 && said.length >= needed,
+  };
 }
 
 /** Why this person may not take this step with the charter, or null when they may. */
@@ -146,17 +202,22 @@ export function charterRefusal(actor: Actor, project: Chartered, step: CharterSt
     return null;
   }
   if (!open) return 'There is no draft of the charter.';
-  if (step === 'approve' || step === 'sendBack') {
-    if (open.status !== 'waiting') return 'It has not been sent to the sponsor yet.';
-    return actor.subject === project.sponsorSubject
-      ? null
-      : 'Only the sponsor says yes to the charter.';
+  if (step === 'approve' || step === 'sendBack' || step === 'override') {
+    if (open.status !== 'waiting') return 'It has not been sent to the sponsors yet.';
+    if (step === 'override')
+      return actor.role === 'manager'
+        ? null
+        : 'Only the project manager approves on the sponsors’ behalf.';
+    if (!project.sponsors.includes(actor.subject)) return 'Only a sponsor says yes to the charter.';
+    return step === 'approve' && open.approvedBy.includes(actor.subject)
+      ? 'You have already said yes.'
+      : null;
   }
-  if (open.status !== 'draft') return 'It is with the sponsor now.';
+  if (open.status !== 'draft') return 'It is with the sponsors now.';
   if (open.authorSubject !== actor.subject && !canChangePlan(actor.role))
     return 'This draft is someone else’s.';
   if (step !== 'send') return null;
-  if (!project.sponsorSubject)
+  if (project.sponsors.length === 0)
     return 'Name a sponsor first: the person who says yes to the charter.';
   if (!open.text || charterIsBlank(open.text)) return 'Write something first.';
   return null;
@@ -182,7 +243,12 @@ export function charterHistory(charters: readonly CharterView[]): CharterEvent[]
       charter.decidedBy && charter.decidedAt
         ? [
             {
-              what: charter.status === 'approved' ? `${name} approved` : `${name} sent back`,
+              what:
+                charter.status !== 'approved'
+                  ? `${name} sent back`
+                  : charter.override
+                    ? `${name} approved on the sponsors’ behalf`
+                    : `${name} approved`,
               who: charter.decidedBy,
               at: charter.decidedAt,
             },
@@ -190,7 +256,7 @@ export function charterHistory(charters: readonly CharterView[]): CharterEvent[]
         : [];
     const sent: CharterEvent[] =
       charter.status === 'waiting' && charter.sentAt
-        ? [{ what: `${name} sent to the sponsor`, who: charter.authorSubject, at: charter.sentAt }]
+        ? [{ what: `${name} sent to the sponsors`, who: charter.authorSubject, at: charter.sentAt }]
         : [];
     return [written, ...decided, ...sent];
   });

@@ -25,6 +25,7 @@ function member(projectId: string, subject: string, role: string, minute: number
     subject,
     role,
     note: role === 'stakeholder' ? 'Sponsor' : null,
+    sponsor: role === 'stakeholder',
     added_by: ANN,
     created_at: at(minute),
   };
@@ -110,6 +111,11 @@ const fixture = {
     charter(CHARTER.second, PROJECT.portal, 2, 'approved'),
     charter(CHARTER.first, PROJECT.portal, 1, 'approved'),
     charter(CHARTER.moves, PROJECT.move, 1, 'waiting'),
+  ],
+  project_charter_approvals: [
+    { charter_id: CHARTER.moves, subject: BOB, created_at: at(12) },
+    { charter_id: CHARTER.moves, subject: ANN, created_at: at(11) },
+    { charter_id: CHARTER.second, subject: CAT, created_at: at(25) },
   ],
 };
 
@@ -202,7 +208,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.projects.update(PROJECT.portal, { name: 'Client portal', targetDate: null }),
-      await store.projects.update(PROJECT.portal, { sponsorSubject: CAT, ownerSubject: BOB }),
+      await store.projects.update(PROJECT.portal, { charterApproval: 'all', ownerSubject: BOB }),
       settled(await store.projects.get(PROJECT.portal)),
       await touched(store, PROJECT.portal),
       await store.projects.update(uid(999), { name: 'x' }),
@@ -270,14 +276,14 @@ export const projectScenarios: Scenario<DataStore>[] = [
   },
   {
     method: 'projects.removeMember',
-    name: "their deliverables become nobody's and their project has no sponsor; not on it",
+    name: "their deliverables become nobody's and their yes to a waiting charter goes; not on it",
     fixture,
     run: async (store) => [
-      await store.projects.update(PROJECT.portal, { sponsorSubject: BOB }),
-      await store.projects.update(PROJECT.move, { sponsorSubject: BOB }),
+      await store.projects.removeMember(PROJECT.move, ANN),
+      (await store.projects.listCharters([PROJECT.move, PROJECT.portal])).map(
+        (row) => `${row.version}: ${row.approvedBy.join(' ')}`
+      ),
       await store.projects.removeMember(PROJECT.portal, BOB),
-      (await store.projects.get(PROJECT.portal))?.sponsorSubject,
-      (await store.projects.get(PROJECT.move))?.sponsorSubject,
       await store.projects.member(PROJECT.portal, BOB),
       (await store.projects.listDeliverables([PROJECT.portal, PROJECT.move])).map(
         (row) => `${row.name}: ${row.ownerSubject}`
@@ -286,6 +292,21 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.removeMember(PROJECT.portal, BOB),
       await touched(store, PROJECT.move),
     ],
+  },
+  {
+    method: 'projects.setSponsors',
+    name: 'exactly these, of the people on it; none',
+    fixture,
+    run: async (store) => {
+      const sponsors = async () =>
+        (await store.projects.listMembers([PROJECT.portal, PROJECT.move]))
+          .filter((row) => row.sponsor)
+          .map((row) => `${row.projectId === PROJECT.portal ? 'portal' : 'move'} ${row.subject}`);
+      await store.projects.setSponsors(PROJECT.portal, [ANN, BOB, 'nobody']);
+      const two = await sponsors();
+      await store.projects.setSponsors(PROJECT.portal, []);
+      return [two, await sponsors(), await touched(store, PROJECT.portal)];
+    },
   },
   {
     method: 'projects.listMilestones',
@@ -473,8 +494,21 @@ export const projectScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'projects.approveCharter',
+    name: "a yes, once however often it is said; another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.approveCharter(PROJECT.move, CHARTER.moves, CAT),
+      await store.projects.approveCharter(PROJECT.move, CHARTER.moves, ANN),
+      (await store.projects.listCharters([PROJECT.move]))[0]?.approvedBy,
+      await touched(store, PROJECT.move),
+      await store.projects.approveCharter(PROJECT.portal, CHARTER.moves, CAT),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
     method: 'projects.updateCharter',
-    name: "given fields only; another project's",
+    name: "given fields only, a draft again loses its yeses; another project's",
     fixture,
     run: async (store) => {
       const updated = await store.projects.updateCharter(PROJECT.move, CHARTER.moves, {
@@ -482,6 +516,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
         decidedBy: CAT,
         decidedAt: at(60),
         note: 'sealed note',
+        override: true,
       });
       const [moves] = await store.projects.listCharters([PROJECT.move]);
       return [

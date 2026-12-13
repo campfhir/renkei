@@ -1619,6 +1619,12 @@ export interface PlatformSettings {
   value: Json;
 }
 
+export interface ProjectCharterApprovals {
+  charter_id: string;
+  created_at: Generated<Timestamp>;
+  subject: string;
+}
+
 export interface ProjectCharters {
   author_subject: string;
   body: string;
@@ -1627,6 +1633,7 @@ export interface ProjectCharters {
   decided_by: string | null;
   id: Generated<string>;
   note: string | null;
+  override: Generated<boolean>;
   project_id: string;
   sent_at: Timestamp | null;
   status: Generated<string>;
@@ -1659,6 +1666,7 @@ export interface ProjectMembers {
   note: string | null;
   project_id: string;
   role: string;
+  sponsor: Generated<boolean>;
   subject: string;
 }
 
@@ -1673,12 +1681,12 @@ export interface ProjectMilestones {
 }
 
 export interface Projects {
+  charter_approval: Generated<string>;
   created_at: Generated<Timestamp>;
   goal: string | null;
   id: Generated<string>;
   name: string;
   owner_subject: string;
-  sponsor_subject: string | null;
   target_date: string | null;
   updated_at: Generated<Timestamp>;
 }
@@ -2303,6 +2311,7 @@ export interface DB {
   platform_settings: PlatformSettings;
   pr_pipeline_events: PrPipelineEvents;
   pr_subscriptions: PrSubscriptions;
+  project_charter_approvals: ProjectCharterApprovals;
   project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;
   project_members: ProjectMembers;

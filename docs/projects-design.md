@@ -99,16 +99,23 @@ would need sealing are refused rather than stored plain.
 A charter says why the project exists, what done looks like, what is in
 and out of scope, who decides what, and the risks. It is written in
 versions (`project_charters`): a version is a draft, then waits for the
-sponsor, then is approved. The charter in force is the highest approved
+sponsors, then is approved. The charter in force is the highest approved
 version, and one version is open at a time.
 
-The **sponsor** is a person on the project, in any role, named by the
-project manager (`projects.sponsor_subject`); it is not a fifth role. The
-project manager or product owner writes the first charter. Once one is in
-force, anyone on the project, stakeholders included, may suggest a change,
-saying in a line what it changes. Nothing takes effect until the sponsor
-approves it; they can send it back with a note instead, and it is a draft
-again. Its history is read off the versions.
+A **sponsor** is a person on the project, in any role, named by the
+project manager (a mark on their membership); it is not a fifth role. A
+project can have several, and says how many of them a charter needs
+(`projects.charter_approval`): any one (the default), more than half, or
+all. Each sponsor's yes is recorded while a version waits, and the
+version is in force the moment there are enough; any sponsor can send it
+back with a note instead, which makes it a draft again and forgets the
+yeses. The project manager can approve on the sponsors' behalf, for a
+sponsor who has agreed but does not use the app; the history says so.
+
+The project manager or product owner writes the first charter. Once one
+is in force, anyone on the project, stakeholders included, may suggest a
+change, saying in a line what it changes. Its history is read off the
+versions.
 
 ## Sign-off
 

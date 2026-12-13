@@ -16,8 +16,8 @@ export interface ProjectRecord {
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** The person on it who says yes to its charter; null until one is named. */
-  sponsorSubject: string | null;
+  /** How many sponsors a charter needs: `any`, `majority` or `all`, as stored. */
+  charterApproval: string;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -29,6 +29,8 @@ export interface ProjectMemberRecord {
   role: string;
   /** A few words on what the person is there for. */
   note: string | null;
+  /** Whether they are one of the people who say yes to its charter. */
+  sponsor: boolean;
   addedBy: string;
   createdAt: Date;
 }
@@ -83,6 +85,10 @@ export interface ProjectCharterRecord {
   decidedAt: Date | null;
   /** The note it was sent back with. */
   note: string | null;
+  /** The sponsors who have said yes to it while it waits, first first (ties by subject). */
+  approvedBy: string[];
+  /** Approved by the project manager on the sponsors' behalf. */
+  override: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -102,6 +108,7 @@ export interface CharterPatch {
   decidedBy?: string | null;
   decidedAt?: Date | null;
   note?: string | null;
+  override?: boolean;
 }
 
 export interface NewProjectMember {
@@ -137,7 +144,7 @@ export interface ProjectPatch {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
-  sponsorSubject?: string | null;
+  charterApproval?: string;
   /** Whose the project is: who its key is opened as when nobody is looking. */
   ownerSubject?: string;
 }
@@ -179,12 +186,18 @@ export interface ProjectStore {
   member(projectId: string, subject: string): Promise<ProjectMemberRecord | null>;
   /** The people on these projects, by project, then oldest first (ties by subject). */
   listMembers(projectIds: string[]): Promise<ProjectMemberRecord[]>;
-  /** Add a person, or change the role and note of one already on it (who added them stays). */
+  /**
+   * Add a person, or change the role and note of one already on it (who
+   * added them, and whether they are a sponsor, stays).
+   */
   putMember(projectId: string, member: NewProjectMember & { addedBy: string }): Promise<void>;
   /**
-   * Take a person off; their deliverables become nobody's, and a project
-   * they sponsored has no sponsor. False when they were not on it.
+   * Take a person off; their deliverables become nobody's, and their yes
+   * to a charter that is waiting is forgotten. False when they were not
+   * on it.
    */
+  /** Make exactly these people on the project its sponsors; anyone not on it is ignored. */
+  setSponsors(projectId: string, subjects: string[]): Promise<void>;
   removeMember(projectId: string, subject: string): Promise<boolean>;
 
   /** These projects' milestones, by project, then in plan order (ties by id). */
@@ -221,7 +234,15 @@ export interface ProjectStore {
    * at a time.
    */
   addCharter(projectId: string, charter: NewCharter): Promise<string | null>;
-  /** Change one of a project's charter versions; false when it has none such. */
+  /**
+   * Record a person's yes to one of a project's charter versions; saying
+   * it twice changes nothing. False when the project has no such version.
+   */
+  approveCharter(projectId: string, charterId: string, subject: string): Promise<boolean>;
+  /**
+   * Change one of a project's charter versions; false when it has none
+   * such. A version made a `draft` again loses the yeses it had.
+   */
   updateCharter(projectId: string, charterId: string, patch: CharterPatch): Promise<boolean>;
   /** Delete one of a project's charter versions; false when it has none such. */
   deleteCharter(projectId: string, charterId: string): Promise<boolean>;

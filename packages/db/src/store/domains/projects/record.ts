@@ -25,7 +25,7 @@ export function projectFromRow(row: Selectable<Projects>): ProjectRecord {
     name: row.name,
     goal: row.goal,
     targetDate: row.target_date,
-    sponsorSubject: row.sponsor_subject,
+    charterApproval: row.charter_approval,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -37,6 +37,7 @@ export function memberFromRow(row: Selectable<ProjectMembers>): ProjectMemberRec
     subject: row.subject,
     role: row.role,
     note: row.note,
+    sponsor: row.sponsor,
     addedBy: row.added_by,
     createdAt: new Date(row.created_at),
   };
@@ -72,7 +73,10 @@ export function deliverableFromRow(row: Selectable<ProjectDeliverables>): Projec
   };
 }
 
-export function charterFromRow(row: Selectable<ProjectCharters>): ProjectCharterRecord {
+export function charterFromRow(
+  row: Selectable<ProjectCharters>,
+  approvedBy: string[]
+): ProjectCharterRecord {
   return {
     id: row.id,
     projectId: row.project_id,
@@ -85,6 +89,8 @@ export function charterFromRow(row: Selectable<ProjectCharters>): ProjectCharter
     decidedBy: row.decided_by,
     decidedAt: row.decided_at ? new Date(row.decided_at) : null,
     note: row.note,
+    approvedBy,
+    override: row.override,
     createdAt: new Date(row.created_at),
     updatedAt: new Date(row.updated_at),
   };
@@ -95,7 +101,7 @@ export function projectPatchValues(patch: ProjectPatch) {
     ...(patch.name !== undefined ? { name: patch.name } : {}),
     ...(patch.goal !== undefined ? { goal: patch.goal } : {}),
     ...(patch.targetDate !== undefined ? { target_date: patch.targetDate } : {}),
-    ...(patch.sponsorSubject !== undefined ? { sponsor_subject: patch.sponsorSubject } : {}),
+    ...(patch.charterApproval !== undefined ? { charter_approval: patch.charterApproval } : {}),
     ...(patch.ownerSubject !== undefined ? { owner_subject: patch.ownerSubject } : {}),
   };
 }
@@ -131,5 +137,6 @@ export function charterPatchValues(patch: CharterPatch) {
     ...(patch.decidedBy !== undefined ? { decided_by: patch.decidedBy } : {}),
     ...(patch.decidedAt !== undefined ? { decided_at: patch.decidedAt } : {}),
     ...(patch.note !== undefined ? { note: patch.note } : {}),
+    ...(patch.override !== undefined ? { override: patch.override } : {}),
   };
 }

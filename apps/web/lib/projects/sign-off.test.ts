@@ -13,6 +13,7 @@ const member = (subject: string, role: MemberView['role']): MemberView => ({
   name: subject[0]?.toUpperCase() + subject.slice(1),
   role,
   note: null,
+  sponsor: false,
 });
 const ada = member('ada', 'manager');
 const grace = member('grace', 'product_owner');
@@ -67,7 +68,7 @@ describe('what is waiting on the person looking', () => {
   const project = (over: Partial<Looked> = {}): Looked => ({
     members: [ada, grace, kat, alan],
     milestones: [{ id: 'm1', name: 'Design', dueDate: null, doneOn: null, deliverables: [] }],
-    sponsorSubject: 'alan',
+    sponsors: ['alan', 'grace'],
     myRole: 'contributor',
     charters: [
       {
@@ -82,6 +83,8 @@ describe('what is waiting on the person looking', () => {
         decidedBy: null,
         decidedAt: null,
         note: null,
+        approvedBy: [],
+        override: false,
       },
     ],
     ...over,
@@ -114,6 +117,9 @@ describe('what is waiting on the person looking', () => {
     const waiting = project({ charters: [{ ...inForce, status: 'waiting' }] });
     expect(kinds(waiting, 'alan')).toEqual(['charter_to_approve']);
     expect(kinds(waiting, 'ada')).toEqual([]);
+    const half = project({ charters: [{ ...inForce, status: 'waiting', approvedBy: ['alan'] }] });
+    expect(kinds(half, 'alan')).toEqual([]);
+    expect(kinds(half, 'grace')).toEqual(['charter_to_approve']);
     const back = project({ charters: [{ ...inForce, status: 'draft', note: 'Add risks' }] });
     expect(kinds(back, 'ada')).toEqual(['charter_sent_back']);
   });

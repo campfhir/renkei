@@ -264,6 +264,7 @@ export const EXPECTED_MIGRATIONS = [
   '238-audit-spaces',
   '239-projects',
   '240-project-charter-and-sign-off',
+  '241-project-sponsors',
 ];
 
 export interface MigrationStatus {

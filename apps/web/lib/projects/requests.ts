@@ -6,11 +6,13 @@
  * are, and whether the caller may ask at all, is still the route's.
  */
 
-import { isRecord } from '@renkei/guards';
+import { isRecord, isString } from '@renkei/guards';
 import {
   CHARTER_LINE_MAX_CHARS,
   CHARTER_NOTE_MAX_CHARS,
+  isApprovalRule,
   readCharterText,
+  type ApprovalRule,
   type CharterText,
 } from './charter';
 import { parseDay } from './plan';
@@ -169,8 +171,10 @@ export interface ProjectChange {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
-  /** Who says yes to the charter; null for nobody. */
-  sponsorSubject?: string | null;
+  /** Who says yes to the charter: all of them, as the list should now read. */
+  sponsors?: string[];
+  /** How many of them a charter needs. */
+  charterApproval?: ApprovalRule;
 }
 
 export function readProjectChange(body: unknown): Read<ProjectChange> {
@@ -182,9 +186,15 @@ export function readProjectChange(body: unknown): Read<ProjectChange> {
     change.name = name;
   }
   if (body.goal !== undefined) change.goal = text(body.goal, PROJECT_GOAL_MAX_CHARS);
-  if (body.sponsorSubject === null) change.sponsorSubject = null;
-  else if (typeof body.sponsorSubject === 'string' && body.sponsorSubject)
-    change.sponsorSubject = body.sponsorSubject;
+  if (body.sponsors !== undefined) {
+    if (!Array.isArray(body.sponsors) || !body.sponsors.every(isString))
+      return refuse('Give the sponsors as a list of people.');
+    change.sponsors = [...new Set(body.sponsors)].slice(0, MAX_MEMBERS);
+  }
+  if (body.charterApproval !== undefined) {
+    if (!isApprovalRule(body.charterApproval)) return refuse('That is not a way to approve.');
+    change.charterApproval = body.charterApproval;
+  }
   const target = dayField(body.targetDate);
   if (!target.ok) return target;
   if (target.value !== undefined) change.targetDate = target.value;
@@ -265,11 +275,14 @@ export function readCharterDraft(body: unknown): Read<CharterDraft> {
 
 /** What is done with a charter version: sent to the sponsor, approved, or sent back with a note. */
 export type CharterDecision =
-  { step: 'send' } | { step: 'approve' } | { step: 'sendBack'; note: string };
+  | { step: 'send' }
+  | { step: 'approve' }
+  | { step: 'override' }
+  | { step: 'sendBack'; note: string };
 
 export function readCharterDecision(body: unknown): Read<CharterDecision> | null {
   if (!isRecord(body) || body.step === undefined) return null;
-  if (body.step === 'send' || body.step === 'approve')
+  if (body.step === 'send' || body.step === 'approve' || body.step === 'override')
     return { ok: true, value: { step: body.step } };
   if (body.step !== 'sendBack') return refuse('That is not something done with a charter.');
   const note = text(body.note, CHARTER_NOTE_MAX_CHARS);

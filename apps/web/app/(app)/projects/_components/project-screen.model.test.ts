@@ -2,6 +2,7 @@ import { NOT_HANDED_IN, type DeliverableView, type ProjectView } from '@/lib/pro
 import type { ProjectRole } from '@/lib/projects/roles';
 import type { CharterView } from '@/lib/projects/charter';
 import {
+  approvalLine,
   calls,
   charterForm,
   charterOffers,
@@ -48,10 +49,16 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     targetDate: '2027-03-12',
     myRole,
     members: [
-      { subject: ADA, name: 'Ada Lovelace', role: 'manager', note: null },
-      { subject: 'grace', name: 'Grace Hopper', role: 'product_owner', note: null },
-      { subject: KAT, name: 'Katherine Johnson', role: 'contributor', note: 'Design' },
-      { subject: 'alan', name: 'Alan Turing', role: 'stakeholder', note: 'Sponsor' },
+      { subject: ADA, name: 'Ada Lovelace', role: 'manager', note: null, sponsor: false },
+      { subject: 'grace', name: 'Grace Hopper', role: 'product_owner', note: null, sponsor: false },
+      {
+        subject: KAT,
+        name: 'Katherine Johnson',
+        role: 'contributor',
+        note: 'Design',
+        sponsor: false,
+      },
+      { subject: 'alan', name: 'Alan Turing', role: 'stakeholder', note: 'Sponsor', sponsor: true },
     ],
     milestones: [
       {
@@ -62,7 +69,8 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
         deliverables: [flow, checklist],
       },
     ],
-    sponsorSubject: 'alan',
+    sponsors: ['alan'],
+    charterApproval: 'any',
     charters: [],
     locked: null,
   };
@@ -450,6 +458,8 @@ describe('the charter', () => {
     decidedBy: null,
     decidedAt: null,
     note: null,
+    approvedBy: [],
+    override: false,
     ...over,
   });
   const chartered = (myRole: ProjectRole, charters: CharterView[]): ProjectView => ({
@@ -473,24 +483,72 @@ describe('the charter', () => {
     expect(charterOffers(chartered('manager', [version({})]), ADA)).toMatchObject({
       edit: true,
       send: true,
-      decide: false,
+      approve: false,
     });
     expect(charterOffers(chartered('manager', waiting), ADA)).toMatchObject({
       edit: false,
-      decide: false,
+      approve: false,
+      sendBack: false,
+      override: true,
     });
-    expect(charterOffers(chartered('stakeholder', waiting), 'alan').decide).toBe(true);
+    expect(charterOffers(chartered('stakeholder', waiting), 'alan')).toMatchObject({
+      approve: true,
+      sendBack: true,
+      override: false,
+    });
   });
 
   it('with no sponsor a draft cannot be sent, and says why', () => {
-    const project = { ...chartered('manager', [version({})]), sponsorSubject: null };
+    const project = { ...chartered('manager', [version({})]), sponsors: [] };
     expect(charterOffers(project, ADA)).toMatchObject({ send: false });
     expect(charterOffers(project, ADA).sendRefusal).toMatch(/sponsor/);
   });
 
-  it('only the project manager names the sponsor', () => {
-    expect(charterOffers(chartered('manager', []), ADA).sponsor).toBe(true);
-    expect(charterOffers(chartered('product_owner', []), 'grace').sponsor).toBe(false);
+  it('only the project manager names the sponsors', () => {
+    expect(charterOffers(chartered('manager', []), ADA).sponsors).toBe(true);
+    expect(charterOffers(chartered('product_owner', []), 'grace').sponsors).toBe(false);
+  });
+
+  it('a waiting charter says who it waits for, and how many it needs', () => {
+    const waiting = version({ status: 'waiting' });
+    const one = chartered('manager', [waiting]);
+    expect(approvalLine(one, waiting)).toBe('Waiting for Alan Turing.');
+    const two: ProjectView = { ...one, sponsors: ['alan', 'grace'], charterApproval: 'all' };
+    expect(approvalLine(two, waiting)).toBe(
+      'Waiting for Alan Turing, Grace Hopper. It needs a yes from all of them.'
+    );
+    expect(approvalLine(two, { ...waiting, approvedBy: ['grace'] })).toBe(
+      'Grace Hopper said yes. It needs all of them; still waiting for Alan Turing.'
+    );
+    expect(approvalLine({ ...two, charterApproval: 'any' }, waiting)).toMatch(/a yes from one\.$/);
+  });
+
+  it('ticking people makes them the sponsors, with the rule for how many it takes', () => {
+    const actions: ScreenAction[] = [
+      { type: 'opened', form: { kind: 'sponsors', chosen: ['alan'], rule: 'any' } },
+      { type: 'sponsorToggled', subject: 'grace' },
+      { type: 'sponsorToggled', subject: 'alan' },
+      { type: 'sponsorToggled', subject: KAT },
+      { type: 'ruleChanged', rule: 'all' },
+    ];
+    const state = actions.reduce(
+      screenReducer,
+      initScreen({ project: chartered('manager', []), me: ADA })
+    );
+    expect(formCall(state)).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1',
+      body: { sponsors: ['grace', KAT], charterApproval: 'all' },
+    });
+  });
+
+  it('approving on the sponsors’ behalf is one confirmed press', () => {
+    const state = initScreen({ project: chartered('manager', []), me: ADA });
+    expect(formCall({ ...state, form: { kind: 'overrideCharter', id: 'c1' } })).toEqual({
+      method: 'PATCH',
+      url: '/api/projects/p1/charter/c1',
+      body: { step: 'override' },
+    });
   });
 
   it('the form opens empty for the first, and from the charter in force for a change', () => {
@@ -570,15 +628,6 @@ describe('the charter', () => {
       method: 'PATCH',
       url: '/api/projects/p1/charter/c1',
       body: { step: 'approve' },
-    });
-  });
-
-  it('naming nobody as sponsor clears it', () => {
-    const state = initScreen({ project: chartered('manager', []), me: ADA });
-    expect(formCall({ ...state, form: { kind: 'sponsor', sponsorSubject: '' } })).toEqual({
-      method: 'PATCH',
-      url: '/api/projects/p1',
-      body: { sponsorSubject: null },
     });
   });
 });

@@ -302,7 +302,7 @@ function Step({
         <h2 className="font-semibold">{title}</h2>
         {line ? <p className="mt-0.5 text-sm text-gray-700 dark:text-gray-300">{line}</p> : null}
       </div>
-      <div className="flex flex-wrap gap-2">{children}</div>
+      <div className="flex flex-wrap gap-2 [&>button]:whitespace-nowrap">{children}</div>
     </section>
   );
 }

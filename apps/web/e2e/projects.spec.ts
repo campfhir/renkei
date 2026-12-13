@@ -188,8 +188,15 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(main.getByRole('heading', { name: 'No charter yet' })).toBeVisible();
   await main.getByRole('button', { name: 'Name a sponsor' }).click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByLabel('Who says yes to the charter').selectOption(grace.subject);
+  await dialog.getByLabel(`Grace ${tag}`).check();
+  const named = page.waitForRequest(
+    (sent) => sent.method() === 'PATCH' && sent.url().endsWith(`/api/projects/${projectId}`)
+  );
   await dialog.getByRole('button', { name: 'Save' }).click();
+  expect((await named).postDataJSON()).toEqual({
+    sponsors: [grace.subject],
+    charterApproval: 'any',
+  });
   await expect(main.getByText(`Grace ${tag} says yes to the charter`)).toBeVisible();
 
   await main.getByRole('button', { name: 'Write the charter' }).click();
@@ -209,7 +216,9 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(charter.getByText('Draft', { exact: true })).toBeVisible();
   await main.getByRole('button', { name: `Send to Grace ${tag}` }).click();
   await expect(charter.getByText(`Waiting for Grace ${tag}`)).toBeVisible();
-  await expect(main.getByRole('button', { name: 'Approve' })).toHaveCount(0);
+  // The manager is not a sponsor: theirs is only to approve on the sponsor's behalf.
+  await expect(main.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+  await expect(main.getByRole('button', { name: 'Approve on their behalf' })).toBeVisible();
 
   // They hand the deliverable in; signing it off is not theirs.
   await main.getByRole('link', { name: 'Plan', exact: true }).click();
@@ -242,7 +251,7 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
     await view.getByRole('link', { name: 'Charter', exact: true }).click();
     await hydrated(hers);
     await expect(view.getByText('New clients get lost in email.')).toBeVisible();
-    await view.getByRole('button', { name: 'Approve' }).click();
+    await view.getByRole('button', { name: 'Approve', exact: true }).click();
     await expect(
       view.getByRole('region', { name: 'Project charter' }).getByText('Approved', { exact: true })
     ).toBeVisible();
@@ -282,6 +291,67 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(
     main.getByRole('region', { name: 'Project charter' }).getByText('Approved', { exact: true })
   ).toBeVisible();
+});
+
+test('a charter that needs every sponsor waits for them, or for the manager on their behalf', async ({
+  page,
+  person: _person,
+  request,
+}, testInfo) => {
+  const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+  const grace = await createPerson(request, { displayName: `Grace ${tag}` });
+  const alan = await createPerson(request, { displayName: `Alan ${tag}` });
+  const created = await page.request.post('/api/projects', {
+    data: {
+      name: `Sponsored ${tag}`,
+      members: [grace, alan].map((sponsor) => ({
+        subject: sponsor.subject,
+        role: 'stakeholder',
+        note: null,
+      })),
+      milestones: [],
+    },
+  });
+  expect(created.status(), await created.text()).toBe(201);
+  const { projectId } = await created.json();
+  const base = `/api/projects/${projectId}`;
+  const named = await page.request.patch(base, {
+    data: { sponsors: [grace.subject, alan.subject], charterApproval: 'all' },
+  });
+  expect(named.status(), await named.text()).toBe(200);
+  const drafted = await page.request.post(`${base}/charter`, {
+    data: { text: { why: 'Two sponsors pay for this.' } },
+  });
+  expect(drafted.status(), await drafted.text()).toBe(201);
+  const { id: charterId } = await drafted.json();
+  const sent = await page.request.patch(`${base}/charter/${charterId}`, { data: { step: 'send' } });
+  expect(sent.status()).toBe(200);
+
+  // One of the two says yes: not enough under this project's rule.
+  const yes = await request.patch(`${base}/charter/${charterId}`, {
+    headers: grace.headers,
+    data: { step: 'approve' },
+  });
+  expect(yes.status(), await yes.text()).toBe(200);
+
+  await page.goto(`/projects/${projectId}?tab=charter`);
+  await hydrated(page);
+  const main = page.getByRole('main');
+  const next = main.getByRole('region', { name: 'What happens next' });
+  await expect(next).toContainText(
+    `Grace ${tag} said yes. It needs all of them; still waiting for Alan ${tag}.`
+  );
+  await expect(main.getByRole('region', { name: 'Sponsors' })).toContainText(
+    'every sponsor says yes'
+  );
+
+  // Alan does not use the app: the manager approves on his behalf, and it says so.
+  await next.getByRole('button', { name: 'Approve on their behalf' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
+  const charter = main.getByRole('region', { name: 'Project charter' });
+  await expect(charter.getByText('Approved', { exact: true })).toBeVisible();
+  await expect(charter).toContainText('on the sponsors’ behalf');
+  await expect(main.getByText('Version 1 approved on the sponsors’ behalf')).toBeVisible();
 });
 
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {

@@ -3737,11 +3737,13 @@ exports[`scenarios: m-r platformSettings.update: replaces a stored value; a miss
 exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the first; refused while one is open 1`] = `
 [
   {
+    "approvedBy": [],
     "authorSubject": "bob",
     "body": "sealed body 3",
     "decidedAt": null,
     "decidedBy": null,
     "note": null,
+    "override": false,
     "projectId": "00000000-0000-4000-8000-000000000001",
     "sentAt": null,
     "status": "draft",
@@ -3749,11 +3751,13 @@ exports[`scenarios: m-r projects.addCharter: the next version, as a draft; the f
     "version": 3,
   },
   {
+    "approvedBy": [],
     "authorSubject": "bob",
     "body": "sealed first",
     "decidedAt": null,
     "decidedBy": null,
     "note": null,
+    "override": false,
     "projectId": "00000000-0000-4000-8000-000000000003",
     "sentAt": null,
     "status": "draft",
@@ -3797,13 +3801,28 @@ exports[`scenarios: m-r projects.addMilestone: goes last; first of an empty plan
 ]
 `;
 
+exports[`scenarios: m-r projects.approveCharter: a yes, once however often it is said; another project's 1`] = `
+[
+  true,
+  true,
+  [
+    "ann",
+    "bob",
+    "cat",
+  ],
+  true,
+  false,
+  false,
+]
+`;
+
 exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`] = `
 [
   {
+    "charterApproval": "any",
     "goal": "One place for new clients",
     "name": "Portal",
     "ownerSubject": "ann",
-    "sponsorSubject": null,
     "targetDate": "2027-03-12",
   },
   [
@@ -3819,10 +3838,10 @@ exports[`scenarios: m-r projects.create: with its people and first plan; bare 1`
     "0.1 Stakeholder list null not_started 2026-11-18",
   ],
   {
+    "charterApproval": "any",
     "goal": null,
     "name": "Bare",
     "ownerSubject": "bob",
-    "sponsorSubject": null,
     "targetDate": null,
   },
   [],
@@ -3880,6 +3899,7 @@ exports[`scenarios: m-r projects.deleteMilestone: takes its deliverables; anothe
 exports[`scenarios: m-r projects.get: one; missing 1`] = `
 [
   {
+    "charterApproval": "any",
     "createdAt": {
       "$date": "2026-01-01T00:00:00.000Z",
     },
@@ -3887,7 +3907,6 @@ exports[`scenarios: m-r projects.get: one; missing 1`] = `
     "id": "00000000-0000-4000-8000-000000000001",
     "name": "Portal",
     "ownerSubject": "ann",
-    "sponsorSubject": null,
     "targetDate": "2027-03-12",
     "updatedAt": {
       "$date": "2026-01-01T00:05:00.000Z",
@@ -3901,6 +3920,7 @@ exports[`scenarios: m-r projects.listCharters: by project, oldest version first 
 [
   [
     {
+      "approvedBy": [],
       "authorSubject": "ann",
       "body": "sealed body 1",
       "createdAt": {
@@ -3912,6 +3932,7 @@ exports[`scenarios: m-r projects.listCharters: by project, oldest version first 
       "decidedBy": "cat",
       "id": "00000000-0000-4000-8000-000000000031",
       "note": null,
+      "override": false,
       "projectId": "00000000-0000-4000-8000-000000000001",
       "sentAt": {
         "$date": "2026-01-01T00:10:00.000Z",
@@ -3924,6 +3945,9 @@ exports[`scenarios: m-r projects.listCharters: by project, oldest version first 
       "version": 1,
     },
     {
+      "approvedBy": [
+        "cat",
+      ],
       "authorSubject": "ann",
       "body": "sealed body 2",
       "createdAt": {
@@ -3935,6 +3959,7 @@ exports[`scenarios: m-r projects.listCharters: by project, oldest version first 
       "decidedBy": "cat",
       "id": "00000000-0000-4000-8000-000000000032",
       "note": null,
+      "override": false,
       "projectId": "00000000-0000-4000-8000-000000000001",
       "sentAt": {
         "$date": "2026-01-01T00:20:00.000Z",
@@ -4111,6 +4136,7 @@ exports[`scenarios: m-r projects.member: on it; not on it 1`] = `
     "note": "Sponsor",
     "projectId": "00000000-0000-4000-8000-000000000001",
     "role": "stakeholder",
+    "sponsor": true,
     "subject": "cat",
   },
   null,
@@ -4124,6 +4150,7 @@ exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping
     "note": "Training",
     "projectId": "00000000-0000-4000-8000-000000000002",
     "role": "contributor",
+    "sponsor": false,
     "subject": "cat",
   },
   {
@@ -4134,6 +4161,7 @@ exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping
     "note": null,
     "projectId": "00000000-0000-4000-8000-000000000001",
     "role": "product_owner",
+    "sponsor": true,
     "subject": "cat",
   },
   true,
@@ -4141,13 +4169,15 @@ exports[`scenarios: m-r projects.putMember: adds; changes role and note, keeping
 ]
 `;
 
-exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's and their project has no sponsor; not on it 1`] = `
+exports[`scenarios: m-r projects.removeMember: their deliverables become nobody's and their yes to a waiting charter goes; not on it 1`] = `
 [
   true,
+  [
+    "1: ",
+    "2: cat",
+    "1: bob",
+  ],
   true,
-  true,
-  null,
-  "bob",
   null,
   [
     "Pilot client list: ann",
@@ -4161,15 +4191,26 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
 ]
 `;
 
+exports[`scenarios: m-r projects.setSponsors: exactly these, of the people on it; none 1`] = `
+[
+  [
+    "portal ann",
+    "portal bob",
+  ],
+  [],
+  true,
+]
+`;
+
 exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
 [
   true,
   true,
   {
+    "charterApproval": "all",
     "goal": "Portal goal",
     "name": "Client portal",
     "ownerSubject": "bob",
-    "sponsorSubject": "cat",
     "targetDate": null,
   },
   true,
@@ -4177,10 +4218,11 @@ exports[`scenarios: m-r projects.update: given fields only; missing 1`] = `
 ]
 `;
 
-exports[`scenarios: m-r projects.updateCharter: given fields only; another project's 1`] = `
+exports[`scenarios: m-r projects.updateCharter: given fields only, a draft again loses its yeses; another project's 1`] = `
 [
   true,
   {
+    "approvedBy": [],
     "authorSubject": "ann",
     "body": "sealed body 1",
     "decidedAt": {
@@ -4188,6 +4230,7 @@ exports[`scenarios: m-r projects.updateCharter: given fields only; another proje
     },
     "decidedBy": "cat",
     "note": "sealed note",
+    "override": true,
     "projectId": "00000000-0000-4000-8000-000000000002",
     "sentAt": {
       "$date": "2026-01-01T00:10:00.000Z",

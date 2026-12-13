@@ -9,6 +9,7 @@
 
 import { Badge, Button, Card, Notice } from '@renkei/ui';
 import {
+  APPROVAL_RULE_LABEL,
   CHARTER_LISTS,
   CHARTER_WHY_LABEL,
   charterHistory,
@@ -18,10 +19,12 @@ import {
   type CharterView,
 } from '@/lib/projects/charter';
 import { shortDay } from '@/lib/projects/plan';
-import { calls, charterForm, charterOffers } from './project-screen.model';
+import { approvalLine, calls, charterForm, charterOffers } from './project-screen.model';
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
+/** A row of presses: they wrap as whole buttons, never inside one. */
+const BUTTONS = 'flex flex-wrap gap-2 [&>button]:whitespace-nowrap';
 
 export default function CharterTab({ state, dispatch, act, today }: TabProps) {
   const { project, me, busy } = state;
@@ -30,7 +33,9 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
   const open = openCharter(project.charters);
   const nameOf = (subject: string | null) =>
     project.members.find((member) => member.subject === subject)?.name ?? 'Someone who has left';
-  const sponsor = project.sponsorSubject ? nameOf(project.sponsorSubject) : null;
+  const sponsors = project.sponsors.map(nameOf);
+  const sponsor =
+    sponsors.length === 0 ? null : sponsors.length === 1 ? sponsors[0] : 'the sponsors';
   const on = (iso: string) => shortDay(iso.slice(0, 10), today);
   const to = calls(project.id);
   const write = () => dispatch({ type: 'opened', form: charterForm(project) });
@@ -52,7 +57,8 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
                 <>
                   <Badge tone="green">Approved</Badge>
                   <span>
-                    by {nameOf(shown.decidedBy)}, sponsor
+                    by {nameOf(shown.decidedBy)}
+                    {shown.override ? ', on the sponsors’ behalf' : ', sponsor'}
                     {shown.decidedAt ? ` · ${on(shown.decidedAt)}` : ''} · version {shown.version}
                   </span>
                 </>
@@ -112,19 +118,21 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
                 <footer className="mt-1 text-xs text-gray-500">{nameOf(open.decidedBy)}</footer>
               </blockquote>
             ) : null}
-            {open.status === 'waiting' && !may.decide ? (
-              <p className={`mt-1 ${MUTED}`}>Nothing changes until they say yes.</p>
+            {open.status === 'waiting' ? (
+              <p className={`mt-1 ${MUTED}`}>{approvalLine(project, open)}</p>
             ) : null}
             {may.sendRefusal ? <p className={`mt-1 ${MUTED}`}>{may.sendRefusal}</p> : null}
-            <div className="mt-3 flex flex-wrap gap-2">
-              {may.decide ? (
+            <div className={`mt-3 ${BUTTONS}`}>
+              {may.approve ? (
+                <Button
+                  disabled={busy}
+                  onClick={() => void act(to.charterStep(open.id, 'approve'))}
+                >
+                  Approve
+                </Button>
+              ) : null}
+              {may.sendBack ? (
                 <>
-                  <Button
-                    disabled={busy}
-                    onClick={() => void act(to.charterStep(open.id, 'approve'))}
-                  >
-                    Approve
-                  </Button>
                   <Button
                     variant="secondary"
                     disabled={busy}
@@ -138,6 +146,17 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
                     Send back with a note
                   </Button>
                 </>
+              ) : null}
+              {may.override && !may.approve ? (
+                <Button
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    dispatch({ type: 'opened', form: { kind: 'overrideCharter', id: open.id } })
+                  }
+                >
+                  Approve on their behalf
+                </Button>
               ) : null}
               {may.edit ? (
                 <>
@@ -167,7 +186,7 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
           <Card padding="lg">
             <h2 className="font-semibold">Changing the charter</h2>
             <p className={`mt-1 ${MUTED}`}>
-              Anyone on the project can suggest a change. It takes effect when the sponsor says yes.
+              Anyone on the project can suggest a change. It takes effect when it is approved.
             </p>
             {may.write ? (
               <Button
@@ -182,14 +201,28 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
           </Card>
         ) : null}
 
-        <Card padding="lg" role="region" aria-label="Sponsor">
-          <h2 className="font-semibold">Sponsor</h2>
-          <p className={`mt-1 ${MUTED}`}>
-            {sponsor
-              ? `${sponsor} says yes to the charter and to changes to it.`
-              : 'Nobody yet. The sponsor is the person who says yes to the charter.'}
-          </p>
-          {may.sponsor ? (
+        <Card padding="lg" role="region" aria-label="Sponsors">
+          <h2 className="font-semibold">{sponsors.length > 1 ? 'Sponsors' : 'Sponsor'}</h2>
+          {sponsors.length > 1 ? (
+            <>
+              <ul className="mt-1 text-sm">
+                {sponsors.map((name) => (
+                  <li key={name}>{name}</li>
+                ))}
+              </ul>
+              <p className={`mt-1 ${MUTED}`}>
+                The charter is approved when{' '}
+                {APPROVAL_RULE_LABEL[project.charterApproval].toLowerCase()}.
+              </p>
+            </>
+          ) : (
+            <p className={`mt-1 ${MUTED}`}>
+              {sponsor
+                ? `${sponsor} says yes to the charter and to changes to it.`
+                : 'Nobody yet. A sponsor is someone who says yes to the charter.'}
+            </p>
+          )}
+          {may.sponsors ? (
             <Button
               variant="secondary"
               size="sm"
@@ -197,11 +230,15 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
               onClick={() =>
                 dispatch({
                   type: 'opened',
-                  form: { kind: 'sponsor', sponsorSubject: project.sponsorSubject ?? '' },
+                  form: {
+                    kind: 'sponsors',
+                    chosen: project.sponsors,
+                    rule: project.charterApproval,
+                  },
                 })
               }
             >
-              {sponsor ? 'Change sponsor' : 'Name a sponsor'}
+              {sponsor ? 'Change sponsors' : 'Name a sponsor'}
             </Button>
           ) : null}
         </Card>
