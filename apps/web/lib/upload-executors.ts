@@ -192,11 +192,12 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
   if (!through.ok) return { ok: false, detail: through.refusal };
   // resolveConfluenceAccess reads only the subject and the organization
   // account from the context.
-  const access = await resolveConfluenceAccess({
+  const context = {
     ...graphContextOf(slot),
     ...(through.accountId ? { confluenceOrganizationAccountId: through.accountId } : {}),
-    // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
-  } as MCPToolContext);
+  };
+  // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
+  const access = await resolveConfluenceAccess(context as MCPToolContext);
   if (typeof access === 'string') return { ok: false, detail: access };
 
   const form = new FormData();
