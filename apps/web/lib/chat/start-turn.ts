@@ -15,6 +15,9 @@
  * settled and the token revoked.
  */
 
+import { PROJECT_TOOLS } from '@renkei/agents';
+import { projectAsk } from '@/lib/projects/ask';
+import { PROJECTS_CONNECTOR } from '@/lib/mcp-tools/projects';
 import { after } from 'next/server';
 import {
   getDataStore,
@@ -83,6 +86,7 @@ import {
   CODE_SPACE_EAGER_TOOLS,
   effectiveToolConfig,
   spaceToolConfig,
+  withRequiredConnectors,
 } from './tool-config';
 import { getDefaultChatTools } from './tool-prefs';
 import { getChatToolPermissionPrefs } from './permission-prefs';
@@ -764,6 +768,14 @@ async function executeTurnBody(
   const preparingSince = Date.now();
   try {
     const space = input.chat.spaceId ? await getSpaceRow(input.chat.spaceId) : null;
+    // A chat about a project (lib/projects/ask.ts): its assistant is told
+    // the project as the asker has it today. A stakeholder's chat reads
+    // and sends requests and has no other tool; everyone else also has
+    // the project's own tools beside theirs.
+    const project = input.chat.projectId
+      ? await projectAsk(input.chat.projectId, input.session.subject)
+      : null;
+    const fixedTools = input.localTools ?? (project?.readOnly ? project.tools : undefined);
     // The space's content — instructions, memory, files — under its own key.
     const spaceCipher = space ? await spaceCipherById(space.id) : null;
     const defaultsKind = space?.kind === 'code' ? 'code' : 'chat';
@@ -800,7 +812,7 @@ async function executeTurnBody(
     // A code space's chats always carry the Bitbucket connector on top
     // of whatever was chosen (tool-config.ts): the code_* tools push, the
     // connector's tools open the pull request.
-    const toolConfig = spaceToolConfig(
+    const chosenTools = spaceToolConfig(
       effectiveToolConfig(
         input.chat.toolConfig,
         space?.toolConfig ?? null,
@@ -809,6 +821,11 @@ async function executeTurnBody(
       ),
       space?.kind
     );
+    const toolConfig = !project
+      ? chosenTools
+      : project.readOnly
+        ? { connectors: [] }
+        : withRequiredConnectors(chosenTools, [PROJECTS_CONNECTOR]);
     // A code space's turn is a working session with far higher limits
     // than an ordinary chat's (lib/code/turn.ts); the tool surface lives
     // as long as the turn may.
@@ -838,6 +855,8 @@ async function executeTurnBody(
       // A code chat is told to open the pull request by name: those tools
       // are offered up front rather than behind find_tools.
       ...(defaultsKind === 'code' ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
+      // A chat about a project is offered the project's tools by name.
+      ...(project && !project.readOnly ? { eager: { tools: PROJECT_TOOLS } } : {}),
     }).then((surface) => {
       if (released) void surface.release();
       else release = surface.release;
@@ -873,7 +892,7 @@ async function executeTurnBody(
       // The roster a chat's sub-agent picks from; a code space's chat has
       // no such sub-agent (see `delegate` below), nor does a caller with
       // its own local tools.
-      input.localTools || space?.kind === 'code' ? null : listChatModels(),
+      fixedTools || space?.kind === 'code' ? null : listChatModels(),
       surfacing,
     ]);
     // Compaction runs before history is built, not as a background sweep:
@@ -1012,15 +1031,14 @@ async function executeTurnBody(
     // reading tools, connector and local alike, on a model picked from
     // the org's roster. A code space's chat has code_delegate instead,
     // over its checkout, and is not offered a second way to delegate.
-    const chatTools =
-      input.localTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
+    const chatTools = fixedTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
     // Agents in chat (agent-asks.ts): an ordinary chat or chat space may
     // hand one of the person's agents a task. The agent acts on its own
     // owner's accounts, so org read-only mode offers no way to start one;
     // a code space's chat has its own sub-agents instead. A brief that
     // cannot be read is not worth failing the turn over: the chat simply
     // goes without agents this once.
-    const agentsOffered = !input.localTools && space?.kind !== 'code' && !readOnly;
+    const agentsOffered = !fixedTools && space?.kind !== 'code' && !readOnly;
     const agents = agentsOffered
       ? await agentAsksBrief({
           subject: input.session.subject,
@@ -1061,8 +1079,9 @@ async function executeTurnBody(
     // A blocked local tool is withheld the same way a blocked connector
     // tool is: the model is never offered a verb it may not use.
     const baseLocalTools = (
-      input.localTools ?? [
+      fixedTools ?? [
         ...chatTools,
+        ...(project?.tools ?? []),
         ...(delegate ? [delegate] : []),
         ...botTools,
         ...(code?.tools ?? []),
@@ -1071,7 +1090,7 @@ async function executeTurnBody(
     ).filter((tool) => !denied.has(tool.def.name));
     // The task list (tasks/tools.ts) is built in: every chat has it, and
     // no preference blocks it — it acts only on the chat's own plan.
-    if (!input.localTools) baseLocalTools.push(...taskTools());
+    if (!fixedTools) baseLocalTools.push(...taskTools());
     // Offered even with nothing to find: a new chat starts with core
     // connectors only, and its model should still find the tool when asked.
     // What find_tools searches: the enabled connectors' tools beyond the
@@ -1139,7 +1158,8 @@ async function executeTurnBody(
         voice: input.voice === true,
         hasDelegate: delegate !== null,
         // A caller with its own local tools offers only those.
-        hasTasks: !input.localTools,
+        hasTasks: !fixedTools,
+        projectBrief: project?.brief ?? null,
         // outlook_search_users is a `microsoft` tool, not a core connector, so
         // it is almost always in `discoverable` rather than offered up front —
         // the brief has to work whichever bucket it is in.

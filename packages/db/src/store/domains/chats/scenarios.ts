@@ -285,6 +285,46 @@ export const chatScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'chats.listInProject',
+    name: 'the unarchived chats about one project, newest first, limited',
+    fixture: {
+      ...fixture,
+      projects: [
+        { id: uid(260), owner_subject: ANN, name: 'Portal', created_at: at(0), updated_at: at(0) },
+      ],
+      chats: [
+        ...(fixture.chats ?? []),
+        {
+          id: uid(261),
+          owner_subject: BOB,
+          project_id: uid(260),
+          created_at: at(1),
+          updated_at: at(20),
+        },
+        {
+          id: uid(262),
+          owner_subject: ANN,
+          project_id: uid(260),
+          created_at: at(1),
+          updated_at: at(25),
+        },
+        {
+          id: uid(263),
+          owner_subject: ANN,
+          project_id: uid(260),
+          archived_at: at(26),
+          created_at: at(1),
+          updated_at: at(26),
+        },
+      ],
+    },
+    run: async (store) => [
+      ids(await store.chats.listInProject(uid(260), 10)),
+      ids(await store.chats.listInProject(uid(260), 1)),
+      ids(await store.chats.listInProject(uid(264), 10)),
+    ],
+  },
+  {
     method: 'chats.deleteAbandoned',
     name: 'never written in, old enough, holding nothing; ids sorted',
     fixture: {

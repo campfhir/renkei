@@ -7,6 +7,8 @@ const STEP = { charter: uid(11), design: uid(12), floor: uid(13) };
 const BOT = { writer: uid(41), watcher: uid(42), bobs: uid(43) };
 const RUN = { first: uid(51), second: uid(52), other: uid(53) };
 const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
+const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
+const FILE = { brief: uid(71), notes: uid(72) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
 function project(id: string, owner: string, name: string, minute: number) {
@@ -98,6 +100,34 @@ function bot(id: string, owner: string, name: string) {
   };
 }
 
+function request(id: string, projectId: string, minute: number, status = 'open') {
+  return {
+    id,
+    project_id: projectId,
+    asked_by: CAT,
+    body: `sealed request ${minute}`,
+    status,
+    answered_by: status === 'open' ? null : ANN,
+    answered_at: status === 'open' ? null : at(minute + 5),
+    note: status === 'open' ? null : 'sealed note',
+    deliverable_id: status === 'accepted' ? WORK.emails : null,
+    created_at: at(minute),
+  };
+}
+
+function file(id: string, minute: number) {
+  return {
+    id,
+    owner_subject: BOB,
+    blob_key: `blob/${id}`,
+    filename: `file-${minute}.txt`,
+    content_type: 'text/plain',
+    size_bytes: '100',
+    created_at: at(minute),
+    updated_at: at(minute),
+  };
+}
+
 function ask(runId: string, deliverableId: string, agentId: string, minute: number) {
   return {
     run_id: runId,
@@ -146,6 +176,17 @@ const fixture = {
     { project_id: PROJECT.portal, agent_id: BOT.writer, brought_by: BOB, created_at: at(8) },
     { project_id: PROJECT.portal, agent_id: BOT.watcher, brought_by: ANN, created_at: at(7) },
     { project_id: PROJECT.move, agent_id: BOT.writer, brought_by: BOB, created_at: at(7) },
+  ],
+  project_requests: [
+    request(ASK.taken, PROJECT.portal, 30, 'accepted'),
+    request(ASK.open, PROJECT.portal, 31),
+    request(ASK.moves, PROJECT.move, 32),
+  ],
+  artifacts: [file(FILE.brief, 40), file(FILE.notes, 41)],
+  project_files: [
+    { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
+    { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
+    { project_id: PROJECT.move, artifact_id: FILE.brief, added_by: BOB, created_at: at(43) },
   ],
   project_bot_asks: [
     ask(RUN.second, WORK.flow, BOT.writer, 22),
@@ -590,6 +631,96 @@ export const projectScenarios: Scenario<DataStore>[] = [
     run: async (store) => [
       await store.projects.listBotAsks(PROJECT.portal, WORK.flow),
       await store.projects.listBotAsks(PROJECT.move, WORK.flow),
+    ],
+  },
+  {
+    method: 'projects.addRequest',
+    name: 'recorded open, newest first in the list',
+    fixture,
+    run: async (store) => {
+      const id = await store.projects.addRequest(PROJECT.portal, {
+        askedBy: BOB,
+        body: 'sealed new request',
+      });
+      const [newest, ...rest] = await store.projects.listRequests(PROJECT.portal);
+      return [
+        newest?.id === id,
+        newest && { askedBy: newest.askedBy, body: newest.body, status: newest.status },
+        rest.map((row) => row.id),
+      ];
+    },
+  },
+  {
+    method: 'projects.listRequests',
+    name: "one project's, newest first; none",
+    fixture,
+    run: async (store) => [
+      await store.projects.listRequests(PROJECT.portal),
+      (await store.projects.listRequests(PROJECT.move)).map((row) => row.id),
+      await store.projects.listRequests(PROJECT.bobs),
+    ],
+  },
+  {
+    method: 'projects.answerRequest',
+    name: "an open one is answered once; not another project's",
+    fixture,
+    run: async (store) => {
+      const answer = {
+        status: 'accepted',
+        answeredBy: ANN,
+        answeredAt: at(50),
+        note: 'sealed answer',
+        deliverableId: WORK.list,
+      };
+      return [
+        await store.projects.answerRequest(PROJECT.move, ASK.open, answer),
+        await store.projects.answerRequest(PROJECT.portal, ASK.open, answer),
+        await store.projects.answerRequest(PROJECT.portal, ASK.open, {
+          ...answer,
+          status: 'declined',
+        }),
+        await store.projects.answerRequest(PROJECT.portal, ASK.taken, answer),
+        (await store.projects.listRequests(PROJECT.portal)).find((row) => row.id === ASK.open),
+      ];
+    },
+  },
+  {
+    method: 'projects.listFiles',
+    name: 'by project, oldest first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listFiles([PROJECT.move, PROJECT.portal, PROJECT.bobs]),
+      await store.projects.listFiles([]),
+    ],
+  },
+  {
+    method: 'projects.addFile',
+    name: 'once per project',
+    fixture,
+    run: async (store) => [
+      await store.projects.addFile(PROJECT.move, FILE.notes, ANN),
+      await store.projects.addFile(PROJECT.move, FILE.notes, BOB),
+      (await store.projects.listFiles([PROJECT.move])).map((row) => [row.artifactId, row.addedBy]),
+    ],
+  },
+  {
+    method: 'projects.removeFile',
+    name: 'off one project, kept on the other',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeFile(PROJECT.portal, FILE.brief),
+      await store.projects.removeFile(PROJECT.portal, FILE.brief),
+      await store.projects.listFileProjects(FILE.brief),
+    ],
+  },
+  {
+    method: 'projects.listFileProjects',
+    name: 'every project that holds it',
+    fixture,
+    run: async (store) => [
+      await store.projects.listFileProjects(FILE.brief),
+      await store.projects.listFileProjects(FILE.notes),
+      await store.projects.listFileProjects(uid(79)),
     ],
   },
   {

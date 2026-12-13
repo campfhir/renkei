@@ -1,7 +1,7 @@
 # Projects — design
 
-Written 2026-12-13, with stage 2, and brought up to date with stage 3.
-Stages 1 to 3 are code; the rest is the agreed direction.
+Written 2026-12-13, with stage 2, and brought up to date with each stage
+since. Stages 1 to 5 are code; stage 6 is the agreed direction.
 
 ## What a project is
 
@@ -59,6 +59,9 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverables` — the work under a milestone: whose it is, when
   it is due (its milestone's day when it has none of its own), and one of
   not started, in progress, in review, done.
+- `project_requests` and `project_files` (migration 244), and
+  `chats.project_id` for a chat about a project ("Asking, requests and
+  files", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
   each in and what it is there for (`focus`, migration 243); a
   deliverable names the bot it was handed to; `project_bot_asks` keeps
@@ -193,14 +196,57 @@ The rules are `lib/projects/bots.ts`; starting and reading the runs is
 `bot-work.ts`. Left for later: a teammate asking someone else's bot and
 per-project limits on what a bot may do.
 
+## Asking, requests and files
+
+**Ask.** Anyone on a project asks its assistant about it from the Ask
+tab. It is an ordinary chat that is about the project
+(`chats.project_id`, migration 244): each turn the assistant is told the
+project as the asker has it that day — goal, people, bots, the plan, the
+charter in force, the requests, the files (`askBrief`,
+`lib/projects/asking.ts`; `lib/projects/ask.ts` hands it to the turn).
+
+- A **stakeholder's** chat has two tools and no others: read one of the
+  project's files, and send a request. It reads; it cannot change
+  anything, on the project or anywhere else.
+- **Everyone else** also has their own tools and the project's
+  (`project_*`), which change what that person may change and ask first,
+  as any change from a chat does.
+
+A question is asked one of two ways. A **quick question** is a
+temporary chat: only the asker ever reads it, and it is cleared after a
+day. A **kept conversation** is read by the asker and the project
+manager, nobody else (`readsAsk`; `resolveChatAccess`); its key is
+wrapped under the project's so the manager opens it without the asker.
+
+**Requests.** Nobody hands out work by asking. What a person wants done
+or changed is a request (`project_requests`): typed on the Requests tab,
+or sent by the assistant once the person says yes to its card. The
+project manager and product owner are told, and either answers it once:
+takes it on as a deliverable under a milestone (unassigned, for them to
+give to a person), answers it with a note, or declines it with one. The
+asker is told. A stakeholder sees their own requests; everyone else sees
+all of them. What was asked and what was answered are sealed under the
+project key. A bot does not answer requests.
+
+**Files.** The Files tab holds the documents a project works from
+(`project_files`). A file is an artifact in its adder's library, put on
+the project with its key wrapped under the project's, so everyone on the
+project opens it (`resolveArtifactAccess`) and the assistant reads it.
+Everyone but a stakeholder adds and removes them; taking one off leaves
+it in its owner's library.
+
+Left for later: project memory and the assistant's own instructions, a
+bot answering a stakeholder, and chats shared with the whole project.
+
 ## What waits on someone
 
 The Overview lists what is waiting on the person looking: a charter to
 approve, work to sign off, something of theirs that came back with a
-note, a project with no charter yet. The same moments write a
+note, a project with no charter yet, requests to answer. The same moments write a
 notification (and a push) to whoever it now waits on, and to whoever was
 waiting for the answer: a charter sent, approved or sent back; a
-deliverable handed in, signed off or sent back. These are always on in
+deliverable handed in, signed off or sent back; a request sent or
+answered. These are always on in
 the app; there is no per-person setting for them yet, and no email or
 WebEx copy.
 
@@ -208,11 +254,13 @@ WebEx copy.
 
 `/projects` lists the projects a person is on. `/projects/new` starts one:
 a name, what it is for, when, who, and a starter plan or a blank one.
-`/projects/[id]` has a tab each for the Overview, the Plan, the Charter
-and the People, and a page for each deliverable. Behaviour is in the
-models beside the components (`new-project.model.ts`,
-`project-screen.model.ts`, `bot-work.model.ts`) and the rules in `lib/projects/` (`roles.ts`,
-`charter.ts`, `sign-off.ts`, `bots.ts`); `e2e/projects.spec.ts` walks the paths end
+`/projects/[id]` has a tab each for the Overview, the Plan, the Charter,
+the People, Ask, Requests and Files, and a page for each deliverable.
+Behaviour is in the models beside the components (`new-project.model.ts`,
+`project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
+`requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
+`lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
+`asking.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
 taken to approved and signed off by two people, and a bot brought in,
 handed a deliverable, doing it and handing it in, read by a teammate.
@@ -232,13 +280,21 @@ Alt+P opens Projects; Spaces moved to Alt+S.
    hands them work that was given to them, or lets them take the lead;
    a bot works as its person, and what a person decides waits for its
    owner. _Done._
-5. **Stakeholders ask.** A project assistant that answers from the plan; a
-   stakeholder's instruction becomes a request the project manager
-   answers. A project's own files and chats.
+5. **Stakeholders ask.** A project assistant that answers from the plan,
+   in a quick question nobody keeps or a conversation the asker and
+   project manager read; a request the project manager or product owner
+   takes on, answers or declines; a project's own files. _Done._
 6. **Updates.** A weekly update drafted from the plan and the week's work,
    posted by a person.
 
 ## Decided
+
+- A question can be asked without leaving a record: a quick question is
+  the asker's alone and is cleared after a day.
+- A kept conversation with the assistant is read by its asker and the
+  project manager only.
+- The project manager or the product owner answers a request.
+- Everyone but a stakeholder keeps the project's files.
 
 - Work is assigned to a person, never to a bot: the person is
   accountable and delegates to their own bots.

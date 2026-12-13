@@ -77,7 +77,7 @@ export default function OverviewTab({ state, today }: TabProps) {
                     href={
                       item.deliverableId
                         ? `/projects/${project.id}/deliverables/${item.deliverableId}`
-                        : `/projects/${project.id}?tab=charter`
+                        : `/projects/${project.id}?tab=${item.kind === 'requests_to_answer' ? 'requests' : 'charter'}`
                     }
                     className={buttonClass('secondary', 'sm')}
                   >

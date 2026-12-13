@@ -9,6 +9,10 @@
  * `temporary: true` starts a temporary chat (lib/chat/temporary.ts),
  * which stands outside spaces.
  *
+ * `projectId` starts a chat about a project the person is on
+ * (lib/projects/ask.ts); temporary there is a quick question nobody else
+ * reads.
+ *
  * Creating a chat in a code space also starts preparing its checkout —
  * the space's clone and the chat's worktree — in the background
  * (lib/code/checkout.ts), as does opening one ([chatId]/route.ts).
@@ -23,6 +27,7 @@ import { loadChatSidebar } from '@/lib/chat/sidebar';
 import { createChat } from '@/lib/chat/store';
 import { getSpaceRow } from '@/lib/chat/spaces';
 import { resolveResourceAccess } from '@/lib/chat/access';
+import { projectAccess } from '@/lib/projects/projects';
 import { parseToolConfig } from '@/lib/chat/tool-config';
 import { TEMPORARY_OUTSIDE_SPACES } from '@/lib/chat/temporary';
 import { startCheckoutPreparation } from '@/lib/code/checkout';
@@ -48,6 +53,13 @@ export async function POST(request: NextRequest): Promise<Response> {
     if (!access) return jsonError(404, 'not-found', 'No such space');
     spaceId = body.spaceId;
   }
+  // A chat about a project (its Ask tab): anyone on the project starts one.
+  let projectId: string | null = null;
+  if (typeof body.projectId === 'string' && body.projectId && !spaceId) {
+    if (!(await projectAccess(session.subject, body.projectId)))
+      return jsonError(404, 'not-found', 'No such project');
+    projectId = body.projectId;
+  }
   const temporary = body.temporary === true;
   if (temporary && spaceId) {
     return jsonError(400, 'temporary-space', TEMPORARY_OUTSIDE_SPACES);
@@ -68,6 +80,7 @@ export async function POST(request: NextRequest): Promise<Response> {
   const chatId = await createChat({
     ...input,
     spaceId,
+    projectId,
     autoMode: space?.kind === 'code',
     temporary,
   });

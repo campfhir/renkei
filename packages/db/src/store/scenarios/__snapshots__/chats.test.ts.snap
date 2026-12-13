@@ -2727,6 +2727,7 @@ exports[`scenarios: chats chats.get: whole record, JSON parsed; missing is null 
     },
     "llmModelId": null,
     "ownerSubject": "ann",
+    "projectId": null,
     "spaceId": null,
     "temporary": false,
     "thinkingEnabled": false,
@@ -2755,6 +2756,7 @@ exports[`scenarios: chats chats.get: whole record, JSON parsed; missing is null 
     },
     "llmModelId": null,
     "ownerSubject": "ann",
+    "projectId": null,
     "spaceId": "00000000-0000-4000-8000-000000000102",
     "temporary": false,
     "thinkingEnabled": false,
@@ -2813,6 +2815,19 @@ exports[`scenarios: chats chats.listIdsUpdatedBefore: anyone’s, oldest first, 
     "00000000-0000-4000-8000-000000000207",
     "00000000-0000-4000-8000-000000000201",
     "00000000-0000-4000-8000-000000000202",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: chats chats.listInProject: the unarchived chats about one project, newest first, limited 1`] = `
+[
+  [
+    "00000000-0000-4000-8000-000000000262",
+    "00000000-0000-4000-8000-000000000261",
+  ],
+  [
+    "00000000-0000-4000-8000-000000000262",
   ],
   [],
 ]

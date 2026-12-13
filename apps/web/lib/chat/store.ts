@@ -13,13 +13,15 @@ import { parseChatToolAnswers, type ChatToolAnswers } from './chat-permissions';
 import { resolveTenantBlobStore } from '@renkei/blob-store';
 import { isUuid } from '@/lib/uuid';
 import { parseToolConfig, toolConfigJson, type ChatToolConfig } from './tool-config';
-import { createKey, deleteKey, wrapKeyUnderSpace } from './chat-keys';
+import { createKey, deleteKey, wrapKeyUnder, wrapKeyUnderSpace } from './chat-keys';
 import { preferredChatModelId } from './preferred-model';
 
 export interface ChatRow {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
+  /** The project the chat asks about (lib/projects/ask.ts); null for none. */
+  projectId: string | null;
   title: string | null;
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
@@ -114,6 +116,8 @@ export async function listChatsById(chatIds: string[]): Promise<ChatRow[]> {
 export async function createChat(input: {
   ownerSubject: string;
   spaceId: string | null;
+  /** The project the chat asks about; never with a space. */
+  projectId?: string | null;
   /** Null takes the space's model, else the owner's preferred one (preferred-model.ts). */
   llmModelId: string | null;
   toolConfig: ChatToolConfig | null;
@@ -126,6 +130,7 @@ export async function createChat(input: {
   const id = await getDataStore().chats.create({
     ownerSubject: input.ownerSubject,
     spaceId: input.spaceId,
+    projectId: input.projectId ?? null,
     llmModelId: input.llmModelId ?? (await preferredChatModelId(input.ownerSubject, input.spaceId)),
     toolConfig: input.toolConfig ? toolConfigJson(input.toolConfig) : null,
     thinkingEnabled: input.thinkingEnabled,
@@ -138,6 +143,12 @@ export async function createChat(input: {
   const chat = { id, ownerSubject: input.ownerSubject };
   await createKey('chat', chat);
   if (input.spaceId) await wrapKeyUnderSpace(chat, input.spaceId);
+  // A kept chat about a project also opens under the project's key, so
+  // its project manager reads it (access.ts) without the asker's session.
+  // A quick question is the asker's alone.
+  if (input.projectId && !input.temporary) {
+    await wrapKeyUnder('chat', chat, { kind: 'project', resourceId: input.projectId });
+  }
   return id;
 }
 

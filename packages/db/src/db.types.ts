@@ -569,6 +569,7 @@ export interface Chats {
   last_message_at: Timestamp | null;
   llm_model_id: string | null;
   owner_subject: string;
+  project_id: string | null;
   request_overhead_tokens: number | null;
   space_id: string | null;
   temporary: Generated<boolean>;
@@ -1679,6 +1680,13 @@ export interface ProjectDeliverables {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ProjectFiles {
+  added_by: string;
+  artifact_id: string;
+  created_at: Generated<Timestamp>;
+  project_id: string;
+}
+
 export interface ProjectMembers {
   added_by: string;
   bots_lead: Generated<boolean>;
@@ -1698,6 +1706,19 @@ export interface ProjectMilestones {
   name: string;
   position: number;
   project_id: string;
+}
+
+export interface ProjectRequests {
+  answered_at: Timestamp | null;
+  answered_by: string | null;
+  asked_by: string;
+  body: string;
+  created_at: Generated<Timestamp>;
+  deliverable_id: string | null;
+  id: Generated<string>;
+  note: string | null;
+  project_id: string;
+  status: Generated<string>;
 }
 
 export interface Projects {
@@ -2336,8 +2357,10 @@ export interface DB {
   project_charter_approvals: ProjectCharterApprovals;
   project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;
+  project_files: ProjectFiles;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
+  project_requests: ProjectRequests;
   projects: Projects;
   prompt_libraries: PromptLibraries;
   prompts: Prompts;

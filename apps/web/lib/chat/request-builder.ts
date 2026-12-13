@@ -133,6 +133,8 @@ export interface SystemPromptInput {
    * absent when there is nobody to ask and nothing asked.
    */
   agentsBrief?: string | null;
+  /** What a chat about a project is told of it (lib/projects/asking.ts). */
+  projectBrief?: string | null;
   /**
    * The person's IANA zone as their browser reported it (time-zone.ts);
    * null when it did not say. Named so the model reads "today" and "now"
@@ -500,6 +502,8 @@ export function buildSystemPrompt(input: SystemPromptInput): string {
   if (input.hasDelegate) {
     sections.push(DELEGATE_BRIEF);
   }
+  if (input.projectBrief) sections.push(input.projectBrief);
+
   if (input.agentsBrief) {
     sections.push(input.agentsBrief);
   }

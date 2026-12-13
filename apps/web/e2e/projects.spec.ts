@@ -6,8 +6,10 @@
  * the same project, the plan at phone width, and one charter and one
  * deliverable taken from written to approved and signed off by two
  * people, each opening what the other sealed under the project's key,
- * and a bot brought in and handed a deliverable, which it works on and
- * hands in itself.
+ * a bot brought in and handed a deliverable, which it works on and
+ * hands in itself, and a stakeholder asking the project's assistant,
+ * which sends their request for the manager to take on, with a file the
+ * whole project opens.
  *
  * The rules are the model tests': what Create sends and when it is on
  * (new-project.model.test.ts), what each role is offered and what a form
@@ -26,7 +28,7 @@ import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
 import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
-import { addStubModel, removeModel, stubScript, toolStep } from './support/stub-model';
+import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -476,6 +478,150 @@ test.describe('a bot on a project', () => {
       }
     } finally {
       await page.request.delete(`/api/agents/${agentId}`);
+      await removeModel(page.request, modelId);
+    }
+  });
+});
+
+test.describe('asking about a project', () => {
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('a stakeholder asks the assistant, which sends their request; the manager reads it and takes it on', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const hedy = await createPerson(request, { displayName: `Hedy ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Portal ${tag}`,
+        members: [{ subject: hedy.subject, role: 'stakeholder', note: 'Finance' }],
+        milestones: [{ name: 'Design signed off', dueDate: null, deliverables: [] }],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const modelId = await addStubModel(page.request, tag);
+    const wanted = `Add a pricing page ${tag}`;
+    const reply = `Sent to the project manager, ${tag}.`;
+    const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
+    try {
+      await signIn(context, hedy);
+      const hers = await context.newPage();
+      const chosen = await hers.request.patch('/api/preferences', {
+        data: { chatModel: { modelId } },
+      });
+      expect(chosen.status()).toBe(200);
+
+      // The stakeholder asks; the assistant has the one thing it may do for them.
+      await hers.goto(`/projects/${projectId}?tab=ask`);
+      await hydrated(hers);
+      const hersMain = hers.getByRole('main');
+      await expect(hersMain.getByText('It cannot change anything')).toBeVisible();
+      await expect(
+        hersMain.getByText('Kept: you and the project manager can read it later.')
+      ).toBeVisible();
+      await hersMain
+        .getByLabel('Your question')
+        .fill(
+          scripted('Can we get a pricing page?', [
+            toolStep('project_send_request', { request: wanted }),
+            { text: reply },
+          ])
+        );
+      const started = hers.waitForRequest(
+        (sent) => sent.method() === 'POST' && sent.url().endsWith('/api/chat/chats')
+      );
+      await hersMain.getByRole('button', { name: 'Ask', exact: true }).click();
+      expect((await started).postDataJSON()).toEqual({ projectId, temporary: false });
+      await hers.waitForURL(/\/chat\/[0-9a-f-]+$/);
+      // The request is hers to send: the assistant asks before it goes.
+      await expect(hers.getByText('The assistant wants to send request.')).toBeVisible({
+        timeout: 60_000,
+      });
+      await hers.getByRole('button', { name: 'Allow once' }).click();
+      // A model's turn on the in-process worker.
+      await expect(hers.getByRole('main').getByText(reply)).toBeVisible({ timeout: 60_000 });
+      const chatId = hers.url().split('/').pop() ?? '';
+
+      // A quick question leaves nothing for anyone else.
+      const quick = await hers.request.post('/api/chat/chats', {
+        data: { projectId, temporary: true },
+      });
+      expect(quick.status(), await quick.text()).toBe(201);
+      const asked = await hers.request.post(
+        `/api/chat/chats/${(await quick.json()).chatId}/turns`,
+        {
+          data: { text: 'Who signs things off?' },
+        }
+      );
+      expect(asked.ok(), await asked.text()).toBe(true);
+
+      // She cannot answer her own request, and sees it waiting.
+      await hers.goto(`/projects/${projectId}?tab=requests`);
+      await hydrated(hers);
+      const hersRequests = hers.getByRole('main').getByRole('region', { name: 'Requests' });
+      await expect(hersRequests.getByText(wanted)).toBeVisible();
+      await expect(hersRequests.getByText('Waiting for an answer')).toBeVisible();
+      await expect(hersRequests.getByRole('button', { name: 'Take it on' })).toHaveCount(0);
+
+      // The manager reads the kept conversation, not the quick question.
+      await page.goto(`/projects/${projectId}?tab=ask`);
+      await hydrated(page);
+      const main = page.getByRole('main');
+      const others = main.getByRole('region', { name: 'Asked by others' });
+      await expect(others.getByRole('listitem')).toHaveCount(1);
+      await expect(others.getByText(`Hedy ${tag}`)).toBeVisible();
+      await others.getByRole('link').click();
+      await page.waitForURL(new RegExp(`/chat/${chatId}$`));
+      await expect(page.getByRole('main').getByText(reply)).toBeVisible();
+
+      // And takes the request on: it becomes a deliverable in the plan.
+      await page.goto(`/projects/${projectId}?tab=requests`);
+      await hydrated(page);
+      const requests = main.getByRole('region', { name: 'Requests' });
+      await expect(requests.getByText(wanted)).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('requests.png'), fullPage: true });
+      await requests.getByRole('button', { name: 'Take it on' }).click();
+      const dialog = page.getByRole('dialog', { name: 'Take it on' });
+      await expect(dialog.getByLabel('Deliverable')).toHaveValue(wanted);
+      const answered = page.waitForRequest(
+        (sent) => sent.method() === 'PATCH' && sent.url().includes('/requests/')
+      );
+      await dialog.getByRole('button', { name: 'Take it on' }).click();
+      expect((await answered).postDataJSON()).toMatchObject({ answer: 'accept', name: wanted });
+      await expect(dialog).toHaveCount(0);
+      await expect(requests.getByText('Taken on')).toBeVisible();
+      await requests.getByRole('link', { name: 'See the deliverable' }).click();
+      await expect(page.getByRole('heading', { name: wanted })).toBeVisible();
+
+      // A file the manager adds is the whole project's to open; a stakeholder cannot remove it.
+      await page.goto(`/projects/${projectId}?tab=files`);
+      await hydrated(page);
+      const files = main.getByRole('region', { name: 'Files' });
+      await expect(files.getByText('No files yet.')).toBeVisible();
+      await files.getByLabel('File to add').setInputFiles({
+        name: `brief-${tag}.txt`,
+        mimeType: 'text/plain',
+        buffer: Buffer.from(`The brief for ${tag}.\n`),
+      });
+      const link = files.getByRole('link', { name: `brief-${tag}.txt` });
+      await expect(link).toBeVisible();
+      await reviewShot(page, { path: testInfo.outputPath('files.png'), fullPage: true });
+      const href = (await link.getAttribute('href')) ?? '';
+      await hers.goto(`/projects/${projectId}?tab=files`);
+      await hydrated(hers);
+      const hersFiles = hers.getByRole('main').getByRole('region', { name: 'Files' });
+      await expect(hersFiles.getByRole('link', { name: `brief-${tag}.txt` })).toBeVisible();
+      await expect(hersFiles.getByRole('button')).toHaveCount(0);
+      const opened = await hers.request.get(href);
+      expect(opened.status()).toBe(200);
+      expect(await opened.text()).toContain(`The brief for ${tag}.`);
+      await reviewShot(hers, { path: testInfo.outputPath('ask-stakeholder.png'), fullPage: true });
+    } finally {
+      await context.close();
       await removeModel(page.request, modelId);
     }
   });

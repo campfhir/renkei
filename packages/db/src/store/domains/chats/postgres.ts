@@ -38,6 +38,18 @@ export function postgresChats(db: () => Kysely<DB>): ChatStore {
         .execute();
       return rows.map(chatFromRow);
     },
+    async listInProject(projectId, limit) {
+      const rows = await db()
+        .selectFrom('chats')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .where('archived_at', 'is', null)
+        .orderBy('updated_at', 'desc')
+        .orderBy('id')
+        .limit(limit)
+        .execute();
+      return rows.map(chatFromRow);
+    },
     async hasOwnedBefore(ownerSubject, before) {
       const row = await db()
         .selectFrom('chats')

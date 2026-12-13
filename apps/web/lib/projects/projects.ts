@@ -5,6 +5,7 @@
  * plan is plan.ts's.
  */
 
+import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
 import { getDataStore, type AgentRecord, type ProjectRecord } from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
@@ -63,6 +64,19 @@ async function viewsOf(
     store.projects.listDeliverables(ids),
     cipher ? store.projects.listCharters(ids) : [],
   ]);
+  // Requests and files show on a project's own page, not in a list of projects.
+  const [requests, fileRows] = cipher
+    ? await Promise.all([
+        Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
+        store.projects.listFiles(ids),
+      ])
+    : [[], []];
+  const artifacts = new Map(
+    (fileRows.length > 0
+      ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
+      : []
+    ).map((artifact) => [artifact.id, artifact])
+  );
   const opens = cipher !== null && cipher.unavailable === null ? cipher : null;
   const opened = (stored: string | null): string | null =>
     stored !== null && opens ? openText(stored, opens) : null;
@@ -162,6 +176,37 @@ async function viewsOf(
         sponsors: people.filter((member) => member.sponsor).map((member) => member.subject),
         charterApproval: isApprovalRule(project.charterApproval) ? project.charterApproval : 'any',
         charters: versions,
+        requests: requestsFor(
+          requests.filter((request) => request.projectId === project.id),
+          { subject, role: mine.role }
+        ).map((request) => ({
+          id: request.id,
+          askedBy: request.askedBy,
+          text: opened(request.body),
+          status: isRequestStatus(request.status) ? request.status : 'open',
+          answeredBy: request.answeredBy,
+          answeredAt: iso(request.answeredAt),
+          note: opened(request.note),
+          deliverableId: request.deliverableId,
+          askedAt: request.createdAt.toISOString(),
+        })),
+        files: fileRows
+          .filter((file) => file.projectId === project.id)
+          .flatMap((file): ProjectFileView[] => {
+            const artifact = artifacts.get(file.artifactId);
+            return artifact
+              ? [
+                  {
+                    id: artifact.id,
+                    filename: artifact.filename,
+                    contentType: artifact.contentType,
+                    sizeBytes: Number(artifact.sizeBytes),
+                    addedBy: file.addedBy,
+                    addedAt: file.createdAt.toISOString(),
+                  },
+                ]
+              : [];
+          }),
         locked: cipher ? lockedReason(cipher) : null,
       },
     ];

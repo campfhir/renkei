@@ -10,6 +10,7 @@
  * browser.
  */
 
+import type { ProjectFileView, RequestView } from './asking';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
@@ -81,6 +82,10 @@ export interface ProjectView {
   charterApproval: ApprovalRule;
   /** The charter's versions, oldest first. Empty in a list of projects. */
   charters: CharterView[];
+  /** What was asked for on it that the person looking may see, newest first. Empty in a list of projects. */
+  requests: RequestView[];
+  /** The files it holds, oldest first. Empty in a list of projects. */
+  files: ProjectFileView[];
   /** Why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }

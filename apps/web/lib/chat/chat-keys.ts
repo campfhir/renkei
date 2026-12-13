@@ -223,8 +223,8 @@ export async function cipherFor(
   kind: KeyedKind,
   resource: KeyedResource,
   viewerSubject: string,
-  via: 'owner' | 'grant' | 'space' | 'chat',
-  /** The space (via 'space') or chat (via 'chat') whose key wraps this one. */
+  via: 'owner' | 'grant' | 'space' | 'chat' | 'project',
+  /** The space, chat or project (by `via`) whose key wraps this one. */
   parentId: string | null = null
 ): Promise<ContentCipher> {
   const target = ref(kind, resource.id);
@@ -243,12 +243,8 @@ export async function cipherFor(
     const minted = await ensureKey(kind, resource);
     if (typeof minted !== 'string') {
       const healed =
-        (via === 'space' || via === 'chat') && parentId
-          ? await keys.wrapResourceKeyUnder(
-              target,
-              resource.ownerSubject,
-              ref(via === 'space' ? 'space' : 'chat', parentId)
-            )
+        (via === 'space' || via === 'chat' || via === 'project') && parentId
+          ? await keys.wrapResourceKeyUnder(target, resource.ownerSubject, ref(via, parentId))
           : await keys.shareResourceKey(target, resource.ownerSubject, viewerSubject);
       if (healed.ok) {
         const reopened = await keys.openResourceKey(target, viewerSubject);

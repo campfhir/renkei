@@ -121,6 +121,40 @@ export interface ProjectCharterRecord {
   updatedAt: Date;
 }
 
+/** Something a person on a project asked for, for whoever runs the plan to answer. */
+export interface ProjectRequestRecord {
+  id: string;
+  projectId: string;
+  askedBy: string;
+  /** What was asked, as stored (the application seals it). */
+  body: string;
+  /** open, accepted, answered or declined. */
+  status: string;
+  answeredBy: string | null;
+  answeredAt: Date | null;
+  /** What was said back, as stored. */
+  note: string | null;
+  /** The deliverable it became, when it was accepted and that still exists. */
+  deliverableId: string | null;
+  createdAt: Date;
+}
+
+export interface ProjectRequestAnswer {
+  status: string;
+  answeredBy: string;
+  answeredAt: Date;
+  note: string | null;
+  deliverableId: string | null;
+}
+
+/** A file a project holds. */
+export interface ProjectFileRecord {
+  projectId: string;
+  artifactId: string;
+  addedBy: string;
+  createdAt: Date;
+}
+
 export interface NewCharter {
   authorSubject: string;
   body: string;
@@ -295,4 +329,24 @@ export interface ProjectStore {
   recordBotAsk(ask: NewProjectBotAsk): Promise<void>;
   /** What bots were asked for on one of a project's deliverables, oldest first (ties by run id). */
   listBotAsks(projectId: string, deliverableId: string): Promise<ProjectBotAskRecord[]>;
+
+  /** Record a request on a project; its id. */
+  addRequest(projectId: string, request: { askedBy: string; body: string }): Promise<string>;
+  /** A project's requests, newest first (ties by id). */
+  listRequests(projectId: string): Promise<ProjectRequestRecord[]>;
+  /** Answer one of a project's open requests; false when it has none such still open. */
+  answerRequest(
+    projectId: string,
+    requestId: string,
+    answer: ProjectRequestAnswer
+  ): Promise<boolean>;
+
+  /** The files these projects hold, by project, then oldest first (ties by artifact id). */
+  listFiles(projectIds: string[]): Promise<ProjectFileRecord[]>;
+  /** Put a file on a project; false when it is already there. */
+  addFile(projectId: string, artifactId: string, addedBy: string): Promise<boolean>;
+  /** Take a file off a project; false when it was not there. */
+  removeFile(projectId: string, artifactId: string): Promise<boolean>;
+  /** The projects that hold a file, by id. */
+  listFileProjects(artifactId: string): Promise<string[]>;
 }

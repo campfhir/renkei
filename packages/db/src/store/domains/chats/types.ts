@@ -8,6 +8,8 @@ export interface ChatRecord {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
+  /** The project the chat is about (asking its assistant); null for none. */
+  projectId: string | null;
   title: string | null;
   llmModelId: string | null;
   /** The stored JSON, unparsed (the caller validates it). */
@@ -33,6 +35,8 @@ export interface ChatRecord {
 export interface NewChat {
   ownerSubject: string;
   spaceId: string | null;
+  /** Default null. */
+  projectId?: string | null;
   llmModelId: string | null;
   /** JSON-serializable, or null. */
   toolConfig: unknown;
@@ -67,6 +71,8 @@ export interface ChatStore {
   ): Promise<ChatRecord[]>;
   /** The owner's unarchived chats in one space, most recently touched first (ties by id). */
   listOwnedInSpace(ownerSubject: string, spaceId: string, limit: number): Promise<ChatRecord[]>;
+  /** The unarchived chats about one project, most recently touched first (ties by id). */
+  listInProject(projectId: string, limit: number): Promise<ChatRecord[]>;
   /** Whether the owner has a chat with a message, touched before `before`. */
   hasOwnedBefore(ownerSubject: string, before: Date): Promise<boolean>;
   /**

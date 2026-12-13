@@ -19,6 +19,7 @@
  * resolves: null, which routes surface as 404.
  */
 
+import { getDataStore } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 import { activeGrant, resolveChatAccess, resolveResourceAccess, type ResourceRole } from './access';
 import { getAttachment, listReferencesOf, type AttachmentRow } from './attachments';
@@ -30,7 +31,7 @@ export type ArtifactRole = 'owner' | 'use' | 'read';
 export interface ArtifactAccess {
   row: AttachmentRow;
   role: ArtifactRole;
-  via: 'owner' | 'grant' | 'space' | 'chat';
+  via: 'owner' | 'grant' | 'space' | 'chat' | 'project';
   /** The space the viewer reads it through, with the viewer's role there. */
   spaceId: string | null;
   spaceRole: ResourceRole | null;
@@ -91,7 +92,7 @@ export async function resolveArtifactAccess(
     via: ArtifactAccess['via'],
     spaceId: string | null,
     spaceRole: ResourceRole | null,
-    chatId: string | null
+    parentId: string | null
   ): Promise<ArtifactAccess> => ({
     row,
     role,
@@ -102,7 +103,7 @@ export async function resolveArtifactAccess(
       row,
       viewerSubject,
       via,
-      via === 'space' ? spaceId : via === 'chat' ? chatId : null
+      via === 'space' ? spaceId : via === 'chat' || via === 'project' ? parentId : null
     ),
   });
   if (row.ownerSubject === viewerSubject) return done('owner', 'owner', null, 'owner', null);
@@ -123,6 +124,12 @@ export async function resolveArtifactAccess(
   if (row.chatId && isUuid(row.chatId)) {
     const chat = await resolveChatAccess(viewerSubject, row.chatId);
     if (chat) return done('read', 'chat', null, null, row.chatId);
+  }
+  // A file a project holds is read by everyone on the project.
+  const store = getDataStore();
+  for (const projectId of await store.projects.listFileProjects(row.id)) {
+    if (await store.projects.member(projectId, viewerSubject))
+      return done('read', 'project', null, null, projectId);
   }
   return null;
 }

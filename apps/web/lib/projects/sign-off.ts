@@ -77,7 +77,12 @@ export function sendBackRefusal(
 }
 
 export type WaitingKind =
-  'charter_to_approve' | 'charter_sent_back' | 'to_sign_off' | 'sent_back' | 'no_charter';
+  | 'charter_to_approve'
+  | 'charter_sent_back'
+  | 'to_sign_off'
+  | 'sent_back'
+  | 'no_charter'
+  | 'requests_to_answer';
 
 /** One thing on a project that is waiting on the person looking. */
 export interface Waiting {
@@ -89,6 +94,7 @@ export interface Waiting {
 
 type Looked = Pick<ProjectView, 'members' | 'milestones' | 'sponsors' | 'myRole'> & {
   charters: readonly CharterView[];
+  requests?: readonly { status: string }[];
 };
 
 /** What on this project is waiting on `subject`: theirs to approve, sign off or pick up again. */
@@ -118,6 +124,16 @@ export function waitingOn(project: Looked, subject: string): Waiting[] {
     waiting.push({
       kind: 'no_charter',
       text: 'This project has no charter yet.',
+      deliverableId: null,
+    });
+  const asked = (project.requests ?? []).filter((request) => request.status === 'open').length;
+  if (asked > 0 && (project.myRole === 'manager' || project.myRole === 'product_owner'))
+    waiting.push({
+      kind: 'requests_to_answer',
+      text:
+        asked === 1
+          ? 'A request is waiting for an answer.'
+          : `${asked} requests are waiting for an answer.`,
       deliverableId: null,
     });
   const signs = signsOff(project.members, subject);

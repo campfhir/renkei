@@ -1,0 +1,111 @@
+/**
+ * A chat about a project, server side: what its assistant is told and
+ * the two things it can do there for anyone. asking.ts says what the
+ * brief holds; a chat turn (lib/chat/start-turn.ts) reads this each
+ * turn, so the assistant answers from the project as it stands.
+ *
+ * A stakeholder's chat has these tools and no others: it reads, and it
+ * sends a request. Everyone else also has their own tools and the
+ * project's (lib/mcp-tools/projects), which change what they may change.
+ */
+
+import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
+import { getAttachmentText } from '@/lib/chat/attachments';
+import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
+import { getIdentityDisplay } from '@/lib/identity';
+import { sendRequest, type ProjectActor } from './acting';
+import { askBrief, type ProjectFileView } from './asking';
+import { loadProject, projectAccess } from './projects';
+
+export const PROJECT_REQUEST_TOOL = 'project_send_request';
+export const PROJECT_FILE_TOOL = 'project_read_file';
+
+/** A file's text is cut here: a model reads a long document in its first part. */
+const FILE_TEXT_MAX_CHARS = 60_000;
+
+export interface ProjectAsk {
+  /** What the assistant is told about the project. */
+  brief: string;
+  tools: LocalTool[];
+  /** The asker is a stakeholder: the chat reads and sends requests, nothing else. */
+  readOnly: boolean;
+}
+
+function requestTool(actor: ProjectActor): LocalTool {
+  return {
+    def: {
+      name: PROJECT_REQUEST_TOOL,
+      description:
+        'Send a request on this project for the person you are talking with: something they want done or changed. It goes to the project manager and product owner, who take it on, answer it or decline it; nothing changes until they do. Use it only when the person has said they want it sent, in their words, short and specific.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          request: {
+            type: 'string',
+            description: 'What they are asking for, in a sentence or two.',
+          },
+        },
+        required: ['request'],
+      },
+    },
+    async execute(input) {
+      const done = await sendRequest(actor, { request: input.request });
+      return done.ok
+        ? textResult(
+            'Sent. The project manager and product owner have been told; the answer will show under Requests on the project.'
+          )
+        : errorResult(`${done.error} Nothing was sent.`);
+    },
+  };
+}
+
+function fileTool(subject: string, files: readonly ProjectFileView[]): LocalTool {
+  return {
+    readOnly: true,
+    def: {
+      name: PROJECT_FILE_TOOL,
+      description:
+        'Read one of the project’s files by its name, as listed under Files. Returns its text.',
+      inputSchema: {
+        type: 'object',
+        properties: { file: { type: 'string', description: 'The file’s name.' } },
+        required: ['file'],
+      },
+    },
+    async execute(input) {
+      const wanted = typeof input.file === 'string' ? input.file.trim().toLowerCase() : '';
+      const file = files.find((item) => item.filename.toLowerCase() === wanted);
+      if (!file) return errorResult('The project has no file of that name.');
+      const access = await resolveArtifactAccess(subject, file.id);
+      const text = access ? await getAttachmentText(file.id, access.cipher) : null;
+      if (!text) return errorResult(`“${file.filename}” has no text that can be read here.`);
+      return textResult(
+        text.length > FILE_TEXT_MAX_CHARS
+          ? `${text.slice(0, FILE_TEXT_MAX_CHARS)}\n\n[The file goes on; this is its first part.]`
+          : text
+      );
+    },
+  };
+}
+
+/** The project a chat is about, as its asker has it; null when they are no longer on it. */
+export async function projectAsk(projectId: string, subject: string): Promise<ProjectAsk | null> {
+  const [access, project, person] = await Promise.all([
+    projectAccess(subject, projectId),
+    loadProject(subject, projectId),
+    getIdentityDisplay(subject),
+  ]);
+  if (!access || !project) return null;
+  const actor: ProjectActor = { subject, role: access.role, project: access.project, bot: null };
+  return {
+    brief: askBrief(project, {
+      subject,
+      name: person?.displayName ?? person?.email ?? 'someone on the project',
+    }),
+    tools: [
+      requestTool(actor),
+      ...(project.files.length > 0 ? [fileTool(subject, project.files)] : []),
+    ],
+    readOnly: access.role === 'stakeholder',
+  };
+}

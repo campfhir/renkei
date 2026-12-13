@@ -13,14 +13,18 @@ import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { health, peopleCount, type ProjectView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
-import { Badge, Button, Notice } from '@renkei/ui';
+import { Badge, Button, Count, Notice } from '@renkei/ui';
+import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
 import type { Person } from '../../chat/_components/share-modal.model';
+import AskTab from './ask-tab';
 import { Faces, HealthBadge } from './bits';
 import CharterTab from './charter-tab';
 import OverviewTab from './overview-tab';
+import FilesTab from './files-tab';
 import PeopleTab from './people-tab';
 import PlanTab from './plan-tab';
 import ProjectForms from './project-forms';
+import RequestsTab from './requests-tab';
 import {
   initScreen,
   offers,
@@ -37,8 +41,8 @@ import {
 export interface TabProps {
   state: ScreenState;
   dispatch: Dispatch<ScreenAction>;
-  /** Make a call, then read the project again. */
-  act: (call: Call | null) => Promise<void>;
+  /** Make a call, then read the project again; whether it went through. */
+  act: (call: Call | null) => Promise<boolean>;
   today: string;
 }
 
@@ -80,22 +84,23 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
   }, [choosingBot]);
 
   const act = async (call: Call | null) => {
-    if (!call) return;
+    if (!call) return false;
     dispatch({ type: 'sent' });
     const result = await sendJsonFull(call.url, call.method, call.body);
     if (result.error) {
       dispatch({ type: 'failed', error: result.error });
-      return;
+      return false;
     }
     const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
     if (!fresh.data) {
       // The project is gone, or this person is no longer on it: back to the list.
       router.push('/projects');
       router.refresh();
-      return;
+      return true;
     }
     dispatch({ type: 'saved', project: fresh.data });
     router.refresh();
+    return true;
   };
 
   return { state, dispatch, act, today };
@@ -116,6 +121,8 @@ export default function ProjectScreen({
   const { state, dispatch } = tabProps;
   const { project } = state;
   const may = offers(project);
+  // Whoever answers requests sees how many are waiting.
+  const waitingRequests = canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0;
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -158,7 +165,7 @@ export default function ProjectScreen({
             </Button>
           ) : null}
         </div>
-        <nav aria-label="Project" className="mt-3 flex gap-5 text-sm">
+        <nav aria-label="Project" className="mt-3 flex gap-5 overflow-x-auto text-sm">
           {PROJECT_TABS.map((item) => (
             <Link
               key={item.id}
@@ -171,6 +178,9 @@ export default function ProjectScreen({
               className={`-mb-px border-b-2 pb-2 ${item.id === tab ? TAB_ON : TAB_OFF}`}
             >
               {item.label}
+              {item.id === 'requests' && waitingRequests > 0 ? (
+                <Count className="ml-1.5">{waitingRequests}</Count>
+              ) : null}
             </Link>
           ))}
         </nav>
@@ -183,6 +193,12 @@ export default function ProjectScreen({
           <CharterTab {...tabProps} />
         ) : tab === 'people' ? (
           <PeopleTab {...tabProps} />
+        ) : tab === 'ask' ? (
+          <AskTab {...tabProps} />
+        ) : tab === 'requests' ? (
+          <RequestsTab {...tabProps} />
+        ) : tab === 'files' ? (
+          <FilesTab {...tabProps} />
         ) : (
           <OverviewTab {...tabProps} />
         )}

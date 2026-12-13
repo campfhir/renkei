@@ -61,6 +61,7 @@ export function chatRow(
   return {
     title: null,
     space_id: null,
+    project_id: null,
     llm_model_id: null,
     tool_config: null,
     tool_permissions: null,

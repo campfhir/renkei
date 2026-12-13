@@ -642,7 +642,8 @@ export async function libraryItemFor(
   const raw = await getDataStore().artifacts.get(access.row.id);
   if (!raw) return null;
   const items = await libraryItems(viewerSubject, [raw], () =>
-    access.via === 'owner' ? 'grant' : access.via
+    // A project's file reads like one shared with the person.
+    access.via === 'owner' || access.via === 'project' ? 'grant' : access.via
   );
   return items[0] ?? null;
 }

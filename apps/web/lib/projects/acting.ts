@@ -11,11 +11,15 @@
  */
 
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
+import { isRecord, isString } from '@renkei/guards';
+import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
+import { wrapKeyUnder } from '@/lib/chat/chat-keys';
 import { openText, sealText } from '@/lib/chat/content-crypto';
 import { getIdentityDisplay } from '@/lib/identity';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { isUuid } from '@/lib/uuid';
+import { canAnswerRequests, canKeepFiles, readRequest, readRequestAnswer } from './asking';
 import { askProjectBot } from './bot-work';
 import {
   botDeliverableRefusal,
@@ -520,6 +524,141 @@ export async function changeCharter(
     headline: `${name} approved the charter of “${project.name}”`,
   });
   return { ok: true };
+}
+
+// ——— requests ———
+
+const NO_REQUEST = refuse(404, 'not-found', 'No such request');
+
+/**
+ * Ask for something on the project. Anyone on it may; it goes to
+ * whoever runs the plan and becomes nothing until they answer.
+ */
+export async function sendRequest(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ requestId: string }>> {
+  const read = readRequest(body);
+  if (!read.ok) return invalid(read.error);
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const requestId = await store.projects.addRequest(projectId, {
+    askedBy: actor.subject,
+    body: sealing.seal(read.value),
+  });
+  const members = await store.projects.listMembers([projectId]);
+  notifyProject({
+    ...told(actor, `/projects/${projectId}?tab=requests`),
+    kind: 'project_request_waiting',
+    to: members
+      .filter((member) => isProjectRole(member.role) && canAnswerRequests(member.role))
+      .map((member) => member.subject),
+    headline: `${await nameOf(actor)} asked for something on “${actor.project.name}”`,
+  });
+  return { ok: true, requestId };
+}
+
+/**
+ * Answer a request: take it on as a deliverable under a milestone,
+ * answer it with a note, or decline it with one. Whoever runs the plan
+ * answers, once; the person who asked is told.
+ */
+export async function answerRequest(
+  actor: ProjectActor,
+  requestId: string,
+  body: unknown
+): Promise<Done<{ deliverableId: string | null }>> {
+  if (!canAnswerRequests(actor.role))
+    return refused('The project manager or product owner answers requests.');
+  if (actor.bot) return refused('A request is answered by a person.');
+  if (!isUuid(requestId)) return NO_REQUEST;
+  const read = readRequestAnswer(body);
+  if (!read.ok) return invalid(read.error);
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const request = (await store.projects.listRequests(projectId)).find(
+    (item) => item.id === requestId
+  );
+  if (!request) return NO_REQUEST;
+  if (request.status !== 'open') return refused('This request was already answered.');
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const given = read.value;
+  let deliverableId: string | null = null;
+  if (given.kind === 'accept') {
+    deliverableId = await store.projects.addDeliverable(projectId, given.milestoneId, {
+      name: given.name,
+      ownerSubject: null,
+      dueDate: null,
+    });
+    if (!deliverableId) return NO_MILESTONE;
+  }
+  const status =
+    given.kind === 'accept' ? 'accepted' : given.kind === 'answer' ? 'answered' : 'declined';
+  const answered = await store.projects.answerRequest(projectId, requestId, {
+    status,
+    answeredBy: actor.subject,
+    answeredAt: new Date(),
+    note: given.note ? sealing.seal(given.note) : null,
+    deliverableId,
+  });
+  if (!answered) return refused('This request was already answered.');
+  const name = await nameOf(actor);
+  notifyProject({
+    ...told(actor, `/projects/${projectId}?tab=requests`),
+    kind: 'project_request_answered',
+    to: [request.askedBy],
+    headline:
+      status === 'accepted'
+        ? `${name} took on what you asked for on “${actor.project.name}”`
+        : status === 'answered'
+          ? `${name} answered your request on “${actor.project.name}”`
+          : `${name} declined your request on “${actor.project.name}”`,
+  });
+  return { ok: true, deliverableId };
+}
+
+// ——— files ———
+
+const NO_FILE = refuse(404, 'not-found', 'No such file');
+const FILES_ONLY = refused('Stakeholders read the project’s files but do not change them.');
+
+/**
+ * Put a file of the person's (their own, or one shared with them to
+ * use) on the project. Its key is wrapped under the project's, so
+ * everyone on the project opens it.
+ */
+export async function addFile(actor: ProjectActor, body: unknown): Promise<Done> {
+  if (!canKeepFiles(actor.role)) return FILES_ONLY;
+  const artifactId = isRecord(body) && isString(body.artifactId) ? body.artifactId : '';
+  if (!isUuid(artifactId)) return NO_FILE;
+  const access = await resolveArtifactAccess(actor.subject, artifactId);
+  if (!access || access.role === 'read') return NO_FILE;
+  const projectId = actor.project.id;
+  const wrapped = await wrapKeyUnder(
+    'artifact',
+    { id: access.row.id, ownerSubject: access.row.ownerSubject },
+    { kind: 'project', resourceId: projectId },
+    actor.subject
+  );
+  if (!wrapped)
+    return refuse(
+      409,
+      'locked',
+      'The file could not be opened for the project just now; it was not added.'
+    );
+  await getDataStore().projects.addFile(projectId, artifactId, actor.subject);
+  return { ok: true };
+}
+
+/** Take a file off the project; it stays in its owner's library. */
+export async function removeFile(actor: ProjectActor, artifactId: string): Promise<Done> {
+  if (!canKeepFiles(actor.role)) return FILES_ONLY;
+  if (!isUuid(artifactId)) return NO_FILE;
+  const removed = await getDataStore().projects.removeFile(actor.project.id, artifactId);
+  return removed ? { ok: true } : NO_FILE;
 }
 
 /** What a sealed field of the project says, as the actor; null when its key does not open. */

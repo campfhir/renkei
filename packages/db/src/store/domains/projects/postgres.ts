@@ -534,5 +534,92 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       if (deleted) await touch(db(), projectId);
       return deleted;
     },
+    async addRequest(projectId, request) {
+      const row = await db()
+        .insertInto('project_requests')
+        .values({ project_id: projectId, asked_by: request.askedBy, body: request.body })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      return row.id;
+    },
+    async listRequests(projectId) {
+      const rows = await db()
+        .selectFrom('project_requests')
+        .selectAll()
+        .where('project_id', '=', projectId)
+        .orderBy('created_at', 'desc')
+        .orderBy('id')
+        .execute();
+      return rows.map((row) => ({
+        id: row.id,
+        projectId: row.project_id,
+        askedBy: row.asked_by,
+        body: row.body,
+        status: row.status,
+        answeredBy: row.answered_by,
+        answeredAt: row.answered_at ? new Date(row.answered_at) : null,
+        note: row.note,
+        deliverableId: row.deliverable_id,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async answerRequest(projectId, requestId, answer) {
+      const result = await db()
+        .updateTable('project_requests')
+        .set({
+          status: answer.status,
+          answered_by: answer.answeredBy,
+          answered_at: answer.answeredAt,
+          note: answer.note,
+          deliverable_id: answer.deliverableId,
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', requestId)
+        .where('status', '=', 'open')
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async listFiles(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_files')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('created_at')
+        .orderBy('artifact_id')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        artifactId: row.artifact_id,
+        addedBy: row.added_by,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async addFile(projectId, artifactId, addedBy) {
+      const result = await db()
+        .insertInto('project_files')
+        .values({ project_id: projectId, artifact_id: artifactId, added_by: addedBy })
+        .onConflict((conflict) => conflict.columns(['project_id', 'artifact_id']).doNothing())
+        .executeTakeFirst();
+      return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+    },
+    async removeFile(projectId, artifactId) {
+      const result = await db()
+        .deleteFrom('project_files')
+        .where('project_id', '=', projectId)
+        .where('artifact_id', '=', artifactId)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
+    async listFileProjects(artifactId) {
+      const rows = await db()
+        .selectFrom('project_files')
+        .select('project_id')
+        .where('artifact_id', '=', artifactId)
+        .orderBy('project_id')
+        .execute();
+      return rows.map((row) => row.project_id);
+    },
   };
 }

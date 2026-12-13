@@ -35,7 +35,7 @@ export interface ResourceAccess {
   role: ResourceRole;
   ownerSubject: string;
   /** How a non-owner got in. */
-  via: 'owner' | 'grant' | 'space';
+  via: 'owner' | 'grant' | 'space' | 'project';
 }
 
 export interface ChatAccess extends ResourceAccess {
@@ -138,7 +138,10 @@ export async function resolveSpaceAccess(
   };
 }
 
-/** Chats: owner, named viewer, or a fellow member of the chat's space. */
+/**
+ * Chats: owner, named viewer, a fellow member of the chat's space, or
+ * the project manager of the project a kept chat asks about.
+ */
 export async function resolveChatAccess(
   viewerSubject: string,
   chatId: string
@@ -147,13 +150,19 @@ export async function resolveChatAccess(
   if (!chat) return null;
   const grant = async (
     role: 'owner' | 'viewer',
-    via: 'owner' | 'grant' | 'space'
+    via: 'owner' | 'grant' | 'space' | 'project'
   ): Promise<ChatAccess> => ({
     chat,
     role,
     ownerSubject: chat.ownerSubject,
     via,
-    cipher: await cipherFor('chat', chat, viewerSubject, via),
+    cipher: await cipherFor(
+      'chat',
+      chat,
+      viewerSubject,
+      via,
+      via === 'project' ? chat.projectId : null
+    ),
   });
   if (chat.ownerSubject === viewerSubject) return grant('owner', 'owner');
   const granted = await activeGrant('chat', chatId, viewerSubject);
@@ -161,6 +170,11 @@ export async function resolveChatAccess(
   if (chat.spaceId) {
     const space = await resolveResourceAccess(viewerSubject, 'space', chat.spaceId);
     if (space) return grant('viewer', 'space');
+  }
+  // A quick question (a temporary chat) is never anyone's but the asker's.
+  if (chat.projectId && !chat.temporary) {
+    const member = await getDataStore().projects.member(chat.projectId, viewerSubject);
+    if (member?.role === 'manager') return grant('viewer', 'project');
   }
   return null;
 }

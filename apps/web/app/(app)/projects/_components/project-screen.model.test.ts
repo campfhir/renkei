@@ -101,6 +101,8 @@ function portal(myRole: ProjectRole = 'manager'): ProjectView {
     sponsors: ['alan'],
     charterApproval: 'any',
     charters: [],
+    requests: [],
+    files: [],
     locked: null,
   };
 }
