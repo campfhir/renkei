@@ -116,7 +116,7 @@ export default function UpdatesTab({ state: screen, act, today }: TabProps) {
                 <p className={MUTED}>
                   {nameOf(update.postedBy)} · {on(update.postedAt ?? update.createdAt)}
                 </p>
-                <p className="whitespace-pre-wrap text-sm leading-relaxed">
+                <p className="max-w-prose whitespace-pre-wrap text-sm leading-relaxed">
                   {update.text ?? 'This update cannot be read right now.'}
                 </p>
               </li>

@@ -142,15 +142,15 @@ describe('the facts a draft is written from', () => {
       PERIOD
     );
     expect(facts.attention).toEqual([
-      'Onboarding flow was due 2026-12-10 and is not done.',
-      'Welcome emails is due 2026-12-15 and nobody has it yet.',
+      'Onboarding flow was due Dec 10 and is not done.',
+      'Welcome emails is due Dec 15 and nobody has it yet.',
     ]);
   });
 
   it('says what comes next and who has it', () => {
     const facts = updateFacts(looked([deliverable({ status: 'in_progress' })]), PERIOD);
     expect(facts.next).toEqual([
-      'Next milestone: Design signed off, due 2026-12-18.',
+      'Next milestone: Design signed off, due Dec 18.',
       'Onboarding flow: in progress, Ada.',
     ]);
   });

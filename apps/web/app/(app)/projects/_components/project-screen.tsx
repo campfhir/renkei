@@ -7,7 +7,7 @@
  * person is offered and what a form sends are project-screen.model.ts's.
  */
 
-import { useEffect, useReducer, type Dispatch } from 'react';
+import { useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -50,6 +50,7 @@ export interface TabProps {
 const TAB_ON = 'border-blue-600 text-blue-700 font-medium dark:border-blue-400 dark:text-blue-300';
 const TAB_OFF =
   'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+const TABS_FADE = '[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]';
 
 /**
  * A project screen's state and its one way of changing the project: make
@@ -122,6 +123,26 @@ export default function ProjectScreen({
   const { state, dispatch } = tabProps;
   const { project } = state;
   const may = offers(project);
+  // On a narrow screen the tabs scroll sideways: the open one is brought
+  // into view, and the row fades out where more of them wait.
+  const tabs = useRef<HTMLElement>(null);
+  const [moreTabs, setMoreTabs] = useState(false);
+  const measureTabs = () => {
+    const row = tabs.current;
+    if (row) setMoreTabs(row.scrollWidth - row.scrollLeft - row.clientWidth > 8);
+  };
+  useEffect(() => {
+    const row = tabs.current;
+    if (!row) return;
+    const watching = new ResizeObserver(measureTabs);
+    watching.observe(row);
+    return () => watching.disconnect();
+  }, []);
+  useEffect(() => {
+    tabs.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [tab]);
   // Whoever answers requests sees how many are waiting.
   const waitingRequests = canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0;
 
@@ -166,7 +187,12 @@ export default function ProjectScreen({
             </Button>
           ) : null}
         </div>
-        <nav aria-label="Project" className="mt-3 flex gap-5 overflow-x-auto text-sm">
+        <nav
+          ref={tabs}
+          aria-label="Project"
+          onScroll={measureTabs}
+          className={`mt-3 flex gap-5 overflow-x-auto text-sm [scrollbar-width:none] ${moreTabs ? TABS_FADE : ''}`}
+        >
           {PROJECT_TABS.map((item) => (
             <Link
               key={item.id}
@@ -176,7 +202,7 @@ export default function ProjectScreen({
                   : `/projects/${project.id}?tab=${item.id}`
               }
               aria-current={item.id === tab ? 'page' : undefined}
-              className={`-mb-px border-b-2 pb-2 ${item.id === tab ? TAB_ON : TAB_OFF}`}
+              className={`-mb-px shrink-0 border-b-2 pb-2 whitespace-nowrap ${item.id === tab ? TAB_ON : TAB_OFF}`}
             >
               {item.label}
               {item.id === 'requests' && waitingRequests > 0 ? (

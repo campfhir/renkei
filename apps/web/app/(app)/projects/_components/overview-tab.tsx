@@ -22,7 +22,7 @@ import {
   type MilestoneView,
   type ProjectView,
 } from '@/lib/projects/plan';
-import { ROLE_LABEL } from '@/lib/projects/roles';
+import { canChangePlan, ROLE_LABEL } from '@/lib/projects/roles';
 import { waitingOn } from '@/lib/projects/sign-off';
 import { postedUpdates } from '@/lib/projects/updates';
 import { ProgressBar } from './bits';
@@ -126,7 +126,7 @@ export default function OverviewTab({ state, today }: TabProps) {
                     {attentionLine(item, today)}
                   </span>
                   <Link href={plan} className={buttonClass('secondary', 'sm')}>
-                    {item.kind === 'no_owner' ? 'Assign' : 'Open'}
+                    {item.kind === 'no_owner' && canChangePlan(project.myRole) ? 'Assign' : 'Open'}
                   </Link>
                 </li>
               ))}

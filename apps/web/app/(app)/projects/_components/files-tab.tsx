@@ -72,7 +72,7 @@ export default function FilesTab({ state: screen, act, today }: TabProps) {
             >
               <a
                 href={`/api/chat/attachments/${file.id}`}
-                className="min-w-0 flex-1 truncate font-medium text-blue-600 hover:underline dark:text-blue-400"
+                className="min-w-0 flex-1 basis-full truncate font-medium sm:basis-0 text-blue-600 hover:underline dark:text-blue-400"
               >
                 {file.filename}
               </a>

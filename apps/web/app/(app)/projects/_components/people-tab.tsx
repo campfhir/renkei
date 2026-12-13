@@ -51,6 +51,15 @@ const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
 
 const COLUMNS: ProjectRole[] = ['stakeholder', 'contributor', 'product_owner', 'manager'];
 
+/** The roles that can do something, in words: the table as a narrow screen reads it. */
+const whoCan = (roles: readonly ProjectRole[]): string =>
+  COLUMNS.every((role) => roles.includes(role))
+    ? 'Everyone'
+    : COLUMNS.filter((role) => roles.includes(role))
+        .map((role) => ROLE_LABEL[role])
+        .reverse()
+        .join(', ');
+
 export default function PeopleTab({ state, dispatch, act }: TabProps) {
   const { project } = state;
   const lead = leadOffers(project, state.me);
@@ -179,8 +188,16 @@ export default function PeopleTab({ state, dispatch, act }: TabProps) {
       </Card>
 
       <Card padding="lg" title="What each role can do">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[34rem] text-sm">
+        <ul className="divide-y divide-gray-200 text-sm sm:hidden dark:divide-gray-800">
+          {ABILITIES.map((ability) => (
+            <li key={ability.label} className="py-2.5">
+              <p className="font-medium">{ability.label}</p>
+              <p className="text-gray-600 dark:text-gray-400">{whoCan(ability.roles)}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="hidden sm:block">
+          <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-gray-200 text-xs text-gray-500 dark:border-gray-800">
                 <th className="py-2 text-left font-medium">

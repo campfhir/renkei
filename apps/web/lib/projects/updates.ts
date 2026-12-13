@@ -10,7 +10,7 @@
 
 import { isRecord } from '@renkei/guards';
 import { charterInForce } from './charter';
-import { attention, nextMilestone, type ProjectView } from './plan';
+import { attention, nextMilestone, shortDay, type ProjectView } from './plan';
 import { canChangePlan, type ProjectRole } from './roles';
 
 export const UPDATE_MAX_CHARS = 6_000;
@@ -91,6 +91,8 @@ export function updateFacts(project: Looked, period: { start: string; end: strin
   };
   const nameOf = (subject: string | null): string =>
     project.members.find((member) => member.subject === subject)?.name ?? 'nobody yet';
+  // Days read as a person writes them: "Dec 18", with the year when it is another one.
+  const on = (day: string): string => shortDay(day, period.end);
   const facts: UpdateFacts = { done: [], waiting: [], attention: [], next: [], other: [] };
   for (const milestone of project.milestones) {
     if (within(milestone.doneOn)) facts.done.push(`Milestone reached: ${milestone.name}.`);
@@ -108,13 +110,13 @@ export function updateFacts(project: Looked, period: { start: string; end: strin
   for (const item of attention(project, period.end))
     facts.attention.push(
       item.kind === 'no_owner'
-        ? `${item.name} is due ${item.dueDate} and nobody has it yet.`
-        : `${item.name} was due ${item.dueDate} and is not done.`
+        ? `${item.name} is due ${on(item.dueDate)} and nobody has it yet.`
+        : `${item.name} was due ${on(item.dueDate)} and is not done.`
     );
   const coming = nextMilestone(project);
   if (coming) {
     facts.next.push(
-      `Next milestone: ${coming.name}${coming.dueDate ? `, due ${coming.dueDate}` : ''}.`
+      `Next milestone: ${coming.name}${coming.dueDate ? `, due ${on(coming.dueDate)}` : ''}.`
     );
     for (const deliverable of coming.deliverables)
       if (deliverable.status === 'in_progress' || deliverable.status === 'not_started')
