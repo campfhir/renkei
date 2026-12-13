@@ -845,9 +845,20 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
 
   const emit = (event: ChatStreamEvent) => channel.emit(event);
 
-  const flush = async (patch: Parameters<TurnStore['flushAssistant']>[2] = {}) => {
+  // Saves land in the order they were made: the timer's save of what has
+  // streamed so far can still be writing when the finished reply is saved,
+  // and landing after it would put the streamed blocks back (a tool call's
+  // `{}` placeholder in place of its arguments). Each save waits for the
+  // one before it, whether that one worked or not.
+  let saving: Promise<void> = Promise.resolve();
+  const flush = (patch: Parameters<TurnStore['flushAssistant']>[2] = {}): Promise<void> => {
     dirty = false;
-    await store.flushAssistant(assistant.id, blocks, patch);
+    const snapshot = blocks;
+    const save = saving
+      .catch(() => {})
+      .then(() => store.flushAssistant(assistant.id, snapshot, patch));
+    saving = save;
+    return save;
   };
 
   // The heartbeat doubles as the flush timer: liveness and durability on
@@ -855,7 +866,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   let tick = 0;
   const timer = setInterval(() => {
     tick += 1;
-    if (dirty) void flush();
+    if (dirty) flush().catch(() => {});
     if (tick % 8 === 0) {
       // A failed heartbeat is skipped, not thrown: the next tick tries again,
       // and an unhandled rejection here would take the server down.
