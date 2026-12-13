@@ -10,6 +10,7 @@ const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
 const FILE = { brief: uid(71), notes: uid(72) };
+const MOVE = uid(95);
 const DOC = { brief: uid(91), plan: uid(92), moves: uid(93) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
@@ -245,6 +246,19 @@ const fixture = {
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
     { project_id: PROJECT.move, artifact_id: FILE.brief, added_by: BOB, created_at: at(43) },
+  ],
+  file_transfers: [
+    {
+      id: MOVE,
+      owner_subject: ANN,
+      artifact_id: FILE.brief,
+      destination_kind: 'drive',
+      destination: { driveId: 'drive-1', parentItemId: 'folder-1', path: 'brief.pdf' },
+      filename: 'brief.pdf',
+      size_bytes: '2048',
+      created_at: at(44),
+      updated_at: at(44),
+    },
   ],
   project_sharepoint_folders: [
     {
@@ -864,6 +878,50 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.removeFile(PROJECT.portal, FILE.brief),
       await store.projects.listFileProjects(FILE.brief),
     ],
+  },
+  {
+    method: 'projects.setFileMove',
+    name: 'on the project’s own file',
+    fixture,
+    run: async (store) => [
+      await store.projects.setFileMove(PROJECT.portal, FILE.brief, MOVE),
+      await store.projects.setFileMove(PROJECT.bobs, FILE.brief, MOVE),
+      (await store.projects.listFiles([PROJECT.portal, PROJECT.move])).map((row) => [
+        row.projectId,
+        row.artifactId,
+        row.moveTransferId,
+      ]),
+    ],
+  },
+  {
+    method: 'projects.fileMoved',
+    name: 'the pointer takes the file’s place, under who added it and when',
+    fixture,
+    run: async (store) => {
+      const arrived = {
+        driveId: 'drive-1',
+        itemId: 'item-moved',
+        filename: 'brief.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 2048,
+        webUrl: 'https://contoso.sharepoint.com/item-moved',
+      };
+      const moved = await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived);
+      return [
+        typeof moved,
+        // Already moved, and a project that never held it: nothing changes.
+        await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived),
+        await store.projects.fileMoved(PROJECT.bobs, FILE.brief, arrived),
+        (await store.projects.listFiles([PROJECT.portal])).map((row) => row.artifactId),
+        (await store.projects.listSharePointFiles([PROJECT.portal])).map((row) => [
+          row.filename,
+          row.itemId,
+          row.addedBy,
+          row.createdAt,
+        ]),
+        await store.projects.listFileProjects(FILE.brief),
+      ];
+    },
   },
   {
     method: 'projects.listFileProjects',

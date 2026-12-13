@@ -835,7 +835,7 @@ test.describe('a project’s SharePoint folder', () => {
   // Registering the organization's Microsoft app is an operator's.
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-  test('the manager chooses a SharePoint folder, and a file added after that goes there', async ({
+  test('the manager chooses a SharePoint folder: the files from before move there, and new ones go there', async ({
     page,
     person: _person,
     browser,
@@ -861,6 +861,16 @@ test.describe('a project’s SharePoint folder', () => {
     await hydrated(page);
     const files = page.getByRole('main').getByRole('region', { name: 'Files' });
     await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
+
+    // A file added before there is a folder is kept in Renkei.
+    await files.getByLabel('File to add').setInputFiles({
+      name: `early-${tag}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`Written before ${tag} had a folder.\n`),
+    });
+    const early = files.getByRole('link', { name: `early-${tag}.txt` });
+    const inRenkei = (await early.getAttribute('href')) ?? '';
+    expect(inRenkei).toMatch(/^\/api\/chat\/attachments\//);
 
     // Site, library, folder: each step lists what SharePoint shows this person.
     await files.getByRole('button', { name: 'Keep files in SharePoint' }).click();
@@ -888,6 +898,16 @@ test.describe('a project’s SharePoint folder', () => {
       files.getByText('New files go to SharePoint: Intranet › Documents › Projects.')
     ).toBeVisible();
 
+    // The file from before follows by itself: the project links to it in
+    // SharePoint, and Renkei no longer has it.
+    await expect(early).toHaveAttribute(
+      'href',
+      `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/early-${tag}.txt`,
+      { timeout: 30_000 }
+    );
+    await expect(files.getByText('still in Renkei')).toHaveCount(0);
+    expect((await page.request.get(inRenkei)).status()).toBe(404);
+
     // A file added now is SharePoint's: the project links to it there.
     const sent = page.waitForRequest(
       (call) => call.method() === 'PUT' && call.url().includes('/files/upload')
@@ -903,7 +923,12 @@ test.describe('a project’s SharePoint folder', () => {
       'href',
       `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/brief-${tag}.txt`
     );
-    await expect(files.getByRole('listitem').getByText('SharePoint')).toBeVisible();
+    await expect(
+      files
+        .getByRole('listitem')
+        .filter({ hasText: `brief-${tag}.txt` })
+        .getByText('SharePoint', { exact: true })
+    ).toBeVisible();
     await reviewShot(page, { path: testInfo.outputPath('files-sharepoint.png'), fullPage: true });
 
     // A contributor sees where the files are kept, and does not choose it.

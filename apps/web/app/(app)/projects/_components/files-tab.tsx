@@ -7,9 +7,10 @@
  * project; who may do what is files-tab.model.ts's.
  */
 
-import { useReducer, useRef, useState } from 'react';
+import { useEffect, useReducer, useRef, useState } from 'react';
 import { Badge, Button, Card, Notice } from '@renkei/ui';
 import { sizeLabel } from '@/components/uploads/upload-table';
+import { moveLabel } from '@/lib/projects/moving';
 import { shortDay } from '@/lib/projects/plan';
 import {
   addCall,
@@ -21,14 +22,21 @@ import {
   initFiles,
   keepsFiles,
   keptLine,
+  moveCall,
+  movesLine,
+  offersMove,
   removeCall,
   stopCall,
   uploadUrl,
+  watchesMoves,
 } from './files-tab.model';
 import FolderPicker from './folder-picker';
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
+/** How often the tab looks again while a file is on its way to SharePoint. */
+const WATCH_MS = 4000;
+const MOVE_TONE = { waiting: 'neutral', moving: 'blue', paused: 'amber', failed: 'red' } as const;
 
 export default function FilesTab({ state: screen, act, reread, today }: TabProps) {
   const { project, busy } = screen;
@@ -37,6 +45,16 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
   const [choosing, setChoosing] = useState(false);
   const may = keepsFiles(project);
   const chooses = choosesFolder(project);
+  const moves = movesLine(project);
+
+  const watching = watchesMoves(project);
+  const look = useRef(reread);
+  look.current = reread;
+  useEffect(() => {
+    if (!watching) return;
+    const timer = window.setInterval(() => void look.current(), WATCH_MS);
+    return () => window.clearInterval(timer);
+  }, [watching]);
   const nameOf = (subject: string) =>
     project.members.find((member) => member.subject === subject)?.name ?? 'Someone who has left';
 
@@ -104,6 +122,23 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
           </>
         ) : null}
       </p>
+      {moves ? (
+        <Notice tone="info" className="mt-3">
+          <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <span>{moves}</span>
+            {offersMove(project) ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={busy}
+                onClick={() => void act(moveCall(project.id))}
+              >
+                Move them now
+              </Button>
+            ) : null}
+          </span>
+        </Notice>
+      ) : null}
       {state.error ? (
         <Notice tone="error" className="mt-3">
           {state.error}
@@ -128,6 +163,11 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
               {file.keptIn === 'sharepoint' ? (
                 <Badge tone="blue" size="sm">
                   SharePoint
+                </Badge>
+              ) : null}
+              {file.move ? (
+                <Badge tone={MOVE_TONE[file.move.state]} size="sm">
+                  {moveLabel(file.move)}
                 </Badge>
               ) : null}
               <span className="text-xs text-gray-500">

@@ -4041,6 +4041,46 @@ exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted upda
 ]
 `;
 
+exports[`scenarios: m-r projects.fileMoved: the pointer takes the file’s place, under who added it and when 1`] = `
+[
+  "string",
+  null,
+  null,
+  [
+    "00000000-0000-4000-8000-000000000072",
+  ],
+  [
+    [
+      "brief.pdf",
+      "item-moved",
+      "ann",
+      {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+    ],
+    [
+      "item-brief.docx",
+      "item-brief",
+      "bob",
+      {
+        "$date": "2026-01-01T00:49:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      "item-plan",
+      "bob",
+      {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    ],
+  ],
+  [
+    "00000000-0000-4000-8000-000000000002",
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.get: one; missing 1`] = `
 [
   {
@@ -4298,6 +4338,7 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:41:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
@@ -4306,6 +4347,7 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:42:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
@@ -4314,6 +4356,7 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:43:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000002",
     },
   ],
@@ -4834,6 +4877,30 @@ exports[`scenarios: m-r projects.setBotsLead: on for one person; not on the proj
     "cat false",
   ],
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.setFileMove: on the project’s own file 1`] = `
+[
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000071",
+      "00000000-0000-4000-8000-000000000095",
+    ],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000072",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000071",
+      null,
+    ],
+  ],
 ]
 `;
 

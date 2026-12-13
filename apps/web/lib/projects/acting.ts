@@ -56,7 +56,15 @@ import {
   type FolderQuestion,
   type FolderView,
 } from './sharepoint';
-import { describeFolder, folderOptions, sharePointFor, uploadToFolder } from './sharepoint-folder';
+import {
+  describeFolder,
+  folderOptions,
+  sharePointAccount,
+  sharePointFor,
+  uploadToFolder,
+} from './sharepoint-folder';
+import { actOnTransfer, startDriveTransfer } from '@/lib/transfers/transfers';
+import { canMoveFiles, moveOf, startsAgain } from './moving';
 import { ticketCards } from './ticket-cards';
 import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
 import { writeUpdate } from './update-draft';
@@ -839,6 +847,8 @@ export async function setFolder(
       folderId: folder.folderId,
     }
   );
+  // The files the project already kept in Renkei follow, in the background.
+  await moveFiles(actor);
   return {
     ok: true,
     folder: {
@@ -848,6 +858,74 @@ export async function setFolder(
       url: folder.webUrl,
     },
   };
+}
+
+/**
+ * Move the files a project still keeps in Renkei into its SharePoint
+ * folder: one background transfer each, written as the project manager
+ * who asks (lib/transfers; the worker swaps each file for its pointer
+ * when it has arrived, handlers/project-file-arrived.ts). A file already
+ * on its way is left alone, a paused move of the asker's own carries on,
+ * and any other is started afresh. Choosing the folder asks this, and
+ * the Files tab can ask again.
+ */
+export async function moveFiles(actor: ProjectActor): Promise<Done<{ started: number }>> {
+  if (!canMoveFiles(actor.role)) return FOLDER_ONLY;
+  if (actor.bot) return NOT_A_BOT;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const [[folder], files] = await Promise.all([
+    store.projects.listFolders([projectId]),
+    store.projects.listFiles([projectId]),
+  ]);
+  if (!folder) return refuse(409, 'no-folder', 'This project keeps its files in Renkei.');
+  if (files.length === 0) return { ok: true, started: 0 };
+  const account = await sharePointAccount(actor.subject, true);
+  if (isString(account)) return noSharePoint(`${account} No file was moved.`);
+
+  const acting = await whoIs(actor.subject);
+  let started = 0;
+  let refusal: string | null = null;
+  for (const file of files) {
+    const transfer = file.moveTransferId
+      ? await store.fileTransfers.get(file.moveTransferId)
+      : null;
+    const move = moveOf(transfer);
+    if (move.state === 'moving') continue;
+    if (transfer && !startsAgain(move) && transfer.ownerSubject === actor.subject) {
+      const resumed = await actOnTransfer(acting, transfer.id, 'resume');
+      if (resumed.ok) started += 1;
+      else refusal ??= resumed.refusal.message;
+      continue;
+    }
+    const begun = await startDriveTransfer(acting, {
+      artifactId: file.artifactId,
+      accountId: account.accountId,
+      driveId: folder.driveId,
+      parentItemId: folder.folderId,
+      ifNameTaken: 'rename',
+      projectId,
+    });
+    if (!begun.ok) {
+      refusal ??= begun.refusal.message;
+      continue;
+    }
+    await store.projects.setFileMove(projectId, file.artifactId, begun.val.id);
+    started += 1;
+  }
+  logger.info(
+    '{actor} started moving {started} of the {files} files the project "{project}" keeps in Renkei to its SharePoint folder',
+    {
+      component: 'projects/sharepoint',
+      ...acting,
+      started,
+      files: files.length,
+      project: actor.project.name,
+      projectId,
+    }
+  );
+  if (started === 0 && refusal) return refuse(409, 'not-moved', `${refusal} No file was moved.`);
+  return { ok: true, started };
 }
 
 /** Go back to keeping new files in Renkei. What is in SharePoint stays there, and on the project. */

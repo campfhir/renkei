@@ -7,11 +7,18 @@
 
 import { isUpdateStatus, updatesFor } from './updates';
 import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
-import { getDataStore, type AgentRecord, type ProjectFolder, type ProjectRecord } from '@renkei/db';
+import {
+  getDataStore,
+  type AgentRecord,
+  type FileTransferRecord,
+  type ProjectFolder,
+  type ProjectRecord,
+} from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
+import { moveOf } from './moving';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
@@ -93,6 +100,14 @@ async function viewsOf(
       : []
     ).map((artifact) => [artifact.id, artifact])
   );
+  // The transfers carrying library files to a project's SharePoint folder.
+  const carried = new Map<string, FileTransferRecord>();
+  const carrying = await Promise.all(
+    fileRows.flatMap((file) =>
+      file.moveTransferId ? [store.fileTransfers.get(file.moveTransferId)] : []
+    )
+  );
+  for (const transfer of carrying) if (transfer) carried.set(transfer.id, transfer);
   const opens = cipher !== null && cipher.unavailable === null ? cipher : null;
   const opened = (stored: string | null): string | null =>
     stored !== null && opens ? openText(stored, opens) : null;
@@ -105,6 +120,7 @@ async function viewsOf(
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
 
   return projects.flatMap((project) => {
+    const folder = folders.find((row) => row.projectId === project.id);
     const people: MemberView[] = members
       .filter((member) => member.projectId === project.id)
       .flatMap((member) =>
@@ -242,6 +258,7 @@ async function viewsOf(
                       addedAt: file.createdAt.toISOString(),
                       keptIn: 'renkei',
                       href: `/api/chat/attachments/${artifact.id}`,
+                      move: folder ? moveOf(carried.get(file.moveTransferId ?? '') ?? null) : null,
                     },
                   ]
                 : [];
@@ -257,9 +274,10 @@ async function viewsOf(
               addedAt: file.createdAt.toISOString(),
               keptIn: 'sharepoint',
               href: file.webUrl,
+              move: null,
             })),
         ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
-        folder: folderView(folders.find((folder) => folder.projectId === project.id)),
+        folder: folderView(folder),
         locked: cipher ? lockedReason(cipher) : null,
       },
     ];

@@ -293,9 +293,28 @@ choose another folder, or go back to keeping new files in Renkei; either
 way the files already added stay where they are and on the project. A
 bot adds no file to SharePoint and chooses no folder.
 
-Still to come: moving the files a project already had into its folder
-once one is chosen, and filling in the library's columns for a file from
-what it says.
+**Files from before the folder.** Choosing a folder also moves the
+files the project already kept in Renkei (`moveFiles` in
+`lib/projects/acting.ts`; `lib/projects/moving.ts` says what a file
+shows meanwhile). Each goes as a background transfer of the manager's
+own (`lib/transfers`, the worker's `filetransfers/move`), written to
+SharePoint as them, resumable, and named in `project_files.move_transfer_id`
+so the Files tab shows how far it has got. When Graph says a file is
+whole and its size is the file's, the worker swaps the project's row for
+a pointer to it in SharePoint, under who added it and when
+(`handlers/project-file-arrived.ts`, `projects.fileMoved`), and deletes
+the library file — unless something besides this project still uses it
+(a chat it was sent in, a space, a share, another project), in which
+case it stays in its owner's library and only leaves the project.
+
+A move that paused (a sign-in lapsed) or did not finish (no room, an
+empty file) leaves the file in Renkei with the reason beside it, and
+the manager's "Move them now" picks up every file not on its way. A
+file SharePoint already has under that name is put beside it, not over
+it. Going back to Renkei for new files stops nothing already moving.
+
+Still to come: filling in the library's columns for a file from what it
+says.
 
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
@@ -392,6 +411,8 @@ Alt+P opens Projects; Spaces moved to Alt+S.
   Microsoft sign-in first and a SharePoint organization account second.
 - A file in SharePoint is outside the project key; SharePoint's own
   permissions decide who opens it.
+- A file moved to SharePoint is deleted from Renkei once SharePoint
+  holds all of it.
 
 - Work is assigned to a person, never to a bot: the person is
   accountable and delegates to their own bots.

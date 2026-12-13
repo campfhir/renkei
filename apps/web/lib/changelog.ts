@@ -52,7 +52,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'added',
         title: 'A project’s files in SharePoint',
         detail:
-          'A project manager can choose a SharePoint folder on the project’s Files tab. Files added after that go into the folder as whoever added them, and the project links to them there; SharePoint decides who can open them. A project with no folder keeps its files in Renkei as before.',
+          'A project manager can choose a SharePoint folder on the project’s Files tab. Files added after that go into the folder as whoever added them, and the project links to them there; SharePoint decides who can open them. The files the project already had move there in the background, and each is deleted from Renkei once SharePoint has it. A project with no folder keeps its files in Renkei as before.',
       },
       {
         kind: 'added',

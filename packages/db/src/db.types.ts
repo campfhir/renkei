@@ -1692,6 +1692,7 @@ export interface ProjectFiles {
   added_by: string;
   artifact_id: string;
   created_at: Generated<Timestamp>;
+  move_transfer_id: string | null;
   project_id: string;
 }
 

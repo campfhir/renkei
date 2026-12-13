@@ -181,6 +181,8 @@ export interface ProjectFileRecord {
   artifactId: string;
   addedBy: string;
   createdAt: Date;
+  /** The transfer copying it to the project's SharePoint folder; null when none has been started. */
+  moveTransferId: string | null;
 }
 
 /** Where in SharePoint a project keeps its documents. */
@@ -423,6 +425,19 @@ export interface ProjectStore {
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
   /** The projects that hold a file, by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
+  /** Note the transfer that is copying a project's file to SharePoint; false when the file is not on the project. */
+  setFileMove(projectId: string, artifactId: string, transferId: string): Promise<boolean>;
+  /**
+   * A project's file has arrived in SharePoint: the project now points
+   * at it there, under who added it and when, and no longer holds the
+   * library file. Null, changing nothing, when the project does not
+   * hold the file any more; else the new pointer's id.
+   */
+  fileMoved(
+    projectId: string,
+    artifactId: string,
+    file: Omit<NewProjectSharePointFile, 'addedBy'>
+  ): Promise<string | null>;
 
   /** The SharePoint folders these projects keep their documents in, by project. */
   listFolders(projectIds: string[]): Promise<ProjectFolderRecord[]>;

@@ -67,6 +67,7 @@ import type { AuthedFetch } from '@renkei/delegate-client';
 import { resolveMicrosoftAccess } from './microsoft-access';
 import type { EventHandler } from '../handlers';
 import { insertChatNote } from './chat-note';
+import { projectFileArrived } from './project-file-arrived';
 import { logger } from '../logger';
 import { whoIs } from '../log-actor';
 
@@ -109,6 +110,8 @@ export type TransferDestination =
       /** The file's name, which is all a drive folder shows of where it is. */
       path: string;
       chatId: string | null;
+      /** The project whose file this is, on its way to the project's SharePoint folder. */
+      projectId: string | null;
     }
   | {
       /** A copy of the file under a key of the copier's own: an upload in the store (@renkei/uploads). */
@@ -135,7 +138,8 @@ function destinationOf(transfer: FileTransferRecord): TransferDestination | null
   const { spaceId, workspaceId, shareId, path, chatId } = transfer.destination;
   const chat = isString(chatId) ? chatId : null;
   if (!isString(path)) return null;
-  const { accountId, driveId, parentItemId, ifNameTaken, uploadId } = transfer.destination;
+  const { accountId, driveId, parentItemId, ifNameTaken, uploadId, projectId } =
+    transfer.destination;
   if (transfer.destinationKind === 'copy' && isString(uploadId)) {
     return { kind: 'copy', uploadId, sourceId: transfer.artifactId, path, chatId: chat };
   }
@@ -160,6 +164,7 @@ function destinationOf(transfer: FileTransferRecord): TransferDestination | null
       ifNameTaken: conflict,
       path,
       chatId: chat,
+      projectId: isString(projectId) ? projectId : null,
     };
   }
   return null;
@@ -182,7 +187,12 @@ function placeOf(destination: TransferDestination): string {
 export type OpenedKey = { ok: true; key: Buffer } | { ok: false; lapsed: boolean };
 
 export type PieceAnswer =
-  { ok: true; val: WireUploadPart } | { ok: false; status: number; message: string };
+  | {
+      ok: true;
+      /** `item` is the file as a drive holds it, with the last piece in. */
+      val: WireUploadPart & { item?: Record<string, unknown> };
+    }
+  | { ok: false; status: number; message: string };
 
 /** What the handler reaches outside itself for; tests pass their own. */
 export interface FileTransferDeps {
@@ -319,7 +329,7 @@ async function sendDrivePiece(
       return { ok: true, val: { offset: sent.offset, done: false, moved: false } };
     case 'done':
       await kept.keep(null);
-      return { ok: true, val: { offset: total, done: true, moved: false } };
+      return { ok: true, val: { offset: total, done: true, moved: false, item: sent.item } };
     case 'moved':
       return moved(sent.offset);
     case 'gone':
@@ -694,6 +704,22 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
       await fail('File storage is not configured.', 'no blob store');
       return;
     }
+    /** A project's file is in its SharePoint folder: the project is told, and its own copy goes. */
+    const arrived = async (
+      of: FileTransferRecord,
+      projectId: string,
+      driveId: string,
+      item: Record<string, unknown>
+    ): Promise<void> => {
+      try {
+        await projectFileArrived({ projectId, driveId, transfer: of, item }, store);
+      } catch (error) {
+        logger.error(
+          '"{file}" of {actor} is in SharePoint, but its project could not be told ({error}); the project still keeps its own copy',
+          { ...about, projectId, error: error instanceof Error ? error.message : String(error) }
+        );
+      }
+    };
     const opened = await deps.openKey(artifact, transfer.ownerSubject);
     if (!opened.ok) {
       if (opened.lapsed) await pause('Sign in again, then resume it.', 'the key needs a sign-in');
@@ -787,6 +813,9 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
               bytes: total,
             });
             await tell(done, `"${transfer.filename}" is in ${placeOf(destination)}.`);
+            if (destination.kind === 'drive' && destination.projectId && sent.val.item) {
+              await arrived(done, destination.projectId, destination.driveId, sent.val.item);
+            }
           }
           return;
         }

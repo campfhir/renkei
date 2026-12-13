@@ -4111,6 +4111,17 @@ function handleGraph(request, url, response) {
   if (request.method === 'GET' && SHAREPOINT_LIBRARY.has(library)) {
     return json(response, 200, SHAREPOINT_LIBRARY.get(library));
   }
+  // A larger file, or one moved in the background, goes up in a session:
+  // the address to send its pieces to is this stub's own.
+  const session = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/createUploadSession$/.exec(
+    library
+  );
+  if (request.method === 'POST' && session) {
+    request.resume();
+    return json(response, 200, {
+      uploadUrl: `http://${request.headers.host}/graph-upload/${encodeURIComponent(session[2])}`,
+    });
+  }
   // A file put in a folder of the library: taken under its own name.
   const put = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/content$/.exec(library);
   if (request.method === 'PUT' && put) {
@@ -4257,6 +4268,27 @@ const server = createServer((request, response) => {
   // for: see handleAtlassian, handleGraph and handleAzureSpeech.
   if (url.pathname.startsWith('/atlassian/')) return handleAtlassian(request, url, response);
   if (url.pathname.startsWith('/graph/v1.0/')) return handleGraph(request, url, response);
+  // A Graph upload session's pieces (handleGraph hands out the address).
+  // What has arrived is read off each piece's own Content-Range: the
+  // last piece answers with the file as the library took it.
+  if (request.method === 'PUT' && url.pathname.startsWith('/graph-upload/')) {
+    const name = decodeURIComponent(url.pathname.slice('/graph-upload/'.length));
+    const range = /^bytes \d+-(\d+)\/(\d+)$/.exec(request.headers['content-range'] ?? '');
+    request.resume();
+    request.on('end', () => {
+      if (!range) return json(response, 400, { error: { code: 'invalidRange' } });
+      const [next, total] = [Number(range[1]) + 1, Number(range[2])];
+      if (next < total) return json(response, 202, { nextExpectedRanges: [`${next}-`] });
+      json(response, 201, {
+        id: `file-${name}`,
+        name,
+        size: total,
+        webUrl: `${SHAREPOINT_DOCS}/Projects/${encodeURIComponent(name)}`,
+        file: {},
+      });
+    });
+    return;
+  }
   if (url.pathname.startsWith('/azure-speech/')) return handleAzureSpeech(request, url, response);
   if (request.headers.authorization !== `Bearer ${API_KEY}`) {
     return error(response, 401, 'unauthorized');

@@ -235,6 +235,11 @@ export function startDriveTransfer(
     parentItemId: string;
     /** What Graph does when the folder has the name already: rename, replace or fail. */
     ifNameTaken: string;
+    /**
+     * The project whose file this is, moving to the project's SharePoint
+     * folder: the worker tells the project when it has arrived.
+     */
+    projectId?: string;
   }
 ): Promise<UploadOutcome<TransferView>> {
   return start(acting, {
@@ -247,6 +252,7 @@ export function startDriveTransfer(
       parentItemId: input.parentItemId,
       ifNameTaken: input.ifNameTaken,
       path: NAME,
+      ...(input.projectId ? { projectId: input.projectId } : {}),
     },
     place: `a drive folder as "${NAME}"`,
   });

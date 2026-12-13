@@ -594,6 +594,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         artifactId: row.artifact_id,
         addedBy: row.added_by,
         createdAt: new Date(row.created_at),
+        moveTransferId: row.move_transfer_id,
       }));
     },
     async addFile(projectId, artifactId, addedBy) {
@@ -620,6 +621,48 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .orderBy('project_id')
         .execute();
       return rows.map((row) => row.project_id);
+    },
+    async setFileMove(projectId, artifactId, transferId) {
+      const result = await db()
+        .updateTable('project_files')
+        .set({ move_transfer_id: transferId })
+        .where('project_id', '=', projectId)
+        .where('artifact_id', '=', artifactId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
+    async fileMoved(projectId, artifactId, file) {
+      return db()
+        .transaction()
+        .execute(async (trx) => {
+          const held = await trx
+            .deleteFrom('project_files')
+            .where('project_id', '=', projectId)
+            .where('artifact_id', '=', artifactId)
+            .returning(['added_by', 'created_at'])
+            .executeTakeFirst();
+          if (!held) return null;
+          const values = {
+            drive_id: file.driveId,
+            item_id: file.itemId,
+            filename: file.filename,
+            content_type: file.contentType,
+            size_bytes: file.sizeBytes,
+            web_url: file.webUrl,
+            added_by: held.added_by,
+            created_at: held.created_at,
+          };
+          const { id } = await trx
+            .insertInto('project_sharepoint_files')
+            .values({ project_id: projectId, ...values })
+            // The project pointed at this item already: it is the same file.
+            .onConflict((conflict) =>
+              conflict.columns(['project_id', 'drive_id', 'item_id']).doUpdateSet(values)
+            )
+            .returning('id')
+            .executeTakeFirstOrThrow();
+          return id;
+        });
     },
     async listFolders(projectIds) {
       if (projectIds.length === 0) return [];

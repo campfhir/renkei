@@ -213,6 +213,7 @@ describe('what the assistant is told about a project', () => {
             addedAt: '2026-12-13T10:00:00.000Z',
             keptIn: 'renkei',
             href: '/api/chat/attachments/f1',
+            move: null,
           },
         ],
       }),

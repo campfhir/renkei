@@ -39,20 +39,32 @@ const UPLOAD_TIMEOUT_MS = 120_000;
 const refuse = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 /**
- * The SharePoint a person's work on a project goes through, or the
- * sentence that says why there is none. `changes` asks for one that may
- * write: an organization account kept to reading is not one.
+ * The Microsoft account a person's work on a project's SharePoint goes
+ * out on, or the sentence that says why there is none. `changes` asks
+ * for one that may write: an organization account kept to reading is
+ * not one.
  */
-export async function sharePointFor(
+export async function sharePointAccount(
   subject: string,
   changes: boolean
-): Promise<AuthedFetch | string> {
+): Promise<{ accountId: string } | string> {
   const connection = await connectionFor('sharepoint', { subject });
   if (!connection)
     return 'SharePoint is not connected for you. Connect Microsoft on the Connectors page, or ask an admin for the organization’s SharePoint account.';
   if (changes && readsOnly(connection))
     return 'The organization’s SharePoint account open to you only reads. Connect Microsoft yourself, or ask an admin to let that account make changes.';
-  return grantFetch({ provider: MICROSOFT, accountId: connection.row.provider_account_id });
+  return { accountId: connection.row.provider_account_id };
+}
+
+/** The same, as the fetcher Graph is called with. */
+export async function sharePointFor(
+  subject: string,
+  changes: boolean
+): Promise<AuthedFetch | string> {
+  const account = await sharePointAccount(subject, changes);
+  return isString(account)
+    ? account
+    : grantFetch({ provider: MICROSOFT, accountId: account.accountId });
 }
 
 /** Graph's no, in words a person can act on. */

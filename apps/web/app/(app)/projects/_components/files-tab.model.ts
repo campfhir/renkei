@@ -8,6 +8,7 @@
 
 import { isRecord, isString } from '@renkei/guards';
 import { canKeepFiles, type ProjectFileView } from '@/lib/projects/asking';
+import { canMoveFiles, toStart } from '@/lib/projects/moving';
 import type { ProjectView } from '@/lib/projects/plan';
 import { canSetFolder, folderLabel } from '@/lib/projects/sharepoint';
 import type { Call } from './project-screen.model';
@@ -64,6 +65,33 @@ export const keptLine = (project: Pick<ProjectView, 'folder'>): string =>
   project.folder
     ? `New files go to SharePoint: ${folderLabel(project.folder)}.`
     : 'Files are kept in Renkei.';
+
+type Files = Pick<ProjectView, 'files'>;
+
+/** How many files are still in Renkei on a project that keeps its files in SharePoint. */
+export const stillHere = (project: Files): number =>
+  project.files.filter((file) => file.move !== null).length;
+
+/** While a file is on its way the tab reads the project again, to show how far it has got. */
+export const watchesMoves = (project: Files): boolean =>
+  project.files.some((file) => file.move?.state === 'moving');
+
+/** What is said of the files still in Renkei; null when there are none. */
+export function movesLine(project: Files): string | null {
+  const here = stillHere(project);
+  if (here === 0) return null;
+  const files = here === 1 ? '1 file is' : `${here} files are`;
+  return `${files} still in Renkei. Each moves to SharePoint in the background, and is deleted from Renkei once SharePoint has it.`;
+}
+
+/** The project manager can start the moves nothing is carrying. */
+export const offersMove = (project: Files & Pick<ProjectView, 'myRole'>): boolean =>
+  canMoveFiles(project.myRole) && toStart(project.files.map((file) => file.move)) > 0;
+
+export const moveCall = (projectId: string): Call => ({
+  url: `/api/projects/${projectId}/files/move`,
+  method: 'POST',
+});
 
 /** Going back to keeping new files in Renkei. */
 export const stopCall = (projectId: string): Call => ({
