@@ -194,6 +194,24 @@ describe('a bot doing its person’s work', () => {
     expect(await statusOf(projectId, flow)).toBe('not_started');
   });
 
+  it('ties the deliverable handed to it to a ticket and takes it off again, and no other’s', async () => {
+    const { projectId, emails, flow } = await portal();
+    const writer = as(KAT, WRITER);
+    const ticket = (deliverableId: string, more: Record<string, unknown>) =>
+      call(writer, 'project_deliverable_ticket', { projectId, deliverableId, ...more });
+    const keys = async () =>
+      (await db.store.projects.listTickets([projectId])).map((row) => [row.deliverableId, row.key]);
+
+    const tied = await ticket(emails, { ticket: 'https://acme.atlassian.net/browse/eng-789' });
+    expect(tied).toMatchObject({ isError: false, text: 'ENG-789 is now on the deliverable.' });
+    expect((await ticket(emails, { ticket: 'ENG-789' })).text).toMatch(/already/);
+    expect((await ticket(flow, { ticket: 'ENG-790' })).text).toMatch(/not handed to you/);
+    expect(await keys()).toEqual([[emails, 'ENG-789']]);
+
+    expect((await ticket(emails, { ticket: 'eng-789', remove: true })).isError).toBe(false);
+    expect(await keys()).toEqual([]);
+  });
+
   it('cannot change the plan when its person cannot', async () => {
     const { projectId } = await portal();
     const refused = await call(as(KAT, WRITER), 'project_milestone_save', {

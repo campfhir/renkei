@@ -73,6 +73,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             reviewedAt: null,
             reviewNote: null,
             helperAgentId: null,
+            tickets: [],
           },
           {
             id: 'd2',
@@ -86,6 +87,7 @@ function project(extra: Partial<ProjectView> = {}): ProjectView {
             reviewedAt: null,
             reviewNote: null,
             helperAgentId: null,
+            tickets: [],
           },
         ],
       },

@@ -158,6 +158,16 @@ function ask(runId: string, deliverableId: string, agentId: string, minute: numb
   };
 }
 
+function ticket(projectId: string, deliverableId: string, key: string, minute: number) {
+  return {
+    project_id: projectId,
+    deliverable_id: deliverableId,
+    ticket_key: key,
+    added_by: BOB,
+    created_at: at(minute),
+  };
+}
+
 const fixture = {
   agents: [
     bot(BOT.writer, BOB, 'writer'),
@@ -210,6 +220,12 @@ const fixture = {
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
     { project_id: PROJECT.move, artifact_id: FILE.brief, added_by: BOB, created_at: at(43) },
+  ],
+  project_deliverable_tickets: [
+    ticket(PROJECT.portal, WORK.flow, 'ENG-12', 46),
+    ticket(PROJECT.portal, WORK.flow, 'HELP-7', 45),
+    ticket(PROJECT.portal, WORK.list, 'ENG-3', 44),
+    ticket(PROJECT.move, WORK.plan, 'ENG-12', 47),
   ],
   project_bot_asks: [
     ask(RUN.second, WORK.flow, BOT.writer, 22),
@@ -814,6 +830,39 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.listFileProjects(FILE.brief),
       await store.projects.listFileProjects(FILE.notes),
       await store.projects.listFileProjects(uid(79)),
+    ],
+  },
+  {
+    method: 'projects.listTickets',
+    name: 'by project and deliverable, oldest first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listTickets([PROJECT.move, PROJECT.portal, PROJECT.bobs]),
+      await store.projects.listTickets([]),
+    ],
+  },
+  {
+    method: 'projects.addTicket',
+    name: 'once per deliverable, and only on a deliverable of the project',
+    fixture,
+    run: async (store) => [
+      await store.projects.addTicket(PROJECT.portal, WORK.emails, 'ENG-12', ANN),
+      await store.projects.addTicket(PROJECT.portal, WORK.emails, 'ENG-12', BOB),
+      await store.projects.addTicket(PROJECT.move, WORK.emails, 'ENG-40', ANN),
+      (await store.projects.listTickets([PROJECT.portal]))
+        .filter((row) => row.deliverableId === WORK.emails)
+        .map((row) => [row.key, row.addedBy]),
+    ],
+  },
+  {
+    method: 'projects.removeTicket',
+    name: 'off one deliverable, kept on the other',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeTicket(PROJECT.portal, WORK.flow, 'ENG-12'),
+      await store.projects.removeTicket(PROJECT.portal, WORK.flow, 'ENG-12'),
+      await store.projects.removeTicket(PROJECT.move, WORK.flow, 'HELP-7'),
+      (await store.projects.listTickets([PROJECT.portal, PROJECT.move])).map((row) => row.key),
     ],
   },
   {

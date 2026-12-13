@@ -1680,6 +1680,14 @@ export interface ProjectDeliverables {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ProjectDeliverableTickets {
+  added_by: string;
+  created_at: Generated<Timestamp>;
+  deliverable_id: string;
+  project_id: string;
+  ticket_key: string;
+}
+
 export interface ProjectFiles {
   added_by: string;
   artifact_id: string;
@@ -2372,6 +2380,7 @@ export interface DB {
   project_charter_approvals: ProjectCharterApprovals;
   project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;
+  project_deliverable_tickets: ProjectDeliverableTickets;
   project_files: ProjectFiles;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;

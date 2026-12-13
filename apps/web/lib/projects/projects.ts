@@ -65,14 +65,15 @@ async function viewsOf(
     store.projects.listDeliverables(ids),
     cipher ? store.projects.listCharters(ids) : [],
   ]);
-  // Requests and files show on a project's own page, not in a list of projects.
-  const [requests, fileRows, updates] = cipher
+  // Requests, files and tickets show on a project's own page, not in a list of projects.
+  const [requests, fileRows, updates, tickets] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
         Promise.all(ids.map((id) => store.projects.listUpdates(id))).then((lists) => lists.flat()),
+        store.projects.listTickets(ids),
       ])
-    : [[], [], []];
+    : [[], [], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
@@ -130,6 +131,9 @@ async function viewsOf(
             reviewedAt: iso(deliverable.reviewedAt),
             reviewNote: opened(deliverable.reviewNote),
             helperAgentId: deliverable.helperAgentId,
+            tickets: tickets
+              .filter((ticket) => ticket.deliverableId === deliverable.id)
+              .map((ticket) => ticket.key),
           })),
       }));
     const versions: CharterView[] = charters

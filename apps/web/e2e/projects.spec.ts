@@ -9,7 +9,8 @@
  * a bot brought in and handed a deliverable, which it works on and
  * hands in itself, and a stakeholder asking the project's assistant,
  * which sends their request for the manager to take on, with a file the
- * whole project opens.
+ * whole project opens; and a deliverable tied to its Jira tickets, read
+ * by someone with Jira and by someone without.
  *
  * The rules are the model tests': what Create sends and when it is on
  * (new-project.model.test.ts), what each role is offered and what a form
@@ -26,6 +27,7 @@ import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
+import { connectJira } from './support/connectors';
 import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -697,6 +699,101 @@ test.describe('a project’s updates', () => {
       await expect(
         hersMain.getByRole('region', { name: 'Updates', exact: true }).getByText(note)
       ).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+test.describe('a deliverable’s tickets', () => {
+  // Registering the organization's Jira app is an operator's.
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('a deliverable is tied to its tickets, which show as Jira has them to whoever can read them', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const stakeholder = await createPerson(request, { displayName: `Alan ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Tickets ${tag}`,
+        members: [{ subject: stakeholder.subject, role: 'stakeholder', note: null }],
+        milestones: [{ name: 'Sign-in fixed', dueDate: null, deliverables: ['Safari sign-in'] }],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const loaded = await page.request.get(`/api/projects/${projectId}`);
+    const plan: { milestones: { deliverables: { id: string }[] }[] } = await loaded.json();
+    const deliverablePath = `/projects/${projectId}/deliverables/${plan.milestones[0].deliverables[0].id}`;
+
+    await connectJira(page);
+    await page.goto(deliverablePath);
+    await hydrated(page);
+    const tickets = page.getByRole('main').getByRole('region', { name: 'Tickets' });
+    const box = tickets.getByLabel('Ticket key or link');
+    const add = tickets.getByRole('button', { name: 'Add', exact: true });
+    await expect(
+      tickets.getByText('Tie this to the Jira or Service Management tickets')
+    ).toBeVisible();
+    await expect(add).toBeDisabled();
+
+    // A key typed in lower case goes out as the ticket's key, and Jira's answer is drawn.
+    await box.fill('eng-789');
+    const sent = page.waitForRequest(
+      (call) => call.method() === 'POST' && call.url().endsWith('/tickets')
+    );
+    await add.click();
+    expect((await sent).postDataJSON()).toEqual({ ticket: 'ENG-789' });
+    const first = tickets.getByRole('listitem', { name: 'ENG-789' });
+    await expect(first.getByText('Login fails on Safari')).toBeVisible();
+    await expect(first.getByText('In Progress')).toBeVisible();
+    await expect(first.getByRole('link', { name: 'ENG-789' })).toHaveAttribute(
+      'href',
+      /\/browse\/ENG-789$/
+    );
+    await expect(box).toHaveValue('');
+
+    // A Service Management ticket by its pasted link, and one Jira will not show.
+    await box.fill('https://acme.atlassian.net/servicedesk/customer/portal/3/HELP-12');
+    await add.click();
+    await expect(
+      tickets.getByRole('listitem', { name: 'HELP-12' }).getByText('Waiting for customer')
+    ).toBeVisible();
+    await box.fill('ENG-1');
+    await add.click();
+    const unread = tickets.getByRole('listitem', { name: 'ENG-1', exact: true });
+    await expect(unread.getByText('Jira did not show you this ticket.')).toBeVisible();
+    await unread.getByRole('button', { name: 'Take ENG-1 off' }).click();
+    await expect(unread).toHaveCount(0);
+
+    await reviewShot(page, { path: testInfo.outputPath('tickets.png'), fullPage: true });
+
+    // The plan names them beside the deliverable.
+    await page.goto(`/projects/${projectId}?tab=plan`);
+    const row = page.getByRole('main').getByRole('listitem', { name: 'Safari sign-in' });
+    await expect(row.getByText('ENG-789')).toBeVisible();
+    await expect(row.getByText('HELP-12')).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('tickets-plan.png'), fullPage: true });
+
+    // A stakeholder with no Jira sees which tickets, not what they say, and ties none.
+    const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
+    await signIn(context, stakeholder);
+    try {
+      const theirs = await context.newPage();
+      await theirs.goto(deliverablePath);
+      const view = theirs.getByRole('main').getByRole('region', { name: 'Tickets' });
+      await expect(view.getByRole('listitem', { name: 'ENG-789' })).toBeVisible();
+      await expect(view.getByText('Login fails on Safari')).toHaveCount(0);
+      await expect(view.getByText('Connect Jira to see what these tickets say')).toBeVisible();
+      await expect(view.getByLabel('Ticket key or link')).toHaveCount(0);
+      const refused = await theirs.request.post(`/api${deliverablePath}/tickets`, {
+        data: { ticket: 'ENG-2' },
+      });
+      expect(refused.status()).toBe(403);
     } finally {
       await context.close();
     }

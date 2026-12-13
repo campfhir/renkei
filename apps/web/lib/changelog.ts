@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'added',
+        title: 'Tickets on a deliverable',
+        detail:
+          'A project’s deliverable can be tied to the Jira and Service Management tickets its work is tracked in, by key or pasted link. Its page shows each ticket’s title and status as Jira shows them to you, and the plan names them beside the deliverable. A ticket’s status never changes the deliverable’s: done is still a sign-off.',
+      },
+      {
         kind: 'changed',
         title: 'Fabric page and Tools page removed',
         detail:

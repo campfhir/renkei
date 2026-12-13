@@ -621,6 +621,54 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         .execute();
       return rows.map((row) => row.project_id);
     },
+    async listTickets(projectIds) {
+      if (projectIds.length === 0) return [];
+      const rows = await db()
+        .selectFrom('project_deliverable_tickets')
+        .selectAll()
+        .where('project_id', 'in', projectIds)
+        .orderBy('project_id')
+        .orderBy('deliverable_id')
+        .orderBy('created_at')
+        .orderBy('ticket_key')
+        .execute();
+      return rows.map((row) => ({
+        projectId: row.project_id,
+        deliverableId: row.deliverable_id,
+        key: row.ticket_key,
+        addedBy: row.added_by,
+        createdAt: new Date(row.created_at),
+      }));
+    },
+    async addTicket(projectId, deliverableId, key, addedBy) {
+      const result = await db()
+        .insertInto('project_deliverable_tickets')
+        .columns(['project_id', 'deliverable_id', 'ticket_key', 'added_by'])
+        .expression((eb) =>
+          eb
+            .selectFrom('project_deliverables')
+            .select([
+              'project_id',
+              'id',
+              eb.val(key).as('ticket_key'),
+              eb.val(addedBy).as('added_by'),
+            ])
+            .where('project_id', '=', projectId)
+            .where('id', '=', deliverableId)
+        )
+        .onConflict((conflict) => conflict.columns(['deliverable_id', 'ticket_key']).doNothing())
+        .executeTakeFirst();
+      return Number(result.numInsertedOrUpdatedRows ?? 0) > 0;
+    },
+    async removeTicket(projectId, deliverableId, key) {
+      const result = await db()
+        .deleteFrom('project_deliverable_tickets')
+        .where('project_id', '=', projectId)
+        .where('deliverable_id', '=', deliverableId)
+        .where('ticket_key', '=', key)
+        .executeTakeFirst();
+      return Number(result.numDeletedRows) > 0;
+    },
     async listUpdates(projectId) {
       const rows = await db()
         .selectFrom('project_updates')

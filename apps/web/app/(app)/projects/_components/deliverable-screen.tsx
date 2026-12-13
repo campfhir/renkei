@@ -17,6 +17,8 @@ import { StatusBadge } from './bits';
 import BotWork from './bot-work';
 import ProjectForms from './project-forms';
 import { useProjectScreen } from './project-screen';
+import TicketsCard from './tickets-card';
+import { tiesTickets } from './tickets-card.model';
 import {
   calls,
   deliverableOffers,
@@ -268,50 +270,57 @@ export default function DeliverableScreen({
           />
         </div>
 
-        <Card padding="lg" title="Details" className="self-start">
-          <dl className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
-            <Detail label="Milestone">{milestone.name}</Detail>
-            <Detail label="Due">
-              {deliverable.dueDate ? dayLabel(deliverable.dueDate, today) : 'No date yet'}
-            </Detail>
-            <Detail label="Owner">
-              {owner ? (
-                <span className="flex items-center gap-2">
-                  <PersonFace subject={owner.subject} name={owner.name} size="sm" />
-                  {owner.name}
-                </span>
-              ) : (
-                <span className="text-amber-700 dark:text-amber-400">No owner</span>
-              )}
-            </Detail>
-            <Detail label="Signs off">{signers}</Detail>
-            {bot.helper || bot.options.length > 0 ? (
-              <Detail label="Handed to">
-                {bot.options.length > 0 ? (
-                  <Select
-                    uiSize="sm"
-                    aria-label="Bot doing this work"
-                    value={deliverable.helperAgentId ?? ''}
-                    disabled={busy}
-                    onChange={(event) => change({ helper: event.target.value || null })}
-                  >
-                    <option value="">Nobody, I am doing it</option>
-                    {bot.options.map((option) => (
-                      <option key={option.agentId} value={option.agentId}>
-                        {option.name}
-                      </option>
-                    ))}
-                  </Select>
-                ) : (
-                  <span className="flex items-center gap-1.5">
-                    <Icon path={ICONS.agent} className="h-4 w-4" />
-                    {bot.helper?.name}
+        <div className="space-y-4 self-start">
+          <Card padding="lg" title="Details">
+            <dl className="divide-y divide-gray-200 text-sm dark:divide-gray-800">
+              <Detail label="Milestone">{milestone.name}</Detail>
+              <Detail label="Due">
+                {deliverable.dueDate ? dayLabel(deliverable.dueDate, today) : 'No date yet'}
+              </Detail>
+              <Detail label="Owner">
+                {owner ? (
+                  <span className="flex items-center gap-2">
+                    <PersonFace subject={owner.subject} name={owner.name} size="sm" />
+                    {owner.name}
                   </span>
+                ) : (
+                  <span className="text-amber-700 dark:text-amber-400">No owner</span>
                 )}
               </Detail>
-            ) : null}
-          </dl>
-        </Card>
+              <Detail label="Signs off">{signers}</Detail>
+              {bot.helper || bot.options.length > 0 ? (
+                <Detail label="Handed to">
+                  {bot.options.length > 0 ? (
+                    <Select
+                      uiSize="sm"
+                      aria-label="Bot doing this work"
+                      value={deliverable.helperAgentId ?? ''}
+                      disabled={busy}
+                      onChange={(event) => change({ helper: event.target.value || null })}
+                    >
+                      <option value="">Nobody, I am doing it</option>
+                      {bot.options.map((option) => (
+                        <option key={option.agentId} value={option.agentId}>
+                          {option.name}
+                        </option>
+                      ))}
+                    </Select>
+                  ) : (
+                    <span className="flex items-center gap-1.5">
+                      <Icon path={ICONS.agent} className="h-4 w-4" />
+                      {bot.helper?.name}
+                    </span>
+                  )}
+                </Detail>
+              ) : null}
+            </dl>
+          </Card>
+          <TicketsCard
+            projectId={project.id}
+            deliverableId={deliverable.id}
+            mayTie={tiesTickets(project, me, deliverable)}
+          />
+        </div>
       </div>
       <ProjectForms {...screen} />
     </div>

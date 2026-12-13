@@ -1,7 +1,8 @@
 # Projects — design
 
 Written 2026-12-13, with stage 2, and brought up to date with each stage
-since. All six stages are code.
+since. All six stages are code; tickets on a deliverable came after
+them, the first step of tying a project to Jira and SharePoint.
 
 ## What a project is
 
@@ -21,7 +22,9 @@ It is not Jira either. A team whose work lives in Jira keeps it there, and
 the Jira Admin connector (`docs/project-management-design.md`) takes the
 legwork around it. Projects are for work with no Jira space, and for the
 people around a project — a sponsor, a client lead — who would never open
-one.
+one. Where a deliverable's work is tracked in Jira or Service Management,
+the deliverable is tied to those tickets and shows them ("Tickets",
+below); the plan stays here and the tickets stay there.
 
 ## Roles
 
@@ -62,6 +65,9 @@ Migration 239, behind `getDataStore().projects`:
 - `project_requests` and `project_files` (migration 244), and
   `chats.project_id` for a chat about a project ("Asking, requests and
   files", below).
+- `project_deliverable_tickets` (migration 247) — the keys of the Jira
+  and Service Management tickets a deliverable is tied to ("Tickets",
+  below).
 - `project_updates` (migration 245) — the updates posted to the project
   and the one draft of the next ("Updates", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
@@ -138,6 +144,29 @@ Nobody else can set a deliverable to done, or open a done one again.
 Each deliverable has a page (`/projects/[id]/deliverables/[id]`) with
 what done looks like as a list its owner ticks off, who signs it off, and
 the step it is at.
+
+## Tickets
+
+A deliverable can be tied to the Jira and Service Management tickets its
+work is tracked in, up to twenty (`lib/projects/tickets.ts`). Whoever
+changes the plan, or the deliverable's owner (and the bot it was handed
+to, `project_deliverable_ticket`), ties one by its key or a pasted link
+and takes it off again. Only the key is kept, plain: a key is the
+handle, as a name is.
+
+A ticket's title and status are Jira's, read each time the deliverable's
+page is opened, as the person looking (`ticket-cards.ts`): on their own
+Jira connection, else an organization account open to them
+(`docs/organization-accounts.md`). Someone with neither sees the keys
+alone and is pointed at Connectors; a ticket Jira will not show them
+shows as its key. The project never shows a person what Jira would not.
+The Plan names a deliverable's tickets beside it, without asking Jira.
+
+A ticket only shows. Its status never moves the deliverable, and tying
+or untying one changes nothing in Jira: done is still a sign-off.
+
+Left for later: making a ticket from a deliverable, the customer-portal
+link for a Service Management ticket, and tickets in the weekly update.
 
 ## Bots
 
@@ -283,7 +312,8 @@ a name, what it is for, when, who, and a starter plan or a blank one.
 the People, Ask, Updates, Requests and Files, and a page for each deliverable.
 Behaviour is in the models beside the components (`new-project.model.ts`,
 `project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
-`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
+`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`,
+`tickets-card.model.ts`) and the rules in
 `lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
 `asking.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable

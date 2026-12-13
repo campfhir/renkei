@@ -270,6 +270,7 @@ export const EXPECTED_MIGRATIONS = [
   '244-project-ask',
   '245-project-updates',
   '246-organization-sharepoint-accounts',
+  '247-project-deliverable-tickets',
 ];
 
 export interface MigrationStatus {

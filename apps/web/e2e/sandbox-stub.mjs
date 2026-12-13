@@ -3470,7 +3470,36 @@ function handleJiraSite(request, url, response, path) {
   return jiraError(response, 404, 'The stub does not answer that path.');
 }
 
+/**
+ * Tickets a project's deliverable is tied to (lib/projects/ticket-cards.ts):
+ * one in Jira, one in Service Management. Any other key is Jira's 404, as
+ * for a ticket the person may not open.
+ */
+const JIRA_TICKETS = new Map([
+  [
+    'ENG-789',
+    {
+      summary: 'Login fails on Safari',
+      status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+    },
+  ],
+  [
+    'HELP-12',
+    {
+      summary: 'Cannot reset my password',
+      status: { name: 'Waiting for customer', statusCategory: { key: 'new' } },
+    },
+  ],
+]);
+
 function handleJiraAdmin(request, url, response) {
+  const ticket = /^\/jira\/[^/]+\/rest\/api\/3\/issue\/([^/]+)$/.exec(url.pathname);
+  if (ticket && request.method === 'GET') {
+    const fields = JIRA_TICKETS.get(decodeURIComponent(ticket[1]));
+    return fields
+      ? json(response, 200, { key: ticket[1], fields })
+      : jiraError(response, 404, 'Issue does not exist or you do not have permission to see it.');
+  }
   const siteLookups =
     /^\/jira\/[^/]+(\/rest\/api\/3\/(?:role|user|user\/search|group\/bulk|fieldconfigurationscheme\/project|permissionscheme\/\d+|notificationscheme\/\d+))$/.exec(
       url.pathname

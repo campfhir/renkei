@@ -29,6 +29,9 @@ import {
   draftUpdate,
   changeDeliverable,
   changeMilestone,
+  linkTicket,
+  readTickets,
+  unlinkTicket,
   writeCharter,
   type Done,
   type ProjectActor,
@@ -216,7 +219,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read one deliverable and the work done on it',
       description:
-        'One deliverable: whose it is, its status and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, and what bots were asked on it and answered.',
+        'One deliverable: whose it is, its status and due day, what done looks like line by line (and which lines are met), the note it was last sent back with, the Jira and Service Management tickets it is tied to (each with its title and status where Jira shows it to the caller), and what bots were asked on it and answered.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId, deliverableId }),
     },
@@ -235,6 +238,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         actor.subject,
         await projectCipher(actor.project, actor.subject)
       );
+      const { tickets } = await readTickets(actor, deliverable.id);
       return json({
         deliverableId: deliverable.id,
         name: deliverable.name,
@@ -246,6 +250,12 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         sentBackWith: deliverable.status === 'done' ? null : deliverable.reviewNote,
         signedOffBy: deliverable.status === 'done' ? nameIn(project, deliverable.reviewedBy) : null,
         bot: project.bots.find((bot) => bot.agentId === deliverable.helperAgentId)?.name ?? null,
+        tickets: tickets.map((ticket) => ({
+          key: ticket.key,
+          title: ticket.card?.title ?? null,
+          status: ticket.card?.status ?? null,
+          url: ticket.card?.url ?? null,
+        })),
         work: work.map((item) => ({
           bot: item.botName,
           asked: item.task,
@@ -291,6 +301,36 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         () => 'Deliverable updated.'
       );
     }
+  );
+
+  server.registerTool(
+    'project_deliverable_ticket',
+    {
+      title: 'Projects · Act — Tie a deliverable to a Jira ticket, or untie it',
+      description:
+        'Tie one deliverable to the Jira or Service Management ticket its work is tracked in, by the ticket’s key (ENG-789) or link; with `remove`, take that ticket off the deliverable. For the deliverable’s owner (or the bot it was handed to) and whoever changes the plan. Nothing changes in Jira, and a ticket’s status never changes the deliverable’s.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        deliverableId,
+        ticket: z.string().min(1).max(500).describe('The ticket’s key, or a link to it.'),
+        remove: z.boolean().optional().describe('True to take the ticket off the deliverable.'),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      args.remove === true
+        ? act(
+            'project_deliverable_ticket',
+            args,
+            (actor) => unlinkTicket(actor, String(args.deliverableId), String(args.ticket)),
+            () => 'Ticket taken off the deliverable.'
+          )
+        : act(
+            'project_deliverable_ticket',
+            args,
+            (actor) => linkTicket(actor, String(args.deliverableId), args),
+            (done) => `${done.key} is now on the deliverable.`
+          )
   );
 
   server.registerTool(

@@ -183,6 +183,16 @@ export interface ProjectFileRecord {
   createdAt: Date;
 }
 
+/** A Jira or Service Management ticket a deliverable is tied to. */
+export interface ProjectTicketRecord {
+  projectId: string;
+  deliverableId: string;
+  /** The ticket's key, as Jira writes it: `ENG-789`. */
+  key: string;
+  addedBy: string;
+  createdAt: Date;
+}
+
 export interface NewCharter {
   authorSubject: string;
   body: string;
@@ -377,6 +387,21 @@ export interface ProjectStore {
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
   /** The projects that hold a file, by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
+
+  /** The tickets these projects' deliverables are tied to, by project and deliverable, then oldest first (ties by key). */
+  listTickets(projectIds: string[]): Promise<ProjectTicketRecord[]>;
+  /**
+   * Tie one of a project's deliverables to a ticket; false when it
+   * already is, or the project has no such deliverable.
+   */
+  addTicket(
+    projectId: string,
+    deliverableId: string,
+    key: string,
+    addedBy: string
+  ): Promise<boolean>;
+  /** Untie a ticket from one of a project's deliverables; false when it was not tied. */
+  removeTicket(projectId: string, deliverableId: string, key: string): Promise<boolean>;
 
   /** A project's updates, newest first (ties by id). */
   listUpdates(projectId: string): Promise<ProjectUpdateRecord[]>;

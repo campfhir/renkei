@@ -28,6 +28,7 @@ export const PROJECT_READ_TOOLS = [
 export const PROJECT_WORK_TOOLS = [
   'project_deliverable_update',
   'project_deliverable_add',
+  'project_deliverable_ticket',
   'project_milestone_save',
   'project_charter_draft',
   'project_update_draft',

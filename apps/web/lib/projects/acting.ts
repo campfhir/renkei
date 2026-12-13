@@ -48,6 +48,8 @@ import {
 import { canChangePlan, deliverableChangeRefusal, isProjectRole, type ProjectRole } from './roles';
 import { settleCharter } from './settle-charter';
 import { sendBackRefusal, signersOf, signsOff } from './sign-off';
+import { ticketCards } from './ticket-cards';
+import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
 import { writeUpdate } from './update-draft';
 import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
 
@@ -769,6 +771,87 @@ export async function removeFile(actor: ProjectActor, artifactId: string): Promi
   if (!isUuid(artifactId)) return NO_FILE;
   const removed = await getDataStore().projects.removeFile(actor.project.id, artifactId);
   return removed ? { ok: true } : NO_FILE;
+}
+
+/** The deliverable a ticket is being tied to or taken off, or why the actor may not. */
+async function ticketsOf(
+  actor: ProjectActor,
+  deliverableId: string
+): Promise<Done<{ keys: string[] }>> {
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const deliverables = await store.projects.listDeliverables([projectId]);
+  const deliverable = deliverables.find((row) => row.id === deliverableId);
+  if (!deliverable) return NO_DELIVERABLE;
+  const refusal =
+    ticketRefusal(actor.role, actor.subject, deliverable) ??
+    (actor.bot ? botDeliverableRefusal(actor.role, deliverable, actor.bot.agentId) : null);
+  if (refusal) return refused(refusal);
+  const tickets = await store.projects.listTickets([projectId]);
+  return {
+    ok: true,
+    keys: tickets.filter((row) => row.deliverableId === deliverableId).map((row) => row.key),
+  };
+}
+
+/**
+ * Tie a deliverable to a Jira or Service Management ticket, by its key
+ * or its link. The ticket is not looked up first: someone may tie one
+ * they cannot open themselves.
+ */
+export async function linkTicket(
+  actor: ProjectActor,
+  deliverableId: string,
+  body: unknown
+): Promise<Done<{ key: string }>> {
+  const read = readTicket(body);
+  if (!read.ok) return invalid(read.error);
+  const tied = await ticketsOf(actor, deliverableId);
+  if (!tied.ok) return tied;
+  const key = read.value;
+  if (tied.keys.includes(key))
+    return refuse(409, 'already', `${key} is already on this deliverable.`);
+  if (tied.keys.length >= TICKETS_MAX)
+    return refuse(409, 'full', `A deliverable holds at most ${TICKETS_MAX} tickets.`);
+  await getDataStore().projects.addTicket(actor.project.id, deliverableId, key, actor.subject);
+  return { ok: true, key };
+}
+
+/** Take a ticket off a deliverable. Nothing changes in Jira. */
+export async function unlinkTicket(
+  actor: ProjectActor,
+  deliverableId: string,
+  ticket: string
+): Promise<Done> {
+  const tied = await ticketsOf(actor, deliverableId);
+  if (!tied.ok) return tied;
+  const key = ticketKeyOf(ticket);
+  const removed =
+    key !== null &&
+    (await getDataStore().projects.removeTicket(actor.project.id, deliverableId, key));
+  return removed ? { ok: true } : refuse(404, 'not-found', 'No such ticket on this deliverable');
+}
+
+/** A deliverable's tickets, each as Jira shows it to the actor today. */
+export async function readTickets(
+  actor: ProjectActor,
+  deliverableId: string
+): Promise<TicketsView> {
+  const rows = (await getDataStore().projects.listTickets([actor.project.id])).filter(
+    (row) => row.deliverableId === deliverableId
+  );
+  const { connected, cards } = await ticketCards(
+    actor.subject,
+    rows.map((row) => row.key)
+  );
+  return {
+    connected,
+    tickets: rows.map((row) => ({
+      key: row.key,
+      addedBy: row.addedBy,
+      card: cards.get(row.key) ?? null,
+    })),
+  };
 }
 
 /** What a sealed field of the project says, as the actor; null when its key does not open. */

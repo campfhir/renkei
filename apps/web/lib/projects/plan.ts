@@ -45,6 +45,8 @@ export interface DeliverableView {
   reviewNote: string | null;
   /** The bot helping with it, one its owner brought in; null for none. */
   helperAgentId: string | null;
+  /** The keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
+  tickets: string[];
 }
 
 /** The sign-off fields of a deliverable nobody has handed in or written a list for. */
@@ -55,6 +57,7 @@ export const NOT_HANDED_IN = {
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  tickets: [],
 } satisfies Partial<DeliverableView>;
 
 export interface MilestoneView {

@@ -3868,6 +3868,20 @@ exports[`scenarios: m-r projects.addRequest: recorded open, newest first in the 
 ]
 `;
 
+exports[`scenarios: m-r projects.addTicket: once per deliverable, and only on a deliverable of the project 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    [
+      "ENG-12",
+      "ann",
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.answerRequest: an open one is answered once; not another project's 1`] = `
 [
   false,
@@ -4385,6 +4399,50 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
 ]
 `;
 
+exports[`scenarios: m-r projects.listTickets: by project and deliverable, oldest first 1`] = `
+[
+  [
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:44:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000021",
+      "key": "ENG-3",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:45:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "key": "HELP-7",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:46:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "key": "ENG-12",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:47:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000024",
+      "key": "ENG-12",
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+]
+`;
+
 exports[`scenarios: m-r projects.listUpdates: one project's, newest first; none 1`] = `
 [
   [
@@ -4585,6 +4643,19 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
   true,
   false,
   true,
+]
+`;
+
+exports[`scenarios: m-r projects.removeTicket: off one deliverable, kept on the other 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "ENG-3",
+    "HELP-7",
+    "ENG-12",
+  ],
 ]
 `;
 
