@@ -35,6 +35,7 @@ import {
   canRefresh,
   refreshOffered,
   canSend,
+  dayShown,
   centredLine,
   composerPlace,
   suggestionsShown,
@@ -148,8 +149,11 @@ function Briefing({
   ready,
   activeHours,
   timeZone,
+  showDay,
 }: {
   briefing: HomeDocument;
+  /** The day is only drawn when the briefing was written today. */
+  showDay: boolean;
   /** What is waiting on the person's OK, drawn under the lead. */
   ready: React.ReactNode;
   activeHours: { from: number; to: number };
@@ -192,7 +196,7 @@ function Briefing({
       </div>
 
       <div className="min-w-0 space-y-5">
-        {briefing.day.length > 0 ? (
+        {showDay && briefing.day.length > 0 ? (
           <DayBlocks events={briefing.day} activeHours={activeHours} timeZone={timeZone} />
         ) : null}
         {briefing.figures.map((figure) => (
@@ -393,6 +397,7 @@ export default function HomeBriefing({
                 ready={ready ? <ReadyForOk count={waiting.length} ready={ready} /> : null}
                 activeHours={state.briefing?.activeHours ?? { from: 480, to: 1200 }}
                 timeZone={shownZone}
+                showDay={dayShown(state.briefing, now, shownZone)}
               />
             ) : null}
           </div>

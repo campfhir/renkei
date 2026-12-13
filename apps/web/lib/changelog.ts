@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Canceled meetings in your briefing',
+        detail:
+          'Canceled meetings now show struck through in Your day, and Your day is hidden when the briefing was not written today.',
+      },
+      {
         kind: 'added',
         title: 'Projects: a plan people and bots work through together',
         detail:

@@ -23,7 +23,13 @@ export interface HomeDocument {
   lead: { title: string; why: string; url: string | null } | null;
   waitingOnYou: HomeItem[];
   waitingOnOthers: HomeItem[];
-  day: { start: string; title: string; minutes: number | null; allDay: boolean }[];
+  day: {
+    start: string;
+    title: string;
+    minutes: number | null;
+    allDay: boolean;
+    canceled?: boolean;
+  }[];
   figures: { label: string; total: number; part: number | null; partLabel: string | null }[];
   goodToKnow: HomeItem[];
   prompts: string[];
@@ -277,6 +283,14 @@ export function greeting(now: Date, timeZone: string, name: string | null): stri
   const first = name?.trim().split(/\s+/)[0] ?? '';
   // An email address or a subject id is no way to greet anyone.
   return first && !/[@|:]/.test(first) ? `Your ${day}, ${first}` : `Your ${day}`;
+}
+
+/** The day is only worth drawing when the briefing was written today, where the person is. */
+export function dayShown(briefing: HomeBriefing | null, now: Date, timeZone: string): boolean {
+  if (!briefing?.generatedAt) return false;
+  const dayOf = (date: Date) =>
+    new Intl.DateTimeFormat('en-CA', { dateStyle: 'short', timeZone }).format(date);
+  return dayOf(new Date(briefing.generatedAt)) === dayOf(now);
 }
 
 function clock(iso: string, timeZone: string): string {
