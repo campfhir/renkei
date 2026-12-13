@@ -18,8 +18,7 @@ import type { ConnectorEntry } from './connector-catalog';
 export const CONNECTOR_BENEFITS: Readonly<Record<string, string>> = {
   jira: 'Ask what is assigned to you and what is stuck, and have work items created and updated for you.',
   jsm: 'See the requests waiting on you, approve them, and check who is on call.',
-  'jira-admin':
-    'For Jira admins: look up how Jira is set up, and propose changes you apply from a review page.',
+  'jira-admin': 'For Jira admins: look up how Jira is set up.',
   'atlassian-confluence':
     'Find and read pages, and have new ones drafted or existing ones updated.',
   'atlassian-bitbucket':
@@ -38,7 +37,7 @@ export const CONNECTOR_BENEFITS: Readonly<Record<string, string>> = {
   powerbi: 'Your reports and their numbers, as charts in a chat.',
   salesforce: 'Find and update records, log activity, and run reports and dashboards.',
   'salesforce-admin':
-    'For Salesforce admins: see how objects and fields are set up, and propose new ones.',
+    'For Salesforce admins: see how objects, fields, layouts and permissions are set up.',
   webex: 'Catch up on spaces and meetings, and send a message as you.',
   zoom: 'Find what was said in a meeting from its recording, transcript or summary, and schedule one.',
   onbase: 'Find documents by their keywords, and read them.',

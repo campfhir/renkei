@@ -23,11 +23,8 @@ import { sessionScenarios } from './sessions/scenarios';
 import { settingScenarios } from './settings/scenarios';
 import { usageScenarios } from './usage/scenarios';
 import { userPreferenceScenarios } from './user-preferences/scenarios';
-import { salesforceChangeScenarios } from './salesforce-changes/scenarios';
-import { jiraChangeScenarios } from './jira-changes/scenarios';
 import { artifactBulkJobScenarios } from './artifact-bulk-jobs/scenarios';
 import { jiraSpaceTemplateScenarios } from './jira-space-templates/scenarios';
-import { adminChangeQueueScenarios } from './admin-change-queue/scenarios';
 import { salesforceGrantScenarios } from './salesforce-grants/scenarios';
 import { connectorConfigScenarios } from './connector-configs/scenarios';
 import { providerGrantScenarios } from './provider-grants/scenarios';
@@ -120,11 +117,8 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...coachMarkScenarios,
   ...photoScenarios,
   ...notificationScenarios,
-  ...salesforceChangeScenarios,
-  ...jiraChangeScenarios,
   ...artifactBulkJobScenarios,
   ...jiraSpaceTemplateScenarios,
-  ...adminChangeQueueScenarios,
   ...salesforceGrantScenarios,
   ...batchJobScenarios,
   ...batchJobScheduleScenarios,

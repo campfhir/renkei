@@ -5,7 +5,6 @@ import CoachTarget from '@/components/coach-marks/anchor';
 import AuthorizedPermissions from '@/components/authorized-permissions';
 import DisconnectControl from './disconnect-control';
 import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
-import Link from 'next/link';
 import { FABRIC_SCOPE_GROUPS, FABRIC_SCOPE_OPTIONS } from '@/lib/fabric-scopes';
 
 /**
@@ -13,8 +12,8 @@ import { FABRIC_SCOPE_GROUPS, FABRIC_SCOPE_OPTIONS } from '@/lib/fabric-scopes';
  * Entra app, connected on its own: Entra mints a token for one API, and a
  * Fabric token carries Fabric's scopes only. The Entra Developer card's
  * shape: connection state server-rendered, connect link with scope
- * narrowing, confirm-gated disconnect — plus a way into the Fabric page,
- * where workspaces are browsed and definitions fetched.
+ * narrowing, confirm-gated disconnect. Fabric has no page of its own: its
+ * workspaces and definitions are read through its tools.
  */
 export default function FabricConnector({
   connected,
@@ -46,13 +45,10 @@ export default function FabricConnector({
           <>
             Connected as <strong>{displayName}</strong>. Workspaces, lakehouses, notebooks and data
             pipelines are read on this grant, with the role you hold in each workspace. Changes go
-            through CI: a pull request on a code space, deployed by its pipeline.{' '}
-            <Link href="/fabric" className="text-blue-600 hover:underline dark:text-blue-400">
-              Open Fabric
-            </Link>
+            through CI: a pull request on a code space, deployed by its pipeline.
           </>
         ) : (
-          'Browse your Fabric workspaces, lakehouses and their tables, and read notebooks and data pipelines. Changes go through CI: notebooks, pipelines and workspaces are proposed as pull requests on a code space and deployed by its pipeline. A separate connection from Microsoft 365 (Fabric is its own API in Entra).'
+          'Read your Fabric workspaces, lakehouses and their tables, notebooks and data pipelines. Changes go through CI: notebooks, pipelines and workspaces are proposed as pull requests on a code space and deployed by its pipeline. A separate connection from Microsoft 365 (Fabric is its own API in Entra).'
         )}
       </p>
 

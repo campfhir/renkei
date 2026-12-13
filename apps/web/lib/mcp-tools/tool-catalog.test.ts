@@ -212,61 +212,8 @@ describe('listAvailableTools', () => {
     tools = namesOf(await listAvailableTools('subject-1'));
     expect(tools).toContain('jira_admin_get_field');
     expect(tools).toContain('jira_admin_get_space_configuration');
-    expect(tools).toContain('jira_admin_propose_option_changes');
-    expect(tools).toContain('jira_admin_list_changes');
     expect(tools).toContain('jira_admin_save_space_template');
     expect(tools).toContain('jira_admin_compare_space_to_template');
-    expect(tools).toContain('jira_admin_propose_space');
-  });
-
-  it('offers request types in Jira Administration only when the JSM grant carries the box too', async () => {
-    // The create call is documented under a granular JSM scope only, so the
-    // tool is a Jira Administration one that writes on the JSM grant: it
-    // needs both connected, and the JSM one with "Set up request types".
-    const admin = {
-      requested_scopes: ['read:jira-user', 'read:jira-work', 'manage:jira-configuration'],
-      granted_scopes: ['read:jira-user', 'read:jira-work', 'manage:jira-configuration'],
-    };
-    grants = { atlassian: ATLASSIAN_GRANT, 'atlassian-admin': admin };
-    let tools = namesOf(await listAvailableTools('subject-1'));
-    expect(tools).toContain('jira_admin_propose_work_type');
-    expect(tools).not.toContain('jira_admin_propose_request_type');
-
-    grants = {
-      atlassian: ATLASSIAN_GRANT,
-      'atlassian-admin': admin,
-      'atlassian-jsm': {
-        requested_scopes: ['read:request:jira-service-management'],
-        granted_scopes: ['read:request:jira-service-management'],
-      },
-    };
-    invalidateToolCatalogCache('subject-1');
-    tools = namesOf(await listAvailableTools('subject-1'));
-    expect(tools).not.toContain('jira_admin_propose_request_type');
-
-    const withBox = [
-      'read:request:jira-service-management',
-      'read:servicedesk:jira-service-management',
-      'read:requesttype:jira-service-management',
-      'write:requesttype:jira-service-management',
-    ];
-    grants = {
-      atlassian: ATLASSIAN_GRANT,
-      'atlassian-admin': admin,
-      'atlassian-jsm': { requested_scopes: withBox, granted_scopes: withBox },
-    };
-    invalidateToolCatalogCache('subject-1');
-    tools = namesOf(await listAvailableTools('subject-1'));
-    expect(tools).toContain('jira_admin_propose_request_type');
-
-    // And never without Jira Administration, whatever the JSM grant holds.
-    grants = {
-      atlassian: ATLASSIAN_GRANT,
-      'atlassian-jsm': { requested_scopes: withBox, granted_scopes: withBox },
-    };
-    invalidateToolCatalogCache('subject-1');
-    tools = namesOf(await listAvailableTools('subject-1'));
-    expect(tools).not.toContain('jira_admin_propose_request_type');
   });
 
   it('offers automation rules only once the Atlassian API token grant sits beside the admin one', async () => {
@@ -286,7 +233,7 @@ describe('listAvailableTools', () => {
     invalidateToolCatalogCache('subject-1');
     tools = namesOf(await listAvailableTools('subject-1'));
     expect(tools).toContain('jira_admin_list_automation_rules');
-    expect(tools).toContain('jira_admin_propose_automation_rule');
+    expect(tools).toContain('jira_admin_get_automation_rule');
 
     // A token without the admin grant is nothing: it rides that connector.
     grants = {
@@ -298,9 +245,7 @@ describe('listAvailableTools', () => {
     expect(tools).not.toContain('jira_admin_list_automation_rules');
   });
 
-  it('hides Jira admin proposals in read-only mode, since applying one would be refused', async () => {
-    // A proposal changes nothing in Jira, but it is the first half of a
-    // write — an Act tool — and the apply route refuses read-only orgs.
+  it('hides the Jira admin template writes in read-only mode', async () => {
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'atlassian-admin': {
@@ -310,11 +255,8 @@ describe('listAvailableTools', () => {
     };
     readOnly = true;
     const tools = namesOf(await listAvailableTools('subject-1'));
-    expect(tools).not.toContain('jira_admin_propose_option_changes');
-    expect(tools).not.toContain('jira_admin_propose_space');
     expect(tools).not.toContain('jira_admin_save_space_template');
     expect(tools).not.toContain('jira_admin_delete_space_template');
-    expect(tools).toContain('jira_admin_list_changes');
     expect(tools).toContain('jira_admin_list_space_templates');
     expect(tools).toContain('jira_admin_compare_space_to_template');
     expect(tools).toContain('jira_admin_get_field');

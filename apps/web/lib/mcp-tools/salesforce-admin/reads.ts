@@ -2,9 +2,7 @@
  * The salesforce_admin_ read tools: who the admin connection is and what it
  * may do in Setup, an object's schema as a builder needs it, one field's
  * whole definition and where it is used, an object's validation rules with
- * their formulas, and the person's own change requests — the list, and one
- * request whole: what it changes, where its approval and deploy have got
- * to, and what each step did. Every one runs as the person, so Salesforce
+ * their formulas. Every one runs as the person, so Salesforce
  * decides what of the org's setup they can see.
  *
  * Reads come from the sObject describe, FieldDefinition, and the Tooling API
@@ -15,44 +13,14 @@
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
-import { soqlString, summarizeDescribe, takesChanges } from '@renkei/connector-salesforce';
+import { soqlString, summarizeDescribe } from '@renkei/connector-salesforce';
 import type { MCPToolContext } from '../common';
 import type { SalesforceAuth } from '../salesforce/salesforce-auth';
-import {
-  errText,
-  json,
-  rec,
-  sfQuery,
-  str,
-  textResult,
-  type SalesforceAccess,
-} from '../salesforce/client';
+import { errText, json, rec, sfQuery, str, textResult } from '../salesforce/client';
 import { resolveObject } from '../salesforce/schema';
 import { limitField, objectField } from '../salesforce/fields';
-import { listSalesforceConnectors } from '@/lib/salesforce-app';
-import { SALESFORCE_ADMIN_KIND } from '@/lib/salesforce-kinds';
-import {
-  deploys,
-  readCustomField,
-  readMetadataPayload,
-  readValidationRule,
-  stepLabel,
-  toolingQuery,
-} from '@/lib/salesforce-admin/plan';
-import {
-  getChangeRequestById,
-  listAllChangeRequests,
-  listChangeRequests,
-  mayView,
-  REQUEST_KIND,
-  requestDescription,
-  stateOf,
-  type ChangeRequest,
-  type ChangeRequestState,
-} from '@/lib/salesforce-admin/change-requests';
-import { ROLE_OPERATOR } from '@/lib/access';
-import { reviewPrefix } from './review-link';
-import { missingFieldReason } from './shared';
+import { readCustomField, readValidationRule, toolingQuery } from '@/lib/salesforce-admin/plan';
+import { missingFieldReason } from './missing-field';
 
 const PERMISSIONS: [string, string][] = [
   ['PermissionsViewSetup', 'View Setup and Configuration'],
@@ -62,101 +30,6 @@ const PERMISSIONS: [string, string][] = [
   ['PermissionsManageUsers', 'Manage Users'],
   ['PermissionsAuthorApex', 'Author Apex'],
 ];
-
-/** Whether this connection's org takes change requests, in words. */
-export async function changesHere(access: SalesforceAccess): Promise<string> {
-  const org = (await listSalesforceConnectors(SALESFORCE_ADMIN_KIND)).find(
-    (candidate) => candidate.key === access.connector
-  );
-  if (!org) return 'unknown';
-  return takesChanges(org)
-    ? 'change requests can be proposed and applied here'
-    : 'read only here: a production org that does not take change requests (build in a sandbox)';
-}
-
-/** What Salesforce's check said of a change, in a few words. */
-function validationWords(change: ChangeRequest): string {
-  const validation = change.validation;
-  if (!validation) return 'not validated';
-  if ('error' in validation) return `validation could not run: ${validation.error}`;
-  if (!validation.done) return 'validating';
-  if (validation.success) return 'validated';
-  return `validation failed (${validation.failures.length} error(s))`;
-}
-
-const STATE_WORDS: Record<ChangeRequestState, string> = {
-  pending: 'waiting for an operator to approve it — nothing has changed in Salesforce',
-  queued: 'approved, and waiting for its deploy to start — nothing has changed in Salesforce yet',
-  applying: 'approved, and deploying now',
-  applied: 'applied — every step finished',
-  partial: 'partly applied — the deploy went in, and a step after it failed',
-  failed: 'failed — see the steps',
-  cancelled: 'cancelled — nothing changed in Salesforce',
-  expired: 'expired before anyone approved it — nothing changed in Salesforce',
-  interrupted:
-    'cut off before Salesforce started a deploy — nothing was deployed; propose it again',
-};
-
-/** One change request whole: where it has got to, what it changes, what each step did. */
-export function changeRequestLines(change: ChangeRequest, link: string): string[] {
-  const state = stateOf(change);
-  const isRequest = change.kind === REQUEST_KIND;
-  const lines = [
-    `${change.title} (id ${change.id})`,
-    `Status: ${state} — ${STATE_WORDS[state]}.`,
-    `Org: ${change.connectorKey}, ${change.instanceUrl}`,
-  ];
-  if (change.reason) lines.push(`Why: ${change.reason}`);
-  lines.push(`Proposed: ${change.createdAt.toISOString()}`);
-  if (change.approvedAt) lines.push(`Approved: ${change.approvedAt.toISOString()}`);
-  if (change.appliedAt) lines.push(`Applied: ${change.appliedAt.toISOString()}`);
-  if (state === 'pending') lines.push(`Expires: ${change.expiresAt.toISOString()}`);
-  if (change.step && (state === 'queued' || state === 'applying'))
-    lines.push(`Now: ${change.step}`);
-  if (change.resolution) lines.push(`Note: ${change.resolution}`);
-  if (isRequest) {
-    lines.push('', 'Asked for, in words:', requestDescription(change.payload));
-  } else {
-    lines.push(`Salesforce’s validation: ${validationWords(change)}`);
-    const validation = change.validation;
-    if (validation && 'deployId' in validation && validation.done && !validation.success) {
-      for (const failure of validation.failures)
-        lines.push(`  • ${failure.name}: ${failure.problem}`);
-      if (validation.errorMessage) lines.push(`  • ${validation.errorMessage}`);
-    }
-    const payload = readMetadataPayload(change.payload);
-    if (payload) {
-      lines.push('', deploys(payload) ? 'What it deploys:' : 'What it changes:');
-      for (const component of payload.components) {
-        lines.push(
-          `• ${component.action === 'create' ? 'New' : component.action === 'delete' ? 'Deleted' : 'Changed'} ${component.type} ${component.name}`
-        );
-        for (const row of component.rows) {
-          lines.push(
-            row.from !== undefined
-              ? `    ${row.label}: ${row.from || '(blank)'} → ${row.value || '(blank)'}`
-              : `    ${row.label}: ${row.value || '(blank)'}`
-          );
-        }
-      }
-      if (payload.dataSteps.length > 0) {
-        lines.push(deploys(payload) ? 'Then, once it deploys:' : 'Steps:');
-        for (const step of payload.dataSteps) lines.push(`• ${stepLabel(step)}`);
-      }
-    }
-    if (change.results) {
-      lines.push('', state === 'applying' ? 'What has happened so far:' : 'What happened:');
-      for (const result of change.results.operations) {
-        lines.push(
-          `• ${result.label} — ${result.outcome === 'not_run' ? 'not run' : result.outcome}` +
-            (result.detail ? `\n    ${result.detail.replace(/\n/g, '\n    ')}` : '')
-        );
-      }
-    }
-  }
-  lines.push('', `Review page: ${link}`);
-  return lines;
-}
 
 export function registerAdminReadTools(
   server: McpServer,
@@ -171,7 +44,7 @@ export function registerAdminReadTools(
         'Who the admin connection acts as, which org (sandbox or production), whether change ' +
         'requests can be applied there, and the person’s own Setup permissions (Customize ' +
         'Application, Modify Metadata…) — what Salesforce will let a validation and an apply do. ' +
-        'Call this first when a proposal fails on permissions.',
+        'Call this first when a read fails on permissions.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({}),
     },
@@ -194,7 +67,7 @@ export function registerAdminReadTools(
             (access.sandbox ? ' — a sandbox' : ' — production') +
             (str(organization.OrganizationType) ? `, ${str(organization.OrganizationType)}` : ''),
           `Org address: ${access.instanceUrl}`,
-          `Here: ${await changesHere(access)}.`,
+          'Read only: changes to this org go through a code space and its pipeline.',
           perms.ok
             ? `Your Setup permissions: ${
                 PERMISSIONS.filter(([field]) => granted[field] === true)
@@ -288,8 +161,7 @@ export function registerAdminReadTools(
         out.note =
           'The field exists, but your Salesforce user has no field-level access to it: no ' +
           'permission set or profile you hold grants it, so it is missing from records, ' +
-          'reports and report types for you. salesforce_admin_propose_permission_set gives a ' +
-          'permission set access to it.';
+          'reports and report types for you. A permission set that grants access to it fixes that.';
       }
       if (live) {
         out.metadata = live.metadata;
@@ -351,102 +223,6 @@ export function registerAdminReadTools(
         );
       }
       return textResult(lines.join('\n'));
-    }
-  );
-
-  server.registerTool(
-    'salesforce_admin_list_change_requests',
-    {
-      title: 'Salesforce Admin · Read — Your change requests',
-      description:
-        'The person’s Salesforce admin change requests, newest first: what each changes, whether ' +
-        'Salesforce validated it, whether it is queued or applied, and its review link. A request ' +
-        'in words (someone without approval rights asking for a change) shows what they asked ' +
-        'for; an operator can pass everyone: true to see everyone’s, and build a request into a ' +
-        'proposal with the matching propose tool, passing its id as replaces.',
-      annotations: { readOnlyHint: true },
-      inputSchema: z.object({
-        pendingOnly: z.boolean().optional().describe('Only those still waiting to be applied.'),
-        everyone: z
-          .boolean()
-          .optional()
-          .describe('Operators only: everyone’s requests, not just yours.'),
-        limit: limitField(50, 20),
-      }),
-    },
-    async (args) => {
-      if (!context.subject) return errText('No signed-in identity on this request.');
-      const everyone = args.everyone === true && context.roles?.includes(ROLE_OPERATOR) === true;
-      const found = everyone
-        ? await listAllChangeRequests({ limit: args.limit ?? 20 })
-        : await listChangeRequests(context.subject, {
-            limit: args.limit ?? 20,
-            pendingOnly: args.pendingOnly,
-          });
-      const changes =
-        everyone && args.pendingOnly
-          ? found.filter((change) => stateOf(change) === 'pending')
-          : found;
-      if (changes.length === 0) return textResult('No change requests.');
-      const prefix = reviewPrefix(context);
-      return textResult(
-        changes
-          .map((change) => {
-            const checked = validationWords(change);
-            const request =
-              change.kind === REQUEST_KIND
-                ? `\n  Asked for: ${requestDescription(change.payload).slice(0, 600)}`
-                : '';
-            const progress = change.step ? `\n  Now: ${change.step}` : '';
-            const resolution = change.resolution ? `\n  Note: ${change.resolution}` : '';
-            const owner = everyone ? `, asked by ${change.subject}` : '';
-            return (
-              `${change.title} — ${stateOf(change)}, ${change.kind === REQUEST_KIND ? 'a request in words' : checked}, ` +
-              `in ${change.connectorKey}${owner} (id ${change.id})\n  ${prefix}${change.id}${request}${progress}${resolution}`
-            );
-          })
-          .join('\n')
-      );
-    }
-  );
-
-  server.registerTool(
-    'salesforce_admin_get_change_request',
-    {
-      title: 'Salesforce Admin · Read — One change request, and where it has got to',
-      description:
-        'One Salesforce admin change request by its id (the id a propose tool answered with, or ' +
-        'the end of its review link): whether it is still waiting for approval, approved and ' +
-        'deploying, applied, failed, cancelled or expired; what it changes, component by ' +
-        'component; what Salesforce’s validation said; and what each step of the deploy did. ' +
-        'Call this when someone says they approved a change, before building on what it ' +
-        'creates, and to find out why a change did not go in. The person sees their own ' +
-        'requests; an operator sees anyone’s.',
-      annotations: { readOnlyHint: true },
-      inputSchema: z.object({
-        id: z.string().min(1).describe('The change request’s id, or its review link.'),
-      }),
-    },
-    async (args) => {
-      if (!context.subject) return errText('No signed-in identity on this request.');
-      // A review link ends in the id.
-      const id =
-        args.id
-          .trim()
-          .replace(/[/?#]+$/, '')
-          .split('/')
-          .pop() ?? '';
-      const change = await getChangeRequestById(id);
-      const operator = context.roles?.includes(ROLE_OPERATOR) === true;
-      // Someone else's request reads the same as none.
-      if (!change || !mayView(change, { subject: context.subject, operator })) {
-        return errText(
-          `There is no change request ${id} of yours. salesforce_admin_list_change_requests lists them.`
-        );
-      }
-      return textResult(
-        changeRequestLines(change, `${reviewPrefix(context)}${change.id}`).join('\n')
-      );
     }
   );
 }

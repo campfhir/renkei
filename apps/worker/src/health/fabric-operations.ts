@@ -32,7 +32,6 @@ import {
   kindLabel,
 } from '@renkei/connector-fabric';
 import { deliverToOwnerChannels } from '../handlers/owner-channels';
-import { registrationUrl } from '../handlers/feed-url';
 import { logger } from '../logger';
 import { whoIs } from '../log-actor';
 
@@ -48,10 +47,6 @@ const RETENTION_EVERY_PASSES = Math.round((60 * 60_000) / FABRIC_OPERATIONS_SWEE
 
 /** The `connector` a Fabric notification row wears. */
 export const FABRIC_CONNECTOR = 'fabric';
-
-export function operationPath(id: string): string {
-  return `/fabric/operations/${id}`;
-}
 
 export function headlineFor(operation: FabricOperationRecord): string {
   const what = `${kindLabel(operation.kind)} “${operation.itemName || operation.itemId}”`;
@@ -83,7 +78,7 @@ export async function notifyFinished(operation: FabricOperationRecord): Promise<
         tool: null,
         entity: 'definition',
         headline,
-        refUrl: operationPath(operation.id),
+        refUrl: null,
         refId: operation.id,
         agentId: null,
         agentName: null,
@@ -106,7 +101,7 @@ export async function notifyFinished(operation: FabricOperationRecord): Promise<
             title: headline,
             body: detail,
             tag: `fabric:${operation.id}`,
-            refUrl: operationPath(operation.id),
+            refUrl: '/notifications',
             notificationId: id,
           },
           {
@@ -128,14 +123,12 @@ export async function notifyFinished(operation: FabricOperationRecord): Promise<
       }
     }
     if (wanted.email || wanted.webex) {
-      const base = await registrationUrl();
-      const link = base ? `${base}${operationPath(operation.id)}` : null;
       await deliverToOwnerChannels({
         ownerSubject: operation.subject,
         email: wanted.email,
         webex: wanted.webex,
         heading: headline,
-        body: `${detail}${link ? `\n\nOpen it: ${link}` : ''}`,
+        body: `${detail}\n\nAsk Renkei to read it: operation ${operation.id}.`,
         log: {
           component: COMPONENT,
           ...owner,

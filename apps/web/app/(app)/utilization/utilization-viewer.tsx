@@ -18,6 +18,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { getUtilizationReport, type UtilizationReport } from './actions';
 import {
   UTILIZATION_PERIODS,
+  failingMost,
   failureKindLabel,
   formatTokens,
   periodCaption,
@@ -174,9 +175,6 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
     <div className="flex flex-col gap-5" data-wide-page>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-xl font-semibold">My usage</h1>
-        <Link href={`/usage`} className="text-sm text-blue-600 hover:underline dark:text-blue-400">
-          Tools
-        </Link>
         <p className="w-full text-sm text-gray-500 dark:text-gray-400">
           Everything done as you: the tokens your bots and your chats spend, bots' tasks, and every
           tool call made under your account — from a chat client, the chat here, or by a bot acting
@@ -380,6 +378,20 @@ export default function UtilizationViewer({ initial }: { initial: UtilizationRep
             ? `${row.calls.toLocaleString('en-US')} (${row.errors.toLocaleString('en-US')} failed)`
             : row.calls.toLocaleString('en-US')
         }
+      />
+
+      <Leaderboard<OrgToolRow>
+        heading="Tools failing most"
+        hint="Among your most-called tools, the ones that failed — a call counts as failed when the tool answered with an error."
+        rows={failingMost(report.topTools)}
+        empty="None of your most-called tools failed in this period."
+        keyOf={(row) => row.tool}
+        labelOf={(row) => row.tool}
+        valueOf={(row) => row.errors}
+        formatValue={(row) =>
+          `${row.errors.toLocaleString('en-US')} of ${row.calls.toLocaleString('en-US')} failed`
+        }
+        barClassName="bg-red-500"
       />
 
       {report.attention.length > 0 && (

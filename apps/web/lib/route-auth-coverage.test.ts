@@ -176,7 +176,6 @@ const REDIRECT_ONLY: Record<string, string> = {
  */
 const GUARDED_BY_ACTION: Record<string, string> = {
   '(app)/logs/page.tsx': 'searchLogs resolves the session and scope',
-  '(app)/usage/page.tsx': 'getUsageReport resolves the session and scope',
   '(app)/utilization/page.tsx':
     "getUtilizationReport resolves the session; subject is the session's own",
   // The Salesforce connector types share their handlers (lib/salesforce-kinds.ts):

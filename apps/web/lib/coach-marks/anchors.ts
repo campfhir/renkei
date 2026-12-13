@@ -152,10 +152,6 @@ export const COACH_ANCHORS = [
   'batch-jobs-new',
   /** Schedules, beside it. */
   'batch-jobs-schedules',
-  /** The period pills on the Tools page. */
-  'usage-period',
-  /** The stat tiles on the Tools page. */
-  'usage-stats',
   /** The period pills on My usage. */
   'utilization-period',
   /** The stat tiles on My usage. */

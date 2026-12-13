@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'changed',
+        title: 'Fabric page and Tools page removed',
+        detail:
+          'The Fabric page is gone; Fabric is read through its tools in chat, and the connector card stays. The Tools page is gone too: My usage now lists the tools you call most and the ones failing most.',
+      },
+      {
+        kind: 'changed',
+        title: 'Jira and Salesforce administration are read-only',
+        detail:
+          'Change requests are gone: the Jira Administration and Salesforce Admin connectors now only read, and the Changes queue and review pages are removed. Make configuration changes through CI/CD blocks and code spaces instead.',
+      },
+      {
         kind: 'fixed',
         title: 'Canceled meetings in your briefing',
         detail:

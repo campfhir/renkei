@@ -106,7 +106,7 @@ beforeEach(() => {
 });
 
 describe('the Fabric operations sweep', () => {
-  it('finishes a fetch nobody watches and tells its owner, in the feed and by push, linking its page', async () => {
+  it('finishes a fetch nobody watches and tells its owner, in the feed and by push', async () => {
     await running(ID_AWAY, null);
     replies[`/operations/op-${ID_AWAY}`] = [{ status: 200, body: { status: 'Succeeded' } }];
     replies[`/operations/op-${ID_AWAY}/result`] = [{ status: 200, body: definition }];
@@ -120,13 +120,13 @@ describe('the Fabric operations sweep', () => {
       kind: 'fabric_definition_ready',
       connector: 'fabric',
       headline: 'The definition of the notebook “Load orders” is ready',
-      refUrl: `/fabric/operations/${ID_AWAY}`,
+      refUrl: null,
     });
     expect(sendPush).toHaveBeenCalledTimes(1);
     expect(deliverToOwnerChannels).not.toHaveBeenCalled();
   });
 
-  it('leaves a fetch whose page is open to that page', async () => {
+  it('leaves a fetch a stream is watching to that stream', async () => {
     await running(ID_WATCHED, new Date(NOW.getTime() - WATCH_WINDOW_MS / 2));
     await createFabricOperationsSweep({ now: () => NOW })();
     expect(asked).toEqual([]);
@@ -167,7 +167,7 @@ describe('the Fabric operations sweep', () => {
         email: true,
         webex: false,
         heading: 'Fabric could not give the definition of the notebook “Load orders”',
-        body: `Label blocks export\n\nOpen it: https://renkei.example.com/fabric/operations/${ID_AWAY}`,
+        body: `Label blocks export\n\nAsk Renkei to read it: operation ${ID_AWAY}.`,
       })
     );
   });

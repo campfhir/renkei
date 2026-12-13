@@ -29,7 +29,6 @@ export {
   orgForInstance,
   findOrg,
   validateOrg,
-  takesChanges,
   toolOffFor,
   type SalesforceOrg,
 } from './orgs';

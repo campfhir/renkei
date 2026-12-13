@@ -142,16 +142,6 @@ export async function register() {
     );
     startTurnRecovery();
 
-    // Approved Salesforce and Jira admin changes run as jobs in this
-    // process (an after() from the approve route); this sweep starts any
-    // that were queued as a process went away, and takes over any whose job
-    // stopped reporting. See lib/salesforce-admin/apply-job.ts.
-    const { startApplyJobRecovery } = await import('@/lib/salesforce-admin/apply-job');
-    startApplyJobRecovery();
-    const { startApplyJobRecovery: startJiraApplyJobRecovery } =
-      await import('@/lib/jira-admin/apply-job');
-    startJiraApplyJobRecovery();
-
     // The library's bulk acts (delete, OCR, add to a space) run the same
     // way: started in after() by the route, picked up here when the process
     // that took them went away. See lib/chat/artifact-bulk-job.ts.

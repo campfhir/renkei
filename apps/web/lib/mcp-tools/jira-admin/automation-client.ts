@@ -22,7 +22,6 @@ import { ATLASSIAN_API_BASE_URL } from '@renkei/connector-atlassian';
 import { delegateGrants, grantFetch } from '@renkei/delegate-client';
 import { grantRefusalText } from '@/lib/grant-refusals';
 import type { MCPToolContext } from '../common';
-import { grantRow } from '../grant-row';
 import type { JiraAdminAccess } from './client';
 
 const JIRA_AUTOMATION_API_BASE =
@@ -77,11 +76,6 @@ export async function resolveAutomationAccess(
     baseUrl: automationBaseFor(meta.cloudId),
     apiToken: true,
   };
-}
-
-/** Whether a token is saved — the grant row alone, for the apply gate and the review page. */
-export async function hasAutomationToken(subject: string): Promise<boolean> {
-  return (await grantRow(ATLASSIAN_ADMIN_TOKEN, subject)) !== undefined;
 }
 
 // ---- ARIs ------------------------------------------------------------------

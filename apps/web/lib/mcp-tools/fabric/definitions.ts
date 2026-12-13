@@ -4,9 +4,8 @@
  * back an operation that finishes seconds or minutes later. The tool
  * starts a Fabric operation row (@renkei/connector-fabric), waits a short
  * while for it in place, and — if Fabric is still working — answers with
- * where it will appear: the operation's page, which streams it in while
- * the person watches, and a notification when they are not
- * (apps/worker's Fabric sweep). `fabric_get_operation` reads it later.
+ * the operation's id, and a notification reaches the person when it is
+ * ready (apps/worker's Fabric sweep). `fabric_get_operation` reads it later.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -32,11 +31,6 @@ import { workspaceField } from './reads';
 const INLINE_WAIT_MS = 20_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-
-/** The page a person watches an operation on. */
-export function operationPath(id: string): string {
-  return `/fabric/operations/${id}`;
-}
 
 /** Poll an operation in place until it ends or the wait runs out. */
 export async function waitInline(
@@ -64,16 +58,14 @@ export async function waitInline(
 }
 
 /** What the model reads for an operation, finished or not. */
-export function describeOperation(operation: FabricOperationRecord, origin?: string): string {
+export function describeOperation(operation: FabricOperationRecord): string {
   const what = `the ${kindLabel(operation.kind)} "${operation.itemName}" in "${operation.workspaceName}"`;
-  const link = `${origin ?? ''}${operationPath(operation.id)}`;
   if (operation.status === 'running') {
     const progress =
       operation.percentComplete !== null ? ` (${operation.percentComplete}% so far)` : '';
     return (
       `Fabric is still preparing the definition of ${what}${progress}. Operation ${operation.id}. ` +
-      `It appears at ${link} as soon as it is ready, and the person is notified if they are not ` +
-      'watching. Call fabric_get_operation with this id to read it later.'
+      'The person is notified when it is ready. Call fabric_get_operation with this id to read it later.'
     );
   }
   if (operation.status === 'failed') {
@@ -81,14 +73,14 @@ export function describeOperation(operation: FabricOperationRecord, origin?: str
   }
   const result = operation.result;
   const part = result ? mainPart(result) : null;
-  if (!part?.text) return `The definition of ${what} came back with no readable content. ${link}`;
+  if (!part?.text) return `The definition of ${what} came back with no readable content.`;
   const body =
     operation.kind === 'notebook-definition' && part.path.endsWith('.ipynb')
       ? notebookAsText(part.text)
       : operation.kind === 'pipeline-definition'
         ? pipelineAsText(part.text)
         : part.text;
-  return `Definition of ${what} (${part.path}; also at ${link}):\n\n${body}`;
+  return `Definition of ${what} (${part.path}):\n\n${body}`;
 }
 
 export async function registerDefinitionTools(
@@ -130,7 +122,7 @@ export async function registerDefinitionTools(
     });
     if (!started.ok) return errText(`Could not get the definition: ${started.error}`);
     const settled = await waitInline(started.operation, access);
-    const text = describeOperation(settled, context.origin);
+    const text = describeOperation(settled);
     return settled.status === 'failed' ? errText(text) : textResult(text);
   }
 
@@ -141,8 +133,7 @@ export async function registerDefinitionTools(
       description:
         "A Fabric notebook's code: its cells in order (as Jupyter .ipynb by default). Fabric " +
         'may take a while to prepare it; if it is not ready within about 20 seconds this ' +
-        'answers with an operation id and a page where it appears, and the person is notified ' +
-        'when it is ready.',
+        'answers with an operation id, and the person is notified when it is ready.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         workspace: workspaceField,
@@ -208,7 +199,7 @@ export async function registerDefinitionTools(
           if (advanced?.operation) operation = advanced.operation;
         }
       }
-      const text = describeOperation(operation, context.origin);
+      const text = describeOperation(operation);
       return operation.status === 'failed' ? errText(text) : textResult(text);
     }
   );

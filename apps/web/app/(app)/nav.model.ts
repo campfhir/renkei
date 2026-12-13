@@ -26,7 +26,6 @@ export type NavIcon =
   | 'planet'
   | 'flag'
   | 'code'
-  | 'changeRequest'
   | 'bell'
   | 'sliders'
   | 'plug'
@@ -52,7 +51,7 @@ export interface NavPlace {
   except?: readonly string[];
   /** Paths elsewhere that are this place too: the Library's three pages. */
   also?: readonly string[];
-  /** A count at the row's right edge: changes waiting for approval. */
+  /** A count at the row's right edge. */
   badge?: { count: number; label: string };
   /** The coach-mark anchor a tour may spotlight this row by. */
   coach?: CoachAnchor;
@@ -61,10 +60,6 @@ export interface NavPlace {
 /** What the menu needs to know about the person looking at it. */
 export interface NavFacts {
   isOperator: boolean;
-  /** Admin changes waiting for an operator; null when not an operator's to see. */
-  pendingChanges: number | null;
-  /** Whether this person has connected Microsoft Fabric: its page gets a row. */
-  fabricConnected: boolean;
   /** Whether the organization has the tours switched on. */
   toursEnabled: boolean;
 }
@@ -82,8 +77,6 @@ export const NEW_CHAT: NavPlace = {
   exact: true,
   creates: true,
 };
-
-const CHANGES_HREF = '/changes';
 
 /** The Library's three pages, in the order its tabs show them. */
 export const LIBRARY_PAGES: readonly NavPlace[] = [
@@ -109,23 +102,10 @@ export function countText(count: number): string {
   return count > 99 ? '99+' : String(count);
 }
 
-function changes(facts: NavFacts): NavPlace {
-  const waiting = facts.pendingChanges ?? 0;
-  return {
-    href: CHANGES_HREF,
-    label: 'Changes',
-    icon: 'changeRequest',
-    badge: waiting > 0 ? { count: waiting, label: `${waiting} waiting for approval` } : undefined,
-  };
-}
-
 /**
- * The column's rows, top to bottom. Changes is an operator's, and only
- * while it matters: when something waits for approval, or while they are
- * on its page (so approving the last one does not take the row from under
- * them). With nothing waiting it is behind the avatar.
+ * The column's rows, top to bottom.
  */
-export function columnPlaces(facts: NavFacts, pathname: string): NavPlace[] {
+export function columnPlaces(): NavPlace[] {
   const places: NavPlace[] = [
     { href: '/', label: 'Home', icon: 'home', exact: true },
     NEW_CHAT,
@@ -142,10 +122,6 @@ export function columnPlaces(facts: NavFacts, pathname: string): NavPlace[] {
     // people who use it use it all day.
     { href: '/code', label: 'Code', icon: 'code' },
   ];
-  if (facts.isOperator) {
-    const row = changes(facts);
-    if (row.badge || isHere(row, pathname)) places.push(row);
-  }
   return places;
 }
 
@@ -175,14 +151,9 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
     [
       { href: '/chat/prompts', label: 'Prompt libraries', icon: 'promptLibrary' },
       { href: '/chat/memory', label: 'Memory', icon: 'brain' },
-      // Microsoft Fabric's workspaces, for someone who connected it.
-      ...(facts.fabricConnected
-        ? [{ href: '/fabric', label: 'Fabric', icon: 'dataTable' } satisfies NavPlace]
-        : []),
     ],
     [
       { href: '/batch-jobs', label: 'Batch jobs', icon: 'layers' },
-      { href: '/usage', label: 'Tools', icon: 'tool' },
       { href: '/utilization', label: 'My usage', icon: 'chart' },
       // Mail review is deliberately unlinked: mail is no longer indexed, so
       // there is nothing to correct. The route still answers pending its
@@ -191,7 +162,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
     ],
   ];
   if (facts.isOperator) {
-    groups.push([{ href: '/admin', label: 'Organization', icon: 'building' }, changes(facts)]);
+    groups.push([{ href: '/admin', label: 'Organization', icon: 'building' }]);
   }
   groups.push([{ href: '/about', label: 'About', icon: 'info' }]);
   return groups;
@@ -203,7 +174,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
  * account menu. Each address once, the column's wording first.
  */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
-  const all = [...columnPlaces(facts, '/'), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
+  const all = [...columnPlaces(), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
   const seen = new Set<string>();
   return all.filter((place) => {
     if (seen.has(place.href)) return false;

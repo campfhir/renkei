@@ -128,33 +128,6 @@ export const ACCOUNT_TOURS: CoachMarkTour[] = [
     ],
   },
   {
-    id: 'tools-usage',
-    area: 'Your account',
-    version: 1,
-    title: 'Tools',
-    description: 'Which tools have been called, how often, and by what.',
-    startPath: '/usage',
-    autoStart: true,
-    requires: ['usage-period'],
-    audience: 'everyone',
-    steps: [
-      {
-        id: 'period',
-        title: 'Pick a window',
-        target: 'usage-period',
-        placement: 'bottom',
-        body: 'Today, this week, this month, or longer. An operator can also widen the view from just you to everyone.',
-      },
-      {
-        id: 'stats',
-        title: 'The totals',
-        target: 'usage-stats',
-        placement: 'bottom',
-        body: 'How many tool calls, across how many tools, with the trend below and a breakdown by connector, by bot, and — for an operator — by person.',
-      },
-    ],
-  },
-  {
     id: 'my-usage',
     area: 'Your account',
     version: 1,

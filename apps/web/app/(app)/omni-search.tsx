@@ -52,13 +52,10 @@ export function OmniSearch({
   pages,
   chats,
   isOperator,
-  connected = [],
 }: {
   pages: OmniPage[];
   chats: ChatSidebarData | null;
   isOperator: boolean;
-  /** The connectors this person has connected that have a page of their own (Fabric). */
-  connected?: readonly string[];
 }) {
   const pathname = usePathname();
   const platform = usePlatform();
@@ -136,7 +133,7 @@ export function OmniSearch({
     spaces: [...(chats?.spaces ?? []), ...(chats?.code.spaces ?? [])],
     chats: allChats ?? chats?.chats ?? [],
     hits: currentHits(state),
-    places: matchPlaces(text, isOperator, new Set(connected)),
+    places: matchPlaces(text, isOperator),
     icons: RESULT_ICONS,
   });
   const flat = sections.flatMap((section) => section.results);

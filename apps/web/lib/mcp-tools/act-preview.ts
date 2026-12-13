@@ -74,16 +74,12 @@ export const PREVIEW_EXEMPT_CONNECTORS: readonly string[] = [
   'agents',
   'batch-jobs',
   'cards',
-  // Its acts write change requests and templates in Renkei, applied from
-  // Renkei's own review page; none changes Jira (jira-admin/propose-*.ts).
+  // Its acts write space templates in Renkei; none changes Jira.
   'jira-admin',
   'knowledge',
   'logs',
   // A project is Renkei's own; who may change what on it is its roles' to say.
   'projects',
-  // Same as jira-admin: its proposals write change requests in Renkei,
-  // validated by Salesforce and applied only from Renkei's review page.
-  'salesforce-admin',
   'sandbox',
   'user-memory',
   // Read-only.

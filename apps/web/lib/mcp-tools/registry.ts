@@ -1101,9 +1101,7 @@ export async function registerRenkeiTools(
     );
   }
   if (salesforceAdminAvailable) {
-    // The caller's own grants on the organization's admin connectors.
-    // Proposals only write change requests in Renkei; applying one is the
-    // browser's (app/api/salesforce-admin/changes/[changeId]/apply).
+    // The caller's own grants on the organization's admin connectors: reads only.
     registerSalesforceAdminTools(
       withCapabilityGate(server, projection, SALESFORCE_ADMIN_MCP_CONNECTOR),
       context,

@@ -27,7 +27,6 @@ export interface SalesforceConnectorRow {
   excludedObjects: string[];
   excludedFields: string[];
   hideRestricted: boolean;
-  productionChanges: boolean;
   /** The tools switched off for this org, by name. */
   disabledTools: string[];
   hasClientSecret: boolean;
@@ -67,16 +66,6 @@ export function capabilityLabels(kind: SalesforceKind, scopes: string): string[]
     .map((option) => option.label);
 }
 
-/** An admin connector's change-request line: a sandbox applies them, production only if allowed. */
-export function changeRequestsLine(
-  connector: Pick<SalesforceConnectorRow, 'sandbox' | 'productionChanges'>
-): string {
-  if (connector.sandbox) return 'Applied here when the person approves them';
-  return connector.productionChanges
-    ? 'Allowed in this production org'
-    : 'Not in this production org — read only';
-}
-
 /** The connector's hidden objects and fields, in one line. */
 export function keptAway(
   connector: Pick<SalesforceConnectorRow, 'excludedObjects' | 'excludedFields' | 'hideRestricted'>
@@ -100,7 +89,7 @@ export interface EditorProps {
 
 export type TextField =
   'name' | 'myDomain' | 'clientId' | 'clientSecret' | 'excludedObjects' | 'excludedFields';
-export type FlagField = 'sandbox' | 'enabled' | 'hideRestricted' | 'productionChanges';
+export type FlagField = 'sandbox' | 'enabled' | 'hideRestricted';
 
 export interface EditorState {
   name: string;
@@ -114,7 +103,6 @@ export interface EditorState {
   excludedObjects: string;
   excludedFields: string;
   hideRestricted: boolean;
-  productionChanges: boolean;
   checkedIds: ReadonlySet<string>;
   busy: boolean;
   notice: string | null;
@@ -157,7 +145,6 @@ export function initEditor({ kind, existing, isFirst = false }: EditorProps): Ed
     excludedObjects: (existing?.excludedObjects ?? []).join('\n'),
     excludedFields: (existing?.excludedFields ?? []).join('\n'),
     hideRestricted: existing?.hideRestricted ?? false,
-    productionChanges: existing?.productionChanges ?? false,
     checkedIds: initialChecked(kind, existing?.scopes),
     busy: false,
     notice: null,
@@ -216,7 +203,7 @@ export function saveBody(
     scopes: scopesOfOptions(kind.scopeOptions, state.checkedIds).join(' '),
     ...(disabledTools ? { disabledTools } : {}),
     ...(isAdminKind(kind)
-      ? { productionChanges: !state.sandbox && state.productionChanges }
+      ? {}
       : {
           excludedObjects: state.excludedObjects,
           excludedFields: state.excludedFields,
@@ -240,12 +227,8 @@ export function secretField(existing: Pick<SalesforceConnectorRow, 'hasClientSec
 }
 
 /** Which of the type's own sections the editor shows. */
-export function editorSections(
-  kind: SalesforceKind,
-  state: Pick<EditorState, 'sandbox'>
-): { productionChanges: boolean; keptAway: boolean } {
-  const admin = isAdminKind(kind);
-  return { productionChanges: admin && !state.sandbox, keptAway: !admin };
+export function editorSections(kind: SalesforceKind): { keptAway: boolean } {
+  return { keptAway: !isAdminKind(kind) };
 }
 
 /** The editor's title. */

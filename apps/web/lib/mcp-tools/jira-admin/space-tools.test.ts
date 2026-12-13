@@ -36,12 +36,6 @@ jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: false }) }
 jest.mock('@renkei/provider-grants', () => ({}));
 jest.mock('@/lib/atlassian-app', () => ({ getAtlassianAdminApp: jest.fn() }));
 jest.mock('@renkei/settings', () => ({ getPublicBaseUrl: () => null }));
-jest.mock('@/lib/jira-admin/change-requests', () => {
-  const actual = jest.requireActual<typeof import('@/lib/jira-admin/change-requests')>(
-    '@/lib/jira-admin/change-requests'
-  );
-  return { ...actual, createChangeRequest: jest.fn(), cancelChangeRequest: jest.fn() };
-});
 jest.mock('@/lib/jira-admin/space-templates', () => {
   const actual = jest.requireActual<typeof import('@/lib/jira-admin/space-templates')>(
     '@/lib/jira-admin/space-templates'
@@ -61,7 +55,6 @@ import type { MCPToolContext } from '../common';
 import { registerJiraAdminTools } from './index';
 import type { JiraAdminAuth } from './jira-admin-auth';
 import { FAKE_BASE, opsSite } from '@/lib/jira-admin/fake-site.fixture';
-import { createChangeRequest, type ChangeRequest } from '@/lib/jira-admin/change-requests';
 import {
   documentFromSpace,
   findSpaceTemplate,
@@ -77,8 +70,6 @@ type ToolResult = {
   _meta?: Record<string, unknown>;
 };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
-
-const CHANGE_ID = '6f1d3c1e-8c1a-4f5e-9a55-2b7a0c9e4d11';
 
 let site: Record<string, [number, unknown]>;
 let requests: { method: string; path: string }[];
@@ -178,37 +169,9 @@ function template(overrides: Partial<SpaceTemplate> = {}): SpaceTemplate {
 }
 
 beforeEach(() => {
-  jest.mocked(createChangeRequest).mockReset();
   jest.mocked(saveSpaceTemplate).mockReset();
   jest.mocked(findSpaceTemplate).mockReset();
   jest.mocked(listSpaceTemplates).mockReset();
-  jest.mocked(createChangeRequest).mockImplementation(async (input) => {
-    const now = new Date();
-    const change: ChangeRequest = {
-      id: CHANGE_ID,
-      subject: input.subject,
-      agentId: null,
-      cloudId: input.cloudId,
-      siteUrl: input.siteUrl ?? null,
-      kind: input.kind,
-      title: input.title,
-      reason: input.reason ?? null,
-      payload: input.payload,
-      status: 'pending',
-      results: null,
-      expiresAt: new Date(now.getTime() + 24 * 3_600_000),
-      createdAt: now,
-      updatedAt: now,
-      appliedBy: null,
-      appliedAt: null,
-      cancelledAt: null,
-      approvedBy: null,
-      approvedAt: null,
-      step: null,
-      resolution: null,
-    };
-    return change;
-  });
 
   site = {
     ...opsSite(),
@@ -345,208 +308,5 @@ describe('jira_admin_list_space_templates and jira_admin_compare_space_to_templa
     });
     expect(result.isError).toBe(true);
     expect(text(result)).toMatch(/saved from another Jira site/);
-  });
-});
-
-describe('jira_admin_propose_space', () => {
-  const proposal = {
-    key: 'fin',
-    name: 'Finance',
-    lead: 'dana@acme.com',
-    template: 'Ops standard',
-    members: [
-      { role: 'Administrators', users: ['dana@acme.com'] },
-      { role: 'Viewers', groups: ['finance-team'], users: ['sam@acme.com'] },
-    ],
-    components: ['Ledger'],
-    versions: [{ name: 'FY27', releaseDate: '2027-09-30' }],
-    reason: 'Finance is moving off spreadsheets',
-  };
-
-  it('checks everything it can, stores the operations, and links the review page', async () => {
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template());
-
-    const result = await call('jira_admin_propose_space', proposal);
-
-    expect(result.isError).toBeUndefined();
-    expect(requests.every((request) => request.method === 'GET')).toBe(true);
-    const input = jest.mocked(createChangeRequest).mock.calls[0]?.[0];
-    expect(input).toMatchObject({
-      kind: 'create_space',
-      cloudId: 'cloud-1',
-      title: 'New space FIN “Finance”, from template “Ops standard”',
-      reason: 'Finance is moving off spreadsheets',
-      payload: {
-        source: {
-          kind: 'template',
-          id: 'a0a0a0a0-1111-4222-8333-444455556666',
-          name: 'Ops standard',
-        },
-        workflowUsage: { count: 2, more: false },
-        operations: [
-          {
-            op: 'create_space',
-            key: 'FIN',
-            name: 'Finance',
-            lead: { accountId: 'acct-dana', displayName: 'Dana Admin' },
-            schemes: documentFromSpace(OPS).schemes,
-          },
-          {
-            op: 'add_role_members',
-            roleName: 'Administrators',
-            groups: [{ groupId: 'g-admins', name: 'ops-admins' }],
-            users: [{ accountId: 'acct-dana', displayName: 'Dana Admin' }],
-          },
-          {
-            op: 'add_role_members',
-            roleName: 'Developers',
-            groups: [{ groupId: 'g-users', name: 'jira-software-users' }],
-            users: [],
-          },
-          {
-            op: 'add_role_members',
-            roleId: '10003',
-            roleName: 'Viewers',
-            groups: [{ groupId: 'g-fin', name: 'finance-team' }],
-            users: [{ accountId: 'acct-sam', displayName: 'Sam Dev' }],
-          },
-          {
-            op: 'add_components',
-            components: [
-              {
-                name: 'Backend',
-                description: 'Services and jobs',
-                assigneeType: 'PROJECT_DEFAULT',
-              },
-              { name: 'Reports', description: null, assigneeType: 'PROJECT_LEAD' },
-              { name: 'Ledger', description: null, assigneeType: 'PROJECT_DEFAULT' },
-            ],
-          },
-          {
-            op: 'add_versions',
-            versions: [{ name: 'FY27', startDate: null, releaseDate: '2027-09-30' }],
-          },
-        ],
-      },
-    });
-
-    const link = `https://renkei.example/jira-admin/changes/${CHANGE_ID}`;
-    expect(text(result)).toContain('Proposed — nothing has been created in Jira yet.');
-    expect(text(result)).toContain(
-      '• [access] Create the software space FIN — “Finance” — led by Dana Admin, on the schemes of template “Ops standard”'
-    );
-    expect(text(result)).toContain('    Workflows: “OPS workflows” — shared with 2 spaces');
-    expect(text(result)).toContain(
-      '• [access] Add group “finance-team”, Sam Dev to the Viewers role'
-    );
-    expect(text(result)).toContain('• Add 3 components: Backend, Reports, Ledger');
-    // This connection has no manage:jira-project, and components need it.
-    expect(text(result)).toContain(
-      'Applying this needs “Space components, versions and screens”, which your Jira ' +
-        'Administration connection does not include'
-    );
-    expect(text(result)).toContain(`Review and apply: ${link}`);
-    expect(result._meta?.['renkei/act']).toEqual({ url: link });
-  });
-
-  it('refuses a version that would be released before it starts', async () => {
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template());
-    const result = await call('jira_admin_propose_space', {
-      ...proposal,
-      versions: [{ name: 'FY27', startDate: '2027-10-01', releaseDate: '2027-09-30' }],
-    });
-    expect(text(result)).toBe('Version FY27 would be released before it starts.');
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('says when a template was saved before components were kept', async () => {
-    const older = template();
-    jest
-      .mocked(findSpaceTemplate)
-      .mockResolvedValue({ ...older, document: { ...older.document, components: null } });
-    const result = await call('jira_admin_propose_space', { ...proposal, components: undefined });
-    expect(text(result)).toContain(
-      'The template “Ops standard” was saved before Renkei kept components, so it brings none; ' +
-        'save it again with overwrite to include them.'
-    );
-  });
-
-  it('builds like a live space, copying its groups and saying its people were not copied', async () => {
-    const result = await call('jira_admin_propose_space', {
-      key: 'FIN',
-      name: 'Finance',
-      lead: 'dana@acme.com',
-      likeSpace: 'OPS',
-    });
-    expect(result.isError).toBeUndefined();
-    expect(jest.mocked(createChangeRequest).mock.calls[0]?.[0]).toMatchObject({
-      title: 'New space FIN “Finance”, like OPS',
-      payload: { source: { kind: 'space', key: 'OPS' } },
-    });
-    expect(text(result)).toContain(
-      'The 1 person in OPS’s roles is not copied; name anyone who should be in the new space in members.'
-    );
-  });
-
-  it.each([
-    [{ ...proposal, key: 'finance-2026' }, /is not a space key Jira accepts/],
-    [{ ...proposal, likeSpace: 'OPS' }, /Pass exactly one of template/],
-    [{ ...proposal, template: undefined }, /Pass exactly one of template/],
-  ])('refuses a malformed request before reading anything: %#', async (args, reason) => {
-    const result = await call('jira_admin_propose_space', args);
-    expect(result.isError).toBe(true);
-    expect(text(result)).toMatch(reason);
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('refuses a key or a name already in use', async () => {
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template());
-    site['/rest/api/3/projectvalidate/key?key=FIN'] = [
-      200,
-      { errors: { projectKey: 'A project with that project key already exists.' } },
-    ];
-    expect(text(await call('jira_admin_propose_space', proposal))).toBe(
-      'FIN cannot be used: A project with that project key already exists.'
-    );
-
-    site['/rest/api/3/projectvalidate/key?key=FIN'] = [200, { errors: {} }];
-    site['/rest/api/3/project/search?maxResults=50&query=Finance'] = [
-      200,
-      { values: [{ key: 'FINO', name: 'finance' }] },
-    ];
-    expect(text(await call('jira_admin_propose_space', proposal))).toBe(
-      'A space is already named “Finance” (FINO).'
-    );
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('refuses a template from another site, or one whose schemes are gone', async () => {
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template({ cloudId: 'cloud-2' }));
-    expect(text(await call('jira_admin_propose_space', proposal))).toMatch(
-      /was saved from another Jira site/
-    );
-
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template());
-    delete site['/rest/api/3/workflowscheme/13'];
-    expect(text(await call('jira_admin_propose_space', proposal))).toMatch(
-      /^The template “Ops standard” names the workflows scheme “OPS workflows” \(id 13\)/
-    );
-    expect(createChangeRequest).not.toHaveBeenCalled();
-  });
-
-  it('refuses a role, person or group it cannot find, naming what it could', async () => {
-    jest.mocked(findSpaceTemplate).mockResolvedValue(template());
-    expect(
-      text(
-        await call('jira_admin_propose_space', {
-          ...proposal,
-          members: [{ role: 'Approvers', users: ['sam@acme.com'] }],
-        })
-      )
-    ).toBe('No project role is named “Approvers”. Roles: Administrators, Developers, Viewers.');
-    expect(
-      text(await call('jira_admin_propose_space', { ...proposal, lead: 'nobody@acme.com' }))
-    ).toMatch(/^Lead: Looking up "nobody@acme.com"/);
-    expect(createChangeRequest).not.toHaveBeenCalled();
   });
 });

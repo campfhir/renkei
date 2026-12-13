@@ -318,7 +318,6 @@ describe('reading a notebook', () => {
     expect(first.isError).toBeUndefined();
     const [operation] = await getDataStore().fabricOperations.list('subject-1', { limit: 5 });
     expect(text(first)).toContain(`Operation ${operation.id}`);
-    expect(text(first)).toContain(`https://renkei.test/fabric/operations/${operation.id}`);
 
     // Fabric finishes; the operation is due again (the lease and Retry-After passed).
     fabric['GET /operations/op-1'] = [{ status: 200, body: { status: 'Succeeded' } }];

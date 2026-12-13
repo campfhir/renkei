@@ -54,7 +54,6 @@ it in passing (a step in the welcome tour, say) but nothing walks through it.
 | Connectors page | `/[slug]/connectors`    | everyone | `connectors`    | Covered |
 | Tutorials       | `/[slug]/tutorials`     | everyone | `tutorials`     | Covered |
 | Batch jobs      | `/[slug]/batch-jobs`    | everyone | `batch-jobs`    | Covered |
-| Tools (usage)   | `/[slug]/usage`         | everyone | `tools-usage`   | Covered |
 | My usage        | `/[slug]/utilization`   | everyone | `my-usage`      | Covered |
 | Activity        | `/[slug]/logs`          | everyone | `activity`      | Covered |
 | About           | `/[slug]/about`         | everyone | `about`         | Covered |
@@ -77,7 +76,6 @@ with the next one.
 | Jira Service Management | own Atlassian consent; Operations group          | `connect-jsm`              | Covered |
 | Confluence              | Atlassian; space watches once connected          | `connect-confluence`       | Covered |
 | Jira Administration     | own Atlassian app, classic scopes; for admins    | `connect-jira-admin`       | Covered |
-| Jira admin changes      | review and apply proposals; from the card's link | —                          | None    |
 | Jira space templates    | the org's templates, read-only; from the card    | —                          | None    |
 | Bitbucket               | own OAuth system                                 | `connect-bitbucket`        | Covered |
 | GitHub                  | own GitHub App; install + authorize in one click | `connect-github`           | Covered |
@@ -88,7 +86,7 @@ with the next one.
 | Microsoft Fabric        | own Entra app, Fabric API only; data teams       | `connect-fabric`           | Covered |
 | Power BI                | own Entra app, Power BI API only; read-only      | `connect-powerbi`          | Covered |
 | Salesforce              | org's own External Client App, PKCE; My Domain   | `connect-salesforce`       | Covered |
-| Salesforce Admin        | own External Client App per org; change requests | `connect-salesforce-admin` | Covered |
+| Salesforce Admin        | own External Client App per org; read-only       | `connect-salesforce-admin` | Covered |
 | WebEx                   | Integration OAuth; "Watch all my spaces"         | `connect-webex`            | Covered |
 | Zoom                    | OAuth; ungranted-scope notice                    | `connect-zoom`             | Covered |
 | OnBase                  | tenant IdP, PKCE; no scope picker                | `connect-onbase`           | Covered |

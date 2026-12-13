@@ -39,10 +39,6 @@ interface NavProps {
   chats: ChatSidebarData | null;
   /** Version + commit hash for display in sidebar. */
   version: string;
-  /** Admin changes waiting for an operator, for an operator's Changes row; null otherwise. */
-  pendingChanges?: number | null;
-  /** Whether this person has connected Microsoft Fabric: its page gets a row. */
-  fabricConnected?: boolean;
   children: ReactNode;
 }
 
@@ -69,8 +65,6 @@ export default function AppNav({
   isOperator,
   chats,
   version,
-  pendingChanges = null,
-  fabricConnected = false,
   children,
 }: NavProps) {
   const isNarrow = useMediaQuery(NARROW);
@@ -170,11 +164,8 @@ export default function AppNav({
   // The column carries the places a person works; what they configure
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
-  const facts: NavFacts = useMemo(
-    () => ({ isOperator, pendingChanges, fabricConnected, toursEnabled }),
-    [isOperator, pendingChanges, fabricConnected, toursEnabled]
-  );
-  const places = columnPlaces(facts, pathname);
+  const facts: NavFacts = useMemo(() => ({ isOperator, toursEnabled }), [isOperator, toursEnabled]);
+  const places = columnPlaces();
 
   // A step that spotlights something in the menu needs the menu on screen.
   // On a phone the drawer opens for it; on a wide screen a column the
@@ -326,12 +317,7 @@ export default function AppNav({
           <span className="hidden sm:inline">Renkei</span>
         </Link>
 
-        <OmniSearch
-          pages={pages}
-          chats={chats}
-          isOperator={isOperator}
-          connected={fabricConnected ? ['fabric'] : []}
-        />
+        <OmniSearch pages={pages} chats={chats} isOperator={isOperator} />
         <GlobalShortcuts chats={chats} isOperator={isOperator} />
 
         <div className="flex items-center gap-2">
