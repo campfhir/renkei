@@ -48,6 +48,8 @@ const SESSION_GUARDS = [
   'builderContext',
   // lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the branch assigned to an environment.
   'branchContext',
+  // lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
+  'projectRequest',
 ];
 
 /**

@@ -128,11 +128,12 @@ describe('what a key means', () => {
       'switch-chat'
     );
     const altP = press({ key: 'p', code: 'KeyP', altKey: true, typing: true });
-    expect(routeKey(altP, context())).toEqual({ kind: 'go', href: '/spaces' });
+    expect(routeKey(altP, context())).toEqual({ kind: 'go', href: '/projects' });
   });
 
   it.each<[string, Partial<KeyPress>, string]>([
-    ['Alt P', { code: 'KeyP', altKey: true }, '/spaces'],
+    ['Alt P', { code: 'KeyP', altKey: true }, '/projects'],
+    ['Alt S', { code: 'KeyS', altKey: true }, '/spaces'],
     ['Alt A', { code: 'KeyA', altKey: true }, '/chat/artifacts'],
     ['Alt Shift 1', { code: 'Digit1', altKey: true, shiftKey: true }, '/notifications'],
     ['Alt ,', { code: 'Comma', altKey: true }, '/preferences'],

@@ -1,0 +1,162 @@
+'use client';
+
+/**
+ * One project: its name and how it is going, then a tab each for where
+ * things stand, the plan and the people. Every change is one call, after
+ * which the project is read again and drawn as it now is. What each
+ * person is offered and what a form sends are project-screen.model.ts's.
+ */
+
+import { useEffect, useReducer, type Dispatch } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { getJson, sendJsonFull } from '@/lib/fetch-json';
+import { health, peopleCount, type ProjectView } from '@/lib/projects/plan';
+import { ROLE_LABEL } from '@/lib/projects/roles';
+import { Badge, Button, Notice } from '@renkei/ui';
+import type { Person } from '../../chat/_components/share-modal.model';
+import { Faces, HealthBadge } from './bits';
+import OverviewTab from './overview-tab';
+import PeopleTab from './people-tab';
+import PlanTab from './plan-tab';
+import ProjectForms from './project-forms';
+import {
+  initScreen,
+  offers,
+  PROJECT_TABS,
+  screenReducer,
+  type Call,
+  type ProjectTab,
+  type ScreenAction,
+  type ScreenState,
+} from './project-screen.model';
+
+/** What every tab is handed: the screen's state, and the two ways to change it. */
+export interface TabProps {
+  state: ScreenState;
+  dispatch: Dispatch<ScreenAction>;
+  /** Make a call, then read the project again. */
+  act: (call: Call | null) => Promise<void>;
+  today: string;
+}
+
+const TAB_ON = 'border-blue-600 text-blue-700 font-medium dark:border-blue-400 dark:text-blue-300';
+const TAB_OFF =
+  'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
+
+export default function ProjectScreen({
+  project: loaded,
+  me,
+  tab,
+  today,
+}: {
+  project: ProjectView;
+  me: string;
+  tab: ProjectTab;
+  today: string;
+}) {
+  const router = useRouter();
+  const [state, dispatch] = useReducer(screenReducer, { project: loaded, me }, initScreen);
+  const { project } = state;
+  const may = offers(project);
+
+  useEffect(() => {
+    if (!may.people) return;
+    void getJson<{ people: Person[] }>('/api/chat/people').then((result) => {
+      if (result.data) dispatch({ type: 'peopleLoaded', people: result.data.people });
+    });
+  }, [may.people]);
+
+  const act = async (call: Call | null) => {
+    if (!call) return;
+    dispatch({ type: 'sent' });
+    const result = await sendJsonFull(call.url, call.method, call.body);
+    if (result.error) {
+      dispatch({ type: 'failed', error: result.error });
+      return;
+    }
+    const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
+    if (!fresh.data) {
+      // The project is gone, or this person is no longer on it: back to the list.
+      router.push('/projects');
+      router.refresh();
+      return;
+    }
+    dispatch({ type: 'saved', project: fresh.data });
+    router.refresh();
+  };
+
+  const tabProps: TabProps = { state, dispatch, act, today };
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="border-b border-gray-200 px-4 pt-3 dark:border-gray-800">
+        <p className="text-sm">
+          <Link href="/projects" className="text-blue-600 hover:underline dark:text-blue-400">
+            Projects
+          </Link>
+          <span className="text-gray-400"> / </span>
+          <span className="text-gray-600 dark:text-gray-400">{project.name}</span>
+        </p>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <h1 className="text-xl font-semibold">{project.name}</h1>
+          <HealthBadge health={health(project, today)} />
+          <Badge>
+            {project.myRole === 'manager' ? 'You run this project' : ROLE_LABEL[project.myRole]}
+          </Badge>
+          <span className="flex-1" />
+          <span className="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <Faces members={project.members} most={6} />
+            {peopleCount(project.members)}
+          </span>
+          {may.plan ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() =>
+                dispatch({
+                  type: 'opened',
+                  form: {
+                    kind: 'project',
+                    name: project.name,
+                    goal: project.goal ?? '',
+                    targetDate: project.targetDate ?? '',
+                  },
+                })
+              }
+            >
+              Edit details
+            </Button>
+          ) : null}
+        </div>
+        <nav aria-label="Project" className="mt-3 flex gap-5 text-sm">
+          {PROJECT_TABS.map((item) => (
+            <Link
+              key={item.id}
+              href={
+                item.id === 'overview'
+                  ? `/projects/${project.id}`
+                  : `/projects/${project.id}?tab=${item.id}`
+              }
+              aria-current={item.id === tab ? 'page' : undefined}
+              className={`-mb-px border-b-2 pb-2 ${item.id === tab ? TAB_ON : TAB_OFF}`}
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
+      <div className="mx-auto max-w-5xl space-y-4 p-4">
+        {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}
+        {tab === 'plan' ? (
+          <PlanTab {...tabProps} />
+        ) : tab === 'people' ? (
+          <PeopleTab {...tabProps} />
+        ) : (
+          <OverviewTab {...tabProps} />
+        )}
+      </div>
+      <ProjectForms {...tabProps} />
+    </div>
+  );
+}

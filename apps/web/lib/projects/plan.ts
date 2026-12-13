@@ -1,0 +1,266 @@
+/**
+ * A project as a screen shows it, and what is read off its plan: how it
+ * is going, which milestone is next, how far along it is, and a line or
+ * two on where things stand. Nothing here is stored — it is worked out
+ * from the milestones and deliverables each time, against a `today` the
+ * caller passes, so it is never out of step with the plan.
+ *
+ * Days are `YYYY-MM-DD` and are calendar days: no zone is applied to
+ * them, and they are written out the same way on the server and in the
+ * browser.
+ */
+
+import type { DeliverableStatus, ProjectRole } from './roles';
+
+export interface MemberView {
+  subject: string;
+  /** Their name, else their email, else the subject. */
+  name: string;
+  role: ProjectRole;
+  note: string | null;
+}
+
+export interface DeliverableView {
+  id: string;
+  name: string;
+  ownerSubject: string | null;
+  status: DeliverableStatus;
+  dueDate: string | null;
+}
+
+export interface MilestoneView {
+  id: string;
+  name: string;
+  dueDate: string | null;
+  /** The day it was marked done, or null while it is open. */
+  doneOn: string | null;
+  deliverables: DeliverableView[];
+}
+
+export interface ProjectView {
+  id: string;
+  name: string;
+  goal: string | null;
+  targetDate: string | null;
+  /** The role of the person looking. */
+  myRole: ProjectRole;
+  members: MemberView[];
+  milestones: MilestoneView[];
+}
+
+export type Health = 'planning' | 'on_track' | 'needs_attention' | 'done';
+
+export const HEALTH_LABEL: Record<Health, string> = {
+  planning: 'Planning',
+  on_track: 'On track',
+  needs_attention: 'Needs attention',
+  done: 'Done',
+};
+
+export type MilestoneProgress = 'not_started' | 'in_progress' | 'done';
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const MS_PER_DAY = 86_400_000;
+
+/** A day as typed or sent, when it is a real calendar day. */
+export function parseDay(value: unknown): string | null {
+  if (typeof value !== 'string' || !DAY.test(value)) return null;
+  const time = Date.parse(`${value}T00:00:00Z`);
+  if (Number.isNaN(time)) return null;
+  return new Date(time).toISOString().slice(0, 10) === value ? value : null;
+}
+
+/** The calendar day of an instant, in UTC. */
+export const dayOf = (instant: Date): string => instant.toISOString().slice(0, 10);
+
+const timeOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
+
+/** Whole days from `from` to `to`; negative when `to` is earlier. */
+export const daysBetween = (from: string, to: string): number =>
+  Math.round((timeOf(to) - timeOf(from)) / MS_PER_DAY);
+
+/** "Fri, Dec 18", with the year when it is not `today`'s. */
+export function dayLabel(day: string, today: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  }).format(timeOf(day));
+}
+
+/** "Dec 18": a day in a tight column. */
+export function shortDay(day: string, today: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: 'UTC',
+    month: 'short',
+    day: 'numeric',
+    ...(day.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
+  }).format(timeOf(day));
+}
+
+/** How far off a day is, from today: "today", "tomorrow", "in 6 days", "3 days late". */
+export function dayDistance(day: string, today: string): string {
+  const days = daysBetween(today, day);
+  if (days === 0) return 'today';
+  if (days === 1) return 'tomorrow';
+  if (days === -1) return '1 day late';
+  return days > 0 ? `in ${days} days` : `${-days} days late`;
+}
+
+export const allDeliverables = (project: Pick<ProjectView, 'milestones'>): DeliverableView[] =>
+  project.milestones.flatMap((milestone) => milestone.deliverables);
+
+/** A milestone is done when it is marked done; under way once any of its work has started. */
+export function milestoneProgress(milestone: MilestoneView): MilestoneProgress {
+  if (milestone.doneOn) return 'done';
+  return milestone.deliverables.some((deliverable) => deliverable.status !== 'not_started')
+    ? 'in_progress'
+    : 'not_started';
+}
+
+/** The first milestone, in plan order, that is not done. */
+export const nextMilestone = (project: Pick<ProjectView, 'milestones'>): MilestoneView | null =>
+  project.milestones.find((milestone) => !milestone.doneOn) ?? null;
+
+export interface DoneCount {
+  done: number;
+  total: number;
+}
+
+export function doneCount(deliverables: readonly DeliverableView[]): DoneCount {
+  return {
+    done: deliverables.filter((deliverable) => deliverable.status === 'done').length,
+    total: deliverables.length,
+  };
+}
+
+/**
+ * How far along the whole plan is, 0 to 1: its deliverables done, or its
+ * milestones done when it has no deliverables yet.
+ */
+export function progress(project: Pick<ProjectView, 'milestones'>): number {
+  const work = doneCount(allDeliverables(project));
+  if (work.total > 0) return work.done / work.total;
+  if (project.milestones.length === 0) return 0;
+  return (
+    project.milestones.filter((milestone) => milestone.doneOn).length / project.milestones.length
+  );
+}
+
+/** The day a deliverable is due: its own, else its milestone's. */
+const dueOf = (deliverable: DeliverableView, milestone: MilestoneView): string | null =>
+  deliverable.dueDate ?? milestone.dueDate;
+
+export interface Attention {
+  kind: 'late_milestone' | 'late_deliverable' | 'no_owner';
+  milestoneId: string;
+  deliverableId: string | null;
+  name: string;
+  /** The day it was or is due. */
+  dueDate: string;
+}
+
+/** Within this many days, a deliverable nobody has is worth saying so. */
+export const NO_OWNER_HORIZON_DAYS = 14;
+
+/**
+ * What in the plan wants someone's eye today, in plan order: an open
+ * milestone past its day, work past its day, and work due soon that
+ * nobody has. A deliverable that is both late and nobody's is listed
+ * once, as late.
+ */
+export function attention(project: Pick<ProjectView, 'milestones'>, today: string): Attention[] {
+  const found: Attention[] = [];
+  for (const milestone of project.milestones) {
+    if (milestone.doneOn) continue;
+    if (milestone.dueDate && milestone.dueDate < today) {
+      found.push({
+        kind: 'late_milestone',
+        milestoneId: milestone.id,
+        deliverableId: null,
+        name: milestone.name,
+        dueDate: milestone.dueDate,
+      });
+    }
+    for (const deliverable of milestone.deliverables) {
+      const due = dueOf(deliverable, milestone);
+      if (deliverable.status === 'done' || !due) continue;
+      const late = due < today;
+      const unowned =
+        deliverable.ownerSubject === null && daysBetween(today, due) <= NO_OWNER_HORIZON_DAYS;
+      if (!late && !unowned) continue;
+      found.push({
+        kind: late ? 'late_deliverable' : 'no_owner',
+        milestoneId: milestone.id,
+        deliverableId: deliverable.id,
+        name: deliverable.name,
+        dueDate: due,
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * How a project is going. Done when every milestone is; needing
+ * attention when something is past its day; still planning until
+ * anything has started; on track otherwise.
+ */
+export function health(project: Pick<ProjectView, 'milestones'>, today: string): Health {
+  const { milestones } = project;
+  if (milestones.length > 0 && milestones.every((milestone) => milestone.doneOn)) return 'done';
+  if (attention(project, today).some((item) => item.kind !== 'no_owner')) return 'needs_attention';
+  const started =
+    milestones.some((milestone) => milestone.doneOn) ||
+    allDeliverables(project).some((deliverable) => deliverable.status !== 'not_started');
+  return started ? 'on_track' : 'planning';
+}
+
+const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
+
+/** "5 people": who is on a project, counted. */
+export const peopleCount = (members: readonly unknown[]): string =>
+  count(members.length, 'person', 'people');
+
+/**
+ * Where things stand, in a sentence or two written from the plan: how it
+ * is going against its date, what is next and when, how much of that is
+ * done, and what is late or nobody's.
+ */
+export function standing(
+  project: Pick<ProjectView, 'milestones' | 'targetDate'>,
+  today: string
+): string {
+  const state = health(project, today);
+  const next = nextMilestone(project);
+  if (project.milestones.length === 0)
+    return 'There is no plan yet. Add the first milestone to say what done looks like.';
+  if (state === 'done' || !next) return 'Every milestone is done.';
+  const target = project.targetDate ? ` for ${dayLabel(project.targetDate, today)}` : '';
+  const opening =
+    state === 'planning'
+      ? `Still planning${target ? `, aiming${target}` : ''}.`
+      : state === 'needs_attention'
+        ? `Needs attention${target ? ` to stay on course${target}` : ''}.`
+        : `On track${target}.`;
+  const when = next.dueDate
+    ? `, due ${dayLabel(next.dueDate, today)} (${dayDistance(next.dueDate, today)})`
+    : '';
+  const work = doneCount(next.deliverables);
+  const sentences = [opening, `${next.name} is next${when}.`];
+  if (work.total > 0)
+    sentences.push(
+      `${work.done} of its ${count(work.total, 'deliverable', 'deliverables')} ${work.done === 1 ? 'is' : 'are'} done.`
+    );
+  const items = attention(project, today);
+  const late = items.filter((item) => item.kind === 'late_deliverable');
+  const unowned = items.filter((item) => item.kind === 'no_owner');
+  if (late.length === 1) sentences.push(`${late[0].name} is late.`);
+  else if (late.length > 1) sentences.push(`${late.length} deliverables are late.`);
+  if (unowned.length === 1) sentences.push(`${unowned[0].name} still needs an owner.`);
+  else if (unowned.length > 1)
+    sentences.push(`${unowned.length} deliverables still need an owner.`);
+  return sentences.join(' ');
+}

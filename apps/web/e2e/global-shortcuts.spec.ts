@@ -283,6 +283,9 @@ test('the page chords work from a text field', async ({ page, person: _person })
   await search.click();
 
   await page.keyboard.press('Alt+p');
+  await expect(page).toHaveURL(/\/projects$/);
+  await page.getByRole('searchbox', { name: 'Search Renkei' }).click();
+  await page.keyboard.press('Alt+s');
   await expect(page).toHaveURL(/\/spaces$/);
   // The operator's console: the role reaches the keys from the server.
   await page.getByRole('searchbox', { name: 'Search Renkei' }).click();

@@ -90,6 +90,12 @@ export const APP_PAGES: readonly AppPage[] = [
     keywords: 'start conversation',
   },
   {
+    title: 'Projects',
+    href: '/projects',
+    about: 'Projects: a plan with milestones and deliverables, and the people working through it.',
+    keywords: 'project plan milestones deliverables stakeholders roadmap',
+  },
+  {
     title: 'Spaces',
     href: '/spaces',
     about: 'Chat spaces: shared instructions, memory and files.',

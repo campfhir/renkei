@@ -137,6 +137,8 @@ export const ICONS = {
     'M5 21V11a7 7 0 0 1 14 0v10l-2.33-2-2.34 2-2.33-2-2.33 2-2.34-2zM9.5 10.5h.01M14.5 10.5h.01',
   /** Three sheets fanned out — the SharePoint sites an organization indexes. */
   pages: 'M4 8h11v13H4zM7 8V5h11v13h-3M10 5V2h11v13h-3',
+  /** A flag on its pole — a project, and a milestone on its plan. */
+  flag: 'M5 21V4M5 4h13l-2.5 4.5L18 13H5',
   /** A planet with a ring — a space, a chat in one, and the Spaces door. */
   planet: 'M12 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM18.5 7.5A10 3.2 -20 1 1 4.1 12.7',
   /** A screen on its stand — a code space on the person's own machine, and its chats. */

@@ -262,6 +262,7 @@ export const EXPECTED_MIGRATIONS = [
   '236-spaces',
   '237-space-sandbox-keys',
   '238-audit-spaces',
+  '239-projects',
 ];
 
 export interface MigrationStatus {

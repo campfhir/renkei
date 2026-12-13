@@ -1619,6 +1619,48 @@ export interface PlatformSettings {
   value: Json;
 }
 
+export interface ProjectDeliverables {
+  created_at: Generated<Timestamp>;
+  due_date: string | null;
+  id: Generated<string>;
+  milestone_id: string;
+  name: string;
+  owner_subject: string | null;
+  position: number;
+  project_id: string;
+  status: Generated<string>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectMembers {
+  added_by: string;
+  created_at: Generated<Timestamp>;
+  note: string | null;
+  project_id: string;
+  role: string;
+  subject: string;
+}
+
+export interface ProjectMilestones {
+  created_at: Generated<Timestamp>;
+  done_at: Timestamp | null;
+  due_date: string | null;
+  id: Generated<string>;
+  name: string;
+  position: number;
+  project_id: string;
+}
+
+export interface Projects {
+  created_at: Generated<Timestamp>;
+  goal: string | null;
+  id: Generated<string>;
+  name: string;
+  owner_subject: string;
+  target_date: string | null;
+  updated_at: Generated<Timestamp>;
+}
+
 export interface PromptLibraries {
   created_at: Generated<Timestamp>;
   description: string | null;
@@ -2239,6 +2281,10 @@ export interface DB {
   platform_settings: PlatformSettings;
   pr_pipeline_events: PrPipelineEvents;
   pr_subscriptions: PrSubscriptions;
+  project_deliverables: ProjectDeliverables;
+  project_members: ProjectMembers;
+  project_milestones: ProjectMilestones;
+  projects: Projects;
   prompt_libraries: PromptLibraries;
   prompts: Prompts;
   provider_grants: ProviderGrants;

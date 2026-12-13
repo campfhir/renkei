@@ -43,6 +43,7 @@ import { chats } from './chats';
 import { chatThreads } from './chat-threads';
 import { spaces } from './spaces';
 import { promptLibraries } from './prompt-libraries';
+import { projects } from './projects';
 import { userMemory } from './user-memory';
 import { chatTasks } from './chat-tasks';
 import { chatAgents } from './chat-agents';
@@ -151,6 +152,7 @@ export const DOMAINS = {
   chatThreads,
   spaces,
   promptLibraries,
+  projects,
   userMemory,
   chatTasks,
   chatAgents,

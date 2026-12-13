@@ -1,0 +1,395 @@
+import type { Scenario } from '../../domain';
+import type { DataStore } from '../../types';
+import { ANN, BOB, CAT, at, uid } from '../chats/fixtures';
+
+const PROJECT = { portal: uid(1), move: uid(2), bobs: uid(3) };
+const STEP = { charter: uid(11), design: uid(12), floor: uid(13) };
+const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
+
+function project(id: string, owner: string, name: string, minute: number) {
+  return {
+    id,
+    owner_subject: owner,
+    name,
+    goal: `${name} goal`,
+    target_date: '2027-03-12',
+    created_at: at(0),
+    updated_at: at(minute),
+  };
+}
+
+function member(projectId: string, subject: string, role: string, minute: number) {
+  return {
+    project_id: projectId,
+    subject,
+    role,
+    note: role === 'stakeholder' ? 'Sponsor' : null,
+    added_by: ANN,
+    created_at: at(minute),
+  };
+}
+
+function milestone(id: string, projectId: string, name: string, position: number) {
+  return {
+    id,
+    project_id: projectId,
+    name,
+    due_date: `2026-12-1${position}`,
+    position,
+    done_at: position === 0 ? at(30) : null,
+    created_at: at(0),
+  };
+}
+
+function deliverable(
+  id: string,
+  milestoneId: string,
+  name: string,
+  position: number,
+  owner: string | null,
+  status = 'not_started'
+) {
+  return {
+    id,
+    project_id: milestoneId === STEP.floor ? PROJECT.move : PROJECT.portal,
+    milestone_id: milestoneId,
+    name,
+    owner_subject: owner,
+    status,
+    due_date: null,
+    position,
+    created_at: at(0),
+    updated_at: at(0),
+  };
+}
+
+const fixture = {
+  projects: [
+    project(PROJECT.portal, ANN, 'Portal', 5),
+    project(PROJECT.move, ANN, 'Move', 5),
+    project(PROJECT.bobs, BOB, 'Bobs', 9),
+  ],
+  project_members: [
+    member(PROJECT.portal, ANN, 'manager', 0),
+    member(PROJECT.portal, CAT, 'stakeholder', 1),
+    member(PROJECT.portal, BOB, 'contributor', 1),
+    member(PROJECT.move, ANN, 'manager', 0),
+    member(PROJECT.bobs, BOB, 'manager', 0),
+  ],
+  project_milestones: [
+    milestone(STEP.design, PROJECT.portal, 'Design signed off', 1),
+    milestone(STEP.charter, PROJECT.portal, 'Charter approved', 0),
+    milestone(STEP.floor, PROJECT.move, 'Floor plan agreed', 0),
+  ],
+  project_deliverables: [
+    deliverable(WORK.flow, STEP.design, 'Onboarding flow design', 1, BOB, 'in_review'),
+    deliverable(WORK.list, STEP.design, 'Pilot client list', 0, ANN, 'done'),
+    deliverable(WORK.emails, STEP.design, 'Welcome emails', 2, null),
+    deliverable(WORK.plan, STEP.floor, 'Floor plan', 0, BOB),
+  ],
+};
+
+const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
+/** A project less what the database's clock wrote. */
+const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(row: T | null) => {
+  if (!row) return null;
+  const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = row;
+  return rest;
+};
+/** Whether a write moved the project up: its `updatedAt` is no longer the fixture's. */
+const touched = async (store: DataStore, projectId: string) =>
+  (await store.projects.get(projectId))?.updatedAt.getTime() !== at(5).getTime();
+const named = (rows: { name: string; position: number }[]) =>
+  rows.map((row) => `${row.position} ${row.name}`);
+
+export const projectScenarios: Scenario<DataStore>[] = [
+  {
+    method: 'projects.get',
+    name: 'one; missing',
+    fixture,
+    run: async (store) => [
+      await store.projects.get(PROJECT.portal),
+      await store.projects.get(uid(999)),
+    ],
+  },
+  {
+    method: 'projects.listForMember',
+    name: 'the ones a person is on, newest first with id ties',
+    fixture,
+    run: async (store) => [
+      ids(await store.projects.listForMember(ANN)),
+      ids(await store.projects.listForMember(BOB)),
+      ids(await store.projects.listForMember(CAT)),
+      ids(await store.projects.listForMember('nobody')),
+    ],
+  },
+  {
+    method: 'projects.create',
+    name: 'with its people and first plan; bare',
+    run: async (store) => {
+      const full = await store.projects.create({
+        ownerSubject: ANN,
+        name: 'Portal',
+        goal: 'One place for new clients',
+        targetDate: '2027-03-12',
+        members: [
+          { subject: ANN, role: 'manager', note: null },
+          { subject: BOB, role: 'stakeholder', note: 'Sponsor' },
+        ],
+        milestones: [
+          {
+            name: 'Charter approved',
+            dueDate: '2026-11-20',
+            deliverables: [
+              { name: 'Project charter', ownerSubject: ANN, dueDate: null },
+              { name: 'Stakeholder list', ownerSubject: null, dueDate: '2026-11-18' },
+            ],
+          },
+          { name: 'Launch', dueDate: null, deliverables: [] },
+        ],
+      });
+      const bare = await store.projects.create({
+        ownerSubject: BOB,
+        name: 'Bare',
+        goal: null,
+        targetDate: null,
+        members: [],
+        milestones: [],
+      });
+      const steps = await store.projects.listMilestones([full]);
+      return [
+        settled(await store.projects.get(full)),
+        (await store.projects.listMembers([full])).map(
+          (row) => `${row.subject} ${row.role} ${row.note} by ${row.addedBy}`
+        ),
+        named(steps),
+        (await store.projects.listDeliverables([full])).map(
+          (row) =>
+            `${steps.findIndex((step) => step.id === row.milestoneId)}.${row.position} ${row.name} ${row.ownerSubject} ${row.status} ${row.dueDate}`
+        ),
+        settled(await store.projects.get(bare)),
+        await store.projects.listMembers([bare]),
+      ];
+    },
+  },
+  {
+    method: 'projects.update',
+    name: 'given fields only; missing',
+    fixture,
+    run: async (store) => [
+      await store.projects.update(PROJECT.portal, { name: 'Client portal', targetDate: null }),
+      settled(await store.projects.get(PROJECT.portal)),
+      await touched(store, PROJECT.portal),
+      await store.projects.update(uid(999), { name: 'x' }),
+    ],
+  },
+  {
+    method: 'projects.delete',
+    name: 'takes its people and plan; missing',
+    fixture,
+    run: async (store) => [
+      await store.projects.delete(PROJECT.portal),
+      await store.projects.get(PROJECT.portal),
+      await store.projects.listMembers([PROJECT.portal]),
+      await store.projects.listMilestones([PROJECT.portal]),
+      await store.projects.listDeliverables([PROJECT.portal]),
+      ids(await store.projects.listForMember(ANN)),
+      await store.projects.delete(PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.member',
+    name: 'on it; not on it',
+    fixture,
+    run: async (store) => [
+      await store.projects.member(PROJECT.portal, CAT),
+      await store.projects.member(PROJECT.move, CAT),
+    ],
+  },
+  {
+    method: 'projects.listMembers',
+    name: 'by project, oldest first with subject ties',
+    fixture,
+    run: async (store) => [
+      (await store.projects.listMembers([PROJECT.move, PROJECT.portal, uid(999)])).map(
+        (row) => `${row.projectId.slice(-1)} ${row.subject} ${row.role}`
+      ),
+      await store.projects.listMembers([]),
+    ],
+  },
+  {
+    method: 'projects.putMember',
+    name: 'adds; changes role and note, keeping who added them',
+    fixture,
+    run: async (store) => {
+      await store.projects.putMember(PROJECT.move, {
+        subject: CAT,
+        role: 'contributor',
+        note: 'Training',
+        addedBy: ANN,
+      });
+      await store.projects.putMember(PROJECT.portal, {
+        subject: CAT,
+        role: 'product_owner',
+        note: null,
+        addedBy: BOB,
+      });
+      const cat = await store.projects.member(PROJECT.portal, CAT);
+      return [
+        settled(await store.projects.member(PROJECT.move, CAT)),
+        cat,
+        await touched(store, PROJECT.move),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.removeMember',
+    name: "their deliverables become nobody's; not on it",
+    fixture,
+    run: async (store) => [
+      await store.projects.removeMember(PROJECT.portal, BOB),
+      await store.projects.member(PROJECT.portal, BOB),
+      (await store.projects.listDeliverables([PROJECT.portal, PROJECT.move])).map(
+        (row) => `${row.name}: ${row.ownerSubject}`
+      ),
+      await touched(store, PROJECT.portal),
+      await store.projects.removeMember(PROJECT.portal, BOB),
+      await touched(store, PROJECT.move),
+    ],
+  },
+  {
+    method: 'projects.listMilestones',
+    name: 'by project, in plan order',
+    fixture,
+    run: async (store) => [
+      await store.projects.listMilestones([PROJECT.portal, PROJECT.move]),
+      await store.projects.listMilestones([]),
+    ],
+  },
+  {
+    method: 'projects.addMilestone',
+    name: 'goes last; first of an empty plan',
+    fixture,
+    run: async (store) => {
+      await store.projects.addMilestone(PROJECT.portal, { name: 'Launch', dueDate: '2027-03-12' });
+      await store.projects.addMilestone(PROJECT.bobs, { name: 'Start', dueDate: null });
+      return [
+        named(await store.projects.listMilestones([PROJECT.portal])),
+        named(await store.projects.listMilestones([PROJECT.bobs])),
+        await touched(store, PROJECT.portal),
+      ];
+    },
+  },
+  {
+    method: 'projects.updateMilestone',
+    name: "given fields only; done and open again; another project's",
+    fixture,
+    run: async (store) => {
+      const design = async () =>
+        (await store.projects.listMilestones([PROJECT.portal])).find(
+          (row) => row.id === STEP.design
+        );
+      const renamed = await store.projects.updateMilestone(PROJECT.portal, STEP.design, {
+        name: 'Design agreed',
+        doneAt: at(90),
+      });
+      const afterDone = await design();
+      await store.projects.updateMilestone(PROJECT.portal, STEP.design, { doneAt: null });
+      return [
+        renamed,
+        afterDone,
+        await design(),
+        await touched(store, PROJECT.portal),
+        await store.projects.updateMilestone(PROJECT.portal, STEP.charter, {}),
+        await store.projects.updateMilestone(PROJECT.move, STEP.design, { name: 'x' }),
+        await store.projects.updateMilestone(PROJECT.move, STEP.design, {}),
+      ];
+    },
+  },
+  {
+    method: 'projects.deleteMilestone',
+    name: "takes its deliverables; another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteMilestone(PROJECT.move, STEP.design),
+      await store.projects.deleteMilestone(PROJECT.portal, STEP.design),
+      named(await store.projects.listMilestones([PROJECT.portal])),
+      await store.projects.listDeliverables([PROJECT.portal]),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+  {
+    method: 'projects.listDeliverables',
+    name: 'by project and milestone, in order',
+    fixture,
+    run: async (store) => [
+      await store.projects.listDeliverables([PROJECT.portal, PROJECT.move]),
+      await store.projects.listDeliverables([]),
+    ],
+  },
+  {
+    method: 'projects.addDeliverable',
+    name: "goes last under its milestone; another project's milestone",
+    fixture,
+    run: async (store) => {
+      const added = await store.projects.addDeliverable(PROJECT.portal, STEP.design, {
+        name: 'Security checklist',
+        ownerSubject: null,
+        dueDate: '2026-12-18',
+      });
+      const first = await store.projects.addDeliverable(PROJECT.portal, STEP.charter, {
+        name: 'Project charter',
+        ownerSubject: ANN,
+        dueDate: null,
+      });
+      return [
+        typeof added,
+        typeof first,
+        (await store.projects.listDeliverables([PROJECT.portal])).map(
+          (row) =>
+            `${row.milestoneId.slice(-2)}.${row.position} ${row.name} ${row.ownerSubject} ${row.status} ${row.dueDate}`
+        ),
+        await touched(store, PROJECT.portal),
+        await store.projects.addDeliverable(PROJECT.move, STEP.design, {
+          name: 'x',
+          ownerSubject: null,
+          dueDate: null,
+        }),
+      ];
+    },
+  },
+  {
+    method: 'projects.updateDeliverable',
+    name: "given fields only; another project's",
+    fixture,
+    run: async (store) => {
+      const updated = await store.projects.updateDeliverable(PROJECT.portal, WORK.emails, {
+        ownerSubject: BOB,
+        status: 'in_progress',
+        dueDate: '2026-12-16',
+      });
+      const emails = (await store.projects.listDeliverables([PROJECT.portal])).find(
+        (row) => row.id === WORK.emails
+      );
+      return [
+        updated,
+        settled(emails ?? null),
+        emails?.updatedAt.getTime() !== at(0).getTime(),
+        await touched(store, PROJECT.portal),
+        await store.projects.updateDeliverable(PROJECT.move, WORK.emails, { status: 'done' }),
+      ];
+    },
+  },
+  {
+    method: 'projects.deleteDeliverable',
+    name: "one; another project's",
+    fixture,
+    run: async (store) => [
+      await store.projects.deleteDeliverable(PROJECT.move, WORK.emails),
+      await store.projects.deleteDeliverable(PROJECT.portal, WORK.emails),
+      (await store.projects.listDeliverables([PROJECT.portal])).map((row) => row.name),
+      await touched(store, PROJECT.portal),
+    ],
+  },
+];

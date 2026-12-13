@@ -75,6 +75,7 @@ export type * from './domains/chats';
 export type * from './domains/chat-threads';
 export type * from './domains/spaces';
 export type * from './domains/prompt-libraries';
+export type * from './domains/projects';
 export type * from './domains/user-memory';
 export type * from './domains/chat-tasks';
 export type * from './domains/chat-agents';

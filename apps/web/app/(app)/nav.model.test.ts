@@ -27,7 +27,15 @@ const place = (label: string, facts = PERSON, pathname = '/') => {
 
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
-    expect(column(PERSON)).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Spaces', 'Code']);
+    expect(column(PERSON)).toEqual([
+      'Home',
+      'New chat',
+      'Bots',
+      'Library',
+      'Projects',
+      'Spaces',
+      'Code',
+    ]);
   });
 
   it('shows an operator the same six while no change waits for approval', () => {

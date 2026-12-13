@@ -42,6 +42,7 @@ import { chatScenarios } from './chats/scenarios';
 import { chatThreadScenarios } from './chat-threads/scenarios';
 import { spaceScenarios } from './spaces/scenarios';
 import { promptLibraryScenarios } from './prompt-libraries/scenarios';
+import { projectScenarios } from './projects/scenarios';
 import { userMemoryScenarios } from './user-memory/scenarios';
 import { chatTaskScenarios } from './chat-tasks/scenarios';
 import { chatAgentScenarios } from './chat-agents/scenarios';
@@ -153,6 +154,7 @@ export const SCENARIOS: Scenario<DataStore>[] = [
   ...chatThreadScenarios,
   ...spaceScenarios,
   ...promptLibraryScenarios,
+  ...projectScenarios,
   ...userMemoryScenarios,
   ...chatTaskScenarios,
   ...chatAgentScenarios,
