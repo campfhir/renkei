@@ -124,12 +124,17 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await page.getByRole('tab', { name: 'What it knows' }).click();
   await shot(page, testInfo, '03-saved-overview');
 
-  // Phone width: the row of tabs scrolls sideways when it must, never up
-  // and down (a finger on it would drag the tabs instead of the page).
+  // Phone width: the tabs that do not fit go under More, and the row
+  // scrolls neither way (a finger on it would drag the tabs instead of the page).
   await page.setViewportSize(MOBILE_VIEWPORT);
   const tabsRow = page.getByRole('tablist', { name: 'Bot sections' });
-  expect(await tabsRow.evaluate((row) => row.scrollHeight - row.clientHeight)).toBe(0);
-  expect(await tabsRow.evaluate((row) => getComputedStyle(row).overflowY)).toBe('hidden');
+  await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
+  expect(
+    await tabsRow.evaluate((row) => {
+      const { overflowX, overflowY } = getComputedStyle(row);
+      return [overflowX, overflowY];
+    })
+  ).toEqual(['clip', 'visible']);
 
   // The old edit screen is gone: its address lands on the bot's page.
   await page.goto(`/agents/${agentId}/edit`);

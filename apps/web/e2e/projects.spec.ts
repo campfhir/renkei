@@ -3,7 +3,8 @@
  * door in the menu, starting a project through its form (the request out,
  * the project's own page back), the plan changed in place and still
  * there after a reload, the People tab, a stakeholder's read-only view of
- * the same project, the plan at phone width, and one charter and one
+ * the same project, the plan at phone width (the tabs that do not fit
+ * under More), and one charter and one
  * deliverable taken from written to approved and signed off by two
  * people, each opening what the other sealed under the project's key,
  * a bot brought in and handed a deliverable, which it works on and
@@ -834,6 +835,29 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+
+  // The tabs that do not fit wait under More, and one opened from there joins the row.
+  const tabs = main.getByRole('navigation', { name: 'Project' });
+  await expect(tabs.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  await expect(tabs.getByRole('link', { name: 'Files', exact: true })).toHaveCount(0);
+  await hydrated(page);
+  await main.getByRole('button', { name: 'More', exact: true }).click();
+  await main.getByRole('menuitem', { name: 'Files' }).click();
+  await expect(page).toHaveURL(/tab=files/);
+  await expect(tabs.getByRole('link', { name: 'Files', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  );
+  // Every tab in the row is whole, none cut off at its end.
+  const cut = await tabs.evaluate((row) => {
+    const end = row.getBoundingClientRect().right;
+    return Array.from(row.children).filter((tab) => tab.getBoundingClientRect().right > end + 0.5)
+      .length;
+  });
+  expect(cut).toBe(0);
 });
 
 test.describe('a project’s SharePoint folder', () => {

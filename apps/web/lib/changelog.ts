@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-14',
     entries: [
       {
+        kind: 'changed',
+        title: 'Tabs that do not fit wait under More',
+        detail:
+          'On a phone or a narrow window, a project’s tabs and a bot’s tabs no longer scroll sideways: the ones that fit stay in the row, the open one always among them, and the rest are under More.',
+      },
+      {
         kind: 'added',
         title: 'Pictures in Confluence pages',
         detail:
