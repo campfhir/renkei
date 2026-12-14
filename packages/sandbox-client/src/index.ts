@@ -2522,7 +2522,7 @@ export async function sbPreviewStop(
 
 /** Which instance holds each share token, as last found; a preview lives minutes, not days. */
 const TOKEN_HOLDER_TTL_MS = 60_000;
-const tokenHolders = new Map<string, { url: string; until: number }>();
+const tokenHolders = new Map<string, { holder: SandboxEndpoint; until: number }>();
 
 /** Test-only: forget which instance held which share token. */
 export function resetPreviewTokenHoldersForTests(): void {
@@ -2536,14 +2536,16 @@ export function resetPreviewTokenHoldersForTests(): void {
  * a minute. With one address to ask (no instance registered) that is
  * the answer; a token nobody holds goes to the first, which says so.
  */
-async function tokenEndpoint(token: string): Promise<{ url: string; key: string } | null> {
+async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
   const endpoints = await sandboxEndpoints();
   const first = endpoints[0];
   if (!first) return null;
   if (endpoints.length === 1) return first;
   const now = Date.now();
   const known = tokenHolders.get(token);
-  if (known && known.until > now) return { url: known.url, key: first.key };
+  // The holder as it was found, its own key and headers with it: behind
+  // an orchestrator each sandbox has a key of its own.
+  if (known && known.until > now) return known.holder;
   const answers = await Promise.all(
     endpoints.map(async (endpoint) => {
       try {
@@ -2562,7 +2564,7 @@ async function tokenEndpoint(token: string): Promise<{ url: string; key: string 
   );
   const holder = endpoints[answers.indexOf(true)];
   if (!holder) return first;
-  tokenHolders.set(token, { url: holder.url, until: now + TOKEN_HOLDER_TTL_MS });
+  tokenHolders.set(token, { holder, until: now + TOKEN_HOLDER_TTL_MS });
   return holder;
 }
 

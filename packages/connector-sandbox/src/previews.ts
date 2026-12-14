@@ -320,11 +320,17 @@ export function stripHopByHop(
 
 /**
  * What the worker's own callers send it that the preview's server must never
- * see: the bearer key that is this worker's whole boundary, and the subject
- * it trusts beside it. The server on the other side runs a repository's or
+ * see: the key that is this worker's whole boundary — as a bearer, or in
+ * `x-sandbox-key` behind an ingress that takes `authorization` for itself —
+ * and the subject it trusts beside it. The server on the other side runs a repository's or
  * a model's code.
  */
-const WORKER_ONLY_HEADERS = new Set(['authorization', 'proxy-authorization', 'x-sandbox-subject']);
+const WORKER_ONLY_HEADERS = new Set([
+  'authorization',
+  'proxy-authorization',
+  'x-sandbox-key',
+  'x-sandbox-subject',
+]);
 
 /** The headers a preview's server is sent: no hop-by-hop ones, none of the worker's own. */
 export function upstreamRequestHeaders(

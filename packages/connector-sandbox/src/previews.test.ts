@@ -198,6 +198,7 @@ describe('upstreamRequestHeaders', () => {
       upstreamRequestHeaders({
         Authorization: 'Bearer worker-key',
         'Proxy-Authorization': 'Basic x',
+        'X-Sandbox-Key': 'worker-key',
         'X-Sandbox-Subject': 'ann',
         connection: 'keep-alive',
         host: 'worker:8092',

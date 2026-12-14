@@ -1623,6 +1623,43 @@ describe('previews', () => {
       expect(asked).toHaveLength(2);
     });
 
+    it('a share link’s later requests carry the key of the sandbox that holds it, not the first one’s', async () => {
+      process.env.SANDBOX_ORCHESTRATOR_URL = 'http://orchestrator.internal:8093';
+      process.env.SANDBOX_ORCHESTRATOR_API_KEY = 'orchestrator-key';
+      try {
+        global.fetch = jest.fn(async (url: string) => {
+          if (url === 'http://orchestrator.internal:8093/v1/list') {
+            return new Response(
+              JSON.stringify({
+                sandboxes: [
+                  { url: A, key: 'key-a' },
+                  {
+                    url: B,
+                    key: 'key-b',
+                    headers: { Authorization: 'Bearer ingress-token', 'x-sandbox-key': 'key-b' },
+                  },
+                ],
+              }),
+              { status: 200 }
+            );
+          }
+          return new Response(JSON.stringify({ held: url.startsWith(B) }), { status: 200 });
+        }) as unknown as typeof fetch;
+        const own = { authorization: 'Bearer ingress-token', 'x-sandbox-key': 'key-b' };
+        expect(await sbPreviewProxyTarget({ token: TOKEN }, 'setup')).toEqual({
+          url: `${B}/v1/previews/public/${TOKEN}/setup`,
+          headers: own,
+        });
+        expect(await sbPreviewProxyTarget({ token: TOKEN }, 'api/health')).toEqual({
+          url: `${B}/v1/previews/public/${TOKEN}/api/health`,
+          headers: own,
+        });
+      } finally {
+        delete process.env.SANDBOX_ORCHESTRATOR_URL;
+        delete process.env.SANDBOX_ORCHESTRATOR_API_KEY;
+      }
+    });
+
     it('a token nobody holds still has somewhere to go, to be told so', async () => {
       global.fetch = jest.fn(
         async () => new Response(JSON.stringify({ held: false }), { status: 200 })
