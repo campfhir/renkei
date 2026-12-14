@@ -68,8 +68,12 @@ Migration 239, behind `getDataStore().projects`:
 - `project_deliverable_tickets` (migration 247) — the keys of the Jira
   and Service Management tickets a deliverable is tied to ("Tickets",
   below).
-- `project_sharepoint_folders` and `project_sharepoint_files` (migration 248) — the SharePoint folder a project keeps its files in, and the
+- `project_sharepoint_folders` and `project_sharepoint_files` (migration
+  248) — the SharePoint folder a project keeps its files in, and the
   files it keeps there ("Asking, requests and files", below).
+  `project_files.move_transfer_id` (migration 249) names the transfer
+  carrying a library file there, and migration 250 adds what a
+  SharePoint file is about (title, description, tags).
 - `project_updates` (migration 245) — the updates posted to the project
   and the one draft of the next ("Updates", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
@@ -313,8 +317,34 @@ the manager's "Move them now" picks up every file not on its way. A
 file SharePoint already has under that name is put beside it, not over
 it. Going back to Renkei for new files stops nothing already moving.
 
-Still to come: filling in the library's columns for a file from what it
-says.
+**What a file is about.** Once a file is in the project's folder the
+organization's model reads it and says what it is: a title, a
+description, tags, and a value for each of the library's columns the
+file plainly answers (`lib/projects/describe-file.ts`; what is asked and
+what of the answer is kept is `file-details.ts`). The text is the
+file's own, or OCR's for a scan or a picture where the organization has
+OCR, redacted as an upload's is. The title, description and tags are
+kept on the project (`project_sharepoint_files`, migration 250) and
+shown on the Files tab; the title goes to the library's Title column —
+the file is never renamed — and the column values to their columns, in
+one write to the file's fields as the person who added or looked at it.
+
+Only columns whose values can be checked are offered to the model:
+text, choice, number, yes/no and date, each value held to what the
+column takes (a choice must be one the column offers, a date a real
+day). People, lookups and managed metadata point at things in
+SharePoint the model cannot name and are left to people, as are hidden
+and read-only columns.
+
+This is advisory and never holds up an upload, like a library file's
+digest, and sits behind the same organization switch (summaries, admin →
+Settings): while it is off no file's text goes to a model. A file is
+described after the response that added it, or the next time someone who
+keeps the project's files looks at them — which is how a file that
+moved over from Renkei gets its details. Anyone who keeps the files can
+correct the title, description and tags ("Details"); the title is
+written through to SharePoint, and the columns are edited there. A file
+still in Renkei shows its library summary and keywords instead.
 
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
@@ -413,6 +443,10 @@ Alt+P opens Projects; Spaces moved to Alt+S.
   permissions decide who opens it.
 - A file moved to SharePoint is deleted from Renkei once SharePoint
   holds all of it.
+- A file's details are written by the model without asking and can be
+  corrected afterwards; the title goes in the Title column and the file
+  keeps its name; people, lookup and managed-metadata columns are left
+  to people.
 
 - Work is assigned to a person, never to a bot: the person is
   accountable and delegates to their own bots.

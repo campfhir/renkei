@@ -4094,8 +4094,29 @@ const SHAREPOINT_LIBRARY = new Map([
     { value: [SHAREPOINT_PROJECTS, { id: 'file-handbook', name: 'Handbook.docx', file: {} }] },
   ],
   ['/drives/drive-docs/items/folder-projects', SHAREPOINT_PROJECTS],
+  // The library's columns: three a file's details may fill, and ones left to people or SharePoint.
+  [
+    '/drives/drive-docs/list/columns',
+    {
+      value: [
+        { name: 'Title', displayName: 'Title', text: {} },
+        {
+          name: 'DocType',
+          displayName: 'Document type',
+          choice: { choices: ['Brief', 'Contract', 'Report'] },
+        },
+        { name: 'Client', displayName: 'Client', text: {} },
+        { name: 'ReviewDate', displayName: 'Review by', dateTime: {} },
+        { name: 'Owner', displayName: 'Owner', personOrGroup: {} },
+        { name: 'Modified', displayName: 'Modified', readOnly: true, dateTime: {} },
+      ],
+    },
+  ],
   ['/drives/drive-docs/items/folder-projects/children', { value: [] }],
 ]);
+
+/** The fields written to a library file, by its item id (file names are a test's own). */
+const SHAREPOINT_FIELDS = new Map();
 
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
@@ -4110,6 +4131,18 @@ function handleGraph(request, url, response) {
   const library = decodeURIComponent(path);
   if (request.method === 'GET' && SHAREPOINT_LIBRARY.has(library)) {
     return json(response, 200, SHAREPOINT_LIBRARY.get(library));
+  }
+  // A file's fields in the library: kept as written, for a spec to read back.
+  const fields = /^\/drives\/drive-docs\/items\/([^:/]+)\/listItem\/fields$/.exec(library);
+  if (fields && request.method === 'PATCH') {
+    void readBody(request).then((body) => {
+      SHAREPOINT_FIELDS.set(fields[1], { ...SHAREPOINT_FIELDS.get(fields[1]), ...body });
+      json(response, 200, SHAREPOINT_FIELDS.get(fields[1]));
+    });
+    return;
+  }
+  if (fields && request.method === 'GET') {
+    return json(response, 200, SHAREPOINT_FIELDS.get(fields[1]) ?? {});
   }
   // A larger file, or one moved in the background, goes up in a session:
   // the address to send its pieces to is this stub's own.

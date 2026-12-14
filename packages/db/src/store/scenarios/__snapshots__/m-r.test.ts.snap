@@ -3941,6 +3941,28 @@ exports[`scenarios: m-r projects.approveCharter: a yes, once however often it is
 ]
 `;
 
+exports[`scenarios: m-r projects.claimFileDetails: a pending file once, and a running one only when it was left behind 1`] = `
+[
+  true,
+  false,
+  true,
+  [
+    [
+      "item-brief.docx",
+      "running",
+      {
+        "$date": "2026-01-01T01:20:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      "pending",
+      null,
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.clearFolder: once; the files it put there stay listed 1`] = `
 [
   true,
@@ -4500,12 +4522,17 @@ exports[`scenarios: m-r projects.listSharePointFiles: by project, oldest first 1
       "createdAt": {
         "$date": "2026-01-01T00:49:00.000Z",
       },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
       "driveId": "drive-1",
       "filename": "item-brief.docx",
       "id": "00000000-0000-4000-8000-000000000091",
       "itemId": "item-brief",
       "projectId": "00000000-0000-4000-8000-000000000001",
       "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
       "webUrl": "https://contoso.sharepoint.com/item-brief",
     },
     {
@@ -4514,12 +4541,17 @@ exports[`scenarios: m-r projects.listSharePointFiles: by project, oldest first 1
       "createdAt": {
         "$date": "2026-01-01T00:50:00.000Z",
       },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
       "driveId": "drive-1",
       "filename": "item-plan.docx",
       "id": "00000000-0000-4000-8000-000000000092",
       "itemId": "item-plan",
       "projectId": "00000000-0000-4000-8000-000000000001",
       "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
       "webUrl": "https://contoso.sharepoint.com/item-plan",
     },
     {
@@ -4528,12 +4560,17 @@ exports[`scenarios: m-r projects.listSharePointFiles: by project, oldest first 1
       "createdAt": {
         "$date": "2026-01-01T00:51:00.000Z",
       },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
       "driveId": "drive-1",
       "filename": "item-plan.docx",
       "id": "00000000-0000-4000-8000-000000000093",
       "itemId": "item-plan",
       "projectId": "00000000-0000-4000-8000-000000000002",
       "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
       "webUrl": "https://contoso.sharepoint.com/item-plan",
     },
   ],
@@ -4877,6 +4914,45 @@ exports[`scenarios: m-r projects.setBotsLead: on for one person; not on the proj
     "cat false",
   ],
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.setFileDetails: what the file is about, and where describing it ended 1`] = `
+[
+  true,
+  true,
+  false,
+  [
+    [
+      "item-brief.docx",
+      "Portal brief",
+      "What the portal is for.",
+      [
+        "portal",
+        "brief",
+      ],
+      "failed",
+      {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      null,
+      null,
+      [],
+      "pending",
+      null,
+    ],
+    [
+      "item-plan.docx",
+      null,
+      null,
+      [],
+      "pending",
+      null,
+    ],
+  ],
 ]
 `;
 

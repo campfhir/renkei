@@ -6,10 +6,11 @@
  * their library instead (`PUT /api/chat/attachments`).
  */
 
-import type { NextRequest } from 'next/server';
+import { after, type NextRequest } from 'next/server';
 import { getOrgSettings } from '@renkei/settings';
 import { jsonError } from '@/lib/chat/route-support';
 import { uploadFile } from '@/lib/projects/acting';
+import { deferDescribe } from '@/lib/projects/describe-file';
 import { actorOf, answer, projectRequest } from '@/lib/projects/route-support';
 
 export const runtime = 'nodejs';
@@ -44,9 +45,9 @@ export async function PUT(
     return jsonError(400, 'incomplete', 'The upload was cut short. Try again.');
   if (bytes.byteLength > maxBytes) return tooLarge();
 
-  return answer(
-    await uploadFile(actorOf(ready), { filename, contentType, bytes }),
-    (done) => ({ ok: true, fileId: done.fileId, filename: done.filename }),
-    201
-  );
+  const done = await uploadFile(actorOf(ready), { filename, contentType, bytes });
+  // What it is about is written after the answer, from the bytes in hand.
+  if (done.ok)
+    deferDescribe(ready.session.subject, projectId, after, new Map([[done.fileId, bytes]]));
+  return answer(done, (done) => ({ ok: true, fileId: done.fileId, filename: done.filename }), 201);
 }

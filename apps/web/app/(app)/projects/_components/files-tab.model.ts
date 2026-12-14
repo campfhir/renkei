@@ -72,9 +72,22 @@ type Files = Pick<ProjectView, 'files'>;
 export const stillHere = (project: Files): number =>
   project.files.filter((file) => file.move !== null).length;
 
-/** While a file is on its way the tab reads the project again, to show how far it has got. */
-export const watchesMoves = (project: Files): boolean =>
-  project.files.some((file) => file.move?.state === 'moving');
+/**
+ * While a file is on its way to SharePoint, or one just added there is
+ * being described, the tab reads the project again to show how it ends.
+ */
+export const watchesFiles = (project: Files): boolean =>
+  project.files.some((file) => file.move?.state === 'moving' || file.describing);
+
+/** A file in SharePoint is described on the project; one in Renkei, in the library. */
+export const editsDetails = (
+  project: Pick<ProjectView, 'myRole'>,
+  file: Pick<ProjectFileView, 'keptIn'>
+): boolean => keepsFiles(project) && file.keptIn === 'sharepoint';
+
+/** The title to show under a file's name: one that says more than the name does. */
+export const shownTitle = (file: Pick<ProjectFileView, 'title' | 'filename'>): string | null =>
+  file.title && file.title !== file.filename ? file.title : null;
 
 /** What is said of the files still in Renkei; null when there are none. */
 export function movesLine(project: Files): string | null {

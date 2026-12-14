@@ -215,10 +215,21 @@ export interface NewProjectSharePointFile {
   addedBy: string;
 }
 
-export interface ProjectSharePointFileRecord extends NewProjectSharePointFile {
+/** What a file is about: written by the organization's model, or by a person after it. */
+export interface ProjectFileDetails {
+  title: string | null;
+  description: string | null;
+  tags: string[];
+}
+
+export interface ProjectSharePointFileRecord extends NewProjectSharePointFile, ProjectFileDetails {
   id: string;
   projectId: string;
   createdAt: Date;
+  /** Where describing it stands: `pending`, `running`, `done`, `failed` or `none`. */
+  detailsStatus: string;
+  /** When describing it last started or ended; null while it has not been tried. */
+  detailsAt: Date | null;
 }
 
 /** A Jira or Service Management ticket a deliverable is tied to. */
@@ -449,6 +460,22 @@ export interface ProjectStore {
   listSharePointFiles(projectIds: string[]): Promise<ProjectSharePointFileRecord[]>;
   /** Record a file a project put in SharePoint; its id, or null when the project already has that item. */
   addSharePointFile(projectId: string, file: NewProjectSharePointFile): Promise<string | null>;
+  /**
+   * Take a `pending` file to describe, or one left `running` since
+   * before `staleBefore`: it is `running` as of `now`. False when
+   * someone else has it or it needs no describing; one caller wins.
+   */
+  claimFileDetails(fileId: string, now: Date, staleBefore: Date): Promise<boolean>;
+  /**
+   * Say where describing a file ended, as of `now`, with what it is
+   * about when there is something to keep (absent details stay as they
+   * were). False when the project has no such file.
+   */
+  setFileDetails(
+    projectId: string,
+    fileId: string,
+    outcome: { status: string; details?: ProjectFileDetails; now: Date }
+  ): Promise<boolean>;
   /** Forget one of a project's SharePoint files (SharePoint keeps it); false when it had none such. */
   removeSharePointFile(projectId: string, fileId: string): Promise<boolean>;
 

@@ -18,6 +18,7 @@ import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
+import { isBeingDescribed } from './file-details';
 import { moveOf } from './moving';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
@@ -119,6 +120,7 @@ async function viewsOf(
     if (agent) agents.set(agent.id, agent);
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
 
+  const now = Date.now();
   return projects.flatMap((project) => {
     const folder = folders.find((row) => row.projectId === project.id);
     const people: MemberView[] = members
@@ -259,6 +261,11 @@ async function viewsOf(
                       keptIn: 'renkei',
                       href: `/api/chat/attachments/${artifact.id}`,
                       move: folder ? moveOf(carried.get(file.moveTransferId ?? '') ?? null) : null,
+                      // A library file's own digest says what it is about.
+                      title: null,
+                      description: artifact.summary,
+                      tags: artifact.keywords,
+                      describing: false,
                     },
                   ]
                 : [];
@@ -275,6 +282,10 @@ async function viewsOf(
               keptIn: 'sharepoint',
               href: file.webUrl,
               move: null,
+              title: file.title,
+              description: file.description,
+              tags: file.tags,
+              describing: isBeingDescribed(file, now),
             })),
         ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
         folder: folderView(folder),

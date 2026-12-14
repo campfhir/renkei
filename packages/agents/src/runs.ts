@@ -462,6 +462,9 @@ export interface RecordLlmCallInput {
    * deliverable (apps/web/lib/projects/lead-bot.ts), attributed to them.
    * `project_update`: drafting a project's update from its plan
    * (apps/web/lib/projects/update-draft.ts), attributed to who asked.
+   * `project_file_details`: describing a file in a project's SharePoint
+   * folder for the library's columns (apps/web/lib/projects/describe-file.ts),
+   * attributed to who added it.
    */
   purpose:
     | 'run'
@@ -474,7 +477,8 @@ export interface RecordLlmCallInput {
     | 'pipeline_assistant'
     | 'briefing'
     | 'project_lead'
-    | 'project_update';
+    | 'project_update'
+    | 'project_file_details';
   /** Every prompt token the model read, cache-served or not. */
   inputTokens: number;
   outputTokens: number;

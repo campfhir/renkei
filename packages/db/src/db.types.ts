@@ -1745,12 +1745,17 @@ export interface ProjectSharepointFiles {
   added_by: string;
   content_type: string;
   created_at: Generated<Timestamp>;
+  description: string | null;
+  details_at: Timestamp | null;
+  details_status: Generated<string>;
   drive_id: string;
   filename: string;
   id: Generated<string>;
   item_id: string;
   project_id: string;
   size_bytes: Int8;
+  tags: Generated<string[]>;
+  title: string | null;
   web_url: string;
 }
 

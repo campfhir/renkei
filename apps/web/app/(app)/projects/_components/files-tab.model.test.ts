@@ -15,7 +15,9 @@ import {
   stopCall,
   stillHere,
   uploadUrl,
-  watchesMoves,
+  editsDetails,
+  shownTitle,
+  watchesFiles,
 } from './files-tab.model';
 
 const FOLDER = {
@@ -35,6 +37,10 @@ const file = (id: string, move: FileMove | null): ProjectFileView => ({
   keptIn: move ? 'renkei' : 'sharepoint',
   href: `/files/${id}`,
   move,
+  title: null,
+  description: null,
+  tags: [],
+  describing: false,
 });
 
 describe('a project’s files', () => {
@@ -90,6 +96,10 @@ describe('a project’s files', () => {
         keptIn: 'renkei',
         href: '/api/chat/attachments/a1',
         move: null,
+        title: null,
+        description: null,
+        tags: [],
+        describing: false,
       })
     ).toEqual({ url: '/api/projects/p1/files/a1', method: 'DELETE' });
   });
@@ -102,8 +112,26 @@ describe('a project’s files', () => {
     expect(movesLine({ files: [moving, paused, there] })).toContain('2 files are still in Renkei.');
     expect(movesLine({ files: [moving] })).toContain('1 file is still in Renkei.');
     expect(movesLine({ files: [there] })).toBeNull();
-    expect(watchesMoves({ files: [moving, paused] })).toBe(true);
-    expect(watchesMoves({ files: [paused, there] })).toBe(false);
+    expect(watchesFiles({ files: [moving, paused] })).toBe(true);
+    expect(watchesFiles({ files: [paused, there] })).toBe(false);
+  });
+
+  it('just added to SharePoint are watched while they are described', () => {
+    const there = file('s1', null);
+    expect(watchesFiles({ files: [{ ...there, describing: true }] })).toBe(true);
+    expect(watchesFiles({ files: [there] })).toBe(false);
+  });
+
+  it('in SharePoint are described on the project by whoever keeps its files', () => {
+    expect(editsDetails({ myRole: 'contributor' }, { keptIn: 'sharepoint' })).toBe(true);
+    expect(editsDetails({ myRole: 'contributor' }, { keptIn: 'renkei' })).toBe(false);
+    expect(editsDetails({ myRole: 'stakeholder' }, { keptIn: 'sharepoint' })).toBe(false);
+  });
+
+  it('show a title only when it says more than the name', () => {
+    expect(shownTitle({ title: 'Portal brief', filename: 'brief.pdf' })).toBe('Portal brief');
+    expect(shownTitle({ title: 'brief.pdf', filename: 'brief.pdf' })).toBeNull();
+    expect(shownTitle({ title: null, filename: 'brief.pdf' })).toBeNull();
   });
 
   it('are moved again by the project manager, when some are not on their way', () => {

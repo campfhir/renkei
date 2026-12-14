@@ -28,8 +28,11 @@ import {
   removeCall,
   stopCall,
   uploadUrl,
-  watchesMoves,
+  editsDetails,
+  shownTitle,
+  watchesFiles,
 } from './files-tab.model';
+import FileDetailsForm from './file-details-form';
 import FolderPicker from './folder-picker';
 import type { TabProps } from './project-screen';
 
@@ -47,7 +50,10 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
   const chooses = choosesFolder(project);
   const moves = movesLine(project);
 
-  const watching = watchesMoves(project);
+  const [describedId, setDescribedId] = useState<string | null>(null);
+  const described = project.files.find((file) => file.id === describedId) ?? null;
+
+  const watching = watchesFiles(project);
   const look = useRef(reread);
   look.current = reread;
   useEffect(() => {
@@ -174,6 +180,17 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
                 {sizeLabel(file.sizeBytes)} · {nameOf(file.addedBy)} ·{' '}
                 {shortDay(file.addedAt.slice(0, 10), today)}
               </span>
+              {editsDetails(project, file) ? (
+                <Button
+                  variant="quiet"
+                  size="sm"
+                  disabled={busy}
+                  aria-label={`Details of ${file.filename}`}
+                  onClick={() => setDescribedId(file.id)}
+                >
+                  Details
+                </Button>
+              ) : null}
               {may ? (
                 <Button
                   variant="quiet"
@@ -184,6 +201,26 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
                 >
                   Remove
                 </Button>
+              ) : null}
+              {shownTitle(file) || file.description || file.tags.length > 0 || file.describing ? (
+                <div className="basis-full space-y-1">
+                  {shownTitle(file) ? <p className="font-medium">{shownTitle(file)}</p> : null}
+                  {file.description ? <p className={MUTED}>{file.description}</p> : null}
+                  {file.describing ? (
+                    <p className="text-xs text-gray-500">Reading it to say what it is about…</p>
+                  ) : null}
+                  {file.tags.length > 0 ? (
+                    <ul aria-label="Tags" className="flex flex-wrap gap-1">
+                      {file.tags.map((tag) => (
+                        <li key={tag}>
+                          <Badge tone="neutral" size="sm">
+                            {tag}
+                          </Badge>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
               ) : null}
             </li>
           ))}
@@ -210,6 +247,18 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
             {state.uploading ? `Adding ${state.uploading}…` : 'Add a file'}
           </Button>
         </div>
+      ) : null}
+      {described ? (
+        <FileDetailsForm
+          projectId={project.id}
+          file={described}
+          busy={busy}
+          refusal={screen.error}
+          onClose={() => setDescribedId(null)}
+          onSave={(call) =>
+            void act(call).then((done) => (done ? setDescribedId(null) : undefined))
+          }
+        />
       ) : null}
       {choosing ? (
         <FolderPicker

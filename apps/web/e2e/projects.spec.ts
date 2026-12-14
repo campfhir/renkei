@@ -24,7 +24,7 @@
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
-import { APP_BASE_URL } from './constants';
+import { APP_BASE_URL, LLM_STUB_REPLY, SANDBOX_STUB_URL } from './constants';
 import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
 import {
@@ -33,6 +33,7 @@ import {
   connectThrough,
   registerMicrosoft,
 } from './support/connectors';
+import { digestsReady } from './support/digests';
 import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -662,10 +663,14 @@ test.describe('a project’s updates', () => {
     const next = main.getByRole('region', { name: 'Next update' });
     const updates = main.getByRole('region', { name: 'Updates', exact: true });
     await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
-    // The draft's words are a model's or the plain facts; either way it names what comes next.
+    // The draft's words are the plain facts, which name what comes next, or
+    // the organization's model's: the stand-in's one reply, when a spec that
+    // needs a default model has left it on (support/digests.ts).
     await next.getByRole('button', { name: 'Draft this week’s update' }).click();
     const box = next.getByLabel('Draft update');
-    await expect(box).toHaveValue(/Design signed off/, { timeout: 60_000 });
+    await expect(box).toHaveValue(new RegExp(`Design signed off|${LLM_STUB_REPLY}`), {
+      timeout: 60_000,
+    });
     await reviewShot(page, { path: testInfo.outputPath('update-draft.png'), fullPage: true });
 
     // Nobody else sees a draft.
@@ -856,6 +861,8 @@ test.describe('a project’s SharePoint folder', () => {
     await registerMicrosoft(page.request);
     await addConnectors(page.request, ['microsoft']);
     await connectThrough(page, '/api/microsoft/authorize');
+    // Summaries on and the stand-in the organization's model, for a file's details.
+    await digestsReady(request);
 
     await page.goto(`/projects/${projectId}?tab=files`);
     await hydrated(page);
@@ -930,6 +937,72 @@ test.describe('a project’s SharePoint folder', () => {
         .getByText('SharePoint', { exact: true })
     ).toBeVisible();
     await reviewShot(page, { path: testInfo.outputPath('files-sharepoint.png'), fullPage: true });
+
+    // The organization's model says what a file added to SharePoint is
+    // about: kept on the project, and written to the library's columns.
+    const details = {
+      title: `Onboarding contract ${tag}`,
+      summary: 'The contract for the client onboarding portal.',
+      keywords: ['contract', 'onboarding'],
+      columns: [
+        { name: 'DocType', value: 'contract' },
+        { name: 'Client', value: 'Acme Ltd' },
+        { name: 'ReviewDate', value: '2027-03-12' },
+        // Not a column the model may fill, and not a type the library offers.
+        { name: 'Owner', value: 'Ada Lovelace' },
+      ],
+    };
+    await files.getByLabel('File to add').setInputFiles({
+      name: `contract-${tag}.md`,
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(
+        `# Contract\n\nBetween Acme Ltd and us.\n\n${stubScript([
+          { oneShot: true, tools: [{ name: 'project_file_details', input: details }] },
+        ])}`
+      ),
+    });
+    const contract = files.getByRole('listitem').filter({ hasText: `contract-${tag}.md` });
+    await expect(contract.getByText(details.title)).toBeVisible({ timeout: 30_000 });
+    await expect(contract.getByText(details.summary)).toBeVisible();
+    await expect(contract.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText([
+      'contract',
+      'onboarding',
+    ]);
+    const fieldsOf = async () =>
+      (
+        await page.request.get(
+          `${SANDBOX_STUB_URL}/graph/v1.0/drives/drive-docs/items/${encodeURIComponent(`file-contract-${tag}.md`)}/listItem/fields`,
+          { headers: { authorization: 'Bearer e2e' } }
+        )
+      ).json();
+    expect(await fieldsOf()).toEqual({
+      Title: details.title,
+      DocType: 'Contract',
+      Client: 'Acme Ltd',
+      ReviewDate: '2027-03-12T00:00:00Z',
+    });
+    await reviewShot(page, { path: testInfo.outputPath('files-details.png'), fullPage: true });
+
+    // A person corrects it: the project keeps their words, and the title goes to SharePoint.
+    await contract.getByRole('button', { name: `Details of contract-${tag}.md` }).click();
+    const form = page.getByRole('dialog', { name: 'File details' });
+    await expect(form.getByLabel('Tags')).toHaveValue('contract, onboarding');
+    const save = form.getByRole('button', { name: 'Save' });
+    await expect(save).toBeDisabled();
+    await form.getByLabel('Title').fill(`Signed contract ${tag}`);
+    await form.getByLabel('Tags').fill('contract, signed');
+    await reviewShot(page, { path: testInfo.outputPath('file-details-form.png') });
+    await save.click();
+    await expect(form).toHaveCount(0);
+    await expect(contract.getByText(`Signed contract ${tag}`)).toBeVisible();
+    await expect(contract.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText([
+      'contract',
+      'signed',
+    ]);
+    expect(await fieldsOf()).toMatchObject({
+      Title: `Signed contract ${tag}`,
+      DocType: 'Contract',
+    });
 
     // A contributor sees where the files are kept, and does not choose it.
     const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });

@@ -70,6 +70,12 @@ export interface ProjectFileView {
    * project that keeps its files in SharePoint; null for any other.
    */
   move: FileMove | null;
+  /** What it is about, as the organization's model or a person wrote it. */
+  title: string | null;
+  description: string | null;
+  tags: string[];
+  /** True while a file just added to SharePoint is being read and described. */
+  describing: boolean;
 }
 
 /** Whoever runs the plan answers requests. */

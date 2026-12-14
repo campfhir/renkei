@@ -980,6 +980,59 @@ export const projectScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'projects.claimFileDetails',
+    name: 'a pending file once, and a running one only when it was left behind',
+    fixture,
+    run: async (store) => [
+      await store.projects.claimFileDetails(DOC.brief, at(60), at(50)),
+      // Running since 60: taken already, until that is long enough ago.
+      await store.projects.claimFileDetails(DOC.brief, at(61), at(50)),
+      await store.projects.claimFileDetails(DOC.brief, at(80), at(70)),
+      (await store.projects.listSharePointFiles([PROJECT.portal])).map((row) => [
+        row.filename,
+        row.detailsStatus,
+        row.detailsAt,
+      ]),
+    ],
+  },
+  {
+    method: 'projects.setFileDetails',
+    name: 'what the file is about, and where describing it ended',
+    fixture,
+    run: async (store) => {
+      const details = {
+        title: 'Portal brief',
+        description: 'What the portal is for.',
+        tags: ['portal', 'brief'],
+      };
+      return [
+        await store.projects.setFileDetails(PROJECT.portal, DOC.brief, {
+          status: 'done',
+          details,
+          now: at(60),
+        }),
+        // A failure keeps what was there; another project's file is not this one's.
+        await store.projects.setFileDetails(PROJECT.portal, DOC.brief, {
+          status: 'failed',
+          now: at(61),
+        }),
+        await store.projects.setFileDetails(PROJECT.move, DOC.brief, {
+          status: 'done',
+          details,
+          now: at(62),
+        }),
+        (await store.projects.listSharePointFiles([PROJECT.portal, PROJECT.move])).map((row) => [
+          row.filename,
+          row.title,
+          row.description,
+          row.tags,
+          row.detailsStatus,
+          row.detailsAt,
+        ]),
+      ];
+    },
+  },
+  {
     method: 'projects.addSharePointFile',
     name: 'an item once per project',
     fixture,

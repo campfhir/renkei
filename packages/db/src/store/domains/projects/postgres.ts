@@ -730,7 +730,44 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
         webUrl: row.web_url,
         addedBy: row.added_by,
         createdAt: new Date(row.created_at),
+        title: row.title,
+        description: row.description,
+        tags: row.tags,
+        detailsStatus: row.details_status,
+        detailsAt: row.details_at ? new Date(row.details_at) : null,
       }));
+    },
+    async claimFileDetails(fileId, now, staleBefore) {
+      // Conditional, so two requests at once describe it once between them.
+      const claimed = await db()
+        .updateTable('project_sharepoint_files')
+        .set({ details_status: 'running', details_at: now })
+        .where('id', '=', fileId)
+        .where((eb) =>
+          eb.or([
+            eb('details_status', '=', 'pending'),
+            eb.and([eb('details_status', '=', 'running'), eb('details_at', '<', staleBefore)]),
+          ])
+        )
+        .returning('id')
+        .executeTakeFirst();
+      return claimed !== undefined;
+    },
+    async setFileDetails(projectId, fileId, outcome) {
+      const { details } = outcome;
+      const result = await db()
+        .updateTable('project_sharepoint_files')
+        .set({
+          details_status: outcome.status,
+          details_at: outcome.now,
+          ...(details
+            ? { title: details.title, description: details.description, tags: details.tags }
+            : {}),
+        })
+        .where('project_id', '=', projectId)
+        .where('id', '=', fileId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
     },
     async addSharePointFile(projectId, file) {
       const inserted = await db()

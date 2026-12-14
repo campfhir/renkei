@@ -64,6 +64,8 @@ import {
   uploadToFolder,
 } from './sharepoint-folder';
 import { actOnTransfer, startDriveTransfer } from '@/lib/transfers/transfers';
+import { writeFields } from './describe-file';
+import { fieldsBody, readDetailsEdit } from './file-details';
 import { canMoveFiles, moveOf, startsAgain } from './moving';
 import { ticketCards } from './ticket-cards';
 import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
@@ -794,6 +796,49 @@ export async function removeFile(actor: ProjectActor, fileId: string): Promise<D
     (await projects.removeFile(actor.project.id, fileId)) ||
     (await projects.removeSharePointFile(actor.project.id, fileId));
   return removed ? { ok: true } : NO_FILE;
+}
+
+/**
+ * Say what one of the project's SharePoint files is about: a title, a
+ * description, tags. The title is written to the file's Title column in
+ * SharePoint when the person can write there; the rest is the project's
+ * own. A file kept in Renkei is described in the library.
+ */
+export async function editFileDetails(
+  actor: ProjectActor,
+  fileId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canKeepFiles(actor.role)) return FILES_ONLY;
+  const read = readDetailsEdit(body);
+  if (!read.ok) return invalid(read.error);
+  if (!isUuid(fileId)) return NO_FILE;
+  const { projects } = getDataStore();
+  const files = await projects.listSharePointFiles([actor.project.id]);
+  const file = files.find((row) => row.id === fileId);
+  if (!file) return NO_FILE;
+  await projects.setFileDetails(actor.project.id, fileId, {
+    status: 'done',
+    details: read.value,
+    now: new Date(),
+  });
+  const { title } = read.value;
+  if (title && title !== file.title && !actor.bot) {
+    const auth = await sharePointFor(actor.subject, true);
+    if (typeof auth !== 'string' && !(await writeFields(auth, file, fieldsBody(title))))
+      logger.warn(
+        '{actor} gave "{filename}" of the project "{project}" a title, but SharePoint did not take it; the project keeps the title and the library’s Title column was not written',
+        {
+          component: 'projects/file-details',
+          ...(await whoIs(actor.subject)),
+          filename: file.filename,
+          project: actor.project.name,
+          projectId: actor.project.id,
+          fileId,
+        }
+      );
+  }
+  return { ok: true };
 }
 
 const FOLDER_ONLY = refused('Only the project manager says where the project’s files are kept.');
