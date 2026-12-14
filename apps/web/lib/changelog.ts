@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-14',
     entries: [
       {
+        kind: 'fixed',
+        title: 'Import channel cards work again',
+        detail:
+          'Confirming a Mirth channel, alert or other import from a card no longer fails with "No such staged file"; the card now finds the file in the same chat it was staged in.',
+      },
+      {
         kind: 'changed',
         title: 'Tabs that do not fit wait under More',
         detail:
