@@ -215,12 +215,16 @@ test('at a phone’s width the tabs that do not fit are under More', async ({
   await expect(tabs.getByRole('tab', { name: 'Team' })).toHaveCount(0);
   await hydrated(page);
 
-  await main.getByRole('button', { name: 'More', exact: true }).click();
+  // The tour's step on sharing points at More while Team is under it, then at Team.
+  const more = main.getByRole('button', { name: 'More', exact: true });
+  await expect(more).toHaveAttribute('data-coach', 'agent-share');
+  await more.click();
   await main.getByRole('menuitem', { name: 'Team' }).click();
   await expect(page).toHaveURL(/tab=team/);
   const team = tabs.getByRole('tab', { name: 'Team' });
   await expect(team).toHaveAttribute('aria-selected', 'true');
   await expect(team).toBeFocused();
+  await expect(team).toHaveAttribute('data-coach', 'agent-share');
   // Nothing runs off the side, and every tab in the row is whole.
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

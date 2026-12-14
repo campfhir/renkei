@@ -75,6 +75,8 @@ export default function BotTabs({
     tasks: useCoachAnchor('agent-runs-card'),
     team: useCoachAnchor('agent-share'),
   };
+  // On a phone those tabs may be under More: the tour points at More then.
+  const moreAnchor = more.map((id) => tabAnchors[id]).find(Boolean);
 
   return (
     <>
@@ -118,6 +120,7 @@ export default function BotTabs({
         </div>
         <MoreTabs
           menuLabel="More about the bot"
+          anchor={moreAnchor}
           className={`${TAB} ${TAB_OFF}`}
           items={tabs.filter((item) => more.includes(item.id))}
           onPick={(id) => {

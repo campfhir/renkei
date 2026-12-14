@@ -27,6 +27,7 @@ import {
 import Link from 'next/link';
 import { MenuItem, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
+import type { CoachAnchorProps } from '@/components/coach-marks/anchor';
 import { allShown, sameSplit, splitTabs, type TabSplit } from './tab-overflow.model';
 
 /** `ids` is every tab in order: one array for the page's life (a constant), not one made each render. */
@@ -125,6 +126,7 @@ export function MoreTabs<T extends string>({
   badge,
   className,
   menuLabel,
+  anchor,
 }: {
   items: MoreTab<T>[];
   onPick?: (id: T) => void;
@@ -133,6 +135,8 @@ export function MoreTabs<T extends string>({
   /** How More is drawn: like a tab that is not open. */
   className: string;
   menuLabel: string;
+  /** A tour step's target that is on a tab under More: the tour points at More instead. */
+  anchor?: CoachAnchorProps;
 }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement | null>(null);
@@ -148,6 +152,7 @@ export function MoreTabs<T extends string>({
         aria-expanded={open}
         onClick={() => setOpen((was) => !was)}
         className={`inline-flex items-center gap-1 ${className}`}
+        {...anchor}
       >
         <MoreFace badge={badge} />
       </button>
