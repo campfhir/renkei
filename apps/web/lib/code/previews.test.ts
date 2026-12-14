@@ -89,6 +89,41 @@ describe('previewRelay', () => {
     expect(await response.text()).toBe('<h1>hi</h1>');
   });
 
+  it('relays the address as the browser had it: its last slash, and a root with none', async () => {
+    const asked = async (address: string, path: string[] | undefined) => {
+      const fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('ok'));
+      await previewRelay(
+        new NextRequest(address),
+        { subject: 'code-space:p1', name: 'web' },
+        { prefix: '/api/code/spaces/p1/previews/web/app/', path }
+      );
+      const url = String(fetchSpy.mock.calls[0]![0]);
+      fetchSpy.mockRestore();
+      return url.replace('http://sandbox.internal:8092/v1/previews/proxy/web', '');
+    };
+    const base = 'https://r.example/api/code/spaces/p1/previews/web/app';
+    expect(await asked(`${base}/docs/?x=1`, ['docs'])).toBe('/docs/?x=1');
+    expect(await asked(`${base}/docs`, ['docs'])).toBe('/docs');
+    expect(await asked(`${base}/`, undefined)).toBe('/');
+    expect(await asked(`${base}?x=1`, undefined)).toBe('?x=1');
+  });
+
+  it('passes on the redirect of a preview that keeps its base path as the server wrote it', async () => {
+    jest.spyOn(globalThis, 'fetch').mockResolvedValue(
+      new Response(null, {
+        status: 302,
+        headers: { location: '/t/tok/login', 'x-renkei-preview-base-path': '1' },
+      })
+    );
+    const response = await previewRelay(
+      new NextRequest('https://p.example/api/code/preview-host/t/tok/'),
+      { subject: 'code-space:p1', name: 'web' },
+      { prefix: '/t/tok/', path: undefined }
+    );
+    expect(response.headers.get('location')).toBe('/t/tok/login');
+    expect(response.headers.get('x-renkei-preview-base-path')).toBeNull();
+  });
+
   it('neither sends the preview the app’s own cookies nor lets it set them', async () => {
     const upstream = new Headers({ 'content-type': 'text/html' });
     upstream.append('set-cookie', 'renkei_session=forged; Path=/');
@@ -198,6 +233,7 @@ describe('the start payload and the addresses', () => {
       command: 'pnpm dev',
       ports: ['web', 'api'],
       public: true,
+      basePath: false,
       waitMs: 90_000,
     });
     expect(parsePreviewStartPayload({ name: 'web', command: 'pnpm dev' })).toEqual({
@@ -205,7 +241,11 @@ describe('the start payload and the addresses', () => {
       command: 'pnpm dev',
       ports: ['app'],
       public: false,
+      basePath: false,
     });
+    expect(
+      parsePreviewStartPayload({ name: 'web', command: 'pnpm dev', basePath: true })
+    ).toHaveProperty('basePath', true);
     expect(parsePreviewStartPayload({ name: 'Web', command: 'x' })).toHaveProperty('error');
     expect(parsePreviewStartPayload({ name: 'web', command: '' })).toHaveProperty('error');
     expect(parsePreviewStartPayload({ name: 'web', command: 'x', ports: [3000] })).toHaveProperty(
@@ -245,6 +285,23 @@ describe('the start payload and the addresses', () => {
         },
       ],
     });
+    // An app has one base path: a port that keeps it opens at the address
+    // its server was told — the share link when it has one.
+    const based = previewAddresses('https://r.example/', {
+      spaceId: 'p1',
+      chatId: 'c1',
+      name: 'web',
+      ports: [
+        { name: 'app', token, basePath: true },
+        { name: 'api', token: null, basePath: true },
+      ],
+    });
+    expect(based.url).toBe(`https://r.example/api/code/preview/${token}/`);
+    expect(based.ports.map((port) => port.url)).toEqual([
+      `https://r.example/api/code/preview/${token}/`,
+      'https://r.example/api/code/spaces/p1/chats/c1/previews/web/ports/api/',
+    ]);
+    expect(previewPortRequests(based)).toEqual(previewPortRequests(addresses));
     // What the worker is told: the public address where there is a token, the member's otherwise.
     expect(previewPortRequests(addresses)).toEqual([
       { name: 'app', url: `https://r.example/api/code/preview/${token}/`, token },

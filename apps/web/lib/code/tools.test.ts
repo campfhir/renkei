@@ -989,6 +989,46 @@ describe('previews', () => {
     expect(refused.isError).toBe(true);
   });
 
+  it('started with a base path, asks the worker to keep it and answers the one address the app is served at', async () => {
+    client.sbPreviewStart.mockImplementation(
+      async (
+        _target: unknown,
+        input: { ports: Array<{ name: string; token?: string; url: string }> }
+      ) => ({
+        ok: true,
+        val: {
+          preview: {
+            ...PREVIEW,
+            ports: input.ports.map((port, index) => ({
+              name: port.name,
+              port: 10000 + index,
+              token: port.token ?? null,
+              url: port.url,
+              basePath: new URL(port.url).pathname.replace(/\/$/, ''),
+            })),
+          },
+          listening: ['app'],
+          logs: '',
+        },
+      })
+    );
+    const result = await tools()
+      .get('code_preview_start')!
+      .execute({ name: 'web', command: 'pnpm dev', public: true, basePath: true }, context);
+    const sent = client.sbPreviewStart.mock.calls[0][1];
+    expect(sent.basePath).toBe(true);
+    const shared = `/api/code/preview/${sent.ports[0].token}`;
+    const text = result.content[0].type === 'text' ? result.content[0].text : '';
+    expect(text).toContain(`app (port 10000, PORT): open https://r.example${shared}/`);
+    expect(text).toContain(`served under base path ${shared} — a share link, no sign-in`);
+    // The signed-in address would ask the app for a path it does not serve.
+    expect(text).not.toContain('/previews/web/app/');
+    // Without the option nothing is asked of the worker.
+    client.sbPreviewStart.mockClear();
+    await tools().get('code_preview_start')!.execute({ name: 'web', command: 'pnpm dev' }, context);
+    expect(client.sbPreviewStart.mock.calls[0][1]).not.toHaveProperty('basePath');
+  });
+
   it('reports a server that exited before listening as an error, with its output', async () => {
     client.sbPreviewStart.mockResolvedValue({
       ok: true,

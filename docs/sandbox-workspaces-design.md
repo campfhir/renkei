@@ -652,6 +652,36 @@ moment the preview is stopped or expires. It is for a phone, a colleague
 or a webhook to reach what a chat built for a few hours, not a way to
 host.
 
+**An app that links from the root.** By default the server is asked
+from its own root: the address `…/t/<token>/setup` reaches it as
+`/setup`, and a redirect it answers to `/login` is rewritten under the
+prefix. That serves a site whose pages use relative links. A framework
+that writes its links from the root of the host (`/_next/…`, `/assets/…`,
+`/api/…`) does not survive it: the browser asks the host for those paths
+with no prefix on them, and nothing says which preview they belong to. So
+a start may ask for a **base path** (`basePath` on `code_preview_start`
+and the start route): the worker keeps, per port, the path of the address
+the port is served at (`previewBasePath`), tells the process
+`RENKEI_PREVIEW_BASE_PATH` (and `RENKEI_PREVIEW_BASE_PATH_<NAME>`) — set
+only then, so a config that reads it changes nothing elsewhere — and asks
+the server for the address's whole path, last slash as the browser had it
+(`previewUpstreamPath`). Its redirects are passed on as written (the
+worker marks the answer, `PREVIEW_BASE_PATH_HEADER`, and the relay leaves
+`location` alone), and `x-forwarded-prefix` is not sent. The app sets its
+framework's base path from the variable: `basePath` in `next.config`,
+Vite's `--base`, `PUBLIC_URL`, `FORCE_SCRIPT_NAME`. An app has one base
+path and a public port has two addresses, so such a port has one that
+works — the share link when it has a token, the member's otherwise — and
+that is the one the tools and the title bar's menu give
+(`previewAddresses`).
+
+**The trailing slash is the preview's.** Next's own trailing-slash
+redirect is off (`skipTrailingSlashRedirect`), and the request proxy takes
+the slash off every path but a relay's (`lib/trailing-slash.ts`): a
+preview's root is `…/t/<token>/`, where its relative links start, and on
+a preview host a redirect written by the app names a path the operator's
+proxy has already rewritten.
+
 **Several processes.** One dev script that starts a UI and an API is one
 preview with two named ports; two scripts are two previews. Either way
 the API is started (or named) first and the UI is told where it is: a dev

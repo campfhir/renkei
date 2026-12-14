@@ -30,13 +30,16 @@ import { request as httpRequest, type IncomingMessage, type ServerResponse } fro
 import { connect, createServer } from 'node:net';
 import {
   DEFAULT_PREVIEW_PORT_RANGE,
+  PREVIEW_BASE_PATH_HEADER,
   PREVIEW_LOG_MAX_LINES,
   PREVIEW_MAX_PER_SUBJECT,
   PREVIEW_PROXY_TIMEOUT_MS,
   PREVIEW_TTL_MS,
+  previewBasePath,
   previewEnvironment,
   previewNeighbourEnvironment,
   previewPortPool,
+  previewUpstreamPath,
   stripHopByHop,
   upstreamRequestHeaders,
   type PreviewPortBinding,
@@ -135,6 +138,8 @@ export interface PreviewStartInput {
   command: string;
   /** The ports, by name, first one primary; each with where the web app serves it. */
   ports: PreviewPortRequest[];
+  /** Ask the server for each address's whole path, for an app whose base path that is. */
+  basePath?: boolean;
   /** The caller's own variables (opened env secrets). */
   env: Record<string, string>;
   /** The running services' and other previews' variables, over the caller's. */
@@ -233,6 +238,7 @@ export class PreviewManager {
       port: numbers[index]!,
       token: request.token,
       url: request.url,
+      basePath: input.basePath ? previewBasePath(request.url) : null,
     }));
     const now = new Date();
     const preview: Running = {
@@ -464,18 +470,27 @@ export class PreviewManager {
    * answer streamed back as it comes. Hop-by-hop headers stop at each
    * side; the `host` the server sees is its own loopback address, which
    * is what a dev server's host check expects, and `x-forwarded-*` from
-   * the web app say where the request really came from.
+   * the web app say where the request really came from. `rest` is what
+   * followed the port's prefix in the address (previewUpstreamPath): a
+   * port that keeps its base path is asked for the address's whole path,
+   * and its answer says so to the web app's relay.
    */
   proxy(
     preview: StoredPreview,
-    port: number,
+    binding: PreviewPortBinding,
     request: IncomingMessage,
     response: ServerResponse,
-    path: string
+    rest: string | null,
+    search = ''
   ): void {
     this.touch(preview.id);
+    const { port, basePath } = binding;
+    const path = previewUpstreamPath(basePath, rest, search);
     const headers = upstreamRequestHeaders(request.headers);
     headers.host = `127.0.0.1:${port}`;
+    // The prefix is still on the path: a framework told it was taken off
+    // would put it on twice.
+    if (basePath) delete headers['x-forwarded-prefix'];
     // A reverse proxy is the feature: the host is this worker's own
     // loopback and the port one the pool handed the preview — neither is
     // the request's — and the path is what the browser asked the preview's
@@ -490,7 +505,11 @@ export class PreviewManager {
         headers,
       },
       (answer) => {
-        response.writeHead(answer.statusCode ?? 502, stripHopByHop(answer.headers));
+        const answered = stripHopByHop(answer.headers);
+        // The relay's own word, never the server's.
+        delete answered[PREVIEW_BASE_PATH_HEADER];
+        if (basePath) answered[PREVIEW_BASE_PATH_HEADER] = '1';
+        response.writeHead(answer.statusCode ?? 502, answered);
         answer.pipe(response);
         answer.on('error', () => response.destroy());
       }

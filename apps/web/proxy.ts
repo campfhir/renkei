@@ -4,6 +4,7 @@ import { logger } from '@/lib/logger';
 import { PATHNAME_HEADER } from '@/lib/return-path';
 import { hasMalformedUuidSegment } from '@/lib/uuid';
 import { loggableQuery } from '@/lib/request-log-redaction';
+import { withoutTrailingSlash } from '@/lib/trailing-slash';
 
 /**
  * Health checks, Next internals, and log shipping never log: the health probe
@@ -48,6 +49,15 @@ export async function proxy(request: NextRequest) {
     // answer the cast with a 22P02 and the route would 500; it is a 404.
     if (hasMalformedUuidSegment(pathname)) {
       return NextResponse.json({ error: 'Not found' }, { status: 404 });
+    }
+    // Next's own trailing-slash redirect is off (next.config.ts) so that a
+    // preview's address keeps its slash; every other path loses it here.
+    const slashless = withoutTrailingSlash(pathname);
+    if (slashless) {
+      return NextResponse.redirect(
+        new URL(`${slashless}${request.nextUrl.search}`, request.url),
+        308
+      );
     }
     // The layout that gates signed-out visitors needs to know where they
     // were going, and a layout is never told. Path and query ride along on
