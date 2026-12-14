@@ -12,7 +12,10 @@ import {
   PREVIEW_START_WAIT_MAX_MS,
   isPreviewToken,
   parsePreviewPortRange,
+  PREVIEW_BASE_PATH_HEADER,
+  previewBasePath,
   previewEnvironment,
+  previewUpstreamPath,
   previewNeighbourEnvironment,
   previewPortPool,
   previewProxyPath,
@@ -106,6 +109,42 @@ describe('what the process is told', () => {
     expect(previewEnvironment([])).toEqual({});
   });
 
+  it('tells a preview that keeps its base path what that path is, and no other preview anything', () => {
+    const env = previewEnvironment([
+      { name: 'web', port: 10_000, url: 'https://p.example/t/tok/', basePath: '/t/tok' },
+      { name: 'api', port: 10_001, url: 'https://p.example/t/tok2/', basePath: '/t/tok2' },
+    ]);
+    expect(env.RENKEI_PREVIEW_BASE_PATH).toBe('/t/tok');
+    expect(env.RENKEI_PREVIEW_BASE_PATH_WEB).toBe('/t/tok');
+    expect(env.RENKEI_PREVIEW_BASE_PATH_API).toBe('/t/tok2');
+    const plain = previewEnvironment([
+      { name: 'web', port: 10_000, url: 'https://p.example/t/tok/', basePath: null },
+    ]);
+    expect(Object.keys(plain).filter((name) => name.includes('BASE_PATH'))).toEqual([]);
+  });
+
+  it('a base path is the address’s path without its last slash', () => {
+    expect(previewBasePath('https://p.example/t/tok/')).toBe('/t/tok');
+    expect(previewBasePath('https://app.example/api/code/spaces/s/previews/web/app/')).toBe(
+      '/api/code/spaces/s/previews/web/app'
+    );
+    expect(previewBasePath('https://p.example/')).toBeNull();
+    expect(previewBasePath('not an address')).toBeNull();
+  });
+
+  it('a server is asked from its root, or for the whole path when it keeps its base path', () => {
+    // From its root: what followed the prefix, and `/` when nothing did.
+    expect(previewUpstreamPath(null, '/setup', '?x=1')).toBe('/setup?x=1');
+    expect(previewUpstreamPath(null, '/docs/')).toBe('/docs/');
+    expect(previewUpstreamPath(null, '/')).toBe('/');
+    expect(previewUpstreamPath(null, null)).toBe('/');
+    // Under its base path: the address as the browser had it, last slash and all.
+    expect(previewUpstreamPath('/t/tok', '/setup', '?x=1')).toBe('/t/tok/setup?x=1');
+    expect(previewUpstreamPath('/t/tok', '/docs/')).toBe('/t/tok/docs/');
+    expect(previewUpstreamPath('/t/tok', '/')).toBe('/t/tok/');
+    expect(previewUpstreamPath('/t/tok', null, '?x=1')).toBe('/t/tok?x=1');
+  });
+
   it('tells a preview and a command about the other previews that are up, by name and by port', () => {
     expect(
       previewNeighbourEnvironment([
@@ -189,6 +228,11 @@ describe('proxy headers', () => {
     expect(proxyResponseHeaders({ location: '//evil.example/x' }, '/p/')).toEqual({
       location: '//evil.example/x',
     });
+    // A preview that keeps its base path wrote the path in itself; the
+    // worker's word for that stops here.
+    expect(
+      proxyResponseHeaders({ location: '/t/tok/login', [PREVIEW_BASE_PATH_HEADER]: '1' }, '/t/tok/')
+    ).toEqual({ location: '/t/tok/login' });
   });
 });
 

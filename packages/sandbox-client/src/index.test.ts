@@ -1455,12 +1455,14 @@ describe('previews', () => {
           port: 10000,
           token: null,
           url: 'https://app.example/api/code/spaces/p1/previews/web/app/',
+          basePath: null,
         },
         {
           name: 'api',
           port: 10001,
           token: 't'.repeat(43),
           url: `https://app.example/api/code/preview/${'t'.repeat(43)}/`,
+          basePath: null,
         },
       ],
       status: 'running',
@@ -1520,6 +1522,14 @@ describe('previews', () => {
       url: `http://sandbox.internal:8092/v1/previews/public/${'t'.repeat(43)}/`,
       headers: { authorization: 'Bearer test-key' },
     });
+    // An address that ended at the prefix, no slash after it, is asked for as that.
+    expect(
+      (await sbPreviewProxyTarget({ token: 't'.repeat(43) }, '?x=1', { bare: true }))?.url
+    ).toBe(`http://sandbox.internal:8092/v1/previews/public/${'t'.repeat(43)}?x=1`);
+    expect(
+      (await sbPreviewProxyTarget({ subject: 'code-space:p1', name: 'web' }, '', { bare: true }))
+        ?.url
+    ).toBe('http://sandbox.internal:8092/v1/previews/proxy/web');
     delete process.env.SANDBOX_WORKER_URL;
     expect(await sbPreviewProxyTarget({ token: 't'.repeat(43) }, '')).toBeNull();
   });

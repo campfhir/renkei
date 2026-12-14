@@ -2358,6 +2358,8 @@ export interface WirePreviewPort {
   token: string | null;
   /** Where the web app serves this port — the public address when it has a token. */
   url: string;
+  /** That address's path when the preview keeps it as the app's base path; null otherwise. */
+  basePath: string | null;
 }
 
 export interface WirePreview {
@@ -2386,6 +2388,7 @@ function previewPortOf(value: unknown): WirePreviewPort | null {
     port: value.port,
     token: optStr(value.token) ?? null,
     url: str(value.url),
+    basePath: optStr(value.basePath) ?? null,
   };
 }
 
@@ -2457,6 +2460,8 @@ export async function sbPreviewStart(
     name: string;
     command: string;
     ports: PreviewPortRequest[];
+    /** Ask the server for each address's whole path: the app's base path is that path. */
+    basePath?: boolean;
     waitMs?: number;
   }
 ): Promise<ClientResult<{ preview: WirePreview; listening: string[]; logs: string }>> {
@@ -2573,18 +2578,21 @@ async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
  * worker's proxy path for a member's request (the subject rides a
  * header) — the first port, or a named one — or for a port's share
  * token, with the headers the worker needs. `path` is what follows the
- * preview's own prefix, query included.
+ * preview's own prefix, query included. `bare` says the browser's address
+ * ended at the prefix with no slash after it, which the worker passes on
+ * to a preview that keeps its base path.
  */
 export async function sbPreviewProxyTarget(
   ref: { subject: string; name: string; port?: string | null } | { token: string },
-  path: string
+  path: string,
+  options: { bare?: boolean } = {}
 ): Promise<{ url: string; headers: Record<string, string> } | null> {
-  const rest = path.replace(/^\/+/, '');
+  const rest = `${options.bare ? '' : '/'}${path.replace(/^\/+/, '')}`;
   if ('token' in ref) {
     const holder = await tokenEndpoint(ref.token);
     if (!holder) return null;
     return {
-      url: `${holder.url}/v1/previews/public/${encodeURIComponent(ref.token)}/${rest}`,
+      url: `${holder.url}/v1/previews/public/${encodeURIComponent(ref.token)}${rest}`,
       headers: { ...sandboxAuthHeaders(holder) },
     };
   }
@@ -2594,7 +2602,7 @@ export async function sbPreviewProxyTarget(
     ? `port/${encodeURIComponent(ref.name)}/${encodeURIComponent(ref.port)}`
     : `proxy/${encodeURIComponent(ref.name)}`;
   return {
-    url: `${cfg.url}/v1/previews/${where}/${rest}`,
+    url: `${cfg.url}/v1/previews/${where}${rest}`,
     headers: { ...sandboxAuthHeaders(cfg), 'x-sandbox-subject': ref.subject },
   };
 }

@@ -49,6 +49,18 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-14',
     entries: [
       {
+        kind: 'added',
+        title: 'Previews of apps that link from the root of the site',
+        detail:
+          'A code chat can start a preview with a base path, so a Next.js, Vite or similar app loads its styles and scripts and keeps its links inside the preview. The app reads the path from RENKEI_PREVIEW_BASE_PATH.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Preview share links keep working after the first page',
+        detail:
+          'A share link no longer answers "unauthorized" on everything after its first request, and an address ending in a slash is no longer redirected to one that does not exist on a preview host.',
+      },
+      {
         kind: 'fixed',
         title: 'The assistant hears when a card in the chat fails',
         detail:
