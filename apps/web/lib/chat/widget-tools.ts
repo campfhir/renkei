@@ -76,6 +76,12 @@ export async function confirmWidgetTool(input: {
    */
   connectorInstances?: readonly string[];
   /**
+   * The chat's sandbox scratch space (sandbox-scope.ts): a card that
+   * confirms with a staged file's id (a Mirth import) finds it only where
+   * the chat's tools staged it.
+   */
+  sandboxScope?: string;
+  /**
    * The card's own persistence key (ui.ts's rememberDone key), when the
    * card sends one along with its `tools/call` (bridge.ts's `callTool`).
    * A decision already recorded under it refuses the call rather than
@@ -107,6 +113,7 @@ export async function confirmWidgetTool(input: {
     tools: [input.name],
     application: 'widget',
     ...(input.connectorInstances ? { connectorInstances: input.connectorInstances } : {}),
+    ...(input.sandboxScope ? { sandboxScope: input.sandboxScope } : {}),
   });
   const mcp = new HttpMcpClient(internalMcpEndpoint(), token, {
     clientName: 'renkei-chat-widget',

@@ -55,6 +55,12 @@ export const CHANGELOG: ChangelogRelease[] = [
           'When a mockup or chart throws an error, or a preview card’s Send or Confirm fails, the assistant is told what went wrong and answers right away, so it can explain and show a corrected card.',
       },
       {
+        kind: 'fixed',
+        title: 'Import channel cards work again',
+        detail:
+          'Confirming a Mirth channel, alert or other import from a card no longer fails with "No such staged file"; the card now finds the file in the same chat it was staged in.',
+      },
+      {
         kind: 'changed',
         title: 'Tabs that do not fit wait under More',
         detail:
