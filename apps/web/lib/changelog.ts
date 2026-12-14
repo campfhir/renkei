@@ -54,6 +54,12 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           'On a phone or a narrow window, a project’s tabs and a bot’s tabs no longer scroll sideways: the ones that fit stay in the row, the open one always among them, and the rest are under More.',
       },
+      {
+        kind: 'added',
+        title: 'Pictures in Confluence pages',
+        detail:
+          'Images an assistant puts in a Confluence page, blog post or comment now show in the page instead of as links, and editing a page keeps the pictures already in it.',
+      },
     ],
   },
   {

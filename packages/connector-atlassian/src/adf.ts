@@ -207,11 +207,18 @@ function renderCell(cell: AdfNode): string {
 
 function renderMedia(node: AdfNode): string {
   const attrs = node.attrs ?? {};
-  const name =
-    (typeof attrs.alt === 'string' && attrs.alt) ||
-    (typeof attrs.id === 'string' && attrs.id) ||
-    'file';
+  const alt = typeof attrs.alt === 'string' ? attrs.alt : '';
 
+  // An image by URL reads back as the Markdown image that wrote it. Confluence
+  // also rewrites its attachments to this shape, with the file's name as the
+  // url, before rendering (apps/web/lib/mcp-tools/confluence/markdown.ts), so
+  // reading a page and writing it back keeps its pictures.
+  if (attrs.type === 'external' && typeof attrs.url === 'string' && attrs.url) {
+    const url = /[\s()<>]/.test(attrs.url) ? `<${attrs.url}>` : attrs.url;
+    return `![${alt.replace(/[[\]]/g, '')}](${url})`;
+  }
+
+  const name = alt || (typeof attrs.id === 'string' && attrs.id) || 'file';
   // Deliberately not a link: attachment content needs its own authenticated
   // fetch, so a URL here would be an invitation to a dead end.
   return `[attachment: ${name}]`;

@@ -190,6 +190,16 @@ describe('adfToMarkdown', () => {
     expect(adfToMarkdown(node)).toBe('[attachment: runbook.pdf]');
   });
 
+  it('reads an image by URL back as a Markdown image', () => {
+    const node = doc({
+      type: 'mediaSingle',
+      content: [
+        { type: 'media', attrs: { type: 'external', url: 'https://x.test/a.png', alt: 'Flow' } },
+      ],
+    });
+    expect(adfToMarkdown(node)).toBe('![Flow](https://x.test/a.png)');
+  });
+
   it('titles expands', () => {
     const node = doc({
       type: 'expand',

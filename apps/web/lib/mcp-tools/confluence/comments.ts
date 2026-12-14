@@ -12,7 +12,8 @@ import {
   str,
   rec,
 } from './client';
-import { markdownToConfluenceBody, confluenceBodyToMarkdown } from './markdown';
+import { confluenceBodyToMarkdown } from './markdown';
+import { bodyForWrite, fileNamesFor, type ContentType } from './images';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
 
@@ -22,14 +23,24 @@ const KIND_PATH: Record<string, string> = {
   inline: 'inline-comments',
 };
 
-function commentLine(comment: Record<string, unknown>): string {
+function commentLine(
+  comment: Record<string, unknown>,
+  fileNames: ReadonlyMap<string, string> | undefined
+): string {
   const version = rec(comment.version);
-  const markdown = confluenceBodyToMarkdown(comment.body);
+  const markdown = confluenceBodyToMarkdown(comment.body, fileNames);
   return (
     `[${str(version.authorId) || 'unknown'} at ${str(version.createdAt)}] id: ${str(comment.id)}` +
     (str(comment.parentCommentId) ? ` (reply to ${str(comment.parentCommentId)})` : '') +
     `\n  ${markdown.replace(/\n/g, '\n  ')}`
   );
+}
+
+/** The page or blog post a comment is on: where its images' files are attached. */
+function commentParent(comment: Record<string, unknown>): { type: ContentType; id: string } | null {
+  if (str(comment.pageId)) return { type: 'page', id: str(comment.pageId) };
+  if (str(comment.blogPostId)) return { type: 'blogpost', id: str(comment.blogPostId) };
+  return null;
 }
 
 export async function registerCommentTools(
@@ -68,7 +79,16 @@ export async function registerCommentTools(
         `/api/v2/${containerPath}/${encodeURIComponent(contentId)}/${path}?body-format=atlas_doc_format&limit=${max}`
       );
       if (!result.ok) return errText(result.error);
-      const lines = values(result.body).map(commentLine);
+      const comments = values(result.body);
+      // A comment's images are files attached to the page it is on.
+      const fileNames = await fileNamesFor(
+        context,
+        access,
+        idKey === 'pageId' ? 'page' : 'blogpost',
+        contentId,
+        comments.map((comment) => comment.body)
+      );
+      const lines = comments.map((comment) => commentLine(comment, fileNames));
       return textResult(lines.length === 0 ? 'No comments.' : lines.join('\n\n'));
     }
   );
@@ -80,7 +100,8 @@ export async function registerCommentTools(
       description:
         'Add a footer comment (optionally a threaded reply via parentCommentId) or an inline ' +
         'comment anchored to a text selection (inlineAnchorText — must match text actually in ' +
-        'the page/blog post body) to a page or blog post.',
+        'the page/blog post body) to a page or blog post. ![alt](file.png) shows a file ' +
+        'attached to that page or blog post; ![alt](https://…) an image by URL.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         contentId: z.string().min(1).describe('Page or blog post id'),
@@ -106,10 +127,15 @@ export async function registerCommentTools(
       const kind = str(args.kind) || 'footer';
       const path = KIND_PATH[kind];
 
-      const payload: Record<string, unknown> = {
-        [idKey]: contentId,
-        body: markdownToConfluenceBody(markdown),
-      };
+      const body = await bodyForWrite(
+        context,
+        access,
+        idKey === 'pageId' ? 'page' : 'blogpost',
+        contentId,
+        markdown
+      );
+      if ('error' in body) return errText(body.error);
+      const payload: Record<string, unknown> = { [idKey]: contentId, body };
       if (kind === 'footer' && str(args.parentCommentId)) {
         payload.parentCommentId = str(args.parentCommentId);
       }
@@ -155,6 +181,10 @@ export async function registerCommentTools(
       if (!current.ok) return errText(current.error);
       const version = rec(current.body.version);
       const versionNumber = typeof version.number === 'number' ? version.number : 0;
+      const parent = commentParent(current.body);
+      if (!parent) return errText('Nothing was saved: the comment names no page or blog post.');
+      const body = await bodyForWrite(context, access, parent.type, parent.id, markdown);
+      if ('error' in body) return errText(body.error);
 
       const result = await confluencePut(
         context,
@@ -162,7 +192,7 @@ export async function registerCommentTools(
         `/api/v2/${path}/${encodeURIComponent(commentId)}`,
         {
           version: { number: versionNumber + 1 },
-          body: markdownToConfluenceBody(markdown),
+          body,
         }
       );
       if (!result.ok) return errText(result.error);

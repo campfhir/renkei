@@ -11,12 +11,49 @@ import { confluenceGet, confluenceDelete, values, textResult, errText, str } fro
 import { withPresentationHint } from '../common';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
+import type { ConfluenceAccess } from './client';
+import type { AttachedFiles } from './markdown';
 import { createUploadSlot, throughAccount } from '../upload-slots';
 
 /** Fallback when no limit is on the context; matches the org-settings default. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // 20MB
 
 const CONTENT_TYPE_PATH: Record<string, string> = { page: 'pages', blogpost: 'blogposts' };
+
+/** The files on a page or blog post, for its images: by name and by media file id. */
+export interface ContentFiles extends AttachedFiles {
+  byId: ReadonlyMap<string, string>;
+}
+
+/**
+ * The files attached to a page or blog post, for writing and reading its
+ * images. One page of 250, the most v2 gives at once: a page holding more
+ * attachments than that has its later ones read as `[attachment: …]`, and
+ * an image naming one of them is refused as not attached.
+ */
+export async function listAttachmentFiles(
+  context: MCPToolContext,
+  access: ConfluenceAccess,
+  contentType: 'page' | 'blogpost',
+  contentId: string
+): Promise<ContentFiles | { error: string }> {
+  const result = await confluenceGet(
+    context,
+    access,
+    `/api/v2/${CONTENT_TYPE_PATH[contentType]}/${encodeURIComponent(contentId)}/attachments?limit=250`
+  );
+  if (!result.ok) return { error: result.error };
+  const byName = new Map<string, string>();
+  const byId = new Map<string, string>();
+  for (const attachment of values(result.body)) {
+    const name = str(attachment.title);
+    const fileId = str(attachment.fileId);
+    if (!name || !fileId) continue;
+    byName.set(name, fileId);
+    byId.set(fileId, name);
+  }
+  return { contentId, byName, byId };
+}
 
 function attachmentLine(attachment: Record<string, unknown>): string {
   return (
