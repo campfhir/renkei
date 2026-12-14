@@ -7,7 +7,7 @@
  * person is offered and what a form sends are project-screen.model.ts's.
  */
 
-import { useEffect, useReducer, useRef, useState, type Dispatch } from 'react';
+import { useEffect, useReducer, type Dispatch } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
@@ -15,6 +15,7 @@ import { health, peopleCount, type ProjectView } from '@/lib/projects/plan';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 import { Badge, Button, Count, Notice } from '@renkei/ui';
 import { canAnswerRequests, openRequests } from '@/lib/projects/asking';
+import { MoreTabs, TabRuler, useTabOverflow } from '@/components/tab-overflow';
 import type { Person } from '../../chat/_components/share-modal.model';
 import AskTab from './ask-tab';
 import { Faces, HealthBadge } from './bits';
@@ -52,7 +53,8 @@ export interface TabProps {
 const TAB_ON = 'border-blue-600 text-blue-700 font-medium dark:border-blue-400 dark:text-blue-300';
 const TAB_OFF =
   'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100';
-const TABS_FADE = '[mask-image:linear-gradient(to_right,black_calc(100%-3rem),transparent)]';
+const TAB_IDS = PROJECT_TABS.map((item) => item.id);
+const TAB = '-mb-px shrink-0 border-b-2 pb-2 whitespace-nowrap';
 
 /**
  * A project screen's state and its one way of changing the project: make
@@ -129,28 +131,22 @@ export default function ProjectScreen({
   const { state, dispatch } = tabProps;
   const { project } = state;
   const may = offers(project);
-  // On a narrow screen the tabs scroll sideways: the open one is brought
-  // into view, and the row fades out where more of them wait.
-  const tabs = useRef<HTMLElement>(null);
-  const [moreTabs, setMoreTabs] = useState(false);
-  const measureTabs = () => {
-    const row = tabs.current;
-    if (row) setMoreTabs(row.scrollWidth - row.scrollLeft - row.clientWidth > 8);
-  };
-  useEffect(() => {
-    const row = tabs.current;
-    if (!row) return;
-    const watching = new ResizeObserver(measureTabs);
-    watching.observe(row);
-    return () => watching.disconnect();
-  }, []);
-  useEffect(() => {
-    tabs.current
-      ?.querySelector('[aria-current="page"]')
-      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [tab]);
+  // On a narrow screen the tabs that do not fit go under More.
+  const { row, ruler, shown, more } = useTabOverflow(TAB_IDS, tab);
   // Whoever answers requests sees how many are waiting.
   const waitingRequests = canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0;
+  const tabHref = (id: ProjectTab) =>
+    id === 'overview' ? `/projects/${project.id}` : `/projects/${project.id}?tab=${id}`;
+  const moreBadge =
+    more.includes('requests') && waitingRequests > 0 ? <Count>{waitingRequests}</Count> : undefined;
+  const tabLabel = (item: (typeof PROJECT_TABS)[number]) => (
+    <>
+      {item.label}
+      {item.id === 'requests' && waitingRequests > 0 ? (
+        <Count className="ml-1.5">{waitingRequests}</Count>
+      ) : null}
+    </>
+  );
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto">
@@ -193,30 +189,37 @@ export default function ProjectScreen({
             </Button>
           ) : null}
         </div>
-        <nav
-          ref={tabs}
-          aria-label="Project"
-          onScroll={measureTabs}
-          className={`mt-3 flex gap-5 overflow-x-auto text-sm [scrollbar-width:none] ${moreTabs ? TABS_FADE : ''}`}
-        >
-          {PROJECT_TABS.map((item) => (
-            <Link
-              key={item.id}
-              href={
-                item.id === 'overview'
-                  ? `/projects/${project.id}`
-                  : `/projects/${project.id}?tab=${item.id}`
-              }
-              aria-current={item.id === tab ? 'page' : undefined}
-              className={`-mb-px shrink-0 border-b-2 pb-2 whitespace-nowrap ${item.id === tab ? TAB_ON : TAB_OFF}`}
-            >
-              {item.label}
-              {item.id === 'requests' && waitingRequests > 0 ? (
-                <Count className="ml-1.5">{waitingRequests}</Count>
-              ) : null}
-            </Link>
-          ))}
-        </nav>
+        <div ref={row} className="relative mt-3 flex items-start text-sm">
+          <nav aria-label="Project" className="flex min-w-0 flex-1 gap-5 overflow-x-clip">
+            {PROJECT_TABS.filter((item) => shown.includes(item.id)).map((item) => (
+              <Link
+                key={item.id}
+                href={tabHref(item.id)}
+                aria-current={item.id === tab ? 'page' : undefined}
+                className={`${TAB} ${item.id === tab ? TAB_ON : TAB_OFF}`}
+              >
+                {tabLabel(item)}
+              </Link>
+            ))}
+          </nav>
+          <MoreTabs
+            menuLabel="More of the project"
+            className={`${TAB} ${TAB_OFF}`}
+            badge={moreBadge}
+            items={PROJECT_TABS.filter((item) => more.includes(item.id)).map((item) => ({
+              id: item.id,
+              label: tabLabel(item),
+              href: tabHref(item.id),
+            }))}
+          />
+          <TabRuler rulerRef={ruler} className="gap-5" moreClassName={TAB} moreBadge={moreBadge}>
+            {PROJECT_TABS.map((item) => (
+              <span key={item.id} className={`${TAB} font-medium`}>
+                {tabLabel(item)}
+              </span>
+            ))}
+          </TabRuler>
+        </div>
       </header>
       <div className="mx-auto max-w-5xl space-y-4 p-4">
         {state.error && !state.form ? <Notice tone="error">{state.error}</Notice> : null}

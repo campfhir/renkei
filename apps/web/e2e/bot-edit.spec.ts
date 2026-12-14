@@ -14,6 +14,9 @@
  *  4. The Usage tab: a task started by hand shows under "Who used it" as
  *     the person's own.
  *
+ * And at a phone's width the tabs that do not fit wait under More, and one
+ * opened from there joins the row.
+ *
  * The rules are the models': what a switch on a watch does and when Save
  * is on (watches.model.test.ts), what a job's save sends and what a failed
  * draft leaves (rewrite.model.test.ts), whose asks a viewer sees
@@ -193,4 +196,39 @@ test('a bot is deleted from its own page, after a dialog asks', async ({
   await expect(page).toHaveURL(/\/agents$/);
   await expect(page.getByRole('main').getByText(name)).toHaveCount(0);
   expect((await page.request.get(`/api/agents/${agentId}`)).status()).toBe(404);
+});
+
+test('at a phone’s width the tabs that do not fit are under More', async ({
+  page,
+  person: _person,
+}, testInfo) => {
+  const tag = tagOf(testInfo);
+  const agentId = await createAgent(page.request, {
+    name: `Phone bot ${tag}`,
+    instructions: '## Goal\n\nSort the mail.',
+  });
+  await page.setViewportSize(MOBILE_VIEWPORT);
+  await page.goto(`/agents/${agentId}`);
+  const main = page.getByRole('main');
+  const tabs = main.getByRole('tablist', { name: 'Bot sections' });
+  await expect(tabs.getByRole('tab', { name: 'Tasks' })).toHaveAttribute('aria-selected', 'true');
+  await expect(tabs.getByRole('tab', { name: 'Team' })).toHaveCount(0);
+  await hydrated(page);
+
+  await main.getByRole('button', { name: 'More', exact: true }).click();
+  await main.getByRole('menuitem', { name: 'Team' }).click();
+  await expect(page).toHaveURL(/tab=team/);
+  const team = tabs.getByRole('tab', { name: 'Team' });
+  await expect(team).toHaveAttribute('aria-selected', 'true');
+  await expect(team).toBeFocused();
+  // Nothing runs off the side, and every tab in the row is whole.
+  expect(
+    await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+  ).toBeLessThanOrEqual(0);
+  const cut = await tabs.evaluate((row) => {
+    const end = row.getBoundingClientRect().right;
+    return Array.from(row.children).filter((tab) => tab.getBoundingClientRect().right > end + 0.5)
+      .length;
+  });
+  expect(cut).toBe(0);
 });
