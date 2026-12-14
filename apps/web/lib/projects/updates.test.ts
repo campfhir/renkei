@@ -26,6 +26,7 @@ const deliverable = (extra: Partial<Deliverable>): Deliverable => ({
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  tickets: [],
   ...extra,
 });
 

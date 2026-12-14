@@ -181,6 +181,65 @@ export interface ProjectFileRecord {
   artifactId: string;
   addedBy: string;
   createdAt: Date;
+  /** The transfer copying it to the project's SharePoint folder; null when none has been started. */
+  moveTransferId: string | null;
+}
+
+/** Where in SharePoint a project keeps its documents. */
+export interface ProjectFolder {
+  /** The document library, as Graph names it. */
+  driveId: string;
+  /** The folder's item in that library. */
+  folderId: string;
+  siteName: string;
+  libraryName: string;
+  /** The folder's path inside the library; empty for the library's top. */
+  folderPath: string;
+  webUrl: string;
+}
+
+export interface ProjectFolderRecord extends ProjectFolder {
+  projectId: string;
+  setBy: string;
+  setAt: Date;
+}
+
+/** A file a project put in SharePoint, as it was when it was added. */
+export interface NewProjectSharePointFile {
+  driveId: string;
+  itemId: string;
+  filename: string;
+  contentType: string;
+  sizeBytes: number;
+  webUrl: string;
+  addedBy: string;
+}
+
+/** What a file is about: written by the organization's model, or by a person after it. */
+export interface ProjectFileDetails {
+  title: string | null;
+  description: string | null;
+  tags: string[];
+}
+
+export interface ProjectSharePointFileRecord extends NewProjectSharePointFile, ProjectFileDetails {
+  id: string;
+  projectId: string;
+  createdAt: Date;
+  /** Where describing it stands: `pending`, `running`, `done`, `failed` or `none`. */
+  detailsStatus: string;
+  /** When describing it last started or ended; null while it has not been tried. */
+  detailsAt: Date | null;
+}
+
+/** A Jira or Service Management ticket a deliverable is tied to. */
+export interface ProjectTicketRecord {
+  projectId: string;
+  deliverableId: string;
+  /** The ticket's key, as Jira writes it: `ENG-789`. */
+  key: string;
+  addedBy: string;
+  createdAt: Date;
 }
 
 export interface NewCharter {
@@ -377,6 +436,63 @@ export interface ProjectStore {
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
   /** The projects that hold a file, by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
+  /** Note the transfer that is copying a project's file to SharePoint; false when the file is not on the project. */
+  setFileMove(projectId: string, artifactId: string, transferId: string): Promise<boolean>;
+  /**
+   * A project's file has arrived in SharePoint: the project now points
+   * at it there, under who added it and when, and no longer holds the
+   * library file. Null, changing nothing, when the project does not
+   * hold the file any more; else the new pointer's id.
+   */
+  fileMoved(
+    projectId: string,
+    artifactId: string,
+    file: Omit<NewProjectSharePointFile, 'addedBy'>
+  ): Promise<string | null>;
+
+  /** The SharePoint folders these projects keep their documents in, by project. */
+  listFolders(projectIds: string[]): Promise<ProjectFolderRecord[]>;
+  /** Say where a project keeps its documents, replacing where it did. */
+  setFolder(projectId: string, folder: ProjectFolder & { setBy: string }): Promise<void>;
+  /** Stop keeping a project's documents in SharePoint; false when it had no folder. */
+  clearFolder(projectId: string): Promise<boolean>;
+  /** The files these projects put in SharePoint, by project, then oldest first (ties by id). */
+  listSharePointFiles(projectIds: string[]): Promise<ProjectSharePointFileRecord[]>;
+  /** Record a file a project put in SharePoint; its id, or null when the project already has that item. */
+  addSharePointFile(projectId: string, file: NewProjectSharePointFile): Promise<string | null>;
+  /**
+   * Take a `pending` file to describe, or one left `running` since
+   * before `staleBefore`: it is `running` as of `now`. False when
+   * someone else has it or it needs no describing; one caller wins.
+   */
+  claimFileDetails(fileId: string, now: Date, staleBefore: Date): Promise<boolean>;
+  /**
+   * Say where describing a file ended, as of `now`, with what it is
+   * about when there is something to keep (absent details stay as they
+   * were). False when the project has no such file.
+   */
+  setFileDetails(
+    projectId: string,
+    fileId: string,
+    outcome: { status: string; details?: ProjectFileDetails; now: Date }
+  ): Promise<boolean>;
+  /** Forget one of a project's SharePoint files (SharePoint keeps it); false when it had none such. */
+  removeSharePointFile(projectId: string, fileId: string): Promise<boolean>;
+
+  /** The tickets these projects' deliverables are tied to, by project and deliverable, then oldest first (ties by key). */
+  listTickets(projectIds: string[]): Promise<ProjectTicketRecord[]>;
+  /**
+   * Tie one of a project's deliverables to a ticket; false when it
+   * already is, or the project has no such deliverable.
+   */
+  addTicket(
+    projectId: string,
+    deliverableId: string,
+    key: string,
+    addedBy: string
+  ): Promise<boolean>;
+  /** Untie a ticket from one of a project's deliverables; false when it was not tied. */
+  removeTicket(projectId: string, deliverableId: string, key: string): Promise<boolean>;
 
   /** A project's updates, newest first (ties by id). */
   listUpdates(projectId: string): Promise<ProjectUpdateRecord[]>;

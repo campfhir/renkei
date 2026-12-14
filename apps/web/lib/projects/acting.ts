@@ -48,6 +48,27 @@ import {
 import { canChangePlan, deliverableChangeRefusal, isProjectRole, type ProjectRole } from './roles';
 import { settleCharter } from './settle-charter';
 import { sendBackRefusal, signersOf, signsOff } from './sign-off';
+import {
+  canSetFolder,
+  readFolderChoice,
+  sharePointName,
+  type FolderOption,
+  type FolderQuestion,
+  type FolderView,
+} from './sharepoint';
+import {
+  describeFolder,
+  folderOptions,
+  sharePointAccount,
+  sharePointFor,
+  uploadToFolder,
+} from './sharepoint-folder';
+import { actOnTransfer, startDriveTransfer } from '@/lib/transfers/transfers';
+import { writeFields } from './describe-file';
+import { fieldsBody, readDetailsEdit } from './file-details';
+import { canMoveFiles, moveOf, startsAgain } from './moving';
+import { ticketCards } from './ticket-cards';
+import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView } from './tickets';
 import { writeUpdate } from './update-draft';
 import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
 
@@ -763,12 +784,337 @@ export async function addFile(actor: ProjectActor, body: unknown): Promise<Done>
   return { ok: true };
 }
 
-/** Take a file off the project; it stays in its owner's library. */
-export async function removeFile(actor: ProjectActor, artifactId: string): Promise<Done> {
+/**
+ * Take a file off the project. The file itself stays where it is kept:
+ * in its owner's library, or in SharePoint.
+ */
+export async function removeFile(actor: ProjectActor, fileId: string): Promise<Done> {
   if (!canKeepFiles(actor.role)) return FILES_ONLY;
-  if (!isUuid(artifactId)) return NO_FILE;
-  const removed = await getDataStore().projects.removeFile(actor.project.id, artifactId);
+  if (!isUuid(fileId)) return NO_FILE;
+  const { projects } = getDataStore();
+  const removed =
+    (await projects.removeFile(actor.project.id, fileId)) ||
+    (await projects.removeSharePointFile(actor.project.id, fileId));
   return removed ? { ok: true } : NO_FILE;
+}
+
+/**
+ * Say what one of the project's SharePoint files is about: a title, a
+ * description, tags. The title is written to the file's Title column in
+ * SharePoint when the person can write there; the rest is the project's
+ * own. A file kept in Renkei is described in the library.
+ */
+export async function editFileDetails(
+  actor: ProjectActor,
+  fileId: string,
+  body: unknown
+): Promise<Done> {
+  if (!canKeepFiles(actor.role)) return FILES_ONLY;
+  const read = readDetailsEdit(body);
+  if (!read.ok) return invalid(read.error);
+  if (!isUuid(fileId)) return NO_FILE;
+  const { projects } = getDataStore();
+  const files = await projects.listSharePointFiles([actor.project.id]);
+  const file = files.find((row) => row.id === fileId);
+  if (!file) return NO_FILE;
+  await projects.setFileDetails(actor.project.id, fileId, {
+    status: 'done',
+    details: read.value,
+    now: new Date(),
+  });
+  const { title } = read.value;
+  if (title && title !== file.title && !actor.bot) {
+    const auth = await sharePointFor(actor.subject, true);
+    if (typeof auth !== 'string' && !(await writeFields(auth, file, fieldsBody(title))))
+      logger.warn(
+        '{actor} gave "{filename}" of the project "{project}" a title, but SharePoint did not take it; the project keeps the title and the library’s Title column was not written',
+        {
+          component: 'projects/file-details',
+          ...(await whoIs(actor.subject)),
+          filename: file.filename,
+          project: actor.project.name,
+          projectId: actor.project.id,
+          fileId,
+        }
+      );
+  }
+  return { ok: true };
+}
+
+const FOLDER_ONLY = refused('Only the project manager says where the project’s files are kept.');
+const NOT_A_BOT = refused('Where a project’s files are kept is for a person to choose.');
+const noSharePoint = (error: string): Refused => refuse(409, 'no-sharepoint', error);
+
+/** The project manager's SharePoint, to choose a folder with; a bot chooses none. */
+async function folderAccess(actor: ProjectActor) {
+  if (!canSetFolder(actor.role)) return FOLDER_ONLY;
+  if (actor.bot) return NOT_A_BOT;
+  const auth = await sharePointFor(actor.subject, true);
+  return typeof auth === 'string' ? noSharePoint(auth) : { ok: true as const, auth };
+}
+
+/** The sites, libraries or folders the project manager is choosing among, as SharePoint shows them. */
+export async function folderChoices(
+  actor: ProjectActor,
+  question: FolderQuestion
+): Promise<Done<{ options: FolderOption[] }>> {
+  const access = await folderAccess(actor);
+  if (!access.ok) return access;
+  const found = await folderOptions(access.auth, question);
+  return found.ok ? { ok: true, options: found.value } : refuse(502, 'sharepoint', found.error);
+}
+
+/**
+ * Keep the project's files in a SharePoint folder from now on. Whoever
+ * chooses it must be able to write there themselves.
+ */
+export async function setFolder(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ folder: FolderView }>> {
+  const read = readFolderChoice(body);
+  if (!read.ok) return invalid(read.error);
+  const access = await folderAccess(actor);
+  if (!access.ok) return access;
+  const found = await describeFolder(access.auth, read.value.driveId, read.value.folderId);
+  if (!found.ok) return refuse(502, 'sharepoint', `${found.error} The folder was not changed.`);
+  const folder = found.value;
+  await getDataStore().projects.setFolder(actor.project.id, { ...folder, setBy: actor.subject });
+  logger.info(
+    '{actor} set the project "{project}" to keep its files in the SharePoint folder "{folder}"',
+    {
+      component: 'projects/sharepoint',
+      ...(await whoIs(actor.subject)),
+      project: actor.project.name,
+      projectId: actor.project.id,
+      folder: [folder.siteName, folder.libraryName, folder.folderPath].filter(Boolean).join(' / '),
+      driveId: folder.driveId,
+      folderId: folder.folderId,
+    }
+  );
+  // The files the project already kept in Renkei follow, in the background.
+  await moveFiles(actor);
+  return {
+    ok: true,
+    folder: {
+      site: folder.siteName,
+      library: folder.libraryName,
+      path: folder.folderPath,
+      url: folder.webUrl,
+    },
+  };
+}
+
+/**
+ * Move the files a project still keeps in Renkei into its SharePoint
+ * folder: one background transfer each, written as the project manager
+ * who asks (lib/transfers; the worker swaps each file for its pointer
+ * when it has arrived, handlers/project-file-arrived.ts). A file already
+ * on its way is left alone, a paused move of the asker's own carries on,
+ * and any other is started afresh. Choosing the folder asks this, and
+ * the Files tab can ask again.
+ */
+export async function moveFiles(actor: ProjectActor): Promise<Done<{ started: number }>> {
+  if (!canMoveFiles(actor.role)) return FOLDER_ONLY;
+  if (actor.bot) return NOT_A_BOT;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const [[folder], files] = await Promise.all([
+    store.projects.listFolders([projectId]),
+    store.projects.listFiles([projectId]),
+  ]);
+  if (!folder) return refuse(409, 'no-folder', 'This project keeps its files in Renkei.');
+  if (files.length === 0) return { ok: true, started: 0 };
+  const account = await sharePointAccount(actor.subject, true);
+  if (isString(account)) return noSharePoint(`${account} No file was moved.`);
+
+  const acting = await whoIs(actor.subject);
+  let started = 0;
+  let refusal: string | null = null;
+  for (const file of files) {
+    const transfer = file.moveTransferId
+      ? await store.fileTransfers.get(file.moveTransferId)
+      : null;
+    const move = moveOf(transfer);
+    if (move.state === 'moving') continue;
+    if (transfer && !startsAgain(move) && transfer.ownerSubject === actor.subject) {
+      const resumed = await actOnTransfer(acting, transfer.id, 'resume');
+      if (resumed.ok) started += 1;
+      else refusal ??= resumed.refusal.message;
+      continue;
+    }
+    const begun = await startDriveTransfer(acting, {
+      artifactId: file.artifactId,
+      accountId: account.accountId,
+      driveId: folder.driveId,
+      parentItemId: folder.folderId,
+      ifNameTaken: 'rename',
+      projectId,
+    });
+    if (!begun.ok) {
+      refusal ??= begun.refusal.message;
+      continue;
+    }
+    await store.projects.setFileMove(projectId, file.artifactId, begun.val.id);
+    started += 1;
+  }
+  logger.info(
+    '{actor} started moving {started} of the {files} files the project "{project}" keeps in Renkei to its SharePoint folder',
+    {
+      component: 'projects/sharepoint',
+      ...acting,
+      started,
+      files: files.length,
+      project: actor.project.name,
+      projectId,
+    }
+  );
+  if (started === 0 && refusal) return refuse(409, 'not-moved', `${refusal} No file was moved.`);
+  return { ok: true, started };
+}
+
+/** Go back to keeping new files in Renkei. What is in SharePoint stays there, and on the project. */
+export async function clearFolder(actor: ProjectActor): Promise<Done> {
+  if (!canSetFolder(actor.role)) return FOLDER_ONLY;
+  if (actor.bot) return NOT_A_BOT;
+  const cleared = await getDataStore().projects.clearFolder(actor.project.id);
+  if (cleared)
+    logger.info('{actor} stopped keeping the files of the project "{project}" in SharePoint', {
+      component: 'projects/sharepoint',
+      ...(await whoIs(actor.subject)),
+      project: actor.project.name,
+      projectId: actor.project.id,
+    });
+  return { ok: true };
+}
+
+/**
+ * Add a file to a project that keeps its files in SharePoint: it goes
+ * into the project's folder as the person adding it, and the project
+ * keeps a pointer to it. Nothing of it is kept in Renkei.
+ */
+export async function uploadFile(
+  actor: ProjectActor,
+  file: { filename: string; contentType: string; bytes: Uint8Array }
+): Promise<Done<{ fileId: string; filename: string }>> {
+  if (!canKeepFiles(actor.role)) return FILES_ONLY;
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const [folder] = await store.projects.listFolders([projectId]);
+  if (!folder)
+    return refuse(409, 'no-folder', 'This project keeps its files in Renkei. Nothing was added.');
+  const auth = await sharePointFor(actor.subject, true);
+  if (typeof auth === 'string') return noSharePoint(`${auth} Nothing was added.`);
+  const uploaded = await uploadToFolder(auth, folder, {
+    ...file,
+    filename: sharePointName(file.filename),
+  });
+  if (!uploaded.ok) {
+    logger.warn(
+      '{actor} added "{filename}" to the project "{project}", but SharePoint did not take it ({why}); nothing was added',
+      {
+        component: 'projects/sharepoint',
+        ...(await whoIs(actor.subject)),
+        filename: file.filename,
+        project: actor.project.name,
+        projectId,
+        why: uploaded.error,
+      }
+    );
+    return refuse(502, 'sharepoint', `${uploaded.error} Nothing was added.`);
+  }
+  const fileId = await store.projects.addSharePointFile(projectId, {
+    driveId: folder.driveId,
+    itemId: uploaded.value.itemId,
+    filename: uploaded.value.filename,
+    contentType: file.contentType,
+    sizeBytes: uploaded.value.sizeBytes,
+    webUrl: uploaded.value.webUrl,
+    addedBy: actor.subject,
+  });
+  if (!fileId) return refuse(409, 'already', 'That file is already on the project.');
+  return { ok: true, fileId, filename: uploaded.value.filename };
+}
+
+/** The deliverable a ticket is being tied to or taken off, or why the actor may not. */
+async function ticketsOf(
+  actor: ProjectActor,
+  deliverableId: string
+): Promise<Done<{ keys: string[] }>> {
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  const deliverables = await store.projects.listDeliverables([projectId]);
+  const deliverable = deliverables.find((row) => row.id === deliverableId);
+  if (!deliverable) return NO_DELIVERABLE;
+  const refusal =
+    ticketRefusal(actor.role, actor.subject, deliverable) ??
+    (actor.bot ? botDeliverableRefusal(actor.role, deliverable, actor.bot.agentId) : null);
+  if (refusal) return refused(refusal);
+  const tickets = await store.projects.listTickets([projectId]);
+  return {
+    ok: true,
+    keys: tickets.filter((row) => row.deliverableId === deliverableId).map((row) => row.key),
+  };
+}
+
+/**
+ * Tie a deliverable to a Jira or Service Management ticket, by its key
+ * or its link. The ticket is not looked up first: someone may tie one
+ * they cannot open themselves.
+ */
+export async function linkTicket(
+  actor: ProjectActor,
+  deliverableId: string,
+  body: unknown
+): Promise<Done<{ key: string }>> {
+  const read = readTicket(body);
+  if (!read.ok) return invalid(read.error);
+  const tied = await ticketsOf(actor, deliverableId);
+  if (!tied.ok) return tied;
+  const key = read.value;
+  if (tied.keys.includes(key))
+    return refuse(409, 'already', `${key} is already on this deliverable.`);
+  if (tied.keys.length >= TICKETS_MAX)
+    return refuse(409, 'full', `A deliverable holds at most ${TICKETS_MAX} tickets.`);
+  await getDataStore().projects.addTicket(actor.project.id, deliverableId, key, actor.subject);
+  return { ok: true, key };
+}
+
+/** Take a ticket off a deliverable. Nothing changes in Jira. */
+export async function unlinkTicket(
+  actor: ProjectActor,
+  deliverableId: string,
+  ticket: string
+): Promise<Done> {
+  const tied = await ticketsOf(actor, deliverableId);
+  if (!tied.ok) return tied;
+  const key = ticketKeyOf(ticket);
+  const removed =
+    key !== null &&
+    (await getDataStore().projects.removeTicket(actor.project.id, deliverableId, key));
+  return removed ? { ok: true } : refuse(404, 'not-found', 'No such ticket on this deliverable');
+}
+
+/** A deliverable's tickets, each as Jira shows it to the actor today. */
+export async function readTickets(
+  actor: ProjectActor,
+  deliverableId: string
+): Promise<TicketsView> {
+  const rows = (await getDataStore().projects.listTickets([actor.project.id])).filter(
+    (row) => row.deliverableId === deliverableId
+  );
+  const { connected, cards } = await ticketCards(
+    actor.subject,
+    rows.map((row) => row.key)
+  );
+  return {
+    connected,
+    tickets: rows.map((row) => ({
+      key: row.key,
+      addedBy: row.addedBy,
+      card: cards.get(row.key) ?? null,
+    })),
+  };
 }
 
 /** What a sealed field of the project says, as the actor; null when its key does not open. */

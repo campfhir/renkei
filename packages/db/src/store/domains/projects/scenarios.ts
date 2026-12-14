@@ -10,6 +10,8 @@ const CHARTER = { first: uid(31), second: uid(32), moves: uid(33) };
 const ASK = { open: uid(61), taken: uid(62), moves: uid(63) };
 const NOTE = { first: uid(81), draft: uid(82), moves: uid(83) };
 const FILE = { brief: uid(71), notes: uid(72) };
+const MOVE = uid(95);
+const DOC = { brief: uid(91), plan: uid(92), moves: uid(93) };
 const WORK = { list: uid(21), flow: uid(22), emails: uid(23), plan: uid(24) };
 
 function project(id: string, owner: string, name: string, minute: number) {
@@ -158,6 +160,40 @@ function ask(runId: string, deliverableId: string, agentId: string, minute: numb
   };
 }
 
+const FOLDER = {
+  driveId: 'drive-1',
+  folderId: 'folder-1',
+  siteName: 'Intranet',
+  libraryName: 'Documents',
+  folderPath: 'Projects/Portal',
+  webUrl: 'https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/Portal',
+};
+
+function document(id: string, projectId: string, itemId: string, minute: number) {
+  return {
+    id,
+    project_id: projectId,
+    drive_id: 'drive-1',
+    item_id: itemId,
+    filename: `${itemId}.docx`,
+    content_type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    size_bytes: '2048',
+    web_url: `https://contoso.sharepoint.com/${itemId}`,
+    added_by: BOB,
+    created_at: at(minute),
+  };
+}
+
+function ticket(projectId: string, deliverableId: string, key: string, minute: number) {
+  return {
+    project_id: projectId,
+    deliverable_id: deliverableId,
+    ticket_key: key,
+    added_by: BOB,
+    created_at: at(minute),
+  };
+}
+
 const fixture = {
   agents: [
     bot(BOT.writer, BOB, 'writer'),
@@ -210,6 +246,43 @@ const fixture = {
     { project_id: PROJECT.portal, artifact_id: FILE.notes, added_by: BOB, created_at: at(42) },
     { project_id: PROJECT.portal, artifact_id: FILE.brief, added_by: ANN, created_at: at(41) },
     { project_id: PROJECT.move, artifact_id: FILE.brief, added_by: BOB, created_at: at(43) },
+  ],
+  file_transfers: [
+    {
+      id: MOVE,
+      owner_subject: ANN,
+      artifact_id: FILE.brief,
+      destination_kind: 'drive',
+      destination: { driveId: 'drive-1', parentItemId: 'folder-1', path: 'brief.pdf' },
+      filename: 'brief.pdf',
+      size_bytes: '2048',
+      created_at: at(44),
+      updated_at: at(44),
+    },
+  ],
+  project_sharepoint_folders: [
+    {
+      project_id: PROJECT.portal,
+      drive_id: FOLDER.driveId,
+      folder_id: FOLDER.folderId,
+      site_name: FOLDER.siteName,
+      library_name: FOLDER.libraryName,
+      folder_path: FOLDER.folderPath,
+      web_url: FOLDER.webUrl,
+      set_by: ANN,
+      set_at: at(48),
+    },
+  ],
+  project_sharepoint_files: [
+    document(DOC.plan, PROJECT.portal, 'item-plan', 50),
+    document(DOC.brief, PROJECT.portal, 'item-brief', 49),
+    document(DOC.moves, PROJECT.move, 'item-plan', 51),
+  ],
+  project_deliverable_tickets: [
+    ticket(PROJECT.portal, WORK.flow, 'ENG-12', 46),
+    ticket(PROJECT.portal, WORK.flow, 'HELP-7', 45),
+    ticket(PROJECT.portal, WORK.list, 'ENG-3', 44),
+    ticket(PROJECT.move, WORK.plan, 'ENG-12', 47),
   ],
   project_bot_asks: [
     ask(RUN.second, WORK.flow, BOT.writer, 22),
@@ -807,6 +880,50 @@ export const projectScenarios: Scenario<DataStore>[] = [
     ],
   },
   {
+    method: 'projects.setFileMove',
+    name: 'on the project’s own file',
+    fixture,
+    run: async (store) => [
+      await store.projects.setFileMove(PROJECT.portal, FILE.brief, MOVE),
+      await store.projects.setFileMove(PROJECT.bobs, FILE.brief, MOVE),
+      (await store.projects.listFiles([PROJECT.portal, PROJECT.move])).map((row) => [
+        row.projectId,
+        row.artifactId,
+        row.moveTransferId,
+      ]),
+    ],
+  },
+  {
+    method: 'projects.fileMoved',
+    name: 'the pointer takes the file’s place, under who added it and when',
+    fixture,
+    run: async (store) => {
+      const arrived = {
+        driveId: 'drive-1',
+        itemId: 'item-moved',
+        filename: 'brief.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 2048,
+        webUrl: 'https://contoso.sharepoint.com/item-moved',
+      };
+      const moved = await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived);
+      return [
+        typeof moved,
+        // Already moved, and a project that never held it: nothing changes.
+        await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived),
+        await store.projects.fileMoved(PROJECT.bobs, FILE.brief, arrived),
+        (await store.projects.listFiles([PROJECT.portal])).map((row) => row.artifactId),
+        (await store.projects.listSharePointFiles([PROJECT.portal])).map((row) => [
+          row.filename,
+          row.itemId,
+          row.addedBy,
+          row.createdAt,
+        ]),
+        await store.projects.listFileProjects(FILE.brief),
+      ];
+    },
+  },
+  {
     method: 'projects.listFileProjects',
     name: 'every project that holds it',
     fixture,
@@ -814,6 +931,177 @@ export const projectScenarios: Scenario<DataStore>[] = [
       await store.projects.listFileProjects(FILE.brief),
       await store.projects.listFileProjects(FILE.notes),
       await store.projects.listFileProjects(uid(79)),
+    ],
+  },
+  {
+    method: 'projects.listFolders',
+    name: 'the projects that have one',
+    fixture,
+    run: async (store) => [
+      await store.projects.listFolders([PROJECT.move, PROJECT.portal]),
+      await store.projects.listFolders([]),
+    ],
+  },
+  {
+    method: 'projects.setFolder',
+    name: 'a first folder, and another in its place',
+    fixture,
+    run: async (store) => {
+      await store.projects.setFolder(PROJECT.move, { ...FOLDER, setBy: ANN });
+      await store.projects.setFolder(PROJECT.portal, {
+        ...FOLDER,
+        folderId: 'folder-2',
+        folderPath: '',
+        setBy: BOB,
+      });
+      return (await store.projects.listFolders([PROJECT.portal, PROJECT.move])).map(
+        ({ setAt: _setAt, ...folder }) => folder
+      );
+    },
+  },
+  {
+    method: 'projects.clearFolder',
+    name: 'once; the files it put there stay listed',
+    fixture,
+    run: async (store) => [
+      await store.projects.clearFolder(PROJECT.portal),
+      await store.projects.clearFolder(PROJECT.portal),
+      await store.projects.listFolders([PROJECT.portal]),
+      (await store.projects.listSharePointFiles([PROJECT.portal])).length,
+    ],
+  },
+  {
+    method: 'projects.listSharePointFiles',
+    name: 'by project, oldest first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listSharePointFiles([PROJECT.move, PROJECT.portal]),
+      await store.projects.listSharePointFiles([]),
+    ],
+  },
+  {
+    method: 'projects.claimFileDetails',
+    name: 'a pending file once, and a running one only when it was left behind',
+    fixture,
+    run: async (store) => [
+      await store.projects.claimFileDetails(DOC.brief, at(60), at(50)),
+      // Running since 60: taken already, until that is long enough ago.
+      await store.projects.claimFileDetails(DOC.brief, at(61), at(50)),
+      await store.projects.claimFileDetails(DOC.brief, at(80), at(70)),
+      (await store.projects.listSharePointFiles([PROJECT.portal])).map((row) => [
+        row.filename,
+        row.detailsStatus,
+        row.detailsAt,
+      ]),
+    ],
+  },
+  {
+    method: 'projects.setFileDetails',
+    name: 'what the file is about, and where describing it ended',
+    fixture,
+    run: async (store) => {
+      const details = {
+        title: 'Portal brief',
+        description: 'What the portal is for.',
+        tags: ['portal', 'brief'],
+      };
+      return [
+        await store.projects.setFileDetails(PROJECT.portal, DOC.brief, {
+          status: 'done',
+          details,
+          now: at(60),
+        }),
+        // A failure keeps what was there; another project's file is not this one's.
+        await store.projects.setFileDetails(PROJECT.portal, DOC.brief, {
+          status: 'failed',
+          now: at(61),
+        }),
+        await store.projects.setFileDetails(PROJECT.move, DOC.brief, {
+          status: 'done',
+          details,
+          now: at(62),
+        }),
+        (await store.projects.listSharePointFiles([PROJECT.portal, PROJECT.move])).map((row) => [
+          row.filename,
+          row.title,
+          row.description,
+          row.tags,
+          row.detailsStatus,
+          row.detailsAt,
+        ]),
+      ];
+    },
+  },
+  {
+    method: 'projects.addSharePointFile',
+    name: 'an item once per project',
+    fixture,
+    run: async (store) => {
+      const file = {
+        driveId: 'drive-1',
+        itemId: 'item-notes',
+        filename: 'Notes.pdf',
+        contentType: 'application/pdf',
+        sizeBytes: 512,
+        webUrl: 'https://contoso.sharepoint.com/item-notes',
+        addedBy: ANN,
+      };
+      const added = await store.projects.addSharePointFile(PROJECT.move, file);
+      return [
+        typeof added,
+        await store.projects.addSharePointFile(PROJECT.move, file),
+        (await store.projects.listSharePointFiles([PROJECT.move])).map((row) => [
+          row.filename,
+          row.sizeBytes,
+          row.addedBy,
+        ]),
+      ];
+    },
+  },
+  {
+    method: 'projects.removeSharePointFile',
+    name: 'one of the project’s own, once',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeSharePointFile(PROJECT.move, DOC.brief),
+      await store.projects.removeSharePointFile(PROJECT.portal, DOC.brief),
+      await store.projects.removeSharePointFile(PROJECT.portal, DOC.brief),
+      (await store.projects.listSharePointFiles([PROJECT.portal, PROJECT.move])).map(
+        (row) => row.id
+      ),
+    ],
+  },
+  {
+    method: 'projects.listTickets',
+    name: 'by project and deliverable, oldest first',
+    fixture,
+    run: async (store) => [
+      await store.projects.listTickets([PROJECT.move, PROJECT.portal, PROJECT.bobs]),
+      await store.projects.listTickets([]),
+    ],
+  },
+  {
+    method: 'projects.addTicket',
+    name: 'once per deliverable, and only on a deliverable of the project',
+    fixture,
+    run: async (store) => [
+      await store.projects.addTicket(PROJECT.portal, WORK.emails, 'ENG-12', ANN),
+      await store.projects.addTicket(PROJECT.portal, WORK.emails, 'ENG-12', BOB),
+      await store.projects.addTicket(PROJECT.move, WORK.emails, 'ENG-40', ANN),
+      (await store.projects.listTickets([PROJECT.portal]))
+        .filter((row) => row.deliverableId === WORK.emails)
+        .map((row) => [row.key, row.addedBy]),
+    ],
+  },
+  {
+    method: 'projects.removeTicket',
+    name: 'off one deliverable, kept on the other',
+    fixture,
+    run: async (store) => [
+      await store.projects.removeTicket(PROJECT.portal, WORK.flow, 'ENG-12'),
+      await store.projects.removeTicket(PROJECT.portal, WORK.flow, 'ENG-12'),
+      await store.projects.removeTicket(PROJECT.move, WORK.flow, 'HELP-7'),
+      (await store.projects.listTickets([PROJECT.portal, PROJECT.move])).map((row) => row.key),
     ],
   },
   {

@@ -81,7 +81,7 @@ function MilestoneCard({
   dispatch,
   act,
   today,
-}: TabProps & { milestone: MilestoneView; number: number }) {
+}: Omit<TabProps, 'reread'> & { milestone: MilestoneView; number: number }) {
   const { project } = state;
   const may = offers(project);
   const to = calls(project.id);
@@ -206,7 +206,7 @@ function DeliverableRow({
   dispatch,
   act,
   today,
-}: TabProps & { deliverable: DeliverableView }) {
+}: Omit<TabProps, 'reread'> & { deliverable: DeliverableView }) {
   const { project, me, busy } = state;
   const may = offers(project);
   const mine = deliverableOffers(project, me, deliverable);
@@ -243,6 +243,15 @@ function DeliverableRow({
           >
             Edit<span className="sr-only"> {deliverable.name}</span>
           </button>
+        ) : null}
+        {deliverable.tickets.length > 0 ? (
+          <span className="ml-2 inline-flex flex-wrap gap-1 align-middle">
+            {deliverable.tickets.map((key) => (
+              <Badge key={key} size="xs" variant="outline">
+                {key}
+              </Badge>
+            ))}
+          </span>
         ) : null}
       </span>
       <span className="flex min-w-0 items-center gap-2">

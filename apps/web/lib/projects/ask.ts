@@ -9,6 +9,7 @@
  * project's (lib/mcp-tools/projects), which change what they may change.
  */
 
+import { getDataStore } from '@renkei/db';
 import { resolveArtifactAccess } from '@/lib/chat/artifact-access';
 import { getAttachmentText } from '@/lib/chat/attachments';
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
@@ -16,6 +17,7 @@ import { getIdentityDisplay } from '@/lib/identity';
 import { sendRequest, type ProjectActor } from './acting';
 import { askBrief, type ProjectFileView } from './asking';
 import { loadProject, projectAccess } from './projects';
+import { sharePointFileText } from './sharepoint-folder';
 
 export const PROJECT_REQUEST_TOOL = 'project_send_request';
 export const PROJECT_FILE_TOOL = 'project_read_file';
@@ -59,7 +61,28 @@ function requestTool(actor: ProjectActor): LocalTool {
   };
 }
 
-function fileTool(subject: string, files: readonly ProjectFileView[]): LocalTool {
+/** A library file's text, as the asker may open it. */
+async function libraryText(subject: string, artifactId: string): Promise<string | null> {
+  const access = await resolveArtifactAccess(subject, artifactId);
+  return access ? getAttachmentText(artifactId, access.cipher) : null;
+}
+
+/** The text of a file the project keeps in SharePoint, as the asker may open it there. */
+async function sharePointText(
+  subject: string,
+  projectId: string,
+  fileId: string
+): Promise<string | null> {
+  const files = await getDataStore().projects.listSharePointFiles([projectId]);
+  const file = files.find((row) => row.id === fileId);
+  return file ? sharePointFileText(subject, file) : null;
+}
+
+function fileTool(
+  subject: string,
+  projectId: string,
+  files: readonly ProjectFileView[]
+): LocalTool {
   return {
     readOnly: true,
     def: {
@@ -76,8 +99,10 @@ function fileTool(subject: string, files: readonly ProjectFileView[]): LocalTool
       const wanted = typeof input.file === 'string' ? input.file.trim().toLowerCase() : '';
       const file = files.find((item) => item.filename.toLowerCase() === wanted);
       if (!file) return errorResult('The project has no file of that name.');
-      const access = await resolveArtifactAccess(subject, file.id);
-      const text = access ? await getAttachmentText(file.id, access.cipher) : null;
+      const text =
+        file.keptIn === 'sharepoint'
+          ? await sharePointText(subject, projectId, file.id)
+          : await libraryText(subject, file.id);
       if (!text) return errorResult(`“${file.filename}” has no text that can be read here.`);
       return textResult(
         text.length > FILE_TEXT_MAX_CHARS
@@ -104,7 +129,7 @@ export async function projectAsk(projectId: string, subject: string): Promise<Pr
     }),
     tools: [
       requestTool(actor),
-      ...(project.files.length > 0 ? [fileTool(subject, project.files)] : []),
+      ...(project.files.length > 0 ? [fileTool(subject, project.id, project.files)] : []),
     ],
     readOnly: access.role === 'stakeholder',
   };

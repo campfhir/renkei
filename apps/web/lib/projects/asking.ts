@@ -17,6 +17,7 @@
 import { isRecord } from '@renkei/guards';
 import { isUuid } from '@/lib/uuid';
 import { CHARTER_LISTS, charterInForce } from './charter';
+import type { FileMove } from './moving';
 import type { ProjectView } from './plan';
 import { canChangePlan, ROLE_LABEL, STATUS_LABEL, type ProjectRole } from './roles';
 
@@ -60,6 +61,21 @@ export interface ProjectFileView {
   sizeBytes: number;
   addedBy: string;
   addedAt: string;
+  /** Where the file is kept: the project's SharePoint folder, or Renkei while it has none. */
+  keptIn: 'sharepoint' | 'renkei';
+  /** Where it opens: in SharePoint, or as a download from Renkei. */
+  href: string;
+  /**
+   * How its move to SharePoint stands: for a file still in Renkei on a
+   * project that keeps its files in SharePoint; null for any other.
+   */
+  move: FileMove | null;
+  /** What it is about, as the organization's model or a person wrote it. */
+  title: string | null;
+  description: string | null;
+  tags: string[];
+  /** True while a file just added to SharePoint is being read and described. */
+  describing: boolean;
 }
 
 /** Whoever runs the plan answers requests. */

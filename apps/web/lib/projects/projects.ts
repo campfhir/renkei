@@ -7,15 +7,24 @@
 
 import { isUpdateStatus, updatesFor } from './updates';
 import { isRequestStatus, requestsFor, type ProjectFileView } from './asking';
-import { getDataStore, type AgentRecord, type ProjectRecord } from '@renkei/db';
+import {
+  getDataStore,
+  type AgentRecord,
+  type FileTransferRecord,
+  type ProjectFolder,
+  type ProjectRecord,
+} from '@renkei/db';
 import { openText, type ContentCipher } from '@/lib/chat/content-crypto';
 import { isUuid } from '@/lib/uuid';
 import type { ProjectBotView } from './bots';
 import { isApprovalRule, isCharterStatus, parseCharter, type CharterView } from './charter';
+import { isBeingDescribed } from './file-details';
+import { moveOf } from './moving';
 import { dayOf, type MemberView, type MilestoneView, type ProjectView } from './plan';
 import { createProjectKey, lockedReason, projectCipher } from './project-keys';
 import type { NewProjectRequest } from './requests';
 import { canOwnWork, isDeliverableStatus, isProjectRole, type ProjectRole } from './roles';
+import type { FolderView } from './sharepoint';
 import { parseDoneWhen } from './sign-off';
 
 export interface ProjectAccess {
@@ -43,6 +52,16 @@ export async function loadProjects(subject: string): Promise<ProjectView[]> {
   return viewsOf(subject, await getDataStore().projects.listForMember(subject));
 }
 
+const folderView = (folder: ProjectFolder | undefined): FolderView | null =>
+  folder
+    ? {
+        site: folder.siteName,
+        library: folder.libraryName,
+        path: folder.folderPath,
+        url: folder.webUrl,
+      }
+    : null;
+
 const iso = (instant: Date | null): string | null => (instant ? instant.toISOString() : null);
 
 /**
@@ -65,20 +84,31 @@ async function viewsOf(
     store.projects.listDeliverables(ids),
     cipher ? store.projects.listCharters(ids) : [],
   ]);
-  // Requests and files show on a project's own page, not in a list of projects.
-  const [requests, fileRows, updates] = cipher
+  // Requests, files and tickets show on a project's own page, not in a list of projects.
+  const [requests, fileRows, updates, tickets, folders, documents] = cipher
     ? await Promise.all([
         Promise.all(ids.map((id) => store.projects.listRequests(id))).then((lists) => lists.flat()),
         store.projects.listFiles(ids),
         Promise.all(ids.map((id) => store.projects.listUpdates(id))).then((lists) => lists.flat()),
+        store.projects.listTickets(ids),
+        store.projects.listFolders(ids),
+        store.projects.listSharePointFiles(ids),
       ])
-    : [[], [], []];
+    : [[], [], [], [], [], []];
   const artifacts = new Map(
     (fileRows.length > 0
       ? await store.artifacts.getMany(fileRows.map((file) => file.artifactId))
       : []
     ).map((artifact) => [artifact.id, artifact])
   );
+  // The transfers carrying library files to a project's SharePoint folder.
+  const carried = new Map<string, FileTransferRecord>();
+  const carrying = await Promise.all(
+    fileRows.flatMap((file) =>
+      file.moveTransferId ? [store.fileTransfers.get(file.moveTransferId)] : []
+    )
+  );
+  for (const transfer of carrying) if (transfer) carried.set(transfer.id, transfer);
   const opens = cipher !== null && cipher.unavailable === null ? cipher : null;
   const opened = (stored: string | null): string | null =>
     stored !== null && opens ? openText(stored, opens) : null;
@@ -90,7 +120,9 @@ async function viewsOf(
     if (agent) agents.set(agent.id, agent);
   const names = new Map(identities.map((row) => [row.subject, row.displayName ?? row.email]));
 
+  const now = Date.now();
   return projects.flatMap((project) => {
+    const folder = folders.find((row) => row.projectId === project.id);
     const people: MemberView[] = members
       .filter((member) => member.projectId === project.id)
       .flatMap((member) =>
@@ -130,6 +162,9 @@ async function viewsOf(
             reviewedAt: iso(deliverable.reviewedAt),
             reviewNote: opened(deliverable.reviewNote),
             helperAgentId: deliverable.helperAgentId,
+            tickets: tickets
+              .filter((ticket) => ticket.deliverableId === deliverable.id)
+              .map((ticket) => ticket.key),
           })),
       }));
     const versions: CharterView[] = charters
@@ -209,23 +244,51 @@ async function viewsOf(
           postedAt: iso(update.postedAt),
           createdAt: update.createdAt.toISOString(),
         })),
-        files: fileRows
-          .filter((file) => file.projectId === project.id)
-          .flatMap((file): ProjectFileView[] => {
-            const artifact = artifacts.get(file.artifactId);
-            return artifact
-              ? [
-                  {
-                    id: artifact.id,
-                    filename: artifact.filename,
-                    contentType: artifact.contentType,
-                    sizeBytes: Number(artifact.sizeBytes),
-                    addedBy: file.addedBy,
-                    addedAt: file.createdAt.toISOString(),
-                  },
-                ]
-              : [];
-          }),
+        files: [
+          ...fileRows
+            .filter((file) => file.projectId === project.id)
+            .flatMap((file): ProjectFileView[] => {
+              const artifact = artifacts.get(file.artifactId);
+              return artifact
+                ? [
+                    {
+                      id: artifact.id,
+                      filename: artifact.filename,
+                      contentType: artifact.contentType,
+                      sizeBytes: Number(artifact.sizeBytes),
+                      addedBy: file.addedBy,
+                      addedAt: file.createdAt.toISOString(),
+                      keptIn: 'renkei',
+                      href: `/api/chat/attachments/${artifact.id}`,
+                      move: folder ? moveOf(carried.get(file.moveTransferId ?? '') ?? null) : null,
+                      // A library file's own digest says what it is about.
+                      title: null,
+                      description: artifact.summary,
+                      tags: artifact.keywords,
+                      describing: false,
+                    },
+                  ]
+                : [];
+            }),
+          ...documents
+            .filter((file) => file.projectId === project.id)
+            .map((file): ProjectFileView => ({
+              id: file.id,
+              filename: file.filename,
+              contentType: file.contentType,
+              sizeBytes: file.sizeBytes,
+              addedBy: file.addedBy,
+              addedAt: file.createdAt.toISOString(),
+              keptIn: 'sharepoint',
+              href: file.webUrl,
+              move: null,
+              title: file.title,
+              description: file.description,
+              tags: file.tags,
+              describing: isBeingDescribed(file, now),
+            })),
+        ].sort((a, b) => a.addedAt.localeCompare(b.addedAt)),
+        folder: folderView(folder),
         locked: cipher ? lockedReason(cipher) : null,
       },
     ];

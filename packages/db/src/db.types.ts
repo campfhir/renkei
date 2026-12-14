@@ -1680,10 +1680,19 @@ export interface ProjectDeliverables {
   updated_at: Generated<Timestamp>;
 }
 
+export interface ProjectDeliverableTickets {
+  added_by: string;
+  created_at: Generated<Timestamp>;
+  deliverable_id: string;
+  project_id: string;
+  ticket_key: string;
+}
+
 export interface ProjectFiles {
   added_by: string;
   artifact_id: string;
   created_at: Generated<Timestamp>;
+  move_transfer_id: string | null;
   project_id: string;
 }
 
@@ -1730,6 +1739,36 @@ export interface Projects {
   owner_subject: string;
   target_date: string | null;
   updated_at: Generated<Timestamp>;
+}
+
+export interface ProjectSharepointFiles {
+  added_by: string;
+  content_type: string;
+  created_at: Generated<Timestamp>;
+  description: string | null;
+  details_at: Timestamp | null;
+  details_status: Generated<string>;
+  drive_id: string;
+  filename: string;
+  id: Generated<string>;
+  item_id: string;
+  project_id: string;
+  size_bytes: Int8;
+  tags: Generated<string[]>;
+  title: string | null;
+  web_url: string;
+}
+
+export interface ProjectSharepointFolders {
+  drive_id: string;
+  folder_id: string;
+  folder_path: string;
+  library_name: string;
+  project_id: string;
+  set_at: Generated<Timestamp>;
+  set_by: string;
+  site_name: string;
+  web_url: string;
 }
 
 export interface ProjectUpdates {
@@ -2372,10 +2411,13 @@ export interface DB {
   project_charter_approvals: ProjectCharterApprovals;
   project_charters: ProjectCharters;
   project_deliverables: ProjectDeliverables;
+  project_deliverable_tickets: ProjectDeliverableTickets;
   project_files: ProjectFiles;
   project_members: ProjectMembers;
   project_milestones: ProjectMilestones;
   project_requests: ProjectRequests;
+  project_sharepoint_files: ProjectSharepointFiles;
+  project_sharepoint_folders: ProjectSharepointFolders;
   project_updates: ProjectUpdates;
   projects: Projects;
   prompt_libraries: PromptLibraries;

@@ -1,7 +1,8 @@
 # Projects — design
 
 Written 2026-12-13, with stage 2, and brought up to date with each stage
-since. All six stages are code.
+since. All six stages are code; tickets on a deliverable came after
+them, the first step of tying a project to Jira and SharePoint.
 
 ## What a project is
 
@@ -21,7 +22,9 @@ It is not Jira either. A team whose work lives in Jira keeps it there, and
 the Jira Admin connector (`docs/project-management-design.md`) takes the
 legwork around it. Projects are for work with no Jira space, and for the
 people around a project — a sponsor, a client lead — who would never open
-one.
+one. Where a deliverable's work is tracked in Jira or Service Management,
+the deliverable is tied to those tickets and shows them ("Tickets",
+below); the plan stays here and the tickets stay there.
 
 ## Roles
 
@@ -62,6 +65,15 @@ Migration 239, behind `getDataStore().projects`:
 - `project_requests` and `project_files` (migration 244), and
   `chats.project_id` for a chat about a project ("Asking, requests and
   files", below).
+- `project_deliverable_tickets` (migration 247) — the keys of the Jira
+  and Service Management tickets a deliverable is tied to ("Tickets",
+  below).
+- `project_sharepoint_folders` and `project_sharepoint_files` (migration
+  248) — the SharePoint folder a project keeps its files in, and the
+  files it keeps there ("Asking, requests and files", below).
+  `project_files.move_transfer_id` (migration 249) names the transfer
+  carrying a library file there, and migration 250 adds what a
+  SharePoint file is about (title, description, tags).
 - `project_updates` (migration 245) — the updates posted to the project
   and the one draft of the next ("Updates", below).
 - `project_bots` (migration 242) — the bots on a project, who brought
@@ -138,6 +150,29 @@ Nobody else can set a deliverable to done, or open a done one again.
 Each deliverable has a page (`/projects/[id]/deliverables/[id]`) with
 what done looks like as a list its owner ticks off, who signs it off, and
 the step it is at.
+
+## Tickets
+
+A deliverable can be tied to the Jira and Service Management tickets its
+work is tracked in, up to twenty (`lib/projects/tickets.ts`). Whoever
+changes the plan, or the deliverable's owner (and the bot it was handed
+to, `project_deliverable_ticket`), ties one by its key or a pasted link
+and takes it off again. Only the key is kept, plain: a key is the
+handle, as a name is.
+
+A ticket's title and status are Jira's, read each time the deliverable's
+page is opened, as the person looking (`ticket-cards.ts`): on their own
+Jira connection, else an organization account open to them
+(`docs/organization-accounts.md`). Someone with neither sees the keys
+alone and is pointed at Connectors; a ticket Jira will not show them
+shows as its key. The project never shows a person what Jira would not.
+The Plan names a deliverable's tickets beside it, without asking Jira.
+
+A ticket only shows. Its status never moves the deliverable, and tying
+or untying one changes nothing in Jira: done is still a sign-off.
+
+Left for later: making a ticket from a deliverable, the customer-portal
+link for a Service Management ticket, and tickets in the weekly update.
 
 ## Bots
 
@@ -237,6 +272,80 @@ project opens it (`resolveArtifactAccess`) and the assistant reads it.
 Everyone but a stakeholder adds and removes them; taking one off leaves
 it in its owner's library.
 
+**Files in SharePoint.** A project is kept in Renkei, as above, until
+its manager chooses a SharePoint folder for it on the Files tab: a site
+found by name, one of its libraries, and a folder in it as deep as
+wanted, or the library's top (`project_sharepoint_folders`;
+`folder-picker.model.ts` says what each step asks). From then on a file
+added to the project goes into that folder, under its own name and
+beside any file of that name already there, and the project keeps a
+pointer to it (`project_sharepoint_files`): the drive, the item, its
+name and its address. Nothing of it is kept in Renkei.
+
+Every SharePoint call goes out as the person acting — on their own
+Microsoft sign-in when they have one, else on a SharePoint organization
+account open to them (`connectionFor('sharepoint')`), and an account
+kept to reading neither chooses a folder nor adds a file. So the picker
+shows a manager only what SharePoint shows them, a file is written by
+whoever added it, and the assistant reads a file as its asker. A file in
+SharePoint is outside the project key: who opens it is SharePoint's to
+decide, and someone on the project without access to the folder sees the
+file's name and a link SharePoint will refuse.
+
+Taking a file off the project leaves it in SharePoint. The manager can
+choose another folder, or go back to keeping new files in Renkei; either
+way the files already added stay where they are and on the project. A
+bot adds no file to SharePoint and chooses no folder.
+
+**Files from before the folder.** Choosing a folder also moves the
+files the project already kept in Renkei (`moveFiles` in
+`lib/projects/acting.ts`; `lib/projects/moving.ts` says what a file
+shows meanwhile). Each goes as a background transfer of the manager's
+own (`lib/transfers`, the worker's `filetransfers/move`), written to
+SharePoint as them, resumable, and named in `project_files.move_transfer_id`
+so the Files tab shows how far it has got. When Graph says a file is
+whole and its size is the file's, the worker swaps the project's row for
+a pointer to it in SharePoint, under who added it and when
+(`handlers/project-file-arrived.ts`, `projects.fileMoved`), and deletes
+the library file — unless something besides this project still uses it
+(a chat it was sent in, a space, a share, another project), in which
+case it stays in its owner's library and only leaves the project.
+
+A move that paused (a sign-in lapsed) or did not finish (no room, an
+empty file) leaves the file in Renkei with the reason beside it, and
+the manager's "Move them now" picks up every file not on its way. A
+file SharePoint already has under that name is put beside it, not over
+it. Going back to Renkei for new files stops nothing already moving.
+
+**What a file is about.** Once a file is in the project's folder the
+organization's model reads it and says what it is: a title, a
+description, tags, and a value for each of the library's columns the
+file plainly answers (`lib/projects/describe-file.ts`; what is asked and
+what of the answer is kept is `file-details.ts`). The text is the
+file's own, or OCR's for a scan or a picture where the organization has
+OCR, redacted as an upload's is. The title, description and tags are
+kept on the project (`project_sharepoint_files`, migration 250) and
+shown on the Files tab; the title goes to the library's Title column —
+the file is never renamed — and the column values to their columns, in
+one write to the file's fields as the person who added or looked at it.
+
+Only columns whose values can be checked are offered to the model:
+text, choice, number, yes/no and date, each value held to what the
+column takes (a choice must be one the column offers, a date a real
+day). People, lookups and managed metadata point at things in
+SharePoint the model cannot name and are left to people, as are hidden
+and read-only columns.
+
+This is advisory and never holds up an upload, like a library file's
+digest, and sits behind the same organization switch (summaries, admin →
+Settings): while it is off no file's text goes to a model. A file is
+described after the response that added it, or the next time someone who
+keeps the project's files looks at them — which is how a file that
+moved over from Renkei gets its details. Anyone who keeps the files can
+correct the title, description and tags ("Details"); the title is
+written through to SharePoint, and the columns are edited there. A file
+still in Renkei shows its library summary and keywords instead.
+
 Left for later: project memory and the assistant's own instructions, a
 bot answering a stakeholder, and chats shared with the whole project.
 
@@ -283,7 +392,8 @@ a name, what it is for, when, who, and a starter plan or a blank one.
 the People, Ask, Updates, Requests and Files, and a page for each deliverable.
 Behaviour is in the models beside the components (`new-project.model.ts`,
 `project-screen.model.ts`, `bot-work.model.ts`, `ask-tab.model.ts`,
-`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`) and the rules in
+`updates-tab.model.ts`, `requests-tab.model.ts`, `files-tab.model.ts`,
+`tickets-card.model.ts`) and the rules in
 `lib/projects/` (`roles.ts`, `charter.ts`, `sign-off.ts`, `bots.ts`,
 `asking.ts`, `updates.ts`); `e2e/projects.spec.ts` walks the paths end
 to end: a stakeholder's read-only view, and a charter and a deliverable
@@ -324,6 +434,19 @@ Alt+P opens Projects; Spaces moved to Alt+S.
   project manager only.
 - The project manager or the product owner answers a request.
 - Everyone but a stakeholder keeps the project's files.
+- A project's files go to SharePoint once the project has a folder of
+  its own there, chosen by its manager; there is no organization-wide
+  root they fall under.
+- SharePoint is written and read as the person acting, on their own
+  Microsoft sign-in first and a SharePoint organization account second.
+- A file in SharePoint is outside the project key; SharePoint's own
+  permissions decide who opens it.
+- A file moved to SharePoint is deleted from Renkei once SharePoint
+  holds all of it.
+- A file's details are written by the model without asking and can be
+  corrected afterwards; the title goes in the Title column and the file
+  keeps its name; people, lookup and managed-metadata columns are left
+  to people.
 
 - Work is assigned to a person, never to a bot: the person is
   accountable and delegates to their own bots.

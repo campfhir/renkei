@@ -11,6 +11,7 @@
  */
 
 import type { ProjectFileView, RequestView } from './asking';
+import type { FolderView } from './sharepoint';
 import type { ProjectBotView } from './bots';
 import type { ApprovalRule, CharterView } from './charter';
 import type { DeliverableStatus, ProjectRole } from './roles';
@@ -45,6 +46,8 @@ export interface DeliverableView {
   reviewNote: string | null;
   /** The bot helping with it, one its owner brought in; null for none. */
   helperAgentId: string | null;
+  /** The keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
+  tickets: string[];
 }
 
 /** The sign-off fields of a deliverable nobody has handed in or written a list for. */
@@ -55,6 +58,7 @@ export const NOT_HANDED_IN = {
   reviewedAt: null,
   reviewNote: null,
   helperAgentId: null,
+  tickets: [],
 } satisfies Partial<DeliverableView>;
 
 export interface MilestoneView {
@@ -89,6 +93,8 @@ export interface ProjectView {
   updates: UpdateView[];
   /** The files it holds, oldest first. Empty in a list of projects. */
   files: ProjectFileView[];
+  /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
+  folder: FolderView | null;
   /** Why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }

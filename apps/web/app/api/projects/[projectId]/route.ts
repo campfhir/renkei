@@ -6,9 +6,11 @@
  */
 
 import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { jsonError, readJsonBody } from '@/lib/chat/route-support';
+import { canKeepFiles } from '@/lib/projects/asking';
+import { deferDescribe } from '@/lib/projects/describe-file';
 import { deleteProjectKey } from '@/lib/projects/project-keys';
 import { loadProject } from '@/lib/projects/projects';
 import { readProjectChange } from '@/lib/projects/requests';
@@ -25,6 +27,9 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
   const view = await loadProject(ready.session.subject, projectId);
+  // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
+  if (view?.folder && canKeepFiles(ready.access.role))
+    deferDescribe(ready.session.subject, projectId, after);
   return view ? NextResponse.json(view) : noSuchProject();
 }
 

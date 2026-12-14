@@ -49,6 +49,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-13',
     entries: [
       {
+        kind: 'added',
+        title: 'SharePoint files described for you',
+        detail:
+          'With summaries switched on for the organization, a file added to a project’s SharePoint folder is read (by OCR for a scan) and given a title, a description and tags, and the library’s own columns are filled in where the file answers them. The file keeps its name. Open Details on the Files tab to correct what was written.',
+      },
+      {
+        kind: 'added',
+        title: 'A project’s files in SharePoint',
+        detail:
+          'A project manager can choose a SharePoint folder on the project’s Files tab. Files added after that go into the folder as whoever added them, and the project links to them there; SharePoint decides who can open them. The files the project already had move there in the background, and each is deleted from Renkei once SharePoint has it. A project with no folder keeps its files in Renkei as before.',
+      },
+      {
+        kind: 'added',
+        title: 'Tickets on a deliverable',
+        detail:
+          'A project’s deliverable can be tied to the Jira and Service Management tickets its work is tracked in, by key or pasted link. Its page shows each ticket’s title and status as Jira shows them to you, and the plan names them beside the deliverable. A ticket’s status never changes the deliverable’s: done is still a sign-off.',
+      },
+      {
         kind: 'changed',
         title: 'Fabric page and Tools page removed',
         detail:

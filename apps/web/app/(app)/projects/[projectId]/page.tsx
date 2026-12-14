@@ -1,6 +1,9 @@
 import { notFound, redirect } from 'next/navigation';
+import { after } from 'next/server';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
+import { canKeepFiles } from '@/lib/projects/asking';
+import { deferDescribe } from '@/lib/projects/describe-file';
 import { dayOf } from '@/lib/projects/plan';
 import { loadProject } from '@/lib/projects/projects';
 import ProjectScreen from '../_components/project-screen';
@@ -24,6 +27,9 @@ export default async function ProjectPage({
   if (!session) redirect(signInUrl(`/projects/${projectId}`));
   const project = await loadProject(session.subject, projectId);
   if (!project) notFound();
+  // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
+  if (tabOf(tab) === 'files' && project.folder && canKeepFiles(project.myRole))
+    deferDescribe(session.subject, projectId, after);
   return (
     <ProjectScreen
       project={project}

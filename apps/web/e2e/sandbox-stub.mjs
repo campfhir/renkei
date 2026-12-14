@@ -3470,7 +3470,36 @@ function handleJiraSite(request, url, response, path) {
   return jiraError(response, 404, 'The stub does not answer that path.');
 }
 
+/**
+ * Tickets a project's deliverable is tied to (lib/projects/ticket-cards.ts):
+ * one in Jira, one in Service Management. Any other key is Jira's 404, as
+ * for a ticket the person may not open.
+ */
+const JIRA_TICKETS = new Map([
+  [
+    'ENG-789',
+    {
+      summary: 'Login fails on Safari',
+      status: { name: 'In Progress', statusCategory: { key: 'indeterminate' } },
+    },
+  ],
+  [
+    'HELP-12',
+    {
+      summary: 'Cannot reset my password',
+      status: { name: 'Waiting for customer', statusCategory: { key: 'new' } },
+    },
+  ],
+]);
+
 function handleJiraAdmin(request, url, response) {
+  const ticket = /^\/jira\/[^/]+\/rest\/api\/3\/issue\/([^/]+)$/.exec(url.pathname);
+  if (ticket && request.method === 'GET') {
+    const fields = JIRA_TICKETS.get(decodeURIComponent(ticket[1]));
+    return fields
+      ? json(response, 200, { key: ticket[1], fields })
+      : jiraError(response, 404, 'Issue does not exist or you do not have permission to see it.');
+  }
   const siteLookups =
     /^\/jira\/[^/]+(\/rest\/api\/3\/(?:role|user|user\/search|group\/bulk|fieldconfigurationscheme\/project|permissionscheme\/\d+|notificationscheme\/\d+))$/.exec(
       url.pathname
@@ -4038,6 +4067,57 @@ const GRAPH_ITEMS = new Map([
   ],
 ]);
 
+/**
+ * The Intranet site's one library, for a project's SharePoint folder
+ * (lib/projects/sharepoint-folder.ts): its top holds a "Projects" folder
+ * and a file, and "Projects" is empty. Keyed by the decoded path.
+ */
+const SHAREPOINT_SITE = 'contoso.sharepoint.com,site-1,web-1';
+const SHAREPOINT_DOCS = 'https://contoso.sharepoint.com/sites/intranet/Shared%20Documents';
+const SHAREPOINT_PROJECTS = {
+  id: 'folder-projects',
+  name: 'Projects',
+  webUrl: `${SHAREPOINT_DOCS}/Projects`,
+  folder: { childCount: 0 },
+  parentReference: { driveId: 'drive-docs', path: '/drives/drive-docs/root:' },
+};
+const SHAREPOINT_LIBRARY = new Map([
+  [`/sites/${SHAREPOINT_SITE}`, { id: SHAREPOINT_SITE, displayName: 'Intranet' }],
+  [`/sites/${SHAREPOINT_SITE}/drives`, { value: [{ id: 'drive-docs', name: 'Documents' }] }],
+  ['/drives/drive-docs', { name: 'Documents', sharePointIds: { siteId: SHAREPOINT_SITE } }],
+  [
+    '/drives/drive-docs/root',
+    { id: 'root-docs', name: 'root', webUrl: SHAREPOINT_DOCS, folder: { childCount: 2 }, root: {} },
+  ],
+  [
+    '/drives/drive-docs/root/children',
+    { value: [SHAREPOINT_PROJECTS, { id: 'file-handbook', name: 'Handbook.docx', file: {} }] },
+  ],
+  ['/drives/drive-docs/items/folder-projects', SHAREPOINT_PROJECTS],
+  // The library's columns: three a file's details may fill, and ones left to people or SharePoint.
+  [
+    '/drives/drive-docs/list/columns',
+    {
+      value: [
+        { name: 'Title', displayName: 'Title', text: {} },
+        {
+          name: 'DocType',
+          displayName: 'Document type',
+          choice: { choices: ['Brief', 'Contract', 'Report'] },
+        },
+        { name: 'Client', displayName: 'Client', text: {} },
+        { name: 'ReviewDate', displayName: 'Review by', dateTime: {} },
+        { name: 'Owner', displayName: 'Owner', personOrGroup: {} },
+        { name: 'Modified', displayName: 'Modified', readOnly: true, dateTime: {} },
+      ],
+    },
+  ],
+  ['/drives/drive-docs/items/folder-projects/children', { value: [] }],
+]);
+
+/** The fields written to a library file, by its item id (file names are a test's own). */
+const SHAREPOINT_FIELDS = new Map();
+
 function handleGraph(request, url, response) {
   const path = url.pathname.replace(/^\/graph\/v1\.0/, '');
   if (!request.headers.authorization) {
@@ -4047,6 +4127,49 @@ function handleGraph(request, url, response) {
   }
   if (request.method === 'GET' && GRAPH_ITEMS.has(path)) {
     return json(response, 200, GRAPH_ITEMS.get(path));
+  }
+  const library = decodeURIComponent(path);
+  if (request.method === 'GET' && SHAREPOINT_LIBRARY.has(library)) {
+    return json(response, 200, SHAREPOINT_LIBRARY.get(library));
+  }
+  // A file's fields in the library: kept as written, for a spec to read back.
+  const fields = /^\/drives\/drive-docs\/items\/([^:/]+)\/listItem\/fields$/.exec(library);
+  if (fields && request.method === 'PATCH') {
+    void readBody(request).then((body) => {
+      SHAREPOINT_FIELDS.set(fields[1], { ...SHAREPOINT_FIELDS.get(fields[1]), ...body });
+      json(response, 200, SHAREPOINT_FIELDS.get(fields[1]));
+    });
+    return;
+  }
+  if (fields && request.method === 'GET') {
+    return json(response, 200, SHAREPOINT_FIELDS.get(fields[1]) ?? {});
+  }
+  // A larger file, or one moved in the background, goes up in a session:
+  // the address to send its pieces to is this stub's own.
+  const session = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/createUploadSession$/.exec(
+    library
+  );
+  if (request.method === 'POST' && session) {
+    request.resume();
+    return json(response, 200, {
+      uploadUrl: `http://${request.headers.host}/graph-upload/${encodeURIComponent(session[2])}`,
+    });
+  }
+  // A file put in a folder of the library: taken under its own name.
+  const put = /^\/drives\/drive-docs\/items\/([^:/]+):\/([^:/]+):\/content$/.exec(library);
+  if (request.method === 'PUT' && put) {
+    let size = 0;
+    request.on('data', (chunk) => (size += chunk.length));
+    request.on('end', () =>
+      json(response, 201, {
+        id: `file-${put[2]}`,
+        name: put[2],
+        size,
+        webUrl: `${SHAREPOINT_DOCS}/Projects/${encodeURIComponent(put[2])}`,
+        file: {},
+      })
+    );
+    return;
   }
   return json(response, 404, {
     error: {
@@ -4178,6 +4301,27 @@ const server = createServer((request, response) => {
   // for: see handleAtlassian, handleGraph and handleAzureSpeech.
   if (url.pathname.startsWith('/atlassian/')) return handleAtlassian(request, url, response);
   if (url.pathname.startsWith('/graph/v1.0/')) return handleGraph(request, url, response);
+  // A Graph upload session's pieces (handleGraph hands out the address).
+  // What has arrived is read off each piece's own Content-Range: the
+  // last piece answers with the file as the library took it.
+  if (request.method === 'PUT' && url.pathname.startsWith('/graph-upload/')) {
+    const name = decodeURIComponent(url.pathname.slice('/graph-upload/'.length));
+    const range = /^bytes \d+-(\d+)\/(\d+)$/.exec(request.headers['content-range'] ?? '');
+    request.resume();
+    request.on('end', () => {
+      if (!range) return json(response, 400, { error: { code: 'invalidRange' } });
+      const [next, total] = [Number(range[1]) + 1, Number(range[2])];
+      if (next < total) return json(response, 202, { nextExpectedRanges: [`${next}-`] });
+      json(response, 201, {
+        id: `file-${name}`,
+        name,
+        size: total,
+        webUrl: `${SHAREPOINT_DOCS}/Projects/${encodeURIComponent(name)}`,
+        file: {},
+      });
+    });
+    return;
+  }
   if (url.pathname.startsWith('/azure-speech/')) return handleAzureSpeech(request, url, response);
   if (request.headers.authorization !== `Bearer ${API_KEY}`) {
     return error(response, 401, 'unauthorized');

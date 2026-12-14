@@ -9,7 +9,8 @@
  * a bot brought in and handed a deliverable, which it works on and
  * hands in itself, and a stakeholder asking the project's assistant,
  * which sends their request for the manager to take on, with a file the
- * whole project opens.
+ * whole project opens; and a deliverable tied to its Jira tickets, read
+ * by someone with Jira and by someone without.
  *
  * The rules are the model tests': what Create sends and when it is on
  * (new-project.model.test.ts), what each role is offered and what a form
@@ -23,9 +24,16 @@
 
 import { randomUUID } from 'node:crypto';
 import { test, expect } from './fixtures';
-import { APP_BASE_URL } from './constants';
+import { APP_BASE_URL, LLM_STUB_REPLY, SANDBOX_STUB_URL } from './constants';
 import { createPerson, signIn } from './support/person';
 import { createAgent } from './support/agents';
+import {
+  addConnectors,
+  connectJira,
+  connectThrough,
+  registerMicrosoft,
+} from './support/connectors';
+import { digestsReady } from './support/digests';
 import { reviewShot } from './support/screens';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -655,10 +663,14 @@ test.describe('a project’s updates', () => {
     const next = main.getByRole('region', { name: 'Next update' });
     const updates = main.getByRole('region', { name: 'Updates', exact: true });
     await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
-    // The draft's words are a model's or the plain facts; either way it names what comes next.
+    // The draft's words are the plain facts, which name what comes next, or
+    // the organization's model's: the stand-in's one reply, when a spec that
+    // needs a default model has left it on (support/digests.ts).
     await next.getByRole('button', { name: 'Draft this week’s update' }).click();
     const box = next.getByLabel('Draft update');
-    await expect(box).toHaveValue(/Design signed off/, { timeout: 60_000 });
+    await expect(box).toHaveValue(new RegExp(`Design signed off|${LLM_STUB_REPLY}`), {
+      timeout: 60_000,
+    });
     await reviewShot(page, { path: testInfo.outputPath('update-draft.png'), fullPage: true });
 
     // Nobody else sees a draft.
@@ -703,6 +715,101 @@ test.describe('a project’s updates', () => {
   });
 });
 
+test.describe('a deliverable’s tickets', () => {
+  // Registering the organization's Jira app is an operator's.
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('a deliverable is tied to its tickets, which show as Jira has them to whoever can read them', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const stakeholder = await createPerson(request, { displayName: `Alan ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Tickets ${tag}`,
+        members: [{ subject: stakeholder.subject, role: 'stakeholder', note: null }],
+        milestones: [{ name: 'Sign-in fixed', dueDate: null, deliverables: ['Safari sign-in'] }],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+    const loaded = await page.request.get(`/api/projects/${projectId}`);
+    const plan: { milestones: { deliverables: { id: string }[] }[] } = await loaded.json();
+    const deliverablePath = `/projects/${projectId}/deliverables/${plan.milestones[0].deliverables[0].id}`;
+
+    await connectJira(page);
+    await page.goto(deliverablePath);
+    await hydrated(page);
+    const tickets = page.getByRole('main').getByRole('region', { name: 'Tickets' });
+    const box = tickets.getByLabel('Ticket key or link');
+    const add = tickets.getByRole('button', { name: 'Add', exact: true });
+    await expect(
+      tickets.getByText('Tie this to the Jira or Service Management tickets')
+    ).toBeVisible();
+    await expect(add).toBeDisabled();
+
+    // A key typed in lower case goes out as the ticket's key, and Jira's answer is drawn.
+    await box.fill('eng-789');
+    const sent = page.waitForRequest(
+      (call) => call.method() === 'POST' && call.url().endsWith('/tickets')
+    );
+    await add.click();
+    expect((await sent).postDataJSON()).toEqual({ ticket: 'ENG-789' });
+    const first = tickets.getByRole('listitem', { name: 'ENG-789' });
+    await expect(first.getByText('Login fails on Safari')).toBeVisible();
+    await expect(first.getByText('In Progress')).toBeVisible();
+    await expect(first.getByRole('link', { name: 'ENG-789' })).toHaveAttribute(
+      'href',
+      /\/browse\/ENG-789$/
+    );
+    await expect(box).toHaveValue('');
+
+    // A Service Management ticket by its pasted link, and one Jira will not show.
+    await box.fill('https://acme.atlassian.net/servicedesk/customer/portal/3/HELP-12');
+    await add.click();
+    await expect(
+      tickets.getByRole('listitem', { name: 'HELP-12' }).getByText('Waiting for customer')
+    ).toBeVisible();
+    await box.fill('ENG-1');
+    await add.click();
+    const unread = tickets.getByRole('listitem', { name: 'ENG-1', exact: true });
+    await expect(unread.getByText('Jira did not show you this ticket.')).toBeVisible();
+    await unread.getByRole('button', { name: 'Take ENG-1 off' }).click();
+    await expect(unread).toHaveCount(0);
+
+    await reviewShot(page, { path: testInfo.outputPath('tickets.png'), fullPage: true });
+
+    // The plan names them beside the deliverable.
+    await page.goto(`/projects/${projectId}?tab=plan`);
+    const row = page.getByRole('main').getByRole('listitem', { name: 'Safari sign-in' });
+    await expect(row.getByText('ENG-789')).toBeVisible();
+    await expect(row.getByText('HELP-12')).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('tickets-plan.png'), fullPage: true });
+
+    // A stakeholder with no Jira sees which tickets, not what they say, and ties none.
+    const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
+    await signIn(context, stakeholder);
+    try {
+      const theirs = await context.newPage();
+      await theirs.goto(deliverablePath);
+      const view = theirs.getByRole('main').getByRole('region', { name: 'Tickets' });
+      await expect(view.getByRole('listitem', { name: 'ENG-789' })).toBeVisible();
+      await expect(view.getByText('Login fails on Safari')).toHaveCount(0);
+      await expect(view.getByText('Connect Jira to see what these tickets say')).toBeVisible();
+      await expect(view.getByLabel('Ticket key or link')).toHaveCount(0);
+      const refused = await theirs.request.post(`/api${deliverablePath}/tickets`, {
+        data: { ticket: 'ENG-2' },
+      });
+      expect(refused.status()).toBe(403);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const created = await page.request.post('/api/projects', {
@@ -727,4 +834,198 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
+});
+
+test.describe('a project’s SharePoint folder', () => {
+  // Registering the organization's Microsoft app is an operator's.
+  test.use({ roles: ['renkei-user', 'renkei-operator'] });
+
+  test('the manager chooses a SharePoint folder: the files from before move there, and new ones go there', async ({
+    page,
+    person: _person,
+    browser,
+    request,
+  }, testInfo) => {
+    const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
+    const contributor = await createPerson(request, { displayName: `Grace ${tag}` });
+    const created = await page.request.post('/api/projects', {
+      data: {
+        name: `Folder ${tag}`,
+        members: [{ subject: contributor.subject, role: 'contributor', note: null }],
+        milestones: [],
+      },
+    });
+    expect(created.status(), await created.text()).toBe(201);
+    const { projectId } = await created.json();
+
+    await registerMicrosoft(page.request);
+    await addConnectors(page.request, ['microsoft']);
+    await connectThrough(page, '/api/microsoft/authorize');
+    // Summaries on and the stand-in the organization's model, for a file's details.
+    await digestsReady(request);
+
+    await page.goto(`/projects/${projectId}?tab=files`);
+    await hydrated(page);
+    const files = page.getByRole('main').getByRole('region', { name: 'Files' });
+    await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
+
+    // A file added before there is a folder is kept in Renkei.
+    await files.getByLabel('File to add').setInputFiles({
+      name: `early-${tag}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`Written before ${tag} had a folder.\n`),
+    });
+    const early = files.getByRole('link', { name: `early-${tag}.txt` });
+    const inRenkei = (await early.getAttribute('href')) ?? '';
+    expect(inRenkei).toMatch(/^\/api\/chat\/attachments\//);
+
+    // Site, library, folder: each step lists what SharePoint shows this person.
+    await files.getByRole('button', { name: 'Keep files in SharePoint' }).click();
+    const picker = page.getByRole('dialog', { name: 'Keep files in SharePoint' });
+    const keep = picker.getByRole('button', { name: 'Keep files here' });
+    await expect(keep).toBeDisabled();
+    await picker.getByRole('button', { name: 'Intranet' }).click();
+    await picker.getByRole('button', { name: 'Documents' }).click();
+    await expect(keep).toBeEnabled();
+    // Of the library's top, only its folders are offered.
+    await expect(picker.getByText('Handbook.docx')).toHaveCount(0);
+    await picker.getByRole('button', { name: 'Projects' }).click();
+    await expect(picker.getByText('No folders in here.')).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('folder-picker.png') });
+    const chosen = page.waitForRequest(
+      (call) => call.method() === 'PUT' && call.url().endsWith('/folder')
+    );
+    await keep.click();
+    expect((await chosen).postDataJSON()).toEqual({
+      driveId: 'drive-docs',
+      folderId: 'folder-projects',
+    });
+    await expect(picker).toHaveCount(0);
+    await expect(
+      files.getByText('New files go to SharePoint: Intranet › Documents › Projects.')
+    ).toBeVisible();
+
+    // The file from before follows by itself: the project links to it in
+    // SharePoint, and Renkei no longer has it.
+    await expect(early).toHaveAttribute(
+      'href',
+      `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/early-${tag}.txt`,
+      { timeout: 30_000 }
+    );
+    await expect(files.getByText('still in Renkei')).toHaveCount(0);
+    expect((await page.request.get(inRenkei)).status()).toBe(404);
+
+    // A file added now is SharePoint's: the project links to it there.
+    const sent = page.waitForRequest(
+      (call) => call.method() === 'PUT' && call.url().includes('/files/upload')
+    );
+    await files.getByLabel('File to add').setInputFiles({
+      name: `brief-${tag}.txt`,
+      mimeType: 'text/plain',
+      buffer: Buffer.from(`The brief for ${tag}.\n`),
+    });
+    await sent;
+    const link = files.getByRole('link', { name: `brief-${tag}.txt` });
+    await expect(link).toHaveAttribute(
+      'href',
+      `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/brief-${tag}.txt`
+    );
+    await expect(
+      files
+        .getByRole('listitem')
+        .filter({ hasText: `brief-${tag}.txt` })
+        .getByText('SharePoint', { exact: true })
+    ).toBeVisible();
+    await reviewShot(page, { path: testInfo.outputPath('files-sharepoint.png'), fullPage: true });
+
+    // The organization's model says what a file added to SharePoint is
+    // about: kept on the project, and written to the library's columns.
+    const details = {
+      title: `Onboarding contract ${tag}`,
+      summary: 'The contract for the client onboarding portal.',
+      keywords: ['contract', 'onboarding'],
+      columns: [
+        { name: 'DocType', value: 'contract' },
+        { name: 'Client', value: 'Acme Ltd' },
+        { name: 'ReviewDate', value: '2027-03-12' },
+        // Not a column the model may fill, and not a type the library offers.
+        { name: 'Owner', value: 'Ada Lovelace' },
+      ],
+    };
+    await files.getByLabel('File to add').setInputFiles({
+      name: `contract-${tag}.md`,
+      mimeType: 'text/markdown',
+      buffer: Buffer.from(
+        `# Contract\n\nBetween Acme Ltd and us.\n\n${stubScript([
+          { oneShot: true, tools: [{ name: 'project_file_details', input: details }] },
+        ])}`
+      ),
+    });
+    const contract = files.getByRole('listitem').filter({ hasText: `contract-${tag}.md` });
+    await expect(contract.getByText(details.title)).toBeVisible({ timeout: 30_000 });
+    await expect(contract.getByText(details.summary)).toBeVisible();
+    await expect(contract.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText([
+      'contract',
+      'onboarding',
+    ]);
+    const fieldsOf = async () =>
+      (
+        await page.request.get(
+          `${SANDBOX_STUB_URL}/graph/v1.0/drives/drive-docs/items/${encodeURIComponent(`file-contract-${tag}.md`)}/listItem/fields`,
+          { headers: { authorization: 'Bearer e2e' } }
+        )
+      ).json();
+    expect(await fieldsOf()).toEqual({
+      Title: details.title,
+      DocType: 'Contract',
+      Client: 'Acme Ltd',
+      ReviewDate: '2027-03-12T00:00:00Z',
+    });
+    await reviewShot(page, { path: testInfo.outputPath('files-details.png'), fullPage: true });
+
+    // A person corrects it: the project keeps their words, and the title goes to SharePoint.
+    await contract.getByRole('button', { name: `Details of contract-${tag}.md` }).click();
+    const form = page.getByRole('dialog', { name: 'File details' });
+    await expect(form.getByLabel('Tags')).toHaveValue('contract, onboarding');
+    const save = form.getByRole('button', { name: 'Save' });
+    await expect(save).toBeDisabled();
+    await form.getByLabel('Title').fill(`Signed contract ${tag}`);
+    await form.getByLabel('Tags').fill('contract, signed');
+    await reviewShot(page, { path: testInfo.outputPath('file-details-form.png') });
+    await save.click();
+    await expect(form).toHaveCount(0);
+    await expect(contract.getByText(`Signed contract ${tag}`)).toBeVisible();
+    await expect(contract.getByRole('list', { name: 'Tags' }).getByRole('listitem')).toHaveText([
+      'contract',
+      'signed',
+    ]);
+    expect(await fieldsOf()).toMatchObject({
+      Title: `Signed contract ${tag}`,
+      DocType: 'Contract',
+    });
+
+    // A contributor sees where the files are kept, and does not choose it.
+    const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
+    await signIn(context, contributor);
+    try {
+      const theirs = await context.newPage();
+      await theirs.goto(`/projects/${projectId}?tab=files`);
+      const view = theirs.getByRole('main').getByRole('region', { name: 'Files' });
+      await expect(view.getByText('New files go to SharePoint')).toBeVisible();
+      await expect(view.getByRole('link', { name: `brief-${tag}.txt` })).toBeVisible();
+      await expect(view.getByRole('button', { name: 'Change folder' })).toHaveCount(0);
+      const refused = await theirs.request.put(`/api/projects/${projectId}/folder`, {
+        data: { driveId: 'drive-docs', folderId: null },
+      });
+      expect(refused.status()).toBe(403);
+    } finally {
+      await context.close();
+    }
+
+    // Taking the file off the project, then going back to Renkei for new files.
+    await files.getByRole('button', { name: `Remove brief-${tag}.txt` }).click();
+    await expect(link).toHaveCount(0);
+    await files.getByRole('button', { name: 'Keep new files in Renkei' }).click();
+    await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
+  });
 });

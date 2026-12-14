@@ -44,6 +44,8 @@ export interface TabProps {
   dispatch: Dispatch<ScreenAction>;
   /** Make a call, then read the project again; whether it went through. */
   act: (call: Call | null) => Promise<boolean>;
+  /** Read the project again, after a change made some other way (a file sent up). */
+  reread: () => Promise<void>;
   today: string;
 }
 
@@ -85,6 +87,18 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
     });
   }, [choosingBot]);
 
+  const reread = async () => {
+    const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
+    if (!fresh.data) {
+      // The project is gone, or this person is no longer on it: back to the list.
+      router.push('/projects');
+      router.refresh();
+      return;
+    }
+    dispatch({ type: 'saved', project: fresh.data });
+    router.refresh();
+  };
+
   const act = async (call: Call | null) => {
     if (!call) return false;
     dispatch({ type: 'sent' });
@@ -93,19 +107,11 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
       dispatch({ type: 'failed', error: result.error });
       return false;
     }
-    const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
-    if (!fresh.data) {
-      // The project is gone, or this person is no longer on it: back to the list.
-      router.push('/projects');
-      router.refresh();
-      return true;
-    }
-    dispatch({ type: 'saved', project: fresh.data });
-    router.refresh();
+    await reread();
     return true;
   };
 
-  return { state, dispatch, act, today };
+  return { state, dispatch, act, reread, today };
 }
 
 export default function ProjectScreen({

@@ -3868,6 +3868,39 @@ exports[`scenarios: m-r projects.addRequest: recorded open, newest first in the 
 ]
 `;
 
+exports[`scenarios: m-r projects.addSharePointFile: an item once per project 1`] = `
+[
+  "string",
+  null,
+  [
+    [
+      "item-plan.docx",
+      2048,
+      "bob",
+    ],
+    [
+      "Notes.pdf",
+      512,
+      "ann",
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.addTicket: once per deliverable, and only on a deliverable of the project 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    [
+      "ENG-12",
+      "ann",
+    ],
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.answerRequest: an open one is answered once; not another project's 1`] = `
 [
   false,
@@ -3905,6 +3938,37 @@ exports[`scenarios: m-r projects.approveCharter: a yes, once however often it is
   true,
   false,
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.claimFileDetails: a pending file once, and a running one only when it was left behind 1`] = `
+[
+  true,
+  false,
+  true,
+  [
+    [
+      "item-brief.docx",
+      "running",
+      {
+        "$date": "2026-01-01T01:20:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      "pending",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.clearFolder: once; the files it put there stay listed 1`] = `
+[
+  true,
+  false,
+  [],
+  2,
 ]
 `;
 
@@ -3995,6 +4059,46 @@ exports[`scenarios: m-r projects.discardUpdateDraft: a draft goes; a posted upda
   false,
   [
     "00000000-0000-4000-8000-000000000081",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.fileMoved: the pointer takes the file’s place, under who added it and when 1`] = `
+[
+  "string",
+  null,
+  null,
+  [
+    "00000000-0000-4000-8000-000000000072",
+  ],
+  [
+    [
+      "brief.pdf",
+      "item-moved",
+      "ann",
+      {
+        "$date": "2026-01-01T00:41:00.000Z",
+      },
+    ],
+    [
+      "item-brief.docx",
+      "item-brief",
+      "bob",
+      {
+        "$date": "2026-01-01T00:49:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      "item-plan",
+      "bob",
+      {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+    ],
+  ],
+  [
+    "00000000-0000-4000-8000-000000000002",
   ],
 ]
 `;
@@ -4256,6 +4360,7 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:41:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
@@ -4264,6 +4369,7 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:42:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000001",
     },
     {
@@ -4272,7 +4378,29 @@ exports[`scenarios: m-r projects.listFiles: by project, oldest first 1`] = `
       "createdAt": {
         "$date": "2026-01-01T00:43:00.000Z",
       },
+      "moveTransferId": null,
       "projectId": "00000000-0000-4000-8000-000000000002",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listFolders: the projects that have one 1`] = `
+[
+  [
+    {
+      "driveId": "drive-1",
+      "folderId": "folder-1",
+      "folderPath": "Projects/Portal",
+      "libraryName": "Documents",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "setAt": {
+        "$date": "2026-01-01T00:48:00.000Z",
+      },
+      "setBy": "ann",
+      "siteName": "Intranet",
+      "webUrl": "https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/Portal",
     },
   ],
   [],
@@ -4380,6 +4508,115 @@ exports[`scenarios: m-r projects.listRequests: one project's, newest first; none
   ],
   [
     "00000000-0000-4000-8000-000000000063",
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listSharePointFiles: by project, oldest first 1`] = `
+[
+  [
+    {
+      "addedBy": "bob",
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "createdAt": {
+        "$date": "2026-01-01T00:49:00.000Z",
+      },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
+      "driveId": "drive-1",
+      "filename": "item-brief.docx",
+      "id": "00000000-0000-4000-8000-000000000091",
+      "itemId": "item-brief",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
+      "webUrl": "https://contoso.sharepoint.com/item-brief",
+    },
+    {
+      "addedBy": "bob",
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "createdAt": {
+        "$date": "2026-01-01T00:50:00.000Z",
+      },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
+      "driveId": "drive-1",
+      "filename": "item-plan.docx",
+      "id": "00000000-0000-4000-8000-000000000092",
+      "itemId": "item-plan",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+      "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
+      "webUrl": "https://contoso.sharepoint.com/item-plan",
+    },
+    {
+      "addedBy": "bob",
+      "contentType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      "createdAt": {
+        "$date": "2026-01-01T00:51:00.000Z",
+      },
+      "description": null,
+      "detailsAt": null,
+      "detailsStatus": "pending",
+      "driveId": "drive-1",
+      "filename": "item-plan.docx",
+      "id": "00000000-0000-4000-8000-000000000093",
+      "itemId": "item-plan",
+      "projectId": "00000000-0000-4000-8000-000000000002",
+      "sizeBytes": 2048,
+      "tags": [],
+      "title": null,
+      "webUrl": "https://contoso.sharepoint.com/item-plan",
+    },
+  ],
+  [],
+]
+`;
+
+exports[`scenarios: m-r projects.listTickets: by project and deliverable, oldest first 1`] = `
+[
+  [
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:44:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000021",
+      "key": "ENG-3",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:45:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "key": "HELP-7",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:46:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000022",
+      "key": "ENG-12",
+      "projectId": "00000000-0000-4000-8000-000000000001",
+    },
+    {
+      "addedBy": "bob",
+      "createdAt": {
+        "$date": "2026-01-01T00:47:00.000Z",
+      },
+      "deliverableId": "00000000-0000-4000-8000-000000000024",
+      "key": "ENG-12",
+      "projectId": "00000000-0000-4000-8000-000000000002",
+    },
   ],
   [],
 ]
@@ -4588,6 +4825,31 @@ exports[`scenarios: m-r projects.removeMember: their deliverables become nobody'
 ]
 `;
 
+exports[`scenarios: m-r projects.removeSharePointFile: one of the project’s own, once 1`] = `
+[
+  false,
+  true,
+  false,
+  [
+    "00000000-0000-4000-8000-000000000092",
+    "00000000-0000-4000-8000-000000000093",
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.removeTicket: off one deliverable, kept on the other 1`] = `
+[
+  true,
+  false,
+  false,
+  [
+    "ENG-3",
+    "HELP-7",
+    "ENG-12",
+  ],
+]
+`;
+
 exports[`scenarios: m-r projects.saveUpdateDraft: replaces the one draft; the first draft of a project without one 1`] = `
 [
   true,
@@ -4652,6 +4914,94 @@ exports[`scenarios: m-r projects.setBotsLead: on for one person; not on the proj
     "cat false",
   ],
   false,
+]
+`;
+
+exports[`scenarios: m-r projects.setFileDetails: what the file is about, and where describing it ended 1`] = `
+[
+  true,
+  true,
+  false,
+  [
+    [
+      "item-brief.docx",
+      "Portal brief",
+      "What the portal is for.",
+      [
+        "portal",
+        "brief",
+      ],
+      "failed",
+      {
+        "$date": "2026-01-01T01:01:00.000Z",
+      },
+    ],
+    [
+      "item-plan.docx",
+      null,
+      null,
+      [],
+      "pending",
+      null,
+    ],
+    [
+      "item-plan.docx",
+      null,
+      null,
+      [],
+      "pending",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.setFileMove: on the project’s own file 1`] = `
+[
+  true,
+  false,
+  [
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000071",
+      "00000000-0000-4000-8000-000000000095",
+    ],
+    [
+      "00000000-0000-4000-8000-000000000001",
+      "00000000-0000-4000-8000-000000000072",
+      null,
+    ],
+    [
+      "00000000-0000-4000-8000-000000000002",
+      "00000000-0000-4000-8000-000000000071",
+      null,
+    ],
+  ],
+]
+`;
+
+exports[`scenarios: m-r projects.setFolder: a first folder, and another in its place 1`] = `
+[
+  {
+    "driveId": "drive-1",
+    "folderId": "folder-2",
+    "folderPath": "",
+    "libraryName": "Documents",
+    "projectId": "00000000-0000-4000-8000-000000000001",
+    "setBy": "bob",
+    "siteName": "Intranet",
+    "webUrl": "https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/Portal",
+  },
+  {
+    "driveId": "drive-1",
+    "folderId": "folder-1",
+    "folderPath": "Projects/Portal",
+    "libraryName": "Documents",
+    "projectId": "00000000-0000-4000-8000-000000000002",
+    "setBy": "ann",
+    "siteName": "Intranet",
+    "webUrl": "https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/Portal",
+  },
 ]
 `;
 

@@ -346,6 +346,41 @@ describe('a transfer into a workspace', () => {
       expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
     });
 
+    it('tells the project whose file it was that the file is in SharePoint now', async () => {
+      const plain = randomBytes(MIB);
+      const { transferId, artifactId } = await staged(plain, { drive: true });
+      const start = (name: string) =>
+        db.store.projects.create({
+          ownerSubject: 'ann',
+          name,
+          goal: null,
+          targetDate: null,
+          members: [{ subject: 'ann', role: 'manager', note: null }],
+          milestones: [],
+        });
+      const [projectId, other] = [await start('Portal'), await start('Move')];
+      // Another project holds it too, so the library file stays (project-file-arrived.test.ts).
+      await db.store.projects.addFile(projectId, artifactId, 'ann');
+      await db.store.projects.addFile(other, artifactId, 'ann');
+      const transfer = await db.store.fileTransfers.get(transferId);
+      await db.store.fileTransfers.setDestination(transferId, {
+        ...transfer?.destination,
+        projectId,
+      });
+      graph.send.mockResolvedValue({
+        kind: 'done',
+        item: { id: 'item-9', name: 'scan.bin', size: plain.byteLength, webUrl: 'https://sp/scan' },
+      });
+      await handler().handle(event(transferId));
+
+      expect((await db.store.fileTransfers.get(transferId))?.status).toBe('done');
+      expect(await db.store.projects.listFiles([projectId])).toEqual([]);
+      expect(await db.store.projects.listSharePointFiles([projectId])).toMatchObject([
+        { driveId: 'd1', itemId: 'item-9', filename: 'scan.bin', webUrl: 'https://sp/scan' },
+      ]);
+      expect(await db.store.artifacts.get(artifactId)).not.toBeNull();
+    });
+
     it('a cancel ends the upload at Graph', async () => {
       const piece = 96 * 320 * 1024;
       const { transferId } = await staged(randomBytes(piece + 10), { drive: true });
