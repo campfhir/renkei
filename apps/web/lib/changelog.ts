@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-14',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Pictures in Confluence pages',
+        detail:
+          'Images an assistant puts in a Confluence page, blog post or comment now show in the page instead of as links, and editing a page keeps the pictures already in it.',
+      },
+    ],
+  },
+  {
     date: '2026-12-13',
     entries: [
       {
