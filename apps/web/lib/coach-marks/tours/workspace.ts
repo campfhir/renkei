@@ -108,7 +108,7 @@ export const WORKSPACE_TOURS: CoachMarkTour[] = [
         title: 'Share it',
         target: 'agent-share',
         placement: 'bottom',
-        body: 'Team, under More on a narrow screen, is who the bot works with: the people it is shared with and the bots it works with. Give a colleague access for a while: they can read and edit it, and it still works as you, on your connections.',
+        body: 'From the Team tab, you can share bots with your colleagues and other bots. Give a colleague access for a while: they can read and edit it, and it still works as you, on your connections.',
       },
       {
         id: 'run-now',
