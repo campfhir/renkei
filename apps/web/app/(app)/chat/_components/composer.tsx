@@ -221,7 +221,7 @@ export default function Composer({
    */
   draft?: string;
   /**
-   * In a code space's chat: `@` completes a path in the repository
+   * In a code space's chat: `#` completes a path in the repository
    * (path-autocomplete.tsx). Nothing elsewhere.
    */
   pathCompletions?: PathCompletionScope | null;
@@ -235,7 +235,7 @@ export default function Composer({
   /**
    * Agents in chat (agent-mention.tsx): `@` or "Ask an agent" addresses
    * the next message to one of the person's agents. Null where agents are
-   * not offered — a code space's chat, whose `@` completes paths.
+   * not offered: a chat the viewer only reads.
    */
   agents?: {
     spaceId: string | null;
@@ -273,7 +273,7 @@ export default function Composer({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const completions = usePathCompletions({ scope: pathCompletions, textareaRef, text, setText });
   const mention = useAgentMention({
-    enabled: agents !== null && pathCompletions === null,
+    enabled: agents !== null,
     spaceId: agents?.spaceId ?? null,
     chatId,
     conversationWith: agents?.conversationWith ?? null,

@@ -4,6 +4,8 @@
  * A chat space's team (space-team.model.ts): the agents its chats
  * offer first. Editors add their own agents (or ones shared with them)
  * and take any off; members see who is on it and whether they can ask.
+ * A code space's card also says, per bot, whether it may change files
+ * and whether it may use git.
  */
 
 import Link from 'next/link';
@@ -13,20 +15,27 @@ import { chatClient } from '@/lib/chat/client';
 import {
   addableAgents,
   emptyTeamText,
+  grantSwitches,
+  grantsAfter,
   initialSpaceTeam,
   memberNote,
   spaceTeamReducer,
+  type TeamGrant,
 } from './space-team.model';
-import { buttonClass, iconButtonClass } from '@renkei/ui';
+import type { SpaceTeamMember } from '@/lib/chat/agent-ask-view';
+import { Switch, buttonClass, iconButtonClass } from '@renkei/ui';
 
 export default function SpaceTeamCard({
   className,
   spaceId,
   canEdit,
+  kind = 'chat',
 }: {
   className: string;
   spaceId: string;
   canEdit: boolean;
+  /** A code space's team says what each bot may do to the code. */
+  kind?: 'chat' | 'code';
 }) {
   const [state, dispatch] = useReducer(spaceTeamReducer, initialSpaceTeam);
   useEffect(() => {
@@ -52,6 +61,17 @@ export default function SpaceTeamCard({
     const result = await chatClient.removeFromSpaceTeam(spaceId, agentId);
     if (result.data?.team && !result.error) dispatch({ type: 'changed', team: result.data.team });
     else dispatch({ type: 'refused', message: result.error ?? 'The bot was not taken off.' });
+  };
+
+  const grant = async (member: SpaceTeamMember, which: TeamGrant, on: boolean) => {
+    dispatch({ type: 'changePressed', agentId: member.agentId });
+    const result = await chatClient.setSpaceTeamGrants(
+      spaceId,
+      member.agentId,
+      grantsAfter(member, which, on)
+    );
+    if (result.data?.team && !result.error) dispatch({ type: 'changed', team: result.data.team });
+    else dispatch({ type: 'refused', message: result.error ?? 'That was not saved.' });
   };
 
   const addable = addableAgents(state);
@@ -121,7 +141,7 @@ export default function SpaceTeamCard({
         </p>
       ) : null}
       {state.team === null ? null : state.team.length === 0 ? (
-        <p className="text-sm text-gray-500">{emptyTeamText(canEdit)}</p>
+        <p className="text-sm text-gray-500">{emptyTeamText(canEdit, kind)}</p>
       ) : (
         <ul className="space-y-2" aria-label="Bots on this space">
           {state.team.map((member) => (
@@ -136,6 +156,22 @@ export default function SpaceTeamCard({
                   <p className="mt-0.5 line-clamp-2 text-xs text-gray-600 dark:text-gray-400">
                     {member.description}
                   </p>
+                ) : null}
+                {kind === 'code' ? (
+                  <ul className="mt-1.5 space-y-1" aria-label={`What ${member.name} may do here`}>
+                    <li className="text-xs text-gray-500">Reads the files</li>
+                    {grantSwitches(member).map((each) => (
+                      <li key={each.grant} className="flex items-center gap-2 text-xs">
+                        <Switch
+                          checked={each.on}
+                          label={each.label}
+                          disabled={!canEdit || state.busy !== null}
+                          onChange={(on) => void grant(member, each.grant, on)}
+                        />
+                        <span>{each.title}</span>
+                      </li>
+                    ))}
+                  </ul>
                 ) : null}
               </div>
               {canEdit ? (

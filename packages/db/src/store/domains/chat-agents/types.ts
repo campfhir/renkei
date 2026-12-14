@@ -45,7 +45,17 @@ export interface SpaceAgentRecord {
   spaceId: string;
   agentId: string;
   addedBy: string;
+  /** In a code space: may change files and run commands. Reading needs no grant. */
+  mayWrite: boolean;
+  /** In a code space: may use git and the repository host's tools. */
+  mayUseGit: boolean;
   createdAt: Date;
+}
+
+/** What a code space lets one bot of its team do beyond reading. */
+export interface SpaceAgentGrants {
+  mayWrite: boolean;
+  mayUseGit: boolean;
 }
 
 export interface ChatAgentStore {
@@ -70,6 +80,14 @@ export interface ChatAgentStore {
   listSpaceAgents(spaceId: string): Promise<SpaceAgentRecord[]>;
   /** Put an agent on a space's team; false when it is already there. */
   addSpaceAgent(spaceId: string, agentId: string, addedBy: string): Promise<boolean>;
+  /** One bot's place on a space's team, or null when it is not on it. */
+  findSpaceAgent(spaceId: string, agentId: string): Promise<SpaceAgentRecord | null>;
+  /** Set what a bot on the team may do in the space; false when it is not on the team. */
+  setSpaceAgentGrants(
+    spaceId: string,
+    agentId: string,
+    grants: SpaceAgentGrants
+  ): Promise<boolean>;
   /** Take an agent off a space's team; false when it was not on it. */
   removeSpaceAgent(spaceId: string, agentId: string): Promise<boolean>;
 }

@@ -2112,6 +2112,8 @@ export interface SpaceAgents {
   added_by: string;
   agent_id: string;
   created_at: Generated<Timestamp>;
+  may_use_git: Generated<boolean>;
+  may_write: Generated<boolean>;
   space_id: string;
 }
 

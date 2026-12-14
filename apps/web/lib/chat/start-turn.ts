@@ -46,6 +46,7 @@ import { sandboxChartsEnabled, sandboxConfig, sandboxScriptsServed } from '@renk
 import { CODE_TURN_LIMITS, codeSpaceContext, codeToolsRefusal } from '@/lib/code/turn';
 import { localCodeContext, localMachineReady, machineToolsRefusal } from '@/lib/code/local/turn';
 import { CODE_DELEGATE_TOOL } from '@/lib/code/delegate';
+import { CODE_ASK_BOT_TOOL, codeAskBotTool, codeBotsBrief, isHostTool } from '@/lib/code/bot-ask';
 import { chatDelegateTool } from './chat-delegate';
 import { listChatModels } from './models';
 import { tenantBlobStoreConfigured } from '@renkei/blob-store';
@@ -1034,34 +1035,65 @@ async function executeTurnBody(
     const chatTools = fixedTools ?? (await chatLocalTools(localContext, toolConfig, filesAllowed));
     // Agents in chat (agent-asks.ts): an ordinary chat or chat space may
     // hand one of the person's agents a task. The agent acts on its own
-    // owner's accounts, so org read-only mode offers no way to start one;
-    // a code space's chat has its own sub-agents instead. A brief that
+    // owner's accounts, so org read-only mode offers no way to start one.
+    // A code space's chat asks a bot differently (lib/code/bot-ask.ts):
+    // the bot works on the space's files inside this turn, on the asking
+    // person's access, with what the space lets it do. A brief that
     // cannot be read is not worth failing the turn over: the chat simply
     // goes without agents this once.
+    const briefNotRead = (error: unknown) => {
+      log('chat agents brief not read: {message}', {
+        message: error instanceof Error ? error.message : String(error),
+      });
+      return null;
+    };
     const agentsOffered = !fixedTools && space?.kind !== 'code' && !readOnly;
+    const codeSpaceId = !fixedTools && space?.kind === 'code' && code ? space.id : null;
     const agents = agentsOffered
       ? await agentAsksBrief({
           subject: input.session.subject,
           chatId: input.chat.id,
           spaceId: input.chat.spaceId,
           addressedAgentId: input.addressedAgentId ?? null,
-        }).catch((error: unknown) => {
-          log('chat agents brief not read: {message}', {
-            message: error instanceof Error ? error.message : String(error),
-          });
-          return null;
-        })
-      : null;
+        }).catch(briefNotRead)
+      : codeSpaceId
+        ? await codeBotsBrief({
+            subject: input.session.subject,
+            chatId: input.chat.id,
+            spaceId: codeSpaceId,
+            addressedAgentId: input.addressedAgentId ?? null,
+          }).catch(briefNotRead)
+        : null;
     const agentsBrief = agents?.brief ?? null;
     // Addressed to an agent the person may not ask (or none at all): the
     // turn carries on as an ordinary message, with nothing allowed unasked.
     const addressedAgentId = agents?.addressedAgentId ?? null;
-    const botTools = agentsBrief
-      ? chatBotTools({
-          chat: { id: input.chat.id, title: input.chat.title, spaceId: input.chat.spaceId },
-          addressedAgentId,
-        })
+    const hostTools = surface.mcp
+      ? [...surface.tools, ...surface.discoverable.map((entry) => entry.def)].filter(
+          (tool) => isHostTool(tool.name) && !denied.has(tool.name) && !lockedTools.has(tool.name)
+        )
       : [];
+    const hostClient = surface.mcp;
+    const botTools = !agentsBrief
+      ? []
+      : codeSpaceId && code
+        ? [
+            codeAskBotTool(code.tools, {
+              chat: { id: input.chat.id, title: input.chat.title, spaceId: codeSpaceId },
+              addressedAgentId,
+              host: hostClient
+                ? {
+                    defs: hostTools,
+                    call: (name, args, timeoutMs) => hostClient.callTool(name, args, timeoutMs),
+                  }
+                : null,
+              auto,
+            }),
+          ]
+        : chatBotTools({
+            chat: { id: input.chat.id, title: input.chat.title, spaceId: input.chat.spaceId },
+            addressedAgentId,
+          });
     const delegate =
       models === null
         ? null
@@ -1272,7 +1304,7 @@ async function executeTurnBody(
                   // chat, and bringing one in is a tool of its own that asks).
                   allow: new Set([
                     ...chatAnswers.allow,
-                    ...(botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL] : []),
+                    ...(botTools.length > 0 ? [CHAT_ASK_AGENT_TOOL, CODE_ASK_BOT_TOOL] : []),
                   ]),
                   deny: new Set(chatAnswers.deny),
                   ask: new Set(chatAnswers.ask),

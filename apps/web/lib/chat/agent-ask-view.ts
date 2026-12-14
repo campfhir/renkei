@@ -65,6 +65,10 @@ export interface SpaceTeamMember {
   ownerName: string;
   /** Whether this viewer may ask it (their own, or shared with them). */
   canAsk: boolean;
+  /** In a code space: it may change files and run commands. It always reads. */
+  mayWrite: boolean;
+  /** In a code space: it may use git and the repository host's tools. */
+  mayUseGit: boolean;
 }
 
 /** Where a task handed to an agent stands, as the card says it. */

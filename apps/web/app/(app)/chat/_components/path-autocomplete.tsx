@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * `@` in a code space's composer completes a path in the repository.
- * Typing `@` opens a small list over (or, when the box is near the top
+ * `#` in a code space's composer completes a path in the repository
+ * (the rules: path-autocomplete.model.ts). Typing `#` opens a small list over (or, when the box is near the top
  * of the window, under) the box; what is typed after it narrows the
  * list, each row showing where the typed text falls in its path; ↑↓
  * move, Enter or Tab take the row, Escape puts the list away until the
- * next `@`. Taking a row leaves `@path ` in the box — the model reads
+ * next `#`. Taking a row leaves `#path ` in the box — the model reads
  * it as any mention, and the chat's code tools know the path.
  *
  * The paths come from `…/code/spaces/[id]/chats/[chatId]/find?q=`
@@ -36,45 +36,14 @@ import { getJson } from '@/lib/fetch-json';
 import { codeSpaceUrl } from '@/lib/code/urls';
 import { useFloating } from '@/lib/floating';
 import { menuClass } from '@renkei/ui';
+import { pathMentionAt, splitMatch, withPath, type PathMention } from './path-autocomplete.model';
 
 export interface PathCompletionScope {
   spaceId: string;
   chatId: string;
 }
 
-interface Mention {
-  /** Where the `@` is in the text. */
-  start: number;
-  /** What follows it, up to the caret. */
-  query: string;
-  /** The caret, so the replacement knows where the query ends. */
-  end: number;
-}
-
 const DEBOUNCE_MS = 120;
-
-/** The `@` the caret is in, if it is in one: `@` at a word's start, no space since. */
-export function mentionAt(text: string, caret: number): Mention | null {
-  const before = text.slice(0, caret);
-  const at = before.lastIndexOf('@');
-  if (at < 0) return null;
-  if (at > 0 && !/\s/.test(before[at - 1]!)) return null;
-  const query = before.slice(at + 1);
-  if (/\s/.test(query)) return null;
-  return { start: at, query, end: caret };
-}
-
-/** The path split around the first place the query occurs, for highlighting. */
-export function splitMatch(path: string, query: string): [string, string, string] {
-  if (!query) return [path, '', ''];
-  const index = path.toLowerCase().indexOf(query.toLowerCase());
-  if (index < 0) return [path, '', ''];
-  return [
-    path.slice(0, index),
-    path.slice(index, index + query.length),
-    path.slice(index + query.length),
-  ];
-}
 
 export function usePathCompletions({
   scope,
@@ -98,12 +67,12 @@ export function usePathCompletions({
   refresh: () => void;
 } {
   const listboxId = useId();
-  const [mention, setMention] = useState<Mention | null>(null);
+  const [mention, setMention] = useState<PathMention | null>(null);
   const [items, setItems] = useState<string[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
-  /** The `@` Escape put away: nothing shows for it until the caret leaves it. */
+  /** The `#` Escape put away: nothing shows for it until the caret leaves it. */
   const [dismissedStart, setDismissedStart] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
@@ -119,7 +88,7 @@ export function usePathCompletions({
       return;
     }
     const caret = element.selectionStart ?? text.length;
-    const next = mentionAt(text, caret);
+    const next = pathMentionAt(text, caret);
     setMention((current) =>
       current &&
       next &&
@@ -188,9 +157,9 @@ export function usePathCompletions({
   const accept = useCallback(
     (path: string) => {
       if (!mention) return;
-      const inserted = `@${path} `;
-      setText(text.slice(0, mention.start) + inserted + text.slice(mention.end));
-      caretAfter.current = mention.start + inserted.length;
+      const next = withPath(text, mention, path);
+      setText(next.text);
+      caretAfter.current = next.caret;
       setMention(null);
       setItems([]);
     },

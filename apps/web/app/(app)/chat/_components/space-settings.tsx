@@ -104,9 +104,7 @@ export default function SpaceSettings({
 
       {canEdit ? <SpaceModel space={space} className={className} /> : null}
 
-      {variant === 'code' ? null : (
-        <SpaceTeamCard className={className} spaceId={space.id} canEdit={canEdit} />
-      )}
+      <SpaceTeamCard className={className} spaceId={space.id} canEdit={canEdit} kind={variant} />
 
       <SpaceToolSettings spaceId={space.id} className={className} />
 

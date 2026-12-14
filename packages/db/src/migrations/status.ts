@@ -274,6 +274,7 @@ export const EXPECTED_MIGRATIONS = [
   '248-project-sharepoint',
   '249-project-file-moves',
   '250-project-file-details',
+  '251-space-agent-code-grants',
 ];
 
 export interface MigrationStatus {
