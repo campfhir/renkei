@@ -6,7 +6,8 @@
  * card's behalf (the confirm tool, the decision, the model's note, a
  * link, a new height). The component checks the message came from its own
  * frame, carries the effects out in order, and answers a tool call with
- * `toolCallReply` once the server has. Tested in widget-card.model.test.ts.
+ * `toolCallReply` once the server has — and tells the model of a call
+ * that failed (`toolCallFailure`). Tested in widget-card.model.test.ts.
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -129,6 +130,27 @@ export function toolCallReply(
     };
   }
   return { id, result: answer.data.result };
+}
+
+/**
+ * What to tell the model when a card's confirm tool did not do what the
+ * person pressed (lib/chat/card-errors.ts), or null when there is nothing
+ * to tell: it worked, it was already decided on another device (409, the
+ * card shows the receipt), or the server could not be reached at all (a
+ * report would not reach it either). The card shows the person the same
+ * error itself.
+ */
+export function toolCallFailure(answer: {
+  data: { result: unknown } | null;
+  status: number;
+  error: string | null;
+}): string | null {
+  if (answer.status === 409 || answer.status === 0) return null;
+  if (answer.error || !answer.data) return answer.error ?? 'The tool could not be reached.';
+  const result = recordOrNull(answer.data.result);
+  if (result?.isError !== true) return null;
+  const text = joinedText(result.content);
+  return text || 'The tool answered with an error and said nothing more.';
 }
 
 const stringOr = <T>(value: unknown, fallback: T): string | T =>

@@ -49,6 +49,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     date: '2026-12-14',
     entries: [
       {
+        kind: 'fixed',
+        title: 'The assistant hears when a card in the chat fails',
+        detail:
+          'When a mockup or chart throws an error, or a preview card’s Send or Confirm fails, the assistant is told what went wrong and answers right away, so it can explain and show a corrected card.',
+      },
+      {
         kind: 'changed',
         title: 'Tabs that do not fit wait under More',
         detail:

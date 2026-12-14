@@ -222,7 +222,7 @@ export default function MessageList({
   onShowSubagent?: ((toolUseId: string) => void) | null;
   /** "Reply to …" on an agent's card: address the composer to it; null when the person cannot send. */
   onReplyToAgent?: ((agent: AskableAgent) => void) | null;
-  /** A preview card's decision landed (widget-card.tsx): the note to show and the turn to stream. */
+  /** A card's decision or failure landed (widget-card.tsx, mockup-card.tsx): the note and the turn. */
   onWidgetDecision?: ((outcome: WidgetModelContextOutcome) => void) | null;
   /** Send a form's answers as the person's next message (chat_ask_form); null when they cannot send. */
   onAnswerForm?: ((text: string) => Promise<boolean>) | null;
@@ -750,6 +750,7 @@ function Reply({
                 toolUseId={part.step.block.id}
                 request={part.request}
                 onAsk={onAskFromMockup ?? undefined}
+                onCardFailed={onWidgetDecision ?? undefined}
               />
             );
           case 'widget': {
@@ -762,6 +763,7 @@ function Reply({
               <WidgetCard
                 key={part.step.block.id}
                 chatId={chatId}
+                toolUseId={part.step.block.id}
                 resourceUri={resourceUri}
                 toolInput={part.step.block.input}
                 result={result}
