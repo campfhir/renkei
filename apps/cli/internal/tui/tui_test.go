@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -787,5 +789,339 @@ func TestWhenTheQueueComesBackWithTheLineAlreadyUpTheHeldMessageStillGoesFirst(t
 	m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &now}})
 	if !m.sending || len(m.queue) != 1 || m.queue[0].Input.Text != "from the page" {
 		t.Fatalf("the held message should have gone first, the page's left queued: %+v", m.queue)
+	}
+}
+
+// withLists is an open chat whose connectors and bots have been read.
+func withLists(t *testing.T) *model {
+	t.Helper()
+	m := opened(t)
+	m.Update(toolsMsg{chatID: chatID, connectors: append([]chat.Connector{}, someConnectors...)})
+	m.Update(botsMsg{chatID: chatID, bots: append([]chat.Bot{}, someBots...)})
+	return m
+}
+
+func TestTheChatsConnectorsAndBotsAreReadWhenItOpens(t *testing.T) {
+	m := newModel(context.Background(), Options{
+		Chat: chat.Client{API: api.New("http://renkei.test", "session"), ChatID: chatID},
+		Root: t.TempDir(), Server: "http://renkei.test", Version: "test",
+	})
+	if _, command := m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID, SpaceID: "space-1"}}); command == nil {
+		t.Fatal("nothing was read with the chat")
+	}
+	if m.chat.SpaceID != "space-1" {
+		t.Fatalf("the space: %q", m.chat.SpaceID)
+	}
+	// Lists read for another chat are not this one's.
+	m.Update(toolsMsg{chatID: "another", connectors: someConnectors})
+	m.Update(botsMsg{chatID: "another", bots: someBots})
+	if m.connectors != nil || m.bots != nil {
+		t.Fatalf("another chat's lists were taken: %+v %+v", m.connectors, m.bots)
+	}
+}
+
+func TestToolsListsTheConnectorsWithWhatIsOnAndWhatTheSpaceKeeps(t *testing.T) {
+	m := opened(t)
+	write(m, "/tools")
+	press(m, "enter")
+	// The list is read again, and said when it comes.
+	m.Update(toolsMsg{chatID: chatID, connectors: someConnectors, show: true})
+	drawn := screen(m)
+	for _, want := range []string{
+		"● GitHub · 41 tools · this space keeps it on",
+		"● Jira · 30 tools · on",
+		"○ Jira Service Management · 1 tool · off",
+		"○ Outlook · 12 tools · off",
+	} {
+		if !strings.Contains(drawn, want) {
+			t.Errorf("the list lacks %q:\n%s", want, drawn)
+		}
+	}
+	if m.bad {
+		t.Errorf("a list is not a failure: %q", m.notice)
+	}
+}
+
+func TestAToolIsSwitchedByItsNameOrTheBeginningOfIt(t *testing.T) {
+	m := withLists(t)
+	write(m, "/tools off JIRA")
+	press(m, "enter")
+	if m.bad {
+		t.Fatalf("jira is one connector's own name: %q", m.notice)
+	}
+	// The server answers the list as it now is.
+	after := append([]chat.Connector{}, someConnectors...)
+	after[1].On = false
+	m.Update(toolsMsg{chatID: chatID, connectors: after, switched: "Jira", on: false})
+	if m.connectors[1].On || !strings.Contains(m.notice, "Jira is off for this chat") || m.bad {
+		t.Fatalf("after the switch: %+v, %q", m.connectors[1], m.notice)
+	}
+	write(m, "/tools on out")
+	_, command := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if m.bad || command == nil {
+		t.Fatalf("out begins only Outlook: %q", m.notice)
+	}
+}
+
+func TestAToolsNameThatCouldBeSeveralOrIsNoneSaysWhichThereAre(t *testing.T) {
+	m := withLists(t)
+	write(m, "/tools off ji")
+	_, command := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if command != nil || !m.bad || !strings.Contains(m.notice, "Jira, Jira Service Management") || strings.Contains(m.notice, "Outlook") {
+		t.Fatalf("ji could be two: %q", m.notice)
+	}
+	write(m, "/tools on slack")
+	press(m, "enter")
+	if !m.bad || !strings.Contains(m.notice, `No connector "slack"`) || !strings.Contains(m.notice, "GitHub, Jira, Jira Service Management, Outlook") {
+		t.Fatalf("slack is none: %q", m.notice)
+	}
+	write(m, "/tools sideways jira")
+	press(m, "enter")
+	if !m.bad || !strings.Contains(m.notice, "/tools on <name>") {
+		t.Fatalf("neither on nor off: %q", m.notice)
+	}
+}
+
+func TestAToolTheSpaceKeepsOnIsSaidSoWhenTheServerRefuses(t *testing.T) {
+	m := withLists(t)
+	write(m, "/tools off github")
+	press(m, "enter")
+	m.Update(toolsMsg{chatID: chatID, switched: "GitHub", err: &api.Refused{Status: 409, Code: "locked", Why: "This space keeps that connector on."}})
+	if !m.bad || m.notice != "This space keeps GitHub on." {
+		t.Fatalf("the refusal: %q", m.notice)
+	}
+	if len(m.connectors) != len(someConnectors) || !m.connectors[0].On {
+		t.Fatalf("a refusal changes nothing: %+v", m.connectors)
+	}
+	m.Update(toolsMsg{chatID: chatID, switched: "Jira", err: &api.Refused{Status: 403, Code: "read-only", Why: "no"}})
+	if !m.bad || !strings.Contains(m.notice, "Only the chat's owner") {
+		t.Fatalf("somebody else's chat: %q", m.notice)
+	}
+}
+
+func TestTabFillsInAConnectorsNameAfterToolsOff(t *testing.T) {
+	m := withLists(t)
+	write(m, "/tools off out")
+	press(m, "tab")
+	if m.input.Value() != "/tools off Outlook " {
+		t.Fatalf("the box: %q", m.input.Value())
+	}
+	write(m, "/tools off ji")
+	press(m, "tab")
+	if m.input.Value() != "/tools off Jira" || len(m.offers) != 2 {
+		t.Fatalf("the box: %q, offered %v", m.input.Value(), m.offers)
+	}
+}
+
+// served is an open chat, its lists read, on a server that keeps the
+// turns posted to it: for what a send carries, which only the request shows.
+func served(t *testing.T) (*model, *[]map[string]any) {
+	t.Helper()
+	var turns []map[string]any
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == "POST" && strings.HasSuffix(r.URL.Path, "/turns") {
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			turns = append(turns, body)
+		}
+		fmt.Fprint(w, `{"turnId":"turn-2"}`)
+	}))
+	t.Cleanup(server.Close)
+	m := withLists(t)
+	m.options.Chat.API = api.New(server.URL, "session")
+	return m, &turns
+}
+
+// carry does what a command would go and do, a batch's commands one
+// after another, and answers what each brought back.
+func carry(command tea.Cmd) []tea.Msg {
+	if command == nil {
+		return nil
+	}
+	answer := command()
+	batch, ok := answer.(tea.BatchMsg)
+	if !ok {
+		return []tea.Msg{answer}
+	}
+	var answers []tea.Msg
+	for _, each := range batch {
+		answers = append(answers, carry(each)...)
+	}
+	return answers
+}
+
+func TestAMessageThatStartsWithABotsNameIsSentToThatBotAsTyped(t *testing.T) {
+	m, turns := served(t)
+	for _, c := range []struct {
+		text string
+		bot  any
+	}{
+		{"@Triage Night Shift look at issue 12", "b-2"},
+		{"@triage look at issue 12", "b-1"},
+		// An @ that names no bot, or is not at the start, is only words.
+		{"@Nobody look at issue 12", nil},
+		{"tell @Triage to look", nil},
+	} {
+		write(m, c.text)
+		_, command := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+		if !m.sending || m.bad {
+			t.Fatalf("%q was not sent: %q", c.text, m.notice)
+		}
+		carry(command)
+		sent := (*turns)[len(*turns)-1]
+		if sent["text"] != c.text || sent["agentId"] != c.bot {
+			t.Errorf("%q went as %q for %v", c.text, sent["text"], sent["agentId"])
+		}
+		m.sending = false
+	}
+}
+
+func TestAMessageForABotKeepsItsBotThroughTheQueue(t *testing.T) {
+	m, turns := served(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	write(m, "@Scheduler book the room")
+	press(m, "enter")
+	if len(m.queue) != 1 || m.queue[0].Input.Text != "@Scheduler book the room" {
+		t.Fatalf("the queue: %+v", m.queue)
+	}
+	id := m.queue[0].SendID
+	// The reply ends and the message leaves the queue: the queue has no
+	// place for the bot, so it is read from the words again.
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	_, command := m.Update(eventMsg{turnID: "turn-1", event: event(t, `{"type":"turn_end","status":"completed"}`)})
+	carry(command)
+	if len(*turns) != 1 || (*turns)[0]["agentId"] != "b-3" || (*turns)[0]["sendId"] != id {
+		t.Fatalf("what left the queue: %+v", *turns)
+	}
+}
+
+func TestAMessageForABotHeldWhileTheServerIsAwayStillGoesToIt(t *testing.T) {
+	m, turns := served(t)
+	m.Update(lineMsg{Connected: false, Why: "no server", Unreachable: true})
+	write(m, "@Triage look at issue 12")
+	press(m, "enter")
+	if len(m.held) != 1 {
+		t.Fatalf("held: %+v", m.held)
+	}
+	m.Update(lineMsg{Connected: true})
+	queue := []chat.Queued{}
+	_, command := m.Update(watchedMsg{chatID: chatID, Watched: chat.Watched{Queue: &queue}})
+	carry(command)
+	if len(*turns) != 1 || (*turns)[0]["agentId"] != "b-1" {
+		t.Fatalf("what went when the server was back: %+v", *turns)
+	}
+}
+
+func TestTabFillsInABotsNameAfterAnAtAtTheStart(t *testing.T) {
+	m := withLists(t)
+	write(m, "@sch")
+	press(m, "tab")
+	if m.input.Value() != "@Scheduler " {
+		t.Fatalf("the box: %q", m.input.Value())
+	}
+	write(m, "@tri")
+	press(m, "tab")
+	if m.input.Value() != "@Triage" || len(m.offers) != 2 {
+		t.Fatalf("the box: %q, offered %v", m.input.Value(), m.offers)
+	}
+	// Further in, an @ is only a character.
+	write(m, "ask @sch")
+	press(m, "tab")
+	if m.input.Value() != "ask @sch" {
+		t.Fatalf("the box: %q", m.input.Value())
+	}
+}
+
+func TestBotsListsThoseInTheChatThenTheTeamAndWhoseEachIs(t *testing.T) {
+	m := opened(t)
+	write(m, "/bots")
+	press(m, "enter")
+	m.Update(botsMsg{chatID: chatID, bots: someBots, show: true})
+	drawn := screen(m)
+	for _, want := range []string{
+		"● Triage · in this chat · Sorts what comes in",
+		"○ Triage Night Shift · on the team",
+		"○ Ada's Scheduler",
+	} {
+		if !strings.Contains(drawn, want) {
+			t.Errorf("the list lacks %q:\n%s", want, drawn)
+		}
+	}
+	if strings.Index(drawn, "in this chat") > strings.Index(drawn, "on the team") {
+		t.Errorf("those in the chat come first:\n%s", drawn)
+	}
+}
+
+func TestABotIsAddedToTheChatAndTakenOutByName(t *testing.T) {
+	m := withLists(t)
+	write(m, "/bots add sched")
+	_, command := m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if command == nil || m.bad {
+		t.Fatalf("sched begins only Scheduler: %q", m.notice)
+	}
+	m.Update(botsMsg{chatID: chatID, changed: someBots[2], added: true})
+	if !m.bots[2].InChat || !strings.Contains(m.notice, "Scheduler is in this chat") {
+		t.Fatalf("after adding: %+v, %q", m.bots[2], m.notice)
+	}
+	write(m, "/bots remove Triage")
+	_, command = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
+	if command == nil || m.bad {
+		t.Fatalf("Triage is one bot's whole name: %q", m.notice)
+	}
+	m.Update(botsMsg{chatID: chatID, changed: someBots[0], added: false})
+	if m.bots[0].InChat || !strings.Contains(m.notice, "Triage is out of this chat") {
+		t.Fatalf("after removing: %+v, %q", m.bots[0], m.notice)
+	}
+	// One that is not in the chat, one that could be two, one already in.
+	write(m, "/bots remove Triage Night Shift")
+	if _, command = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); command != nil || !strings.Contains(m.notice, "is not in this chat") {
+		t.Fatalf("not in the chat: %q", m.notice)
+	}
+	write(m, "/bots add tri")
+	if _, command = m.Update(tea.KeyPressMsg{Code: tea.KeyEnter}); command != nil || !m.bad || !strings.Contains(m.notice, "Triage, Triage Night Shift") {
+		t.Fatalf("tri could be two: %q", m.notice)
+	}
+	m.Update(botsMsg{chatID: chatID, changed: someBots[2], added: true, err: &api.Refused{Status: 409, Code: "already", Why: "already"}})
+	if m.bad || !strings.Contains(m.notice, "Scheduler is already in this chat") {
+		t.Fatalf("already in: %q", m.notice)
+	}
+}
+
+func TestATaskHandedToABotReadsAsAskingItNotAsAToolsName(t *testing.T) {
+	m := withLists(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	for _, line := range []string{
+		`{"type":"message_start","messageId":"a","turnId":"turn-1","seq":2,"kind":"assistant"}`,
+		`{"type":"block_start","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"chat_ask_agent","input":{}}}`,
+		`{"type":"block_stop","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"chat_ask_agent","input":{"agent_id":"b-1","task":"Sort issue 12"}}}`,
+	} {
+		m.Update(eventMsg{turnID: "turn-1", event: event(t, line)})
+	}
+	drawn := screen(m)
+	if !strings.Contains(drawn, "Asked Triage") || !strings.Contains(drawn, "Sort issue 12") || strings.Contains(drawn, "chat_ask_agent") {
+		t.Errorf("the ask:\n%s", drawn)
+	}
+}
+
+func TestABotAskedInTheFolderAnswersInTheThreadUnderItsName(t *testing.T) {
+	m := withLists(t)
+	m.Update(sentMsg{turnID: "turn-1"})
+	m.Update(loadedMsg{chatID: chatID, chat: chat.Chat{ID: chatID}, following: "turn-1"})
+	for _, line := range []string{
+		`{"type":"message_start","messageId":"a","turnId":"turn-1","seq":2,"kind":"assistant"}`,
+		`{"type":"block_start","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"code_ask_bot","input":{}}}`,
+		`{"type":"block_stop","messageId":"a","index":0,"block":{"type":"tool_use","id":"call-1","name":"code_ask_bot","input":{"agent_id":"unlisted","name":"Reviewer","task":"Read main.go"}}}`,
+		`{"type":"message_start","messageId":"r","turnId":"turn-1","seq":3,"kind":"tool_results"}`,
+		`{"type":"block_start","messageId":"r","index":0,"block":{"type":"tool_result","toolUseId":"call-1","content":"Helper bot done — 2 model calls.\n\nReport:\nmain.go starts the server.\nNothing to change."}}`,
+	} {
+		m.Update(eventMsg{turnID: "turn-1", event: event(t, line)})
+	}
+	drawn := screen(m)
+	if !strings.Contains(drawn, "Asked Reviewer") || strings.Contains(drawn, "code_ask_bot") {
+		t.Errorf("the ask:\n%s", drawn)
+	}
+	if !strings.Contains(drawn, "main.go starts the server.") || !strings.Contains(drawn, "Nothing to change.") || strings.Contains(drawn, "model calls") {
+		t.Errorf("the whole reply:\n%s", drawn)
 	}
 }

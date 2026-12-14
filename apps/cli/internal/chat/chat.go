@@ -21,8 +21,11 @@ import (
 
 // Chat is a chat's settings and state as the server answers them.
 type Chat struct {
-	ID       string `json:"id"`
-	Title    string `json:"title"`
+	ID    string `json:"id"`
+	Title string `json:"title"`
+	// SpaceID is the space the chat belongs to, whose team of bots comes
+	// first among those to ask.
+	SpaceID  string `json:"spaceId"`
 	ModelID  string `json:"llmModelId"`
 	Thinking bool   `json:"thinkingEnabled"`
 	Auto     bool   `json:"autoMode"`
@@ -68,6 +71,28 @@ type Model struct {
 	LimitReached     string `json:"limitReached"`
 }
 
+// Connector is one connector the chat may use, with how many tools it
+// brings. Locked: the space keeps it on.
+type Connector struct {
+	Key    string `json:"key"`
+	Label  string `json:"label"`
+	Tools  int    `json:"tools"`
+	On     bool   `json:"on"`
+	Locked bool   `json:"locked"`
+}
+
+// Bot is a bot the person may ask from the chat. OwnerName is whose it
+// is when it is not the person's own; OnTeam, that it is on the space's
+// team; InChat, that the chat hands it work without asking again.
+type Bot struct {
+	ID          string `json:"id"`
+	Name        string `json:"name"`
+	Description string `json:"description"`
+	OwnerName   string `json:"ownerName"`
+	OnTeam      bool   `json:"onTeam"`
+	InChat      bool   `json:"inChat"`
+}
+
 type Client struct {
 	API    *api.Client
 	ChatID string
@@ -101,6 +126,58 @@ func (c Client) Set(ctx context.Context, setting string, value any) error {
 	return c.API.JSON(ctx, "PATCH", c.path(""), map[string]any{setting: value}, nil)
 }
 
+// Tools are the connectors the chat may use, by label.
+func (c Client) Tools(ctx context.Context) ([]Connector, error) {
+	var read struct {
+		Connectors []Connector `json:"connectors"`
+	}
+	err := c.API.JSON(ctx, "GET", c.path("/tools"), nil, &read)
+	return read.Connectors, err
+}
+
+// SetTool switches one connector on or off for the chat, from its next
+// message on, and answers the list as it then is.
+func (c Client) SetTool(ctx context.Context, key string, on bool) ([]Connector, error) {
+	var read struct {
+		Connectors []Connector `json:"connectors"`
+	}
+	err := c.API.JSON(ctx, "PUT", c.path("/tools"), map[string]any{"connector": key, "on": on}, &read)
+	return read.Connectors, err
+}
+
+// Bots are the bots the person may ask from the chat: those in it first,
+// then the team of the space (spaceID, which may be empty), then the rest.
+func (c Client) Bots(ctx context.Context, spaceID string) ([]Bot, error) {
+	query := url.Values{"chatId": {c.ChatID}}
+	if spaceID != "" {
+		query.Set("spaceId", spaceID)
+	}
+	var read struct {
+		Agents []Bot `json:"agents"`
+	}
+	err := c.API.JSON(ctx, "GET", "/api/chat/agents?"+query.Encode(), nil, &read)
+	return read.Agents, err
+}
+
+// AddBot puts a bot in the chat; RemoveBot takes it out.
+func (c Client) AddBot(ctx context.Context, botID string) error {
+	return c.API.JSON(ctx, "POST", c.path("/members"), map[string]string{"agentId": botID}, nil)
+}
+
+func (c Client) RemoveBot(ctx context.Context, botID string) error {
+	return c.API.JSON(ctx, "DELETE", c.path("/members/"+url.PathEscape(botID)), nil, nil)
+}
+
+// Refusal is the server's own word for why it would not do something
+// ("locked", "read-only", …), empty when err is not its refusal.
+func Refusal(err error) string {
+	var refused *api.Refused
+	if errors.As(err, &refused) {
+		return refused.Code
+	}
+	return ""
+}
+
 // Running says whether err is the server refusing a send because a reply
 // is already in progress: the message is to be queued instead.
 func Running(err error) bool {
@@ -121,13 +198,17 @@ type started struct {
 
 // Send starts a turn with the message and answers its id. sendID is the
 // message's own, the same on every try: a try whose answer was lost and
-// that did start a turn is answered with that turn.
-func (c Client) Send(ctx context.Context, sendID, text string, attachments []thread.Attachment) (string, error) {
+// that did start a turn is answered with that turn. botID, when not
+// empty, is the bot the message is addressed to.
+func (c Client) Send(ctx context.Context, sendID, text, botID string, attachments []thread.Attachment) (string, error) {
 	ids := make([]string, 0, len(attachments))
 	for _, attachment := range attachments {
 		ids = append(ids, attachment.ID)
 	}
 	body := map[string]any{"text": text, "attachmentIds": ids, "sendId": sendID}
+	if botID != "" {
+		body["agentId"] = botID
+	}
 	// The machine's time zone, when Go knows its name: "Local" is not one.
 	if zone := time.Local.String(); zone != "Local" {
 		body["timeZone"] = zone

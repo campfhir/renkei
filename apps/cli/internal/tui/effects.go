@@ -29,6 +29,28 @@ type (
 		models []chat.Model
 		err    error
 	}
+	// toolsMsg is the chat's connectors as the server lists them. show:
+	// the person asked to see them. switched names the one just switched,
+	// to on; with err, the one that was not.
+	toolsMsg struct {
+		chatID     string
+		connectors []chat.Connector
+		show       bool
+		switched   string
+		on         bool
+		err        error
+	}
+	// botsMsg is the bots to ask, likewise; or changed, the one just put
+	// in the chat (added) or taken out of it, and with err, the one that
+	// was not.
+	botsMsg struct {
+		chatID  string
+		bots    []chat.Bot
+		show    bool
+		changed chat.Bot
+		added   bool
+		err     error
+	}
 	watchedMsg struct {
 		chatID string
 		chat.Watched
@@ -85,8 +107,12 @@ type sending struct {
 	id          string
 	text        string
 	attachments []thread.Attachment
-	resend      string
-	compact     bool
+	// bot is the bot a message is addressed to. It is read from the
+	// message's words as it leaves (send): the queue has no place for it,
+	// so what waited there is read again, whoever queued it.
+	bot     string
+	resend  string
+	compact bool
 	// drained: it came off the queue, which is first written as queue.
 	drained bool
 	queue   []chat.Queued
@@ -111,6 +137,46 @@ func (m *model) loadModels() tea.Cmd {
 	return func() tea.Msg {
 		models, err := client.Models(ctx)
 		return modelsMsg{models: models, err: err}
+	}
+}
+
+// loadTools reads the chat's connectors; show, to list them when they come.
+func (m *model) loadTools(show bool) tea.Cmd {
+	client, ctx := m.options.Chat, m.ctx
+	return func() tea.Msg {
+		connectors, err := client.Tools(ctx)
+		return toolsMsg{chatID: client.ChatID, connectors: connectors, show: show, err: err}
+	}
+}
+
+// setTool switches a connector on or off for the chat.
+func (m *model) setTool(connector chat.Connector, on bool) tea.Cmd {
+	client, ctx := m.options.Chat, m.ctx
+	return func() tea.Msg {
+		connectors, err := client.SetTool(ctx, connector.Key, on)
+		return toolsMsg{chatID: client.ChatID, connectors: connectors, switched: connector.Label, on: on, err: err}
+	}
+}
+
+// loadBots reads the bots to ask from the chat; show, to list them when
+// they come.
+func (m *model) loadBots(show bool) tea.Cmd {
+	client, ctx, space := m.options.Chat, m.ctx, m.chat.SpaceID
+	return func() tea.Msg {
+		bots, err := client.Bots(ctx, space)
+		return botsMsg{chatID: client.ChatID, bots: bots, show: show, err: err}
+	}
+}
+
+// member puts a bot in the chat (add) or takes it out.
+func (m *model) member(bot chat.Bot, add bool) tea.Cmd {
+	client, ctx := m.options.Chat, m.ctx
+	return func() tea.Msg {
+		change := client.RemoveBot
+		if add {
+			change = client.AddBot
+		}
+		return botsMsg{chatID: client.ChatID, changed: bot, added: add, err: change(ctx, bot.ID)}
 	}
 }
 
@@ -151,6 +217,9 @@ func (m *model) follow(turnID string) tea.Cmd {
 
 func (m *model) send(what sending) tea.Cmd {
 	client, ctx := m.options.Chat, m.ctx
+	if bot := addressed(what.text, m.bots); bot != nil && !what.compact && what.resend == "" {
+		what.bot = bot.ID
+	}
 	return func() tea.Msg {
 		saved := false
 		if what.drained {
@@ -168,7 +237,7 @@ func (m *model) send(what sending) tea.Cmd {
 		case what.resend != "":
 			turnID, err = client.Resend(ctx, what.id, what.resend, what.text)
 		default:
-			turnID, err = client.Send(ctx, what.id, what.text, what.attachments)
+			turnID, err = client.Send(ctx, what.id, what.text, what.bot, what.attachments)
 		}
 		if err == nil && turnID == "" {
 			err = errors.New("the server started no reply")

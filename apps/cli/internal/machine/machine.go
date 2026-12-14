@@ -58,8 +58,8 @@ type Runner func(ctx context.Context, root, tool string, in tools.Input) tools.A
 
 type Options struct {
 	SpaceID string
-	Root      string
-	Run       Runner
+	Root    string
+	Run     Runner
 	// OnLine hears each change of the line's state.
 	OnLine func(Line)
 	// SendsQueue tells the server this machine sends its chats' queue
