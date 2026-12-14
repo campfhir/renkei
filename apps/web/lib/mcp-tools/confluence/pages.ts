@@ -15,7 +15,13 @@ import {
   type ConfluenceAccess,
 } from './client';
 import { actMeta } from '@renkei/tool-outcomes';
-import { markdownToConfluenceBody, confluenceBodyToMarkdown, isBlankMarkdown } from './markdown';
+import {
+  attachmentImages,
+  imagesOnCreateText,
+  isBlankMarkdown,
+  markdownToConfluenceBody,
+} from './markdown';
+import { bodyForRead, bodyForWrite } from './images';
 import { withPresentationHint } from '../common';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
@@ -161,7 +167,7 @@ export async function registerPageTools(
       if (!result.ok) return errText(result.error);
       const page = result.body;
       const version = rec(page.version);
-      const markdown = confluenceBodyToMarkdown(page.body);
+      const markdown = await bodyForRead(context, access, 'page', pageId, page.body);
       return textResult(
         `Title: ${str(page.title) || '(untitled)'}\n` +
           `Status: ${str(page.status) || 'current'}\n` +
@@ -181,7 +187,9 @@ export async function registerPageTools(
       description:
         'Create a new Confluence page from Markdown. Headings, lists, code blocks, quotes, ' +
         'links, bold/italic/strike, and "[~accountId]" mentions (look up an accountId via ' +
-        'confluence_search_users) all render properly in the Confluence editor.',
+        'confluence_search_users) all render properly in the Confluence editor. Images by ' +
+        'URL (![alt](https://…)) show in the page; an image of an attached file needs the ' +
+        'page to exist first, so create it, upload the file, then confluence_update_page.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         spaceId: z.string().min(1).describe('Space id from confluence_list_spaces'),
@@ -202,6 +210,7 @@ export async function registerPageTools(
       const title = str(args.title);
       if (!title) return errText('title is required');
       const markdown = str(args.markdown);
+      if (attachmentImages(markdown).length > 0) return errText(imagesOnCreateText('page'));
 
       const result = await confluencePost(context, access, '/api/v2/pages', {
         spaceId,
@@ -229,7 +238,10 @@ export async function registerPageTools(
       description:
         'Replace a page’s body with new Markdown content (a full replace, not a patch — Confluence ' +
         'has no partial-edit API). Optionally rename it in the same call. Use ' +
-        'confluence_update_page_title for a rename with no content change.',
+        'confluence_update_page_title for a rename with no content change. ' +
+        '![alt](file.png) shows the file of that name attached to this page (upload it with ' +
+        'confluence_request_attachment_upload first); ![alt](https://…) an image by URL. ' +
+        'confluence_get_page reads existing images back in this form: keep them to keep them.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         pageId: z.string().min(1).describe('Page id to edit'),
@@ -251,6 +263,8 @@ export async function registerPageTools(
 
       const current = await fetchPageForUpdate(context, access, pageId);
       if ('error' in current) return errText(current.error);
+      const body = await bodyForWrite(context, access, 'page', pageId, markdown);
+      if ('error' in body) return errText(body.error);
 
       const result = await confluencePut(
         context,
@@ -261,7 +275,7 @@ export async function registerPageTools(
           status: current.status,
           spaceId: current.spaceId,
           title: str(args.title) || current.title,
-          body: markdownToConfluenceBody(markdown),
+          body,
           version: {
             number: current.versionNumber + 1,
             ...(str(args.versionMessage) ? { message: str(args.versionMessage) } : {}),

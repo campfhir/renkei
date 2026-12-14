@@ -14,7 +14,13 @@ import {
   rec,
   type ConfluenceAccess,
 } from './client';
-import { markdownToConfluenceBody, confluenceBodyToMarkdown, isBlankMarkdown } from './markdown';
+import {
+  attachmentImages,
+  imagesOnCreateText,
+  isBlankMarkdown,
+  markdownToConfluenceBody,
+} from './markdown';
+import { bodyForRead, bodyForWrite } from './images';
 import { withPresentationHint } from '../common';
 import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
@@ -123,7 +129,7 @@ export async function registerBlogpostTools(
       if (!result.ok) return errText(result.error);
       const post = result.body;
       const version = rec(post.version);
-      const markdown = confluenceBodyToMarkdown(post.body);
+      const markdown = await bodyForRead(context, access, 'blogpost', blogpostId, post.body);
       return textResult(
         `Title: ${str(post.title) || '(untitled)'}\n` +
           `Status: ${str(post.status) || 'current'}\n` +
@@ -157,6 +163,7 @@ export async function registerBlogpostTools(
       const title = str(args.title);
       if (!title) return errText('title is required');
       const markdown = str(args.markdown);
+      if (attachmentImages(markdown).length > 0) return errText(imagesOnCreateText('blog post'));
 
       const result = await confluencePost(context, access, '/api/v2/blogposts', {
         spaceId,
@@ -175,7 +182,8 @@ export async function registerBlogpostTools(
     {
       title: 'Confluence · Act — Edit a blog post',
       description:
-        'Replace a blog post’s body with new Markdown (a full replace, same as confluence_update_page).',
+        'Replace a blog post’s body with new Markdown (a full replace, same as ' +
+        'confluence_update_page, images included).',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         blogpostId: z.string().min(1).describe('Blog post id'),
@@ -193,6 +201,8 @@ export async function registerBlogpostTools(
 
       const current = await fetchBlogpostForUpdate(context, access, blogpostId);
       if ('error' in current) return errText(current.error);
+      const body = await bodyForWrite(context, access, 'blogpost', blogpostId, markdown);
+      if ('error' in body) return errText(body.error);
 
       const result = await confluencePut(
         context,
@@ -203,7 +213,7 @@ export async function registerBlogpostTools(
           status: current.status,
           spaceId: current.spaceId,
           title: str(args.title) || current.title,
-          body: markdownToConfluenceBody(markdown),
+          body,
           version: { number: current.versionNumber + 1 },
         }
       );

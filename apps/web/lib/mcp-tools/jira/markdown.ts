@@ -11,9 +11,12 @@
  * visible prose in the issue, never a dropped sentence and never a malformed
  * document that Jira rejects with a validation error the model cannot act on.
  *
- * Not supported, by choice: panels, media, and status lozenges — each needs
- * instance-specific IDs (file references, colour tokens) a model would have
- * to invent. GFM tables ARE supported: they need no such IDs, adf.ts has
+ * Not supported, by choice: panels and status lozenges — each needs
+ * instance-specific IDs (colour tokens) a model would have to invent. Images
+ * (`![alt](src)`) are supported only through a caller's resolver, which maps
+ * a src the model wrote to a media node the caller looked up (see
+ * MarkdownToAdfOptions); with no resolver, or a src it does not know, the
+ * image is written as a link to its src, so it is never an invented id. GFM tables ARE supported: they need no such IDs, adf.ts has
  * always been able to READ them, and a model asked for a comparison writes
  * one whether or not the writer understands it — unsupported, a table
  * arrived as a wall of pipe characters. Mentions ARE supported, deliberately
@@ -38,6 +41,19 @@ interface AdfNode {
   marks?: AdfMark[];
 }
 
+/** What an ADF `media` node points at: an attachment, or an image by URL. */
+export type AdfMediaAttrs =
+  { type: 'file'; id: string; collection: string } | { type: 'external'; url: string };
+
+export interface MarkdownToAdfOptions {
+  /**
+   * Turns an image's src, as the model wrote it, into the media it shows, or
+   * null when the src names nothing the caller knows. Absent, every image is
+   * written as a link to its src.
+   */
+  image?: (src: string) => AdfMediaAttrs | null;
+}
+
 export interface AdfDocument {
   version: 1;
   type: 'doc';
@@ -56,7 +72,8 @@ export interface AdfDocument {
 // `|` is last on purpose: the mapping is positional, so appending a
 // character keeps every existing escape's codepoint stable. It is here so a
 // pipe inside a table cell can be written `\|` and survive the row split.
-const ESCAPABLE = '\\`*_~[]()#-+>|';
+// `!` follows the same rule, so `\\![not](an image)` stays literal.
+const ESCAPABLE = '\\`*_~[]()#-+>|!';
 const PRIVATE_USE_BASE = 0xe000;
 
 /** Derived from ESCAPABLE so the two cannot drift apart. */
@@ -74,11 +91,29 @@ const LIST_ITEM = /^(\s*)(?:([-*+])|(\d{1,9})[.)])\s+(.*)$/;
  *  accepted and then ignored: ADF cells carry no alignment attribute. */
 const TABLE_DELIMITER = /^\s*\|?(?:\s*:?-+:?\s*\|)+\s*:?-*:?\s*\|?\s*$/;
 
-export function markdownToAdf(markdown: string): AdfDocument {
+export function markdownToAdf(markdown: string, options: MarkdownToAdfOptions = {}): AdfDocument {
   const lines = maskEscapes(markdown).replace(/\r\n?/g, '\n').split('\n');
-  const content = parseBlocks(lines);
+  const content = placeImages(parseBlocks(lines), options.image ?? (() => null));
   // Post-process to convert @accountId patterns to mention nodes
   return { version: 1, type: 'doc', content: processMentions(content) };
+}
+
+/**
+ * The src of every image in the source, in order, once each: what a caller
+ * resolves before converting. Found the way the converter finds them, so the
+ * two agree on what is an image (not one in a code span or fence, not an
+ * escaped one).
+ */
+export function imageSources(markdown: string): string[] {
+  const sources = new Set<string>();
+  const collect = (nodes: readonly AdfNode[]): void => {
+    for (const node of nodes) {
+      if (node.type === IMAGE && typeof node.attrs?.src === 'string') sources.add(node.attrs.src);
+      if (node.content) collect(node.content);
+    }
+  };
+  collect(parseBlocks(maskEscapes(markdown).replace(/\r\n?/g, '\n').split('\n')));
+  return [...sources];
 }
 
 /** True when the source would produce a document Jira treats as empty. */
@@ -346,15 +381,35 @@ function parseList(lines: readonly string[]): AdfNode {
 interface InlinePattern {
   regex: RegExp;
   /** Builds the mark added to everything inside the match. */
-  mark: (match: RegExpExecArray) => AdfMark;
+  mark?: (match: RegExpExecArray) => AdfMark;
+  /** Instead of a mark: the node the whole match becomes (an image). */
+  node?: (match: RegExpExecArray) => AdfNode;
   /** Group holding the inner text. */
-  group: number;
+  group?: number;
   /** Code spans are literal: delimiters inside them are not markup. */
   literal?: boolean;
 }
 
+/**
+ * The parser's stand-in for an image until placeImages decides what it is.
+ * Never leaves this module: placeImages replaces every one.
+ */
+const IMAGE = 'renkei:image';
+
 const INLINE_PATTERNS: readonly InlinePattern[] = [
   { regex: /`([^`\n]+)`/, mark: () => ({ type: 'code' }), group: 1, literal: true },
+  // An image starts one character before the link inside it, so it wins the
+  // earliest-match race. The src may be <angle-bracketed>, as CommonMark
+  // wants for spaces, or bare with spaces anyway (attachment names have
+  // them, and models do not bracket them); a trailing "title" is accepted
+  // and dropped: ADF media has no title.
+  {
+    regex: /!\[([^\]\n]*)\]\(\s*(?:<([^>\n]+)>|([^)\n]*?))(?:\s+"[^"\n]*")?\s*\)/,
+    node: (m) => ({
+      type: IMAGE,
+      attrs: { alt: unmaskEscapes(m[1] ?? ''), src: unmaskEscapes(m[2] ?? m[3] ?? '') },
+    }),
+  },
   {
     regex: /\[([^\]\n]*)\]\(([^)\s]+)\)/,
     mark: (m) => ({ type: 'link', attrs: { href: unmaskEscapes(m[2] ?? '') } }),
@@ -396,8 +451,16 @@ function parseInline(text: string, marks: readonly AdfMark[]): AdfNode[] {
   }
 
   const { pattern, match } = earliest;
-  const inner = match[pattern.group] ?? '';
-  const innerMarks = [...marks, pattern.mark(match)];
+  if (pattern.node) {
+    return [
+      ...parseInline(text.slice(0, match.index), marks),
+      pattern.node(match),
+      ...parseInline(text.slice(match.index + match[0].length), marks),
+    ];
+  }
+  const inner = match[pattern.group ?? 0] ?? '';
+  const mark = pattern.mark?.(match);
+  const innerMarks = mark ? [...marks, mark] : [...marks];
 
   return [
     ...parseInline(text.slice(0, match.index), marks),
@@ -414,6 +477,74 @@ function textNode(text: string, marks: readonly AdfMark[]): AdfNode[] {
     return [];
   }
   return [{ type: 'text', text: restored, ...(marks.length === 0 ? {} : { marks: [...marks] }) }];
+}
+
+// ------------------------------------------------------------------ images
+
+/**
+ * Puts each image where ADF can hold it. An image the resolver knows becomes
+ * a block-level `mediaSingle` — the only way Confluence draws a picture
+ * inline in the page — so a paragraph holding one is split around it: text
+ * before, the picture, text after. One it does not know, and any image where
+ * a block cannot go (a heading), is written as a link to its src instead.
+ */
+function placeImages(
+  nodes: readonly AdfNode[],
+  resolve: (src: string) => AdfMediaAttrs | null
+): AdfNode[] {
+  return nodes.flatMap((node): AdfNode[] => {
+    if (node.type === IMAGE) return imageAsLink(node);
+    if (node.type === 'paragraph' && node.content?.some((child) => child.type === IMAGE)) {
+      return splitAroundImages(node.content, resolve);
+    }
+    return node.content ? [{ ...node, content: placeImages(node.content, resolve) }] : [node];
+  });
+}
+
+function splitAroundImages(
+  inline: readonly AdfNode[],
+  resolve: (src: string) => AdfMediaAttrs | null
+): AdfNode[] {
+  const blocks: AdfNode[] = [];
+  let run: AdfNode[] = [];
+  const flush = (): void => {
+    // The spaces between two pictures on one line are not a paragraph.
+    if (run.some((child) => child.type !== 'text' || (child.text ?? '').trim() !== '')) {
+      blocks.push({ type: 'paragraph', content: run });
+    }
+    run = [];
+  };
+
+  for (const child of inline) {
+    if (child.type !== IMAGE) {
+      run.push(child);
+      continue;
+    }
+    const src = typeof child.attrs?.src === 'string' ? child.attrs.src : '';
+    const alt = typeof child.attrs?.alt === 'string' ? child.attrs.alt : '';
+    const media = resolve(src);
+    if (media === null) {
+      run.push(...imageAsLink(child));
+      continue;
+    }
+    flush();
+    blocks.push({
+      type: 'mediaSingle',
+      attrs: { layout: 'center' },
+      content: [{ type: 'media', attrs: { ...media, ...(alt ? { alt } : {}) } }],
+    });
+  }
+  flush();
+  return blocks;
+}
+
+/** An image nothing resolved: its alt text (or its src) linked to its src. */
+function imageAsLink(node: AdfNode): AdfNode[] {
+  const src = typeof node.attrs?.src === 'string' ? node.attrs.src : '';
+  const alt = typeof node.attrs?.alt === 'string' ? node.attrs.alt : '';
+  const text = alt || src;
+  if (text === '') return [];
+  return [{ type: 'text', text, marks: [{ type: 'link', attrs: { href: src } }] }];
 }
 
 // ---------------------------------------------------------------- mentions

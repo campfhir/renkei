@@ -210,7 +210,12 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
     form
   );
   if (!result.ok) return { ok: false, detail: result.error };
-  return { ok: true, detail: `Uploaded "${slot.filename}" to ${contentId}.` };
+  return {
+    ok: true,
+    detail:
+      `Uploaded "${slot.filename}" to ${contentId}. To show it in the body, write ` +
+      `![description](<${slot.filename}>) where it belongs and update the page or blog post.`,
+  };
 }
 
 /**
