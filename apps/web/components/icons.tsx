@@ -21,6 +21,7 @@ export const ICONS = {
   copy: 'M9 9h10v11H9zM5 15V4h10',
   chevron: 'M9 6l6 6-6 6',
   chevronLeft: 'M15 6l-6 6 6 6',
+  chevronDown: 'M6 9l6 6 6-6',
   close: 'M6 6l12 12M18 6L6 18',
   step: 'M5 5h14v14H5z',
   branch: 'M12 2v6M12 8c0 3-6 2-6 6v6M12 8c0 3 6 2 6 6v6',
