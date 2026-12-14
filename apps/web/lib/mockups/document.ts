@@ -33,6 +33,8 @@
  * gives the mockup its one way to speak to the chat: `renkei.ask(question)`
  * offers a follow-up, which the chat puts in the person's message box for
  * them to send or not (lib/mockups/message.ts's `offeredQuestion`).
+ * An error the mockup's code throws is shown in the frame and posted to
+ * the card, which tells the model (lib/chat/card-errors.ts).
  */
 
 import { readFileSync } from 'node:fs';
@@ -151,7 +153,11 @@ const HOST_SCRIPT = `
     }
     box.textContent = 'This mockup hit an error: ' + text;
     schedule();
+    // The card tells the model, which can show it again corrected
+    // (lib/chat/card-errors.ts); the card keeps to the first few.
+    if (reported < 5) { reported += 1; send({ type: 'error', text: String(text) }); }
   }
+  var reported = 0;
   window.addEventListener('error', function (event) { fail(event.message || 'unknown error'); });
   window.addEventListener('unhandledrejection', function (event) {
     fail(String(event.reason && event.reason.message ? event.reason.message : event.reason));

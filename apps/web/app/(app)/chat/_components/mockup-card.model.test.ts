@@ -133,3 +133,21 @@ describe('a live card (a chart, a small tool)', () => {
     expect(cardLayout(state).frameWidth).toBe(1024);
   });
 });
+
+describe('an error the mockup’s code throws', () => {
+  const threw = (text: string): CardAction => ({ type: 'frame-error', text });
+
+  it('is kept to be told to the model', () => {
+    expect(run([threw('x is undefined')]).errors).toEqual(['x is undefined']);
+  });
+
+  it('is kept once, though the card and the viewer both throw it, and every click throws it again', () => {
+    const state = run([threw('x is undefined'), { type: 'open' }, threw('x is undefined')]);
+    expect(state.errors).toEqual(['x is undefined']);
+  });
+
+  it('keeps different errors in the order they came, up to three', () => {
+    const state = run(['a', 'b', 'c', 'd'].map(threw));
+    expect(state.errors).toEqual(['a', 'b', 'c']);
+  });
+});

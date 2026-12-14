@@ -73,7 +73,9 @@ export type ViewerCommand =
   | ViewerAction
   | { type: 'close' }
   /** The mockup offered the chat a question: it is handed on, and the viewer closes over the message box. */
-  | { type: 'ask'; text: string };
+  | { type: 'ask'; text: string }
+  /** The mockup's code threw: handed on to the card, which tells the model; the viewer stays open. */
+  | { type: 'error'; text: string };
 
 export function initViewer(request: Pick<MockupRequest, 'width' | 'height'>): ViewerState {
   return {
@@ -163,6 +165,8 @@ export function commandForFrameMessage(message: FrameMessage): ViewerCommand {
       return { type: 'close' };
     case 'ask':
       return { type: 'ask', text: message.text };
+    case 'error':
+      return { type: 'error', text: message.text };
   }
 }
 

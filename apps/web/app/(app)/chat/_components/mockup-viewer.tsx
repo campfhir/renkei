@@ -87,6 +87,7 @@ export default function MockupViewer({
   request,
   onClose,
   onAsk,
+  onError,
 }: {
   url: string;
   /** The page colour behind the frame while it loads: the mockup's own. */
@@ -95,6 +96,8 @@ export default function MockupViewer({
   onClose: () => void;
   /** Hears a question the mockup offers the chat; without it the offer goes nowhere. */
   onAsk?: (question: string) => void;
+  /** Hears an error the mockup's code threw, for the card to tell the model. */
+  onError?: (text: string) => void;
 }) {
   const [mounted, setMounted] = useState(false);
   const [state, dispatch] = useReducer(viewerReducer, request, initViewer);
@@ -155,6 +158,10 @@ export default function MockupViewer({
         onClose();
         return;
       }
+      if (command.type === 'error') {
+        onError?.(command.text);
+        return;
+      }
       if (command.type === 'ask') {
         // The question goes to the message box, which is under this viewer.
         onAsk?.(command.text);
@@ -171,7 +178,7 @@ export default function MockupViewer({
       }
       dispatch(command);
     },
-    [frameOffset, onAsk, onClose]
+    [frameOffset, onAsk, onClose, onError]
   );
 
   useLayoutEffect(() => {
