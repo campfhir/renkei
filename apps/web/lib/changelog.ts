@@ -46,6 +46,23 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-15',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Bots can set up Outlook inbox rules',
+        detail:
+          'A bot with Outlook can list, create, change and delete inbox rules that file, mark read, categorise or set the importance of mail as it arrives, so noise is handled without the bot reading it. Rules never forward, redirect or delete mail; a rule you made in Outlook that does keeps it.',
+      },
+      {
+        kind: 'added',
+        title: 'Outlook search by sender domain, oldest first',
+        detail:
+          'A bot can find and clean up mail from a whole domain, such as everything from example.com and its subdomains, and work through a backlog from the oldest message. A count of matching mail now shows the top domains as well as the top senders.',
+      },
+    ],
+  },
+  {
     date: '2026-12-14',
     entries: [
       {
