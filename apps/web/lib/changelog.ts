@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-15',
+    entries: [
+      {
+        kind: 'fixed',
+        title: 'A preview says when its sandbox is too old for a base path',
+        detail:
+          'Starting a preview with a base path on a sandbox that predates the feature now stops and says the sandbox needs replacing, instead of starting a preview that answers every page with Not Found.',
+      },
+    ],
+  },
+  {
     date: '2026-12-14',
     entries: [
       {

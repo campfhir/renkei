@@ -30,6 +30,8 @@ import {
 import { errorResult, textResult, type LocalTool } from '@/lib/chat/local-tools';
 import type { McpToolResult } from '@renkei/mcp-client';
 import {
+  BASE_PATH_IGNORED,
+  keptBasePath,
   mintPreviewToken,
   previewAddresses,
   previewPortRequests,
@@ -222,6 +224,10 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
           ...(waitSeconds !== undefined ? { waitMs: waitSeconds * 1000 } : {}),
         });
         if (!started.ok) return failed(started.err);
+        if (basePath && !keptBasePath(started.val.preview)) {
+          await sbPreviewStop(target, name);
+          return errorResult(BASE_PATH_IGNORED);
+        }
         const notYet = started.val.preview.ports
           .map((port) => port.name)
           .filter((port) => !started.val.listening.includes(port));

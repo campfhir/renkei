@@ -1023,6 +1023,20 @@ describe('previews', () => {
     expect(text).toContain(`served under base path ${shared} — a share link, no sign-in`);
     // The signed-in address would ask the app for a path it does not serve.
     expect(text).not.toContain('/previews/web/app/');
+    // A sandbox on an older worker starts it and ignores the option: the
+    // preview is stopped and the model is told, not left with a server
+    // that answers 404 to everything.
+    client.sbPreviewStart.mockResolvedValue({
+      ok: true,
+      val: { preview: PREVIEW, listening: ['app'], logs: '' },
+    });
+    client.sbPreviewStop.mockResolvedValue({ ok: true, val: PREVIEW });
+    const ignored = await tools()
+      .get('code_preview_start')!
+      .execute({ name: 'web', command: 'pnpm dev', basePath: true }, context);
+    expect(ignored.isError).toBe(true);
+    expect(ignored.content[0].type === 'text' && ignored.content[0].text).toContain('older worker');
+    expect(client.sbPreviewStop).toHaveBeenCalledWith(TARGET, 'web');
     // Without the option nothing is asked of the worker.
     client.sbPreviewStart.mockClear();
     await tools().get('code_preview_start')!.execute({ name: 'web', command: 'pnpm dev' }, context);

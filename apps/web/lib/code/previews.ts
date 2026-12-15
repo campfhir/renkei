@@ -91,6 +91,20 @@ export function parsePreviewStartPayload(body: unknown): PreviewStartInput | { e
   };
 }
 
+/**
+ * Whether a preview started with a base path was given one. A sandbox
+ * still running a worker from before base paths starts the preview all the
+ * same and asks its server from the root, which an app built for the path
+ * answers with nothing but 404s.
+ */
+export function keptBasePath(preview: WirePreview): boolean {
+  return preview.ports.length > 0 && preview.ports.every((port) => Boolean(port.basePath));
+}
+
+/** What a caller is told when the sandbox ignored `basePath`; the preview has been stopped. */
+export const BASE_PATH_IGNORED =
+  'This space’s sandbox runs an older worker that does not keep a preview’s base path: it would ask the server from its root and set no RENKEI_PREVIEW_BASE_PATH. The preview was stopped. The sandbox has to be replaced by one on the current release (an operator’s job) before basePath works; do not work around it in the app.';
+
 export function mintPreviewToken(): string {
   return randomBytes(PREVIEW_TOKEN_BYTES).toString('base64url');
 }

@@ -17,11 +17,14 @@ import {
   sandboxOrchestratorConfig,
   sbPreviewList,
   sbPreviewStart,
+  sbPreviewStop,
 } from '@renkei/sandbox-client';
 import { jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { codeSpaceContext } from '@/lib/code/route-access';
 import { codeSpaceTarget } from '@/lib/code/scope';
 import {
+  BASE_PATH_IGNORED,
+  keptBasePath,
   mintPreviewToken,
   parsePreviewStartPayload,
   previewAddresses,
@@ -136,6 +139,22 @@ export async function POST(
       );
     }
     return jsonError(failure.status, 'sandbox', failure.message);
+  }
+  if (input.basePath && !keptBasePath(started.val.preview)) {
+    await sbPreviewStop(codeSpaceTarget(spaceId), input.name);
+    logger.warn(
+      '{actor} asked to start the preview "{name}" of the space "{space}" under its base path, but the sandbox’s worker is older and ignored it; the preview was stopped',
+      {
+        component: 'api/code/spaces/previews',
+        ...who(session),
+        spaceId,
+        space: space.name,
+        chatId,
+        name: input.name,
+        operation: 'started',
+      }
+    );
+    return jsonError(409, 'sandbox', BASE_PATH_IGNORED);
   }
   recordAuditEvent({
     actorSubject: session.subject,
