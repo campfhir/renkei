@@ -49,9 +49,12 @@ test('app menu column: open by default, toggles and is remembered', async ({
   await expect(column.getByRole('link', { name: 'Spaces' })).toBeVisible();
   // Every door in the column carries its own glyph.
   // Which doors, and which one a page lights, is nav.model.test.ts's.
-  for (const name of ['Home', 'New chat', 'Bots', 'Library', 'Spaces', 'Code']) {
+  for (const name of ['Home', 'New chat', 'Bots', 'Library', 'Spaces']) {
     await expect(column.getByRole('link', { name, exact: true }).locator('svg')).toHaveCount(1);
   }
+  // Code waits on a code host: this person has neither Bitbucket nor GitHub
+  // connected (cli.spec.ts connects one and sees it come).
+  await expect(column.getByRole('link', { name: 'Code', exact: true })).toHaveCount(0);
   // What a person keeps is one door: it opens on Knowledge, stays lit across
   // the Library's three pages, and the strip on each moves between them.
   const library = column.getByRole('link', { name: 'Library', exact: true });

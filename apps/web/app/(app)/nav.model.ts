@@ -62,6 +62,8 @@ export interface NavFacts {
   isOperator: boolean;
   /** Whether the organization has the tours switched on. */
   toursEnabled: boolean;
+  /** The person has Bitbucket or GitHub connected (lib/code/access.ts `hasCodeHost`). */
+  hasCodeHost: boolean;
 }
 
 /**
@@ -103,9 +105,10 @@ export function countText(count: number): string {
 }
 
 /**
- * The column's rows, top to bottom.
+ * The column's rows, top to bottom. Code is there only for someone with a
+ * code host connected: without one there is no repository to work in.
  */
-export function columnPlaces(): NavPlace[] {
+export function columnPlaces(facts: Pick<NavFacts, 'hasCodeHost'>): NavPlace[] {
   const places: NavPlace[] = [
     { href: '/', label: 'Home', icon: 'home', exact: true },
     NEW_CHAT,
@@ -120,7 +123,7 @@ export function columnPlaces(): NavPlace[] {
     { href: '/spaces', label: 'Spaces', icon: 'planet' },
     // Code spaces: a repository to work in. A row of its own because the
     // people who use it use it all day.
-    { href: '/code', label: 'Code', icon: 'code' },
+    ...(facts.hasCodeHost ? [{ href: '/code', label: 'Code', icon: 'code' } as const] : []),
   ];
   return places;
 }
@@ -174,7 +177,7 @@ export function accountPlaces(facts: NavFacts): NavPlace[][] {
  * account menu. Each address once, the column's wording first.
  */
 export function searchPlaces(facts: NavFacts): NavPlace[] {
-  const all = [...columnPlaces(), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
+  const all = [...columnPlaces(facts), ...LIBRARY_PAGES, ...accountPlaces(facts).flat()];
   const seen = new Set<string>();
   return all.filter((place) => {
     if (seen.has(place.href)) return false;

@@ -23,6 +23,7 @@ import OnBaseConnector from './onbase-connector';
 import OnBaseAdminConnector from './onbase-admin-connector';
 import McpEndpoint from './mcp-endpoint';
 import CliCard from './cli-card';
+import { hasCodeHost } from '@/lib/code/access';
 import FilesharesConnector from './fileshares-connector';
 import McpServerCard from './mcp-server-card';
 import MirthConnector from './mirth-connector';
@@ -612,7 +613,12 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
 
   const { connections, developer } = splitDeveloperCards(cards);
   const { needsSetup, settled, settledHeading } = pageSections(connections);
-  const cliBuilds = await availableCliDownloads();
+  // The CLI works in code spaces, which want Bitbucket or GitHub: until one
+  // is connected there is nothing for it to do, so it is not offered.
+  const [cliBuilds, codeHost] = await Promise.all([
+    availableCliDownloads(),
+    hasCodeHost(session.subject).catch(() => false),
+  ]);
   // A link to a product whose servers are rows of their own lands on its first.
   const firstSalesforce = new Map<string, string>();
   for (const card of cards) {
@@ -711,7 +717,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
           </p>
           <div className="flex flex-col gap-4">
             <McpEndpoint />
-            <CliCard builds={cliBuilds} />
+            {codeHost ? <CliCard builds={cliBuilds} /> : null}
             {developer.map((card) => (
               <ConnectorRow key={card.key} id={`connector-${card.key}`} needsSetup={false}>
                 {renderCard(card)}
