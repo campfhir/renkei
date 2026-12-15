@@ -58,7 +58,7 @@ export function useAgentMention({
   addressRequest,
   preferAgentId = null,
 }: {
-  /** Off in a code space's chat (its `@` completes paths) and wherever agents are not offered. */
+  /** Off wherever agents are not offered. */
   enabled: boolean;
   spaceId: string | null;
   /** The chat the box writes in: its own bots come first in the list. */

@@ -1,6 +1,6 @@
 /**
  * Files of the space's repository whose path contains `q`, for the
- * composer's `@` completions — or, under `/chats/[chatId]/`, of that
+ * composer's `#` completions — or, under `/chats/[chatId]/`, of that
  * chat's worktree. From the checkout on the sandbox once there is one
  * (the worker's `find`, a glob over every path, uncommitted additions
  * included — the same search the chat's own code_find tool runs);
