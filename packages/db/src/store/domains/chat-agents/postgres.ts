@@ -101,6 +101,24 @@ export function postgresChatAgents(db: () => Kysely<DB>): ChatAgentStore {
         .executeTakeFirst();
       return inserted !== undefined;
     },
+    async findSpaceAgent(spaceId, agentId) {
+      const row = await db()
+        .selectFrom('space_agents')
+        .selectAll()
+        .where('space_id', '=', spaceId)
+        .where('agent_id', '=', agentId)
+        .executeTakeFirst();
+      return row ? spaceAgentFromRow(row) : null;
+    },
+    async setSpaceAgentGrants(spaceId, agentId, grants) {
+      const result = await db()
+        .updateTable('space_agents')
+        .set({ may_write: grants.mayWrite, may_use_git: grants.mayUseGit })
+        .where('space_id', '=', spaceId)
+        .where('agent_id', '=', agentId)
+        .executeTakeFirst();
+      return Number(result.numUpdatedRows) > 0;
+    },
     async removeSpaceAgent(spaceId, agentId) {
       const result = await db()
         .deleteFrom('space_agents')

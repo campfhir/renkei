@@ -27,6 +27,8 @@ export function spaceAgentFromRow(row: Row<'space_agents'>): SpaceAgentRecord {
     spaceId: row.space_id,
     agentId: row.agent_id,
     addedBy: row.added_by,
+    mayWrite: row.may_write,
+    mayUseGit: row.may_use_git,
     createdAt: row.created_at,
   };
 }

@@ -3,7 +3,10 @@
  * agents the space's chats offer first when someone hands a task to an
  * agent (lib/chat/agent-asks.ts). Who is on it, adding one of your own
  * agents (or one shared with you), taking one off, and what a refusal
- * leaves on screen. Tested in space-team.model.test.ts.
+ * leaves on screen. In a code space a bot on the team always reads the
+ * files; two switches per bot say whether it may also change them, and
+ * whether it may use git and the repository's host. Tested in
+ * space-team.model.test.ts.
  */
 
 import type { AskableAgent, SpaceTeamMember } from '@/lib/chat/agent-ask-view';
@@ -72,8 +75,51 @@ export function memberNote(member: SpaceTeamMember): string {
   return member.canAsk ? whose : `${whose} · not shared with you, so you can’t ask it`;
 }
 
+export type TeamGrant = 'mayWrite' | 'mayUseGit';
+
+export interface GrantSwitch {
+  grant: TeamGrant;
+  /** What the switch is called beside the bot. */
+  title: string;
+  /** For a screen reader: the switch and whose it is. */
+  label: string;
+  on: boolean;
+}
+
+/** The two things a code space may let a bot do beyond reading. */
+export function grantSwitches(member: SpaceTeamMember): GrantSwitch[] {
+  return [
+    {
+      grant: 'mayWrite',
+      title: 'Change files and run commands',
+      label: `${member.name} may change files and run commands`,
+      on: member.mayWrite,
+    },
+    {
+      grant: 'mayUseGit',
+      title: 'Use git and the repository’s host',
+      label: `${member.name} may use git and the repository’s host`,
+      on: member.mayUseGit,
+    },
+  ];
+}
+
+/** What a press on one switch sends: both grants, with that one as asked. */
+export function grantsAfter(
+  member: SpaceTeamMember,
+  grant: TeamGrant,
+  on: boolean
+): { mayWrite: boolean; mayUseGit: boolean } {
+  return { mayWrite: member.mayWrite, mayUseGit: member.mayUseGit, [grant]: on };
+}
+
 /** What the card says while the team is empty. */
-export function emptyTeamText(canEdit: boolean): string {
+export function emptyTeamText(canEdit: boolean, kind: 'chat' | 'code' = 'chat'): string {
+  if (kind === 'code') {
+    return canEdit
+      ? 'Add the bots that work on this code. Type @ in one of its chats to hand a bot a task. A bot always reads the files; you decide here whether it may change them and whether it may use git.'
+      : 'No bots are on this space’s team yet.';
+  }
   return canEdit
     ? 'Add the bots that work on this space. Its chats offer them first: type @ in a chat, or let the chat suggest one, and the bot takes the task and replies in the chat.'
     : 'No bots are on this space’s team yet.';

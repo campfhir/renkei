@@ -38,7 +38,7 @@ import {
 import { codeToolLabel, gitGlyphFor } from '@/lib/code/tool-labels';
 import { parseTaskCompletion, TASK_COMPLETE_TOOL } from '@/lib/chat/auto-mode';
 import { CHAT_RENAME_TOOL } from '@/lib/chat/titles';
-import { CHAT_DELEGATE_TOOL, isSubagentTool } from '@/lib/chat/subagent-tools';
+import { CHAT_DELEGATE_TOOL, CODE_ASK_BOT_TOOL, isSubagentTool } from '@/lib/chat/subagent-tools';
 
 export type Call = Extract<WorkStep, { kind: 'call' }>;
 export type ToolUseBlock = Extract<ChatBlock, { type: 'tool_use' }>;
@@ -684,7 +684,7 @@ export interface SubagentCardView {
   liveCounts: string | null;
   /** What it last reached for, while it works. */
   lastTool: string | null;
-  transcriptLabel: 'Follow the helper bot' | 'View transcript';
+  transcriptLabel: string;
 }
 
 /**
@@ -699,6 +699,15 @@ export function toolDoing(name: string): string {
   // A step with words of its own (a push, a pull request) says them; any other is named.
   const sentence = milestoneSentence(name, 'pending');
   return sentence.startsWith('Calling ') ? toolLabel(name) : sentence;
+}
+
+/**
+ * What a bot asked in a code space said: its call's answer without the
+ * line of counts the run puts first (lib/chat/subagent.ts).
+ */
+export function botReply(content: string): string {
+  const at = content.indexOf('\nReport:\n');
+  return at < 0 ? content : content.slice(at + '\nReport:\n'.length);
 }
 
 /** The task a delegation names, as the list numbers it: 3 and "#3" read "#3"; an id reads as nothing. */
@@ -729,12 +738,22 @@ export function subagentCardView(
     model?: unknown;
     background?: unknown;
     task_id?: unknown;
+    name?: unknown;
   } = input;
+  // One of the person's bots, asked in a code space (lib/code/bot-ask.ts):
+  // the card reads under its name, not as a helper bot.
+  const bot =
+    step.block.name === CODE_ASK_BOT_TOOL && typeof record.name === 'string'
+      ? record.name.trim().slice(0, 80)
+      : '';
   const task = typeof record.task === 'string' ? record.task.trim() : '';
   const instructions = typeof record.instructions === 'string' ? record.instructions.trim() : '';
   const readOnly = record.readOnly === true || step.block.name === CHAT_DELEGATE_TOOL;
   const model = typeof record.model === 'string' ? record.model.trim() : '';
-  const reportLine = step.result ? firstLine(step.result.content) : '';
+  // A bot's card leads with what the bot said, not with the run's counts.
+  const reportLine = step.result
+    ? firstLine(bot ? botReply(step.result.content) : step.result.content)
+    : '';
   const running = state === 'pending' || state === 'waiting';
   const background = record.background === true;
   const taskRef = taskRefOf(record.task_id);
@@ -752,17 +771,25 @@ export function subagentCardView(
             : 'Helper bot sent to work in the background';
   const sentence =
     state === 'waiting'
-      ? 'Waiting for permission to start a helper bot'
+      ? bot
+        ? `Waiting for permission to ask ${bot}`
+        : 'Waiting for permission to start a helper bot'
       : state === 'pending'
-        ? readOnly
-          ? 'Helper bot investigating'
-          : 'Helper bot working'
+        ? bot
+          ? `${bot} is working`
+          : readOnly
+            ? 'Helper bot investigating'
+            : 'Helper bot working'
         : state === 'failed'
-          ? 'The helper bot failed'
+          ? bot
+            ? `${bot} could not finish`
+            : 'The helper bot failed'
           : // Its report completes its task in the chat's task list, not this card.
             background
             ? backgroundSentence
-            : 'Helper bot reported';
+            : bot
+              ? `${bot} replied`
+              : 'Helper bot reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
   // Folded, the line says what matters now: what it is doing and how far
@@ -795,7 +822,11 @@ export function subagentCardView(
       ? `${live.steps} of ${live.maxSteps} model call${plural(live.maxSteps)} · ${live.toolCalls} tool call${plural(live.toolCalls)}`
       : null,
     lastTool: live?.lastTool ? toolDoing(live.lastTool) : null,
-    transcriptLabel: running ? 'Follow the helper bot' : 'View transcript',
+    transcriptLabel: running
+      ? bot
+        ? `Follow ${bot}`
+        : 'Follow the helper bot'
+      : 'View transcript',
   };
 }
 

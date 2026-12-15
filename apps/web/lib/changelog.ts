@@ -50,6 +50,24 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
+        title: 'Bots in code spaces',
+        detail:
+          'A code space has a Team now: add your bots under its settings and type @ in one of its chats to hand a bot a task. The bot works on the space’s files with your access and answers in the chat under its name. A bot always reads; whether it may change files and run commands, and whether it may use git and the repository’s host, is set per bot on the Team card.',
+      },
+      {
+        kind: 'changed',
+        title: 'File paths are completed with #, not @',
+        detail:
+          'In a code space’s chat and in the Renkei CLI, type # to complete a file’s path. @ is a bot everywhere. A path with a space in it goes in quotes, and Enter after an issue number such as #123 still sends the message.',
+      },
+      {
+        kind: 'added',
+        title: 'Bots and tools from the Renkei CLI',
+        detail:
+          'In the CLI, start a message with @ and a bot’s name to hand it the task, and /bots lists them and adds or removes one for the chat. /tools lists the connectors the chat may use and switches one on or off, which before took the page or your defaults.',
+      },
+      {
+        kind: 'added',
         title: 'Previews of apps that link from the root of the site',
         detail:
           'A code chat can start a preview with a base path, so a Next.js, Vite or similar app loads its styles and scripts and keeps its links inside the preview. The app reads the path from RENKEI_PREVIEW_BASE_PATH.',

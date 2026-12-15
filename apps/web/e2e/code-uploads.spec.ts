@@ -10,7 +10,7 @@
  * - A file dropped from the desktop on a folder row lands in that
  *   folder; a row dragged onto another folder moves there; dragged onto
  *   the tree's own box, to the root.
- * - `@` in the composer completes a path: the list opens above the box
+ * - `#` in the composer completes a path: the list opens above the box
  *   with the typed text marked in each path, Enter takes the row.
  * - A row's "⋯" menu, portalled out of the scrolling rail, is drawn on a
  *   surface of its own.
@@ -174,7 +174,7 @@ test.describe('code uploads and the tree', () => {
     await expect(indicator).toHaveCount(0);
   });
 
-  test('drops on the tree, moves inside it, @ completions, the row menu', async ({
+  test('drops on the tree, moves inside it, # completions, the row menu', async ({
     page,
   }, testInfo) => {
     const main = page.getByRole('main');
@@ -217,10 +217,10 @@ test.describe('code uploads and the tree', () => {
     await expect(tree.locator('button[title="billing.ts"]')).toBeVisible();
     await shot(page, testInfo, 'code-tree-moved.png');
 
-    // ── @ completes a path, the list above the box, the match marked ──
+    // ── # completes a path, the list above the box, the match marked ──
     const message = main.getByRole('textbox', { name: 'Message' });
     await message.click();
-    await message.pressSequentially('Look at @bill');
+    await message.pressSequentially('Look at #bill');
     const listbox = page.getByRole('listbox', { name: 'Files matching' });
     await expect(listbox).toBeVisible();
     await expect(listbox).toHaveAttribute('data-placement', 'above');
@@ -232,9 +232,9 @@ test.describe('code uploads and the tree', () => {
     await message.press('Enter');
     await expect(listbox).toHaveCount(0);
     // billing.ts was moved to the root above, so that is its path now.
-    await expect(message).toHaveValue('Look at @billing.ts ');
+    await expect(message).toHaveValue('Look at #billing.ts ');
     // Narrowing: more typing, fewer rows; Escape puts it away.
-    await message.pressSequentially('and @src/');
+    await message.pressSequentially('and #src/');
     await expect(listbox.getByRole('option')).toHaveCount(3);
     await message.pressSequentially('ind');
     await expect(listbox.getByRole('option')).toHaveCount(1);

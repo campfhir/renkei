@@ -66,8 +66,12 @@ type model struct {
 
 	chat   chat.Chat
 	models []chat.Model
-	thread *thread.Thread
-	loaded bool
+	// connectors are what the chat may use, and bots who it may ask, as
+	// last read: nil until they are.
+	connectors []chat.Connector
+	bots       []chat.Bot
+	thread     *thread.Thread
+	loaded     bool
 
 	// turn is the reply being followed, empty when none is; sending is
 	// the moment between a message leaving and its turn being known.
@@ -127,7 +131,7 @@ type model struct {
 func newModel(ctx context.Context, options Options) *model {
 	input := textarea.New()
 	input.Prompt = "› "
-	input.Placeholder = "Message Renkei — / for commands, @ for files"
+	input.Placeholder = "Message Renkei — / for commands, # for files, @ for a bot"
 	input.ShowLineNumbers = false
 	input.DynamicHeight = true
 	input.MinHeight = 1
@@ -212,6 +216,10 @@ func (m *model) take(message tea.Msg) tea.Cmd {
 		if message.err == nil {
 			m.models = message.models
 		}
+	case toolsMsg:
+		return m.onTools(message)
+	case botsMsg:
+		return m.onBots(message)
 	case watchedMsg:
 		if message.Dropped {
 			// The queue as last heard may have changed meanwhile: what is
@@ -311,10 +319,18 @@ func (m *model) onLoaded(message loadedMsg) tea.Cmd {
 	}
 	m.unreachable = false
 	m.chat, m.loaded = message.chat, true
+	// The chat's connectors and the bots to ask, now that its space is
+	// known, until they have been read.
+	if m.connectors == nil {
+		models = tea.Batch(models, m.loadTools(false))
+	}
+	if m.bots == nil {
+		models = tea.Batch(models, m.loadBots(false))
+	}
 	// A reading asked for before a reply began would undo what its
 	// stream has brought since: the reply's end asks again.
 	if message.following != m.turn {
-		return nil
+		return models
 	}
 	m.thread.Load(message.messages, message.following)
 	var earlier []string
@@ -488,6 +504,7 @@ func (m *model) onChat(message chatMsg) tea.Cmd {
 	}
 	m.turn, m.sending, m.queue, m.attached, m.editing, m.queueHeard = "", false, nil, nil, "", false
 	m.held, m.known = nil, nil
+	m.connectors, m.bots = nil, nil
 	m.drawn = map[string]string{}
 	if !m.bad {
 		m.say("%s Resume it later with: renkei resume %s", message.what, Code(message.chatID))
@@ -816,12 +833,12 @@ func (m *model) useModel(picked chat.Model) tea.Cmd {
 // agree, and shows them when there are several.
 func (m *model) complete() {
 	text := m.input.Value()
-	word, offers := completions(m.options.Root, text)
+	word, offers := completions(m.options.Root, text, m.connectors, m.bots)
 	if len(offers) == 0 {
 		return
 	}
 	filled := common(offers)
-	if len(offers) == 1 && !strings.HasSuffix(filled, "/") {
+	if len(offers) == 1 && !folder(filled) {
 		filled += " "
 	}
 	if len(filled) > len(word) {
@@ -922,6 +939,10 @@ func (m *model) run(name, rest string) tea.Cmd {
 	case "detach":
 		m.attached = nil
 		m.say("Nothing is attached.")
+	case "tools":
+		return m.tools(rest)
+	case "bots":
+		return m.botsOf(rest)
 	case "queue":
 		return m.queued(rest)
 	case "compact":
@@ -988,6 +1009,175 @@ func (m *model) pickModel(named string) tea.Cmd {
 		return nil
 	}
 	return m.useModel(matches[0])
+}
+
+// candidates are the names a typed one could have meant, in a line: the
+// ones it begins, or all of them when it begins none.
+func candidates(names [][]string, could []int) string {
+	var listed []string
+	for at, each := range names {
+		if len(could) == 0 {
+			listed = append(listed, each[0])
+		}
+		for _, one := range could {
+			if one == at {
+				listed = append(listed, each[0])
+			}
+		}
+	}
+	return strings.Join(listed, ", ")
+}
+
+// tools lists the connectors the chat may use, or switches one: on
+// <name>, off <name>.
+func (m *model) tools(rest string) tea.Cmd {
+	verb, name, _ := strings.Cut(rest, " ")
+	on, ok := onOff(verb, false)
+	switch {
+	case rest == "":
+		// Read again: the space or the page may have changed them.
+		return m.loadTools(true)
+	case !ok || strings.TrimSpace(name) == "":
+		m.fail("/tools, /tools on <name> or /tools off <name>")
+		return nil
+	case m.connectors == nil:
+		m.fail("The connectors could not be read; try again in a moment.")
+		return m.loadTools(false)
+	}
+	names := connectorNames(m.connectors)
+	at, could := meant(name, names)
+	switch {
+	case at >= 0:
+		return m.setTool(m.connectors[at], on)
+	case len(could) > 0:
+		m.fail("Which connector is %q? %s.", strings.TrimSpace(name), candidates(names, could))
+	case len(names) == 0:
+		m.fail("You have no connectors to switch.")
+	default:
+		m.fail("No connector %q. There is %s.", strings.TrimSpace(name), candidates(names, nil))
+	}
+	return nil
+}
+
+func (m *model) onTools(message toolsMsg) tea.Cmd {
+	if message.chatID != m.options.Chat.ChatID {
+		return nil
+	}
+	label := message.switched
+	if err := message.err; err != nil {
+		lost := m.lost(err)
+		switch {
+		case label == "" && !message.show:
+			// Read behind the screen: /tools asks again.
+		case label == "":
+			m.fail("The connectors could not be read: %s", err)
+		case lost:
+			m.fail("%s was not switched: the server cannot be reached.", label)
+		case chat.Refusal(err) == "locked":
+			m.fail("This space keeps %s on.", label)
+		case chat.Refusal(err) == "no-connector":
+			m.fail("You no longer have %s to switch.", label)
+		case chat.Refusal(err) == "read-only":
+			m.fail("Only the chat's owner can change its tools.")
+		default:
+			m.fail("%s was not switched: %s", label, err)
+		}
+		return nil
+	}
+	m.connectors = message.connectors
+	if m.connectors == nil {
+		m.connectors = []chat.Connector{}
+	}
+	switch {
+	case label != "":
+		m.say("%s is %s for this chat, from your next message.", label, onWord(message.on))
+	case message.show:
+		m.say("%s", m.toolsText())
+	}
+	return nil
+}
+
+// botsOf lists the bots to ask, or changes who is in the chat: add
+// <name>, remove <name>.
+func (m *model) botsOf(rest string) tea.Cmd {
+	verb, name, _ := strings.Cut(rest, " ")
+	name = strings.TrimPrefix(strings.TrimSpace(name), botSign)
+	switch {
+	case rest == "":
+		return m.loadBots(true)
+	case (verb != "add" && verb != "remove") || name == "":
+		m.fail("/bots, /bots add <name> or /bots remove <name>")
+		return nil
+	case m.bots == nil:
+		m.fail("The bots could not be read; try again in a moment.")
+		return m.loadBots(false)
+	}
+	names := botNames(m.bots)
+	at, could := meant(name, names)
+	switch {
+	case at >= 0 && verb == "remove" && !m.bots[at].InChat:
+		m.say("%s is not in this chat.", m.bots[at].Name)
+	case at >= 0:
+		return m.member(m.bots[at], verb == "add")
+	case len(could) > 0:
+		m.fail("Which bot is %q? %s.", name, candidates(names, could))
+	case len(names) == 0:
+		m.fail("You have no bots to ask.")
+	default:
+		m.fail("No bot %q. There is %s.", name, candidates(names, nil))
+	}
+	return nil
+}
+
+func (m *model) onBots(message botsMsg) tea.Cmd {
+	if message.chatID != m.options.Chat.ChatID {
+		return nil
+	}
+	name := message.changed.Name
+	if err := message.err; err != nil {
+		lost := m.lost(err)
+		switch {
+		case name == "" && !message.show:
+			// Read behind the screen: /bots asks again.
+		case name == "":
+			m.fail("The bots could not be read: %s", err)
+		case lost:
+			m.fail("Nothing changed for %s: the server cannot be reached.", name)
+		case chat.Refusal(err) == "already":
+			m.say("%s is already in this chat.", name)
+		case chat.Refusal(err) == "read-only":
+			m.fail("Only the chat's owner can change who is in it.")
+		case message.added:
+			m.fail("%s was not added: %s", name, err)
+		default:
+			m.fail("%s was not removed: %s", name, err)
+		}
+		return nil
+	}
+	if name != "" {
+		for at := range m.bots {
+			if m.bots[at].ID == message.changed.ID {
+				m.bots[at].InChat = message.added
+			}
+		}
+		if message.added {
+			m.say("%s is in this chat: it can be handed work without asking you again.", name)
+		} else {
+			m.say("%s is out of this chat. What it answered stays.", name)
+		}
+		// Those in the chat are listed first: read them in their new order.
+		return m.loadBots(false)
+	}
+	m.bots = message.bots
+	if m.bots == nil {
+		m.bots = []chat.Bot{}
+	}
+	// A bot is named where the thread says it was asked.
+	m.drawn = map[string]string{}
+	if message.show {
+		m.say("%s", m.botsText())
+	}
+	return nil
 }
 
 // again resends the person's last message: as it was, or put back in the

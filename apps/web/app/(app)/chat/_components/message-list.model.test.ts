@@ -804,6 +804,39 @@ describe('the helper bot card', () => {
     expect(code(false)).toMatchObject({ readOnly: false, sentence: 'Helper bot working' });
   });
 
+  it('one of the person’s bots, asked in a code space, reads under its own name', () => {
+    const asked = (state: 'pending' | 'done' | 'failed' | 'waiting') =>
+      subagentCardView(
+        call('d1', 'code_ask_bot', { agent_id: 'b1', name: ' Reviewer ', task: 'Read main.ts' }),
+        state,
+        null,
+        null
+      );
+    expect(asked('waiting').sentence).toBe('Waiting for permission to ask Reviewer');
+    expect(asked('pending')).toMatchObject({
+      sentence: 'Reviewer is working',
+      transcriptLabel: 'Follow Reviewer',
+    });
+    expect(asked('done').sentence).toBe('Reviewer replied');
+    // Folded, the card leads with what the bot said, not with the run's counts.
+    const replied = subagentCardView(
+      call(
+        'd1',
+        'code_ask_bot',
+        { agent_id: 'b1', name: 'Reviewer', task: 'Read main.ts' },
+        {
+          content:
+            'Helper bot done — 2 model calls, 1 tool call.\n\nReport:\nmain.ts is fine.\nMore.',
+        }
+      ),
+      'done',
+      null,
+      null
+    );
+    expect(replied.inline).toBe('main.ts is fine.');
+    expect(asked('failed').sentence).toBe('Reviewer could not finish');
+  });
+
   it('shows its task’s first line while it starts, and Follow the helper bot while it runs', () => {
     const view = subagentCardView(
       delegate({ task: '\nRead the sprint.\nAll of it.' }),

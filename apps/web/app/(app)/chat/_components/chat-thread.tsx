@@ -277,9 +277,9 @@ export default function ChatThread({
   );
   // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
   // or chat space's chat may hand one of their agents a task — `@` in the
-  // composer, a name in the empty chat, Reply on an agent's card. A code
-  // space's chat has its own sub-agents and its `@` completes paths.
-  const agentsOffered = isOwner && chat.spaceKind !== 'code';
+  // composer, a name in the empty chat, Reply on an agent's card. In a
+  // code space's chat the bot works on the space's files (`#` is a path's).
+  const agentsOffered = isOwner;
   const [addressRequest, setAddressRequest] = useState<AddressRequest | null>(null);
   const addressAgent = useCallback((agent: AskableAgent) => {
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
@@ -291,7 +291,7 @@ export default function ChatThread({
   const chatMembers = useChatMembers({
     chatId: chat.id,
     spaceId: chat.spaceId,
-    enabled: chat.spaceKind !== 'code' && !chat.temporary,
+    enabled: !chat.temporary,
     canEdit: isOwner,
     running,
   });

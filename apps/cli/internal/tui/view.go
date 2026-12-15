@@ -46,7 +46,7 @@ func (m *model) opening() string {
 		"",
 		strong.Render("Renkei") + faint.Render(" "+m.options.Version+" · working in ") + m.options.Root,
 		faint.Render(m.options.Server + " · this chat: renkei resume " + Code(m.options.Chat.ChatID)),
-		faint.Render("Enter sends · Shift+Enter for a new line · / for commands · @ for files · Ctrl+D leaves"),
+		faint.Render("Enter sends · Shift+Enter for a new line · / for commands · # for files · @ for a bot · Ctrl+D leaves"),
 		"",
 	}
 	return strings.Join(lines, "\n")
@@ -103,7 +103,7 @@ func (m *model) drawMessage(message thread.Message) string {
 				if m.thread.Calling[block.ID] && !m.thread.Answered(block.ID) {
 					mark = accent.Render(m.spin.View())
 				}
-				line := "  " + mark + " " + block.Name
+				line := "  " + mark + " " + m.calling(block)
 				if about := transcript.ToolSummary(block.Input); about != "" {
 					line += faint.Render("  " + about)
 				}
@@ -112,6 +112,10 @@ func (m *model) drawMessage(message thread.Message) string {
 				mark, look := "↳", faint
 				if block.IsError {
 					mark, look = "✗", failing
+				}
+				if !block.IsError && m.replied(block.ToolUseID) {
+					add(wrapped(reply(block.Content), m.width, 4))
+					continue
 				}
 				add(look.Render(fmt.Sprintf("    %s %s", mark, transcript.OneLine(block.Content))))
 			}
@@ -124,6 +128,54 @@ func (m *model) drawMessage(message thread.Message) string {
 		add(faint.Render(wrapped(firstLine(message.Text()), m.width, 2)))
 	}
 	return strings.Join(parts, "\n")
+}
+
+// askTool is the model's tool that hands a bot in a chat a task, and
+// codeAskTool the one a code space's chat has: there the bot works on the
+// folder and its reply is the call's own answer.
+const (
+	askTool     = "chat_ask_agent"
+	codeAskTool = "code_ask_bot"
+)
+
+// calling is how a tool call reads: the tool's name, or for a task
+// handed to a bot, whom it was handed to.
+func (m *model) calling(block thread.Block) string {
+	if block.Name != askTool && block.Name != codeAskTool {
+		return block.Name
+	}
+	id, _ := block.Input["agent_id"].(string)
+	for _, each := range m.bots {
+		if each.ID == id {
+			return "Asked " + each.Name
+		}
+	}
+	if name, _ := block.Input["name"].(string); strings.TrimSpace(name) != "" {
+		return "Asked " + strings.TrimSpace(name)
+	}
+	return "Asked a bot"
+}
+
+// replied says whether an answer is a bot's reply to a task of this
+// folder's chat: it is read whole, not cut to a line.
+func (m *model) replied(toolUseID string) bool {
+	for _, message := range m.thread.Messages {
+		for _, block := range message.Blocks {
+			if block.Type == "tool_use" && block.ID == toolUseID {
+				return block.Name == codeAskTool
+			}
+		}
+	}
+	return false
+}
+
+// reply is what a bot said, out of its call's answer: the server puts a
+// line of counts first and the bot's words under "Report:".
+func reply(content string) string {
+	if _, said, found := strings.Cut(content, "\nReport:\n"); found {
+		return said
+	}
+	return content
 }
 
 // drawThread is the thread as text. A row that will not change again is
@@ -340,7 +392,8 @@ func (m *model) helpText() string {
 		"  While a reply runs, what you send is queued behind it.",
 		"  Up and Down bring back what you sent before, as a shell's do.",
 		"  Typing / lists the commands: Up and Down pick one, Tab or Enter takes it.",
-		"  Tab completes an @file of this folder.",
+		"  Tab completes a #file of this folder, and an @bot at a message's start.",
+		"  A message that starts with @ and a bot's name is for that bot.",
 		"  PgUp and PgDn (on a Mac, Shift+Fn+Up and Shift+Fn+Down), or Shift+Up",
 		"  and Shift+Down, scroll the thread; Shift+Home and Shift+End go to its",
 		"  top and bottom.",
@@ -370,6 +423,50 @@ func (m *model) modelsText() string {
 		lines = append(lines, mark+line)
 	}
 	return strings.Join(append(lines, "", faint.Render("Up and Down choose · Enter uses it · Esc closes")), "\n")
+}
+
+// toolsText is the chat's connectors, a line each: what /tools says.
+func (m *model) toolsText() string {
+	if len(m.connectors) == 0 {
+		return "You have no connectors for this chat to use."
+	}
+	lines := []string{"The connectors this chat may use · /tools on <name> · /tools off <name>"}
+	for _, each := range m.connectors {
+		mark, state := "●", "on"
+		switch {
+		case each.Locked:
+			state = "this space keeps it on"
+		case !each.On:
+			mark, state = "○", "off"
+		}
+		lines = append(lines, fmt.Sprintf("  %s %s · %d tool%s · %s", mark, each.Label, each.Tools, plural(each.Tools), state))
+	}
+	return strings.Join(lines, "\n")
+}
+
+// botsText is the bots to ask, a line each: what /bots says.
+func (m *model) botsText() string {
+	if len(m.bots) == 0 {
+		return "You have no bots to ask."
+	}
+	lines := []string{"Bots · @name at the start of a message asks one · /bots add <name> · /bots remove <name>"}
+	for _, each := range m.bots {
+		mark, line := "○", each.Name
+		if each.OwnerName != "" {
+			line = each.OwnerName + "'s " + line
+		}
+		switch {
+		case each.InChat:
+			mark, line = "●", line+" · in this chat"
+		case each.OnTeam:
+			line += " · on the team"
+		}
+		if about := transcript.OneLine(each.Description); about != "" {
+			line += " · " + about
+		}
+		lines = append(lines, "  "+mark+" "+line)
+	}
+	return strings.Join(lines, "\n")
 }
 
 func (m *model) queueText() string {

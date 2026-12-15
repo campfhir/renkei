@@ -197,6 +197,16 @@ export const chatClient = {
       agentId,
     }),
 
+  setSpaceTeamGrants: (
+    spaceId: string,
+    agentId: string,
+    grants: { mayWrite: boolean; mayUseGit: boolean }
+  ) =>
+    sendJsonFull<{ team: SpaceTeamMember[] }>(
+      `/api/spaces/${spaceId}/agents/${agentId}`,
+      'PATCH',
+      grants
+    ),
   removeFromSpaceTeam: (spaceId: string, agentId: string) =>
     sendJsonFull<{ team: SpaceTeamMember[] }>(`/api/spaces/${spaceId}/agents/${agentId}`, 'DELETE'),
 

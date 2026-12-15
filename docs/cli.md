@@ -54,6 +54,8 @@ The message box does what the page's does, less voice:
 | `/attach <file>`                     |        | attach a file or screenshot to the next message            |
 | `/paste`                             | Ctrl+V | attach the image on the clipboard                          |
 | `/detach`                            |        | drop the files waiting to be sent                          |
+| `/tools [on\|off <name>]`            |        | the connectors this chat may use, or switch one            |
+| `/bots [add\|remove <name>]`         |        | the bots to ask with `@name`, or change who is in the chat |
 | `/queue [drop <n>\|edit <n>\|clear]` |        | the messages waiting behind the reply                      |
 | `/compact`                           |        | fold the older part of the chat into a summary             |
 | `/stop`                              | Esc    | stop the reply                                             |
@@ -75,17 +77,50 @@ Shift, Ctrl and Alt forms scroll too, as do Shift+Up and Shift+Down, and
 Shift+Home and Shift+End (top and bottom). A
 message sent while a reply runs is queued behind it, on the server,
 where the page shows it too; whichever of the two is open sends it when
-the reply ends. Tab completes a `/command` or an `@file` of the folder —
-an `@file` is only its path in the message: the model reads it on the
-machine itself. An image dragged into the terminal (pasted as its path)
+the reply ends. Tab completes a `/command`, a `#file` of the folder, an
+`@bot` at the start of the message, and the connector or bot named
+after `/tools on`, `/tools off`, `/bots add` and `/bots remove` — a
+`#file` is only its path in the message: the model reads it on the
+machine itself. A path with a space in it is completed in quotes,
+`#"my notes/plan.md"`, and Tab goes on inside a quote left open; on
+Windows a path may be typed with either slash, and a folder is
+completed with the one last typed. An image dragged into the terminal (pasted as its path)
 is attached; `/paste` reads the clipboard with the system's own tool
 (`osascript`, PowerShell, `wl-paste` or `xclip`) and says so when there
 is none. The model's words are shown as it wrote them: Markdown is not
 drawn.
 
+**Bots.** A message that starts with `@` and a bot's name is for that
+bot: it goes out as typed, with the bot's id beside it (`agentId` on the
+turn), as the page's @-mention does. A name may hold spaces, so the
+longest name the message begins with is the one meant, whatever its
+case; an `@` that names no bot, or one further in, is only words. The
+bots to ask are read with the chat (`GET /api/chat/agents`, the chat's
+own first, then its space's team). The queue has no place for a bot, so
+a message that waited — behind a reply, off the line, for the server —
+is read again for its bot as it leaves. `/bots` lists them, marking
+those in the chat and on the team and saying whose a shared one is;
+`/bots add <name>` and `/bots remove <name>` change who is in the chat
+(`…/members`), the bots it hands work to without asking again. A name
+is the bot's own or the beginning of only one. A task the model hands a
+bot shows in the thread as `Asked <name>` with the task beside it. The
+folder is a code space, so the bot works on its files itself
+(`code_ask_bot`, `docs/chat.md`, "Bots in a code space"): its file and
+command calls come down the line like the chat's own, and its reply is
+shown whole under the call. What it may do beyond reading is set per bot
+on the space's Team card.
+
+**Tools.** `/tools` lists the connectors the chat may use
+(`GET /api/chat/chats/:id/tools`): which are on, how many tools each
+brings, and which the space keeps on. `/tools off <name>` and
+`/tools on <name>` switch one, by its label or key or the beginning of
+only one, from the next message on; the server's refusal — the space
+keeps it on, the chat is somebody else's — is said as that.
+
 With `-p`, `--plain`, or input or output that is not a terminal, the
 chat is lines printed one after another, for a script: that form shows
-only the turns it sends itself.
+only the turns it sends itself, and has no commands but `/exit`: a
+message there is for no bot, and the chat's tools are as they were set.
 
 ## Getting it
 
@@ -295,7 +330,8 @@ command line; the thread a turn's stream builds (`internal/thread`, the
 page's reducer in Go); and the screen's rules (`internal/tui`): messages
 in, the state and what is drawn after — a message queued behind a
 reply, a turn started elsewhere followed, a tool's ask answered by a
-key, each command. The sign-in's storage has its scenarios in
+key, each command, a message for a bot carrying its id out of the queue.
+The sign-in's storage has its scenarios in
 `packages/db/src/store/domains/cli-sign-ins`, and the two cards their
 model tests (`cli/sign-in/[signInId]/sign-in.model.test.ts`,
 `connectors/cli-card.model.test.ts`).

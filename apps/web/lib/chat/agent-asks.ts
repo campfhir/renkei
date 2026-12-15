@@ -28,7 +28,7 @@
  *   it (readAsk's `handoffs`).
  */
 
-import { getDataStore, type ChatAgentAskRecord } from '@renkei/db';
+import { getDataStore, type ChatAgentAskRecord, type SpaceAgentGrants } from '@renkei/db';
 import { agentJobsQueue } from '@renkei/queue';
 import { agentDefinitionOf } from '@renkei/agents';
 import { createAgentRun } from '@renkei/agents/runs';
@@ -518,6 +518,8 @@ export async function listSpaceTeam(subject: string, spaceId: string): Promise<S
           ? 'You'
           : (owner?.displayName ?? owner?.email ?? 'someone else'),
       canAsk: access !== null && agent.enabled,
+      mayWrite: member.mayWrite,
+      mayUseGit: member.mayUseGit,
     });
   }
   return team;
@@ -547,6 +549,33 @@ export async function addToSpaceTeam(
     })),
     spaceId,
   });
+  return { ok: true };
+}
+
+/**
+ * Set what a bot on a code space's team may do there beyond reading
+ * (any editor may, whoever's bot it is: the grant is the space's).
+ */
+export async function setSpaceTeamGrants(
+  subject: string,
+  spaceId: string,
+  agentId: string,
+  grants: SpaceAgentGrants
+): Promise<TeamChange> {
+  if (!isUuid(agentId)) return { ok: false, status: 404, message: 'Not on this team' };
+  const set = await getDataStore().chatAgents.setSpaceAgentGrants(spaceId, agentId, grants);
+  if (!set) return { ok: false, status: 404, message: 'Not on this team' };
+  logger.info(
+    '{actor} set what agent "{agent}" of {owner} may do in a code space: change files {write}, git {git}',
+    {
+      component: 'chat/agent-asks',
+      ...(await whoIs(subject)),
+      ...(await whichAgent(agentId)),
+      spaceId,
+      write: grants.mayWrite ? 'yes' : 'no',
+      git: grants.mayUseGit ? 'yes' : 'no',
+    }
+  );
   return { ok: true };
 }
 

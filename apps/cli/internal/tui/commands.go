@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/campfhir/renkei/apps/cli/internal/chat"
 )
 
 // command is one slash command: what is typed, what it takes, what it
@@ -27,6 +29,8 @@ var commands = []command{
 	{"attach", "<file>", "attach a file or screenshot to the next message", ""},
 	{"paste", "", "attach the image on the clipboard", "ctrl+v"},
 	{"detach", "", "drop the files waiting to be sent", ""},
+	{"tools", "[on|off <name>]", "the connectors this chat may use, or switch one", ""},
+	{"bots", "[add|remove <name>]", "the bots to ask with @name, or change who is in this chat", ""},
 	{"queue", "[drop <n>|edit <n>|clear]", "the messages waiting behind the reply", ""},
 	{"compact", "", "fold the older part of the chat into a summary", ""},
 	{"stop", "", "stop the reply", "esc"},
@@ -105,12 +109,143 @@ func onOff(word string, now bool) (bool, bool) {
 	return now, false
 }
 
+// pathSign starts a file of the space in a message, and botSign, at the
+// start of one, the bot it is for.
+const (
+	pathSign = "#"
+	botSign  = "@"
+)
+
+// meant is which of the things listed a typed name means: the one that
+// has it as a name, else the only one with a name it begins, whatever
+// the case. names are each thing's own (a connector's key and its label).
+// at is -1 when it is none or could be several, and could says which.
+func meant(typed string, names [][]string) (at int, could []int) {
+	typed = strings.ToLower(strings.TrimSpace(typed))
+	for at, each := range names {
+		begins := false
+		for _, name := range each {
+			name = strings.ToLower(name)
+			if name == typed {
+				return at, nil
+			}
+			begins = begins || strings.HasPrefix(name, typed)
+		}
+		if begins && typed != "" {
+			could = append(could, at)
+		}
+	}
+	if len(could) == 1 {
+		return could[0], nil
+	}
+	return -1, could
+}
+
+// connectorNames and botNames are what each may be called by in a command.
+func connectorNames(all []chat.Connector) [][]string {
+	names := make([][]string, 0, len(all))
+	for _, each := range all {
+		names = append(names, []string{each.Label, each.Key})
+	}
+	return names
+}
+
+func botNames(all []chat.Bot) [][]string {
+	names := make([][]string, 0, len(all))
+	for _, each := range all {
+		names = append(names, []string{each.Name})
+	}
+	return names
+}
+
+// addressed is the bot a message is for: the message starts with an @
+// and the bot's name, whatever its case, then a space or nothing. A name
+// may hold spaces, so the longest that fits is the one meant. nil for an
+// ordinary message, which an @ that names no bot is too.
+func addressed(text string, bots []chat.Bot) *chat.Bot {
+	if !strings.HasPrefix(text, botSign) {
+		return nil
+	}
+	rest := strings.ToLower(text[len(botSign):])
+	var found *chat.Bot
+	longest := 0
+	for at, each := range bots {
+		name := strings.ToLower(each.Name)
+		if len(name) <= longest || !strings.HasPrefix(rest, name) {
+			continue
+		}
+		if after := rest[len(name):]; after == "" || after[0] == ' ' || after[0] == '\n' {
+			found, longest = &bots[at], len(name)
+		}
+	}
+	return found
+}
+
+// beginning are the names that begin with what is typed, whatever the
+// case, each after before: what Tab offers for a connector or a bot.
+func beginning(before, typed string, names []string) []string {
+	var offers []string
+	for _, name := range names {
+		if strings.HasPrefix(strings.ToLower(name), strings.ToLower(typed)) {
+			offers = append(offers, before+name)
+		}
+	}
+	return offers
+}
+
+// argument is the name being typed after a command's verb, as in
+// "/tools off ji": which command and verb, and the name so far. ok is
+// false while the box holds anything else.
+func argument(text string) (name, verb, partial string, ok bool) {
+	head, rest, _ := strings.Cut(text, " ")
+	verb, partial, ok = strings.Cut(rest, " ")
+	if !ok || !strings.HasPrefix(head, "/") || strings.Contains(text, "\n") {
+		return "", "", "", false
+	}
+	found := named(strings.ToLower(head[1:]))
+	if found == nil {
+		return "", "", "", false
+	}
+	return found.name, strings.ToLower(verb), partial, true
+}
+
 // completions are what Tab offers for the word the cursor is in: command
-// names after a slash at the start of the box, files of the space
-// after an @. Each is the whole word, as it would stand in the box.
-func completions(root, text string) (word string, offers []string) {
+// names after a slash at the start of the box, a connector or a bot
+// after the command that takes one, a bot after an @ at the start, files
+// of the space after a #. Each is the whole word, as it would stand in
+// the box.
+func completions(root, text string, connectors []chat.Connector, bots []chat.Bot) (word string, offers []string) {
 	at := strings.LastIndexAny(text, " \n") + 1
+	if open := quoted(text); open >= 0 {
+		at = open
+	}
 	word = text[at:]
+	if name, verb, partial, ok := argument(text); ok {
+		var names []string
+		switch {
+		case name == "tools" && (verb == "on" || verb == "off"):
+			for _, each := range connectors {
+				names = append(names, each.Label)
+			}
+		case name == "bots" && (verb == "add" || verb == "remove"):
+			for _, each := range bots {
+				// Only those the verb can do something with.
+				if each.InChat == (verb == "remove") {
+					names = append(names, each.Name)
+				}
+			}
+		}
+		return partial, beginning("", partial, names)
+	}
+	if strings.HasPrefix(text, botSign) {
+		names := make([]string, 0, len(bots))
+		for _, each := range bots {
+			names = append(names, each.Name)
+		}
+		if offers = beginning(botSign, text[len(botSign):], names); len(offers) > 0 {
+			return text, offers
+		}
+	}
 	switch {
 	case at == 0 && strings.HasPrefix(word, "/") && !strings.Contains(word[1:], "/"):
 		for _, command := range commands {
@@ -118,24 +253,77 @@ func completions(root, text string) (word string, offers []string) {
 				offers = append(offers, "/"+command.name)
 			}
 		}
-	case strings.HasPrefix(word, "@"):
-		for _, file := range files(root, word[1:]) {
-			offers = append(offers, "@"+file)
+	case strings.HasPrefix(word, pathSign):
+		partial := word[len(pathSign):]
+		inQuotes := strings.HasPrefix(partial, `"`)
+		found := files(root, strings.TrimPrefix(partial, `"`))
+		for _, file := range found {
+			inQuotes = inQuotes || strings.Contains(file, " ")
+		}
+		for _, file := range found {
+			offers = append(offers, written(file, inQuotes))
 		}
 	}
 	return word, offers
 }
 
+// quoted is where the path the cursor is in begins when it was opened
+// with #" and not closed yet, so the spaces in it are part of it; -1
+// when the cursor is in no such path.
+func quoted(text string) int {
+	open := strings.LastIndex(text, pathSign+`"`)
+	if open < 0 || strings.ContainsAny(text[open+len(pathSign)+1:], "\"\n") {
+		return -1
+	}
+	if open > 0 && !strings.ContainsRune(" \n", rune(text[open-1])) {
+		return -1
+	}
+	return open
+}
+
+// written is a path as it stands in the box. One with a space in it is
+// in quotes, #"my notes/plan.md"; a folder's quote stays open, so the
+// next Tab goes on inside it.
+func written(file string, inQuotes bool) string {
+	switch {
+	case !inQuotes:
+		return pathSign + file
+	case folder(file):
+		return pathSign + `"` + file
+	}
+	return pathSign + `"` + file + `"`
+}
+
+// backslashes says whether paths are written with \ here, as on
+// Windows. There a path may be typed with either slash, and a folder is
+// completed with the one last typed.
+var backslashes = os.PathSeparator == '\\'
+
+// folder says whether an offer is a folder, which ends in a slash.
+func folder(offer string) bool {
+	return strings.HasSuffix(offer, "/") || (backslashes && strings.HasSuffix(offer, `\`))
+}
+
 const offersMax = 40
 
 // files are the space's files and folders that begin with partial, a
-// path relative to root with forward slashes; a folder ends in a slash.
+// path relative to root; a folder ends in a slash. The slashes are
+// forward ones, except where backslashes holds.
 func files(root, partial string) []string {
-	dir, begins := "", partial
-	if cut := strings.LastIndex(partial, "/"); cut >= 0 {
-		dir, begins = partial[:cut+1], partial[cut+1:]
+	slashes, slash := "/", "/"
+	if backslashes {
+		slashes, slash = `/\`, `\`
 	}
-	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(dir)))
+	dir, begins := "", partial
+	if cut := strings.LastIndexAny(partial, slashes); cut >= 0 {
+		dir, begins = partial[:cut+1], partial[cut+1:]
+		slash = partial[cut : cut+1]
+	}
+	within := dir
+	if backslashes {
+		within = strings.ReplaceAll(dir, `\`, "/")
+	}
+	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(within)))
 	if err != nil {
 		return nil
 	}
@@ -147,7 +335,7 @@ func files(root, partial string) []string {
 			continue
 		}
 		if entry.IsDir() {
-			name += "/"
+			name += slash
 		}
 		found = append(found, dir+name)
 	}

@@ -423,7 +423,7 @@ func (s *session) chat() error {
 	first := machine.Hold(onLine, client, machine.Options{
 		SendsQueue: s.args.prompt == nil && s.fullScreen(),
 		Watch:      true,
-		SpaceID:  spaceID, Root: root, Run: tools.Run,
+		SpaceID:    spaceID, Root: root, Run: tools.Run,
 		OnLine: func(line machine.Line) {
 			switch {
 			case screen.Load():

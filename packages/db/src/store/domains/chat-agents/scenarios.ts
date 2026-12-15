@@ -213,6 +213,32 @@ export const chatAgentScenarios: Scenario<DataStore>[] = [
     },
   },
   {
+    method: 'chatAgents.findSpaceAgent',
+    name: 'the bot on that team; null for one that is not on it',
+    fixture,
+    run: async (store) => [
+      await store.chatAgents.findSpaceAgent(SPACE.annChat, AGENT.billing),
+      await store.chatAgents.findSpaceAgent(SPACE.bobChat, AGENT.triage),
+    ],
+  },
+  {
+    method: 'chatAgents.setSpaceAgentGrants',
+    name: 'set for one bot of one space; a bot off the team is refused',
+    fixture,
+    run: async (store) => [
+      await store.chatAgents.setSpaceAgentGrants(SPACE.annChat, AGENT.billing, {
+        mayWrite: true,
+        mayUseGit: false,
+      }),
+      await store.chatAgents.setSpaceAgentGrants(SPACE.bobChat, AGENT.triage, {
+        mayWrite: true,
+        mayUseGit: true,
+      }),
+      await store.chatAgents.listSpaceAgents(SPACE.annChat),
+      await store.chatAgents.listSpaceAgents(SPACE.bobChat),
+    ],
+  },
+  {
     method: 'chatAgents.removeSpaceAgent',
     name: 'removed from that space only; removing again says so',
     fixture,
