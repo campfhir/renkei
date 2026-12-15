@@ -1425,6 +1425,7 @@ export default function ChatThread({
       machine={filesPaneMachine(machine)}
       resumeCommand={resumeCommand(chat.id)}
       layout={paneMode === 'tabs' ? 'tab' : 'split'}
+      backHref={paneMode === 'split' ? backHref : null}
       onClose={togglePane}
     />
   ) : null;

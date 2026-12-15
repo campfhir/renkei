@@ -50,19 +50,8 @@ import {
   menuItemClass,
   useMenu,
 } from '@renkei/ui';
-import {
-  TREE_DEFAULT_PX,
-  TREE_MAX_PX,
-  TREE_MIN_PX,
-  clampTreeWidth,
-  readTreeWidth,
-  tabsOverflow,
-  widthFromKey,
-  widthFromPointer,
-} from './pane-layout.model';
-
-const TREE_KEY = 'code-pane:tree';
-const TREE_WIDTH_KEY = 'code-pane:tree-width';
+import { TREE_MAX_PX, TREE_MIN_PX, tabsOverflow } from './pane-layout.model';
+import { useTreeRail } from './use-tree-rail';
 
 function nameOf(path: string): string {
   const index = path.lastIndexOf('/');
@@ -123,18 +112,15 @@ export default function CodePane({
   const base = codeSpaceUrl(spaceId, chatId);
   const repoTreeRef = useRef<RepoTreeHandle>(null);
   const newFileAnchor = useCoachAnchor('code-tree-new-file');
-  const [treeOpen, setTreeOpen] = useState(true);
+  const { bodyRef, treeOpen, toggleTree, shownTreeWidth, startTreeResize, resizeTreeByKey } =
+    useTreeRail(layout);
   const [showList, setShowList] = useState(pane.active === null);
   const [commitOpen, setCommitOpen] = useState(false);
   const [diffFor, setDiffFor] = useState<string | null>(null);
   const [compareFor, setCompareFor] = useState<string | null>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
   const tabMenuButtonRef = useRef<HTMLButtonElement>(null);
   const tabMenuRef = useRef<HTMLDivElement>(null);
-  const [treeWidth, setTreeWidth] = useState(TREE_DEFAULT_PX);
-  // The pane's width as last measured; the tree gives way when it is narrow.
-  const [bodyWidth, setBodyWidth] = useState<number | null>(null);
   const [tabsCrowded, setTabsCrowded] = useState(false);
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const closeTabMenu = useCallback(() => {
@@ -146,26 +132,6 @@ export default function CodePane({
   // the editor or the app's sidebar, whichever has room to the viewport's edge.
   useMenu(tabMenuOpen, tabMenuRef, closeTabMenu);
   const tabMenuBox = useFloating(tabMenuOpen, tabMenuButtonRef, tabMenuRef, { align: 'start' });
-  const shownTreeWidth = clampTreeWidth(treeWidth, bodyWidth);
-
-  useEffect(() => {
-    try {
-      setTreeOpen(localStorage.getItem(TREE_KEY) !== 'closed');
-      setTreeWidth(readTreeWidth(localStorage.getItem(TREE_WIDTH_KEY)));
-    } catch {
-      // Left open, at its usual width.
-    }
-  }, []);
-
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const measure = () => setBodyWidth(body.getBoundingClientRect().width);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [layout]);
 
   // Whether the open files' tabs still fit their row.
   useEffect(() => {
@@ -184,50 +150,6 @@ export default function CodePane({
       ?.querySelector('[role="tab"][aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [pane.active, pane.tabs.length]);
-
-  const startTreeResize = (event: React.PointerEvent<HTMLDivElement>) => {
-    const body = bodyRef.current;
-    if (!body) return;
-    event.preventDefault();
-    const rect = body.getBoundingClientRect();
-    let next = shownTreeWidth;
-    const move = (moveEvent: PointerEvent) => {
-      next = widthFromPointer(moveEvent.clientX, rect.left, rect.width);
-      setTreeWidth(next);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      saveTreeWidth(next);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-  const saveTreeWidth = (width: number) => {
-    try {
-      localStorage.setItem(TREE_WIDTH_KEY, String(width));
-    } catch {
-      // Not remembered, then.
-    }
-  };
-  const resizeTreeByKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (bodyWidth === null) return;
-    const next = widthFromKey(event.key, event.shiftKey, shownTreeWidth, bodyWidth);
-    if (next === null) return;
-    event.preventDefault();
-    setTreeWidth(next);
-    saveTreeWidth(next);
-  };
-  const toggleTree = () => {
-    setTreeOpen((open) => {
-      try {
-        localStorage.setItem(TREE_KEY, open ? 'closed' : 'open');
-      } catch {
-        // Not remembered, then.
-      }
-      return !open;
-    });
-  };
 
   const marks = useMemo(() => {
     const map = new Map<string, FileMark>();

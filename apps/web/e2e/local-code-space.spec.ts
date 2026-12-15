@@ -98,7 +98,7 @@ test('a chat in a local code space works in the files of the connected machine',
     const readme = `# hello ${tag}\n`;
     const turnCall = nextTurnCall(machine, readme);
     const files = page.getByTestId('local-files-pane');
-    await expect(files).toContainText(`Files on laptop-${tag}`);
+    await expect(files.getByTestId('pane-machine')).toContainText(`laptop-${tag}`);
     await expect(files.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
     const tree = files.getByRole('navigation', { name: 'Space files' });
     await expect(tree.getByRole('button', { name: 'README.md', exact: true })).toBeVisible();
