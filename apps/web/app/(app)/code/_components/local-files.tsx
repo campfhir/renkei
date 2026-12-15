@@ -35,7 +35,8 @@ import {
 } from './local-files.model';
 
 type Answer =
-  { ok: true; text: string } | { ok: false; status: number; code: string; error: string };
+  | { ok: true; text: string }
+  | { ok: false; status: number; code: string; error: string };
 
 function json(text: string): unknown {
   try {
@@ -74,11 +75,15 @@ const STATUS_TONES = {
 export default function LocalFiles({
   spaceId,
   machine,
+  layout = 'page',
 }: {
   spaceId: string;
   /** The viewer's machine as the page was rendered; the watch keeps it current. */
   machine: Machine | null;
+  /** The space page's Files tab, or the pane beside a local chat (local-files-pane.tsx): tree over editor. */
+  layout?: 'page' | 'pane';
 }) {
+  const pane = layout === 'pane';
   const [state, dispatch] = useReducer(filesReducer, machine, initialFilesState);
   const touch = useMediaQuery('(pointer: coarse)');
   // The handlers read the state as it is when they run, not as it was drawn.
@@ -192,10 +197,19 @@ export default function LocalFiles({
   const editable = canEdit(state);
 
   return (
-    <section className="flex min-h-[28rem] flex-col gap-3 md:flex-row" data-testid="local-files">
+    <section
+      className={
+        pane ? 'flex min-h-0 flex-1 flex-col' : 'flex min-h-[28rem] flex-col gap-3 md:flex-row'
+      }
+      data-testid="local-files"
+    >
       <nav
         aria-label="Space files"
-        className="max-h-80 shrink-0 overflow-auto rounded-lg border border-gray-200 py-1 text-sm md:max-h-[40rem] md:w-72 dark:border-gray-800"
+        className={
+          pane
+            ? 'max-h-[40%] shrink-0 overflow-auto border-b border-gray-200 py-1 text-sm dark:border-gray-800'
+            : 'max-h-80 shrink-0 overflow-auto rounded-lg border border-gray-200 py-1 text-sm md:max-h-[40rem] md:w-72 dark:border-gray-800'
+        }
       >
         {notice ? (
           <p
@@ -256,7 +270,13 @@ export default function LocalFiles({
           </ul>
         )}
       </nav>
-      <div className="flex min-h-[24rem] min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800">
+      <div
+        className={
+          pane
+            ? 'flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden'
+            : 'flex min-h-[24rem] min-w-0 flex-1 flex-col overflow-hidden rounded-lg border border-gray-200 dark:border-gray-800'
+        }
+      >
         {file === null ? (
           <p className="p-3 text-sm text-gray-500">Pick a file to open it.</p>
         ) : (

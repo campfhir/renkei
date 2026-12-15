@@ -79,6 +79,8 @@ import {
   refusedForRunningTurn,
   refusedForMachineOffline,
   machineAwayNotice,
+  filesPaneMachine,
+  resumeCommand,
   sendWaits,
   type LocalMachine,
   machineOf,
@@ -123,6 +125,7 @@ import { useElementWidth } from '@/lib/use-element-width';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
+import LocalFilesPane from '../../code/_components/local-files-pane';
 import { codeRatioFor, paneLayoutFor } from '../../code/_components/pane-layout.model';
 import { useCodePane } from '../../code/_components/use-code-pane';
 import { FileLinkProvider } from '@/components/file-link-context';
@@ -456,9 +459,13 @@ export default function ChatThread({
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
-  // A local code space has no checkout here: no code pane, none of its panels.
+  // A local code space has no checkout here: none of the code pane's
+  // panels; its pane is the folder on the person's machine instead.
   const codeSpaceId =
     chat.spaceKind === 'code' && !chat.local && chat.spaceId ? chat.spaceId : null;
+  const localSpaceId =
+    chat.spaceKind === 'code' && chat.local && chat.spaceId ? chat.spaceId : null;
+  const paneSpaceId = codeSpaceId ?? localSpaceId;
   const paneMode = paneLayoutFor(frameWidth);
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');
@@ -466,14 +473,14 @@ export default function ChatThread({
   // The chat keeps its minimum width however the saved ratio and the window fall.
   const codeRatio = codeRatioFor(ratio, frameWidth);
   useEffect(() => {
-    if (!codeSpaceId) return;
+    if (!paneSpaceId) return;
     try {
       setPaneOpen(localStorage.getItem(PANE_OPEN_KEY) !== 'closed');
     } catch {
       // Left open.
     }
     setRatio(readRatio());
-  }, [codeSpaceId]);
+  }, [paneSpaceId]);
   const togglePane = useCallback(() => {
     setPaneOpen((open) => {
       try {
@@ -486,6 +493,7 @@ export default function ChatThread({
   }, []);
   const paneVisible =
     codeSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
+  const filesLabel = localSpaceId ? 'Files' : 'Code';
   // Bumped when a turn ends: the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
@@ -1411,6 +1419,14 @@ export default function ChatThread({
       onAsk={isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null}
       onClose={togglePane}
     />
+  ) : localSpaceId && isOwner ? (
+    <LocalFilesPane
+      spaceId={localSpaceId}
+      machine={filesPaneMachine(machine)}
+      resumeCommand={resumeCommand(chat.id)}
+      layout={paneMode === 'tabs' ? 'tab' : 'split'}
+      onClose={togglePane}
+    />
   ) : null;
   const canRetry =
     isOwner &&
@@ -1437,7 +1453,7 @@ export default function ChatThread({
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label="Resize the code pane"
+              aria-label={`Resize the ${localSpaceId ? 'files' : 'code'} pane`}
               onPointerDown={startResize}
               className="w-1 shrink-0 cursor-col-resize border-r border-gray-200 hover:bg-blue-400 dark:border-gray-800 dark:hover:bg-blue-600"
             />
@@ -1484,7 +1500,7 @@ export default function ChatThread({
               paneMode === 'tabs' ? (
                 <div
                   role="tablist"
-                  aria-label="Chat or code"
+                  aria-label={`Chat or ${filesLabel.toLowerCase()}`}
                   className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
                 >
                   {(['chat', 'code'] as const).map((which) => (
@@ -1493,7 +1509,7 @@ export default function ChatThread({
                       type="button"
                       role="tab"
                       aria-selected={paneTab === which}
-                      aria-label={which === 'chat' ? 'Chat' : 'Code'}
+                      aria-label={which === 'chat' ? 'Chat' : filesLabel}
                       onClick={() => setPaneTab(which)}
                       className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${
                         paneTab === which
@@ -1502,10 +1518,12 @@ export default function ChatThread({
                       }`}
                     >
                       <Icon
-                        path={which === 'chat' ? ICONS.chat : ICONS.code}
+                        path={
+                          which === 'chat' ? ICONS.chat : localSpaceId ? ICONS.folder : ICONS.code
+                        }
                         className="h-3.5 w-3.5"
                       />
-                      {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
+                      {!compact ? <span>{which === 'chat' ? 'Chat' : filesLabel}</span> : null}
                       {which === 'code' && pane.dirtyPaths.length > 0 ? (
                         <span
                           className={countClass('amber')}
@@ -1522,11 +1540,19 @@ export default function ChatThread({
                   type="button"
                   onClick={togglePane}
                   aria-pressed={paneOpen}
-                  aria-label={paneOpen ? 'Hide the code' : 'Show the code'}
-                  title={
+                  aria-label={
                     paneOpen
-                      ? 'Hide the repository’s files'
-                      : 'Show the repository’s files beside the chat'
+                      ? `Hide the ${filesLabel.toLowerCase()}`
+                      : `Show the ${filesLabel.toLowerCase()}`
+                  }
+                  title={
+                    localSpaceId
+                      ? paneOpen
+                        ? 'Hide the folder on your machine'
+                        : 'Show the folder on your machine beside the chat'
+                      : paneOpen
+                        ? 'Hide the repository’s files'
+                        : 'Show the repository’s files beside the chat'
                   }
                   className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
                     paneOpen
@@ -1534,8 +1560,8 @@ export default function ChatThread({
                       : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900'
                   }`}
                 >
-                  <Icon path={ICONS.code} className="h-4 w-4" />
-                  {!compact ? <span>Code</span> : null}
+                  <Icon path={localSpaceId ? ICONS.folder : ICONS.code} className="h-4 w-4" />
+                  {!compact ? <span>{filesLabel}</span> : null}
                 </button>
               )
             ) : null}

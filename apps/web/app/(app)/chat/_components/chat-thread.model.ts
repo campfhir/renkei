@@ -13,6 +13,7 @@
 
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
 import type { ChatMessageView, ChatView, ModelOption, QueuedSend } from '@/lib/chat/views';
+import { resumeCodeOf } from '@/lib/code/local/resume-code';
 import type { ComposerSubmit, QueuedComposerItem } from './composer.model';
 
 export type ManageDialog = 'rename' | 'delete' | 'branch';
@@ -272,6 +273,22 @@ export function pageSendsQueue(machine: LocalMachine | undefined): boolean {
  */
 export function sendWaits(context: { running: boolean; machine?: LocalMachine }): boolean {
   return context.running || context.machine === null;
+}
+
+/** What a terminal in the space's folder runs to carry on a local chat there (resume-code.ts). */
+export function resumeCommand(chatId: string): string {
+  return `renkei resume ${resumeCodeOf(chatId)}`;
+}
+
+/**
+ * The machine as a local chat's Files pane starts from: connected while
+ * the chat's watch names one. Away, the pane's own files watch says which
+ * folder on which machine (local-files.model.ts); undefined is no local chat.
+ */
+export function filesPaneMachine(
+  machine: LocalMachine | undefined
+): { label: string; root: string; connected: boolean } | null {
+  return machine ? { label: machine.label, root: machine.root, connected: true } : null;
 }
 
 /** What the box says over the message box while a local chat's machine is away; null otherwise. */

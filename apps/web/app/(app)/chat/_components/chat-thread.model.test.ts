@@ -20,6 +20,8 @@ import {
   nextToSend,
   sendWaits,
   machineAwayNotice,
+  resumeCommand,
+  filesPaneMachine,
   refusedForMachineOffline,
   machineOf,
   watchedTurnOf,
@@ -193,6 +195,15 @@ describe('the queue behind a running reply', () => {
     ).toBe(false);
     expect(machineAwayNotice(null)).toMatch(/not connected/);
     expect(machineAwayNotice(undefined)).toBeNull();
+    // The terminal picks the chat up by the head of its id, as its row on the space page shows.
+    expect(resumeCommand('1a2b3c4d-5e6f-7a8b-9c0d-112233445566')).toBe('renkei resume 1a2b3c4d');
+    // The Files pane starts connected while the chat's watch names a machine.
+    expect(filesPaneMachine({ label: 'mac', root: '/w', sendsQueue: false })).toEqual({
+      label: 'mac',
+      root: '/w',
+      connected: true,
+    });
+    expect(filesPaneMachine(null)).toBeNull();
     expect(refusedForMachineOffline({ status: 409, data: { code: 'machine-offline' } })).toBe(true);
     expect(refusedForMachineOffline({ status: 409, data: { code: 'turn-running' } })).toBe(false);
     expect(machineOf({ machine: { label: 'mac', root: '/w', sendsQueue: true } })).toEqual({
