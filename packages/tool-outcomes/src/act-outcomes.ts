@@ -618,6 +618,24 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     label: 'Deleted an email category',
     short: 'Deleted an email category',
   },
+  outlook_create_rule: {
+    category: 'created',
+    entity: 'rule',
+    label: 'Created an inbox rule',
+    short: 'Created an inbox rule',
+  },
+  outlook_update_rule: {
+    category: 'updated',
+    entity: 'rule',
+    label: 'Changed an inbox rule',
+    short: 'Changed, turned on or off, or reordered an inbox rule',
+  },
+  outlook_delete_rule: {
+    category: 'deleted',
+    entity: 'rule',
+    label: 'Deleted an inbox rule',
+    short: 'Deleted an inbox rule',
+  },
   outlook_mark_message: {
     category: 'updated',
     entity: 'email',

@@ -37,6 +37,21 @@ async function categoryName(read: GraphReader, categoryId: unknown): Promise<Nam
   return name ? { [nameKey('category', id)]: name } : {};
 }
 
+async function ruleName(read: GraphReader, ruleId: unknown): Promise<Names> {
+  const id = text(ruleId);
+  if (!id) return {};
+  const found = await read.get(`/me/mailFolders/inbox/messageRules/${enc(id)}?$select=displayName`);
+  const name = text(found?.displayName);
+  return name ? { [nameKey('rule', id)]: name } : {};
+}
+
+/** The folder a rule's actions file into, when the call names one. */
+function ruleFolderOf(actions: unknown): unknown {
+  return typeof actions === 'object' && actions !== null && 'moveToFolder' in actions
+    ? actions.moveToFolder
+    : undefined;
+}
+
 export function registerOutlookPreviewLookups(context: MCPToolContext, auth: GraphAuth): void {
   const merge = async (...parts: Promise<Names>[]): Promise<Names> =>
     Object.assign({}, ...(await Promise.all(parts)));
@@ -65,6 +80,13 @@ export function registerOutlookPreviewLookups(context: MCPToolContext, auth: Gra
     outlook_delete_category: withReader(context, auth, (read, args) =>
       categoryName(read, args.categoryId)
     ),
+    outlook_create_rule: withReader(context, auth, (read, args) =>
+      folderName(read, ruleFolderOf(args.actions))
+    ),
+    outlook_update_rule: withReader(context, auth, (read, args) =>
+      merge(ruleName(read, args.ruleId), folderName(read, ruleFolderOf(args.actions)))
+    ),
+    outlook_delete_rule: withReader(context, auth, (read, args) => ruleName(read, args.ruleId)),
     outlook_start_bulk_mail_job: withReader(context, auth, (read, args) => {
       const filters = typeof args.filters === 'object' && args.filters !== null ? args.filters : {};
       const folder = 'folder' in filters ? filters.folder : undefined;

@@ -113,6 +113,13 @@ const filtersSchema = z
       .optional(),
     hasAttachments: z.boolean().describe('Only messages with (or without) attachments').optional(),
     from: z.string().describe('Exact sender address').optional(),
+    fromDomain: z
+      .string()
+      .describe(
+        'Sender domain, e.g. "example.com" (subdomains such as mail.example.com match too; ' +
+          'matched while selecting, not by Exchange)'
+      )
+      .optional(),
     to: z
       .string()
       .describe('Exact address on the To line (matched while selecting, not by Exchange)')
@@ -132,6 +139,13 @@ const filtersSchema = z
     receivedBefore: z
       .string()
       .describe('ISO-8601 — only messages received before this time')
+      .optional(),
+    order: z
+      .enum(['newest', 'oldest'])
+      .describe(
+        'Which end to take messages from when more match than maxMessages: newest (default) ' +
+          'or oldest first'
+      )
       .optional(),
     maxMessages: z
       .number()

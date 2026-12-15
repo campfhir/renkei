@@ -39,20 +39,13 @@ jest.mock('@renkei/connector-microsoft', () => ({
   ...jest.requireActual('@renkei/connector-microsoft/src/mail-flag'),
   ...jest.requireActual('@renkei/connector-microsoft/src/mail-categories'),
   ...jest.requireActual('@renkei/connector-microsoft/src/fetch'),
+  ...jest.requireActual('@renkei/connector-microsoft/src/mail-filter'),
   GRAPH_BASE_URL: 'https://graph.microsoft.com/v1.0',
   BATCH_CHUNK_SIZE: 20,
   graphBatch: jest.requireActual('@renkei/connector-microsoft/src/mail-batch').graphBatch,
   summarizeBatch: jest.requireActual('@renkei/connector-microsoft/src/mail-batch').summarizeBatch,
   withCategoryChanges: jest.requireActual('@renkei/connector-microsoft/src/mail-batch')
     .withCategoryChanges,
-  buildMailQueryPath: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
-    .buildMailQueryPath,
-  clientSideSelect: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
-    .clientSideSelect,
-  hasClientSideFilter: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
-    .hasClientSideFilter,
-  matchesClientSide: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
-    .matchesClientSide,
 }));
 jest.mock('@renkei/knowledge', () => ({
   resolveEmbeddingProvider: async () => null,
@@ -488,5 +481,61 @@ describe('outlook_bulk_search_messages countOnly', () => {
     expect(text).toContain('Top senders');
     expect(text).toContain('2 — jira <jira@example.com>');
     expect(text).toContain('1 — dana <dana@example.com>');
+  });
+});
+
+describe('outlook_bulk_search_messages by sender domain', () => {
+  function from(id: string, address: string): Record<string, unknown> {
+    return { ...message(id, `subject ${id}`, 'x'), from: { emailAddress: { address } } };
+  }
+
+  it('keeps the domain out of $filter, and asks for the sender it matches on', async () => {
+    await bulkSearch({ fromDomain: 'news.example.com', isRead: false });
+    expect(firstFilter()).not.toContain('example.com');
+    expect(firstFilter()).toContain('isRead eq false');
+    expect(new URL(calls[0]?.url ?? '').searchParams.get('$select')).toContain('from');
+  });
+
+  it('returns mail from the domain and its subdomains, and nothing that only ends alike', async () => {
+    pages = [
+      {
+        value: [
+          from('1', 'a@example.com'),
+          from('2', 'b@mail.example.com'),
+          from('3', 'c@notexample.com'),
+          from('4', 'd@other.org'),
+        ],
+      },
+    ];
+    const text = (await bulkSearch({ fromDomain: '@Example.com' })).content[0]?.text ?? '';
+    expect(text).toContain('id: 1');
+    expect(text).toContain('id: 2');
+    expect(text).not.toContain('id: 3');
+    expect(text).not.toContain('id: 4');
+  });
+
+  it('breaks a count down by domain as well as by sender', async () => {
+    pages = [
+      {
+        value: [
+          from('1', 'a@news.example.com'),
+          from('2', 'b@news.example.com'),
+          from('3', 'c@other.org'),
+        ],
+      },
+    ];
+    const text = (await bulkSearch({ countOnly: true })).content[0]?.text ?? '';
+    expect(text).toContain('Top domains');
+    expect(text).toContain('2 — news.example.com');
+    expect(text).toContain('1 — other.org');
+  });
+});
+
+describe('outlook_bulk_search_messages order', () => {
+  it('works oldest first when asked, and newest first otherwise', async () => {
+    await bulkSearch({ isRead: false, order: 'oldest' });
+    await bulkSearch({ isRead: false });
+    expect(new URL(calls[0]?.url ?? '').searchParams.get('$orderby')).toBe('receivedDateTime asc');
+    expect(new URL(calls[1]?.url ?? '').searchParams.get('$orderby')).toBe('receivedDateTime desc');
   });
 });

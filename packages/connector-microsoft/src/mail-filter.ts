@@ -6,6 +6,8 @@
 
 import { isRecord } from '@renkei/guards';
 
+export type MailOrder = 'newest' | 'oldest';
+
 export interface MailSearchFilters {
   /** Folder id or well-known name; unset searches the whole mailbox. */
   folder?: string;
@@ -16,6 +18,15 @@ export interface MailSearchFilters {
   hasAttachments?: boolean;
   /** Exact sender address. */
   from?: string;
+  /**
+   * The sender's domain (`example.com`, which also takes `mail.example.com`).
+   * Client-side, like the subject: Exchange's mail $filter compares a
+   * sender's address only whole, and $search, which can ask for a domain,
+   * cannot be combined with $filter on mail.
+   */
+  fromDomain?: string;
+  /** Which end to start from: newest (the default) or oldest. */
+  order?: MailOrder;
   /** ISO-8601 — only messages received on/after this time. */
   receivedAfter?: string;
   /** ISO-8601 — only messages received before this time. */
@@ -49,7 +60,67 @@ export interface MailSearchFilters {
  * a client-side filter can discard most of a page.
  */
 export function hasClientSideFilter(filters: MailSearchFilters): boolean {
-  return Boolean(filters.subjectContains || filters.to || filters.cc);
+  return Boolean(filters.subjectContains || filters.to || filters.cc || filters.fromDomain);
+}
+
+/**
+ * A domain as a person may type it — `@Example.com`, `*.example.com`,
+ * `example.com.` — as the bare lowercase domain, or '' when nothing is left.
+ */
+export function normalizeDomain(value: string): string {
+  return value
+    .trim()
+    .toLowerCase()
+    .replace(/^\*?\.?@?/, '')
+    .replace(/\.$/, '');
+}
+
+/** Whether an address is at a domain or one of its subdomains. */
+export function addressAtDomain(address: string, domain: string): boolean {
+  const wanted = normalizeDomain(domain);
+  if (!wanted) return false;
+  const at = address.lastIndexOf('@');
+  if (at < 0) return false;
+  const host = address.slice(at + 1).toLowerCase();
+  return host === wanted || host.endsWith(`.${wanted}`);
+}
+
+/** A sender's domain, lowercased, or '' when the message carries no address. */
+export function senderDomainOf(message: Record<string, unknown>): string {
+  const from = isRecord(message.from) ? message.from : {};
+  const emailAddress = isRecord(from.emailAddress) ? from.emailAddress : {};
+  const address = typeof emailAddress.address === 'string' ? emailAddress.address : '';
+  const at = address.lastIndexOf('@');
+  return at < 0 ? '' : address.slice(at + 1).toLowerCase();
+}
+
+/**
+ * The filters out of a tool's arguments or a stored job's selection: the
+ * one reading of them, so the search and the job that acts on what it
+ * found cannot drift apart. Anything not of its type is left unset.
+ */
+export function mailSearchFiltersOf(raw: Record<string, unknown>): MailSearchFilters {
+  const text = (value: unknown) =>
+    typeof value === 'string' && value.trim() ? value.trim() : undefined;
+  const categories = Array.isArray(raw.categories)
+    ? raw.categories.filter((c): c is string => typeof c === 'string' && !!c)
+    : [];
+  const fromDomain = typeof raw.fromDomain === 'string' ? normalizeDomain(raw.fromDomain) : '';
+  return {
+    folder: text(raw.folder),
+    ...(typeof raw.isRead === 'boolean' ? { isRead: raw.isRead } : {}),
+    flagStatus: text(raw.flagStatus),
+    ...(categories.length > 0 ? { categories } : {}),
+    ...(typeof raw.hasAttachments === 'boolean' ? { hasAttachments: raw.hasAttachments } : {}),
+    from: text(raw.from),
+    ...(fromDomain ? { fromDomain } : {}),
+    to: text(raw.to),
+    cc: text(raw.cc),
+    subjectContains: text(raw.subjectContains),
+    receivedAfter: text(raw.receivedAfter),
+    receivedBefore: text(raw.receivedBefore),
+    ...(raw.order === 'oldest' ? { order: 'oldest' as const } : {}),
+  };
 }
 
 /**
@@ -65,6 +136,7 @@ export function clientSideSelect(filters: MailSearchFilters, base: string): stri
     if (!fields.includes(field)) fields.push(field);
   };
   if (filters.subjectContains) need('subject');
+  if (filters.fromDomain) need('from');
   if (filters.to) need('toRecipients');
   if (filters.cc) need('ccRecipients');
   return fields.join(',');
@@ -117,6 +189,11 @@ export function matchesClientSide(
   }
   if (filters.cc) {
     if (!addressesOf(message.ccRecipients).includes(filters.cc.trim().toLowerCase())) return false;
+  }
+  if (filters.fromDomain) {
+    const from = isRecord(message.from) ? message.from : {};
+    const sender = addressesOf([from]);
+    if (!sender.some((address) => addressAtDomain(address, filters.fromDomain ?? ''))) return false;
   }
   return true;
 }
@@ -195,7 +272,7 @@ export function buildMailQueryPath(filters: MailSearchFilters, options: MailQuer
 
   const parts = [
     `$top=${options.top}`,
-    '$orderby=receivedDateTime desc',
+    `$orderby=receivedDateTime ${filters.order === 'oldest' ? 'asc' : 'desc'}`,
     `$select=${options.select ?? 'id,subject,from,receivedDateTime,isRead,flag,categories'}`,
   ];
   if (clauses.length > 0) parts.push(`$filter=${encodeURIComponent(clauses.join(' and '))}`);

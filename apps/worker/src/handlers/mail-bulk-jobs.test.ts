@@ -18,6 +18,8 @@ jest.mock('@renkei/connector-microsoft', () => ({
     .clientSideSelect,
   matchesClientSide: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
     .matchesClientSide,
+  mailSearchFiltersOf: jest.requireActual('@renkei/connector-microsoft/src/mail-filter')
+    .mailSearchFiltersOf,
   withCategoryChanges: jest.requireActual('@renkei/connector-microsoft/src/mail-batch')
     .withCategoryChanges,
   followUpPatch: jest.requireActual('@renkei/connector-microsoft/src/mail-flag').followUpPatch,
@@ -206,6 +208,44 @@ describe('createMailBulkJobHandler', () => {
     // Exchange accepts.
     expect(path).toContain('toRecipients');
     expect(decodeURIComponent(path)).not.toContain('toRecipients/any');
+    const [, requests] = graphBatchMock.mock.calls[0];
+    expect(requests.map((request: { id: string }) => request.id)).toEqual(['a', 'c']);
+  });
+
+  it('selects by sender domain, oldest first, and acts on only that domain’s mail', async () => {
+    await seedJob(
+      job({
+        action: 'archive',
+        selection: {
+          filters: { isRead: false, fromDomain: 'news.example.com', order: 'oldest' },
+          maxMessages: 10,
+        },
+      })
+    );
+    const sent = (id: string, address: string) => ({
+      id,
+      subject: id,
+      from: { emailAddress: { address } },
+    });
+    graphRequestMock.mockResolvedValue({
+      ok: true,
+      val: {
+        value: [
+          sent('a', 'digest@news.example.com'),
+          sent('b', 'dana@example.com'),
+          sent('c', 'promo@mail.news.example.com'),
+        ],
+      },
+    });
+    graphBatchMock.mockImplementation(async (_auth, requests: { id: string }[]) =>
+      requests.map((request) => ok(request.id))
+    );
+
+    await createMailBulkJobHandler()(claimedEvent());
+
+    const [, path] = graphRequestMock.mock.calls[0];
+    expect(decodeURIComponent(path)).toContain('$orderby=receivedDateTime asc');
+    expect(decodeURIComponent(path)).not.toContain('news.example.com');
     const [, requests] = graphBatchMock.mock.calls[0];
     expect(requests.map((request: { id: string }) => request.id)).toEqual(['a', 'c']);
   });
