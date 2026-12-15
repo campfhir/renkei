@@ -5,8 +5,10 @@
  * (the rules: path-autocomplete.model.ts). Typing `#` opens a small list over (or, when the box is near the top
  * of the window, under) the box; what is typed after it narrows the
  * list, each row showing where the typed text falls in its path; ↑↓
- * move, Enter or Tab take the row, Escape puts the list away until the
- * next `#`. Taking a row leaves `#path ` in the box — the model reads
+ * move, Enter or Tab take the row (after `#123`, an issue's number, only
+ * Tab does, and Enter sends), Escape puts the list away until the next
+ * `#`. Taking a row leaves `#path ` in the box, in quotes when the path
+ * has a space in it — the model reads
  * it as any mention, and the chat's code tools know the path.
  *
  * The paths come from `…/code/spaces/[id]/chats/[chatId]/find?q=`
@@ -36,7 +38,13 @@ import { getJson } from '@/lib/fetch-json';
 import { codeSpaceUrl } from '@/lib/code/urls';
 import { useFloating } from '@/lib/floating';
 import { menuClass } from '@renkei/ui';
-import { pathMentionAt, splitMatch, withPath, type PathMention } from './path-autocomplete.model';
+import {
+  enterTakesPath,
+  pathMentionAt,
+  splitMatch,
+  withPath,
+  type PathMention,
+} from './path-autocomplete.model';
 
 export interface PathCompletionScope {
   spaceId: string;
@@ -184,7 +192,8 @@ export function usePathCompletions({
       setActive((index) => (index - 1 + items.length) % items.length);
       return true;
     }
-    if ((event.key === 'Enter' && !event.shiftKey) || event.key === 'Tab') {
+    const enter = event.key === 'Enter' && !event.shiftKey && mention && enterTakesPath(mention);
+    if (enter || event.key === 'Tab') {
       event.preventDefault();
       accept(items[active] ?? items[0]!);
       return true;

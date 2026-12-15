@@ -216,6 +216,9 @@ func argument(text string) (name, verb, partial string, ok bool) {
 // the box.
 func completions(root, text string, connectors []chat.Connector, bots []chat.Bot) (word string, offers []string) {
 	at := strings.LastIndexAny(text, " \n") + 1
+	if open := quoted(text); open >= 0 {
+		at = open
+	}
 	word = text[at:]
 	if name, verb, partial, ok := argument(text); ok {
 		var names []string
@@ -251,23 +254,76 @@ func completions(root, text string, connectors []chat.Connector, bots []chat.Bot
 			}
 		}
 	case strings.HasPrefix(word, pathSign):
-		for _, file := range files(root, word[len(pathSign):]) {
-			offers = append(offers, pathSign+file)
+		partial := word[len(pathSign):]
+		inQuotes := strings.HasPrefix(partial, `"`)
+		found := files(root, strings.TrimPrefix(partial, `"`))
+		for _, file := range found {
+			inQuotes = inQuotes || strings.Contains(file, " ")
+		}
+		for _, file := range found {
+			offers = append(offers, written(file, inQuotes))
 		}
 	}
 	return word, offers
 }
 
+// quoted is where the path the cursor is in begins when it was opened
+// with #" and not closed yet, so the spaces in it are part of it; -1
+// when the cursor is in no such path.
+func quoted(text string) int {
+	open := strings.LastIndex(text, pathSign+`"`)
+	if open < 0 || strings.ContainsAny(text[open+len(pathSign)+1:], "\"\n") {
+		return -1
+	}
+	if open > 0 && !strings.ContainsRune(" \n", rune(text[open-1])) {
+		return -1
+	}
+	return open
+}
+
+// written is a path as it stands in the box. One with a space in it is
+// in quotes, #"my notes/plan.md"; a folder's quote stays open, so the
+// next Tab goes on inside it.
+func written(file string, inQuotes bool) string {
+	switch {
+	case !inQuotes:
+		return pathSign + file
+	case folder(file):
+		return pathSign + `"` + file
+	}
+	return pathSign + `"` + file + `"`
+}
+
+// backslashes says whether paths are written with \ here, as on
+// Windows. There a path may be typed with either slash, and a folder is
+// completed with the one last typed.
+var backslashes = os.PathSeparator == '\\'
+
+// folder says whether an offer is a folder, which ends in a slash.
+func folder(offer string) bool {
+	return strings.HasSuffix(offer, "/") || (backslashes && strings.HasSuffix(offer, `\`))
+}
+
 const offersMax = 40
 
 // files are the space's files and folders that begin with partial, a
-// path relative to root with forward slashes; a folder ends in a slash.
+// path relative to root; a folder ends in a slash. The slashes are
+// forward ones, except where backslashes holds.
 func files(root, partial string) []string {
-	dir, begins := "", partial
-	if cut := strings.LastIndex(partial, "/"); cut >= 0 {
-		dir, begins = partial[:cut+1], partial[cut+1:]
+	slashes, slash := "/", "/"
+	if backslashes {
+		slashes, slash = `/\`, `\`
 	}
-	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(dir)))
+	dir, begins := "", partial
+	if cut := strings.LastIndexAny(partial, slashes); cut >= 0 {
+		dir, begins = partial[:cut+1], partial[cut+1:]
+		slash = partial[cut : cut+1]
+	}
+	within := dir
+	if backslashes {
+		within = strings.ReplaceAll(dir, `\`, "/")
+	}
+	entries, err := os.ReadDir(filepath.Join(root, filepath.FromSlash(within)))
 	if err != nil {
 		return nil
 	}
@@ -279,7 +335,7 @@ func files(root, partial string) []string {
 			continue
 		}
 		if entry.IsDir() {
-			name += "/"
+			name += slash
 		}
 		found = append(found, dir+name)
 	}

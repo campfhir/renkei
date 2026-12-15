@@ -58,7 +58,7 @@ export const CHANGELOG: ChangelogRelease[] = [
         kind: 'changed',
         title: 'File paths are completed with #, not @',
         detail:
-          'In a code space’s chat and in the Renkei CLI, type # to complete a file’s path. @ is a bot everywhere.',
+          'In a code space’s chat and in the Renkei CLI, type # to complete a file’s path. @ is a bot everywhere. A path with a space in it goes in quotes, and Enter after an issue number such as #123 still sends the message.',
       },
       {
         kind: 'added',

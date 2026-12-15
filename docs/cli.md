@@ -81,7 +81,10 @@ the reply ends. Tab completes a `/command`, a `#file` of the folder, an
 `@bot` at the start of the message, and the connector or bot named
 after `/tools on`, `/tools off`, `/bots add` and `/bots remove` — a
 `#file` is only its path in the message: the model reads it on the
-machine itself. An image dragged into the terminal (pasted as its path)
+machine itself. A path with a space in it is completed in quotes,
+`#"my notes/plan.md"`, and Tab goes on inside a quote left open; on
+Windows a path may be typed with either slash, and a folder is
+completed with the one last typed. An image dragged into the terminal (pasted as its path)
 is attached; `/paste` reads the clipboard with the system's own tool
 (`osascript`, PowerShell, `wl-paste` or `xclip`) and says so when there
 is none. The model's words are shown as it wrote them: Markdown is not

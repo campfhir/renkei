@@ -838,7 +838,7 @@ func (m *model) complete() {
 		return
 	}
 	filled := common(offers)
-	if len(offers) == 1 && !strings.HasSuffix(filled, "/") {
+	if len(offers) == 1 && !folder(filled) {
 		filled += " "
 	}
 	if len(filled) > len(word) {

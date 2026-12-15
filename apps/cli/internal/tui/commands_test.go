@@ -86,6 +86,62 @@ func TestTabOffersCommandsAndTheSpacesFiles(t *testing.T) {
 	}
 }
 
+// A path with a space in it stands in quotes, and Tab goes on inside
+// them.
+func TestCompletingAPathWithASpace(t *testing.T) {
+	root := t.TempDir()
+	for _, file := range []string{"my notes/plan one.md", "my notes/plan two.md", "my file.go", "main.go"} {
+		path := filepath.Join(root, filepath.FromSlash(file))
+		_ = os.MkdirAll(filepath.Dir(path), 0o755)
+		_ = os.WriteFile(path, nil, 0o644)
+	}
+	for _, c := range []struct {
+		text, word string
+		offers     []string
+	}{
+		{"read #m", "#m", []string{`#"main.go"`, `#"my file.go"`, `#"my notes/`}},
+		{"read #ma", "#ma", []string{"#main.go"}},
+		{`read #"my `, `#"my `, []string{`#"my file.go"`, `#"my notes/`}},
+		{`read #"my notes/plan t`, `#"my notes/plan t`, []string{`#"my notes/plan two.md"`}},
+		// A closed quote is a finished path: the next word is its own.
+		{`read #"my file.go" and #ma`, "#ma", []string{"#main.go"}},
+		{`see PR#"my `, "", nil},
+	} {
+		word, offers := completions(root, c.text, nil, nil)
+		if word != c.word || !reflect.DeepEqual(offers, c.offers) {
+			t.Errorf("%q: %q %v", c.text, word, offers)
+		}
+	}
+	if shared := common([]string{`#"my file.go"`, `#"my notes/`}); shared != `#"my ` {
+		t.Errorf("the shared beginning: %q", shared)
+	}
+}
+
+// On Windows a path is typed with either slash, and a folder is
+// completed with the one last typed.
+func TestCompletingAPathWithBackslashes(t *testing.T) {
+	root := t.TempDir()
+	_ = os.MkdirAll(filepath.Join(root, "docs", "guides"), 0o755)
+	_ = os.WriteFile(filepath.Join(root, "docs", "cli.md"), nil, 0o644)
+	backslashes = true
+	defer func() { backslashes = os.PathSeparator == '\\' }()
+	for _, c := range []struct {
+		text   string
+		offers []string
+	}{
+		{"read #do", []string{`#docs\`}},
+		{`read #docs\`, []string{`#docs\cli.md`, `#docs\guides\`}},
+		{"read #docs/", []string{"#docs/cli.md", "#docs/guides/"}},
+	} {
+		if _, offers := completions(root, c.text, nil, nil); !reflect.DeepEqual(offers, c.offers) {
+			t.Errorf("%q: %v", c.text, offers)
+		}
+	}
+	if !folder(`#docs\`) || folder(`#docs\cli.md`) {
+		t.Error("a folder ends in the slash it was completed with")
+	}
+}
+
 var (
 	someConnectors = []chat.Connector{
 		{Key: "github", Label: "GitHub", Tools: 41, On: true, Locked: true},
