@@ -44,6 +44,22 @@ func Run(ctx context.Context, root, tool string, in Input) (answer Answer) {
 		return pageRead(root, in)
 	case "fs_write":
 		return pageWrite(root, in)
+	case "fs_tree":
+		return pageTree(ctx, root, in)
+	case "fs_create":
+		return pageCreate(root, in)
+	case "fs_delete":
+		return pageDelete(root, in)
+	case "fs_move":
+		return pageMove(root, in)
+	case "git_state":
+		return pageGitState(ctx, root)
+	case "git_diff":
+		return pageGitDiff(ctx, root, in)
+	case "git_commit":
+		return pageGitCommit(ctx, root, in)
+	case "git_push":
+		return pageGitPush(ctx, root, in)
 	}
 	if strings.HasPrefix(tool, "code_git_") {
 		return runGit(ctx, root, tool, in)
