@@ -3,7 +3,7 @@
  * review run, pictured): the space page's header with Download and its dialog;
  * Add files from the title bar's "More", its picked list and live table;
  * the Uploads dialog from the indicator; the Code tab's tree with a
- * row's menu; and the composer's `@` completions over the box. Nothing
+ * row's menu; and the composer's `#` completions over the box. Nothing
  * may scroll sideways. A resized Chromium viewport, not a device
  * project (AGENTS.md); the desktop paths are code-uploads.spec.ts and
  * code-downloads.spec.ts.
@@ -44,7 +44,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client);
 }
 
-test('a phone: Download, Add files, the indicator, the tree menu and @ completions', async ({
+test('a phone: Download, Add files, the indicator, the tree menu and # completions', async ({
   page,
   request,
   person: _person,
@@ -172,14 +172,14 @@ test('a phone: Download, Add files, the indicator, the tree menu and @ completio
       .click();
     const message = main.getByRole('textbox', { name: 'Message' });
     await message.click();
-    await message.pressSequentially('Check @pag');
+    await message.pressSequentially('Check #pag');
     const listbox = page.getByRole('listbox', { name: 'Files matching' });
     await expect(listbox.getByRole('option')).toHaveCount(7);
     await expect(listbox).toHaveAttribute('data-placement', 'above');
     await expectNoHorizontalOverflow(page);
     await shot(page, testInfo, 'phone-code-completions.png');
     await message.press('Enter');
-    await expect(message).toHaveValue('Check @docs/page-1.md ');
+    await expect(message).toHaveValue('Check #docs/page-1.md ');
   } finally {
     await removeModel(page.request, modelId);
   }
