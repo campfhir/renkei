@@ -4,13 +4,15 @@
  * it makes the space, connects a machine, is handed the model's file
  * call when the person sends a message from the page, and answers it. The
  * page says whether a machine is connected and gives each chat its resume
- * code; the chat shows the machine's folder beside it and the command that
- * resumes it in a terminal, and the reply drawn in the
+ * code; the chat has the code pane a repository's chat has, on the
+ * machine's folder — its tree with what git changed, files open in tabs,
+ * a commit and a push made by the machine's own git — with the command
+ * that resumes the chat in a terminal there; and the reply drawn in the
  * thread is the one built on what the machine answered. What a call does
  * when the machine is slow, stopped or gone is lib/code/local/machine.test.ts's.
  */
 
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { createChat } from './support/chat';
@@ -23,32 +25,91 @@ const SHOTS = path.join(import.meta.dirname, '..', 'test-results', 'screens', 'l
 
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** The folder the stub machine holds, as the CLI lists and reads it for the page. */
-const FOLDER: Record<string, { name: string; kind: 'file' | 'dir'; size: number }[]> = {
-  '': [
-    { name: 'src', kind: 'dir', size: 0 },
-    { name: 'README.md', kind: 'file', size: 24 },
-  ],
-  src: [{ name: 'index.ts', kind: 'file', size: 32 }],
-};
-
 /**
- * The next call of a chat's turn: the page's own reads of the folder
- * (the Files pane, `fs_*`) are answered from FOLDER on the way.
+ * The folder the stub machine holds, a git repository, answering the code
+ * pane's tools as the CLI does (apps/cli/internal/tools/pagegit.go): its
+ * tree, its files, what changed since the last commit, a commit and a
+ * push. Every other call — a chat turn's — waits in `turnCalls`.
  */
-async function nextTurnCall(machine: ConnectedMachine, readme: string): Promise<MachineCall> {
-  for (;;) {
-    const next = await machine.nextCall();
-    if (next.tool === 'fs_list') {
-      const entries = FOLDER[String(next.input.path ?? '')] ?? [];
-      await machine.answer(next, JSON.stringify({ entries }));
-    } else if (next.tool === 'fs_read') {
-      await machine.answer(
-        next,
-        JSON.stringify({ content: readme, sha256: 'a'.repeat(64), size: readme.length })
-      );
-    } else return next;
-  }
+function serveFolder(machine: ConnectedMachine, files: Record<string, string>) {
+  const committed: Record<string, string> = { ...files, 'README.md': '# hello\n' };
+  const asked: MachineCall[] = [];
+  const turnCalls: MachineCall[] = [];
+  const waiting: ((call: MachineCall) => void)[] = [];
+  const sha = (text: string) => createHash('sha256').update(text).digest('hex');
+  const lines = (text: string) => text.split('\n').filter(Boolean).length;
+  const changed = () =>
+    Object.keys(files)
+      .filter((path) => files[path] !== committed[path])
+      .map((path) => ({
+        path,
+        added: lines(files[path]),
+        deleted: committed[path] === undefined ? 0 : lines(committed[path]),
+        status: committed[path] === undefined ? 'untracked' : 'modified',
+      }));
+  const answer = (call: MachineCall): unknown => {
+    const input = call.input;
+    switch (call.tool) {
+      case 'fs_tree': {
+        const folder = String(input.path ?? '');
+        const prefix = folder ? `${folder}/` : '';
+        const names = new Map<string, 'file' | 'dir'>();
+        for (const path of Object.keys(files)) {
+          if (!path.startsWith(prefix)) continue;
+          const [first, ...rest] = path.slice(prefix.length).split('/');
+          names.set(prefix + first, rest.length ? 'dir' : 'file');
+        }
+        return {
+          path: folder,
+          entries: [...names].map(([path, kind]) => ({
+            path,
+            kind,
+            sizeBytes: kind === 'file' ? files[path].length : null,
+            ignored: false,
+          })),
+        };
+      }
+      case 'fs_read':
+        return {
+          content: files[String(input.path)],
+          sha256: sha(files[String(input.path)]),
+          size: 1,
+        };
+      case 'fs_write':
+        files[String(input.path)] = String(input.content);
+        return { sha256: sha(String(input.content)), size: String(input.content).length };
+      case 'git_diff':
+      case 'git_state':
+        return { repo: true, branch: 'main', diff: '', files: changed(), truncated: false };
+      case 'git_commit':
+        Object.assign(committed, files);
+        return { branch: 'main', sha: 'c0ffee0123456789', subject: String(input.message) };
+      case 'git_push':
+        return { branch: 'main', remoteBranch: 'main', forced: false, output: '' };
+    }
+    return undefined;
+  };
+  void (async () => {
+    for (;;) {
+      const call = await machine.nextCall();
+      const shaped = answer(call);
+      if (shaped === undefined) {
+        const next = waiting.shift();
+        if (next) next(call);
+        else turnCalls.push(call);
+        continue;
+      }
+      asked.push(call);
+      await machine.answer(call, JSON.stringify(shaped));
+    }
+  })();
+  return {
+    asked,
+    nextTurnCall: (): Promise<MachineCall> => {
+      const ready = turnCalls.shift();
+      return ready ? Promise.resolve(ready) : new Promise((resolve) => waiting.push(resolve));
+    },
+  };
 }
 
 test('a chat in a local code space works in the files of the connected machine', async ({
@@ -92,21 +153,46 @@ test('a chat in a local code space works in the files of the connected machine',
     await main.getByTestId('space-code-chats').getByRole('link').first().click();
     await expect(page).toHaveURL(new RegExp(`/chat/${chatId}`));
 
-    // Beside the chat, the folder on the machine, and the command that
-    // carries the chat on in a terminal there. The page's reads of it go
-    // down the machine's line; the turn's own call comes after them.
-    const readme = `# hello ${tag}\n`;
-    const turnCall = nextTurnCall(machine, readme);
-    const files = page.getByTestId('local-files-pane');
-    await expect(files.getByTestId('pane-machine')).toContainText(`laptop-${tag}`);
-    await expect(files.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
-    const tree = files.getByRole('navigation', { name: 'Space files' });
-    await expect(tree.getByRole('button', { name: 'README.md', exact: true })).toBeVisible();
+    // Beside the chat, the code pane on the folder on the machine, under
+    // the machine and the command that carries the chat on in a terminal
+    // there. The page's reads of it go down the machine's line.
+    const folder = serveFolder(machine, {
+      'README.md': `# hello ${tag}\n`,
+      'src/index.ts': 'export const answer = 42;\n',
+    });
+    await expect(main.getByTestId('pane-machine')).toContainText(`laptop-${tag}`);
+    await expect(main.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
+    const tree = main.getByRole('tree', { name: 'Files' });
+    // README.md changed since the last commit: marked, and counted.
+    await expect(tree.getByRole('button', { name: /^README\.md/ })).toContainText('M');
+    await expect(main.getByText('1 file')).toBeVisible();
     await hydrated(page);
     await tree.getByRole('button', { name: 'src', exact: true }).click();
-    await expect(tree.getByRole('button', { name: 'index.ts', exact: true })).toBeVisible();
-    await tree.getByRole('button', { name: 'README.md', exact: true }).click();
-    await expect(files.getByTestId('local-files-path')).toHaveText('README.md');
+    await tree.getByRole('button', { name: /^index\.ts/ }).click();
+    await tree.getByRole('button', { name: /^README\.md/ }).click();
+    const openFiles = main.getByRole('tablist', { name: 'Open files' });
+    await expect(openFiles.getByRole('tab')).toHaveCount(2);
+    await expect(main.locator('.monaco-editor').getByText(`hello ${tag}`).first()).toBeVisible({
+      timeout: 20_000,
+    });
+
+    // Commit and push go to the machine's own git.
+    await main.getByRole('button', { name: /^Commit/ }).click();
+    const dialog = page.getByRole('dialog', { name: 'Commit changes' });
+    await expect(dialog.getByText('README.md')).toBeVisible();
+    await dialog.getByLabel('Message').fill(`Greet ${tag}`);
+    await dialog.getByRole('button', { name: /^Commit 1 file/ }).click();
+    const done = page.getByRole('dialog', { name: 'Committed' });
+    await expect(done.getByText(/Committed c0ffee/)).toBeVisible();
+    await reviewShot(page, { path: `${SHOTS}/2-committed.png`, caret: 'initial' });
+    await done.getByRole('button', { name: 'Push branch' }).click();
+    await expect(done.getByText(/pushed to origin\/main/)).toBeVisible();
+    await done.getByRole('button', { name: 'Done' }).click();
+    expect(folder.asked.find((call) => call.tool === 'git_commit')?.input).toMatchObject({
+      message: `Greet ${tag}`,
+    });
+    expect(folder.asked.some((call) => call.tool === 'git_push')).toBe(true);
+    await expect(main.getByText('Working tree clean')).toBeVisible();
 
     // The person asks from the page; the model's file call goes to the machine.
     const answer = `The readme greets ${tag}.`;
@@ -122,7 +208,7 @@ test('a chat in a local code space works in the files of the connected machine',
       );
     await page.getByRole('button', { name: 'Send', exact: true }).click();
 
-    const call = await turnCall;
+    const call = await folder.nextTurnCall();
     expect(call).toMatchObject({ chatId, tool: 'code_read_file', input: { path: 'README.md' } });
     expect(await machine.answer(call, `README.md — lines 1-1 of 1\n1\thello ${tag}`)).toBe(204);
     // An answer is taken once.
@@ -136,20 +222,22 @@ test('a chat in a local code space works in the files of the connected machine',
         .filter({ visible: true })
         .locator('[data-kind="local"]')
     ).toHaveCount(1);
-    await reviewShot(page, { path: `${SHOTS}/2-chat.png`, caret: 'initial' });
+    await reviewShot(page, { path: `${SHOTS}/3-chat.png`, caret: 'initial' });
 
     // A phone shows the same thread, and a message box to carry on from.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(main.getByText(answer)).toBeVisible();
     await expect(page.getByLabel('Message').filter({ visible: true })).toBeVisible();
-    // Its folder is the Code tab, with the resume command over it.
-    void nextTurnCall(machine, readme);
+    // Its folder is the Code tab, with the resume command over the tree.
     await hydrated(page);
     await page.getByRole('tab', { name: 'Code' }).click();
-    await expect(files.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
-    await expect(tree.getByRole('button', { name: 'README.md', exact: true })).toBeVisible();
-    await reviewShot(page, { path: `${SHOTS}/3-chat-phone-files.png`, caret: 'initial' });
+    // The files open on the desktop are open here too; Back is the list.
+    await expect(main.getByText('README.md', { exact: true })).toBeVisible();
+    await main.getByRole('button', { name: 'Back to files' }).click();
+    await expect(main.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
+    await expect(tree.getByRole('button', { name: /^README\.md/ })).toBeVisible();
+    await reviewShot(page, { path: `${SHOTS}/4-chat-phone-code.png`, caret: 'initial' });
 
     // The CLI exits: the space page, still open, says the machine is
     // gone, and still says which folder on which machine the files are in.

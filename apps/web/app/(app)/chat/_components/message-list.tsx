@@ -161,8 +161,8 @@ export interface PromptActions {
 
 /** What a code space's chat can do from a milestone card. */
 export interface CodeActions {
-  /** Open the Changes panel on this commit's diff. */
-  onShowCommit: (sha: string) => void;
+  /** Open the Changes panel on this commit's diff; absent where there is none (a local chat). */
+  onShowCommit?: ((sha: string) => void) | null;
   /** Open a file in the code pane — the Open link on a tool result's diff. Absent when the pane is not there. */
   onOpenFile?: ((path: string) => void) | null;
 }
@@ -1286,7 +1286,7 @@ function MilestoneCard({
   code: CodeActions | null;
 }) {
   const name = step.block.name;
-  const view = milestoneCardView(step, state, code !== null);
+  const view = milestoneCardView(step, state, Boolean(code?.onShowCommit));
   const { sentence, commit, failLine, inline } = view;
   const args = callInputText(step.block);
   const iconTone = MILESTONE_TONES[view.tone];
@@ -1319,10 +1319,10 @@ function MilestoneCard({
       <div className="space-y-2">
         {hasActions ? (
           <div className="flex flex-wrap items-center gap-2">
-            {commit && code && view.canShowCommit ? (
+            {commit && code?.onShowCommit && view.canShowCommit ? (
               <button
                 type="button"
-                onClick={() => code.onShowCommit(commit.sha)}
+                onClick={() => code.onShowCommit?.(commit.sha)}
                 className={`${buttonClass('secondary', 'sm')} flex items-center gap-1 bg-white dark:bg-gray-900`}
               >
                 <Icon path={ICONS.diff} className="h-3.5 w-3.5" />

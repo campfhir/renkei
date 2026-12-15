@@ -65,6 +65,8 @@ interface StatPayload {
   branch: string;
   files: ChangedFile[];
   available: boolean;
+  /** False for a local folder with no repository: files, nothing to commit. Absent is true. */
+  git?: boolean;
 }
 
 /** A place in a file: lines and columns count from 1. */
@@ -79,8 +81,10 @@ export interface CodePaneHandle {
   active: string | null;
   files: Record<string, CodePaneFile>;
   changed: ChangedFile[];
-  /** The checkout is there to read and write; false before a clone. */
+  /** The checkout is there to read and write; false before a clone, or while a local machine is away. */
   available: boolean;
+  /** The files are in a git repository: changes to mark, something to commit. */
+  git: boolean;
   branch: string | null;
   dirtyPaths: string[];
   /** Files this browser saved from the pane, for the commit dialog's tags. */
@@ -143,11 +147,14 @@ function readTabs(chatId: string): { tabs: string[]; active: string | null } {
 export function useCodePane({
   spaceId,
   chatId,
+  local = false,
   enabled,
   refreshKey,
   onNote,
 }: {
   spaceId: string | null;
+  /** A local code space's chat: its owner's machine answers (no language servers there). */
+  local?: boolean;
   chatId: string;
   /** The pane is on screen somewhere; nothing is fetched before it is. */
   enabled: boolean;
@@ -156,12 +163,13 @@ export function useCodePane({
   /** Tell the chat what was done to the checkout (a note row). */
   onNote: (note: ChatNote) => void;
 }): CodePaneHandle {
-  const base = codeSpaceUrl(spaceId ?? '', chatId);
+  const base = codeSpaceUrl(spaceId ?? '', chatId, { local });
   const [tabs, setTabs] = useState<string[]>([]);
   const [active, setActive] = useState<string | null>(null);
   const [files, setFiles] = useState<Record<string, CodePaneFile>>({});
   const [changed, setChanged] = useState<ChangedFile[]>([]);
   const [available, setAvailable] = useState(false);
+  const [git, setGit] = useState(true);
   const [branch, setBranch] = useState<string | null>(null);
   const [editedHere, setEditedHere] = useState<Set<string>>(() => new Set());
   const filesRef = useRef(files);
@@ -244,6 +252,7 @@ export function useCodePane({
     const result = await getJson<StatPayload>(`${base}/diff?context=0&stat=1`);
     if (!result.data) return;
     setAvailable(result.data.available);
+    setGit(result.data.git !== false);
     setBranch(result.data.branch || null);
     setChanged(result.data.available ? result.data.files : []);
   }, [base, spaceId]);
@@ -270,7 +279,7 @@ export function useCodePane({
   openRef.current = openTab;
   const lsp = useLanguageServers({
     base,
-    enabled: enabled && spaceId !== null,
+    enabled: enabled && spaceId !== null && !local,
     checkoutReady: available,
     openFile: (path) => openRef.current(path),
   });
@@ -472,6 +481,7 @@ export function useCodePane({
     files,
     changed,
     available,
+    git,
     branch,
     dirtyPaths,
     editedHere,

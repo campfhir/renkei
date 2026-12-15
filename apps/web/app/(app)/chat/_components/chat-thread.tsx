@@ -79,7 +79,7 @@ import {
   refusedForRunningTurn,
   refusedForMachineOffline,
   machineAwayNotice,
-  filesPaneMachine,
+  filesWatchRereads,
   resumeCommand,
   sendWaits,
   type LocalMachine,
@@ -125,7 +125,9 @@ import { useElementWidth } from '@/lib/use-element-width';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
-import LocalFilesPane from '../../code/_components/local-files-pane';
+import type { WatchedMachine } from '@/lib/code/local/files-watch';
+import { subscribeFilesWatch } from '@/lib/code/local/files-watch-client';
+import LocalMachineHeading from '../../code/_components/local-machine-heading';
 import { codeRatioFor, paneLayoutFor } from '../../code/_components/pane-layout.model';
 import { useCodePane } from '../../code/_components/use-code-pane';
 import { FileLinkProvider } from '@/components/file-link-context';
@@ -492,7 +494,7 @@ export default function ChatThread({
     });
   }, []);
   const paneVisible =
-    codeSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
+    paneSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
   // Bumped when a turn ends: the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
@@ -502,7 +504,7 @@ export default function ChatThread({
   const runningRef = useRef(false);
   const postNote = useCallback(
     async (note: ChatNote) => {
-      if (!codeSpaceId) return;
+      if (!paneSpaceId) return;
       if (runningRef.current) {
         pendingNotes.current.push(note);
         return;
@@ -515,16 +517,30 @@ export default function ChatThread({
       if (result.data?.message) dispatch({ type: 'row', message: result.data.message });
       else if (result.status === 409) pendingNotes.current.push(note);
     },
-    [codeSpaceId, chat.id]
+    [paneSpaceId, chat.id]
   );
   const pane = useCodePane({
-    spaceId: codeSpaceId,
+    spaceId: localSpaceId && !isOwner ? null : paneSpaceId,
+    local: localSpaceId !== null,
     chatId: chat.id,
     enabled: paneVisible,
     refreshKey: checkoutVersion,
     onNote: (note) => void postNote(note),
   });
   const chatPaths = useMemo(() => chatWrittenPaths(state.messages), [state.messages]);
+  // A local chat's folder, as its machine says: which machine and folder
+  // (over the pane's tree), and when to read it all again.
+  const [watchedMachine, setWatchedMachine] = useState<WatchedMachine | null>(null);
+  useEffect(() => {
+    if (!localSpaceId || !isOwner) return;
+    let connected: boolean | undefined;
+    return subscribeFilesWatch(localSpaceId, (event) => {
+      if (event.type === 'machine') setWatchedMachine(event.machine);
+      const next = filesWatchRereads(connected, event);
+      connected = next.connected;
+      if (next.reread) bumpCheckout();
+    });
+  }, [localSpaceId, isOwner, bumpCheckout]);
   const openPaneFile = pane.open;
   const openInPane = useCallback(
     (path: string) => {
@@ -1245,8 +1261,10 @@ export default function ChatThread({
             onShowCommit: (sha: string) => openCommit(sha),
             onOpenFile: openInPane,
           }
-        : null,
-    [codeSpaceId, openCommit, openInPane]
+        : localSpaceId && isOwner
+          ? { onOpenFile: openInPane }
+          : null,
+    [codeSpaceId, localSpaceId, isOwner, openCommit, openInPane]
   );
   // A sub-agent's transcript, open from its card — in any chat, since any
   // chat may delegate (code_delegate over a checkout, chat_delegate over
@@ -1419,12 +1437,23 @@ export default function ChatThread({
       onClose={togglePane}
     />
   ) : localSpaceId && isOwner ? (
-    <LocalFilesPane
+    <CodePane
       spaceId={localSpaceId}
-      machine={filesPaneMachine(machine)}
-      resumeCommand={resumeCommand(chat.id)}
+      chatId={chat.id}
+      local
+      railTop={
+        <LocalMachineHeading machine={watchedMachine} resumeCommand={resumeCommand(chat.id)} />
+      }
+      pane={pane}
       layout={paneMode === 'tabs' ? 'tab' : 'split'}
+      touch={touch}
+      canEdit={isOwner}
+      chatPaths={chatPaths}
+      personName={null}
+      refreshKey={checkoutVersion}
       backHref={paneMode === 'split' ? backHref : null}
+      onNote={(note) => void postNote(note)}
+      onAsk={isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null}
       onClose={togglePane}
     />
   ) : null;
@@ -1435,7 +1464,7 @@ export default function ChatThread({
     (lastTurn?.status === 'failed' || lastTurn?.status === 'interrupted');
 
   return (
-    <FileLinkProvider value={codeSpaceId ? openFileLink : null}>
+    <FileLinkProvider value={codePane ? openFileLink : null}>
       <div ref={frameRef} className="flex h-full min-h-0 min-w-0">
         {codePane && paneMode === 'split' && paneOpen ? (
           <>

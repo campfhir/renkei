@@ -128,6 +128,8 @@ func pageRead(root string, in Input) Answer {
 	}
 	info, err := os.Stat(at.abs)
 	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return refuse(pageRefusal{Error: "No such file: " + at.shown(), Missing: true})
 	case err != nil:
 		return refuse(pageRefusal{Error: plain(err)})
 	case info.IsDir():

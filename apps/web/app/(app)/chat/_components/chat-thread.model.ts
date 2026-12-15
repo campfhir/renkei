@@ -275,20 +275,25 @@ export function sendWaits(context: { running: boolean; machine?: LocalMachine })
   return context.running || context.machine === null;
 }
 
+/**
+ * A local chat's code pane reads its folder again (the tree, the changed
+ * files, the open files) when the machine says the folder changed — an
+ * edit, a commit or a push there, by anyone — and when the machine comes
+ * back or goes away. `connected` is the machine as last heard; undefined
+ * before the first word, which reads nothing again: the pane has just read.
+ */
+export function filesWatchRereads(
+  connected: boolean | undefined,
+  event: { type: 'changed' } | { type: 'machine'; machine: { connected: boolean } | null }
+): { reread: boolean; connected: boolean | undefined } {
+  if (event.type === 'changed') return { reread: true, connected };
+  const now = event.machine?.connected === true;
+  return { reread: connected !== undefined && now !== connected, connected: now };
+}
+
 /** What a terminal in the space's folder runs to carry on a local chat there (resume-code.ts). */
 export function resumeCommand(chatId: string): string {
   return `renkei resume ${resumeCodeOf(chatId)}`;
-}
-
-/**
- * The machine as a local chat's Files pane starts from: connected while
- * the chat's watch names one. Away, the pane's own files watch says which
- * folder on which machine (local-files.model.ts); undefined is no local chat.
- */
-export function filesPaneMachine(
-  machine: LocalMachine | undefined
-): { label: string; root: string; connected: boolean } | null {
-  return machine ? { label: machine.label, root: machine.root, connected: true } : null;
 }
 
 /** What the box says over the message box while a local chat's machine is away; null otherwise. */

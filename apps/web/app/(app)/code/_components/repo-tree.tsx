@@ -122,6 +122,8 @@ const RepoTree = forwardRef<
     spaceId: string;
     /** A chat's worktree to show instead of the space's base clone. */
     chatId?: string | null;
+    /** A local code space's chat: the folder is on its owner's machine (no zip to download). */
+    local?: boolean;
     /** Open a file; without it the tree is a look. */
     onOpen?: ((path: string) => void) | null;
     /** The file open in the pane, highlighted. */
@@ -150,6 +152,7 @@ const RepoTree = forwardRef<
   {
     spaceId,
     chatId = null,
+    local = false,
     onOpen = null,
     selected = null,
     marks,
@@ -163,8 +166,8 @@ const RepoTree = forwardRef<
   },
   ref
 ) {
-  const base = `${codeSpaceUrl(spaceId, chatId)}/tree`;
-  const filesBase = `${codeSpaceUrl(spaceId, chatId)}/files`;
+  const base = `${codeSpaceUrl(spaceId, chatId, { local })}/tree`;
+  const filesBase = `${codeSpaceUrl(spaceId, chatId, { local })}/files`;
   const archiveBase = `${codeSpaceUrl(spaceId, chatId)}/archive`;
   const queue = useOptionalUploadQueue();
   const [state, dispatch] = useReducer(treeReducer, initialTree);
@@ -464,7 +467,11 @@ const RepoTree = forwardRef<
     if (entry.kind === 'dir') {
       const expanded = open[entry.path] === true;
       const isTarget = dropTarget === entry.path;
-      const dirActions = rowMenu('dir', { write: canWrite, download: canDownload });
+      const dirActions = rowMenu('dir', {
+        write: canWrite,
+        download: canDownload,
+        archive: !local,
+      });
       const menu = dirActions ? (
         <OverflowMenu
           label={`More for ${name}`}
@@ -530,7 +537,11 @@ const RepoTree = forwardRef<
         ) : null}
       </>
     );
-    const fileActions = rowMenu(entry.kind, { write: canWrite, download: canDownload });
+    const fileActions = rowMenu(entry.kind, {
+      write: canWrite,
+      download: canDownload,
+      archive: !local,
+    });
     const menu = fileActions ? (
       <OverflowMenu
         label={`More for ${name}`}
