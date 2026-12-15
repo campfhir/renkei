@@ -21,12 +21,12 @@ import {
   clientSideSelect,
   followUpPatch,
   graphRequest,
+  mailSearchFiltersOf,
   matchesClientSide,
   withCategoryChanges,
   GRAPH_BASE_URL,
   type BatchRequestItem,
   type BatchResultItem,
-  type MailSearchFilters,
 } from '@renkei/connector-microsoft';
 import type { AuthedFetch } from '@renkei/delegate-client';
 import type { EventHandler } from '../handlers';
@@ -72,21 +72,7 @@ async function expandSelection(
   const filtersRaw = isRecord(selection.filters) ? selection.filters : null;
   if (!filtersRaw) return { ok: false, error: 'The job carries neither messageIds nor filters.' };
 
-  const filters: MailSearchFilters = {
-    folder: str(filtersRaw.folder) || undefined,
-    ...(typeof filtersRaw.isRead === 'boolean' ? { isRead: filtersRaw.isRead } : {}),
-    flagStatus: str(filtersRaw.flagStatus) || undefined,
-    categories: strings(filtersRaw.categories),
-    ...(typeof filtersRaw.hasAttachments === 'boolean'
-      ? { hasAttachments: filtersRaw.hasAttachments }
-      : {}),
-    from: str(filtersRaw.from) || undefined,
-    to: str(filtersRaw.to) || undefined,
-    cc: str(filtersRaw.cc) || undefined,
-    subjectContains: str(filtersRaw.subjectContains) || undefined,
-    receivedAfter: str(filtersRaw.receivedAfter) || undefined,
-    receivedBefore: str(filtersRaw.receivedBefore) || undefined,
-  };
+  const filters = mailSearchFiltersOf(filtersRaw);
   const maxMessages = Math.min(
     typeof selection.maxMessages === 'number' && selection.maxMessages > 0
       ? selection.maxMessages

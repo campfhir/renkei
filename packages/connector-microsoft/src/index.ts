@@ -60,10 +60,15 @@ export {
   type GraphBatchOptions,
 } from './mail-batch';
 export {
+  addressAtDomain,
   buildMailQueryPath,
   clientSideSelect,
   hasClientSideFilter,
+  mailSearchFiltersOf,
   matchesClientSide,
+  normalizeDomain,
+  senderDomainOf,
+  type MailOrder,
   type MailSearchFilters,
   type MailQueryOptions,
 } from './mail-filter';

@@ -20,6 +20,7 @@ const PAGE = '3f2504e0-4f89-11d3-9a0c-0305e82c3301';
 const MESSAGE = 'AAMkAGI2THVSAAA=';
 const GRAPH_FOLDER = 'AAMkAGI2TG93AAA=';
 const CATEGORY = '5a9a6aa8-b65f-4357-b1f9-60c6bf6330d8';
+const RULE = 'AQAAAJ5dZp0=';
 const NOTEBOOK = '1-ab12cd34-5678-90ef-aaaa-bbbbccccdddd';
 const SECTION = '1-eeee1111-2222-3333-4444-555566667777';
 const CHAT = '19:abcdef0123456789@thread.v2';
@@ -37,6 +38,7 @@ const ids = [
   MESSAGE,
   GRAPH_FOLDER,
   CATEGORY,
+  RULE,
   NOTEBOOK,
   SECTION,
   CHAT,
@@ -292,6 +294,45 @@ describe('Outlook mailbox cards', () => {
       card(OUTLOOK_PREVIEWS, 'outlook_update_category')({ categoryId: CATEGORY, color: 'red' })
     );
     clean(card(OUTLOOK_PREVIEWS, 'outlook_delete_category')({ categoryId: CATEGORY }));
+  });
+
+  it('names an inbox rule, what it catches and where it files, never an id', () => {
+    const named = {
+      [nameKey('rule', RULE)]: 'Vendor noise',
+      [nameKey('folder', GRAPH_FOLDER)]: 'Receipts',
+    };
+    const created = card(
+      OUTLOOK_PREVIEWS,
+      'outlook_create_rule'
+    )({
+      displayName: 'Vendor noise',
+      conditions: { senderContains: ['vendor.example.com'] },
+      actions: { moveToFolder: 'archive', markAsRead: true },
+    });
+    expect(created).toContain('Create the inbox rule Vendor noise');
+    expect(created).toContain('sender contains \\"vendor.example.com\\"');
+    expect(created).toContain('move to Archive, mark read');
+    expect(created).toContain('not on mail already in the mailbox');
+
+    expect(
+      card(OUTLOOK_PREVIEWS, 'outlook_update_rule')(
+        { ruleId: RULE, isEnabled: false, actions: { moveToFolder: GRAPH_FOLDER } },
+        named
+      )
+    ).toContain('move to Receipts');
+    expect(card(OUTLOOK_PREVIEWS, 'outlook_delete_rule')({ ruleId: RULE }, named)).toContain(
+      'Delete the inbox rule Vendor noise'
+    );
+    clean(
+      card(
+        OUTLOOK_PREVIEWS,
+        'outlook_update_rule'
+      )({
+        ruleId: RULE,
+        actions: { moveToFolder: GRAPH_FOLDER },
+      })
+    );
+    clean(card(OUTLOOK_PREVIEWS, 'outlook_delete_rule')({ ruleId: RULE }));
   });
 
   it('keeps well-known folder names readable and never shows an id on fallback', () => {

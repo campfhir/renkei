@@ -38,11 +38,13 @@ import {
   graphFetch,
   hasClientSideFilter,
   headersForLog,
+  mailSearchFiltersOf,
   matchesClientSide,
   retryAfterSeconds,
+  senderDomainOf,
   withCategoryChanges,
-  type MailSearchFilters,
 } from '@renkei/connector-microsoft';
+import { isRecord } from '@renkei/guards';
 import { actMeta } from '@renkei/tool-outcomes';
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { logger, secure } from '@/lib/logger';
@@ -69,6 +71,16 @@ import { REQUEST_TIMEOUT_MS, isTimeoutError } from '../fetch-guard';
 import { registerBulkJobTools } from './bulk-jobs';
 import { FOLLOW_UP_DATES_HINT, followUpFields } from './follow-up';
 import { registerOutlookPreviewLookups } from './preview-lookups';
+import {
+  actionsBody,
+  describeRule,
+  doesSomething,
+  mergeRulePart,
+  predicatesBody,
+  ruleActionsSchema,
+  ruleConditionsSchema,
+  ruleExceptionsSchema,
+} from './rules';
 import { createUploadSlot } from '../upload-slots';
 import { extractText } from '@renkei/document-text';
 
@@ -944,13 +956,17 @@ export function outlookScopeFor(toolName: string): string[] {
     case 'outlook_rename_mail_folder':
     case 'outlook_delete_mail_folder':
       return ['MailboxFolder.ReadWrite'];
-    // The category list lives in the mailbox's settings, not in mail. Its
-    // read stands on the same scope as its writes so the four come and go
-    // together, like the bulk-job pair above.
+    // The category list and the inbox rules live in the mailbox's settings,
+    // not in mail. Each read stands on the same scope as its writes so the
+    // tools come and go together, like the bulk-job pair above.
     case 'outlook_list_categories':
     case 'outlook_create_category':
     case 'outlook_update_category':
     case 'outlook_delete_category':
+    case 'outlook_list_rules':
+    case 'outlook_create_rule':
+    case 'outlook_update_rule':
+    case 'outlook_delete_rule':
       return ['MailboxSettings.ReadWrite'];
     case 'outlook_create_event':
     case 'outlook_update_event':
@@ -1114,8 +1130,8 @@ export async function registerOutlookTools(
     {
       title: 'Outlook · Read — List Outlook messages',
       description:
-        'List recent messages in a mail folder (default: inbox), newest first, with previews. ' +
-        'Message ids feed outlook_get_message.',
+        'List messages in a mail folder (default: inbox) with previews, newest first or, with ' +
+        'order "oldest", oldest first. Message ids feed outlook_get_message.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         folder: z
@@ -1123,6 +1139,10 @@ export async function registerOutlookTools(
           .describe('Well-known folder name or folder id (default "inbox")')
           .optional(),
         max: z.number().int().min(1).max(50).describe('How many (default 20)').optional(),
+        order: z
+          .enum(['newest', 'oldest'])
+          .describe('newest first (default) or oldest first')
+          .optional(),
       }),
     },
     async (args: Record<string, any>) => {
@@ -1130,9 +1150,10 @@ export async function registerOutlookTools(
       if (typeof access === 'string') return errText(access);
       const folder = str(args.folder) || 'inbox';
       const max = typeof args.max === 'number' ? args.max : 20;
+      const direction = args.order === 'oldest' ? 'asc' : 'desc';
       const query =
         `/me/mailFolders/${encodeURIComponent(folder)}/messages` +
-        `?$top=${max}&$orderby=receivedDateTime desc` +
+        `?$top=${max}&$orderby=receivedDateTime ${direction}` +
         `&$select=id,subject,from,receivedDateTime,bodyPreview,isRead`;
       const result = await graphGet(context, access.auth, query);
       if (!result.ok) return errText(result.error);
@@ -1533,12 +1554,12 @@ export async function registerOutlookTools(
       title: 'Outlook · Read — Bulk search/filter messages (paged)',
       description:
         'Structured search across the mailbox (or one folder) — read/unread, flag status, ' +
-        'categories, sender, subject substring, attachments, received-date range — with paging ' +
-        'via pageToken. Built to feed outlook_start_bulk_mail_job: search here for the ' +
+        'categories, sender or sender domain, subject substring, attachments, received-date ' +
+        'range, newest or oldest first — with paging via pageToken. Built to feed outlook_start_bulk_mail_job: search here for the ' +
         'messages you mean, then submit their ids (or these same filters) as one async job. Two ' +
         'modes worth ' +
-        'reaching for on a big cleanup: countOnly sizes a category (with a top-senders ' +
-        'breakdown) before you commit, and groupBySender collapses a page into per-sender groups ' +
+        'reaching for on a big cleanup: countOnly sizes a category (with top-sender and ' +
+        'top-domain breakdowns) before you commit, and groupBySender collapses a page into per-sender groups ' +
         'so automated noise is obvious without reading every subject line. For a freetext query ' +
         'instead of structured filters, use outlook_search_messages.',
       annotations: { readOnlyHint: true },
@@ -1561,6 +1582,14 @@ export async function registerOutlookTools(
           .describe('Only messages with (true) or without (false) attachments')
           .optional(),
         from: z.string().describe('Only messages from this exact sender address').optional(),
+        fromDomain: z
+          .string()
+          .describe(
+            'Only messages from this sender domain, e.g. "example.com" (subdomains such as ' +
+              'mail.example.com match too). Applied after fetching, exactly as `to`: pair it ' +
+              'with a folder or received-date range to reach further back.'
+          )
+          .optional(),
         to: z
           .string()
           .describe(
@@ -1591,6 +1620,10 @@ export async function registerOutlookTools(
         receivedBefore: z
           .string()
           .describe('ISO-8601 — only messages received before this time')
+          .optional(),
+        order: z
+          .enum(['newest', 'oldest'])
+          .describe('newest first (default), or oldest first to work through a backlog in order')
           .optional(),
         countOnly: z
           .boolean()
@@ -1636,23 +1669,7 @@ export async function registerOutlookTools(
       // The clause builder is shared with the worker's mail bulk jobs —
       // filter shape, InefficientFilter-safe ordering, and the client-side
       // matcher all live in @renkei/connector-microsoft now.
-      const searchFilters: MailSearchFilters = {
-        folder: str(args.folder) || undefined,
-        ...(typeof args.isRead === 'boolean' ? { isRead: args.isRead } : {}),
-        flagStatus: str(args.flagStatus) || undefined,
-        categories: Array.isArray(args.categories)
-          ? args.categories.filter((c: unknown): c is string => typeof c === 'string' && !!c)
-          : undefined,
-        ...(typeof args.hasAttachments === 'boolean'
-          ? { hasAttachments: args.hasAttachments }
-          : {}),
-        from: str(args.from) || undefined,
-        to: str(args.to) || undefined,
-        cc: str(args.cc) || undefined,
-        subjectContains: str(args.subjectContains) || undefined,
-        receivedAfter: str(args.receivedAfter) || undefined,
-        receivedBefore: str(args.receivedBefore) || undefined,
-      };
+      const searchFilters = mailSearchFiltersOf(args);
       // Anything Exchange cannot apply is applied after fetching, which is
       // what makes a page thin and the scan long.
       const scanning = hasClientSideFilter(searchFilters);
@@ -1670,6 +1687,7 @@ export async function registerOutlookTools(
         // which is a directory-objects-only feature and is deliberately not
         // sent). A sender breakdown still needs real rows, so scan for it.
         const senderCounts = new Map<string, { label: string; count: number }>();
+        const domainCounts = new Map<string, number>();
         let scanned = 0;
         let matched = 0;
         let serverTotal: number | null = null;
@@ -1688,6 +1706,8 @@ export async function registerOutlookTools(
             const existing = senderCounts.get(key);
             if (existing) existing.count += 1;
             else senderCounts.set(key, { label: senderLabelOf(message), count: 1 });
+            const domain = senderDomainOf(message);
+            if (domain) domainCounts.set(domain, (domainCounts.get(domain) ?? 0) + 1);
           }
           const nextLink = str(result.body['@odata.nextLink']);
           next = nextLink ? nextLink.replace(GRAPH_BASE_URL, '') : null;
@@ -1705,11 +1725,15 @@ export async function registerOutlookTools(
           .sort((a, b) => b.count - a.count)
           .slice(0, 25)
           .map((entry) => `  ${entry.count} — ${entry.label}`);
-        return textResult(
-          topSenders.length > 0
-            ? `${headline}\n\nTop senders${exhausted ? '' : ' (within the scanned pages)'}:\n${topSenders.join('\n')}`
-            : headline
-        );
+        const topDomains = [...domainCounts.entries()]
+          .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+          .slice(0, 15)
+          .map(([domain, count]) => `  ${count} — ${domain}`);
+        const within = exhausted ? '' : ' (within the scanned pages)';
+        const sections = [headline];
+        if (topSenders.length > 0) sections.push(`Top senders${within}:\n${topSenders.join('\n')}`);
+        if (topDomains.length > 0) sections.push(`Top domains${within}:\n${topDomains.join('\n')}`);
+        return textResult(sections.join('\n\n'));
       }
 
       // ---- listing mode.
@@ -3168,6 +3192,267 @@ export async function registerOutlookTools(
       );
       if (!result.ok) return errText(result.error);
       return textResult('Category deleted. Messages tagged with it keep the name.');
+    }
+  );
+
+  // ---- inbox rules (rules.ts says what a rule may say, and why not more)
+  const RULES_PATH = '/me/mailFolders/inbox/messageRules';
+  const rulePath = (ruleId: string) => `${RULES_PATH}/${encodeURIComponent(ruleId)}`;
+  const NOT_FOR_EXISTING_MAIL =
+    'A rule acts only on mail that arrives after it is saved; for mail already in the ' +
+    'mailbox, run outlook_start_bulk_mail_job with the same selection.';
+
+  /** A folder a rule files into, as Graph needs it: by id, whatever name the call used. */
+  const ruleFolder = async (
+    authed: AuthedFetch,
+    folder: string
+  ): Promise<{ ok: true; id: string; name: string } | { ok: false; error: string }> => {
+    const found = await graphGet(
+      context,
+      authed,
+      `/me/mailFolders/${encodeURIComponent(folder)}?$select=id,displayName`
+    );
+    if (!found.ok) return { ok: false, error: `No mail folder "${folder}": ${found.error}` };
+    const id = str(found.body.id);
+    if (!id) return { ok: false, error: `No mail folder "${folder}".` };
+    return { ok: true, id, name: str(found.body.displayName) || folder };
+  };
+
+  server.registerTool(
+    'outlook_list_rules',
+    {
+      title: 'Outlook · Read — List the inbox rules',
+      description:
+        'The inbox rules Outlook runs on mail as it arrives, in the order it runs them: each ' +
+        'one’s conditions, exceptions, actions, whether it is on, and its id for ' +
+        'outlook_update_rule and outlook_delete_rule. Rules made in Outlook that forward, ' +
+        'redirect or delete mail are shown as such; these tools cannot make those.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({}),
+    },
+    async () => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const result = await graphGet(context, access.auth, RULES_PATH);
+      if (!result.ok) return errText(result.error);
+      const rules = values(result.body).sort(
+        (a, b) => (Number(a.sequence) || 0) - (Number(b.sequence) || 0)
+      );
+      if (rules.length === 0) return textResult('This mailbox has no inbox rules.');
+
+      // A rule files by folder id; the listing names the folder.
+      const folderIds = new Set<string>();
+      for (const rule of rules) {
+        const actions = rec(rule.actions);
+        for (const key of ['moveToFolder', 'copyToFolder']) {
+          if (str(actions[key])) folderIds.add(str(actions[key]));
+        }
+      }
+      const folderNames = new Map<string, string>();
+      for (const id of folderIds) {
+        const found = await graphGet(
+          context,
+          access.auth,
+          `/me/mailFolders/${encodeURIComponent(id)}?$select=displayName`
+        );
+        if (found.ok && str(found.body.displayName)) {
+          folderNames.set(id, str(found.body.displayName));
+        }
+      }
+      const folderName = (id: string) => folderNames.get(id) ?? 'a folder that no longer exists';
+      return textResult(rules.map((rule) => describeRule(rule, folderName)).join('\n\n'));
+    }
+  );
+
+  server.registerTool(
+    'outlook_create_rule',
+    {
+      title: 'Outlook · Act — Create an inbox rule',
+      description:
+        'Add an inbox rule that Exchange runs on every new message, so mail like it is handled ' +
+        'as it arrives without anyone reading it: file it (e.g. archive newsletters from a ' +
+        'domain with conditions.senderContains ["example.com"]), mark it read, categorise it, ' +
+        'set its importance. A new rule runs after the existing ones unless sequence says ' +
+        `otherwise. ${NOT_FOR_EXISTING_MAIL} Forwarding, redirecting and deleting are not ` +
+        'offered.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        displayName: z.string().min(1).describe('The rule’s name, as Outlook shows it'),
+        conditions: ruleConditionsSchema.optional(),
+        exceptions: ruleExceptionsSchema.optional(),
+        actions: ruleActionsSchema,
+        sequence: z
+          .number()
+          .int()
+          .min(1)
+          .describe('Where it runs among the rules, 1 first (default: after the last)')
+          .optional(),
+        isEnabled: z.boolean().describe('Whether it runs (default true)').optional(),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const displayName = str(args.displayName).trim();
+      if (!displayName) return errText('displayName is required');
+
+      const actionsIn = rec(args.actions);
+      let folder: { id: string; name: string } | null = null;
+      if (str(actionsIn.moveToFolder)) {
+        const found = await ruleFolder(access.auth, str(actionsIn.moveToFolder));
+        if (!found.ok) return errText(found.error);
+        folder = found;
+      }
+      const actions = actionsBody(actionsIn, folder?.id ?? null);
+      if (!doesSomething(actions)) {
+        return errText(
+          'A rule has to do something: give actions.moveToFolder, markAsRead, ' +
+            'assignCategories or markImportance.'
+        );
+      }
+
+      let sequence = typeof args.sequence === 'number' ? args.sequence : 0;
+      if (!sequence) {
+        const existing = await graphGet(context, access.auth, `${RULES_PATH}?$select=sequence`);
+        if (!existing.ok) return errText(existing.error);
+        sequence =
+          values(existing.body).reduce(
+            (last, rule) => Math.max(last, Number(rule.sequence) || 0),
+            0
+          ) + 1;
+      }
+
+      const rule = {
+        displayName,
+        sequence,
+        isEnabled: args.isEnabled !== false,
+        conditions: predicatesBody(args.conditions),
+        exceptions: predicatesBody(args.exceptions),
+        actions,
+      };
+      const result = await graphPost(context, access.auth, RULES_PATH, rule);
+      if (!result.ok) return errText(result.error);
+      // Described from what was sent, with what Graph answered over it: an
+      // answer that leaves a part out must not read as a rule that does nothing.
+      const saved = { ...rule, ...(result.body ?? {}) };
+      const folderName = (id: string) => (folder && id === folder.id ? folder.name : 'a folder');
+      return textResult(
+        `Created the rule:\n${describeRule(saved, folderName)}\n\n${NOT_FOR_EXISTING_MAIL}`
+      );
+    }
+  );
+
+  server.registerTool(
+    'outlook_update_rule',
+    {
+      title: 'Outlook · Act — Change an inbox rule',
+      description:
+        'Change an inbox rule: rename it, turn it on or off, move it in the order, or replace ' +
+        'its conditions, exceptions or actions. A part given replaces that part as these ' +
+        'tools can set it; whatever of it only Outlook can set (a forward made there, a size ' +
+        `range) is left as it was. ${NOT_FOR_EXISTING_MAIL}`,
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        ruleId: z.string().min(1).describe('Rule id from outlook_list_rules'),
+        displayName: z.string().min(1).describe('New name').optional(),
+        isEnabled: z.boolean().describe('true to turn it on, false to turn it off').optional(),
+        sequence: z.number().int().min(1).describe('New place in the order, 1 first').optional(),
+        conditions: ruleConditionsSchema.optional(),
+        exceptions: ruleExceptionsSchema.optional(),
+        actions: ruleActionsSchema.optional(),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const ruleId = str(args.ruleId);
+      if (!ruleId) return errText('ruleId is required');
+
+      const patch: Record<string, unknown> = {};
+      if (str(args.displayName).trim()) patch.displayName = str(args.displayName).trim();
+      if (typeof args.isEnabled === 'boolean') patch.isEnabled = args.isEnabled;
+      if (typeof args.sequence === 'number') patch.sequence = args.sequence;
+
+      const parts = ['conditions', 'exceptions', 'actions'].filter((part) => isRecord(args[part]));
+      let folder: { id: string; name: string } | null = null;
+      if (parts.length > 0) {
+        // Graph replaces a part whole: read the rule so what only Outlook
+        // sets on it survives (rules.ts, mergeRulePart).
+        const current = await graphGet(context, access.auth, rulePath(ruleId));
+        if (!current.ok) return errText(current.error);
+        if (current.body.isReadOnly === true) {
+          return errText(
+            'This rule is read-only here: it was made by another program and can only be ' +
+              'changed there.'
+          );
+        }
+        for (const part of parts) {
+          if (part === 'actions') {
+            const actionsIn = rec(args.actions);
+            if (str(actionsIn.moveToFolder)) {
+              const found = await ruleFolder(access.auth, str(actionsIn.moveToFolder));
+              if (!found.ok) return errText(found.error);
+              folder = found;
+            }
+            const actions = mergeRulePart(
+              current.body.actions,
+              actionsBody(actionsIn, folder?.id ?? null),
+              'actions'
+            );
+            if (!doesSomething(actions)) {
+              return errText(
+                'A rule has to do something: give actions.moveToFolder, markAsRead, ' +
+                  'assignCategories or markImportance, or turn the rule off with isEnabled false.'
+              );
+            }
+            patch.actions = actions;
+          } else {
+            patch[part] = mergeRulePart(
+              current.body[part],
+              predicatesBody(args[part]),
+              'predicates'
+            );
+          }
+        }
+      }
+      if (Object.keys(patch).length === 0) {
+        return errText(
+          'Nothing to change: give displayName, isEnabled, sequence, conditions, exceptions ' +
+            'or actions.'
+        );
+      }
+
+      const result = await graphPatch(context, access.auth, rulePath(ruleId), patch);
+      if (!result.ok) return errText(result.error);
+      const changed = Object.keys(patch)
+        .map((key) => (key === 'isEnabled' ? (patch.isEnabled ? 'turned on' : 'turned off') : key))
+        .join(', ');
+      return textResult(
+        `Rule updated (${changed}).` + (parts.length > 0 ? ` ${NOT_FOR_EXISTING_MAIL}` : '')
+      );
+    }
+  );
+
+  server.registerTool(
+    'outlook_delete_rule',
+    {
+      title: 'Outlook · Act — Delete an inbox rule',
+      description:
+        'Remove an inbox rule. Mail it already filed stays where it is. To stop a rule for ' +
+        'a while instead, turn it off with outlook_update_rule (isEnabled false).',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        ruleId: z.string().min(1).describe('Rule id from outlook_list_rules'),
+      }),
+    },
+    async (args: Record<string, any>) => {
+      const access = await auth.resolve();
+      if (typeof access === 'string') return errText(access);
+      const ruleId = str(args.ruleId);
+      if (!ruleId) return errText('ruleId is required');
+      const result = await graphDeleteChecked(context, access.auth, rulePath(ruleId));
+      if (!result.ok) return errText(result.error);
+      return textResult('Rule deleted. Mail it already filed stays where it is.');
     }
   );
 

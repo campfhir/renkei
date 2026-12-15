@@ -10,7 +10,9 @@ import {
   buildMailQueryPath,
   clientSideSelect,
   hasClientSideFilter,
+  mailSearchFiltersOf,
   matchesClientSide,
+  normalizeDomain,
 } from './mail-filter';
 
 function filterOf(path: string): string {
@@ -226,5 +228,64 @@ describe('hasClientSideFilter', () => {
       false
     );
     expect(hasClientSideFilter({})).toBe(false);
+  });
+});
+
+describe('sender domains', () => {
+  const sender = (address: string) => ({ from: { emailAddress: { address } } });
+
+  it('reads a domain however a person types it', () => {
+    expect(normalizeDomain(' @Example.COM ')).toBe('example.com');
+    expect(normalizeDomain('*.example.com')).toBe('example.com');
+    expect(normalizeDomain('example.com.')).toBe('example.com');
+    expect(normalizeDomain('@')).toBe('');
+  });
+
+  it('matches the domain and its subdomains, not a domain that merely ends alike', () => {
+    const filters = { fromDomain: 'example.com' };
+    expect(matchesClientSide(sender('a@example.com'), filters)).toBe(true);
+    expect(matchesClientSide(sender('a@Mail.Example.com'), filters)).toBe(true);
+    expect(matchesClientSide(sender('a@notexample.com'), filters)).toBe(false);
+    expect(matchesClientSide({}, filters)).toBe(false);
+  });
+
+  it('is matched after fetching, never in $filter', () => {
+    const filters = { fromDomain: 'example.com', isRead: false };
+    expect(hasClientSideFilter(filters)).toBe(true);
+    expect(filterOf(buildMailQueryPath(filters, { top: 10 }))).not.toContain('example.com');
+    expect(clientSideSelect(filters, 'id')).toBe('id,from');
+  });
+});
+
+describe('order', () => {
+  it('starts from the oldest when asked, and keeps its date clause leading the filter', () => {
+    const path = buildMailQueryPath({ order: 'oldest', from: 'a@example.com' }, { top: 10 });
+    expect(decodeURIComponent(path)).toContain('$orderby=receivedDateTime asc');
+    expect(filterOf(path).indexOf('receivedDateTime ge')).toBe(0);
+  });
+});
+
+describe('mailSearchFiltersOf', () => {
+  it('reads a stored selection the way the search tool reads its arguments', () => {
+    expect(
+      mailSearchFiltersOf({
+        folder: 'inbox',
+        isRead: false,
+        categories: ['Noise', 3, ''],
+        fromDomain: '@News.Example.com',
+        order: 'oldest',
+        maxMessages: 200,
+      })
+    ).toEqual({
+      folder: 'inbox',
+      isRead: false,
+      categories: ['Noise'],
+      fromDomain: 'news.example.com',
+      order: 'oldest',
+    });
+  });
+
+  it('leaves out what is not of its type, and an order it does not know', () => {
+    expect(mailSearchFiltersOf({ isRead: 'no', order: 'sideways', from: '  ' })).toEqual({});
   });
 });

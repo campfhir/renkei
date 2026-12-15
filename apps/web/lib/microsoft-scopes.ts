@@ -76,18 +76,23 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
   {
     id: 'MailboxSettings.ReadWrite',
     scopes: ['MailboxSettings.ReadWrite'],
-    label: 'Manage mail categories',
+    label: 'Manage mail categories and inbox rules',
     hint:
       'outlook_list_categories, outlook_create_category, outlook_update_category, ' +
       'outlook_delete_category — the mailbox’s category list (names and colours); tagging a ' +
-      'message with a category is Mail.ReadWrite, above. Microsoft has no narrower permission ' +
-      'for the list: this one also covers the mailbox’s other settings (automatic replies, ' +
-      'time zone, working hours), which Renkei does not touch. Off by default: add ' +
+      'message with a category is Mail.ReadWrite, above. outlook_list_rules, ' +
+      'outlook_create_rule, outlook_update_rule, outlook_delete_rule — inbox rules that file, ' +
+      'mark read, categorise or set the importance of mail as it arrives (never forward, ' +
+      'redirect or delete it). Microsoft has no narrower permission for either: this one also ' +
+      'covers the mailbox’s other settings (automatic replies, time zone, working hours), ' +
+      'which Renkei does not touch. Off by default: add ' +
       'MailboxSettings.ReadWrite as a delegated Microsoft Graph permission on the Entra app ' +
       'registration before checking this, or Microsoft will reject the consent. Anyone already ' +
       "connected needs to reconnect afterward — a user's existing grant only carries the scopes " +
       'they consented to at connect time.',
-    userHint: 'See, create, recolour and delete the categories in your mailbox.',
+    userHint:
+      'See, create, recolour and delete the categories in your mailbox, and manage the inbox ' +
+      'rules that sort mail as it arrives.',
     group: 'mail',
     defaultChecked: false,
   },

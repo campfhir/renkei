@@ -13,6 +13,7 @@ import type { Attendee } from '@/lib/mcp-widgets/src/act-card';
 import type { Names, PreviewBuilder } from './card';
 import { count, named, record, ref, strings, text, yes } from './card';
 import { parseRecurrence } from '../outlook/recurrence';
+import { actionsBody, describeActions, describePredicates, predicatesBody } from '../outlook/rules';
 
 const OUTLOOK = 'Outlook';
 
@@ -81,7 +82,104 @@ function bulkMessages(names: Names, ids: string[]): string {
   return rest > 0 ? `${shown.join(', ')} and ${count(rest, 'other message')}` : shown.join(', ');
 }
 
+/** A rule's parts as a call gives them, as the rows a person reads. Parts not given are left out. */
+function ruleRows(names: Names, args: Record<string, unknown>): { label: string; value: string }[] {
+  const rows: { label: string; value: string }[] = [];
+  const conditions = describePredicates(predicatesBody(args.conditions));
+  const exceptions = describePredicates(predicatesBody(args.exceptions));
+  const actionsIn = record(args.actions);
+  const folder = text(actionsIn.moveToFolder);
+  const actions = describeActions(
+    actionsBody(actionsIn, folder || null),
+    (value) => folderOf(names, value) || 'another folder'
+  );
+  if (args.conditions !== undefined) {
+    rows.push({ label: 'When', value: conditions.join('; ') || 'every message' });
+  }
+  if (exceptions.length > 0) rows.push({ label: 'Except', value: exceptions.join('; ') });
+  if (args.actions !== undefined)
+    rows.push({ label: 'Then', value: actions.join(', ') || 'nothing' });
+  return rows;
+}
+
+/** The rule a call names by id: its looked-up name, else '' (never the id). */
+function ruleOf(names: Names, ruleId: unknown): string {
+  return named(names, 'rule', ruleId);
+}
+
+const NEW_MAIL_ONLY = 'It acts on mail as it arrives, not on mail already in the mailbox.';
+
 export const OUTLOOK_PREVIEWS: Record<string, PreviewBuilder> = {
+  outlook_create_rule: (args, names) => ({
+    verb: 'Create',
+    icon: 'gear',
+    title: `Create the inbox rule ${text(args.displayName)}`,
+    subtitle: OUTLOOK,
+    confirmLabel: 'Create rule',
+    body: {
+      kind: 'change',
+      subject: ref(text(args.displayName), 'A new inbox rule'),
+      rows: [
+        ...ruleRows(names, { conditions: {}, ...args }),
+        ...(args.isEnabled === false ? [{ label: 'State', value: 'off' }] : []),
+      ],
+      notes: [NEW_MAIL_ONLY],
+    },
+  }),
+
+  outlook_update_rule: (args, names) => ({
+    verb: 'Change',
+    icon: 'gear',
+    title: ruleOf(names, args.ruleId)
+      ? `Change the inbox rule ${ruleOf(names, args.ruleId)}`
+      : 'Change an inbox rule',
+    subtitle: OUTLOOK,
+    confirmLabel: 'Save rule',
+    body: {
+      kind: 'change',
+      subject: ref(ruleOf(names, args.ruleId) || 'An inbox rule', 'Inbox rule'),
+      rows: [
+        ...(text(args.displayName) ? [{ label: 'Name', value: text(args.displayName) }] : []),
+        ...(typeof args.isEnabled === 'boolean'
+          ? [{ label: 'State', value: args.isEnabled ? 'on' : 'off' }]
+          : []),
+        ...(typeof args.sequence === 'number'
+          ? [
+              {
+                label: 'Order',
+                value: `runs ${text(args.sequence)}${args.sequence === 1 ? ', first' : ''}`,
+              },
+            ]
+          : []),
+        ...ruleRows(names, args),
+      ],
+      notes: [
+        ...(args.conditions !== undefined ||
+        args.actions !== undefined ||
+        args.exceptions !== undefined
+          ? ['What only Outlook can set on the rule stays as it is.', NEW_MAIL_ONLY]
+          : []),
+      ],
+    },
+  }),
+
+  outlook_delete_rule: (args, names) => ({
+    verb: 'Delete',
+    tone: 'danger',
+    icon: 'trash',
+    title: ruleOf(names, args.ruleId)
+      ? `Delete the inbox rule ${ruleOf(names, args.ruleId)}`
+      : 'Delete an inbox rule',
+    subtitle: OUTLOOK,
+    confirmLabel: 'Delete rule',
+    body: {
+      kind: 'change',
+      subject: ref(ruleOf(names, args.ruleId) || 'An inbox rule', 'Inbox rule'),
+      rows: [],
+      notes: ['Mail it already filed stays where it is.'],
+    },
+  }),
+
   outlook_create_event: (args) => ({
     verb: 'Create',
     icon: 'calendar',
