@@ -127,6 +127,7 @@ import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
 import type { WatchedMachine } from '@/lib/code/local/files-watch';
 import { subscribeFilesWatch } from '@/lib/code/local/files-watch-client';
+import { codeSpaceUrl } from '@/lib/code/urls';
 import LocalMachineHeading from '../../code/_components/local-machine-heading';
 import { codeRatioFor, paneLayoutFor } from '../../code/_components/pane-layout.model';
 import { useCodePane } from '../../code/_components/use-code-pane';
@@ -1442,7 +1443,12 @@ export default function ChatThread({
       chatId={chat.id}
       local
       railTop={
-        <LocalMachineHeading machine={watchedMachine} resumeCommand={resumeCommand(chat.id)} />
+        <LocalMachineHeading
+          machine={watchedMachine}
+          resumeCommand={resumeCommand(chat.id)}
+          originUrl={`${codeSpaceUrl(localSpaceId, chat.id, { local: true })}/origin`}
+          refreshKey={checkoutVersion}
+        />
       }
       pane={pane}
       layout={paneMode === 'tabs' ? 'tab' : 'split'}

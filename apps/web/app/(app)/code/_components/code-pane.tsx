@@ -299,7 +299,8 @@ export default function CodePane({
   const rail = (
     <div className={layout === 'tab' ? 'px-2 py-3' : 'p-2'}>
       {railTop}
-      {pane.branch ? (
+      {/* A local folder's branch is in its heading, against its upstream. */}
+      {pane.branch && !local ? (
         <h3
           data-testid="pane-branch"
           className="mb-1 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500"

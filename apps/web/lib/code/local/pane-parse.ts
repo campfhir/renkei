@@ -128,6 +128,15 @@ function parseFiles(value: unknown): ChangedFile[] {
   return files;
 }
 
+/**
+ * A remote as it may be shown: a URL's password or token
+ * (`https://ada:ghp_…@github.com/…`) is the machine's alone, and the
+ * user before it goes with it.
+ */
+export function withoutSecret(remote: string): string {
+  return remote.replace(/^([a-z][a-z0-9+.-]*:\/\/)[^@/]*:[^@/]*@/i, '$1');
+}
+
 export function parseState(answer: string): GitState | null {
   const body = json(answer);
   if (!body || typeof body.repo !== 'boolean') return null;
@@ -137,7 +146,7 @@ export function parseState(answer: string): GitState | null {
     upstream: text(body.upstream) || null,
     ahead: count(body.ahead),
     behind: count(body.behind),
-    origin: text(body.origin) || null,
+    origin: withoutSecret(text(body.origin)) || null,
     head: text(body.head) || null,
     files: body.repo ? parseFiles(body.files) : [],
   };

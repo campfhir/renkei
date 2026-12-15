@@ -16,6 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import path from 'node:path';
 import { test, expect } from './fixtures';
 import { createChat } from './support/chat';
+import { connectCodeHost, prepareCodeHost } from './support/code-host';
 import { connectMachine, type ConnectedMachine, type MachineCall } from './support/machine';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, toolStep } from './support/stub-model';
@@ -31,7 +32,8 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
  * tree, its files, what changed since the last commit, a commit and a
  * push. Every other call — a chat turn's — waits in `turnCalls`.
  */
-function serveFolder(machine: ConnectedMachine, files: Record<string, string>) {
+function serveFolder(machine: ConnectedMachine, repository: string, files: Record<string, string>) {
+  let unpushed = 0;
   const committed: Record<string, string> = { ...files, 'README.md': '# hello\n' };
   const asked: MachineCall[] = [];
   const turnCalls: MachineCall[] = [];
@@ -79,12 +81,25 @@ function serveFolder(machine: ConnectedMachine, files: Record<string, string>) {
         files[String(input.path)] = String(input.content);
         return { sha256: sha(String(input.content)), size: String(input.content).length };
       case 'git_diff':
-      case 'git_state':
         return { repo: true, branch: 'main', diff: '', files: changed(), truncated: false };
+      case 'git_state':
+        return {
+          repo: true,
+          branch: 'main',
+          upstream: 'origin/main',
+          ahead: unpushed,
+          behind: 0,
+          // The token in it stays on the machine: the page is shown the repository.
+          origin: `https://ada:ghp_machine_only@github.com/${repository}.git`,
+          head: 'c0ffee0123456789',
+          files: changed(),
+        };
       case 'git_commit':
         Object.assign(committed, files);
+        unpushed += 1;
         return { branch: 'main', sha: 'c0ffee0123456789', subject: String(input.message) };
       case 'git_push':
+        unpushed = 0;
         return { branch: 'main', remoteBranch: 'main', forced: false, output: '' };
     }
     return undefined;
@@ -114,6 +129,7 @@ function serveFolder(machine: ConnectedMachine, files: Record<string, string>) {
 
 test('a chat in a local code space works in the files of the connected machine', async ({
   page,
+  request,
   person: _person,
 }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
@@ -124,6 +140,10 @@ test('a chat in a local code space works in the files of the connected machine',
   const { spaceId } = await made.json();
   const chatId = await createChat(page.request, { llmModelId: modelId, spaceId });
   const main = page.getByRole('main');
+  // The folder pushes to GitHub, where the person's own account reads it.
+  const repository = `acme/local-origin-${tag}`;
+  await prepareCodeHost(request);
+  await connectCodeHost(page, 'github');
 
   try {
     await page.goto('/code');
@@ -156,7 +176,7 @@ test('a chat in a local code space works in the files of the connected machine',
     // Beside the chat, the code pane on the folder on the machine, under
     // the machine and the command that carries the chat on in a terminal
     // there. The page's reads of it go down the machine's line.
-    const folder = serveFolder(machine, {
+    const folder = serveFolder(machine, repository, {
       'README.md': `# hello ${tag}\n`,
       'src/index.ts': 'export const answer = 42;\n',
     });
@@ -166,6 +186,17 @@ test('a chat in a local code space works in the files of the connected machine',
     // README.md changed since the last commit: marked, and counted.
     await expect(tree.getByRole('button', { name: /^README\.md/ })).toContainText('M');
     await expect(main.getByText('1 file')).toBeVisible();
+    // Where the branch stands, and what the person's GitHub account sees
+    // of the repository: the pull request open from it, and its CI.
+    const origin = main.getByTestId('pane-origin');
+    await expect(origin).toContainText('main · up to date with origin/main');
+    await expect(origin.getByRole('link', { name: `GitHub · ${repository}` })).toHaveAttribute(
+      'href',
+      `https://github.com/${repository}`
+    );
+    await expect(origin.getByRole('link', { name: '#7 Greet the reader' })).toBeVisible();
+    await expect(origin.getByRole('link', { name: 'CI passed' })).toBeVisible();
+    await expect(main.getByTestId('pane-machine')).not.toContainText('ghp_');
     await hydrated(page);
     await tree.getByRole('button', { name: 'src', exact: true }).click();
     await tree.getByRole('button', { name: /^index\.ts/ }).click();
@@ -184,6 +215,9 @@ test('a chat in a local code space works in the files of the connected machine',
     await dialog.getByRole('button', { name: /^Commit 1 file/ }).click();
     const done = page.getByRole('dialog', { name: 'Committed' });
     await expect(done.getByText(/Committed c0ffee/)).toBeVisible();
+    // The machine's watch sees the commit land in .git, and the heading reads again.
+    expect(await machine.changed()).toBe(204);
+    await expect(origin).toContainText('main · 1 to push');
     await reviewShot(page, { path: `${SHOTS}/2-committed.png`, caret: 'initial' });
     await done.getByRole('button', { name: 'Push branch' }).click();
     await expect(done.getByText(/pushed to origin\/main/)).toBeVisible();
@@ -193,6 +227,8 @@ test('a chat in a local code space works in the files of the connected machine',
     });
     expect(folder.asked.some((call) => call.tool === 'git_push')).toBe(true);
     await expect(main.getByText('Working tree clean')).toBeVisible();
+    expect(await machine.changed()).toBe(204);
+    await expect(origin).toContainText('main · up to date with origin/main');
 
     // The person asks from the page; the model's file call goes to the machine.
     const answer = `The readme greets ${tag}.`;

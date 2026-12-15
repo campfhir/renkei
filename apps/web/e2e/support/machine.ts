@@ -22,6 +22,8 @@ export interface ConnectedMachine {
   nextCall(): Promise<MachineCall>;
   /** Post a call's answer; resolves to the status. */
   answer(call: MachineCall, text: string, isError?: boolean): Promise<number>;
+  /** Say the folder changed, as the CLI's watch does; resolves to the status. */
+  changed(): Promise<number>;
   /** Close the line, as the CLI exiting does. */
   disconnect(): void;
 }
@@ -93,6 +95,13 @@ export async function connectMachine(
           method: 'POST',
           headers,
           body: JSON.stringify({ text, isError }),
+        })
+      ).status,
+    changed: async () =>
+      (
+        await fetch(`${APP_BASE_URL}/api/code/local/machines/${id}/changes`, {
+          method: 'POST',
+          headers,
         })
       ).status,
     disconnect: () => line.abort(),

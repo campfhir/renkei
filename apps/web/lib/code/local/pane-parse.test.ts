@@ -80,6 +80,21 @@ describe('what the machine answers a local chat’s code pane', () => {
     expect(parseState(JSON.stringify({ branch: 'main' }))).toBeNull();
   });
 
+  it('a remote’s token stays on the machine', () => {
+    const origin = (remote: string) =>
+      parseState(JSON.stringify({ repo: true, origin: remote }))?.origin;
+    expect(origin('https://ada:ghp_secret@github.com/acme/site.git')).toBe(
+      'https://github.com/acme/site.git'
+    );
+    expect(origin('https://x-token-auth:t@bitbucket.org/team/api.git')).toBe(
+      'https://bitbucket.org/team/api.git'
+    );
+    expect(origin('https://ada@github.com/acme/site.git')).toBe(
+      'https://ada@github.com/acme/site.git'
+    );
+    expect(origin('git@github.com:acme/site.git')).toBe('git@github.com:acme/site.git');
+  });
+
   it('a diff, a commit, a push, and the files made, moved and removed', () => {
     expect(
       parseDiff(
