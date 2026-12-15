@@ -493,7 +493,6 @@ export default function ChatThread({
   }, []);
   const paneVisible =
     codeSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
-  const filesLabel = localSpaceId ? 'Files' : 'Code';
   // Bumped when a turn ends: the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
@@ -1454,7 +1453,7 @@ export default function ChatThread({
             <div
               role="separator"
               aria-orientation="vertical"
-              aria-label={`Resize the ${localSpaceId ? 'files' : 'code'} pane`}
+              aria-label="Resize the code pane"
               onPointerDown={startResize}
               className="w-1 shrink-0 cursor-col-resize border-r border-gray-200 hover:bg-blue-400 dark:border-gray-800 dark:hover:bg-blue-600"
             />
@@ -1501,7 +1500,7 @@ export default function ChatThread({
               paneMode === 'tabs' ? (
                 <div
                   role="tablist"
-                  aria-label={`Chat or ${filesLabel.toLowerCase()}`}
+                  aria-label="Chat or code"
                   className="flex shrink-0 rounded-lg bg-gray-100 p-0.5 dark:bg-gray-800"
                 >
                   {(['chat', 'code'] as const).map((which) => (
@@ -1510,7 +1509,7 @@ export default function ChatThread({
                       type="button"
                       role="tab"
                       aria-selected={paneTab === which}
-                      aria-label={which === 'chat' ? 'Chat' : filesLabel}
+                      aria-label={which === 'chat' ? 'Chat' : 'Code'}
                       onClick={() => setPaneTab(which)}
                       className={`flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium ${
                         paneTab === which
@@ -1519,12 +1518,10 @@ export default function ChatThread({
                       }`}
                     >
                       <Icon
-                        path={
-                          which === 'chat' ? ICONS.chat : localSpaceId ? ICONS.folder : ICONS.code
-                        }
+                        path={which === 'chat' ? ICONS.chat : ICONS.code}
                         className="h-3.5 w-3.5"
                       />
-                      {!compact ? <span>{which === 'chat' ? 'Chat' : filesLabel}</span> : null}
+                      {!compact ? <span>{which === 'chat' ? 'Chat' : 'Code'}</span> : null}
                       {which === 'code' && pane.dirtyPaths.length > 0 ? (
                         <span
                           className={countClass('amber')}
@@ -1541,11 +1538,7 @@ export default function ChatThread({
                   type="button"
                   onClick={togglePane}
                   aria-pressed={paneOpen}
-                  aria-label={
-                    paneOpen
-                      ? `Hide the ${filesLabel.toLowerCase()}`
-                      : `Show the ${filesLabel.toLowerCase()}`
-                  }
+                  aria-label={paneOpen ? 'Hide the code' : 'Show the code'}
                   title={
                     localSpaceId
                       ? paneOpen
@@ -1561,8 +1554,8 @@ export default function ChatThread({
                       : 'border-gray-300 text-gray-700 hover:bg-gray-100 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-900'
                   }`}
                 >
-                  <Icon path={localSpaceId ? ICONS.folder : ICONS.code} className="h-4 w-4" />
-                  {!compact ? <span>{filesLabel}</span> : null}
+                  <Icon path={ICONS.code} className="h-4 w-4" />
+                  {!compact ? <span>Code</span> : null}
                 </button>
               )
             ) : null}

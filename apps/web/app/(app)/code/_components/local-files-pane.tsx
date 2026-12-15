@@ -55,7 +55,7 @@ export default function LocalFilesPane({
   machine: Machine | null;
   /** `renkei resume <code>`, for a terminal in the space's folder. */
   resumeCommand: string;
-  /** Beside the chat, or the Files tab. */
+  /** Beside the chat, or the Code tab. */
   layout: 'split' | 'tab';
   /** Back to the space, where the chat's own header would have it while the pane is beside it. */
   backHref: string | null;

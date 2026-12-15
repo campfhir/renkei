@@ -143,10 +143,10 @@ test('a chat in a local code space works in the files of the connected machine',
     await page.reload();
     await expect(main.getByText(answer)).toBeVisible();
     await expect(page.getByLabel('Message').filter({ visible: true })).toBeVisible();
-    // Its folder is the Files tab, with the resume command over it.
+    // Its folder is the Code tab, with the resume command over it.
     void nextTurnCall(machine, readme);
     await hydrated(page);
-    await page.getByRole('tab', { name: 'Files' }).click();
+    await page.getByRole('tab', { name: 'Code' }).click();
     await expect(files.getByTestId('chat-resume-command')).toContainText(`renkei resume ${code}`);
     await expect(tree.getByRole('button', { name: 'README.md', exact: true })).toBeVisible();
     await reviewShot(page, { path: `${SHOTS}/3-chat-phone-files.png`, caret: 'initial' });
