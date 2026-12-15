@@ -32,6 +32,7 @@
  */
 
 import { getDataStore } from '@renkei/db';
+import { recordOrNull } from '@renkei/guards';
 import {
   HttpMcpClient,
   mintRunToken,
@@ -46,6 +47,7 @@ import { chatCipherById } from './chat-keys';
 import { startChatTurn, type StartedTurn } from './start-turn';
 import { internalMcpEndpoint } from './internal-origin';
 import { toChatBlocks, widgetStateKeyOf } from './views';
+import { cardErrorNote, cardErrorStep, type CardErrorRow } from './card-errors';
 import type { ChatMessageView, WidgetDecisionState } from './views';
 
 const CALL_TTL_SECONDS = 5 * 60;
@@ -73,6 +75,12 @@ export async function confirmWidgetTool(input: {
    * the call is refused if it names another.
    */
   connectorInstances?: readonly string[];
+  /**
+   * The chat's sandbox scratch space (sandbox-scope.ts): a card that
+   * confirms with a staged file's id (a Mirth import) finds it only where
+   * the chat's tools staged it.
+   */
+  sandboxScope?: string;
   /**
    * The card's own persistence key (ui.ts's rememberDone key), when the
    * card sends one along with its `tools/call` (bridge.ts's `callTool`).
@@ -105,6 +113,7 @@ export async function confirmWidgetTool(input: {
     tools: [input.name],
     application: 'widget',
     ...(input.connectorInstances ? { connectorInstances: input.connectorInstances } : {}),
+    ...(input.sandboxScope ? { sandboxScope: input.sandboxScope } : {}),
   });
   const mcp = new HttpMcpClient(internalMcpEndpoint(), token, {
     clientName: 'renkei-chat-widget',
@@ -233,6 +242,66 @@ export async function recordWidgetModelContext(input: {
     }
     default:
       return { ok: false, reason: 'failed' };
+  }
+}
+
+/**
+ * A card that failed, told to the model (card-errors.ts): a mockup whose
+ * code threw, or a preview card whose confirm tool answered with an
+ * error. The card names only its tool call, the error and, for a preview
+ * card, the confirm tool that failed; which tool showed it and its title
+ * are read off the chat's own record of that call, so a card cannot speak
+ * for another or for a call that is not in this chat.
+ *
+ * Written as a decision note that opens the model's turn, as a card's
+ * decision is — unless the same error is already noted (nothing is
+ * written), or a card error already had the model's turn since the person
+ * last acted (the note waits for the next one: `cardErrorStep`). A turn
+ * that cannot start leaves the note on its own, as a decision does.
+ */
+export async function recordCardError(input: {
+  session: { subject: string; roles: string[] };
+  chatId: string;
+  toolUseId: string;
+  error: string;
+  action: string | null;
+}): Promise<
+  | ({ ok: true } & WidgetModelContextOutcome)
+  | { ok: true; message: null; turn: null }
+  | { ok: false; reason: 'no-such-card' | 'turn-running' | 'failed' }
+> {
+  const rows = await listMessages(input.chatId, await chatCipherById(input.chatId));
+  const call = rows
+    .flatMap((row) => (row.role === 'assistant' ? row.blocks : []))
+    .find((block) => block.type === 'tool_use' && block.id === input.toolUseId);
+  if (!call || call.type !== 'tool_use') return { ok: false, reason: 'no-such-card' };
+  const title = recordOrNull(call.input)?.title;
+
+  const note = cardErrorNote({
+    tool: call.name,
+    toolUseId: call.id,
+    title: typeof title === 'string' ? title : null,
+    action: input.action,
+    error: input.error,
+  });
+  const seen: CardErrorRow[] = rows.map((row) => ({
+    role: row.role,
+    kind: row.kind,
+    text: row.blocks.flatMap((block) => (block.type === 'text' ? [block.text] : [])).join('\n'),
+  }));
+  switch (cardErrorStep(seen, note)) {
+    case 'already-reported':
+      return { ok: true, message: null, turn: null };
+    case 'note': {
+      const appended = await appendWidgetModelContext({ chatId: input.chatId, text: note });
+      return appended.ok ? { ok: true, message: appended.message, turn: null } : appended;
+    }
+    case 'turn':
+      return recordWidgetModelContext({
+        session: input.session,
+        chatId: input.chatId,
+        text: note,
+      });
   }
 }
 

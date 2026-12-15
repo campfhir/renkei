@@ -15,6 +15,7 @@ import {
   hostEffects,
   joinedText,
   resolvedKeyOf,
+  toolCallFailure,
   toolCallReply,
   toolResultNotification,
   type HostContext,
@@ -329,5 +330,34 @@ describe('what the host ignores', () => {
         )
       ).toEqual([]);
     }
+  });
+});
+
+describe('a confirm that failed, for the model', () => {
+  const answered = (result: unknown) => ({ data: { result }, status: 200, error: null });
+
+  it('tells the model what the tool said when it answered with an error', () => {
+    const failed = answered({
+      isError: true,
+      content: [{ type: 'text', text: 'Recipient not found' }],
+    });
+    expect(toolCallFailure(failed)).toBe('Recipient not found');
+  });
+
+  it('tells the model when the server could not run the tool', () => {
+    expect(
+      toolCallFailure({ data: null, status: 502, error: 'The tool could not be reached.' })
+    ).toBe('The tool could not be reached.');
+  });
+
+  it('says nothing when the tool did what was pressed', () => {
+    expect(toolCallFailure(answered({ content: [{ type: 'text', text: 'Sent.' }] }))).toBeNull();
+  });
+
+  it('says nothing when another device already decided, or the server was out of reach', () => {
+    expect(toolCallFailure({ data: null, status: 409, error: 'Already decided' })).toBeNull();
+    expect(
+      toolCallFailure({ data: null, status: 0, error: 'Could not reach the server' })
+    ).toBeNull();
   });
 });

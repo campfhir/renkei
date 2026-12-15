@@ -65,6 +65,12 @@ export interface PreviewPortBinding {
   token: string | null;
   /** Where the web app serves this port — the public address when it has a token. */
   url: string;
+  /**
+   * The path of that address when the preview keeps it (`/t/<token>`):
+   * requests reach the server with it still on, for an app whose own
+   * base path it is. Null when the server is asked from its root.
+   */
+  basePath: string | null;
 }
 
 /** One preview as the worker describes it. */
@@ -226,11 +232,15 @@ export function envName(prefix: string, name: string): string {
  * and `PORT_<NAME>` for every port it declared, an interface the proxy
  * can reach (`HOST`), and where each port is served
  * (`RENKEI_PREVIEW_URL` for the first, `RENKEI_PREVIEW_URL_<NAME>` for
- * each), for a framework that needs its base path or origin. `RENKEI_*`
- * names are the sandbox's own and cannot be set from a `.env`.
+ * each), for a framework that needs its origin. A preview that keeps its
+ * address's path is also told that path — `RENKEI_PREVIEW_BASE_PATH`, and
+ * `RENKEI_PREVIEW_BASE_PATH_<NAME>` for each port — to set as the app's
+ * base path; the variable is absent otherwise, so a config that reads it
+ * changes nothing anywhere else. `RENKEI_*` names are the sandbox's own
+ * and cannot be set from a `.env`.
  */
 export function previewEnvironment(
-  ports: ReadonlyArray<{ name: string; port: number; url: string }>
+  ports: ReadonlyArray<{ name: string; port: number; url: string; basePath?: string | null }>
 ): Record<string, string> {
   const [primary] = ports;
   if (!primary) return {};
@@ -241,12 +251,58 @@ export function previewEnvironment(
     RENKEI_PREVIEW_PORT: String(primary.port),
     RENKEI_PREVIEW_URL: primary.url,
   };
+  if (primary.basePath) env.RENKEI_PREVIEW_BASE_PATH = primary.basePath;
   for (const binding of ports) {
     env[envName('PORT', binding.name)] = String(binding.port);
     env[envName('RENKEI_PREVIEW_URL', binding.name)] = binding.url;
+    if (binding.basePath) {
+      env[envName('RENKEI_PREVIEW_BASE_PATH', binding.name)] = binding.basePath;
+    }
   }
   return env;
 }
+
+// ─── A preview under its address's path ─────────────────────────────────────
+
+/**
+ * The path a port's address is served under, as an app's base path wants
+ * it: no trailing slash (`/t/<token>`). Null for an address with no path
+ * of its own, or one that is not an address.
+ */
+export function previewBasePath(url: string): string | null {
+  let pathname: string;
+  try {
+    pathname = new URL(url).pathname;
+  } catch {
+    return null;
+  }
+  const path = pathname.replace(/\/+$/, '');
+  return path || null;
+}
+
+/**
+ * The path a preview's server is asked for. `rest` is what followed the
+ * port's prefix in the address, its leading slash included — null when
+ * nothing did, not even a slash. A server asked from its root gets
+ * `rest` alone; one that keeps its base path gets the address's whole
+ * path as the browser had it, so `/t/<token>` and `/t/<token>/` stay the
+ * two addresses a framework tells apart.
+ */
+export function previewUpstreamPath(
+  basePath: string | null,
+  rest: string | null,
+  search = ''
+): string {
+  if (!basePath) return `${rest ?? '/'}${search}`;
+  return `${basePath}${rest ?? ''}${search}`;
+}
+
+/**
+ * Set by the worker on the answer of a preview that keeps its base path,
+ * for the web app's relay: the server wrote its redirects with the path
+ * already on. Never reaches the browser.
+ */
+export const PREVIEW_BASE_PATH_HEADER = 'x-renkei-preview-base-path';
 
 /** `PREVIEW_<NAME>` — a preview's name as a variable prefix. */
 export function previewEnvPrefix(name: string): string {
@@ -320,11 +376,17 @@ export function stripHopByHop(
 
 /**
  * What the worker's own callers send it that the preview's server must never
- * see: the bearer key that is this worker's whole boundary, and the subject
- * it trusts beside it. The server on the other side runs a repository's or
+ * see: the key that is this worker's whole boundary — as a bearer, or in
+ * `x-sandbox-key` behind an ingress that takes `authorization` for itself —
+ * and the subject it trusts beside it. The server on the other side runs a repository's or
  * a model's code.
  */
-const WORKER_ONLY_HEADERS = new Set(['authorization', 'proxy-authorization', 'x-sandbox-subject']);
+const WORKER_ONLY_HEADERS = new Set([
+  'authorization',
+  'proxy-authorization',
+  'x-sandbox-key',
+  'x-sandbox-subject',
+]);
 
 /** The headers a preview's server is sent: no hop-by-hop ones, none of the worker's own. */
 export function upstreamRequestHeaders(
@@ -359,15 +421,24 @@ export function stripCookies(cookieHeader: string, names: readonly string[]): st
  * to the same path under the proxy's own prefix, so a redirect lands
  * back inside the preview rather than on the web app's own routes. An
  * absolute location is left alone — a server that redirects to a full
- * URL knows where it is (RENKEI_PREVIEW_URL), or means to leave.
+ * URL knows where it is (RENKEI_PREVIEW_URL), or means to leave. So is
+ * the location of a preview that keeps its base path
+ * (PREVIEW_BASE_PATH_HEADER): its server already wrote the path in.
  */
 export function proxyResponseHeaders(
   headers: Record<string, HeaderValue>,
   prefix: string
 ): Record<string, string | string[]> {
   const out = stripHopByHop(headers);
+  const keepsBasePath = out[PREVIEW_BASE_PATH_HEADER] !== undefined;
+  delete out[PREVIEW_BASE_PATH_HEADER];
   const location = out.location;
-  if (typeof location === 'string' && location.startsWith('/') && !location.startsWith('//')) {
+  if (
+    !keepsBasePath &&
+    typeof location === 'string' &&
+    location.startsWith('/') &&
+    !location.startsWith('//')
+  ) {
     out.location = `${prefix.replace(/\/$/, '')}${location}`;
   }
   return out;

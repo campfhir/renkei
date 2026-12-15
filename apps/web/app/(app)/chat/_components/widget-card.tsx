@@ -13,7 +13,8 @@
  * `ui/update-model-context` to the server — which records it as a note
  * and opens the model's turn on it — and tell the thread (`onModelContext`)
  * so it shows the note and streams that reply, and follow its
- * `size-changed` reports.
+ * `size-changed` reports. A confirm tool that answers with an error is
+ * reported to the model as well (lib/chat/card-errors.ts).
  *
  * Every message is checked against `event.source` — the iframe has no
  * `allow-same-origin` (sandbox="allow-scripts" alone forces an opaque
@@ -32,6 +33,7 @@ import {
   DEFAULT_HEIGHT,
   hostEffects,
   resolvedKeyOf,
+  toolCallFailure,
   toolCallReply,
   toolResultNotification,
   type HostEffect,
@@ -39,15 +41,19 @@ import {
   type ToolResultBlock,
 } from './widget-card.model';
 import { openableWidgetLink } from '@/lib/widget-link';
+import { reportCardError } from './card-error-report';
 
 export default function WidgetCard({
   chatId,
+  toolUseId,
   resourceUri,
   toolInput,
   result,
   onModelContext = null,
 }: {
   chatId: string;
+  /** The preview call this card is the result of: a failure it reports names it. */
+  toolUseId: string;
   resourceUri: string;
   toolInput: unknown;
   /** The tool_result block the call finished with — only rendered once one exists. */
@@ -113,7 +119,19 @@ export default function WidgetCard({
         case 'call-tool':
           void chatClient
             .confirmWidgetTool(chatId, effect.name, effect.args, effect.stateKey)
-            .then((answer) => post(toolCallReply(effect.id, answer)));
+            .then((answer) => {
+              post(toolCallReply(effect.id, answer));
+              // A confirm that failed is told to the model too, which can
+              // say why and show the card again corrected — the owner's
+              // only (onModelContext is null for anyone else).
+              const failure = toolCallFailure(answer);
+              if (failure && onModelContext) {
+                reportCardError(
+                  { chatId, toolUseId, error: failure, action: effect.name },
+                  onModelContext
+                );
+              }
+            });
           return;
         case 'report-decision':
           void chatClient.reportWidgetDecision(
@@ -153,7 +171,7 @@ export default function WidgetCard({
     window.addEventListener('message', onMessage);
     setReady(true);
     return () => window.removeEventListener('message', onMessage);
-  }, [post, toolInput, result, chatId, onModelContext]);
+  }, [post, toolInput, result, chatId, toolUseId, onModelContext]);
 
   return (
     <div className="my-2 max-w-md overflow-hidden rounded-lg border border-gray-200 dark:border-gray-700">

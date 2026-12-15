@@ -66,11 +66,15 @@ export function renderPreview(preview: WirePreview, addresses: PreviewAddresses)
   const ports = preview.ports.map((port) => `${port.name}=${port.port}`).join(', ');
   if (preview.status === 'exited')
     return `${preview.name}: ${state}, ports ${ports}, \`${preview.command}\``;
-  const lines = addresses.ports.map(
-    (port, index) =>
-      `  ${port.name} (port ${preview.ports[index]?.port ?? '?'}${index === 0 ? ', PORT' : ''}): open ${port.url}` +
-      (port.publicUrl ? `\n    share link (no sign-in): ${port.publicUrl}` : '')
-  );
+  const lines = addresses.ports.map((port, index) => {
+    const bound = preview.ports[index];
+    const head = `  ${port.name} (port ${bound?.port ?? '?'}${index === 0 ? ', PORT' : ''}): open ${port.url}`;
+    // Kept as the app's base path: the one address it is served under.
+    if (bound?.basePath) {
+      return `${head}\n    served under base path ${bound.basePath}${port.publicUrl ? ' — a share link, no sign-in' : ''}`;
+    }
+    return head + (port.publicUrl ? `\n    share link (no sign-in): ${port.publicUrl}` : '');
+  });
   return (
     `${preview.name}: ${state}, \`${preview.command}\`\n${lines.join('\n')}` +
     `\n  until ${preview.expiresAt} unless requested again`
@@ -81,7 +85,14 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
   const { target, ref, failed } = deps;
   const addressesOf = (
     context: { spaceId: string | null; chatId: string },
-    preview: { name: string; ports: ReadonlyArray<{ name: string; token: string | null }> }
+    preview: {
+      name: string;
+      ports: ReadonlyArray<{
+        name: string;
+        token: string | null;
+        basePath?: string | boolean | null;
+      }>;
+    }
   ) =>
     previewAddresses(
       deps.origin,
@@ -134,9 +145,20 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
           'for the first port to accept connections, then answers the addresses the person opens signed ' +
           'in; with public true also a share link per port anyone holding it can open (a phone, a ' +
           'colleague, a webhook) until the preview stops. The process gets RENKEI_PREVIEW_URL (and ' +
-          'RENKEI_PREVIEW_URL_<NAME>) for frameworks that need their public address or base path; an ' +
-          'app that serves absolute paths (/_next/…) needs a base path set to the address’s path to ' +
-          'render through the signed-in address, or use the share link. Separate previews learn each ' +
+          'RENKEI_PREVIEW_URL_<NAME>), its public address. Every address is a path on a shared host ' +
+          '(…/t/<token>/ or …/app/), and by default the server is asked from its own root: the ' +
+          'address …/t/<token>/setup reaches it as /setup. That suits a server whose pages use ' +
+          'relative links. An app that writes links from the root of the host (/_next/…, /assets/…, ' +
+          '/api/…, /login: Next.js, Vite, most frameworks) loads unstyled and its links leave the ' +
+          'preview, because the browser asks the host for them without the address’s path. For such ' +
+          'an app pass basePath true and set the framework’s base path from RENKEI_PREVIEW_BASE_PATH ' +
+          '(and RENKEI_PREVIEW_BASE_PATH_<NAME>; no trailing slash, set only when basePath is): ' +
+          'Next.js `basePath: process.env.RENKEI_PREVIEW_BASE_PATH || undefined` in next.config, ' +
+          'Vite `--base "$RENKEI_PREVIEW_BASE_PATH/"`, Create React App PUBLIC_URL, Django ' +
+          'FORCE_SCRIPT_NAME, Rails RAILS_RELATIVE_URL_ROOT. The server is then asked for the whole ' +
+          'path (/t/<token>/setup) and its redirects are passed on as it wrote them. An app has one ' +
+          'base path, so such a preview has one address — the share link when public, else the ' +
+          'signed-in one — and the answer gives only that. Separate previews learn each ' +
           'other’s ports and addresses as PREVIEW_<NAME>_PORT / PREVIEW_<NAME>_URL (per port too). ' +
           `At most ${PREVIEW_MAX_PER_SUBJECT} previews; a name in use must be stopped first. A preview lives a few hours past its last request and dies with the sandbox worker.`,
         inputSchema: {
@@ -160,6 +182,11 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
               type: 'boolean',
               description: 'Also mint a share link that needs no sign-in.',
             },
+            basePath: {
+              type: 'boolean',
+              description:
+                'Ask the server for the address’s whole path and tell it that path as RENKEI_PREVIEW_BASE_PATH — for an app that links from the root of the host and has its base path set from that variable.',
+            },
             waitSeconds: {
               type: 'integer',
               minimum: 1,
@@ -176,11 +203,13 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
         const name = str(input.name);
         const portNames = validatePreviewPorts(input.ports);
         if (!portNames.ok) return errorResult(portNames.message);
+        const basePath = input.basePath === true;
         const addresses = addressesOf(context, {
           name,
           ports: portNames.ports.map((port) => ({
             name: port,
             token: input.public === true ? mintPreviewToken() : null,
+            basePath,
           })),
         });
         const waitSeconds = num(input.waitSeconds);
@@ -189,6 +218,7 @@ export function previewTools(deps: PreviewToolDeps): LocalTool[] {
           name,
           command: str(input.command),
           ports: previewPortRequests(addresses),
+          ...(basePath ? { basePath: true } : {}),
           ...(waitSeconds !== undefined ? { waitMs: waitSeconds * 1000 } : {}),
         });
         if (!started.ok) return failed(started.err);

@@ -235,6 +235,7 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
             name: name.name,
             command: command.command,
             ports,
+            basePath: body.basePath === true,
             env: env.values,
             extraEnv: { ...serviceEnv, ...neighbours },
             waitMs: previewWaitMs(body.waitMs),
@@ -291,12 +292,14 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
     const proxyPrefix = '/v1/previews/proxy/';
     const portPrefix = '/v1/previews/port/';
     let found: { preview: StoredPreview; port: PreviewPortBinding } | null = null;
-    let rest = '';
+    // What followed the port's prefix, its slash included; null when nothing did.
+    const restOf = (parts: string[]) => (parts.length ? `/${parts.join('/')}` : null);
+    let rest: string | null = null;
     if (url.pathname.startsWith(publicPrefix)) {
       const [token, ...parts] = url.pathname.slice(publicPrefix.length).split('/');
       if (!isPreviewToken(token)) return sendError(response, 404, 'not_found', 'No such preview.');
       found = manager.byToken(token);
-      rest = parts.join('/');
+      rest = restOf(parts);
     } else if (url.pathname.startsWith(proxyPrefix) || url.pathname.startsWith(portPrefix)) {
       const named = url.pathname.startsWith(portPrefix);
       const subject = str(request.headers['x-sandbox-subject']);
@@ -312,7 +315,7 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
         portName = port.name;
       }
       found = manager.reachable({ subject }, name.name, portName);
-      rest = parts.join('/');
+      rest = restOf(parts);
     }
     if (!found) {
       return sendError(
@@ -322,7 +325,7 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
         'No such preview is running — it was stopped, expired, or the sandbox worker restarted.'
       );
     }
-    manager.proxy(found.preview, found.port.port, request, response, `/${rest}${url.search}`);
+    manager.proxy(found.preview, found.port, request, response, rest, url.search);
   }
 
   return { handlePreviews, handleProxy };

@@ -53,6 +53,8 @@ export interface PreviewStartInput {
   /** The port names, first one primary; `['app']` when none were given. */
   ports: string[];
   public: boolean;
+  /** Serve the app under its address's path, which it is told as its base path. */
+  basePath: boolean;
   waitMs?: number;
 }
 
@@ -66,6 +68,7 @@ export function parsePreviewStartPayload(body: unknown): PreviewStartInput | { e
     command?: unknown;
     ports?: unknown;
     public?: unknown;
+    basePath?: unknown;
     waitSeconds?: unknown;
   } = body;
   const name = validatePreviewName(record.name);
@@ -83,6 +86,7 @@ export function parsePreviewStartPayload(body: unknown): PreviewStartInput | { e
     command: command.command,
     ports: ports.ports,
     public: record.public === true,
+    basePath: record.basePath === true,
     ...(waitSeconds !== undefined ? { waitMs: Math.round(waitSeconds * 1000) } : {}),
   };
 }
@@ -93,7 +97,11 @@ export function mintPreviewToken(): string {
 
 export interface PreviewPortAddress {
   name: string;
-  /** The member's address for this port. */
+  /**
+   * The address to open for this port: a signed-in member's — or, for a
+   * port that keeps its base path, the one address the app is served
+   * under (the share link when it has one).
+   */
   url: string;
   /** The share link, when the port has a token. */
   publicUrl: string | null;
@@ -112,7 +120,9 @@ export interface PreviewAddresses {
  * The addresses a preview's ports are served at: each port's member
  * address (the first port's is the `app/` one), and its share link when
  * it has a token. Tokens come in with the ports — minted here before a
- * start, or as the worker holds them for a listing.
+ * start, or as the worker holds them for a listing. An app has one base
+ * path, so a port that keeps it (`basePath`) has one address that works:
+ * the one its server was told, which is the share link when it has one.
  */
 export function previewAddresses(
   origin: string,
@@ -120,7 +130,11 @@ export function previewAddresses(
     spaceId: string;
     chatId: string | null;
     name: string;
-    ports: ReadonlyArray<{ name: string; token: string | null }>;
+    ports: ReadonlyArray<{
+      name: string;
+      token: string | null;
+      basePath?: string | boolean | null;
+    }>;
   },
   /** The organization's preview host (preview-host.ts); '' serves previews on the app's origin. */
   previewHost = ''
@@ -138,10 +152,12 @@ export function previewAddresses(
         ? hostTokenPath(port.token)
         : publicPreviewPath(port.token)
       : null;
+    const memberUrl = `${base}${previewHost ? hostMemberPath(ref) : previewProxyPath(ref)}`;
+    const publicUrl = publicPath ? `${base}${publicPath}` : null;
     return {
       name: port.name,
-      url: `${base}${previewHost ? hostMemberPath(ref) : previewProxyPath(ref)}`,
-      publicUrl: publicPath ? `${base}${publicPath}` : null,
+      url: port.basePath && publicUrl ? publicUrl : memberUrl,
+      publicUrl,
       token: port.token,
     };
   });
@@ -229,7 +245,8 @@ export function withAddresses(
   );
   const base = origin.replace(/\/$/, '');
   const memberUrl = (index: number): string | undefined =>
-    throughOpen && !previewHost
+    // A port that keeps its base path is served at one address, through the relay.
+    throughOpen && !previewHost && !preview.ports[index]?.basePath
       ? `${base}${previewOpenPath({
           ...scope,
           name: preview.name,
@@ -296,8 +313,17 @@ export async function previewRelay(
   if (segments.some((segment) => segment === '' || segment === '.' || segment === '..')) {
     return Response.json({ error: 'Not a preview path.', code: 'not-found' }, { status: 404 });
   }
-  const rest = segments.map(encodeURIComponent).join('/') + request.nextUrl.search;
-  const target = await sbPreviewProxyTarget(ref, rest);
+  // The address as the browser had it, its last slash included: a preview
+  // that keeps its base path tells `/docs` from `/docs/`, and its own root
+  // with a slash from without one.
+  const slashed = request.nextUrl.pathname.endsWith('/');
+  const rest =
+    segments.map(encodeURIComponent).join('/') +
+    (slashed && segments.length > 0 ? '/' : '') +
+    request.nextUrl.search;
+  const target = await sbPreviewProxyTarget(ref, rest, {
+    bare: segments.length === 0 && !slashed,
+  });
   if (!target) {
     return Response.json(
       { error: 'The sandbox scratch space is not configured on this deployment.', code: 'sandbox' },

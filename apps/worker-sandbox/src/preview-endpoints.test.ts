@@ -81,6 +81,12 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
     def do_GET(self):
+        if self.path.endswith('/prefix'):
+            return self._send(200, 'PREFIX=%s' % self.headers.get('X-Forwarded-Prefix'))
+        if self.path.endswith('/basepath'):
+            return self._send(200, 'BASE=%s' % os.environ.get('RENKEI_PREVIEW_BASE_PATH'))
+        if self.path.endswith('/inside'):
+            return self._send(302, '', {'Location': os.environ.get('RENKEI_PREVIEW_BASE_PATH', '') + '/hello'})
         if self.path.startswith('/redir'):
             return self._send(302, '', {'Location': '/hello'})
         if self.path.startswith('/env'):
@@ -139,13 +145,19 @@ async function post(op: string, body: unknown): Promise<{ status: number; json: 
 
 async function through(
   path: string,
-  init: { method?: string; body?: string; subject?: string | null } = {}
+  init: {
+    method?: string;
+    body?: string;
+    subject?: string | null;
+    headers?: Record<string, string>;
+  } = {}
 ): Promise<{ status: number; text: string; headers: Headers }> {
   const response = await fetch(`${base}${path}`, {
     method: init.method ?? 'GET',
     headers: {
       authorization: `Bearer ${API_KEY}`,
       ...(init.subject === null ? {} : { 'x-sandbox-subject': init.subject ?? TARGET.subject }),
+      ...init.headers,
     },
     ...(init.body !== undefined ? { body: init.body } : {}),
     redirect: 'manual',
@@ -243,6 +255,7 @@ describe('a preview', () => {
         port: 10_000,
         token: null,
         url: 'https://app.example/api/code/spaces/p1/previews/web/app/',
+        basePath: null,
       },
     ]);
     expect(started.json.logs).toContain(`listening on ${port}`);
@@ -271,6 +284,11 @@ describe('a preview', () => {
     const redirected = await through('/v1/previews/proxy/web/redir');
     expect(redirected.status).toBe(302);
     expect(redirected.headers.get('location')).toBe('/hello');
+    expect(redirected.headers.get('x-renkei-preview-base-path')).toBeNull();
+    // Asked from its root, whatever the address ended in; and told no base path.
+    expect((await through('/v1/previews/proxy/web')).text).toContain('hi / host=');
+    expect((await through('/v1/previews/proxy/web/docs/')).text).toContain('hi /docs/ host=');
+    expect((await through('/v1/previews/proxy/web/basepath')).text).toBe('BASE=None');
 
     // Another caller's name is nobody's; the public path needs a token.
     expect((await through('/v1/previews/proxy/web/hello', { subject: 'other' })).status).toBe(404);
@@ -340,6 +358,43 @@ describe('a preview', () => {
     ]);
     await post('previews/stop', { name: 'api' });
     await post('previews/stop', { name: 'web' });
+  });
+
+  it('started with a base path, is asked for its address’s whole path and told what that path is', async () => {
+    const shared = `/api/code/preview/${TOKEN}`;
+    const started = await post('previews/start', {
+      name: 'based',
+      command: 'python3 server.py',
+      ports: [{ name: 'app', token: TOKEN, url: `https://app.example${shared}/` }],
+      basePath: true,
+      waitMs: 30_000,
+    });
+    expect(started.status).toBe(201);
+    expect(started.json.preview.ports[0].basePath).toBe(shared);
+    expect((await through(`/v1/previews/public/${TOKEN}/basepath`, { subject: null })).text).toBe(
+      `BASE=${shared}`
+    );
+    // The path as the browser had it, with or without its last slash.
+    const at = async (path: string) =>
+      (await through(`/v1/previews/public/${TOKEN}${path}`, { subject: null })).text;
+    expect(await at('/setup?x=1')).toContain(`hi ${shared}/setup?x=1 host=`);
+    expect(await at('/docs/')).toContain(`hi ${shared}/docs/ host=`);
+    expect(await at('/')).toContain(`hi ${shared}/ host=`);
+    expect(await at('')).toContain(`hi ${shared} host=`);
+    // The signed-in address reaches the same server, asked the same way.
+    expect((await through('/v1/previews/proxy/based/setup')).text).toContain(
+      `hi ${shared}/setup host=`
+    );
+    // Nothing says the prefix was taken off, because it was not.
+    const prefixed = { subject: null, headers: { 'x-forwarded-prefix': '/t/x' } } as const;
+    expect((await through(`/v1/previews/public/${TOKEN}/prefix`, prefixed)).text).toBe(
+      'PREFIX=None'
+    );
+    // Its redirects already carry the path: the answer tells the relay so.
+    const inside = await through(`/v1/previews/public/${TOKEN}/inside`, { subject: null });
+    expect(inside.headers.get('location')).toBe(`${shared}/hello`);
+    expect(inside.headers.get('x-renkei-preview-base-path')).toBe('1');
+    await post('previews/stop', { name: 'based' });
   });
 
   it('holds several named ports, each reached by name or by its own share token', async () => {

@@ -17,11 +17,16 @@
  * scales it by the card's own width, and fits its height to the report.
  * What the card decides from those (scale, crop, centring) is its model,
  * mockup-card.model.ts.
+ *
+ * An error the mockup's code throws, in the card or the viewer, is told to
+ * the model once (`onCardFailed`, the owner's only), so it can show the
+ * mockup again corrected (lib/chat/card-errors.ts).
  */
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
+import type { WidgetModelContextOutcome } from '@/lib/chat/widget-tools';
 import type { MockupRequest } from '@/lib/mockups/request';
 import {
   FRAME_BACKGROUND,
@@ -30,6 +35,7 @@ import {
   type FrameMessage,
 } from './mockup-frame';
 import { cardLayout, cardReducer, initCard } from './mockup-card.model';
+import { reportCardError } from './card-error-report';
 import MockupViewer from './mockup-viewer';
 import SvgSaveButtons from './svg-save-buttons';
 import { iconButtonClass } from '@renkei/ui';
@@ -39,12 +45,19 @@ export default function MockupCard({
   toolUseId,
   request,
   onAsk,
+  onCardFailed,
 }: {
   chatId: string;
   toolUseId: string;
   request: MockupRequest;
   /** Hears a question the mockup offers the chat (`renkei.ask`), to put in the message box. */
   onAsk?: (question: string) => void;
+  /**
+   * Hears the note and turn an error the mockup threw became, for the
+   * thread to show and stream (chat-thread.tsx). Without it — a viewer
+   * who is not the chat's owner — the error is shown, not reported.
+   */
+  onCardFailed?: (outcome: WidgetModelContextOutcome) => void;
 }) {
   const [state, dispatch] = useReducer(cardReducer, request, initCard);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -59,11 +72,23 @@ export default function MockupCard({
     (message: FrameMessage) => {
       if (message.type === 'size') dispatch({ type: 'frame-size', height: message.height });
       if (message.type === 'ask') onAsk?.(message.text);
+      if (message.type === 'error') dispatch({ type: 'frame-error', text: message.text });
     },
     [onAsk]
   );
   useFrameMessages(frameRef, onMessage);
   useEffect(() => setReady(true), []);
+
+  // Each error the card keeps (state.errors) is told to the model once.
+  const told = useRef(0);
+  useEffect(() => {
+    if (!onCardFailed) return;
+    for (const error of state.errors.slice(told.current)) {
+      reportCardError({ chatId, toolUseId, error }, onCardFailed);
+    }
+    told.current = state.errors.length;
+  }, [state.errors, chatId, toolUseId, onCardFailed]);
+  const onViewerError = useCallback((text: string) => dispatch({ type: 'frame-error', text }), []);
 
   useLayoutEffect(() => {
     const box = boxRef.current;
@@ -167,6 +192,7 @@ export default function MockupCard({
           request={request}
           onClose={() => dispatch({ type: 'close' })}
           onAsk={onAsk}
+          onError={onViewerError}
         />
       ) : null}
     </figure>

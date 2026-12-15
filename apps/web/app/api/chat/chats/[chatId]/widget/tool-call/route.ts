@@ -11,6 +11,8 @@ import { NextResponse } from 'next/server';
 import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-support';
 import { getChatForOwner } from '@/lib/chat/store';
 import { chatConnectorInstances } from '@/lib/chat/chat-instances';
+import { sandboxScopeOf } from '@/lib/chat/sandbox-scope';
+import { getSpaceRow } from '@/lib/chat/spaces';
 import { confirmWidgetTool } from '@/lib/chat/widget-tools';
 
 const MAX_ARGS_CHARS = 20_000;
@@ -41,11 +43,15 @@ export async function POST(
     return jsonError(400, 'invalid', 'A tool name and arguments are required.');
   }
 
+  // The card's tool reads files the chat's own tools staged, so it runs in
+  // the same scratch space (sandbox-scope.ts).
+  const space = chat.spaceId ? await getSpaceRow(chat.spaceId) : null;
   const outcome = await confirmWidgetTool({
     subject: session.subject,
     roles: session.roles,
     name,
     arguments: args,
+    sandboxScope: sandboxScopeOf(chat, space),
     connectorInstances: await chatConnectorInstances(session.subject, chat),
     ...(stateKey ? { stateKey } : {}),
   });

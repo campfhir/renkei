@@ -634,6 +634,22 @@ export const chatClient = {
       'POST',
       { text, ...(stateKey ? { stateKey } : {}) }
     ),
+
+  /**
+   * A card that failed (lib/chat/card-errors.ts): its call, the error and,
+   * for a preview card, the confirm tool that failed. Answered as
+   * `appendWidgetModelContext` is, with `message: null` when the same
+   * error was already noted.
+   */
+  reportCardError: (chatId: string, toolUseId: string, error: string, action?: string) =>
+    sendJsonFull<{
+      message: WidgetModelContextOutcome['message'] | null;
+      turn: WidgetModelContextOutcome['turn'];
+    }>(`${base()}/chats/${chatId}/card-error`, 'POST', {
+      toolUseId,
+      error,
+      ...(action ? { action } : {}),
+    }),
 };
 
 function grantPath(kind: ResourceKind, resourceId: string): string {

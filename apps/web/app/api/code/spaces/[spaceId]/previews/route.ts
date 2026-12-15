@@ -99,7 +99,11 @@ export async function POST(
       spaceId,
       chatId: chatId ?? null,
       name: input.name,
-      ports: input.ports.map((name) => ({ name, token: input.public ? mintPreviewToken() : null })),
+      ports: input.ports.map((name) => ({
+        name,
+        token: input.public ? mintPreviewToken() : null,
+        basePath: input.basePath,
+      })),
     },
     await codePreviewHost()
   );
@@ -108,6 +112,7 @@ export async function POST(
     name: input.name,
     command: input.command,
     ports: previewPortRequests(addresses),
+    ...(input.basePath ? { basePath: true } : {}),
     ...(input.waitMs !== undefined ? { waitMs: input.waitMs } : {}),
   });
   if (!started.ok) {

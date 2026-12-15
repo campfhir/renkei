@@ -67,6 +67,30 @@ export const CHANGELOG: ChangelogRelease[] = [
           'In the CLI, start a message with @ and a bot’s name to hand it the task, and /bots lists them and adds or removes one for the chat. /tools lists the connectors the chat may use and switches one on or off, which before took the page or your defaults.',
       },
       {
+        kind: 'added',
+        title: 'Previews of apps that link from the root of the site',
+        detail:
+          'A code chat can start a preview with a base path, so a Next.js, Vite or similar app loads its styles and scripts and keeps its links inside the preview. The app reads the path from RENKEI_PREVIEW_BASE_PATH.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Preview share links keep working after the first page',
+        detail:
+          'A share link no longer answers "unauthorized" on everything after its first request, and an address ending in a slash is no longer redirected to one that does not exist on a preview host.',
+      },
+      {
+        kind: 'fixed',
+        title: 'The assistant hears when a card in the chat fails',
+        detail:
+          'When a mockup or chart throws an error, or a preview card’s Send or Confirm fails, the assistant is told what went wrong and answers right away, so it can explain and show a corrected card.',
+      },
+      {
+        kind: 'fixed',
+        title: 'Import channel cards work again',
+        detail:
+          'Confirming a Mirth channel, alert or other import from a card no longer fails with "No such staged file"; the card now finds the file in the same chat it was staged in.',
+      },
+      {
         kind: 'changed',
         title: 'Tabs that do not fit wait under More',
         detail:

@@ -2358,6 +2358,8 @@ export interface WirePreviewPort {
   token: string | null;
   /** Where the web app serves this port — the public address when it has a token. */
   url: string;
+  /** That address's path when the preview keeps it as the app's base path; null otherwise. */
+  basePath: string | null;
 }
 
 export interface WirePreview {
@@ -2386,6 +2388,7 @@ function previewPortOf(value: unknown): WirePreviewPort | null {
     port: value.port,
     token: optStr(value.token) ?? null,
     url: str(value.url),
+    basePath: optStr(value.basePath) ?? null,
   };
 }
 
@@ -2457,6 +2460,8 @@ export async function sbPreviewStart(
     name: string;
     command: string;
     ports: PreviewPortRequest[];
+    /** Ask the server for each address's whole path: the app's base path is that path. */
+    basePath?: boolean;
     waitMs?: number;
   }
 ): Promise<ClientResult<{ preview: WirePreview; listening: string[]; logs: string }>> {
@@ -2522,7 +2527,7 @@ export async function sbPreviewStop(
 
 /** Which instance holds each share token, as last found; a preview lives minutes, not days. */
 const TOKEN_HOLDER_TTL_MS = 60_000;
-const tokenHolders = new Map<string, { url: string; until: number }>();
+const tokenHolders = new Map<string, { holder: SandboxEndpoint; until: number }>();
 
 /** Test-only: forget which instance held which share token. */
 export function resetPreviewTokenHoldersForTests(): void {
@@ -2536,14 +2541,16 @@ export function resetPreviewTokenHoldersForTests(): void {
  * a minute. With one address to ask (no instance registered) that is
  * the answer; a token nobody holds goes to the first, which says so.
  */
-async function tokenEndpoint(token: string): Promise<{ url: string; key: string } | null> {
+async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
   const endpoints = await sandboxEndpoints();
   const first = endpoints[0];
   if (!first) return null;
   if (endpoints.length === 1) return first;
   const now = Date.now();
   const known = tokenHolders.get(token);
-  if (known && known.until > now) return { url: known.url, key: first.key };
+  // The holder as it was found, its own key and headers with it: behind
+  // an orchestrator each sandbox has a key of its own.
+  if (known && known.until > now) return known.holder;
   const answers = await Promise.all(
     endpoints.map(async (endpoint) => {
       try {
@@ -2562,7 +2569,7 @@ async function tokenEndpoint(token: string): Promise<{ url: string; key: string 
   );
   const holder = endpoints[answers.indexOf(true)];
   if (!holder) return first;
-  tokenHolders.set(token, { url: holder.url, until: now + TOKEN_HOLDER_TTL_MS });
+  tokenHolders.set(token, { holder, until: now + TOKEN_HOLDER_TTL_MS });
   return holder;
 }
 
@@ -2571,18 +2578,21 @@ async function tokenEndpoint(token: string): Promise<{ url: string; key: string 
  * worker's proxy path for a member's request (the subject rides a
  * header) — the first port, or a named one — or for a port's share
  * token, with the headers the worker needs. `path` is what follows the
- * preview's own prefix, query included.
+ * preview's own prefix, query included. `bare` says the browser's address
+ * ended at the prefix with no slash after it, which the worker passes on
+ * to a preview that keeps its base path.
  */
 export async function sbPreviewProxyTarget(
   ref: { subject: string; name: string; port?: string | null } | { token: string },
-  path: string
+  path: string,
+  options: { bare?: boolean } = {}
 ): Promise<{ url: string; headers: Record<string, string> } | null> {
-  const rest = path.replace(/^\/+/, '');
+  const rest = `${options.bare ? '' : '/'}${path.replace(/^\/+/, '')}`;
   if ('token' in ref) {
     const holder = await tokenEndpoint(ref.token);
     if (!holder) return null;
     return {
-      url: `${holder.url}/v1/previews/public/${encodeURIComponent(ref.token)}/${rest}`,
+      url: `${holder.url}/v1/previews/public/${encodeURIComponent(ref.token)}${rest}`,
       headers: { ...sandboxAuthHeaders(holder) },
     };
   }
@@ -2592,7 +2602,7 @@ export async function sbPreviewProxyTarget(
     ? `port/${encodeURIComponent(ref.name)}/${encodeURIComponent(ref.port)}`
     : `proxy/${encodeURIComponent(ref.name)}`;
   return {
-    url: `${cfg.url}/v1/previews/${where}/${rest}`,
+    url: `${cfg.url}/v1/previews/${where}${rest}`,
     headers: { ...sandboxAuthHeaders(cfg), 'x-sandbox-subject': ref.subject },
   };
 }

@@ -762,7 +762,8 @@ export default function ChatThread({
   );
 
   /**
-   * A preview card's decision landed (widget-card.tsx): the note row goes
+   * A card's decision, or its failure (widget-card.tsx, mockup-card.tsx;
+   * lib/chat/card-errors.ts), landed: the note row goes
    * in the thread where the person's message would, and when the server
    * opened a turn on it, that turn streams like any reply — the same
    * snapshot-then-listen as begin(), with the server's own row in place

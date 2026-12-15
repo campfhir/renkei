@@ -1,7 +1,7 @@
 /**
  * The inline mockup card's state (mockup-card.tsx): how wide the card is,
  * the height its document reported, and whether the fullscreen viewer is
- * open.
+ * open — and which errors its code threw, to tell the model.
  *
  * Two kinds of card. A design to look at is a picture: scaled down to the
  * card, cropped to its top when tall, and opened full screen to be used.
@@ -14,6 +14,7 @@
  * design sits — is here, and tested in mockup-card.model.test.ts.
  */
 
+import { CARD_ERRORS_PER_CARD } from '@/lib/chat/card-errors';
 import { clampFrameHeight } from '@/lib/mockups/message';
 import type { MockupRequest } from '@/lib/mockups/request';
 
@@ -31,11 +32,19 @@ export interface CardState {
   boxWidth: number;
   reportedHeight: number | null;
   open: boolean;
+  /**
+   * The different errors the mockup's code threw, in the card or the
+   * viewer, oldest first and no more than a few: each is told to the
+   * model once (mockup-card.tsx), so it can show the mockup corrected.
+   */
+  errors: string[];
 }
 
 export type CardAction =
   | { type: 'measured'; width: number }
   | { type: 'frame-size'; height: number }
+  /** The mockup's code threw, in the card's frame or the viewer's. */
+  | { type: 'frame-error'; text: string }
   | { type: 'open' }
   | { type: 'close' };
 
@@ -49,6 +58,7 @@ export function initCard(
     boxWidth: 0,
     reportedHeight: null,
     open: false,
+    errors: [],
   };
 }
 
@@ -59,6 +69,13 @@ export function cardReducer(state: CardState, action: CardAction): CardState {
     case 'frame-size':
       if (state.fixedHeight !== null) return state;
       return { ...state, reportedHeight: clampFrameHeight(action.height) };
+    case 'frame-error':
+      // The card and the viewer frame the same document, and a mockup that
+      // throws on every click throws the same thing each time.
+      if (state.errors.includes(action.text) || state.errors.length >= CARD_ERRORS_PER_CARD) {
+        return state;
+      }
+      return { ...state, errors: [...state.errors, action.text] };
     case 'open':
       return { ...state, open: true };
     case 'close':
