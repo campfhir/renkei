@@ -11,7 +11,8 @@ import { APP_BASE_URL } from '../constants';
 
 export interface MachineCall {
   id: string;
-  chatId: string;
+  /** The chat whose turn made the call; null for the page's own (a code pane's reads). */
+  chatId: string | null;
   tool: string;
   input: Record<string, unknown>;
 }
@@ -20,6 +21,12 @@ export interface ConnectedMachine {
   id: string;
   /** The next call handed to the machine. */
   nextCall(): Promise<MachineCall>;
+  /**
+   * The next call a chat's turn made. The page's own calls before it (the
+   * code pane reading the folder as a local chat opens) are turned away with
+   * an error, for a test about a turn and not about the pane.
+   */
+  nextTurnCall(): Promise<MachineCall>;
   /** Post a call's answer; resolves to the status. */
   answer(call: MachineCall, text: string, isError?: boolean): Promise<number>;
   /** Say the folder changed, as the CLI's watch does; resolves to the status. */
@@ -83,20 +90,29 @@ export async function connectMachine(
   void read(response.body).catch(() => {});
 
   const id = await announced;
+  const nextCall = (): Promise<MachineCall> => {
+    const ready = calls.shift();
+    return ready ? Promise.resolve(ready) : new Promise((resolve) => waiting.push(resolve));
+  };
+  const answer = async (call: MachineCall, text: string, isError = false) =>
+    (
+      await fetch(`${APP_BASE_URL}/api/code/local/machines/${id}/calls/${call.id}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ text, isError }),
+      })
+    ).status;
   return {
     id,
-    nextCall: () => {
-      const ready = calls.shift();
-      return ready ? Promise.resolve(ready) : new Promise((resolve) => waiting.push(resolve));
+    nextCall,
+    nextTurnCall: async () => {
+      for (;;) {
+        const call = await nextCall();
+        if (call.chatId !== null) return call;
+        await answer(call, 'This machine does not answer the page in this test.', true);
+      }
     },
-    answer: async (call, text, isError = false) =>
-      (
-        await fetch(`${APP_BASE_URL}/api/code/local/machines/${id}/calls/${call.id}`, {
-          method: 'POST',
-          headers,
-          body: JSON.stringify({ text, isError }),
-        })
-      ).status,
+    answer,
     changed: async () =>
       (
         await fetch(`${APP_BASE_URL}/api/code/local/machines/${id}/changes`, {
