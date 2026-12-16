@@ -655,6 +655,35 @@ export function friendlyLlmError(kind: LlmErrorKind): string {
   }
 }
 
+/** What untilAborted answers when the signal won. */
+const ABORTED: unique symbol = Symbol('aborted');
+
+/**
+ * `work`'s answer, or ABORTED the moment `signal` aborts (at once if it
+ * already has), whichever comes first. The work is not stopped — it is
+ * told through the signal, and one that ignores it runs on orphaned — and
+ * its later failure is swallowed rather than left unhandled. The listener
+ * goes as soon as the race is decided, so a turn of many rounds does not
+ * collect one per round.
+ */
+function untilAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | typeof ABORTED> {
+  return new Promise((resolve, reject) => {
+    const onAbort = () => resolve(ABORTED);
+    work.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (error: unknown) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(error);
+      }
+    );
+    if (signal.aborted) onAbort();
+    else signal.addEventListener('abort', onAbort, { once: true });
+  });
+}
+
 /** The runner gave up waiting on a local tool — see raceTimeout. */
 class LocalToolTimeout extends Error {
   constructor(
@@ -847,28 +876,6 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     : activeTools;
   const totals = { inputTokens: seed?.inputTokens ?? 0, outputTokens: seed?.outputTokens ?? 0 };
   const attachmentBudget = { blocks: 0, base64Chars: 0 };
-  let cancelRequested = false;
-  // Shutdown: see the module doc. `suspended` settles when the signal
-  // fires and is raced against every wait the loop has no other way out
-  // of — a tool round, a prelude step, a permission ask; it never settles
-  // without a signal, which a race with a promise that does is fine with.
-  let suspendRequested = deps.suspendSignal?.aborted === true;
-  const suspended = new Promise<'suspended'>((resolve) => {
-    const signal = deps.suspendSignal;
-    if (!signal) return;
-    if (signal.aborted) {
-      resolve('suspended');
-      return;
-    }
-    signal.addEventListener(
-      'abort',
-      () => {
-        suspendRequested = true;
-        resolve('suspended');
-      },
-      { once: true }
-    );
-  });
   // What the loop is doing right now, for the heartbeat to persist — see
   // TurnStore.heartbeat. Read fresh on every tick, so it always reflects
   // the stage in flight when the tick fires, not the stage when the timer
@@ -905,31 +912,30 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       void store
         .heartbeat(iterations, stage)
         .then((requested) => {
-          if (requested) {
-            cancelRequested = true;
-            channel.requestCancel();
-          }
+          if (requested) channel.requestCancel();
         })
         .catch(() => {});
     }
   }, limits.flushMs);
-  channel.onCancel(() => {
-    cancelRequested = true;
-  });
-  // What Stop and shutdown reach into: the signal every tool call of the
-  // turn runs with (LocalToolContext.signal, the MCP client's own), so a
-  // command on the sandbox or a sub-agent's loop actually stops rather
-  // than running on after the turn has ended — and `canceled`, raced
-  // against a round so the turn ends promptly even for a tool that does
-  // not honour the signal (its work is orphaned, as a timed-out one's is).
+  // Stop and shutdown, the two ways a turn is told to stop, reach the
+  // loop as one signal: every tool call of the turn runs with it
+  // (LocalToolContext.signal, the MCP client's own), so a command on the
+  // sandbox or a sub-agent's loop actually stops rather than running on
+  // after the turn has ended, and every wait the loop has no other way out
+  // of — the model call, a tool round, a prelude step, a permission ask —
+  // ends on it. Which of the two it was is stopReason's to say.
   const turnAbort = new AbortController();
-  const canceled = new Promise<'canceled'>((resolve) => {
-    channel.onCancel(() => {
-      turnAbort.abort();
-      resolve('canceled');
-    });
-  });
-  void suspended.then(() => turnAbort.abort());
+  channel.onCancel(() => turnAbort.abort());
+  if (deps.suspendSignal?.aborted) turnAbort.abort();
+  else deps.suspendSignal?.addEventListener('abort', () => turnAbort.abort(), { once: true });
+  /**
+   * Why the turn must stop now, or null while it may go on. Shutdown wins
+   * when both came: the turn is then left for a resume, which reads the
+   * Stop off the row and ends it there. Stop pressed on another replica
+   * arrives through the heartbeat, which raises it on the channel.
+   */
+  const stopReason = (): 'suspended' | 'canceled' | null =>
+    deps.suspendSignal?.aborted ? 'suspended' : channel.cancelRequested ? 'canceled' : null;
 
   /**
    * The one way a turn finishes. `row` is how the assistant row in hand
@@ -986,6 +992,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     channel.close();
     return { status: 'suspended', error: null, iterations, ...totals };
   };
+
+  /** The way out for a stop that came while nothing was streaming. */
+  const leave = (reason: 'suspended' | 'canceled'): Promise<TurnRunResult> =>
+    reason === 'suspended' ? finalizeSuspended() : endTurn('canceled', null, 'canceled');
 
   const announceAssistant = () =>
     emit({
@@ -1137,20 +1147,16 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
               // and the clock still end the wait.
             });
         }, limits.permissionPollMs);
-        const onSuspend = () => finish('suspended');
-        let stopWatchingCancel = () => {};
+        const onStop = () => finish(stopReason() ?? 'canceled');
         cleanup = () => {
           unsubscribe();
           clearTimeout(timer);
           clearInterval(poll);
-          stopWatchingCancel();
-          deps.suspendSignal?.removeEventListener('abort', onSuspend);
+          turnAbort.signal.removeEventListener('abort', onStop);
         };
-        // Registered last: a cancel or shutdown already under way ends the
-        // wait at once.
-        stopWatchingCancel = channel.onCancel(() => finish('canceled'));
-        if (deps.suspendSignal?.aborted) onSuspend();
-        else deps.suspendSignal?.addEventListener('abort', onSuspend, { once: true });
+        // Registered last: a stop already under way ends the wait at once.
+        if (turnAbort.signal.aborted) onStop();
+        else turnAbort.signal.addEventListener('abort', onStop, { once: true });
       }
     );
     const waited = now() - startedAt;
@@ -1189,9 +1195,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
 
   try {
     for (const step of input.prelude ?? []) {
-      if (suspendRequested) return await finalizeSuspended();
-      if (cancelRequested || channel.cancelRequested)
-        return await endTurn('canceled', null, 'canceled');
+      const stop = stopReason();
+      if (stop) return await leave(stop);
       const use: LlmContentBlock = {
         type: 'tool_use',
         id: `prelude_${randomUUID()}`,
@@ -1215,11 +1220,10 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       const stepStartedAt = now();
       let outcome: McpToolResult;
       try {
-        const raced = await Promise.race([step.run(), suspended, canceled]);
+        const raced = await untilAborted(step.run(), turnAbort.signal);
         // The step's tool_use is on the row without a result: the resume
         // answers it as interrupted and runs the step again if it must.
-        if (raced === 'suspended') return await finalizeSuspended();
-        if (raced === 'canceled') return await endTurn('canceled', null, 'canceled');
+        if (raced === ABORTED) return await leave(stopReason() ?? 'canceled');
         outcome = raced;
       } catch (error) {
         outcome = {
@@ -1248,9 +1252,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
     }
 
     for (;;) {
-      if (suspendRequested) return await finalizeSuspended();
-      if (cancelRequested || channel.cancelRequested)
-        return await endTurn('canceled', null, 'canceled');
+      const stop = stopReason();
+      if (stop) return await leave(stop);
       if (now() > deadline) {
         return await endTurn(
           'interrupted',
@@ -1374,8 +1377,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       let networkRetries = 0;
       for (;;) {
         // Stop and shutdown abort the call through the turn's own signal;
-        // which of the two it was is read off suspendRequested once the
-        // call has failed.
+        // which of the two it was is read off stopReason once it has failed.
         result = await streamOrComplete(
           llm.provider,
           {
@@ -1392,7 +1394,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           { onEvent: mirror, signal: turnAbort.signal }
         );
         if (result.ok) break;
-        if (result.err.type === 'aborted' || cancelRequested) break;
+        if (result.err.type === 'aborted' || stopReason() !== null) break;
         // The history outgrew the model's window (a model with no recorded
         // window, or an estimate that ran short): fold the older part and ask
         // again rather than failing the person's turn. Twice at most, so a
@@ -1447,10 +1449,8 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       if (!result.ok) {
         // A call cut short by shutdown: the half-streamed row stays as it
         // is; the resume resets it and asks the model again.
-        if (suspendRequested) return await finalizeSuspended();
-        if (result.err.type === 'aborted' || cancelRequested) {
-          return await endTurn('canceled', null, 'canceled');
-        }
+        const stop = stopReason();
+        if (stop || result.err.type === 'aborted') return await leave(stop ?? 'canceled');
         {
           const cause = wireRequestCauseOf(result.err.cause);
           log(
@@ -1749,7 +1749,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         (use) => concurrentTools.has(use.name)
       );
       for (const group of groups) {
-        if (cancelRequested || channel.cancelRequested) break;
+        if (stopReason()) break;
         // A call that acts is alone in its group (toolGroups) unless it is
         // one of several concurrent ones (sub-agents), which are asked for
         // one after another — all before the group's calls are announced
@@ -1772,7 +1772,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           if (answer === 'timeout') refused.set(use.id, 'timeout');
           else if (isRefusal(answer)) refused.set(use.id, 'deny');
         }
-        if (canceledWhileAsking || cancelRequested || channel.cancelRequested) break;
+        if (canceledWhileAsking || stopReason()) break;
         for (const use of group) {
           if (refused.has(use.id)) continue;
           emit({
@@ -1795,7 +1795,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
         // runs on orphaned, as a timed-out one would. A round that
         // finished before the signal keeps its results — the loop's top
         // is the next stop.
-        const outcomes = await Promise.race([
+        const outcomes = await untilAborted(
           Promise.all(
             group.map(async (use) => {
               const startedAt = now();
@@ -1803,11 +1803,9 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
               return { outcome, durationMs: now() - startedAt };
             })
           ),
-          suspended,
-          canceled,
-        ]);
-        if (outcomes === 'suspended') return await finalizeSuspended();
-        if (outcomes === 'canceled') break;
+          turnAbort.signal
+        );
+        if (outcomes === ABORTED) break;
         stage = null;
         for (const [index, use] of group.entries()) {
           const { outcome, durationMs } = outcomes[index];
@@ -1845,11 +1843,14 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
           for (const discovered of discoveredToolsOfMeta(outcome.meta)) activate(discovered);
         }
       }
-      if (cancelRequested || channel.cancelRequested) {
-        // Whatever ran, ran; the transcript keeps the calls without answers
-        // and the history builder drops the dangling tool_use next time.
-        return await endTurn('canceled', null, null);
-      }
+      // Shutdown walks away from the round with the tool_use blocks on the
+      // row and no results: the resume answers them as interrupted. Stop
+      // ends the turn: whatever ran, ran; the transcript keeps the calls
+      // without answers and the history builder drops the dangling
+      // tool_use next time.
+      const stopAfterRound = stopReason();
+      if (stopAfterRound === 'suspended') return await finalizeSuspended();
+      if (stopAfterRound === 'canceled') return await endTurn('canceled', null, null);
       // Every tool_use must be answered; a break above cannot leave one
       // unanswered because we returned.
       await appendResultsRow([...results, ...attachments], produced);

@@ -2340,6 +2340,86 @@ describe('runChatTurn on shutdown', () => {
     expect(reply?.blocks.some((block) => block.type === 'tool_use')).toBe(true);
   });
 
+  it('keeps no stop listener per round, however many rounds the turn takes', async () => {
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-s-listeners');
+    const read: LocalTool = {
+      def: { name: 'code_read', description: 'reads', inputSchema: { type: 'object' } },
+      execute: async () => ({ content: [{ type: 'text', text: 'ok' }], isError: false, meta: {} }),
+    };
+    const live = new Map<AbortSignal, number>();
+    const add = jest.spyOn(AbortSignal.prototype, 'addEventListener');
+    const remove = jest.spyOn(AbortSignal.prototype, 'removeEventListener');
+    add.mockImplementation(function (this: AbortSignal, ...args) {
+      if (args[0] === 'abort') live.set(this, (live.get(this) ?? 0) + 1);
+      return EventTarget.prototype.addEventListener.apply(this, args);
+    });
+    remove.mockImplementation(function (this: AbortSignal, ...args) {
+      if (args[0] === 'abort') live.set(this, (live.get(this) ?? 0) - 1);
+      return EventTarget.prototype.removeEventListener.apply(this, args);
+    });
+    try {
+      const outcome = await runChatTurn(
+        {
+          llm: llmOf(
+            provider([...Array.from({ length: 5 }, () => toolCall('code_read', {})), text('done')])
+          ),
+          tools: [],
+          mcp: null,
+          localTools: createLocalToolSet([read]),
+          localContext,
+          suspendSignal: new AbortController().signal,
+          channel,
+          store: fake.store,
+          limits: { flushMs: 5 },
+        },
+        inputFor('turn-s-listeners')
+      );
+      expect(outcome.status).toBe('completed');
+    } finally {
+      add.mockRestore();
+      remove.mockRestore();
+    }
+    expect(Math.max(0, ...live.values())).toBeLessThanOrEqual(1);
+  });
+
+  it('leaves the turn for a resume when Stop and shutdown both come during a tool round', async () => {
+    // The Stop is on the turn row too (the cancel route writes it first),
+    // so the resume ends the turn canceled; this process only walks away.
+    const fake = fakeStore();
+    const channel = openTurnChannel('turn-s2b');
+    let started = 0;
+    const stuck: LocalTool = {
+      def: { name: 'code_run', description: 'never returns', inputSchema: { type: 'object' } },
+      execute: () => {
+        started += 1;
+        return new Promise(() => {});
+      },
+    };
+    const suspend = new AbortController();
+    const run = runChatTurn(
+      {
+        llm: llmOf(provider([toolCall('code_run', { command: 'pnpm test' }), text('never')])),
+        tools: [],
+        mcp: null,
+        localTools: createLocalToolSet([stuck]),
+        localContext,
+        suspendSignal: suspend.signal,
+        channel,
+        store: fake.store,
+        limits: { flushMs: 5, toolTimeoutMs: 300 },
+      },
+      inputFor('turn-s2b')
+    );
+    await waitUntil(() => started === 1);
+    channel.requestCancel();
+    suspend.abort();
+    const outcome = await run;
+    expect(outcome.status).toBe('suspended');
+    expect(fake.suspensions).toEqual([1]);
+    expect(fake.outcome()).toBeNull();
+  });
+
   it('suspends while parked behind a permission ask, leaving the ask on the row', async () => {
     const fake = fakeStore();
     const channel = openTurnChannel('turn-s3');
