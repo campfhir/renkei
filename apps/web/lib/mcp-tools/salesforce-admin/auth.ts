@@ -1,8 +1,8 @@
 /**
- * How the salesforce_admin_ tools reach Salesforce: the caller's own grant
- * on the admin connector (org) the call acts in — the CRM's resolution
- * (salesforce/client.ts) on the admin type's connectors, grants and
- * capability map.
+ * invariant: the salesforce_admin_ tools reach Salesforce on the caller's
+ * own grant on the admin connector (org) the call acts in. It is the CRM's
+ * resolution (salesforce/client.ts) on the admin type's connectors, grants
+ * and capability map.
  */
 
 import { SALESFORCE_ADMIN_KIND } from '@/lib/salesforce-kinds';

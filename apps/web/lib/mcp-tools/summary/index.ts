@@ -1,19 +1,17 @@
 /**
- * `daily_summary` — one call that gathers every connected surface for a
- * period, plus a `<connector>_summary` tool per provider.
+ * why: the orchestrator holds no connector knowledge. It is handed the
+ * providers this caller actually has (the MCP route already computed
+ * availability for tool registration, so the same booleans decide this) and
+ * loops. Adding a connector to the summary is adding a collector and one
+ * line in the route, which is the scalability the per-connector shape buys.
  *
- * The orchestrator holds no connector knowledge. It is handed the providers
- * this caller actually has (the MCP route already computed availability for
- * tool registration, so the same booleans decide this) and loops. Adding a
- * connector to the summary is adding a collector and one line in the route —
- * which is the scalability the per-connector shape buys.
+ * why: providers run CONCURRENTLY and a failing one costs only its own
+ * section. A morning summary that returns nothing because Confluence is down
+ * is worse than one that returns everything else and says Confluence is
+ * down.
  *
- * Providers run CONCURRENTLY and a failing one costs only its own section.
- * A morning summary that returns nothing because Confluence is down is worse
- * than one that returns everything else and says Confluence is down.
- *
- * Renkei writes no prose here — see types.ts. The output is material; the
- * calling model is the summarizer.
+ * invariant: Renkei writes no prose here (see types.ts). The output is
+ * material; the calling model is the summarizer.
  */
 
 import { z } from 'zod';
@@ -28,7 +26,6 @@ import { renderSection, type SummaryProvider, type SummarySection } from './type
 export { resolvePeriod, PERIOD_PRESETS } from './period';
 export type { SummaryProvider, SummaryCollector, SummarySection, SummaryPeriod } from './types';
 
-/** The connector key the summary tools themselves register under. */
 export const SUMMARY_CONNECTOR = 'summary';
 
 const periodSchema = {
@@ -91,7 +88,7 @@ export function registerSummaryTools(
         );
       }
 
-      // Concurrently, and each guarded: one connector failing must not take
+      // why: concurrently, and each guarded: one connector failing must not take
       // the summary with it.
       const settled = await Promise.all(
         selected.map(async (provider): Promise<SummarySection | null> => {
@@ -147,8 +144,8 @@ export function registerSummaryTools(
     }
   );
 
-  // The same collectors, individually. Someone who only wants their sprint
-  // should not pay for a mailbox round trip to get it.
+  // why: the same collectors, individually. Someone who only wants their
+  // sprint should not pay for a mailbox round trip to get it.
   for (const provider of providers) {
     server.registerTool(
       provider.toolName,

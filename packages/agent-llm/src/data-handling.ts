@@ -1,21 +1,27 @@
 /**
- * What a model configuration says about where a request's data goes and
- * what the provider keeps of it — operator-entered facts on the
+ * invariant: these are operator-entered facts on the
  * `llm_model_configs.settings` jsonb, not anything the code can verify.
- * They exist so a tool surface that reaches PHI (Mirth, OnBase, file
- * shares) can be held to a model the organization has a BAA for, and so
- * the admin roster shows at a glance which rows are not covered.
+ *
+ * why: they exist so a tool surface that reaches PHI (Mirth, OnBase, file
+ * shares) can be held to a model the organization has a BAA for, and so the
+ * admin roster shows at a glance which rows are not covered.
  */
 
-/** What the provider keeps of a request after answering it. */
+/** invariant: what the provider keeps of a request after answering it. */
 export const PROVIDER_RETENTIONS = ['none', 'abuse-monitoring', 'stored', 'unknown'] as const;
 export type ProviderRetention = (typeof PROVIDER_RETENTIONS)[number];
 
 export interface LlmDataHandling {
-  /** Free text: the region / deployment the data is processed in ("Azure East US, DataZone"). */
+  /**
+   * invariant: free text: the region or deployment the data is processed in
+   * ("Azure East US, DataZone").
+   */
   dataResidency: string | null;
   providerRetention: ProviderRetention;
-  /** The organization holds a Business Associate Agreement covering this model. */
+  /**
+   * invariant: the organization holds a Business Associate Agreement covering
+   * this model.
+   */
   baaCovered: boolean;
   notes: string | null;
 }
@@ -31,7 +37,6 @@ export function isProviderRetention(value: unknown): value is ProviderRetention 
   return typeof value === 'string' && PROVIDER_RETENTIONS.some((known) => known === value);
 }
 
-/** The data-handling fields of a model row's `settings`, defaults where absent or malformed. */
 export function dataHandlingOf(settings: unknown): LlmDataHandling {
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) {
     return { ...DEFAULT_DATA_HANDLING };
@@ -55,10 +60,9 @@ export function dataHandlingOf(settings: unknown): LlmDataHandling {
 }
 
 /**
- * Whether the admin roster should flag this row: no BAA, or the operator
- * has not said what the provider keeps. Enforcement (the
- * `phiConnectorsRequireCoveredModel` org setting) reads `baaCovered`
- * alone; the badge is wider so an unfilled row is noticed before it is
+ * why: enforcement (the `phiConnectorsRequireCoveredModel` org setting) reads
+ * `baaCovered` alone. The badge is wider, flagging also an operator who has not
+ * said what the provider keeps, so an unfilled row is noticed before it is
  * relied on.
  */
 export function dataHandlingWarning(handling: LlmDataHandling): string | null {
@@ -68,10 +72,10 @@ export function dataHandlingWarning(handling: LlmDataHandling): string | null {
 }
 
 /**
- * The tool namespaces that read protected health information: Mirth
- * message stores, OnBase documents, network file shares. A turn or run
- * offered any of these is one the `phiConnectorsRequireCoveredModel`
- * org setting applies to.
+ * security: the tool namespaces that read protected health information: Mirth
+ * message stores, OnBase documents, network file shares. A turn or run offered
+ * any of these is one the `phiConnectorsRequireCoveredModel` org setting
+ * applies to.
  */
 export const PHI_CONNECTOR_TOOL_PREFIXES = ['mirth_', 'onbase_', 'fileshare_'] as const;
 
@@ -80,11 +84,8 @@ export function isPhiConnectorTool(name: string): boolean {
 }
 
 /**
- * Why a turn or run may not proceed on this model, or null when it may:
- * the setting is on, the tool set reaches a PHI connector, and the model's
- * configuration does not record a BAA. The message names the model so the
- * person (or the run's owner) knows which roster row to fix or which model
- * to pick instead.
+ * why: the message names the model so the person (or the run's owner) knows
+ * which roster row to fix or which model to pick instead.
  */
 export function phiCoveredModelRefusal(
   required: boolean,

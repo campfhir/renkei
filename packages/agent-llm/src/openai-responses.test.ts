@@ -1,13 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The Responses API adapter's promises: contract blocks translate to this
- * dialect's item shapes and back, the tool-call round trip (function_call
- * → function_call_output) works, and Azure's header rule still applies.
- *
- * The non-streaming fixtures below are real responses captured from a live
- * Azure gpt-6-astra-1 deployment during development (see openai-responses.ts's
- * module doc) — trimmed to the fields this adapter reads, not hand-written
- * from documentation.
+ * vendor: the non-streaming fixtures below are real responses captured from a
+ * live Azure gpt-6-astra-1 deployment during development (see
+ * openai-responses.ts's module doc), trimmed to the fields this adapter reads,
+ * not hand-written from documentation.
  */
 
 import { OpenAiResponsesProvider } from './openai-responses';
@@ -103,7 +99,8 @@ describe('OpenAiResponsesProvider.complete', () => {
       store?: unknown;
     } = JSON.parse(String(init.body));
     expect(body.model).toBe('gpt-6-astra-1');
-    // Prompts and tool results may carry PHI: the provider must not keep the exchange.
+    // security: prompts and tool results may carry PHI: the provider must not
+    // keep the exchange.
     expect(body.store).toBe(false);
     expect(body.instructions).toBe('You are executing one step.');
     expect(body.input).toEqual([
@@ -255,9 +252,9 @@ describe('OpenAiResponsesProvider.complete', () => {
     if (!result.ok) {
       expect(result.err.type).toBe('provider_error');
       expect(result.err.message).toContain('The model failed to produce a response.');
-      // Even this in-body failure (a 200 HTTP status) carries the exact
-      // request sent — the whole point being no one has to guess what was
-      // sent to a dialect where "ok" and "failed" can share a status code.
+      // why: even this in-body failure (a 200 HTTP status) carries the exact
+      // request sent, so no one has to guess what was sent to a dialect where
+      // "ok" and "failed" can share a status code.
       const cause: {
         url?: unknown;
         headers?: { authorization?: unknown };

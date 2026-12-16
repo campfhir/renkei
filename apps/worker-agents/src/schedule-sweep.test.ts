@@ -1,7 +1,6 @@
 /**
- * The schedule sweep against a real database (skipped without
- * DATABASE_URL). The property that matters most: two sweeps racing the
- * same due trigger fire ONE run — the optimistic advance is the lock.
+ * invariant: the property that matters most is that two sweeps racing the
+ * same due trigger fire one run. The optimistic advance is the lock.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -15,7 +14,7 @@ const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 maybe('schedule sweep', () => {
   jest.setTimeout(20_000);
 
-  // Every suite run seeds under its own subject and ids, so nothing needs
+  // why: every suite run seeds under its own subject and ids, so nothing needs
   // deleting afterwards and a shared database never collides.
   const suiteId = randomUUID();
   const subject = `sched-subject-${suiteId.slice(0, 8)}`;
@@ -27,7 +26,7 @@ maybe('schedule sweep', () => {
   });
 
   async function seedSchedule(
-    // The default seeds the LEGACY single-recurrence shape on purpose: the
+    // why: the default seeds the legacy single-recurrence shape on purpose. The
     // sweep must keep firing pre-042 rows during a rolling deploy.
     config: Record<string, unknown> = { recurrence: { every: 'hour' }, timezone: 'UTC' }
   ): Promise<{ agentId: string; triggerId: string }> {
@@ -98,7 +97,7 @@ maybe('schedule sweep', () => {
   it('two racing sweeps fire exactly one run', async () => {
     const { agentId } = await seedSchedule();
     const queue = new InMemoryQueue();
-    // Both sweeps read the same due row before either advances it — the
+    // why: both sweeps read the same due row before either advances it, the
     // worst-case interleaving two replicas can produce.
     await Promise.all([
       createScheduleSweep(queue.producer)(),
@@ -130,15 +129,15 @@ maybe('schedule sweep', () => {
     expect(trigger.enabled).toBe(true);
     const next = trigger.nextRunAt?.getTime() ?? 0;
     expect(next).toBeGreaterThan(Date.now());
-    // The hourly rule wins the union: at most an hour out.
+    // invariant: the hourly rule wins the union, so at most an hour out.
     expect(next).toBeLessThanOrEqual(Date.now() + 61 * 60_000);
   });
 
   it('turns off a malformed schedule instead of erroring forever', async () => {
     const { agentId, triggerId } = await seedSchedule();
     const seeded = await triggerOf(agentId, triggerId);
-    // A stored recurrence this build cannot read (say, a newer deploy's
-    // shape), still due.
+    // example: a stored recurrence this build cannot read (say, a newer
+    // deploy's shape), still due.
     await getDataStore().agents.applyTriggerChanges(agentId, {
       update: [
         {

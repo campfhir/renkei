@@ -1,52 +1,56 @@
 /**
- * The briefing a person reads on Home: one document, written by a model
- * from what each of their connectors had to say, and drawn by the page
- * section by section. The model answers through `write_briefing`, and
- * what it sends is read here before anything is stored: a field that is
- * missing or the wrong shape is left out, a list is cut to its limit, and
- * a link that is not a web address is dropped. The page never draws
- * anything this module did not let through.
+ * security: what the model sends through `write_briefing` is read here before
+ * anything is stored: a field that is missing or the wrong shape is left out, a
+ * list is cut to its limit, and a link that is not a web address is dropped.
+ * The page never draws anything this module did not let through.
  *
- * Organised by what matters to the person, not by where it came from: no
- * section names a connector, and the model is told not to either.
+ * invariant: organised by what matters to the person, not by where it came
+ * from: no section names a connector, and the model is told not to either.
  */
 
 import { isRecord, isString } from '@renkei/guards';
 
-/** One thing in a list: what it is, and a line of when or why. */
 export interface BriefingItem {
   title: string;
   detail: string | null;
-  /** Where it lives, when a tool gave a link. */
+  /** invariant: null unless a tool gave a link. */
   url: string | null;
 }
 
-/** The single most important thing for the person to do today. */
+/** invariant: the single most important thing for the person to do today. */
 export interface BriefingLead {
   title: string;
   why: string;
   url: string | null;
 }
 
-/** One meeting of the day, in the person's own time. */
 export interface BriefingEvent {
-  /** When it starts: `HH:MM`, 24-hour, in the person's time zone. `00:00` for one that takes the whole day. */
+  /**
+   * invariant: `HH:MM`, 24-hour, in the person's time zone. `00:00` for one
+   * that takes the whole day.
+   */
   start: string;
   title: string;
-  /** How long it runs, when known. Never set on one that takes the whole day. */
+  /** invariant: null when not known, and always on one that takes the whole day. */
   minutes: number | null;
-  /** It takes the whole day (a holiday, a day out of office): it has no hours of its own. */
+  /**
+   * invariant: one that takes the whole day (a holiday, a day out of office)
+   * has no hours of its own.
+   */
   allDay: boolean;
-  /** The meeting was canceled. Left out when it was not. */
+  /** invariant: left out when the meeting was not canceled. */
   canceled?: boolean;
 }
 
-/** A count worth showing as a figure: "12 new emails, 3 want a reply". */
+/** example: "12 new emails, 3 want a reply". */
 export interface BriefingFigure {
-  /** What is counted: "New email". */
+  /** example: "New email". */
   label: string;
   total: number;
-  /** The part of the total that needs the person, and what to call it. */
+  /**
+   * invariant: the part of the total that needs the person, and what to call
+   * it.
+   */
   part: number | null;
   partLabel: string | null;
 }
@@ -58,7 +62,7 @@ export interface BriefingDocument {
   day: BriefingEvent[];
   figures: BriefingFigure[];
   goodToKnow: BriefingItem[];
-  /** Things the person might ask next, in their own voice. */
+  /** invariant: things the person might ask next, in their own voice. */
   prompts: string[];
 }
 
@@ -83,7 +87,6 @@ export const EMPTY_BRIEFING: BriefingDocument = {
   prompts: [],
 };
 
-/** Trimmed, on one line, cut at `max` with an ellipsis; null when nothing is left. */
 function text(value: unknown, max: number): string | null {
   if (!isString(value)) return null;
   const line = value.replace(/\s+/g, ' ').trim();
@@ -91,7 +94,7 @@ function text(value: unknown, max: number): string | null {
   return line.length > max ? `${line.slice(0, max - 1).trimEnd()}…` : line;
 }
 
-/** A web address, or nothing: the page makes a link of it. */
+/** security: a web address, or nothing: the page makes a link of it. */
 function link(value: unknown): string | null {
   if (!isString(value)) return null;
   try {
@@ -127,7 +130,8 @@ function event(value: unknown): BriefingEvent | null {
   if (!isRecord(value)) return null;
   const title = text(value.title, BRIEFING_LIMITS.titleChars);
   if (!title) return null;
-  // A whole day needs no start, and whatever start or length came with it means nothing.
+  // why: a whole day needs no start, and whatever start or length came with it
+  // means nothing.
   const canceled = value.canceled === true ? { canceled: true } : {};
   if (value.allDay === true)
     return { start: '00:00', title, minutes: null, allDay: true, ...canceled };
@@ -148,15 +152,14 @@ function figure(value: unknown): BriefingFigure | null {
   if (!label || total === null) return null;
   const part = count(value.part);
   const partLabel = text(value.partLabel, 40);
-  // A part needs its name and cannot outnumber the whole.
+  // invariant: a part needs its name and cannot outnumber the whole.
   const split = part !== null && partLabel !== null && part <= total;
   return { label, total, part: split ? part : null, partLabel: split ? partLabel : null };
 }
 
 /**
- * What a model sent (or what was stored), as a briefing the page can
- * draw. Null when it is not an object at all; otherwise whatever of it
- * holds up, the day in the order it happens.
+ * invariant: null only when it is not an object at all; otherwise whatever of
+ * it holds up. Reads what a model sent and what was stored alike.
  */
 export function parseBriefingDocument(value: unknown): BriefingDocument | null {
   if (!isRecord(value)) return null;
@@ -165,7 +168,7 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
     lead: lead(value.lead),
     waitingOnYou: listOf(value.waitingOnYou, limits.listItems, item),
     waitingOnOthers: listOf(value.waitingOnOthers, limits.listItems, item),
-    // Whole days first, then the day in the order it happens.
+    // invariant: whole days first, then the day in the order it happens.
     day: listOf(value.day, limits.events, event).sort(
       (a, b) => Number(b.allDay) - Number(a.allDay) || a.start.localeCompare(b.start)
     ),
@@ -175,7 +178,7 @@ export function parseBriefingDocument(value: unknown): BriefingDocument | null {
   };
 }
 
-/** Whether a briefing has anything to say: an empty one reads "nothing needs you". */
+/** invariant: a briefing with nothing to say reads "nothing needs you". */
 export function isQuietBriefing(briefing: BriefingDocument): boolean {
   return (
     briefing.lead === null &&
@@ -197,7 +200,10 @@ const ITEM_SCHEMA = {
   required: ['title'],
 };
 
-/** The one tool the merging model is given, and must call: its input is the briefing. */
+/**
+ * invariant: the one tool the merging model is given, and must call. Its input
+ * is the briefing.
+ */
 export const WRITE_BRIEFING_TOOL = 'write_briefing';
 
 export const WRITE_BRIEFING_DEF = {

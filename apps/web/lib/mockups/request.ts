@@ -1,10 +1,8 @@
 /**
- * What a mockup is, as the model asks for it: a title, a format, the
- * source, and the width it was designed at. Pure — the tool that takes
- * the request (lib/chat/mockup-tools.ts), the route that serves it
- * (app/api/.../mockups) and the thread that finds it again in a stored
- * tool call (lib/chat/segment.ts) all read it through here, so a call the
- * tool accepted is always one the thread can draw.
+ * invariant: pure. The tool that takes the request (lib/chat/mockup-tools.ts),
+ * the route that serves it (app/api/.../mockups) and the thread that finds it
+ * again in a stored tool call (lib/chat/segment.ts) all read it through here,
+ * so a call the tool accepted is always one the thread can draw.
  */
 
 export const MOCKUP_TOOL = 'chat_show_mockup';
@@ -26,16 +24,16 @@ export interface MockupRequest {
   title: string;
   format: MockupFormat;
   source: string;
-  /** Extra CSS, after the reset; '' when none. Tailwind directives work in react and html. */
+  /** invariant: goes after the reset; '' when none. Tailwind directives work in react and html. */
   css: string;
-  /** The viewport width the design is laid out at, in CSS pixels. */
+  /** invariant: the viewport width the design is laid out at, in CSS pixels. */
   width: number;
-  /** A fixed viewport height, or null to let the page be as tall as its content. */
+  /** invariant: null lets the page be as tall as its content. */
   height: number | null;
   /**
-   * Whether the card in the thread is live: laid out at the card's own
-   * width and pressed where it sits, rather than a scaled-down picture of
-   * a design that opens full screen to be used.
+   * invariant: true means the card in the thread is live: laid out at the
+   * card's own width and pressed where it sits, rather than a scaled-down
+   * picture of a design that opens full screen to be used.
    */
   interactive: boolean;
 }
@@ -99,16 +97,15 @@ export function parseMockupRequest(input: unknown): MockupParse {
   };
 }
 
-/** The module a react mockup imports Renkei's own components from (packages/ui). */
 export const MOCKUP_UI_MODULE = '@renkei/ui';
 
 export type MockupTheme = 'light' | 'dark';
 
 /**
- * Whether a mockup is drawn in the theme of the person looking at it. One
- * built from Renkei's components, or one that says what it looks like in
- * the dark (`dark:` classes), is; any other was designed for a white page
- * and stays on one — on a dark page its dark text would vanish.
+ * why: a mockup built from Renkei's components, or one that says what it looks
+ * like in the dark (`dark:` classes), is drawn in the theme of the person
+ * looking at it. Any other was designed for a white page and stays on one: on a
+ * dark page its dark text would vanish.
  */
 export function followsTheme(request: MockupRequest): boolean {
   if (request.format === 'svg') return false;

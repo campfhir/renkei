@@ -1,10 +1,7 @@
 /**
- * Code space services — the `sandbox_services` row (migration 122) that
- * describes a container this worker created on its Docker engine
- * (services.ts), through the data store (`sandboxServices`). Every read and
- * write is scoped by subject, the same no-cross-caller discipline as
- * sandbox_workspaces; the sweep's walks are the ones that are not.
- * Lifetimes are decided here.
+ * invariant: every read and write is scoped by subject, the same
+ * no-cross-caller discipline as sandbox_workspaces; the sweep's walks are the
+ * ones that are not. Lifetimes are decided here.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -94,7 +91,10 @@ export async function updateService(
   await services().update(id, input);
 }
 
-/** Any use extends the lifetime: a service the space's commands are talking to is not stale. */
+/**
+ * why: any use extends the lifetime: a service the space's commands are
+ * talking to is not stale.
+ */
 export async function touchServices(ids: string[]): Promise<void> {
   if (ids.length === 0) return;
   await services().touch(ids, { lastUsedAt: new Date(), expiresAt: expiryFromNow() });
@@ -104,12 +104,12 @@ export async function deleteServiceById(id: string): Promise<void> {
   await services().deleteById(id);
 }
 
-/** Rows past their expiry — the sweep stops and removes each one's container, then the row. */
+/** invariant: the sweep stops and removes each one's container, then the row. */
 export async function listExpiredServices(limit: number): Promise<StoredService[]> {
   return (await services().listExpired(new Date(), limit)).map(toStored);
 }
 
-/** Every container id a row still claims — for the sweep to tell an orphaned container from a claimed one. */
+/** why: lets the sweep tell an orphaned container from a claimed one. */
 export async function listClaimedContainerIds(): Promise<Set<string>> {
   return new Set(await services().listClaimedContainerIds());
 }

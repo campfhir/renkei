@@ -1,15 +1,15 @@
 /**
- * The sentence a voice is tried out with, in the language it will speak:
- * a Chinese voice is heard saying Chinese, not English with an accent. One
- * fixed sentence per language, written here rather than asked of a model,
- * so the sample is instant and always the same. A language without one
- * falls back to English — the voice still plays, and the vendor's
- * multilingual voices read it well.
+ * why: a voice is tried out in the language it will speak, so a Chinese
+ * voice is heard saying Chinese, not English with an accent. One fixed
+ * sentence per language, written here rather than asked of a model, so the
+ * sample is instant and always the same. A language without one falls back
+ * to English: the voice still plays, and the vendor's multilingual voices
+ * read it well.
  */
 
 const ENGLISH = 'Hello — this is how replies will sound in your chats.';
 
-/** By language subtag; a full tag wins where one language is written two ways. */
+/** invariant: keyed by language subtag; a full tag wins where one language is written two ways. */
 const PHRASES: Record<string, string> = {
   en: ENGLISH,
   af: 'Hallo. So sal antwoorde in jou geselsies klink.',
@@ -83,7 +83,7 @@ const PHRASES: Record<string, string> = {
   ur: 'السلام علیکم۔ آپ کی چیٹ میں جوابات ایسے سنائی دیں گے۔',
   uz: 'Salom. Suhbatlaringizdagi javoblar shunday eshitiladi.',
   vi: 'Xin chào. Đây là cách các câu trả lời sẽ được đọc trong cuộc trò chuyện của bạn.',
-  // Cantonese, not Standard Written Chinese read with a Cantonese accent —
+  // why: Cantonese, not Standard Written Chinese read with a Cantonese accent:
   // 呢個/嗰陣/嘅/讀出嚟 are colloquial Cantonese, not Mandarin phrasing. `yue`
   // is Cantonese's own language subtag (the vendor's Mainland voices use
   // `yue-CN`); `zh-HK`/`zh-MO` are the Hong Kong/Macao ones below.
@@ -95,7 +95,6 @@ const PHRASES: Record<string, string> = {
   zu: 'Sawubona. Izimpendulo zizozwakala kanje ezingxoxweni zakho.',
 };
 
-/** The sample sentence for a BCP-47 tag: the full tag's, else its language's, else English. */
 export function samplePhrase(locale: string): string {
   const [language = '', region = ''] = locale.split(/[-_]/);
   const exact = PHRASES[`${language.toLowerCase()}-${region.toUpperCase()}`];

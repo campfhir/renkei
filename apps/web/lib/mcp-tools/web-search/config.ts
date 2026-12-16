@@ -1,23 +1,22 @@
 /**
- * The web-search connector's configuration: one org-wide Azure OpenAI (or
- * OpenAI) Responses API endpoint whose built-in `web_search` tool answers
- * `web_search` calls. Stored as a `connector_configs` row like embeddings
- * and Mistral OCR — one endpoint, one deployment, one key, no per-user
- * sign-in — because the provider has nothing per-user to grant: every
- * search runs under the org's key, and the org's own settings (location,
- * domain lists) shape what comes back.
+ * why: stored as one org-wide `connector_configs` row like embeddings and
+ * Mistral OCR (one endpoint, one deployment, one key, no per-user sign-in)
+ * because the provider has nothing per-user to grant. Every search runs
+ * under the org's key, and the org's own settings (location, domain lists)
+ * shape what comes back.
  *
- * Settings (inspectable jsonb) and secrets (sealed) keys, mirrored by the
- * admin route at app/api/admin/connectors/web-search/route.ts:
+ * invariant: settings (inspectable jsonb) and secrets (sealed) keys,
+ * mirrored by the admin route at
+ * app/api/admin/connectors/web-search/route.ts:
  *   settings.baseUrl         the Responses surface's base: for Azure AI
  *                            Foundry https://{resource}.openai.azure.com/openai/v1
- *   settings.model           the DEPLOYMENT name on Azure (e.g. gpt-5.5)
+ *   settings.model           the deployment name on Azure (such as gpt-5.5)
  *   settings.apiVersion      optional ?api-version= for surfaces that demand it
  *   settings.reasoningEffort optional reasoning.effort (agentic search on
  *                            reasoning models; blank = the model's default)
  *   settings.userLocation    optional approximate location the results are
  *                            tuned to (country/city/region/timezone)
- *   settings.allowedDomains  optional allowlist — results come only from these
+ *   settings.allowedDomains  optional allowlist: results come only from these
  *   settings.blockedDomains  optional blocklist
  *   secrets.apiKey           the resource's API key
  */
@@ -26,21 +25,20 @@ import { loadKeyring } from '@renkei/crypto';
 import { readConnectorConfigCached } from '@renkei/connector-config';
 import { isRecord } from '@renkei/guards';
 
-/** The connector key the web-search capability registers under. */
 export const WEB_SEARCH_CONNECTOR = 'web-search';
 
-/** Azure's own ceiling on the allowlist; the blocklist gets the same cap. */
+/** vendor: Azure's own ceiling on the allowlist; the blocklist gets the same cap. */
 export const MAX_DOMAIN_LIST = 100;
 
-/** The reasoning.effort values the Responses API accepts. */
+/** vendor: the reasoning.effort values the Responses API accepts. */
 export const REASONING_EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 
 export interface WebSearchLocation {
-  /** Two-letter ISO 3166-1 country code. */
+  /** invariant: two-letter ISO 3166-1 country code. */
   country?: string;
   city?: string;
   region?: string;
-  /** IANA time zone identifier. */
+  /** invariant: IANA time zone identifier. */
   timezone?: string;
 }
 
@@ -60,11 +58,13 @@ function trimmedString(value: unknown): string | null {
 }
 
 /**
- * A domain as Azure wants it: bare host, no scheme, no path, lowercased.
- * Admins and models both paste URLs, so `https://www.who.int/news` becomes
- * `www.who.int`. Anything that is not a plausible hostname is dropped —
- * a malformed entry silently narrowing a search to nothing is worse than
- * ignoring it.
+ * vendor: Azure wants a bare host, no scheme, no path, lowercased.
+ *
+ * example: admins and models both paste URLs, so `https://www.who.int/news`
+ * becomes `www.who.int`.
+ *
+ * why: anything that is not a plausible hostname is dropped. A malformed
+ * entry silently narrowing a search to nothing is worse than ignoring it.
  */
 export function normalizeDomain(value: string): string | null {
   let host = value.trim().toLowerCase();
@@ -78,7 +78,7 @@ export function normalizeDomain(value: string): string | null {
   return host;
 }
 
-/** A stored or submitted domain list: an array, or a newline/comma/space-separated string. */
+/** invariant: takes an array, or a newline/comma/space-separated string. */
 export function parseDomainList(value: unknown): string[] {
   const raw: unknown[] = Array.isArray(value)
     ? value
@@ -94,14 +94,13 @@ export function parseDomainList(value: unknown): string[] {
   return out.slice(0, MAX_DOMAIN_LIST);
 }
 
-/** True when `domain` is `allowed` itself or a subdomain of it. */
 export function domainWithin(domain: string, allowed: string): boolean {
   return domain === allowed || domain.endsWith(`.${allowed}`);
 }
 
 /**
- * A location object from settings or a tool argument: only the four fields
- * the API knows, each a non-blank string; null when nothing usable is set.
+ * invariant: only the four fields the API knows, each a non-blank string;
+ * null when nothing usable is set.
  */
 export function parseLocation(value: unknown): WebSearchLocation | null {
   if (!isRecord(value)) return null;
@@ -123,10 +122,8 @@ export function parseReasoningEffort(value: unknown): string | null {
 }
 
 /**
- * The org's web-search configuration, or null when it is not provisioned,
- * disabled, or missing a required field — callers then register no tool.
- * Cached briefly through readConnectorConfigCached, same as every other
- * per-call connector lookup.
+ * invariant: null when web search is not provisioned, disabled, or missing
+ * a required field; callers then register no tool.
  */
 export async function resolveWebSearchConfig(): Promise<WebSearchConfig | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
@@ -140,10 +137,8 @@ export async function resolveWebSearchConfig(): Promise<WebSearchConfig | null> 
 }
 
 /**
- * A stored connector_configs row's settings and secrets → the config a
- * search runs with, or null when a required field is missing. Whether the
- * connector is enabled is the caller's question: the admin form's test
- * search runs on a saved but disabled configuration too.
+ * why: whether the connector is enabled is the caller's question. The admin
+ * form's test search runs on a saved but disabled configuration too.
  */
 export function webSearchConfigFrom(stored: {
   settings: Record<string, unknown>;

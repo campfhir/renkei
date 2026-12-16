@@ -1,22 +1,22 @@
 /**
- * Two Jira summaries, because they answer different questions.
+ * invariant: `sprint` is a STATE: what is running right now, when it ends,
+ * and how it is tracking. Its period is the sprint's own start and end, not
+ * the caller's window. Asking for "yesterday" still means the sprint you are
+ * in, and filtering it by yesterday would return a fragment of a thing whose
+ * whole point is its shape.
  *
- * `sprint` is a STATE: what is running right now, when it ends, and how it is
- * tracking. Its period is the sprint's own start and end, not the caller's
- * window — asking for "yesterday" still means the sprint you are in, and
- * filtering it by yesterday would return a fragment of a thing whose whole
- * point is its shape.
+ * invariant: `work items` is a WINDOW: what actually moved between two
+ * instants, regardless of sprint. That is the one that honours the period,
+ * and the one to ask when the question is "what happened while I was away".
  *
- * `work items` is a WINDOW: what actually moved between two instants,
- * regardless of sprint. That is the one that honours the period, and the one
- * to ask when the question is "what happened while I was away".
+ * vendor: the Agile API can only reach sprints through a board id.
  *
- * Sprint dates come off the issues rather than a board: the Agile API can
- * only reach sprints through a board id, and a summary should not have to
- * ask which of an org's boards a person means. The sprint custom field on an
- * issue already carries the name, state and dates, so one field lookup gets
- * them with no board involved. If that lookup fails the issues still list —
- * dates are worth having, not worth failing over.
+ * why: sprint dates come off the issues rather than a board, because a
+ * summary should not have to ask which of an org's boards a person means.
+ * The sprint custom field on an issue already carries the name, state and
+ * dates, so one field lookup gets them with no board involved. If that
+ * lookup fails the issues still list: dates are worth having, not worth
+ * failing over.
  */
 
 import { jiraFetch, type MCPToolContext } from '../common';
@@ -24,7 +24,7 @@ import { MAX_ITEMS_PER_SECTION, type SummaryPeriod, type SummarySection } from '
 import { sprintProgress, sprintWindow } from '../jira/sprint-window';
 import { isRecord } from '@renkei/guards';
 
-/** Jira's own id for the Agile sprint field; the customfield number varies per site. */
+/** vendor: Jira's own id for the Agile sprint field; the customfield number varies per site. */
 const SPRINT_FIELD_SCHEMA = 'com.pyxis.greenhopper.jira:gh-sprint';
 
 interface JiraIssue {
@@ -55,7 +55,7 @@ function issueLine(issue: JiraIssue): string {
   return `${issue.key} [${status}]${priority ? ` (${priority})` : ''} ${issue.fields.summary ?? ''}`.trim();
 }
 
-/** The site's sprint custom field id, or null when it cannot be resolved. */
+/** invariant: null when the site's sprint custom field id cannot be resolved. */
 async function sprintFieldId(context: MCPToolContext): Promise<string | null> {
   if (!context.jiraAuth) return null;
   const response = await jiraFetch(
@@ -74,7 +74,6 @@ async function sprintFieldId(context: MCPToolContext): Promise<string | null> {
   return null;
 }
 
-/** The active sprint carried on an issue, if any. */
 function activeSprintOf(issues: JiraIssue[], fieldId: string | null): SprintInfo | null {
   if (!fieldId) return null;
   for (const issue of issues) {
@@ -144,9 +143,9 @@ export async function collectSprint(
     return { connector: 'jira', label: 'Sprint', lines: [], omitted: 'Jira did not answer' };
   }
 
-  // `!=` never matches an empty field in JQL, so without the EMPTY arm the
-  // unassigned work — the items a sprint most needs someone to pick up —
-  // would silently drop out of the "elsewhere" list.
+  // vendor: `!=` never matches an empty field in JQL, so without the EMPTY
+  // arm the unassigned work, the items a sprint most needs someone to pick
+  // up, would silently drop out of the "elsewhere" list.
   const others = await searchJql(
     context,
     'sprint in openSprints() AND (assignee != currentUser() OR assignee is EMPTY) ' +
@@ -202,9 +201,9 @@ export async function collectWorkItems(
   context: MCPToolContext,
   period: SummaryPeriod
 ): Promise<SummarySection | null> {
-  // Jira's JQL takes minute precision in the site's own timezone; the ISO
-  // instants are converted rather than passed through, since a raw ISO string
-  // is rejected outright.
+  // vendor: Jira's JQL takes minute precision in the site's own timezone; the
+  // ISO instants are converted rather than passed through, since a raw ISO
+  // string is rejected outright.
   const asJql = (iso: string): string => iso.slice(0, 16).replace('T', ' ');
 
   const issues = await searchJql(

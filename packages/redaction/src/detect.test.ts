@@ -1,11 +1,9 @@
 /**
- * What the detectors find, and — more importantly — what they leave alone.
- *
- * The false-positive suite is the larger half on purpose. A missed identifier
- * is one leak; a detector that rewrites Jira keys, order numbers and release
- * dates produces a gateway whose output nobody trusts, and the response to
- * that is to switch the whole thing off. So every "does not touch" case below
- * is drawn from text these tools actually return.
+ * why: the false-positive suite is the larger half on purpose. A missed
+ * identifier is one leak; a detector that rewrites Jira keys, order
+ * numbers and release dates produces a gateway whose output nobody trusts,
+ * and the response to that is to switch the whole thing off. So every
+ * "does not touch" case below is drawn from text these tools return.
  */
 
 import { detect, DEFAULT_DETECTORS, LABEL_CARD, LABEL_DOB, LABEL_MRN, LABEL_SSN } from './detect';
@@ -23,7 +21,7 @@ describe('social security numbers', () => {
 
   it('finds nine bare digits only when labelled as an SSN', () => {
     expect(values('SSN: 123456789')).toEqual(['123456789']);
-    // Nine digits with nothing saying what they are: an order number, a
+    // why: nine digits with nothing saying what they are: an order number, a
     // build id, an account. Guessing here is how legitimate data gets eaten.
     expect(labels('Reference 123456789 shipped')).toEqual([]);
   });
@@ -37,7 +35,7 @@ describe('social security numbers', () => {
   });
 
   it('leaves ordinary hyphenated numbers alone', () => {
-    // Every one of these appears in real tool output.
+    // why: every one of these appears in real tool output.
     expect(labels('Issue PROJ-1234 is blocked')).toEqual([]);
     expect(labels('Released 2026-08-13 at 14:02')).toEqual([]);
     expect(labels('Invoice 4521-99 for 2026')).toEqual([]);
@@ -57,13 +55,13 @@ describe('payment cards', () => {
   });
 
   it('ignores long identifiers with no issuer prefix', () => {
-    // Passes Luhn by luck; is a meeting id, not a card.
+    // why: passes Luhn by luck; is a meeting id, not a card.
     expect(labels('Zoom meeting 9999999999998')).toEqual([]);
     expect(labels('Tracking 1Z999AA10123456784')).toEqual([]);
   });
 
   it('leaves a UUID alone when its leading groups read as a card', () => {
-    // 4111-1111-1111-1111 passes Luhn with a Visa prefix.
+    // why: 4111-1111-1111-1111 passes Luhn with a Visa prefix.
     const link =
       'Review: https://renkei.example/jira-admin/changes/41111111-1111-1111-b70d-87dc54bc4203';
     expect(labels(link)).toEqual([]);
@@ -81,28 +79,29 @@ describe('medical record numbers', () => {
   it('replaces the number and keeps the label readable', () => {
     const [finding] = detect('MRN: 4417732', { detectors: ['mrn'] });
     expect(finding?.value).toBe('4417732');
-    // The word MRN is outside the span, so the result still says what was
-    // removed rather than becoming an opaque blob.
+    // why: the word MRN is outside the span, so the result still says what
+    // was removed instead of becoming an opaque blob.
     expect(finding?.start).toBe('MRN: '.length);
   });
 
   it('catches a short record number behind its label', () => {
-    // A four-character minimum silently skipped `MRN 123`. Behind an explicit
-    // label the token is the number, so length is the wrong thing to gate on.
+    // why: a four-character minimum silently skipped `MRN 123`. Behind an
+    // explicit label the token is the number, so length is the wrong thing to
+    // gate on.
     expect(values('MRN 123')).toEqual(['123']);
     expect(values('MRN: 1234-05')).toEqual(['1234-05']);
     expect(values('MRN 12')).toEqual(['12']);
   });
 
   it('does not capture prose that follows the label', () => {
-    // The digit requirement is what makes the short minimum safe.
+    // why: the digit requirement is what makes the short minimum safe.
     expect(labels('MRN is not recorded')).toEqual([]);
     expect(labels('MRN unknown at intake')).toEqual([]);
     expect(labels('Chart number pending')).toEqual([]);
   });
 
   it('never guesses at a bare number', () => {
-    // There is no universal MRN format. Anything else is someone's ticket.
+    // why: there is no universal MRN format. Anything else is someone's ticket.
     expect(labels('Record 4417732 updated')).toEqual([]);
     expect(labels('Build 8821349')).toEqual([]);
   });
@@ -112,7 +111,7 @@ describe('medical record numbers', () => {
   });
 
   it('survives a malformed org format instead of throwing', () => {
-    // A typo in a settings row must not take down every tool call.
+    // why: a typo in a settings row must not take down every tool call.
     expect(() =>
       detect('MRN: 4417732', { detectors: ['mrn'], mrnFormats: ['([unclosed'] })
     ).not.toThrow();
@@ -120,8 +119,8 @@ describe('medical record numbers', () => {
   });
 
   it('treats a pasted regular expression as harmless text', () => {
-    // Admin-supplied regex is not accepted anywhere; a pasted one matches
-    // itself literally rather than running as a pattern.
+    // security: admin-supplied regex is not accepted anywhere; a pasted one
+    // matches itself literally instead of running as a pattern.
     expect(labels('Record 4417732 updated', ['mrn'], ['\\d+'])).toEqual([]);
   });
 });
@@ -135,7 +134,7 @@ describe('dates of birth', () => {
   });
 
   it('never touches a bare date', () => {
-    // Every Jira issue, every mail header, every sprint. Redacting these
+    // why: every Jira issue, every mail header, every sprint. Redacting these
     // would make the product useless within one tool call.
     expect(labels('Created 2026-08-13, due 09/01/2026')).toEqual([]);
     expect(labels('Sprint ends March 14, 2026')).toEqual([]);
@@ -152,15 +151,15 @@ describe('patient names', () => {
   });
 
   it('leaves colleagues, vendors and customers alone', () => {
-    // This is the whole reason the detector is label-scoped. These names are
-    // what the tools are for.
+    // why: this is the whole reason the detector is label-scoped. These names
+    // are what the tools are for.
     expect(withNames('Assigned to Dana Whitfield')).toEqual([]);
     expect(withNames('Vendor rep Alex Reyes will follow up')).toEqual([]);
     expect(withNames('Reported by Priya Raman, reviewed by Tom Okafor')).toEqual([]);
   });
 
   it('does not mistake product language for a person', () => {
-    // "Patient Portal is down" must not read as a patient called Portal.
+    // why: "Patient Portal is down" must not read as a patient called Portal.
     expect(withNames('Patient Portal is down')).toEqual([]);
     expect(withNames('Patient Access team triaged it')).toEqual([]);
     expect(withNames('Patient Safety review scheduled')).toEqual([]);
@@ -172,7 +171,7 @@ describe('patient names', () => {
   });
 
   it('misses an unlabelled mention, which is the known limit', () => {
-    // Documented rather than pretended away: without a marker there is no
+    // why: documented, not pretended away: without a marker there is no
     // deterministic way to tell this from a colleague's name.
     expect(withNames('Spoke with Mr. Smith again Tuesday')).toEqual([]);
   });
@@ -180,14 +179,14 @@ describe('patient names', () => {
 
 describe('overlaps and repeat passes', () => {
   it('prefers the labelled reading when two detectors claim the same text', () => {
-    // The number satisfies Luhn and sits behind an MRN label; it is an MRN.
+    // why: the number satisfies Luhn and sits behind an MRN label; it is an MRN.
     const found = detect('MRN: 4111111111111111', { detectors: ['mrn', 'card'] });
     expect(found).toHaveLength(1);
     expect(found[0]?.label).toBe(LABEL_MRN);
   });
 
   it('does not re-read text it already replaced', () => {
-    // Redaction must be idempotent: a token is not an identifier.
+    // invariant: redaction must be idempotent: a token is not an identifier.
     expect(labels('SSN [SSN-4f3a91b2] on file')).toEqual([]);
     expect(labels('MRN: [MRN-2b91c4de]')).toEqual([]);
   });
@@ -201,8 +200,8 @@ describe('overlaps and repeat passes', () => {
   });
 
   it('finds nothing in ordinary engineering prose', () => {
-    // A whole realistic tool result with no PHI in it must come back
-    // untouched — the common case, and the one that has to stay cheap.
+    // why: a whole realistic tool result with no PHI in it must come back
+    // untouched: the common case, and the one that has to stay cheap.
     const issue = [
       'PROJ-4821: Deploy fails on 2026-08-13 after bumping to 1.2.3',
       'Assigned to Dana Whitfield, reported by Priya Raman.',

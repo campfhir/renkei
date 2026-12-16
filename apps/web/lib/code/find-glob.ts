@@ -1,9 +1,10 @@
 /**
- * The composer's `@` query as the glob the sandbox worker's `find`
- * takes (rg --glob): the typed text anywhere in a path, with glob
- * syntax stripped from it — a bracket or a star in what somebody typed
- * is a character they want, not a pattern — and no leading slash or
- * backslash, which the worker refuses (validateGlob).
+ * why: glob syntax is stripped from the composer's `@` query, because a
+ * bracket or a star in what somebody typed is a character they want, not a
+ * pattern.
+ *
+ * vendor: the sandbox worker's `find` takes an rg --glob and refuses a
+ * leading slash or backslash (validateGlob).
  */
 
 const QUERY_MAX_CHARS = 200;

@@ -1,5 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/** The Mirth, OnBase and Zoom preview lookups, with mocked clients. */
 
 import type { MCPToolContext } from './common';
 import { lookupNames } from './lookup';
@@ -70,9 +69,9 @@ describe('mirth lookups', () => {
       [nameKey('xml length', 'f1')]: '38',
       [nameKey('xml link', 'f1')]: 'https://renkei.example/api/sandbox/files/f1',
     });
-    // The card links to the document; it is not handed the XML to draw.
+    // why: the card links to the document; it is not handed the XML to draw.
     expect(JSON.stringify(names)).not.toContain('<user>');
-    // A file that cannot be read leaves the card to say so; the other names still come.
+
     const missing = await lookupNames(c, 'mirth_update_user', {
       instanceId: INSTANCE,
       userId: 5,

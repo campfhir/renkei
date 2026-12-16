@@ -1,39 +1,35 @@
 /**
- * LLM keyword enrichment for the lexical index.
- *
- * The tsvector built at ingest ranks a chunk by the words it happens to
- * contain. A document is often ABOUT something it never quite says: a
- * Jira ticket whose description names the product by nickname, a mail
+ * why: the tsvector built at ingest ranks a chunk by the words it happens
+ * to contain, and a document is often about something it never quite says:
+ * a Jira ticket whose description names the product by nickname, a mail
  * thread that discusses "the renewal" without once writing "vendor
  * contract", a design doc that spells out an acronym exactly once, in the
- * intro chunk. Asking the org's default model for the keywords and phrases
- * a person would search for — proper nouns, identifiers, topic phrases —
- * and indexing those at weight B (above the body, below the title) lets
- * the lexical arm find a document by what it is about, not only by what
- * it literally says.
+ * intro chunk. The org's default model is asked for the keywords a person
+ * would search for, and indexing those at weight B (above the body, below
+ * the title) lets the lexical arm find a document by what it is about.
  *
- * One call per OBJECT, not per chunk, on the object's whole text (capped):
- * the keywords describe the document, every chunk of it carries them, and
- * that costs a 60k-char page one call rather than thirty.
+ * why: one call per object, not per chunk, on the object's whole text
+ * (capped). The keywords describe the document, every chunk of it carries
+ * them, and a 60k-char page costs one call rather than thirty.
  *
- * Off by default, as an org setting (`knowledgeKeywordEnrichment`): it is
- * one model call per indexed item, which for a mailbox backfill is the
- * dominant cost of ingestion, so an org opts in knowing that. And even
- * when on, items below `knowledgeKeywordMinChars` are not sent: a
- * one-line chat message or a two-sentence mail has nothing a model can
- * add over its own words, and skipping them is the difference between
- * paying per document and paying per message.
+ * why: off by default, as an org setting (`knowledgeKeywordEnrichment`).
+ * It is one model call per indexed item, which for a mailbox backfill is
+ * the dominant cost of ingestion, so an org opts in knowing that. Even when
+ * on, items below `knowledgeKeywordMinChars` are not sent: a one-line chat
+ * message or a two-sentence mail has nothing a model can add over its own
+ * words, and skipping them is the difference between paying per document
+ * and paying per message.
  *
- * Failure policy: enrichment, never a gate. No default model, the setting
- * off, a timeout, a malformed reply — each of those means "no keywords
- * this time", and the object still indexes with its title and body. An
- * LLM outage must not stop the index from growing.
+ * invariant: enrichment, never a gate. No default model, the setting off, a
+ * timeout, a malformed reply: each means "no keywords this time", and the
+ * object still indexes with its title and body. An LLM outage must not stop
+ * the index from growing.
  *
- * The keywords are stored in the clear (`knowledge_chunks.keywords`),
- * which is the same at-rest trade-off the tsvector already makes (see
- * migration 079), extended by one notch: a phrase is more legible than a
- * lexeme. What they are for — the lexical index and a "Keywords" line on
- * the result card — needs them readable.
+ * security: the keywords are stored in the clear
+ * (`knowledge_chunks.keywords`), the same at-rest trade-off the tsvector
+ * already makes (see migration 079) extended by one notch: a phrase is more
+ * legible than a lexeme. The lexical index and the "Keywords" line on the
+ * result card need them readable.
  */
 
 import { getOrgSettings } from '@renkei/settings';
@@ -47,18 +43,18 @@ export interface KeywordExtractor {
 }
 
 /**
- * How much of an object the model sees. A document's identifying terms
- * cluster at the front (title, summary, description, first sections), so
- * a cap here loses little and bounds the per-object cost; 12k chars is a
- * few thousand tokens for any current model.
+ * why: a document's identifying terms cluster at the front (title, summary,
+ * description, first sections), so capping what the model sees loses little
+ * and bounds the per-object cost. 12k chars is a few thousand tokens for
+ * any current model.
  */
 export const KEYWORD_INPUT_MAX_CHARS = 12_000;
 export const MAX_KEYWORDS = 20;
-/** A "keyword" longer than this is a sentence, and would swamp the weight-B slot. */
+/** why: a "keyword" longer than this is a sentence, and would swamp the weight-B slot. */
 const MAX_KEYWORD_CHARS = 60;
-/** Twenty short phrases as a JSON array is well under this. */
+/** why: twenty short phrases as a JSON array is well under this. */
 const MAX_OUTPUT_TOKENS = 300;
-/** Bounded tighter than an agent step: this runs inside every ingest. */
+/** why: bounded tighter than an agent step, because this runs inside every ingest. */
 const TIMEOUT_MS = 30_000;
 
 const SYSTEM_PROMPT =
@@ -84,25 +80,22 @@ export function keywordPrompt(title: string, content: string): string {
 }
 
 /**
- * The model's reply as a clean keyword list.
- *
- * Tolerant on purpose: a model told "strict JSON" still sometimes fences
- * it, prefixes it with a sentence, or falls back to one-per-line. Anything
- * that reads as a list is accepted; a reply with no list in it yields
- * nothing rather than one keyword made of the whole reply.
+ * vendor: parseKeywords is tolerant on purpose. A model told "strict JSON"
+ * still sometimes fences it, prefixes it with a sentence, or falls back to
+ * one-per-line. Anything that reads as a list is accepted; a reply with no
+ * list in it yields nothing rather than one keyword made of the whole
+ * reply.
  */
 /**
- * A keyword list as stored: strings only, bullets and quotes stripped,
- * whitespace collapsed, deduplicated case-insensitively, sentences and
- * blanks dropped, capped at MAX_KEYWORDS. The one normaliser for every
- * source of keywords — the model's reply, and a list an agent inlined
- * with its own note — so the two are indistinguishable in the index.
+ * invariant: normalizeKeywords is the one normaliser for every source of
+ * keywords (the model's reply, and a list an agent inlined with its own
+ * note), so the two are indistinguishable in the index.
  */
 
 const QUOTE_CHARS = new Set(['"', "'", '`']);
 const isListMarkerChar = (char: string) => '-*•.)'.includes(char) || /[\d\s]/.test(char);
 
-/** Leading list bullets and numbering (`- `, `1. `, `3) `), as `/^[-*•\d.)\s]+/` stripped. */
+/** example: `- `, `1. ` and `3) ` are stripped, as `/^[-*•\d.)\s]+/` would. */
 function stripListMarker(value: string): string {
   let start = 0;
   while (start < value.length && isListMarkerChar(value[start]!)) start += 1;
@@ -110,10 +103,10 @@ function stripListMarker(value: string): string {
 }
 
 /**
- * Quotes wrapping a keyword, as `/^["'`]+|["'`]+$/g` stripped — scanned from
- * each end rather than matched, since the anchored `+$` backtracks
- * quadratically on a run of quotes that is not at the very end, and the
- * candidates are model output.
+ * security: scanned from each end rather than matched with
+ * `/^["'`]+|["'`]+$/g`. The anchored `+$` backtracks quadratically on a run
+ * of quotes that is not at the very end, and the candidates are model
+ * output.
  */
 function stripQuotes(value: string): string {
   let start = 0;
@@ -128,7 +121,7 @@ export function normalizeKeywords(candidates: readonly unknown[]): string[] {
   const keywords: string[] = [];
   for (const candidate of candidates) {
     if (typeof candidate !== 'string') continue;
-    // Trim before stripping quotes, or a trailing `" ` keeps its quote.
+    // why: trim before stripping quotes, or a trailing `" ` keeps its quote.
     const cleaned = stripQuotes(stripListMarker(candidate.split('\u0000').join('').trim()))
       .replace(/\s+/g, ' ')
       .trim();
@@ -158,7 +151,6 @@ export function parseKeywords(text: string): string[] {
     }
   }
   if (candidates === null) {
-    // No JSON array: read it as lines or a comma list, whichever it looks like.
     const lines = trimmed.split('\n').filter((line) => line.trim());
     candidates = lines.length > 1 ? lines : trimmed.split(',');
   }
@@ -168,8 +160,8 @@ export function parseKeywords(text: string): string[] {
 
 export interface KeywordExtractorOptions {
   /**
-   * Content shorter than this (trimmed, in characters) is not sent — an
-   * empty list comes back without a model call. 0 sends everything.
+   * invariant: in characters of trimmed content. Shorter content gets an
+   * empty list without a model call; 0 sends everything.
    */
   minChars?: number;
 }
@@ -182,8 +174,8 @@ export function createLlmKeywordExtractor(
   return {
     async extract({ title, content }) {
       const trimmed = content.trim();
-      // Too short to be worth a call: the words it has ARE its keywords,
-      // and the lexical index already holds those at weight C.
+      // why: too short to be worth a call. The words it has are its
+      // keywords, and the lexical index already holds those at weight C.
       if (!trimmed || trimmed.length < minChars) return ok([]);
       const completion = await provider.complete({
         system: SYSTEM_PROMPT,
@@ -209,11 +201,12 @@ export function createLlmKeywordExtractor(
 }
 
 /**
- * The org's keyword extractor, or null when enrichment is off for it —
- * never an error, mirroring resolveEmbeddingProvider. Off means: the org
- * setting is off (the default), or the org has no default model to ask.
- * The extractor carries the org's minimum size, so a caller need not
- * know about it: a short item simply comes back with no keywords.
+ * invariant: null, never an error, when enrichment is off: the org setting
+ * is off (the default), or the org has no default model to ask. This
+ * mirrors resolveEmbeddingProvider.
+ *
+ * why: the extractor carries the org's minimum size so a caller need not
+ * know about it. A short item simply comes back with no keywords.
  */
 export async function resolveKeywordExtractor(): Promise<KeywordExtractor | null> {
   const settings = await getOrgSettings();

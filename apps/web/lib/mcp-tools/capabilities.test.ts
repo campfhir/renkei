@@ -1,13 +1,16 @@
 /**
- * The MCP route tells clients `tools.listChanged: false`, and that has to
- * STAY false. The SDK turns the bit on the moment a tool is registered —
- * `registerCapabilities({ tools: { listChanged: existing ?? true } })` — so
+ * invariant: the MCP route tells clients `tools.listChanged: false`, and that
+ * has to STAY false.
+ *
+ * vendor: the SDK turns the bit on the moment a tool is registered
+ * (`registerCapabilities({ tools: { listChanged: existing ?? true } })`), so
  * the route's explicit `false` is the only thing holding it down.
  *
- * This pins SDK behaviour rather than our own code on purpose: if an upgrade
- * changes that `??` to an unconditional `true`, the server silently goes back
- * to promising notifications it never sends, and the only symptom is a client
- * that caches its tool list forever. That one took a long time to find.
+ * why: this pins SDK behaviour rather than our own code on purpose. If an
+ * upgrade changes that `??` to an unconditional `true`, the server silently
+ * goes back to promising notifications it never sends, and the only symptom
+ * is a client that caches its tool list forever. That one took a long time to
+ * find.
  */
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';

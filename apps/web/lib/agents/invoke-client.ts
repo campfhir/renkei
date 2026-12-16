@@ -1,9 +1,8 @@
 /**
- * Manual run-starting calls whose 409 "already in progress" response
- * becomes a confirm step rather than a plain error — shared by every
- * button that can start a run: "Run now" (the invoke route) and "Run
- * again with current steps" (the rerun route), so the two never drift on
- * what that response means or how confirm gets resent.
+ * why: shared by every button that can start a run, "Run now" (the invoke
+ * route) and "Run again with current steps" (the rerun route), so the two
+ * never drift on what a 409 "already in progress" means or how the confirm
+ * gets resent.
  */
 
 import { sendJsonFull } from '@/lib/fetch-json';
@@ -39,9 +38,8 @@ export async function rerunAgentRun(
 }
 
 /**
- * Resume a FAILED run at the step it failed on, optionally with a note on
- * what to do differently there. Same confirm dance as the other two: a run
- * of the agent already in flight turns the 409 into a confirm step.
+ * invariant: a failed run resumes at the step it failed on; the note says
+ * what to do differently there.
  */
 export async function resumeAgentRun(
   agentId: string,

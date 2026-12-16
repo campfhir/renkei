@@ -1,10 +1,9 @@
 /**
- * The Code pages' Bitbucket readers against a stubbed BitbucketAuth — the
- * same seam the bitbucket_ tool suite uses. What earns a pin: the
- * workspace listing reads the endpoints Bitbucket's newer tokens accept
- * (the bare /workspaces listing answers them with an anonymous-style 404,
- * which took the whole new-project form down with it), and the
- * search-every-workspace path stands on that same listing.
+ * why: the workspace listing must read the endpoints Bitbucket's newer tokens
+ * accept, and the search-every-workspace path stands on that same listing.
+ *
+ * vendor: the bare /workspaces listing answers newer tokens with an
+ * anonymous-style 404, which took the whole new-project form down with it.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -85,7 +84,7 @@ describe('listWorkspaces', () => {
   });
 
   it('falls back to the permissions listing when the membership listing refuses the token', async () => {
-    // Longer paths first: the stub matches by substring in order.
+    // invariant: longer paths first: the stub matches by substring in order.
     routes = [
       {
         match: '/user/permissions/workspaces',

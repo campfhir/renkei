@@ -1,20 +1,19 @@
 /**
- * The search filters must be applied as SQL predicates, not as a post-fetch
- * JS filter: the query returns only `overfetch` (≈2k) rows ordered by vector
- * distance, so anything discarded afterwards comes straight out of an
- * already-small candidate set. A filter that "works" in JS would silently
- * return near-empty result sets on a large corpus — the exact
+ * invariant: the search filters are applied as SQL predicates, not as a
+ * post-fetch JS filter. The query returns only `overfetch` rows ordered by
+ * vector distance, so anything discarded afterwards comes straight out of
+ * an already small candidate set. A filter that "works" in JS would
+ * silently return near-empty result sets on a large corpus, the
  * looks-fine-but-is-wrong failure this suite exists to prevent.
  */
 
-/** Captures the interpolated fragments of the tagged template the search builds. */
 let lastQuery: { strings: readonly string[]; values: unknown[] } | null = null;
-/** Every statement executed, in order — `lastQuery` alone can't tell a SET from the query it preceded. */
+/** why: every statement in order, because `lastQuery` alone can't tell a SET from the query it preceded. */
 let queryHistory: { strings: readonly string[]; values: unknown[] }[] = [];
 let rows: Record<string, unknown>[] = [];
 
 jest.mock('@renkei/db', () => {
-  // The candidate queries live in the data store's Postgres knowledge
+  // why: the candidate queries live in the data store's Postgres knowledge
   // domain, which builds them with the `sql` mocked below. The search runs
   // inside a transaction (to scope `SET LOCAL hnsw.ef_search`), so the
   // stand-in connection needs a `.transaction().execute()` that just runs
@@ -52,7 +51,7 @@ jest.mock('kysely', () => {
     };
     return node;
   };
-  // Real kysely's sql.join, modelled as a fragment whose values alternate
+  // vendor: real kysely's sql.join, modelled as a fragment whose values alternate
   // between the pieces and the separator — enough for the renderer and the
   // value walker below to see straight through it.
   sql.join = (fragments: unknown[], separator: unknown) => {
@@ -63,14 +62,14 @@ jest.mock('kysely', () => {
     });
     return { strings: new Array(values.length + 1).fill(''), values };
   };
-  // Real kysely's sql.raw: the string goes straight into the rendered SQL,
+  // vendor: real kysely's sql.raw: the string goes straight into the rendered SQL,
   // not through a bind parameter — modelled as a fragment with no values.
   sql.raw = (rawString: string) => ({ strings: [rawString], values: [] });
   return { sql };
 });
 
 jest.mock('@renkei/gates', () => ({
-  // Pass every candidate through: the gate has its own tests, and mixing it
+  // why: pass every candidate through: the gate has its own tests, and mixing it
   // in here would confuse "filtered by SQL" with "denied by the gate".
   verifyCandidates: async (_verifiers: unknown, _userId: string, candidates: unknown[]) => ({
     allowed: candidates,
@@ -82,8 +81,7 @@ jest.mock('@renkei/gates', () => ({
 import { searchKnowledge, listRecentKnowledge } from './index';
 
 /**
- * The whole SQL text, with interpolations rendered as readable placeholders.
- * Recursive, because fragments now nest more than one level deep: a source
+ * why: recursive, because fragments nest more than one level deep: a source
  * filter is a joined list of per-source fragments.
  */
 function renderFragment(fragment: { strings: readonly string[]; values: unknown[] }): string {
@@ -101,10 +99,9 @@ function renderedSql(): string {
 }
 
 /**
- * A nested sql`` fragment, not a plain value. Both `strings` and `values`
- * are required, and arrays are excluded first: `'values' in []` is TRUE
- * because of `Array.prototype.values`, so a bare `in` check treats every
- * string[] filter argument as a fragment and recurses into a function.
+ * vendor: arrays are excluded first. `'values' in []` is true because of
+ * `Array.prototype.values`, so a bare `in` check treats every string[]
+ * filter argument as a fragment and recurses into a function.
  */
 function isFragment(value: unknown): value is { strings: readonly string[]; values: unknown[] } {
   return (
@@ -116,7 +113,6 @@ function isFragment(value: unknown): value is { strings: readonly string[]; valu
   );
 }
 
-/** Every interpolated value, including those inside nested sql`` fragments. */
 function allValues(): unknown[] {
   const collected: unknown[] = [];
   const walk = (values: readonly unknown[]) => {
@@ -131,7 +127,6 @@ function allValues(): unknown[] {
 
 const embedder = { embed: async () => ({ ok: true as const, val: [[0.1, 0.2]] }) };
 
-/** A candidate row as the hybrid query returns it. */
 function row(
   refId: string,
   distance: number,
@@ -168,10 +163,10 @@ describe('searchKnowledge filter construction', () => {
   it('filters nothing when no filters are given', async () => {
     await searchKnowledge({ ...baseOptions });
     const sqlText = renderedSql();
-    // The no-filter path must stay identical to the original plan.
+    // invariant: the no-filter path must stay identical to the original plan.
     expect(sqlText).not.toContain('provider =');
     expect(sqlText).not.toContain("metadata ->> 'kind'");
-    // source_at is always SELECTed; what must be absent is the PREDICATE.
+    // why: source_at is always SELECTed; what must be absent is the PREDICATE.
     expect(sqlText).not.toContain('source_at IS NOT NULL');
   });
 
@@ -191,7 +186,7 @@ describe('searchKnowledge filter construction', () => {
       sources: [{ provider: 'microsoft', kind: 'task' }, { provider: 'jira' }],
     });
     const sqlText = renderedSql();
-    // The pair is AND-ed inside its own group and OR-ed with the other, so
+    // why: the pair is AND-ed inside its own group and OR-ed with the other, so
     // Jira is not silently required to carry kind 'task' — and microsoft is
     // not silently widened to every kind it stores to save it.
     expect(sqlText).toContain("metadata ->> 'kind'");
@@ -207,7 +202,7 @@ describe('searchKnowledge filter construction', () => {
       before: '2026-02-01T00:00:00Z',
     });
     const sqlText = renderedSql();
-    // NULL source_at must not satisfy a dated query — otherwise "mail from
+    // invariant: NULL source_at must not satisfy a dated query — otherwise "mail from
     // last week" sweeps in everything a connector never dated.
     expect(sqlText).toContain('source_at IS NOT NULL');
     expect(sqlText).toContain('source_at >=');
@@ -239,7 +234,7 @@ describe('owner-scoped candidate narrowing', () => {
   });
 
   it('keeps foreign-owned rows out of the SQL for ownerScoped providers', async () => {
-    // Fetched-then-denied still counts toward `elided`, and a withheld tally
+    // security: fetched-then-denied still counts toward `elided`, and a withheld tally
     // of a coworker's mailbox is itself a disclosure — the rows must never
     // leave the database.
     await searchKnowledge({
@@ -263,7 +258,7 @@ describe('owner-scoped candidate narrowing', () => {
       userEmail: '  Scott_T@Example.com ',
       verifiers: new Map([['zoom', ownerScopedVerifier('zoom')]]),
     });
-    // Trimmed and lowercased like every verifier's parse; `_` escaped so an
+    // why: trimmed and lowercased like every verifier's parse; `_` escaped so an
     // email that happens to contain a LIKE metacharacter matches literally.
     expect(allValues()).toContain('scott\\_t@example.com/%');
   });
@@ -300,7 +295,7 @@ describe('hybrid retrieval', () => {
     expect(sqlText).toContain('search_text @@ query');
     expect(sqlText).toContain('FULL OUTER JOIN');
     expect(sqlText).toContain('ORDER BY fused.score DESC');
-    // The raw query reaches the lexical parser as a bound value, never as SQL text.
+    // security: the raw query reaches the lexical parser as a bound value, never as SQL text.
     expect(allValues()).toContain('ENG-787 printers');
   });
 
@@ -311,7 +306,7 @@ describe('hybrid retrieval', () => {
   });
 
   it('raises hnsw.ef_search before running the query, every search is filtered', async () => {
-    // Every search here carries a WHERE clause, and HNSW's
+    // vendor: every search here carries a WHERE clause, and HNSW's
     // graph traversal doesn't see that filter — it explores neighbours in raw
     // embedding space and checks the filter afterward. Left at pgvector's
     // default (40, already under MAX_OVERFETCH's 60), a real match can be
@@ -321,9 +316,9 @@ describe('hybrid retrieval', () => {
     await searchKnowledge(baseOptions);
     expect(queryHistory.length).toBeGreaterThanOrEqual(2);
     const setStatement = renderFragment(queryHistory[0]!);
-    // Rendered as a literal (sql.raw), not a bind parameter — SET does not accept those.
+    // vendor: SET does not accept bind parameters, so the value is a literal (sql.raw).
     expect(setStatement).toBe('SET LOCAL hnsw.ef_search = 200');
-    // Sent ahead of the actual candidate query, not after it.
+    // invariant: the SET is sent ahead of the candidate query, not after it.
     expect(renderFragment(queryHistory[1]!)).toContain('embedding <=>');
   });
 
@@ -365,7 +360,7 @@ describe('distance cutoff', () => {
   });
 
   it('keeps a lexical match whatever its distance', async () => {
-    // An exact identifier match is exactly the case the vector is wrong about.
+    // why: an exact identifier match is exactly the case the vector is wrong about.
     rows = [row('ticket', 0.9, { lexical: true }), row('noise', 0.9)];
     const result = await searchKnowledge({ ...baseOptions, maxDistance: 0.5 });
     expect(result.ok).toBe(true);
@@ -414,7 +409,7 @@ describe('per-document collapsing', () => {
 
   it('overfetches beyond k on each arm, bounded', async () => {
     await searchKnowledge({ ...baseOptions, k: 5 });
-    // max(4k, k+16) = 21 for k = 5
+    // example: max(4k, k+16) = 21 for k = 5
     expect(allValues()).toContain(21);
     await searchKnowledge({ ...baseOptions, k: 30 });
     expect(allValues()).toContain(60);
@@ -465,7 +460,7 @@ describe('listRecentKnowledge', () => {
   };
 
   it('orders by recency and never embeds anything', async () => {
-    // A blank query has no meaningful embedding; ordering by its distance
+    // why: a blank query has no meaningful embedding; ordering by its distance
     // would return an arbitrary slice while looking authoritative.
     await listRecentKnowledge({ ...recentOptions });
     const sqlText = renderedSql();
@@ -479,7 +474,7 @@ describe('listRecentKnowledge', () => {
   });
 
   it('gives each selected source its own slice instead of one shared limit', async () => {
-    // Browsing is a survey: with one shared LIMIT the newest source fills
+    // why: browsing is a survey: with one shared LIMIT the newest source fills
     // the page and every quieter one reads as empty, which is
     // indistinguishable from "not indexed".
     await listRecentKnowledge({
@@ -517,7 +512,7 @@ describe('listRecentKnowledge', () => {
     const result = await listRecentKnowledge({ ...recentOptions });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // The mocked gate allows everything; what matters is that the shape
+    // why: the mocked gate allows everything; what matters is that the shape
     // carries the gate's elided count rather than bypassing it.
     expect(result.val).toHaveProperty('elided');
     expect(result.val.hits[0]?.sourceAt).toBe('2026-08-01T10:00:00.000Z');

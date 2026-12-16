@@ -1,8 +1,3 @@
-/**
- * The embedding provider's contract with an OpenAI-compatible endpoint, and
- * the vector literal pgvector receives.
- */
-
 import { OpenAiCompatibleEmbeddings, vectorLiteral, parseMaxDistance } from './embeddings';
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -85,7 +80,7 @@ describe('OpenAiCompatibleEmbeddings', () => {
   });
 
   it('reports a timeout distinctly from an unreachable endpoint', async () => {
-    // AbortSignal.timeout rejects the fetch with an error named
+    // vendor: AbortSignal.timeout rejects the fetch with an error named
     // 'TimeoutError' — the same discriminator the connector clients use.
     jest.spyOn(globalThis, 'fetch').mockRejectedValue(
       Object.assign(new Error('The operation was aborted due to timeout'), {
@@ -101,7 +96,7 @@ describe('OpenAiCompatibleEmbeddings', () => {
   });
 
   it('actually aborts: a never-resolving endpoint returns within the configured bound', async () => {
-    // The stub resolves only when the signal it was handed aborts — proof
+    // why: the stub resolves only when the signal it was handed aborts — proof
     // the timeout wiring reaches fetch, not just that a signal exists.
     jest.spyOn(globalThis, 'fetch').mockImplementation(
       (_url, init) =>

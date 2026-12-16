@@ -1,24 +1,24 @@
 /**
- * Atlassian Document Format -> Markdown.
+ * why: lives in the connector package because BOTH sides need it: the MCP
+ * tools render descriptions and comments for a model, and the knowledge
+ * sweep has to flatten the same trees before embedding them. It used to
+ * live in apps/web, which the worker cannot import, and the consequence was
+ * that the sweep called `str()` on an ADF object, silently got an empty
+ * string, and indexed every Jira issue without its description.
  *
- * Lives in the connector package because BOTH sides need it: the MCP tools
- * render descriptions and comments for a model, and the knowledge sweep has
- * to flatten the same trees before embedding them. It used to live in
- * apps/web, which the worker cannot import — and the consequence was that the
- * sweep called `str()` on an ADF object, silently got an empty string, and
- * indexed every Jira issue without its description.
+ * vendor: REST v3 returns descriptions and comments as ADF node trees.
+ * Handing those to a model raw costs several times the tokens of the
+ * equivalent prose and reads badly, so every text field crossing the tool
+ * boundary goes through here first.
  *
- * REST v3 returns descriptions and comments as ADF node trees. Handing those
- * to a model raw costs several times the tokens of the equivalent prose and
- * reads badly, so every text field crossing the tool boundary goes through
- * here first.
- *
- * Unknown node types recurse into their children rather than being dropped:
- * ADF gains node types over time, and losing a paragraph of text is worse
- * than losing its formatting.
+ * invariant: unknown node types recurse into their children rather than
+ * being dropped. ADF gains node types over time, and losing a paragraph of
+ * text is worse than losing its formatting.
  */
-/** Local rather than imported: this module is shared with the worker, which
- * has no path into apps/web. */
+/**
+ * why: local rather than imported, because this module is shared with the
+ * worker, which has no path into apps/web.
+ */
 function asString(value: unknown, fallback = ''): string {
   return typeof value === 'string' ? value : fallback;
 }
@@ -46,7 +46,6 @@ export function adfToMarkdown(document: unknown): string {
   return renderBlocks(childrenOf(document), 0).trim();
 }
 
-/** True for an ADF document that renders to nothing — an empty description. */
 export function isEmptyAdf(document: unknown): boolean {
   return adfToMarkdown(document).length === 0;
 }
@@ -124,7 +123,7 @@ function renderBlock(node: AdfNode, depth: number): string {
     case 'media':
       return renderMedia(node);
 
-    // Leaf inline nodes can appear where a block is expected in malformed docs.
+    // vendor: leaf inline nodes can appear where a block is expected in malformed docs.
     case 'text':
     case 'mention':
     case 'emoji':
@@ -154,8 +153,8 @@ function renderList(
       const bullet = marker(index, item);
       const parts = childrenOf(item);
 
-      // A nested list indents itself from `depth + 1` and must follow on the
-      // next line, not after a blank one — markdown treats a blank line plus
+      // vendor: a nested list indents itself from `depth + 1` and must follow on
+      // the next line, not after a blank one: markdown treats a blank line plus
       // indentation as a code block.
       const nested = parts.filter((part) => LIST_TYPES.has(part.type ?? ''));
       const own = parts.filter((part) => !LIST_TYPES.has(part.type ?? ''));
@@ -209,18 +208,19 @@ function renderMedia(node: AdfNode): string {
   const attrs = node.attrs ?? {};
   const alt = typeof attrs.alt === 'string' ? attrs.alt : '';
 
-  // An image by URL reads back as the Markdown image that wrote it. Confluence
-  // also rewrites its attachments to this shape, with the file's name as the
-  // url, before rendering (apps/web/lib/mcp-tools/confluence/markdown.ts), so
-  // reading a page and writing it back keeps its pictures.
+  // why: an image by URL reads back as the Markdown image that wrote it.
+  // Confluence also rewrites its attachments to this shape, with the file's
+  // name as the url, before rendering
+  // (apps/web/lib/mcp-tools/confluence/markdown.ts), so reading a page and
+  // writing it back keeps its pictures.
   if (attrs.type === 'external' && typeof attrs.url === 'string' && attrs.url) {
     const url = /[\s()<>]/.test(attrs.url) ? `<${attrs.url}>` : attrs.url;
     return `![${alt.replace(/[[\]]/g, '')}](${url})`;
   }
 
   const name = alt || (typeof attrs.id === 'string' && attrs.id) || 'file';
-  // Deliberately not a link: attachment content needs its own authenticated
-  // fetch, so a URL here would be an invitation to a dead end.
+  // why: deliberately not a link. Attachment content needs its own
+  // authenticated fetch, so a URL here would be an invitation to a dead end.
   return `[attachment: ${name}]`;
 }
 
@@ -282,8 +282,8 @@ function applyMarks(text: string, marks: readonly AdfMark[]): string {
   let output = text;
 
   if (types.has('code')) {
-    // Emphasis inside a code span is literal, so the other marks are dropped
-    // rather than emitted as visible asterisks.
+    // vendor: emphasis inside a code span is literal, so the other marks are
+    // dropped rather than emitted as visible asterisks.
     output = `\`${output}\``;
   } else {
     if (types.has('strong')) output = `**${output}**`;
@@ -313,8 +313,9 @@ function clampHeadingLevel(level: unknown): number {
 }
 
 /**
- * A predicate rather than a cast: the lint rules here forbid type assertions,
- * and every field of `AdfNode` is optional, so any plain object qualifies.
+ * why: a predicate rather than a cast, because the lint rules here forbid
+ * type assertions, and every field of `AdfNode` is optional, so any plain
+ * object qualifies.
  */
 function isNode(value: unknown): value is AdfNode {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -329,23 +330,22 @@ function childrenOf(node: AdfNode): AdfNode[] {
 }
 
 /**
- * Push every heading in a converted document down by `by` levels, so it can be
- * embedded inside a larger one without fighting it.
+ * why: ADF authors write their own headings. Dropped verbatim into a
+ * document whose own structure is `# summary` / `## Description` /
+ * `## Fields` / `## Comments`, a description that opens `# Overview`
+ * outranks the section containing it, and a comment that happens to contain
+ * `## Fields` becomes indistinguishable from the issue's real field list,
+ * to a reader, to the page that renders headings, and to a model asked what
+ * the fields are.
  *
- * ADF authors write their own headings. Dropped verbatim into a document whose
- * own structure is `# summary` / `## Description` / `## Fields` / `## Comments`,
- * a description that opens `# Overview` outranks the section containing it, and
- * a comment that happens to contain `## Fields` becomes indistinguishable from
- * the issue's real field list — to a reader, to the page that renders headings,
- * and to a model asked what the fields are.
+ * why: fenced code is skipped. A shell snippet is full of lines starting
+ * with `#`, and they are comments in that language, not headings in this
+ * one; rewriting them would corrupt the code the author pasted.
  *
- * Fenced code is skipped. A shell snippet is full of lines starting with `#`,
- * and they are comments in that language, not headings in this one; rewriting
- * them would corrupt the code the author pasted.
- *
- * Levels clamp at 6, markdown's floor. Two headings that were different depths
- * can land on the same one there — unavoidable, and still strictly below any
- * container this is used for, which is what the nesting has to guarantee.
+ * invariant: levels clamp at 6, markdown's floor. Two headings that were
+ * different depths can land on the same one there. That is unavoidable,
+ * and still strictly below any container this is used for, which is what
+ * the nesting has to guarantee.
  */
 export function demoteHeadings(markdown: string, by: number): string {
   if (by <= 0 || !markdown) return markdown;

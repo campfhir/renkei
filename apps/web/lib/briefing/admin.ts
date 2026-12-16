@@ -1,10 +1,6 @@
 /**
- * What the admin Briefings page shows an operator: whether anyone gets a
- * briefing, and for each connector that offers a summary, whether the
- * organization lets briefings read it and what its digest is told to look
- * for (the organization's words, beside the built-in ones they replace).
- * One read for the page and for the route's answer, so the screen always
- * redraws from what is stored.
+ * why: one read for the admin Briefings page and for the route's answer,
+ * so the screen always redraws from what is stored.
  */
 
 import { CONNECTOR_SUMMARIES } from '@renkei/briefing';
@@ -13,12 +9,15 @@ import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 
 export interface BriefingAdminConnector {
   key: string;
-  /** The connector as the catalog names it: this page is the operator's, and names products. */
+  /**
+   * why: the connector as the catalog names it, because this page is the
+   * operator's and names products.
+   */
   name: string;
-  /** What a person would call what it holds: "mail and calendar". */
+  /** example: what a person would call what it holds, "mail and calendar". */
   holds: string;
   allowed: boolean;
-  /** The organization's own words for what to look for, or null while the built-in ones stand. */
+  /** invariant: the organization's own words, or null while the built-in ones stand. */
   lookFor: string | null;
   builtInLookFor: string;
 }

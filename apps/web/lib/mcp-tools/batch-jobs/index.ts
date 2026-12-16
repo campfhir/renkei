@@ -1,20 +1,13 @@
 /**
- * The batch_* tools — starting and checking on a batch job (the generic
- * batch_jobs/batch_job_items framework, packages/batch-jobs-store). This
- * tool module only ever creates a batch row and enqueues its discovery
- * message; everything else (grouping, OCR, staging) runs in
- * apps/worker's dedicated batch-jobs-worker — see
- * apps/worker/src/batch-jobs/document-ocr-pipeline.ts for the one kind
- * registered today.
+ * invariant: this module only creates a batch row and enqueues its discovery
+ * message. Everything else (grouping, OCR, staging) runs in apps/worker's
+ * batch-jobs-worker; apps/worker/src/batch-jobs/document-ocr-pipeline.ts is the
+ * one kind registered today.
  *
- * There is deliberately no separate "read an assembled document" tool:
- * document-ocr-pipeline stages each finished document as an ordinary
- * markdown file in the sandbox, tagged with the batch's id — the existing
- * sandbox_list_files(batchId) and sandbox_read_file tools already cover
- * finding and reading it.
- *
- * sandbox_ocr_file is the ad-hoc counterpart: OCR one already-staged
- * sandbox file interactively, without a batch at all.
+ * why: there is no separate "read an assembled document" tool.
+ * document-ocr-pipeline stages each finished document as an ordinary markdown
+ * file in the sandbox, tagged with the batch's id, so
+ * sandbox_list_files(batchId) and sandbox_read_file already find and read it.
  */
 
 import { z } from 'zod';
@@ -38,7 +31,6 @@ import type { MCPToolContext } from '../common';
 import { callerFields } from '../common';
 import { targetOf } from '../sandbox/shared';
 
-/** The connector key the batch-job capabilities register under. */
 export const BATCH_JOBS_MCP_CONNECTOR = 'batch-jobs';
 
 const MAX_OCR_TEXT_CHARS = 60_000;
@@ -157,9 +149,9 @@ export function registerBatchJobTools(server: McpServer, context: MCPToolContext
         afterProcessing = { ...parsedAfter, path: folder };
       }
 
-      // The share must be one the caller connected, and moving/deleting on
-      // it must be within what they allowed the tools on the Connectors
-      // page — same gate the plain form goes through.
+      // security: the share must be one the caller connected, and moving or
+      // deleting on it must be within what they allowed the tools on the
+      // Connectors page, the same gate the plain form goes through.
       const connected = await listConnectedShares(target.subject);
       if (!connected.ok) return errText('Could not read your file shares.');
       const refusal = afterProcessingRefusal(connected.val, shareId, afterProcessing);
@@ -285,7 +277,8 @@ export function registerBatchJobTools(server: McpServer, context: MCPToolContext
 
       const read = await sbReadFile(target, str(args.fileId));
       if (!read.ok) {
-        // The answer is user-facing text; the log keeps what the sandbox said.
+        // why: the answer is user-facing text; the log keeps what the sandbox
+        // said.
         logger.warn(
           '{caller} asked for a batch OCR of a sandbox file, but the file could not be read from the sandbox; no batch was created: {error}',
           {

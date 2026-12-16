@@ -1,31 +1,22 @@
 /**
- * Names ↔ ids for the mirth_* tools, in both directions.
+ * vendor: Mirth addresses everything by id: channels, alerts, code templates
+ * and their libraries, groups, tags, resources and database tasks by UUID,
+ * users and connectors by integer.
  *
- * Mirth addresses everything by id — channels, alerts, code templates and
- * their libraries, groups, tags, resources and database tasks by UUID,
- * users and connectors by integer — while a person says "the ADT inbound
- * channel", "the Lab Results destination", "prod". So:
+ * why: a person says "the ADT inbound channel", "the Lab Results
+ * destination", "prod". So every id-shaped argument of every tool, curated
+ * and generated alike, accepts the id or the name, and a successful answer
+ * that mentions ids gets a legend, so a raw Mirth document still reads.
  *
- *  - **Inbound**, every id-shaped argument of every tool (curated and
- *    generated alike) accepts the id OR the name. `withReferenceResolution`
- *    wraps the server: before a handler runs, `instanceId` is matched
- *    against the caller's connected instances (id, name, or environment
- *    label when unique) and each argument named in `REF_ARGS` is matched
- *    against the instance's directory of that kind. A name that matches
- *    nothing, or more than one thing, is a refusal that lists what exists —
- *    never a guess.
- *  - **Outbound**, a successful answer that mentions ids gets a legend:
- *    every UUID in the text that the directory knows is listed with its
- *    kind and name, so a raw Mirth document still reads. Ids whose name
- *    already appears in the text are left out of the legend — the curated
- *    tools print names beside ids themselves.
- *  - **Explicitly**, `mirth_resolve_ids` and `mirth_resolve_names` (in
- *    index.ts) answer either direction for a list at a time.
+ * invariant: a name that matches nothing, or more than one thing, is a
+ * refusal that lists what exists, never a guess. Ids whose name already
+ * appears in the text are left out of the legend: the curated tools print
+ * names beside ids themselves.
  *
- * The directory is a short-lived cache (60 s per instance and kind, per
- * caller) over the same listing routes the tools use, so a burst of calls
- * costs one listing, not one per call; a miss re-reads once before it is
- * reported, so a channel created a moment ago resolves by name.
+ * why: the directory is cached for 60 s per instance and kind, per caller,
+ * over the same listing routes the tools use, so a burst of calls costs one
+ * listing, not one per call. A miss re-reads once before it is reported, so a
+ * channel created a moment ago resolves by name.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -63,20 +54,20 @@ export function isRefKind(value: unknown): value is RefKind {
   return typeof value === 'string' && REF_KINDS.some((kind) => kind === value);
 }
 
-/** Kinds whose ids are integers (a bare number is always an id). */
+/** invariant: kinds whose ids are integers; a bare number is always an id. */
 const INTEGER_KINDS = new Set<RefKind>(['user', 'connector']);
 
 /**
- * Which tool arguments are references, by name. One convention for the
- * curated and the generated tools: an argument called `channelId` is a
- * channel wherever it appears, `channelIds` a list of them, and so on.
- * `metaDataId`, `destinationMetaDataIds`, `includedMetaDataId` and
- * `excludedMetaDataId` are connectors OF the channel the same call names.
+ * invariant: one convention for the curated and the generated tools: an
+ * argument called `channelId` is a channel wherever it appears, `channelIds`
+ * a list of them, and so on. `metaDataId`, `destinationMetaDataIds`,
+ * `includedMetaDataId` and `excludedMetaDataId` are connectors of the channel
+ * the same call names.
  *
- * Every id-shaped argument of every tool is either listed here or is a
- * plain identifier with no name (a message, event or attachment id, a
- * numeric bound); the tests hold both the table and the curated schemas
- * to that, so a new reference argument cannot ship unresolvable.
+ * invariant: every id-shaped argument of every tool is either listed here or
+ * is a plain identifier with no name (a message, event or attachment id, a
+ * numeric bound). The tests hold both the table and the curated schemas to
+ * that, so a new reference argument cannot ship unresolvable.
  */
 export const REF_ARGS: Record<string, RefKind> = {
   channelId: 'channel',
@@ -96,12 +87,12 @@ export const REF_ARGS: Record<string, RefKind> = {
 };
 
 /**
- * Id-shaped arguments that are NOT references: identifiers Mirth never
- * names, so there is nothing to resolve them from. Everything else ending
- * in Id/Ids must be in REF_ARGS.
+ * invariant: id-shaped arguments that are not references: identifiers Mirth
+ * never names, so there is nothing to resolve them from. Everything else
+ * ending in Id/Ids must be in REF_ARGS.
  */
 export const PLAIN_ID_ARGS: ReadonlySet<string> = new Set([
-  'instanceId', // resolved separately, against the caller's connected instances
+  'instanceId', // why: resolved separately, against the caller's connected instances
   'messageId',
   'eventId',
   'attachmentId',
@@ -116,7 +107,7 @@ export const PLAIN_ID_ARGS: ReadonlySet<string> = new Set([
   'maxImportId',
   'minEventId',
   'maxEventId',
-  'removedChannelGroupIds', // XML documents inside a multipart body, not arguments
+  'removedChannelGroupIds', // why: XML documents inside a multipart body, not arguments
   'removedLibraryIds',
   'removedCodeTemplateIds',
 ]);
@@ -127,12 +118,15 @@ export interface RefEntry {
 }
 
 export interface RefScope {
-  /** For 'connector': the channel whose connectors are meant (already resolved to an id). */
+  /**
+   * invariant: for 'connector', the channel whose connectors are meant,
+   * already resolved to an id.
+   */
   channelId?: string;
 }
 
 export interface Directory {
-  /** The entries of one kind on one instance; a string is a user-visible refusal. */
+  /** invariant: a string is a user-visible refusal. */
   entries(
     instanceId: string,
     kind: RefKind,
@@ -163,7 +157,6 @@ function parseJson(body: string): unknown {
   }
 }
 
-/** id/name pairs out of a Mirth list envelope, whatever the element tag. */
 function namedList(value: unknown, idField = 'id', nameField = 'name'): RefEntry[] {
   return unwrapList(value).flatMap((entry) => {
     if (!isRecord(entry)) return [];
@@ -173,7 +166,6 @@ function namedList(value: unknown, idField = 'id', nameField = 'name'): RefEntry
   });
 }
 
-/** The route and parsing for each kind. */
 async function fetchEntries(
   call: Caller,
   instanceId: string,
@@ -236,7 +228,6 @@ async function fetchEntries(
   }
 }
 
-/** The production directory: cached listings over the caller's own session. */
 export function createDirectory(
   call: Caller,
   scopeKey: string,
@@ -256,7 +247,7 @@ export function createDirectory(
   };
 }
 
-/** For tests. */
+/** why: exported for the tests only. */
 export function resetDirectoryCache(): void {
   cache.clear();
 }
@@ -274,11 +265,10 @@ function candidates(entries: RefEntry[]): string {
 }
 
 /**
- * One reference to one id. An exact id wins; then an exact name; then a
- * case-insensitive name; a miss re-reads the directory once. A UUID that
- * matches nothing passes through (it may be newer than any listing);
- * anything else that matches nothing, or matches several, is refused with
- * what exists.
+ * invariant: an exact id wins; then an exact name; then a case-insensitive
+ * name; a miss re-reads the directory once. A UUID that matches nothing
+ * passes through (it may be newer than any listing). Anything else that
+ * matches nothing, or matches several, is refused with what exists.
  */
 export async function resolveRef(
   directory: Directory,
@@ -335,10 +325,7 @@ export async function resolveRef(
   return { ok: true, id, name: found.name };
 }
 
-/**
- * Resolve every reference argument of a call in place. `channelId` is
- * resolved first so connector names can be looked up on the right channel.
- */
+/** why: `channelId` is resolved first so connector names can be looked up on the right channel. */
 export async function resolveArgs(
   directory: Directory,
   instanceId: string,
@@ -374,11 +361,7 @@ export async function resolveArgs(
   return { ok: true, args: resolved };
 }
 
-/**
- * An instance reference — id, name, or environment label — against the
- * caller's connected instances. Names and labels fold case; a label two
- * instances share is ambiguous and says so.
- */
+/** invariant: names and labels fold case; a label two instances share is ambiguous and says so. */
 export function resolveInstanceRef(
   connected: ConnectedInstance[],
   ref: unknown
@@ -418,7 +401,7 @@ export function resolveInstanceRef(
   };
 }
 
-/** The kinds whose ids are UUIDs and so can be recognised inside free text. */
+/** why: only the kinds whose ids are UUIDs can be recognised inside free text. */
 const LEGEND_KINDS: readonly RefKind[] = [
   'channel',
   'alert',
@@ -431,10 +414,12 @@ const LEGEND_KINDS: readonly RefKind[] = [
 const MAX_LEGEND = 50;
 
 /**
- * A legend for the UUIDs a piece of text mentions: `id — kind "name"`, one
- * line each, for the ids the directory knows whose name is not already in
- * the text. Empty when there is nothing to add. Directory failures are
- * swallowed: a legend is a courtesy, never a reason to fail an answer.
+ * invariant: one line each, `id — kind "name"`, only for the ids the
+ * directory knows whose name is not already in the text. Empty when there is
+ * nothing to add.
+ *
+ * why: directory failures are swallowed: a legend is a courtesy, never a
+ * reason to fail an answer.
  */
 export async function legendFor(
   directory: Directory,
@@ -473,16 +458,12 @@ type Handler = (args: Record<string, unknown>) => Promise<ToolResult>;
 type RegisterToolArgs = Parameters<McpServer['registerTool']>;
 
 export interface ResolutionDeps {
-  /** The caller's connected instances, fresh per call; a string is a refusal. */
+  /** invariant: fresh per call; a string is a refusal. */
   listConnected(): Promise<ConnectedInstance[] | string>;
   directory: Directory;
 }
 
-/**
- * Wrap a server so every tool registered through it resolves its
- * references before its handler runs and gets a legend after. The
- * handler still receives ids — it never has to know a name was given.
- */
+/** invariant: the handler still receives ids; it never has to know a name was given. */
 export function withReferenceResolution(server: McpServer, deps: ResolutionDeps): McpServer {
   return new Proxy(server, {
     get(target, property, receiver) {

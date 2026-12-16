@@ -1,15 +1,15 @@
 /**
- * Embeddings, from outside (RENKEI.md Decision #8: models live outside
- * Renkei). The provider is an OpenAI-compatible /embeddings endpoint whose
- * base URL, model, and API key are org connector configuration in the
- * database (Decision #19) — connector key 'embeddings'. Unconfigured means
- * the knowledge layer is simply off for that org, never an error.
+ * why: models live outside Renkei (RENKEI.md Decision #8), so the provider
+ * is an OpenAI-compatible /embeddings endpoint whose base URL, model and
+ * API key are org connector configuration in the database (Decision #19).
  *
- * The same connector row carries the per-model calibration retrieval
- * needs: instruction prefixes for asymmetric models, and the distance past
- * which a match is not worth showing. Those belong with the model because
- * they are facts ABOUT the model — change the model, and every one of them
- * changes with it.
+ * invariant: unconfigured means the knowledge layer is off for that org,
+ * never an error.
+ *
+ * why: the same connector row carries the per-model calibration (the
+ * instruction prefixes for asymmetric models, and the distance past which a
+ * match is not worth showing) because those are facts about the model:
+ * change the model, and every one of them changes with it.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -22,46 +22,42 @@ import { isRecord } from '@renkei/guards';
 export const EMBEDDINGS_CONNECTOR = 'embeddings';
 
 /**
- * Same bound the connector clients use (see connector-webex's client.ts).
- * The provider URL is org configuration pointing at arbitrary infrastructure,
- * which makes it the most likely fetch in the system to hang — and an
- * unbounded hang here once wedged the worker's whole event loop.
+ * why: the same bound the connector clients use (see connector-webex's
+ * client.ts). The provider URL is org configuration pointing at arbitrary
+ * infrastructure, which makes it the most likely fetch in the system to
+ * hang, and an unbounded hang here once wedged the worker's whole event
+ * loop.
  */
 const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * A live search waits on this queue before it even reaches the provider.
- * Without a ceiling, a deep queue (an undersized bucket, or a burst bigger
- * than capacity was sized for) turns into an open-ended hang indistinguishable
- * from the request never returning — which is worse than a clear failure,
- * since a person or agent waiting on a live call has no way to tell "still
- * working" from "stuck". Bulk reindex work (the background lane) is not
- * time-bounded here: nothing is waiting on it live, so it should keep
- * queuing rather than abandon partially-completed work.
+ * why: a live search waits on this queue before it even reaches the
+ * provider. Without a ceiling, a deep queue (an undersized bucket, or a
+ * burst bigger than capacity was sized for) becomes an open-ended hang,
+ * which is worse than a clear failure: a person or agent waiting on a live
+ * call cannot tell "still working" from "stuck". The background lane is not
+ * time-bounded: nothing waits on bulk reindex work live, so it should keep
+ * queuing rather than abandon partially completed work.
  */
 const INTERACTIVE_QUEUE_TIMEOUT_MS = 10_000;
 
 /**
- * Process-scoped, split by lane like every other connector client (see
- * connector-webex's client.ts): a bulk reindex link embeds up to 128 rows
- * (two 64-text requests) with nothing between links pacing the next one, so
- * a large run can fire requests at the provider far faster than a query
- * purpose — the live search path (searchKnowledge) — ever would, and faster
- * than most providers' embeddings-endpoint rate limits allow. `query` maps
- * to the interactive lane, `passage` (ingest and reindex, both background
- * work) to the background one, so a bulk run cannot queue behind a person's
- * live search the way a webhook flood must not either.
+ * why: process-scoped and split by lane like every other connector client
+ * (see connector-webex's client.ts). A bulk reindex link embeds up to 128
+ * rows (two 64-text requests) with nothing pacing the next link, so a large
+ * run can fire requests far faster than the live search path
+ * (searchKnowledge) ever would, and faster than most providers' embeddings
+ * rate limits allow. `passage` (ingest and reindex) takes the background
+ * lane so that a person's live search never queues behind a bulk run.
  *
- * The interactive lane is the one every `search_knowledge` call — every
- * agent's read path — waits on before it can even reach the embeddings
- * provider, so its size has to track how many searches actually run at
- * once org-wide, not a single test file's call count. Raised 5x (20→100
- * burst, 10→50/sec refill) for organizations large enough that many agents
- * search concurrently; if the configured embeddings endpoint cannot sustain
- * that rate, it will answer with 429s (surfaced as EMBEDDING_FAILED)
- * instead of the queue silently growing, which is the tradeoff worth
- * making — a visible failure beats an invisible multi-minute wait. Tune
- * down for a smaller org or a lower-tier provider.
+ * why: every `search_knowledge` call, every agent's read path, waits on the
+ * interactive lane, so its size has to track how many searches run at once
+ * org-wide. It was raised 5x (20→100 burst, 10→50/sec refill) for
+ * organizations where many agents search concurrently. An endpoint that
+ * cannot sustain that rate answers with 429s (surfaced as EMBEDDING_FAILED)
+ * instead of the queue silently growing: a visible failure beats an
+ * invisible multi-minute wait. Tune down for a smaller org or a lower-tier
+ * provider.
  */
 const limiter = new LaneLimiter({
   interactive: { capacity: 100, refillPerSecond: 50 },
@@ -72,22 +68,21 @@ function laneOf(purpose: EmbeddingPurpose): RequestLane {
   return purpose === 'query' ? 'interactive' : 'background';
 }
 
-/** Only the live-search lane is time-bounded; see INTERACTIVE_QUEUE_TIMEOUT_MS. */
 function queueTimeoutFor(purpose: EmbeddingPurpose): number | undefined {
   return purpose === 'query' ? INTERACTIVE_QUEUE_TIMEOUT_MS : undefined;
 }
 
-/** pgvector input literal: '[0.1,0.2,…]'. */
+/** vendor: pgvector takes a vector as the text literal '[0.1,0.2,…]'. */
 export function vectorLiteral(vector: readonly number[]): string {
   return `[${vector.join(',')}]`;
 }
 
 /**
- * Which side of retrieval a text is on. Asymmetric models (e5, bge, nomic,
- * mxbai served through an OpenAI-compatible endpoint) embed a query and a
- * passage differently and expect a prefix saying which is which; without
- * it they still answer, just worse, and nothing reports why. Symmetric
- * models ignore the distinction, so the default prefixes are empty.
+ * vendor: asymmetric models (e5, bge, nomic, mxbai served through an
+ * OpenAI-compatible endpoint) embed a query and a passage differently and
+ * expect a prefix saying which is which. Without it they still answer, just
+ * worse, and nothing reports why. Symmetric models ignore the distinction,
+ * so the default prefixes are empty.
  */
 export type EmbeddingPurpose = 'query' | 'passage';
 
@@ -100,9 +95,9 @@ export interface EmbeddingProvider {
 
 export interface EmbeddingOptions {
   timeoutMs?: number;
-  /** Prepended verbatim to every query text — `query: ` for e5, `search_query: ` for nomic. */
+  /** example: `query: ` for e5, `search_query: ` for nomic. Prepended verbatim. */
   queryPrefix?: string;
-  /** Prepended verbatim to every passage text — `passage: `, `search_document: `. */
+  /** example: `passage: `, `search_document: `. Prepended verbatim. */
   passagePrefix?: string;
 }
 
@@ -161,11 +156,10 @@ export class OpenAiCompatibleEmbeddings implements EmbeddingProvider {
     }
 
     if (!response.ok) {
-      // The status rides in `cause` (typed `unknown`, so it fits without
-      // widening the shared Err type) so a caller that cares — the reindex
-      // handler, to tell a transient 429 from a broken endpoint — can
-      // branch on the real code instead of parsing it back out of the
-      // message.
+      // why: the status rides in `cause` (typed `unknown`, so it fits
+      // without widening the shared Err type). The reindex handler, telling
+      // a transient 429 from a broken endpoint, can then branch on the real
+      // code instead of parsing it back out of the message.
       const text = await response.text().catch(() => '');
       return err('EMBEDDING_FAILED' as const, {
         message: `embeddings endpoint returned ${response.status}${
@@ -202,14 +196,14 @@ export class OpenAiCompatibleEmbeddings implements EmbeddingProvider {
 }
 
 /**
- * The org's retrieval tuning, read from the same connector row as the
- * model. `maxDistance` null means "no cutoff": every candidate the vector
- * proposes is a result, however far — the pre-calibration behaviour, kept
- * as the default because a wrong cutoff hides real answers while a missing
- * one only adds weak ones.
+ * invariant: `maxDistance` null means "no cutoff": every candidate the
+ * vector proposes is a result, however far.
+ *
+ * why: that pre-calibration behaviour stays the default because a wrong
+ * cutoff hides real answers while a missing one only adds weak ones.
  */
 export interface KnowledgeTuning {
-  /** Cosine distance past which a semantic-only candidate is dropped and counted as weak. */
+  /** invariant: the cosine distance past which a semantic-only candidate is dropped and counted as weak. */
   maxDistance: number | null;
 }
 
@@ -217,7 +211,7 @@ export interface KnowledgeProvider extends KnowledgeTuning {
   embedder: EmbeddingProvider;
 }
 
-/** A finite positive number, or null — anything else is "not configured". */
+/** invariant: anything but a finite positive number is "not configured", so null. */
 export function parseMaxDistance(value: unknown): number | null {
   const numeric =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value) : NaN;
@@ -229,9 +223,8 @@ function prefixSetting(value: unknown): string {
 }
 
 /**
- * The org's embedding provider and retrieval tuning from connector
- * configuration, or null when the org has not provisioned one (or disabled
- * it) — callers skip indexing and enrichment in that case.
+ * invariant: null when the org has not provisioned an embedding provider,
+ * or has disabled it. Callers then skip indexing and enrichment.
  */
 export async function resolveKnowledge(): Promise<KnowledgeProvider | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
@@ -258,7 +251,6 @@ export async function resolveKnowledge(): Promise<KnowledgeProvider | null> {
   };
 }
 
-/** The embedder alone, for callers that only index. */
 export async function resolveEmbeddingProvider(): Promise<EmbeddingProvider | null> {
   const resolved = await resolveKnowledge();
   return resolved ? resolved.embedder : null;

@@ -1,10 +1,8 @@
 /**
- * The catalog's own invariants — the ones a new entry can break without
- * any single call site noticing: ids unique and shaped `${source}/${type}`,
- * every filter comparing a key the event actually provides, every select
- * offering the empty "any" choice. Plus the batch-job events' semantics,
- * since those filters are what turns "run when any batch finishes" into
- * "run when an OCR batch fails".
+ * why: these are the invariants a new catalog entry can break without any
+ * single call site noticing. The batch-job events' semantics are here too,
+ * since those filters are what turns "run when any batch finishes" into "run
+ * when an OCR batch fails".
  */
 
 import { TRIGGER_EVENT_CATALOG, matchesTriggerEvent, triggerEventById } from './trigger-catalog';
@@ -245,7 +243,8 @@ describe('deployments/health.changed', () => {
     });
     expect(matchesTriggerEvent(ID, match, change('healthy', 'failed'))).toBe(true);
     expect(matchesTriggerEvent(ID, match, change('healthy', 'late'))).toBe(true);
-    // Starting to healthy is an ordinary boot; a first check-in has no state before it.
+    // why: starting to healthy is an ordinary boot; a first check-in has no
+    // state before it.
     expect(matchesTriggerEvent(ID, match, change('healthy', 'starting'))).toBe(false);
     expect(matchesTriggerEvent(ID, match, change('healthy', ''))).toBe(false);
     expect(describeFilters(fields, match)).toBe(

@@ -38,8 +38,8 @@ describe('normalizePath', () => {
     expectOk(normalizePath('foo\\bar/baz'), '/foo/bar/baz');
   });
 
-  // The traversal corpus: every spelling of ".." must be rejected, never
-  // resolved — including ones that only become ".." after backslash folding.
+  // security: every spelling of ".." must be rejected, never resolved,
+  // including ones that only become ".." after backslash folding.
   it.each([
     '..',
     '/..',

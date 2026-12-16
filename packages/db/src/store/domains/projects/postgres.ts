@@ -13,7 +13,7 @@ import {
 } from './record';
 import type { ProjectStore } from './types';
 
-/** A change to a project's people or plan is a change to the project: it moves up its lists. */
+/** why: a change to a project's people or plan is a change to the project, so it moves up its lists. */
 async function touch(db: Kysely<DB>, projectId: string): Promise<void> {
   await db
     .updateTable('projects')
@@ -372,7 +372,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       return db()
         .transaction()
         .execute(async (trx) => {
-          // One writer at a time per project, so two drafts cannot both find none open.
+          // why: one writer at a time per project, so two drafts cannot both find none open.
           await trx
             .selectFrom('projects')
             .select('id')
@@ -655,7 +655,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
           const { id } = await trx
             .insertInto('project_sharepoint_files')
             .values({ project_id: projectId, ...values })
-            // The project pointed at this item already: it is the same file.
+            // why: the project pointed at this item already: it is the same file.
             .onConflict((conflict) =>
               conflict.columns(['project_id', 'drive_id', 'item_id']).doUpdateSet(values)
             )
@@ -738,7 +738,7 @@ export function postgresProjects(db: () => Kysely<DB>): ProjectStore {
       }));
     },
     async claimFileDetails(fileId, now, staleBefore) {
-      // Conditional, so two requests at once describe it once between them.
+      // why: conditional, so two requests at once describe it once between them.
       const claimed = await db()
         .updateTable('project_sharepoint_files')
         .set({ details_status: 'running', details_at: now })

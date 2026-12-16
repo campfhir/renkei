@@ -1,9 +1,7 @@
 /**
- * What goes in a person's data export zip, file by file: the machine-
- * readable JSON (what an importer — Renkei's own, import-parse.ts, or
- * anyone's — reads), a readable Markdown transcript beside each chat, the
- * portable profile, and a README saying what each file is. The zip itself
- * is made by the route; this decides only names and contents.
+ * invariant: the zip itself is made by the route; this decides only names and
+ * contents. The JSON is what an importer (Renkei's own, import-parse.ts, or
+ * anyone's) reads.
  *
  *   README.md            what is here
  *   manifest.json        format, version, when, counts
@@ -11,7 +9,7 @@
  *   preferences.json     every saved preference, as stored
  *   memory.json          the memory summary and entries
  *   memory.md            the same, to read
- *   spaces.json        owned spaces, instructions and space memory
+ *   spaces.json          owned spaces, instructions and space memory
  *   profile.md           the portable profile (profile-markdown.ts)
  *   chats/index.json     one line per chat, pointing at its files
  *   chats/<stem>.json    a chat and its messages, every block as stored
@@ -33,7 +31,10 @@ export interface ExportFile {
   content: string;
 }
 
-/** A name safe in any file system: lower-case words joined by dashes, at most 48 characters. */
+/**
+ * invariant: safe in any file system: lower-case words joined by dashes, at
+ * most 48 characters.
+ */
 export function slugOf(text: string | null): string {
   const words =
     (text ?? '')
@@ -46,12 +47,15 @@ export function slugOf(text: string | null): string {
   return slug || 'untitled';
 }
 
-/** `2026-03-04-plan-the-offsite-1a2b3c4d`: sorts by day, unique by id. */
+/**
+ * example: `2026-03-04-plan-the-offsite-1a2b3c4d`, which sorts by day and is
+ * unique by id.
+ */
 export function chatFileStem(chat: Pick<ExportChat, 'id' | 'title' | 'createdAt'>): string {
   return `${chat.createdAt.slice(0, 10)}-${slugOf(chat.title)}-${chat.id.slice(0, 8)}`;
 }
 
-/** The zip's own name: `renkei-export-2026-11-06.zip`. */
+/** example: `renkei-export-2026-11-06.zip`. */
 export function exportFileName(exportedAt: string): string {
   return `renkei-export-${exportedAt.slice(0, 10)}.zip`;
 }
@@ -71,7 +75,10 @@ function messageMarkdown(message: ExportMessage): string | null {
   return `**${who}** · ${message.createdAt.slice(0, 16).replace('T', ' ')}\n\n${parts.join('\n\n')}`;
 }
 
-/** A chat as a transcript to read: the person's words and the replies; tool results and thinking stay in the JSON. */
+/**
+ * invariant: the person's words and the replies only. Tool results and thinking
+ * stay in the JSON.
+ */
 export function chatTranscriptMarkdown(chat: ExportChat): string {
   const head = [`# ${chat.title ?? 'Untitled chat'}`];
   const facts = [`Started ${chat.createdAt.slice(0, 10)}`];

@@ -1,15 +1,14 @@
 /**
- * chat_compact — the model's own handle on compaction.ts, for a
- * conversation it can tell has grown long (a code session with many tool
- * rounds, a big investigation) before start-turn.ts's automatic check
- * would trigger on its own. Offered in every chat: compaction touches only
- * this chat's own stored messages, never an organization system, so it is
- * not gated by space membership or read-only mode the way the memory
- * tools are.
+ * why: chat_compact lets the model compact a conversation it can tell has grown
+ * long (a code session with many tool rounds, a big investigation) before
+ * start-turn.ts's automatic check would. It is offered in every chat:
+ * compaction touches only this chat's own stored messages, never an
+ * organization system, so it is not gated by space membership or read-only mode
+ * the way the memory tools are.
  *
- * Its effect starts on the NEXT turn: the turn already under way built its
- * history before this call runs, so the model should not expect the
- * current reply's context to shrink mid-turn.
+ * invariant: its effect starts on the next turn. The turn already under way
+ * built its history before this call runs, so the current reply's context does
+ * not shrink mid-turn.
  */
 
 import { compactChat } from './compaction';

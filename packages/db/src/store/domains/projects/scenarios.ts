@@ -302,13 +302,13 @@ const fixture = {
 };
 
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
-/** A project less what the database's clock wrote. */
+/** why: what the database's clock wrote is left out of what is compared. */
 const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(row: T | null) => {
   if (!row) return null;
   const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = row;
   return rest;
 };
-/** Whether a write moved the project up: its `updatedAt` is no longer the fixture's. */
+/** invariant: a write moved the project up when its `updatedAt` is no longer the fixture's. */
 const touched = async (store: DataStore, projectId: string) =>
   (await store.projects.get(projectId))?.updatedAt.getTime() !== at(5).getTime();
 const named = (rows: { name: string; position: number }[]) =>
@@ -909,7 +909,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
       const moved = await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived);
       return [
         typeof moved,
-        // Already moved, and a project that never held it: nothing changes.
+        // why: already moved, and a project that never held it: nothing changes.
         await store.projects.fileMoved(PROJECT.portal, FILE.brief, arrived),
         await store.projects.fileMoved(PROJECT.bobs, FILE.brief, arrived),
         (await store.projects.listFiles([PROJECT.portal])).map((row) => row.artifactId),
@@ -985,7 +985,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
     fixture,
     run: async (store) => [
       await store.projects.claimFileDetails(DOC.brief, at(60), at(50)),
-      // Running since 60: taken already, until that is long enough ago.
+      // why: running since 60, so it is taken already, until that is long enough ago.
       await store.projects.claimFileDetails(DOC.brief, at(61), at(50)),
       await store.projects.claimFileDetails(DOC.brief, at(80), at(70)),
       (await store.projects.listSharePointFiles([PROJECT.portal])).map((row) => [
@@ -1011,7 +1011,7 @@ export const projectScenarios: Scenario<DataStore>[] = [
           details,
           now: at(60),
         }),
-        // A failure keeps what was there; another project's file is not this one's.
+        // why: a failure keeps what was there; another project's file is not this one's.
         await store.projects.setFileDetails(PROJECT.portal, DOC.brief, {
           status: 'failed',
           now: at(61),

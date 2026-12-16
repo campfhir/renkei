@@ -1,9 +1,8 @@
 /**
- * Moved to `@renkei/tool-outcomes`, because `apps/worker-agents` — where a
- * tool result is actually seen — cannot import from `apps/web`.
- *
- * This shim exists so the move was not also a rename in a dozen call sites.
- * New code should import from the package directly.
+ * why: the code moved to `@renkei/tool-outcomes`, because
+ * `apps/worker-agents`, where a tool result is actually seen, cannot import
+ * from `apps/web`. This shim kept the move from also being a rename in a
+ * dozen call sites; new code imports from the package directly.
  */
 
 export {

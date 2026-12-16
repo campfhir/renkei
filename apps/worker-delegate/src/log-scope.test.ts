@@ -20,7 +20,7 @@ it('stamps the op subject’s hash on every line written inside the scope, never
     await Promise.resolve();
     logger.warn('grant refresh failed', { provider: 'microsoft' });
   });
-  // The web app's Activity view matches this same value (apps/web/lib/log-query.ts).
+  // invariant: the web app's Activity view matches this same value (apps/web/lib/log-query.ts).
   expect(lines).toEqual([
     {
       level: 'warn',

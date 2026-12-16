@@ -1,8 +1,8 @@
 /**
- * Deployments as pipelines report them (migration 186): one row per run of
- * a step deploying an environment of a code space, written when it
- * starts and updated when it ends. The caller says when (`at`), so a row
- * is the same in either store.
+ * invariant: one row per run of a step deploying an environment of a code
+ * space, written when it starts and updated when it ends.
+ *
+ * why: the caller says when (`at`), so a row is the same in either store.
  */
 
 export type CiDeploymentStatus = 'started' | 'succeeded' | 'failed';
@@ -15,11 +15,11 @@ export interface CiDeploymentRecord {
   commitSha: string;
   branch: string | null;
   target: string | null;
-  /** The host's run, `bitbucket:412` or `github:2231.1`. */
+  /** example: `bitbucket:412` or `github:2231.1`, the host's run. */
   runId: string;
   runUrl: string | null;
   detail: string | null;
-  /** Who set the run going, when the host says. */
+  /** invariant: null when the host does not say who set the run going. */
   actor: string | null;
   startedAt: Date;
   finishedAt: Date | null;
@@ -41,14 +41,13 @@ export interface CiDeploymentReport {
 
 export interface CiDeploymentStore {
   /**
-   * A run's report: a new row when it is the run's first for that
-   * environment, else the row updated — its outcome, what it says, and
-   * when it finished. A start reported after the end does not undo it.
-   * Answers the row's id.
+   * invariant: a new row when it is the run's first report for that
+   * environment, else the row is updated. A start reported after the end does
+   * not undo it.
    */
   record(report: CiDeploymentReport): Promise<string>;
-  /** Each space's newest deployment of each environment, by space, then environment. */
+  /** invariant: each space's newest deployment of each environment, by space, then environment. */
   latest(spaceIds: string[]): Promise<CiDeploymentRecord[]>;
-  /** The newest deployments across the spaces, newest first (ties by id). */
+  /** invariant: newest first, ties by id. */
   recent(spaceIds: string[], limit: number): Promise<CiDeploymentRecord[]>;
 }

@@ -1,7 +1,7 @@
 'use client';
 
-// Client-side re-exports of bored-logs UI components
-// This file isolates server-only imports (PostgresAdapter, pg) from client components
+// why: keeps server-only imports (PostgresAdapter, pg) away from client
+// components, which import the bored-logs UI from here.
 
 export {
   LogTable,

@@ -1,24 +1,22 @@
 /**
- * A streaming XML scanner for OOXML text extraction.
+ * why: a scanner, not a parser: it never builds a document tree, and that is
+ * the point. OOXML text extraction is a handful of tag-specific rules (take
+ * `w:t`, skip the `w:del` subtree, honour `xml:space="preserve"`, break on
+ * `w:p`), and a generic parser makes you pay to materialise a tree and then
+ * write every one of those rules anyway. A 20MB xlsx inflates to well over
+ * 100MB of XML, and turning that into a JS object graph is a memory event for
+ * no benefit.
  *
- * Not a parser: it never builds a document tree. That is the point. OOXML
- * text extraction is a handful of tag-specific rules — take `w:t`, skip the
- * `w:del` subtree, honour `xml:space="preserve"`, break on `w:p` — and a
- * generic parser makes you pay to materialise a tree and then write every one
- * of those rules anyway. A 20MB xlsx inflates to well over 100MB of XML, and
- * turning that into a JS object graph is a memory event for no benefit.
- *
- * It is also immune to the XXE and billion-laughs attacks that DTD-processing
- * parsers keep being patched for, by construction rather than by hardening:
- * `<!DOCTYPE` and `<!ENTITY` are markup it skips, never directives it obeys.
- *
- * The scanner emits events; each format module supplies the rules.
+ * security: it is immune to the XXE and billion-laughs attacks that
+ * DTD-processing parsers keep being patched for, by construction rather than
+ * by hardening: `<!DOCTYPE` and `<!ENTITY` are markup it skips, never
+ * directives it obeys.
  */
 
 export interface XmlTag {
-  /** Qualified name as written, e.g. `w:t`. */
+  /** invariant: the qualified name as written, e.g. `w:t`. */
   name: string;
-  /** Raw attribute text, unparsed — most tags never need it. */
+  /** invariant: raw attribute text, unparsed; most tags never need it. */
   attributes: string;
   selfClosing: boolean;
 }
@@ -29,7 +27,7 @@ export interface XmlHandler {
   onText?(text: string): void;
 }
 
-/** Named entities that appear in OOXML. Numeric forms are handled generally. */
+/** invariant: only the named entities that appear in OOXML. Numeric forms are handled generally. */
 const NAMED_ENTITIES: Record<string, string> = {
   amp: '&',
   lt: '<',
@@ -55,8 +53,8 @@ export function decodeXmlEntities(text: string): string {
 }
 
 function safeFromCodePoint(code: number): string {
-  // Surrogates and out-of-range values would throw; a malformed entity should
-  // degrade to nothing, never crash an extraction.
+  // why: surrogates and out-of-range values would throw; a malformed entity
+  // should degrade to nothing, never crash an extraction.
   if (code < 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) return '';
   try {
     return String.fromCodePoint(code);
@@ -65,7 +63,6 @@ function safeFromCodePoint(code: number): string {
   }
 }
 
-/** Read one attribute out of a raw attribute string. */
 export function attribute(attributes: string, name: string): string | null {
   const match = new RegExp(`(?:^|\\s)${name}\\s*=\\s*("([^"]*)"|'([^']*)')`).exec(attributes);
   if (!match) return null;
@@ -73,8 +70,8 @@ export function attribute(attributes: string, name: string): string | null {
 }
 
 /**
- * Walk `xml`, invoking the handler. Comments, CDATA, processing
- * instructions, DOCTYPE and entity declarations are skipped as markup.
+ * security: comments, processing instructions, DOCTYPE and entity
+ * declarations are skipped as markup.
  */
 export function scanXml(xml: string, handler: XmlHandler): void {
   let index = 0;
@@ -88,7 +85,6 @@ export function scanXml(xml: string, handler: XmlHandler): void {
     }
     if (lt > index) emitText(xml.slice(index, lt));
 
-    // <!-- comment -->, <![CDATA[...]]>, <!DOCTYPE ...>, <!ENTITY ...>
     if (xml.startsWith('<!--', lt)) {
       const end = xml.indexOf('-->', lt + 4);
       index = end === -1 ? length : end + 3;
@@ -97,7 +93,7 @@ export function scanXml(xml: string, handler: XmlHandler): void {
     if (xml.startsWith('<![CDATA[', lt)) {
       const end = xml.indexOf(']]>', lt + 9);
       const text = xml.slice(lt + 9, end === -1 ? length : end);
-      // CDATA is literal — no entity decoding.
+      // vendor: CDATA is literal, with no entity decoding.
       if (text) handler.onText?.(text);
       index = end === -1 ? length : end + 3;
       continue;

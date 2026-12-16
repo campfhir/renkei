@@ -1,7 +1,3 @@
-/**
- * Mirth's channel statistics as the table a chart is drawn from.
- */
-
 import { statisticsTable } from './statistics';
 
 const NAMES = new Map([
@@ -23,7 +19,8 @@ describe('channel statistics as a table', () => {
       rows: [
         ['Lab results', 900, 6],
         ['ADT inbound', 120, 0],
-        // No name on record: its id; a count Mirth left out is zero.
+        // invariant: no name on record keeps its id; a count Mirth left out
+        // is zero.
         ['c3', 5, 0],
       ],
       total: 3,

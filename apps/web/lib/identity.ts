@@ -1,23 +1,20 @@
 /**
- * The identity spine: OIDC subject → email, and the IdP groups
- * the person carried at their last sign-in.
+ * why: Renkei's own credentials are subject-bound, but every provider gate
+ * verifies access by email (WebEx asks "is this email in the room"). The spine
+ * records that mapping at the only moment it is trustworthy: OIDC sign-in, from
+ * the id_token's claims.
  *
- * Renkei's own credentials are subject-bound, but every provider gate
- * verifies access by email — WebEx asks "is this email in the room". The
- * spine records that mapping at the only moment it is trustworthy: OIDC
- * sign-in, from the id_token's claims. It is recorded identity, never
- * authorization — gates still verify live with the provider.
+ * security: it is recorded identity, never authorization: gates still verify
+ * live with the provider. A subject with no recorded email fails closed
+ * downstream: the knowledge gate discloses nothing it cannot verify, and
+ * verification needs the email.
  *
- * Groups are the same kind of fact: what the IdP said, when it said it.
- * Connector audience rules (lib/connectors/audience.ts) read them; nothing
- * here decides what a group may see. They are replaced wholesale on every
- * sign-in, so a group the IdP took away is gone with the next session.
- * Nobody is in a group by default: with no groups claim configured, or a
- * token that does not carry it, the person is in none — and a sign-in whose
+ * invariant: groups are what the IdP said, when it said it. Connector audience
+ * rules (lib/connectors/audience.ts) read them; nothing here decides what a
+ * group may see. They are replaced wholesale on every sign-in, so a group the
+ * IdP took away is gone with the next session. With no groups claim configured,
+ * or a token that does not carry it, the person is in none, and a sign-in whose
  * claims could not be read forgets the groups it recorded before.
- *
- * A subject with no recorded email fails closed downstream: the knowledge
- * gate discloses nothing it cannot verify, and verification needs the email.
  */
 
 import { getDataStore, forgetActor } from '@renkei/db';
@@ -27,19 +24,21 @@ import type { Result } from '@campfhir/safe-functions/types';
 export interface IdentityClaims {
   email: string;
   displayName: string | null;
-  /** Raw values of the configured groups claim; empty when there is no claim or the token carried none. */
+  /**
+   * invariant: raw values of the configured groups claim; empty when there is
+   * no claim or the token carried none.
+   */
   idpGroups: string[];
 }
 
-/** Bounds on what a token may put in the spine — a claim is not a bulk upload. */
+/** security: bounds on what a token may put in the spine: a claim is not a bulk upload. */
 const MAX_GROUPS = 500;
 const MAX_GROUP_CHARS = 255;
 
 /**
- * The group values a decoded id_token carries under `claimName`: an array
- * of strings, or one string, deduplicated and bounded. Anything else — a
- * missing claim, an object, numbers — reads as no groups, and the caller
- * decides what that means (fail closed, for audiences).
+ * invariant: an array of strings, or one string, deduplicated and bounded.
+ * Anything else (a missing claim, an object, numbers) reads as no groups, and
+ * the caller decides what that means (fail closed, for audiences).
  */
 export function groupValuesFromIdToken(
   decoded: Record<string, unknown>,
@@ -59,11 +58,10 @@ export function groupValuesFromIdToken(
 }
 
 /**
- * Entra's groups overage: when a person is in more groups than fit in a
+ * vendor: Entra's groups overage. When a person is in more groups than fit in a
  * token, the claim is omitted and `_claim_names.groups` points at Graph
- * instead. Renkei does not follow that pointer, so the person reads as
- * having no groups — audiences fail closed for them, and the sign-in log
- * says why.
+ * instead. Renkei does not follow that pointer, so the person reads as having
+ * no groups: audiences fail closed for them, and the sign-in log says why.
  */
 export function hasGroupsOverage(decoded: Record<string, unknown>, claimName: string): boolean {
   const names = decoded._claim_names;
@@ -76,20 +74,21 @@ export function hasGroupsOverage(decoded: Record<string, unknown>, claimName: st
 }
 
 /**
- * Pull the identity claims out of a decoded id_token. `email` is the
- * standard claim; Azure AD often carries the address only in
- * `preferred_username`, which is accepted when it looks like one.
- * `groupsClaim` names where the groups live; with none configured (null)
- * the person is in no groups at all. There is no conventional claim to
- * fall back on: a group nobody named is a group nobody is in.
- * A token whose `email_verified` is present and not `true` yields no claims.
+ * vendor: `email` is the standard claim; Azure AD often carries the address
+ * only in `preferred_username`, which is accepted when it looks like one.
+ *
+ * invariant: with no `groupsClaim` configured (null) the person is in no groups
+ * at all. There is no conventional claim to fall back on: a group nobody named
+ * is a group nobody is in. A token whose `email_verified` is present and not
+ * `true` yields no claims.
  */
 export function identityClaimsFromIdToken(
   decoded: Record<string, unknown>,
   groupsClaim: string | null
 ): IdentityClaims | null {
-  // An address the IdP says it has not verified is not an identity: the
-  // spine is keyed on it downstream. A token without the claim is taken as is.
+  // security: an address the IdP says it has not verified is not an identity:
+  // the spine is keyed on it downstream. A token without the claim is taken as
+  // is.
   if ('email_verified' in decoded && decoded.email_verified !== true) return null;
   const email =
     typeof decoded.email === 'string' && decoded.email.includes('@')
@@ -106,10 +105,9 @@ export function identityClaimsFromIdToken(
 }
 
 /**
- * Forget a subject's groups without touching the rest of their identity:
- * what a sign-in that could not read the person's claims does, so that a
- * membership recorded last time does not outlive the token that proved it.
- * A subject with no row has nothing to forget.
+ * why: what a sign-in that could not read the person's claims does, so that a
+ * membership recorded last time does not outlive the token that proved it. The
+ * rest of the identity is not touched.
  */
 export async function clearIdpGroups(subject: string): Promise<Result<void, 'DB_ERROR'>> {
   const result = await wrapAsync(
@@ -120,7 +118,6 @@ export async function clearIdpGroups(subject: string): Promise<Result<void, 'DB_
   return ok();
 }
 
-/** Record (or refresh) who a subject is. Upserted on every sign-in. */
 export async function upsertIdentity(
   subject: string,
   claims: IdentityClaims
@@ -136,12 +133,12 @@ export async function upsertIdentity(
     'DB_ERROR' as const
   );
   if (!result.ok) return result;
-  // The next log line about this person names them as they are now.
+  // why: the next log line about this person names them as they are now.
   forgetActor(subject);
   return ok();
 }
 
-/** The recorded email for a subject, or null when none is on record. */
+/** invariant: null when no email is on record for the subject. */
 export async function getIdentityEmail(
   subject: string
 ): Promise<Result<string | null, 'DB_ERROR'>> {
@@ -154,10 +151,9 @@ export async function getIdentityEmail(
 }
 
 /**
- * The groups a subject carried at their last sign-in. An unknown subject
- * has none. Errors are returned, not swallowed: the audience gate must be
- * able to tell "no groups" from "could not read", because the two fail
- * differently.
+ * why: errors are returned, not swallowed. The audience gate must be able to
+ * tell "no groups" from "could not read", because the two fail differently. An
+ * unknown subject has none.
  */
 export async function idpGroupsFor(subject: string): Promise<Result<string[], 'DB_ERROR'>> {
   const row = await wrapAsync(() => getDataStore().identities.get(subject), 'DB_ERROR' as const);
@@ -166,9 +162,8 @@ export async function idpGroupsFor(subject: string): Promise<Result<string[], 'D
 }
 
 /**
- * Every distinct group value seen at sign-in across the tenant, for the
- * audience picker's suggestions. Optional substring filter, bounded — a
- * suggestion list, not an export.
+ * why: bounded, with an optional substring filter: a suggestion list for the
+ * audience picker, not an export.
  */
 export async function observedIdpGroups(query = '', limit = 50): Promise<string[]> {
   const rows = await wrapAsync(
@@ -189,10 +184,9 @@ export interface TenantPerson {
 }
 
 /**
- * Everyone who has ever signed into this tenant, for pickers (e.g. the
- * agent sharing modal). Recorded identity only — a colleague who has never
- * signed in has no subject yet and cannot be picked, which is correct: a
- * grant is addressed to a subject.
+ * invariant: recorded identity only. A colleague who has never signed in has no
+ * subject yet and cannot be picked, which is correct: a grant is addressed to a
+ * subject.
  */
 export async function listIdentities(): Promise<TenantPerson[]> {
   const rows = await wrapAsync(() => getDataStore().identities.list(), 'DB_ERROR' as const);
@@ -204,10 +198,7 @@ export async function listIdentities(): Promise<TenantPerson[]> {
   }));
 }
 
-/**
- * The recorded identity for a subject, for display: who to show in the nav.
- * Null when the subject has never signed in with claims we could record.
- */
+/** invariant: null when the subject has never signed in with claims we could record. */
 export async function getIdentityDisplay(subject: string): Promise<IdentityClaims | null> {
   const row = await wrapAsync(() => getDataStore().identities.get(subject), 'DB_ERROR' as const);
   if (!row.ok || !row.val) return null;

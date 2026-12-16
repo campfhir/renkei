@@ -1,43 +1,39 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Confluence page tools, against a REAL Atlassian sandbox.
+ * why: against a REAL Atlassian sandbox, to prove that `patConfluenceAuth` (a
+ * personal API token, Basic auth) actually authenticates through client.ts's
+ * real `confluenceRequest`, and that the real registered `confluence_*` page
+ * tools work unmodified against it. Nothing here mocks confluence/client.ts
+ * or confluence/pages.ts; a bug in either fails this exactly as it would in
+ * production.
  *
- * Proves the DI conversion end to end: that `patConfluenceAuth` — a
- * personal API token, Basic auth — actually authenticates through
- * client.ts's real `confluenceRequest` (which now sends `access.authHeader`
- * rather than a hardcoded `Bearer ${accessToken}`), and that the real
- * registered `confluence_*` page tools work unmodified against it. Nothing
- * here mocks confluence/client.ts or confluence/pages.ts — a bug in either
- * fails this exactly as it would in production.
- *
- * Confirmed directly against the sandbox before writing this file: Basic
- * auth works on both the bare `/wiki/api/v2/...` path and the
+ * vendor: confirmed directly against the sandbox before writing this file:
+ * Basic auth works on both the bare `/wiki/api/v2/...` path and the
  * `api.atlassian.com/ex/confluence/{cloudId}/wiki/...` gateway (unlike JSM
- * Ops, there is no gateway-vs-bare-base trap for Confluence) — but a
- * personal token does NOT work as a Bearer token (404 on both paths), which
- * is why ConfluenceAccess carries a full `authHeader` now instead of
- * client.ts assuming Bearer.
+ * Ops, there is no gateway-vs-bare-base trap for Confluence), but a personal
+ * token does NOT work as a Bearer token (404 on both paths).
  *
- * The sandbox's Confluence product had zero spaces on it (confirmed via
- * probe) — so unlike ops.integration.test.ts's fixture-schedule-in-an-
- * existing-product setup, this suite creates its own disposable SPACE first
- * (via client.ts's confluencePost, hitting the v1 `/rest/api/space` — the
- * v2 API has no space-create endpoint), then a page inside it, and deletes
- * the space in afterAll. Space deletion is Confluence's own long-running
- * async job; this suite fires it and does not wait for it to finish
- * draining — matching how ops.integration.test.ts treats fixture teardown
- * as best-effort.
+ * why: the sandbox's Confluence product had zero spaces on it (confirmed via
+ * probe). So unlike ops.integration.test.ts, which puts a fixture schedule in
+ * an existing product, this suite creates its own disposable SPACE first (via
+ * client.ts's confluencePost, hitting the v1 `/rest/api/space`; the v2 API
+ * has no space-create endpoint), then a page inside it, and deletes the space
+ * in afterAll.
  *
- * Needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
- * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with
- * `pnpm test:integration`. Skips itself, rather than failing, when those are
- * absent — `pnpm test` never depends on this file.
+ * vendor: space deletion is Confluence's own long-running async job. This
+ * suite fires it and does not wait for it to finish draining, as
+ * ops.integration.test.ts treats fixture teardown as best-effort.
+ *
+ * invariant: needs TEST_JIRA_USER_NAME, TEST_JIRA_API_TOKEN and
+ * TEST_JIRA_SANDBOX_API_BASE_URL in .env.development; run with `pnpm
+ * test:integration`. Skips itself, rather than failing, when those are
+ * absent; `pnpm test` never depends on this file.
  */
 
-// pages.ts imports withPresentationHint from ../common, which transitively
-// imports @renkei/db for OTHER exports this file never touches — and
-// @renkei/db imports kysely, which ships ESM-only and jest's CJS runtime
-// cannot parse. Same guard ops.integration.test.ts uses.
+// vendor: pages.ts imports withPresentationHint from ../common, which
+// transitively imports @renkei/db for OTHER exports this file never touches,
+// and @renkei/db imports kysely, which ships ESM-only and jest's CJS runtime
+// cannot parse. The same guard ops.integration.test.ts uses.
 jest.mock('kysely', () => ({ sql: () => ({}) }));
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -78,7 +74,7 @@ async function toolsOf(
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
-// Named so a skip shows WHY in test output, not just that it happened.
+// why: named so a skip shows WHY in test output, not just that it happened.
 const SUITE_NAME = creds
   ? 'Confluence page tools (sandbox integration)'
   : 'Confluence page tools (sandbox integration) — SKIPPED: set TEST_JIRA_USER_NAME, ' +
@@ -99,8 +95,7 @@ describeOrSkip(SUITE_NAME, () => {
     const myAccountId = await resolveOwnAccountId(testCreds);
     auth = patConfluenceAuth(testCreds, cloudId, myAccountId);
 
-    // tenantId/subject are log context only — auth carries everything
-    // HTTP-related.
+    // why: subject is log context only; auth carries everything HTTP-related.
     context = {
       subject: 'integration-test',
     } as unknown as MCPToolContext;

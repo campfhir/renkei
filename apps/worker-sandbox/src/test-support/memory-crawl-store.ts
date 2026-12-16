@@ -1,5 +1,3 @@
-/** An in-memory CrawlStore for tests: the Postgres store's behaviour, minus Postgres. */
-
 import { randomUUID } from 'node:crypto';
 import type { CrawlRecipe } from '@renkei/connector-sandbox';
 import type {

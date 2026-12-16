@@ -1,8 +1,7 @@
 /**
- * The run.failed handler's contract, mostly negative: it must NEVER send
- * on a channel the owner's own Preferences didn't ask for, on either
- * Outlook or WebEx — the bug this handler used to have (an unconditional
- * Outlook mail on every failure, regardless of preference).
+ * invariant: the handler must never send on a channel the owner's own
+ * Preferences didn't ask for, on either Outlook or WebEx. It used to send an
+ * unconditional Outlook mail on every failure, regardless of preference.
  */
 
 jest.mock('@renkei/user-prefs', () => ({
@@ -16,7 +15,7 @@ jest.mock('@renkei/connector-webex', () => ({
 }));
 jest.mock('./microsoft-access', () => ({ resolveMicrosoftAccess: jest.fn() }));
 jest.mock('./webex-linked-user', () => ({ resolveWebexUserAccessBySubject: jest.fn() }));
-// No org bot here: the note goes to the solo space with the owner's token.
+// why: no org bot here, so the note goes to the solo space with the owner's token.
 jest.mock('./webex-bot', () => ({ webexBotClient: jest.fn(async () => null) }));
 jest.mock('./feed-url', () => ({
   registrationUrl: jest.fn(async () => 'https://renkei.example.com'),
@@ -53,7 +52,6 @@ const RUN_ID = '00000000-0000-4000-8000-000000000002';
 
 const db = useTestDataStore();
 
-/** The agent, its failed run, and the owner's identity and Outlook grant, in the test's database. */
 async function seedStore(): Promise<void> {
   await db.seed({
     identities: [{ subject: OWNER_SUBJECT, email: 'owner@example.com' }],
@@ -117,7 +115,7 @@ beforeEach(async () => {
   mockGraphRequest.mockResolvedValue({ ok: true });
 });
 
-// The person's WebEx grant as the delegate hands it out: a fetcher, never a token.
+// security: the person's WebEx grant as the delegate hands it out: a fetcher, never a token.
 const webexAuth = authedFetch(async () => new Response(), 'webex:tenant-1:alice');
 
 describe('agent-run-failed handler', () => {

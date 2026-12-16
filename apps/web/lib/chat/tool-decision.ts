@@ -1,20 +1,19 @@
 /**
- * Whether one tool call in a chat runs, asks the person first, or is
- * refused — the whole rule in one place, with no database. A turn builds
- * the layers once (start-turn.ts) and the runner asks this for every call
- * (turn-runner.ts); the Tools dialog and the space's settings word their
- * rows from the same layers.
+ * why: the whole rule in one place, with no database. A turn builds the
+ * layers once (start-turn.ts) and the runner asks this for every call
+ * (turn-runner.ts); the Tools dialog and the space's settings word their rows
+ * from the same layers.
  *
- * A chat is one of three kinds of session, and the person's own lists are
- * kept per kind: an ordinary chat, a chat space's chat, a code space's
- * chat. (An agent is the fourth kind, decided by its own allowed actions:
- * @renkei/agents' act-approval.ts.) Tools the chat is not offered at all —
- * a connector turned off, a tool its toolset leaves out — never get here:
- * the surface does not offer them and the runner refuses them.
+ * invariant: a chat is one of three kinds of session, and the person's own
+ * lists are kept per kind: an ordinary chat, a chat space's chat, a code
+ * space's chat. (An agent is the fourth kind, decided by its own allowed
+ * actions: @renkei/agents' act-approval.ts.) Tools the chat is not offered at
+ * all, a connector turned off or a tool its toolset leaves out, never get
+ * here: the surface does not offer them and the runner refuses them.
  *
- * In order, the first that applies decides:
+ * security: in order, the first that applies decides.
  *
- *  1. Blocked — in this chat, or always by the person for this kind of
+ *  1. Blocked, in this chat or always by the person for this kind of
  *     session: refused. Nothing below lifts a block.
  *  2. Locked by the organization as high risk: asks, whatever anything
  *     below says.
@@ -23,7 +22,7 @@
  *  4. The space (a chat space's or code space's own settings) says
  *     Ask: asks. Allow: runs.
  *  5. The person always allows it for this kind of session: runs.
- *  6. Nothing says anything: a read tool runs; an act tool asks — except
+ *  6. Nothing says anything: a read tool runs; an act tool asks, except
  *     in a code space's chat in Auto mode, where it runs unless the
  *     person marks it high risk (@renkei/user-prefs' high-risk.ts, 'code').
  */
@@ -31,23 +30,24 @@
 export type ToolKind = 'read' | 'act';
 export type ToolDecision = 'run' | 'ask' | 'refuse';
 
-/** The kinds of chat session the person keeps separate lists for. */
 export type ChatSessionKind = 'chat' | 'space' | 'code';
 
 export interface ToolLayers {
-  /** The organization's locked high-risk tools. */
   locked: ReadonlySet<string>;
-  /** The person's own lists for this kind of session. */
+
   user: { allow: ReadonlySet<string>; deny: ReadonlySet<string> };
-  /** The chat's space's settings; null outside a space. */
+  /** invariant: null outside a space. */
   space: { allow: ReadonlySet<string>; ask: ReadonlySet<string> } | null;
-  /** This chat's own. */
+
   session: {
     allow: ReadonlySet<string>;
     deny: ReadonlySet<string>;
     ask: ReadonlySet<string>;
   };
-  /** A code space's chat in Auto mode: whether the person marks a tool high risk there. */
+  /**
+   * invariant: set only for a code space's chat in Auto mode: whether the
+   * person marks a tool high risk there.
+   */
   auto: { highRisk: (name: string) => boolean } | null;
 }
 
@@ -64,7 +64,6 @@ export function decideTool(layers: ToolLayers, name: string, kind: ToolKind): To
   return 'ask';
 }
 
-/** Which layer decided, for a row that says why ("Allowed by the space"). */
 export type DecidedBy =
   | 'blocked-here'
   | 'always-blocked'
@@ -88,7 +87,6 @@ export function decidedBy(layers: ToolLayers, name: string): DecidedBy {
   return 'default';
 }
 
-/** No lists at all: what a fresh person in a fresh chat starts with. */
 export function emptyLayers(): ToolLayers {
   const none = new Set<string>();
   return {

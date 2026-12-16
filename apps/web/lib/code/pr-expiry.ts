@@ -1,20 +1,19 @@
 /**
- * Ending the watches that ran out. A chat's subscription to a pull
- * request (code_pr_subscribe, pr-tools.ts) lasts a week from the last
- * thing that arrived for it (PR_WATCH_WINDOW_MS); this pass, on the
- * turn-recovery sweep of every web process (turn-recovery.ts), ends the
- * ones past that, so nothing is watched for ever — above all a pull
- * request on a repository that never delivers anything, such as a
- * Bitbucket repository with no webhook to Renkei.
+ * why: a chat's watch on a pull request lasts a week from the last thing that
+ * arrived for it (PR_WATCH_WINDOW_MS). Ending the ones past that, on the
+ * turn-recovery sweep of every web process (lib/chat/turn-recovery.ts), means
+ * nothing is watched for ever: above all a pull request on a repository that
+ * never delivers anything, such as a Bitbucket repository with no webhook to
+ * Renkei.
  *
- * Before ending one it reads the pull request once, with the
- * subscriber's own grant. Merged or closed: the watch is over and
- * nothing is said. Still open, or unreadable: the watch ends and the
- * chat is told in a note (no turn is opened) — nothing arrived in a
- * week, and on Bitbucket where to look.
+ * invariant: before ending one the pull request is read once, with the
+ * subscriber's own grant. Merged or closed: the watch is over and nothing is
+ * said. Still open, or unreadable: the watch ends and the chat is told in a
+ * note (no turn is opened) that nothing arrived in a week, and on Bitbucket
+ * where to look.
  *
- * Ending is the claim: two processes sweeping at once end a watch once,
- * and only the one that did posts the note.
+ * invariant: ending is the claim: two processes sweeping at once end a watch
+ * once, and only the one that did posts the note.
  */
 
 import { getDataStore, type ExpiredPrSubscriptionRecord } from '@renkei/db';
@@ -26,10 +25,9 @@ import { insertMessageWhenIdle } from '@/lib/chat/messages';
 import { readPrSnapshot } from './pr-snapshot';
 
 const COMPONENT = 'code/pr-expiry';
-/** The most watches ended in one pass; the rest wait for the next. */
+/** invariant: the rest wait for the next pass. */
 const PASS_LIMIT = 50;
 
-/** What the chat is told when a watch runs out with its pull request still open. */
 export function expiryNoteText(watch: {
   provider: string;
   repoFullName: string;
@@ -46,7 +44,7 @@ export function expiryNoteText(watch: {
   );
 }
 
-/** Whether the host says the pull request is over; false when it is open or could not be read. */
+/** invariant: false when the pull request is open or could not be read. */
 async function isOver(watch: ExpiredPrSubscriptionRecord): Promise<boolean> {
   try {
     const read = await readPrSnapshot(
@@ -77,7 +75,7 @@ async function tellChat(watch: ExpiredPrSubscriptionRecord, chatId: string): Pro
   return noted.ok;
 }
 
-/** One pass over the watches past their window, as of `now`; how many were ended. */
+/** invariant: answers how many watches were ended. */
 export async function endExpiredPrWatches(now: Date = new Date()): Promise<number> {
   const expired = await getDataStore().codeSpaces.listExpiredPrSubscriptions(now, PASS_LIMIT);
   let ended = 0;

@@ -1,12 +1,12 @@
 /**
- * Which Renkei capability each salesforce_admin_ tool stands on
- * (lib/salesforce-admin-scopes.ts). Registration filters against the union
- * of the person's admin connections; each call is checked against the one
- * connection it runs on (salesforce/org-choice.ts).
+ * invariant: registration filters against the union of the person's admin
+ * connections; each call is checked against the one connection it runs on
+ * (salesforce/org-choice.ts).
  */
 export function salesforceAdminScopeFor(toolName: string): string[] {
   switch (toolName) {
-    // Which orgs exist and which the person connected: no capability needed.
+    // why: which orgs exist and which the person connected needs no
+    // capability.
     case 'salesforce_admin_list_orgs':
       return [];
 
@@ -27,8 +27,8 @@ export function salesforceAdminScopeFor(toolName: string): string[] {
       return ['sfa-read', 'sfa-permissions'];
 
     default:
-      // A new tool missing its mapping registers for nobody — the loud,
-      // fail-closed direction; the registration test names it.
+      // security: a new tool missing its mapping registers for nobody, the
+      // loud, fail-closed direction; the registration test names it.
       return ['__unmapped__'];
   }
 }

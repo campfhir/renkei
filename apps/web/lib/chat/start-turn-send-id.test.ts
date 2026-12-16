@@ -1,8 +1,6 @@
 /**
- * A send's id (chat_turns.send_id), on a test database: a send retried
- * after its answer was lost is answered with the turn it opened, and
- * nothing is posted twice. The check sits right after the access
- * decision, before anything that could refuse a new turn.
+ * invariant: the send-id check sits right after the access decision, before
+ * anything that could refuse a new turn.
  */
 
 jest.mock('./access', () => ({
@@ -35,7 +33,6 @@ async function newChat(): Promise<string> {
   });
 }
 
-/** A turn a send with SEND opened, as start-turn writes it: the prompt row, then the reply's. */
 async function sentOnce(chatId: string, kind = 'reply') {
   return getDataStore().chatThreads.openTurn({
     turn: { chatId, kind, llmModelId: null, thinkingBudget: null, runner: null, sendId: SEND },
@@ -63,7 +60,7 @@ describe('a send’s id', () => {
         assistantMessageId: first.messages[1]?.id,
       },
     });
-    // Nothing was posted again.
+
     expect((await getDataStore().chatThreads.turnForSend(chatId, SEND))?.messages).toHaveLength(2);
   });
 

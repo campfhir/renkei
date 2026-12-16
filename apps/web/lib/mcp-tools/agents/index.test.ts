@@ -1,9 +1,7 @@
 /**
- * The agents tools' contract: access resolves through resolveAgentAccess
- * (owner or grantee — someone with neither reads an agentId as not-found),
- * the definition-editing tools refuse agent-run callers and
- * enabled:true, writes are confirm-gated dry runs by default, and batch
- * knowledge operations report per-entry results.
+ * security: access resolves through resolveAgentAccess (owner or grantee).
+ * Someone with neither reads an agentId as not-found, and the
+ * definition-editing tools refuse agent-run callers and enabled:true.
  */
 
 jest.mock('@renkei/db', () => ({
@@ -72,7 +70,7 @@ jest.mock('@/lib/agents/agent-notes', () => ({
   createAgentNote: jest.fn(),
   updateAgentNote: jest.fn(),
   deleteAgentNote: jest.fn(),
-  // The real rule for a person's bot: the owner's recorded email.
+  // invariant: the real rule for a person's bot: the owner's recorded email.
   noteOwnerOf: jest.fn(async (subject: string) => {
     const identity = jest.requireMock<{ getIdentityEmail: jest.Mock }>('@/lib/identity');
     const email = await identity.getIdentityEmail(subject);
@@ -176,7 +174,6 @@ type Handler = (args: Record<string, unknown>) => Promise<{
   isError?: boolean;
 }>;
 
-/** The registered schema/description of each tool, by name. */
 const configs = new Map<string, { description?: string; inputSchema?: unknown }>();
 
 function registerAll(context: Partial<MCPToolContext>): Map<string, Handler> {
@@ -207,8 +204,8 @@ function registerAll(context: Partial<MCPToolContext>): Map<string, Handler> {
 }
 
 /**
- * The data store the tools read through: `rows` are the agents chained
- * after the one asked about, `row` the run a run id resolves to.
+ * invariant: `rows` are the agents chained after the one asked about, `row` the
+ * run a run id resolves to.
  */
 function stubDb(
   options: {
@@ -250,7 +247,6 @@ const AGENT = {
   triggers: [],
 };
 
-/** An owner connected to two Mirth servers. */
 const TWO_SERVERS = new Map([
   [
     'mirth',
@@ -261,9 +257,8 @@ const TWO_SERVERS = new Map([
   ],
 ]);
 
-/** Minimal wire-valid instructions for create/update payloads. */
 const INSTRUCTIONS = '## Goal\n\nDo the thing.';
-/** What saveAgent hands back as `normalized` for a payload built from INSTRUCTIONS. */
+
 const NORMALIZED = {
   name: 'X',
   instructions: INSTRUCTIONS,
@@ -275,7 +270,6 @@ const NORMALIZED = {
   allowedActions: [],
 };
 
-/** The AgentAccess shape resolveAgentAccess returns for the caller's own agent. */
 const ownerAccess = (agent: unknown) => ({
   agent,
   ownerSubject: 'auth0|alice',
@@ -334,7 +328,7 @@ test('agent_get_description renders the readable view without the definition', a
   const text = result.content[0]?.text ?? '';
   expect(text).toContain('Triage — ON (agentId: agent-1)');
   expect(text).toContain('Standing guardrails:');
-  // The instructions verbatim and the tool selection, not a step outline.
+
   expect(text).toContain('Instructions:\n## Goal\n\nSort new tickets.');
   expect(text).toContain('- jira_add_comment');
   expect(text).toContain('Staged changes: wait for you to accept them');
@@ -656,7 +650,7 @@ test('agent_run_get resolves the run to its bot and renders the debug markdown',
     runId: '22222222-2222-4222-8222-222222222222',
   });
   expect(result.isError).toBeUndefined();
-  // The debug markdown first, then the run's tokens from the ledger.
+
   expect(result.content[0]?.text).toBe(
     'DEBUG MD\n## Token usage\n\nNo model calls recorded for this run.'
   );
@@ -682,7 +676,6 @@ test('every bots tool fails closed without a subject', async () => {
   }
 });
 
-/** A catalog entry, with the two things a step author actually needs. */
 const catalogTool = (
   name: string,
   connector: string,
@@ -721,8 +714,8 @@ describe('agent_list_tools', () => {
     const handlers = registerAll({});
     const text = (await handlers.get('agent_list_tools')!({})).content[0]?.text ?? '';
 
-    // Names, not descriptions: what a tool selection has to get exactly right, without
-    // the wall of prose for a catalog this size.
+    // why: names, not descriptions. Names are what a tool selection has to get
+    // exactly right, without the wall of prose for a catalog this size.
     expect(text).toContain('3 skills your bots can use, across 2 connectors:');
     expect(text).toContain('outlook (2):');
     expect(text).toContain('outlook_send_mail, outlook_list_messages');
@@ -734,7 +727,7 @@ describe('agent_list_tools', () => {
     const handlers = registerAll({});
     const text = (await handlers.get('agent_list_tools')!({})).content[0]?.text ?? '';
 
-    // The model never sees them, so an author must not be told to give an
+    // why: the model never sees them, so an author must not be told to give an
     // agent one.
     expect(text).not.toContain('jira_create_issue_preview');
   });
@@ -745,8 +738,8 @@ describe('agent_list_tools', () => {
       (await handlers.get('agent_list_tools')!({ connector: 'outlook', kind: 'act' })).content[0]
         ?.text ?? '';
 
-    // Whether a tool reads or changes decides how the agent uses it: called
-    // directly, or staged for acceptance.
+    // why: whether a tool reads or changes decides how the agent uses it:
+    // called directly, or staged for acceptance.
     expect(text).toContain('- outlook_send_mail');
     expect(text).toContain(
       '[act — changes something; staged for acceptance] — Send an email as yourself.'
@@ -783,13 +776,12 @@ describe('agent_list_tools', () => {
 });
 
 /**
- * How an agent works — autonomy inside limits, every change staged — is
- * not a skill, so a catalog built from registered tools cannot mention
- * it. Every place a caller learns what an agent can do has to say so
- * itself, or a model writes instructions that assume the agent just acts.
+ * why: how an agent works (autonomy inside limits, every change staged) is not
+ * a skill, so a catalog built from registered tools cannot mention it. Every
+ * place a caller learns what an agent can do has to say so itself, or a model
+ * writes instructions that assume the agent just acts.
  */
 describe('how bots work is discoverable', () => {
-  /** The zod field description, wherever in the shape it sits. */
   type Zodish = { description?: string; _def?: { description?: string } } | undefined;
   const described = (tool: string, field: string): string => {
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
@@ -932,13 +924,13 @@ describe('agent_questions_list', () => {
 
     const text = (await handlers.get('agent_questions_list')!({})).content[0]?.text ?? '';
 
-    // The parameter to answer with, and enough of each field to answer it
+    // why: the parameter to answer with, and enough of each field to answer it
     // without a rejected round trip.
     expect(text).toContain('`answers`');
     expect(text).toContain('"the issue key" — Which issue tracks this? (text) · required');
     expect(text).toContain('any of: decision 1 | risk 2');
     expect(text).toContain('number, min 1, max 13');
-    // Where the answer is headed, so the step writing it needs no lookup.
+    // why: where the answer is headed, so the step writing it needs no lookup.
     expect(text).toContain('writes to customfield_10016');
   });
 
@@ -958,7 +950,7 @@ describe('agent_approval_decide', () => {
   });
 
   it('REFUSES a bot run — staging exists so a person decides', async () => {
-    // An agent that could accept its own staged changes makes staging
+    // security: an agent that could accept its own staged changes makes staging
     // decorative. This is the single most important rule in this file.
     const handlers = registerAll({ agent: { agentId: 'agent-1' } });
 
@@ -991,7 +983,7 @@ describe('agent_approval_decide', () => {
   });
 
   it('never calls a saved decision a failure when only the wake was lost', async () => {
-    // The claim is durable and the sweep picks the run up; reporting an
+    // why: the claim is durable and the sweep picks the run up; reporting an
     // error here would have the caller decide twice.
     approvalsMock.decideApproval.mockResolvedValue({
       outcome: 'decided',
@@ -1041,7 +1033,7 @@ describe('agent_approval_decide', () => {
 
 describe('a waiting run says what it is waiting on', () => {
   it('annotates the waiting run in agent_runs_list', async () => {
-    // "waiting" alone reads as stuck. The answer is a decision the caller
+    // why: "waiting" alone reads as stuck. The answer is a decision the caller
     // reading this line can make.
     stubDb();
     accessGrantsMock.resolveAgentAccess.mockResolvedValue(ownerAccess(AGENT));
@@ -1236,7 +1228,6 @@ describe('agent_memory_forget', () => {
 });
 
 describe('agent_run_now', () => {
-  /** An agent with an armed schedule. */
   const RUNNABLE = {
     ...AGENT,
     triggers: [
@@ -1267,8 +1258,8 @@ describe('agent_run_now', () => {
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('runId: run-7');
     expect(text).toContain('next scheduled run is still 2026-08-30T13:00:00.000Z');
-    // Recorded as the manual run it is, with the state a scheduled run gets
-    // so trigger.scheduledFor binds the same way.
+    // why: recorded as the manual run it is, with the state a scheduled run
+    // gets so trigger.scheduledFor binds the same way.
     expect(runNowMock.createAgentRun).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
@@ -1279,7 +1270,7 @@ describe('agent_run_now', () => {
         definition: { instructions: AGENT.instructions, tools: AGENT.tools },
         initialState: expect.objectContaining({ timezone: 'America/Chicago' }),
       }),
-      // Each started run is noted in the logs (debug), as the owner's.
+
       { log: expect.any(Function) }
     );
   });
@@ -1397,7 +1388,6 @@ describe('agent_run_now', () => {
   });
 
   describe('a bot with an API trigger', () => {
-    /** An agent whose API trigger declares two inputs, and has no schedule. */
     const API_AGENT = {
       ...AGENT,
       triggers: [
@@ -1523,7 +1513,6 @@ describe('agent_run_now', () => {
 });
 
 describe('sharing — a grantee reaches a bot someone else shared with them', () => {
-  /** The AgentAccess shape resolveAgentAccess returns for a grantee. */
   const granteeAccess = (agent: unknown) => ({
     agent,
     ownerSubject: 'auth0|owner',
@@ -1595,7 +1584,8 @@ describe('sharing — a grantee reaches a bot someone else shared with them', ()
     });
 
     expect(saveMock.saveAgent).toHaveBeenCalledWith(
-      // The actor in the audit trail is still the caller, not the owner.
+      // invariant: the actor in the audit trail is still the caller, not the
+      // owner.
       'auth0|alice',
       expect.anything(),
       expect.objectContaining({ agentId: 'agent-1', ownerSubject: 'auth0|owner' })
@@ -1962,7 +1952,8 @@ describe("token usage — the dashboards' numbers, over MCP", () => {
     usageMock.getTokenUsageByAgent.mockResolvedValue({
       'agent-1': usage(100, 10),
       'agent-3': usage(900, 90, 300),
-      // An agent the caller cannot reach never appears, whatever it spent.
+      // security: an agent the caller cannot reach never appears, whatever it
+      // spent.
       'agent-4': usage(1_000_000, 1),
     });
     const handlers = registerAll({});

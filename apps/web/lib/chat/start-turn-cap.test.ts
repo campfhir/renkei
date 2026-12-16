@@ -1,6 +1,6 @@
 /**
- * The per-person ceiling on running replies, on a test database: the
- * check sits right after the access decision, before any model or file work.
+ * invariant: the ceiling check sits right after the access decision, before
+ * any model or file work.
  */
 
 jest.mock('./access', () => ({

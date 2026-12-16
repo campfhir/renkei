@@ -1,21 +1,20 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Enumerating a caller's tools.
- *
- * The page's whole claim is "these are the tools you have", so the properties
- * worth pinning are the ones that would make that claim false: a connector the
- * caller has not connected must not appear, scopes must narrow the list the
- * same way they narrow the real server, org read-only must remove mutating
- * tools, and enumeration must not reach the network — a page render is not
- * allowed to transact with anyone's provider.
+ * why: the page's whole claim is "these are the tools you have", so the
+ * properties worth pinning are the ones that would make that claim false: a
+ * connector the caller has not connected must not appear, scopes must narrow
+ * the list the same way they narrow the real server, org read-only must
+ * remove mutating tools, and enumeration must not reach the network. A page
+ * render is not allowed to transact with anyone's provider.
  */
 
 const fetchSpy = jest.fn();
 
-// Kysely 0.29 ships ESM only, with no CJS build to map to, and app modules
-// pulled in by registration import `sql` at module scope. Registration never
-// builds a query — only handlers do — so a stub is enough to let the real
-// registration code load.
+// vendor: Kysely 0.29 ships ESM only, with no CJS build to map to, and app
+// modules pulled in by registration import `sql` at module scope.
+//
+// why: registration never builds a query, only handlers do, so a stub is
+// enough to let the real registration code load.
 jest.mock('kysely', () => ({
   sql: Object.assign(() => ({ as: () => ({}) }), {
     raw: () => ({}),
@@ -43,21 +42,21 @@ interface GrantRow {
 
 let grants: Record<string, GrantRow | undefined> = {};
 let embeddingProvider: string | null = null;
-/** Whether an admin has switched on the org-wide web-search connector. */
+
 let webSearchProvisioned = false;
 let readOnly = false;
 let disabledConnectors: string[] = [];
-/** The caller's file-share exposure rows, as the data store returns them (snake_case here). */
+
 let fileshareConnections: Array<{ tool_access: string; allow_delete: boolean }> = [];
 
 jest.mock('@renkei/db', () => ({
-  // File shares are connection rows in Renkei's own table, not
+  // why: file shares are connection rows in Renkei's own table, not
   // provider_grants — availability is the exposure aggregate the data
   // store answers.
   getDataStore: () => ({
-    // The organization holds no accounts here: every connection is the caller's own.
+    // invariant: the organization holds no accounts here: every connection is the caller's own.
     organizationAccounts: { listForProduct: async () => [] },
-    // The caller's grants, as the data store answers them: one per provider.
+
     providerGrants: {
       listForSubject: async (subject: string, options: { provider?: string } = {}) => {
         const row = grants[options.provider ?? ''];
@@ -98,19 +97,19 @@ jest.mock('@renkei/settings', () => ({
   }),
 }));
 
-// Stubbed rather than requireActual'd: the real module reaches kysely, whose
-// published build is ESM and unparseable under this jest config. Only the
-// functions registration touches are needed — handlers never run here.
+// why: stubbed rather than requireActual'd, because the real module reaches
+// kysely, whose published build is ESM and unparseable under this jest
+// config. Only the functions registration touches are needed: handlers never
+// run here.
 jest.mock('@renkei/knowledge', () => ({
   resolveEmbeddingProvider: async () => embeddingProvider,
   searchKnowledge: jest.fn(),
   listRecentKnowledge: jest.fn(),
 }));
 
-// Only the availability probe is stubbed: registration itself is the real
-// module, so the test sees the tool the way a caller would. The real probe
-// reads connector_configs through the encryption key, which this suite has
-// no business supplying.
+// why: only the availability probe is stubbed, so the test sees the tool the
+// way a caller would. The real probe reads connector_configs through the
+// encryption key, which this suite has no business supplying.
 jest.mock('@/lib/mcp-tools/web-search', () => ({
   ...jest.requireActual('@/lib/mcp-tools/web-search'),
   webSearchConfigured: async () => webSearchProvisioned,
@@ -119,7 +118,7 @@ jest.mock('@/lib/mcp-tools/web-search', () => ({
 import { listAvailableTools, invalidateToolCatalogCache } from './tool-catalog';
 import { PREVIEW_EXEMPT_CONNECTORS, previewTwinOf } from './act-preview';
 
-// Granular scopes, not the classic `read:jira-work` pair: the Jira tools gate
+// why: granular scopes, not the classic `read:jira-work` pair: the Jira tools gate
 // on the granular catalog, so classic scopes would register nothing and the
 // fixture would be quietly testing an empty list.
 const ATLASSIAN_GRANT: GrantRow = {
@@ -141,7 +140,7 @@ beforeEach(() => {
   fileshareConnections = [];
   fetchSpy.mockReset();
   global.fetch = fetchSpy as unknown as typeof fetch;
-  // Every test below reuses the same subject with different mocked
+  // why: every test below reuses the same subject with different mocked
   // state, so a cached result from the previous test must not leak in.
   invalidateToolCatalogCache();
 });
@@ -150,7 +149,7 @@ const namesOf = (tools: { name: string }[]) => tools.map((tool) => tool.name);
 
 describe('listAvailableTools', () => {
   it('omits Jira tools — but not other connectors — when Jira is not connected', async () => {
-    // The scope gate registers no Jira/JSM tools for an empty scope set, and
+    // why: the scope gate registers no Jira/JSM tools for an empty scope set, and
     // Outlook's availability is its own question. The old behavior returned
     // [] outright, which would leave the agent builder claiming a Microsoft-
     // only caller has no tools at all.
@@ -169,7 +168,7 @@ describe('listAvailableTools', () => {
   });
 
   it('never calls out to a provider while enumerating', async () => {
-    // Rendering a page must not transact with anyone's Jira, Graph or Zoom.
+    // invariant: rendering a page must not transact with anyone's Jira, Graph or Zoom.
     await listAvailableTools('subject-1');
     expect(fetchSpy).not.toHaveBeenCalled();
   });
@@ -184,9 +183,9 @@ describe('listAvailableTools', () => {
   });
 
   it('includes Jira Administration on its own grant, narrowed by its classic scopes', async () => {
-    // The fifth Atlassian app: a separate grant from Jira's, carrying classic
-    // scopes. Without manage:jira-configuration, the tools that read field
-    // contexts and space schemes cannot register — they could only 401.
+    // why: the fifth Atlassian app is a separate grant from Jira's, carrying
+    // classic scopes. Without manage:jira-configuration, the tools that read
+    // field contexts and space schemes cannot register: they could only 401.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'atlassian-admin': {
@@ -235,7 +234,7 @@ describe('listAvailableTools', () => {
     expect(tools).toContain('jira_admin_list_automation_rules');
     expect(tools).toContain('jira_admin_get_automation_rule');
 
-    // A token without the admin grant is nothing: it rides that connector.
+    // invariant: a token without the admin grant is nothing: it rides that connector.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'atlassian-admin-token': { requested_scopes: [], granted_scopes: null },
@@ -277,7 +276,7 @@ describe('listAvailableTools', () => {
   });
 
   it('includes Entra Developer only on its own grant, narrowed to its scopes, apart from Microsoft 365', async () => {
-    // A Microsoft 365 grant alone brings Outlook, never entra_: the second
+    // invariant: a Microsoft 365 grant alone brings Outlook, never entra_: the second
     // Entra app registration is a separate connection.
     grants = {
       atlassian: ATLASSIAN_GRANT,
@@ -290,8 +289,6 @@ describe('listAvailableTools', () => {
     expect(tools).toContain('outlook_list_messages');
     expect(tools.some((name) => name.startsWith('entra_'))).toBe(false);
 
-    // A read-only Entra Developer grant registers the reads and none of
-    // the preview/confirm writes.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'entra-developer': {
@@ -305,7 +302,7 @@ describe('listAvailableTools', () => {
     expect(tools).toContain('entra_get_application');
     expect(tools).not.toContain('entra_create_application_preview');
     expect(tools).not.toContain('entra_assign_app_role_preview');
-    // And no Microsoft 365 grant means no Outlook.
+    // invariant: no Microsoft 365 grant means no Outlook.
     expect(tools).not.toContain('outlook_list_messages');
 
     grants = {
@@ -327,7 +324,7 @@ describe('listAvailableTools', () => {
     tools = namesOf(await listAvailableTools('subject-1'));
     expect(tools).toContain('entra_create_application_preview');
     expect(tools).toContain('entra_assign_app_role_preview');
-    // The confirm half is app-only, but it is still a registered tool.
+    // invariant: the confirm half is app-only, but it is still a registered tool.
     expect(tools).toContain('entra_assign_app_role_confirm');
   });
 
@@ -354,7 +351,7 @@ describe('listAvailableTools', () => {
   });
 
   it('includes Salesforce on its own grant, narrowed to the capabilities the person chose', async () => {
-    // An opaque token: granted is null, and requested is the narrowing.
+    // invariant: an opaque token: granted is null, and requested is the narrowing.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       salesforce: { requested_scopes: ['sf-records-read', 'sf-reports'], granted_scopes: null },
@@ -378,7 +375,6 @@ describe('listAvailableTools', () => {
     expect(tools).toContain('salesforce_delete_records_preview');
     expect(tools).not.toContain('salesforce_change_owner_preview');
 
-    // Read-only mode keeps the reads; the org switch takes all of it away.
     readOnly = true;
     invalidateToolCatalogCache('subject-1');
     tools = namesOf(await listAvailableTools('subject-1'));
@@ -392,10 +388,9 @@ describe('listAvailableTools', () => {
   });
 
   it('includes Bitbucket once its grant exists, narrowed to requested ∩ granted', async () => {
-    // The Zoom arrangement: the token always carries the consumer's full
-    // scope set, so the user's narrowing lives in requested_scopes and the
-    // intersection is what registers. Here the user kept repository reads
-    // and pull requests but dropped the write and pipeline bundles.
+    // why: the Zoom arrangement. The token always carries the consumer's
+    // full scope set, so the user's narrowing lives in requested_scopes and
+    // the intersection is what registers.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'atlassian-bitbucket': {
@@ -416,7 +411,7 @@ describe('listAvailableTools', () => {
     expect(tools).toContain('bitbucket_list_repositories');
     expect(tools).toContain('bitbucket_list_pull_requests');
     expect(tools.some((name) => name.startsWith('bitbucket_'))).toBe(true);
-    // Dropped bundles register nothing, whatever the token carries.
+    // invariant: dropped bundles register nothing, whatever the token carries.
     expect(tools).not.toContain('bitbucket_create_branch');
     expect(tools).not.toContain('bitbucket_create_pull_request');
     expect(tools).not.toContain('bitbucket_list_pipelines');
@@ -429,8 +424,8 @@ describe('listAvailableTools', () => {
     };
     const tools = namesOf(await listAvailableTools('subject-1'));
     expect(tools.some((name) => name.startsWith('outlook_'))).toBe(true);
-    // Mail scopes alone are not SharePoint, OneDrive, Teams or OneNote — one
-    // grant, five namespaces, separated by scope.
+    // invariant: mail scopes alone are not SharePoint, OneDrive, Teams or
+    // OneNote. One grant, five namespaces, separated by scope.
     expect(tools.some((name) => name.startsWith('sharepoint_'))).toBe(false);
     expect(tools.some((name) => name.startsWith('onedrive_'))).toBe(false);
     expect(tools.some((name) => name.startsWith('teams_'))).toBe(false);
@@ -448,11 +443,11 @@ describe('listAvailableTools', () => {
     const tools = namesOf(await listAvailableTools('subject-1'));
     expect(tools).toContain('teams_list_chats');
     expect(tools).toContain('onenote_read_page');
-    // Read-only grants register no send and no write.
+    // invariant: read-only grants register no send and no write.
     expect(tools).not.toContain('teams_send_chat_message');
     expect(tools).not.toContain('teams_list_channels');
     expect(tools).not.toContain('onenote_create_page');
-    // Not SharePoint or OneDrive either.
+    // invariant: not SharePoint or OneDrive either.
     expect(tools.some((name) => name.startsWith('sharepoint_'))).toBe(false);
     expect(tools.some((name) => name.startsWith('onedrive_'))).toBe(false);
   });
@@ -471,10 +466,10 @@ describe('listAvailableTools', () => {
   });
 
   it('gates the JSM family on the second Atlassian app grant, like the MCP route', async () => {
-    // Post-split, the JSM scopes live on the "Renkei JSM" grant, not the main
-    // one. A catalog that only reads the main grant silently drops every
+    // why: post-split, the JSM scopes live on the "Renkei JSM" grant, not the
+    // main one. A catalog that only reads the main grant silently drops every
     // jsm_* tool from the agent builder while the live server still serves
-    // them — the exact drift this module exists to prevent.
+    // them, the exact drift this module exists to prevent.
     grants = {
       atlassian: ATLASSIAN_GRANT,
       'atlassian-jsm': {
@@ -508,7 +503,7 @@ describe('listAvailableTools', () => {
   });
 
   it('mounts only the read tools for a read-only connection', async () => {
-    // No provider_grants involvement: Renkei's own connections table IS
+    // why: no provider_grants involvement. Renkei's own connections table is
     // the provisioning signal for this connector.
     fileshareConnections = [{ tool_access: 'read', allow_delete: false }];
     const tools = namesOf(await listAvailableTools('subject-1'));
@@ -540,18 +535,21 @@ describe('listAvailableTools', () => {
     const tools = await listAvailableTools('subject-1');
     const widgetKindOf = (name: string) => tools.find((tool) => tool.name === name)?.widgetKind;
 
-    // Confirm/cancel cards — a write awaiting the user's decision.
+    // invariant: 'approval' is a confirm/cancel card, a write awaiting the
+    // user's decision.
     expect(widgetKindOf('jira_create_issue_preview')).toBe('approval');
     expect(widgetKindOf('jira_update_issue_preview')).toBe('approval');
 
-    // Read-only results cards — nothing to confirm, same RESULTS_LIST_URI
-    // template as any other, but explicitly opted out of 'approval'.
+    // invariant: 'display' is a read-only results card with nothing to
+    // confirm. It uses the same RESULTS_LIST_URI template as any other, but
+    // is explicitly opted out of 'approval'.
     expect(widgetKindOf('jira_search_issues_preview')).toBe('display');
     expect(widgetKindOf('jira_list_comments_preview')).toBe('display');
 
-    // A tool with no card at all classifies as null, not 'approval' — and
-    // a confirm tool (its own card-invoked twin) has no card of its own to
-    // classify either, even though `visibility` sits in the same `ui` meta.
+    // invariant: a tool with no card at all classifies as null, not
+    // 'approval'. A confirm tool (its own card-invoked twin) has no card of
+    // its own to classify either, even though `visibility` sits in the same
+    // `ui` meta.
     expect(widgetKindOf('jira_search_issues')).toBeNull();
     expect(widgetKindOf('jira_create_issue_confirm')).toBeNull();
   });
@@ -595,11 +593,11 @@ describe('listAvailableTools', () => {
       )
       .map((tool) => tool.name);
     expect(unpreviewed).toEqual([]);
-    // The registration reaches past the hand-written ones: a Jira comment
-    // and an Outlook calendar write had no card until now.
+    // why: the registration reaches past the hand-written ones. A Jira
+    // comment and an Outlook calendar write had no card before it.
     expect(names).toContain('jira_add_comment_preview');
     expect(names).toContain('outlook_create_event_preview');
-    // The hand-written ones are kept, not shadowed by a generated twin.
+    // invariant: the hand-written ones are kept, not shadowed by a generated twin.
     expect(names).not.toContain('outlook_reply_message_preview');
     expect(names).not.toContain('jira_create_issue_preview_preview');
   });
@@ -610,7 +608,7 @@ describe('listAvailableTools', () => {
     expect(byName.get('jira_add_comment_preview')?.previewOf).toBe('jira_add_comment');
     expect(byName.get('jira_add_comment_preview')?.widgetKind).toBe('approval');
     expect(byName.get('jira_add_comment_confirm')?.appOnly).toBe(true);
-    // A hand-written preview is not "generated": agents are not told to avoid it.
+    // invariant: a hand-written preview is not "generated": agents are not told to avoid it.
     expect(byName.get('jira_create_issue_preview')?.previewOf).toBeNull();
     expect(byName.get('jira_add_comment')?.previewOf).toBeNull();
   });
@@ -643,7 +641,7 @@ describe('listAvailableTools', () => {
   });
 
   it('withdraws a disabled connector’s summary tools too', async () => {
-    // The summary tools all register behind the Jira gate, so a Microsoft
+    // why: the summary tools all register behind the Jira gate, so a Microsoft
     // provider would otherwise survive its own connector being switched off
     // and keep calling Graph.
     grants = {
@@ -656,14 +654,14 @@ describe('listAvailableTools', () => {
     disabledConnectors = ['microsoft'];
     const disabled = namesOf(await listAvailableTools('subject-1', { fresh: true }));
     expect(disabled).not.toContain('outlook_mail_summary');
-    // The orchestrator itself is Jira-gated and stays.
+    // invariant: the orchestrator itself is Jira-gated and stays.
     expect(disabled).toContain('daily_summary');
   });
 
   it('lists web_search once the org provisions it — even for a caller with nothing linked', async () => {
-    // Org-wide, like knowledge: no grant of the caller's own is involved, so
-    // someone who has connected nothing still gets it, and the chat's
-    // picker (which reads this list) can offer it.
+    // why: org-wide, like knowledge. No grant of the caller's own is
+    // involved, so someone who has connected nothing still gets it, and the
+    // chat's picker (which reads this list) can offer it.
     grants = {};
     expect(namesOf(await listAvailableTools('subject-1'))).not.toContain('web_search');
 
@@ -673,10 +671,10 @@ describe('listAvailableTools', () => {
   });
 
   it('keeps a cached list until the catalog is invalidated — what an org-wide config save must do', async () => {
-    // The web-search and embeddings admin routes call
-    // invalidateToolCatalogCache() after a save for exactly this
-    // reason: nothing else would make a caller's cached list notice a
-    // connector that appeared for everyone at once.
+    // why: the web-search and embeddings admin routes call
+    // invalidateToolCatalogCache() after a save. Nothing else would make a
+    // caller's cached list notice a connector that appeared for everyone at
+    // once.
     const before = namesOf(await listAvailableTools('subject-1'));
     expect(before).not.toContain('web_search');
 
@@ -709,7 +707,7 @@ describe('listAvailableTools', () => {
     const tools = await listAvailableTools('subject-1');
     const createIssue = tools.find((tool) => tool.name === 'jira_create_issue');
     expect(createIssue?.outcomes.failures.map((f) => f.code)).toContain('project-not-found');
-    // A tool with no curated entry still enumerates the generic conditions.
+    // invariant: a tool with no curated entry still enumerates the generic conditions.
     const listComments = tools.find((tool) => tool.name === 'jira_list_comments');
     expect(listComments?.outcomes.failures.map((f) => f.code)).toContain('not-found');
   });
@@ -721,7 +719,7 @@ describe('listAvailableTools', () => {
     };
     const tools = await listAvailableTools('subject-1');
     const outlook = tools.find((tool) => tool.name.startsWith('outlook_'));
-    // 'microsoft' is what the catalog, the logo and the admin toggle all use.
+    // why: 'microsoft' is what the catalog, the logo and the admin toggle all use.
     expect(outlook?.connector).toBe('microsoft');
   });
 });

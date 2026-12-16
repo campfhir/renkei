@@ -1,13 +1,11 @@
 /**
- * A report run, shaped for telling its story: what was run (name, filters,
- * date range — so no number is quoted without what it counts), the
- * groupings as readable rows with their subtotals, the grand total, detail
- * rows on request, and whether Salesforce truncated anything.
+ * why: the shaped run carries its name, filters and date range so that no
+ * number is quoted without what it counts.
  *
- * The run answer's `factMap` is keyed by grouping position — `T!T` the
- * grand total, `0!T` the first first-level row grouping, `0_1!T` its second
- * child, `<down>!<across>` a matrix cell (Reports and Dashboards REST API,
- * "Decode the Fact Map"). This turns those keys back into labels.
+ * vendor: the run answer's `factMap` is keyed by grouping position. `T!T`
+ * is the grand total, `0!T` the first first-level row grouping, `0_1!T` its
+ * second child, `<down>!<across>` a matrix cell (Reports and Dashboards
+ * REST API, "Decode the Fact Map").
  */
 
 type Json = Record<string, unknown>;
@@ -29,11 +27,11 @@ function text(value: unknown): string {
 }
 
 export interface ReportGroupRow {
-  /** Row grouping labels, outermost first. */
+  /** invariant: row grouping labels, outermost first. */
   down: string[];
-  /** Column grouping labels (matrix reports only). */
+  /** invariant: column grouping labels, set for matrix reports only. */
   across?: string[];
-  /** Aggregate label → formatted value ("Sum of Amount" → "$1,200.00"). */
+  /** example: aggregate label to formatted value, "Sum of Amount" to "$1,200.00". */
   values: Record<string, string>;
 }
 
@@ -41,19 +39,19 @@ export interface ShapedReportRun {
   reportId: string;
   name: string;
   format: string;
-  /** The filters as applied, in words. */
+  /** invariant: the filters as applied, in words. */
   filters: string[];
   filterLogic: string | null;
   dateFilter: string | null;
   aggregates: string[];
   total: Record<string, string>;
   groups: ReportGroupRow[];
-  /** Detail rows when asked for; column label → formatted value. */
+  /** invariant: set only when detail rows were asked for. */
   detailColumns?: string[];
   details?: Array<Record<string, string>>;
-  /** Salesforce returned every row (false = its row limit truncated the run). */
+  /** invariant: false means Salesforce's row limit truncated the run. */
   allData: boolean;
-  /** Groups or detail rows this shaping left out to stay within `maxRows`. */
+  /** invariant: counts the groups and detail rows left out to stay within `maxRows`. */
   omittedRows: number;
 }
 
@@ -88,7 +86,6 @@ export function shapeReportRun(
   const groupingsDown = list(record(root.groupingsDown).groupings);
   const groupingsAcross = list(record(root.groupingsAcross).groupings);
 
-  // Every row grouping node, depth-first, with its label path.
   const downNodes: Array<{ key: string; labels: string[] }> = [];
   const walk = (nodes: unknown[], labels: string[], into: typeof downNodes): void => {
     for (const node of nodes) {
@@ -139,7 +136,8 @@ export function shapeReportRun(
   const detailColumns = list(metadata.detailColumns).map(text);
   const detailRows: Array<Record<string, string>> = [];
   for (const [key, fact] of Object.entries(factMap)) {
-    // Detail rows hang off the innermost groupings (or T!T for a tabular report).
+    // vendor: detail rows hang off the innermost groupings, or off T!T for
+    // a tabular report.
     if (groupingsDown.length > 0 && key === 'T!T') continue;
     for (const row of list(record(fact).rows)) {
       const cells = list(record(row).dataCells);
@@ -170,7 +168,7 @@ function describeDateFilter(filter: Json): string | null {
   return `${column}: ${start || '…'} to ${end || '…'}`;
 }
 
-/** The run's status from an async instance answer (`New`, `Running`, `Success`, `Error`). */
+/** vendor: an async instance's status is `New`, `Running`, `Success` or `Error`. */
 export function instanceStatus(answer: unknown): string {
   const root = record(answer);
   return text(record(root.attributes).status) || text(root.status);

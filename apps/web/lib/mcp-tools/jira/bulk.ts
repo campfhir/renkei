@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Bulk operation tools for Jira MCP.
- * Handle multiple issues at once.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -23,7 +19,6 @@ export async function registerBulkTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_bulk_update_issues
   server.registerTool(
     'jira_bulk_update_issues',
     {
@@ -51,7 +46,6 @@ export async function registerBulkTools(
           };
         }
 
-        // First search for issues matching the JQL
         const searchResponse = await auth.fetch(
           granularJiraScopes('jira_bulk_update_issues', true),
           '/rest/api/3/search/jql',
@@ -73,13 +67,10 @@ export async function registerBulkTools(
           return { content: [{ type: 'text' as const, text: 'No issues matched the JQL query' }] };
         }
 
-        // The same schema-aware resolver jira_update_issue uses: field names or
-        // ids resolve against this site's schema, values are coerced per
-        // field type (priority string → {name}, rich text → ADF, options
-        // validated). Allowed values come from the first matched issue's
-        // editmeta — a JQL selection is near-always homogeneous enough for
-        // its option sets to hold across the batch, and a mismatch only
-        // costs that issue its field via the fallback below.
+        // why: allowed values come from the first matched issue's editmeta. A
+        // JQL selection is near-always homogeneous enough for its option sets
+        // to hold across the batch, and a mismatch only costs that issue its
+        // field via the fallback below.
         const updates = await buildFieldUpdates(context, auth, fields, { issueKey: issueKeys[0] });
         if (Object.keys(updates.fields).length === 0) {
           return {
@@ -104,11 +95,10 @@ export async function registerBulkTools(
           hints: updates.optionHints,
         };
 
-        // Update each issue with the same degrading write single-issue
-        // updates get: a field one issue's screen refuses is dropped and
-        // recorded as a comment there, instead of failing that whole issue.
-        // Failures keep their reason — "N failed" with no why is
-        // undebuggable at 1 issue and ruinous at 50.
+        // why: the same degrading write single-issue updates get. A field one
+        // issue's screen refuses is dropped and recorded as a comment there,
+        // instead of failing that whole issue. Failures keep their reason: "N
+        // failed" with no why is undebuggable at 1 issue and ruinous at 50.
         let updated = 0;
         const failures: string[] = [];
         const degraded: string[] = [];
@@ -179,7 +169,6 @@ export async function registerBulkTools(
     }
   );
 
-  // jira_bulk_transition_issues
   server.registerTool(
     'jira_bulk_transition_issues',
     {
@@ -207,7 +196,6 @@ export async function registerBulkTools(
           };
         }
 
-        // Search for issues
         const searchResponse = await auth.fetch(
           granularJiraScopes('jira_bulk_transition_issues', true),
           '/rest/api/3/search/jql',
@@ -234,7 +222,6 @@ export async function registerBulkTools(
 
         for (const key of issueKeys) {
           try {
-            // Get available transitions
             const transResponse = await auth.fetch(
               granularJiraScopes('jira_bulk_transition_issues', true),
               `/rest/api/3/issue/${key}/transitions`

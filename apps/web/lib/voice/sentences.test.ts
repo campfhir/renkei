@@ -1,7 +1,7 @@
 /**
- * Where a streaming reply is cut for the voice. The cuts decide how soon
- * the first words are heard and whether a sentence is ever spoken in two
- * halves, so each rule here is one thing a listener would notice.
+ * why: where a streaming reply is cut decides how soon the first words are
+ * heard and whether a sentence is ever spoken in two halves, so each rule
+ * here is one thing a listener would notice.
  */
 
 import { MAX_CHUNK_CHARS, takeSpeakable } from './sentences';
@@ -59,7 +59,7 @@ describe('takeSpeakable', () => {
       chunks: ['A Palo Alto firewall sits at the boundary of a network —'],
       rest: 'between your internal systems and the outside',
     });
-    // Only the first piece: after it, sentences are the unit again.
+    // invariant: only the first piece is cut at a clause; after it, sentences are the unit again.
     expect(takeSpeakable(opening)).toEqual({ chunks: [], rest: opening });
   });
 

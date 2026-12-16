@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The client's promises: JSON-RPC framing over POST with the bearer and
- * protocol headers, tolerance for both answer shapes the endpoint uses
- * (JSON and one-shot SSE), the session id echoed once issued, and tool
- * results shaped defensively.
- */
 
 import { HttpMcpClient, parseSseBody } from './client';
 
@@ -73,8 +67,8 @@ describe('HttpMcpClient', () => {
         { status: 200, headers: { 'content-type': 'text/event-stream' } }
       )
     );
-    // A read declares itself; a tool with no hint at all reads as an act,
-    // the same conservative call the gateway's capability gate makes.
+    // security: a read declares itself; a tool with no hint at all reads as
+    // an act, the same conservative call the gateway's capability gate makes.
     expect(await client.listTools()).toEqual([
       { name: 'whoami', description: 'Who am I', inputSchema: { type: 'object' }, kind: 'read' },
       { name: 'odd', description: '', inputSchema: { type: 'object' }, kind: 'act' },

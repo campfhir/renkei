@@ -9,7 +9,7 @@ jest.mock('@/lib/mcp-servers/remote', () => ({
   callRemoteTool: (...args: unknown[]) => callRemoteTool(...args),
   refreshInBackground: jest.fn(),
 }));
-// No reachable database: every data-store method rejects.
+// why: no reachable database, so every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   getDataStore: () =>
     new Proxy(

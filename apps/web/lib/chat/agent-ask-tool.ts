@@ -1,24 +1,20 @@
 /**
- * The chat's three tools for the person's bots (agent-asks.ts):
+ * security: `chat_ask_agent` starts a run that spends the bot owner's
+ * allowance and may act on their accounts within the bot's own approvals.
+ * The person put the bot in the chat (they addressed it, added it, or said
+ * yes when the chat offered it), and that is their say-so: start-turn.ts
+ * lets the call run without asking again. A bot that is not in the chat is
+ * refused here with where to go instead. `chat_add_bot` acts, and nothing
+ * allows it ahead of time: the person is asked ("Add Scheduler to this
+ * chat?"), and their yes is what adds it.
  *
- * - `chat_list_bots` reads: every bot the person could bring into the
- *   chat, what each does, and which are in the chat already. The system
- *   prompt names the first few; this is the whole list, narrowed by a
- *   word or two when the chat is looking for someone who could help.
- * - `chat_ask_agent` hands a bot that is IN the chat a task. It starts a
- *   run that spends the bot owner's allowance and may act on their
- *   accounts within the bot's own approvals — but the person put the bot
- *   in the chat (they addressed it, added it, or said yes when the chat
- *   offered it), and that is their say-so: start-turn.ts lets the call
- *   run without asking again. A bot that is not in the chat is refused
- *   here with where to go instead.
- * - `chat_add_bot` brings a bot into the chat and hands it its first
- *   task. It acts, and nothing allows it ahead of time: the person is
- *   asked ("Add Scheduler to this chat?"), and their yes is what adds it.
+ * why: `chat_list_bots` is there because the system prompt names only the
+ * first few bots. It reads the whole list, narrowed by a word or two when
+ * the chat is looking for someone who could help.
  *
- * A turn the person addressed to one bot (@-mention in the composer) may
- * hand work to that bot only: reaching for another would not be what
- * they just said.
+ * invariant: a turn the person addressed to one bot (@-mention in the
+ * composer) may hand work to that bot only: reaching for another would not
+ * be what they just said.
  */
 
 import {
@@ -36,12 +32,11 @@ import {
 } from './agent-asks';
 import { errorResult, textResult, type LocalTool } from './local-tools';
 
-/** How many bots one listing names; a query narrows a longer team. */
 export const LIST_BOTS_LIMIT = 40;
 
 interface BotToolOptions {
   chat: { id: string; title: string | null; spaceId: string | null };
-  /** The agent the person addressed this turn's message to, if they did. */
+  /** invariant: null when the person addressed this turn's message to no bot. */
   addressedAgentId: string | null;
 }
 
@@ -50,7 +45,6 @@ const TASK_PROPERTY = {
   description: `What the bot should do, complete on its own (at most ${ASK_TASK_MAX_CHARS.toLocaleString()} characters).`,
 };
 
-/** What the chat's model is told once a bot has a task. */
 function handedOver(agentName: string, joined: boolean): string {
   return `${joined ? `${agentName} joined this chat and has the task` : `${agentName} has the task`}; it is working in the background. Its reply will appear in this chat under its own name when it finishes — tell the person that in one short sentence, and do not do the task yourself, repeat its reply or guess its answer.`;
 }
@@ -153,7 +147,7 @@ export function chatAskAgentTool(options: BotToolOptions): LocalTool {
         message: task,
       });
       if (!outcome.ok) return errorResult(outcome.message);
-      // Addressing a bot is how the person brings it in: it is in the chat from here on.
+      // why: addressing a bot is how the person brings it in: it is in the chat from here on.
       if (!member) await addChatMember(context.subject, options.chat, agentId);
       return textResult(handedOver(outcome.agentName, !member));
     },
@@ -187,7 +181,7 @@ export function chatAddBotTool(options: BotToolOptions): LocalTool {
       if (options.addressedAgentId && agentId !== options.addressedAgentId) {
         return otherBotAddressed();
       }
-      // Asked first, so a task that cannot be handed over (too long, the
+      // why: asked first, so a task that cannot be handed over (too long, the
       // bot switched off) leaves nobody added for nothing.
       const outcome = await askAgent({
         subject: context.subject,
@@ -197,14 +191,13 @@ export function chatAddBotTool(options: BotToolOptions): LocalTool {
         message: task,
       });
       if (!outcome.ok) return errorResult(outcome.message);
-      // A bot that was in the chat already simply gets the task.
+      // invariant: a bot that was in the chat already simply gets the task.
       await addChatMember(context.subject, options.chat, agentId);
       return textResult(handedOver(outcome.agentName, true));
     },
   };
 }
 
-/** The three, as a chat that offers bots gets them. */
 export function chatBotTools(options: BotToolOptions): LocalTool[] {
   return [chatListBotsTool(options), chatAskAgentTool(options), chatAddBotTool(options)];
 }

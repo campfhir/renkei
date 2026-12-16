@@ -60,7 +60,10 @@ const none: ChunkFilters = {
   memberScopes: [],
 };
 
-/** Jira kept to its open issues' "source", Confluence to none: Microsoft is left whole. */
+/**
+ * example: Jira kept to its open issues' "source", Confluence to none;
+ * Microsoft, not named, is left whole.
+ */
 const members: Pick<ChunkFilters, 'memberScopes'> = {
   memberScopes: [
     { provider: 'jira', key: 'status', values: ['open', 'nowhere'] },
@@ -70,7 +73,7 @@ const members: Pick<ChunkFilters, 'memberScopes'> = {
 
 const refs = (rows: ChunkCandidate[]) => rows.map((row) => row.refId);
 
-/** Distances to six places: pgvector accumulates in single precision. */
+/** vendor: pgvector accumulates in single precision, so distances are held to six places. */
 const rounded = (rows: ChunkCandidate[]) =>
   rows.map((row) => ({
     ...row,
@@ -105,7 +108,6 @@ const notesFixture = {
   ],
 };
 
-/** Rows for the reindex sweeps: some unsearchable, some multi-chunk, some keyword-less, some plaintext. */
 const reindexFixture = {
   knowledge_chunks: [
     {
@@ -386,7 +388,8 @@ export const knowledgeChunkScenarios: Scenario<DataStore>[] = [
         keywords: null,
         lexical: { config: 'english', title: 't42', keywords: null, text: 'plain\u0000text' },
       });
-      // The rebuilt lexical entry is searchable: only the rewritten chunk matches.
+      // why: only the rewritten chunk matches, which shows the rebuilt lexical
+      // entry is searchable.
       const hits = await store.knowledgeChunks.searchHybrid(
         { ...none, sources: [{ provider: 'notes' }] },
         { ...search, vector: [1, 0, 0], text: 'zebra' }

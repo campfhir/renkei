@@ -1,30 +1,22 @@
 /**
- * Fake OAuth for the browser suite's server (RENKEI_E2E=1 on a database
- * named `renkei_e2e_…`): no vendor sits in a connect flow there, so the
- * app answers every leg of it itself.
+ * why: no vendor sits in a connect flow on the browser suite's server
+ * (RENKEI_E2E=1 on a database named `renkei_e2e_…`), so the app answers every
+ * leg itself. Consent redirects straight back to the app's own callback with a
+ * code minted here and the real `state` (apps/web/lib/consent-redirect.ts). The
+ * delegate trades that code for a token set in the vendor's own answer shape
+ * and refreshes with `FakeOAuthAdapter`. The callback's identity reads on the
+ * pending token are answered here. The callback then stores the grant through
+ * its normal code path, so the grant row, its metadata and the connected UI are
+ * what production writes.
  *
- *   1. Consent: where the app would send the browser to a vendor's consent
- *      page, it redirects straight back to its own callback with a code
- *      minted here (`fakeAuthorizationCode`) and the real `state`
- *      (apps/web/lib/consent-redirect.ts).
- *   2. Exchange and refresh: the delegate trades that code for a token set
- *      built here (`fakeTokenAnswer`) in the vendor's own answer shape —
- *      opaque or claim-carrying tokens as the vendor mints them, an
- *      expiry, the scopes asked for, and the provider-specific fields the
- *      callback reads (an id_token, Salesforce's instance and identity
- *      URLs) — and refreshes with `FakeOAuthAdapter`.
- *   3. Identity: the callback's identity reads on the pending token are
- *      answered here (`fakeIdentityAnswer`) with a fake account that is
- *      stable per (person, provider family): the same person reconnecting
- *      is the same account, and two people are never one.
+ * invariant: a fake account is stable per (person, provider family). The same
+ * person reconnecting is the same account, and two people are never one.
  *
- * The callback then stores the grant through its normal code path, so the
- * grant row, its metadata and the connected UI are what production writes.
+ * security: one switch, `fakeOAuthActive()`, on only on the suite's own
+ * database (@renkei/db's e2eDatabaseActive), which is never a deployment's.
  *
- * One switch, `fakeOAuthActive()`: on only on the suite's own database
- * (@renkei/db's e2eDatabaseActive), which is never a deployment's. A
- * remote MCP server is left out (`fakeOAuthFor`): its authorization server
- * is the server itself, which checks the tokens it issued, not a vendor.
+ * why: a remote MCP server is left out (`fakeOAuthFor`). Its authorization
+ * server is the server itself, which checks the tokens it issued, not a vendor.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -45,43 +37,43 @@ import {
 
 export { fakeAccount, fakeAtlassianSite, fakeOrganization, type FakeAccount };
 
-/** Whether connect flows are faked: on the browser suite's own database only. */
+/** security: on the browser suite's own database only. */
 export function fakeOAuthActive(): boolean {
   return e2eDatabaseActive();
 }
 
-/** Whether this provider's connect flow is faked (never a remote MCP server's). */
 export function fakeOAuthFor(provider: string): boolean {
   return fakeOAuthActive() && !provider.startsWith('mcp:');
 }
 
-/** What a fake authorization code carries: who consented, to which provider, to what. */
 export interface FakeConsent {
   subject: string;
   provider: string;
-  /** The scope the consent page was asked for, as the authorize URL named it. */
+  /** invariant: the scope as the authorize URL named it. */
   scope: string | null;
-  /** Who the person works for (`fakeOrganization`): whose vendor sites they reach. */
+  /**
+   * invariant: who the person works for (`fakeOrganization`), which decides
+   * whose vendor sites they reach.
+   */
   organization?: string;
   /**
-   * The authorization request the vendor would have been sent (its consent
-   * page's URL, with the client id, redirect URI and scope), kept so a
-   * test can read what the app asked for.
+   * why: the authorization request the vendor would have been sent (its consent
+   * page's URL, with the client id, redirect URI and scope), kept so a test can
+   * read what the app asked for.
    */
   request?: string;
 }
 
 const CODE_PREFIX = 'renkei-fake-code.';
-/** A fake token's lifetime: an hour, as most vendors mint. */
+/** why: an hour, as most vendors mint. */
 const TOKEN_LIFETIME_SECONDS = 3600;
 
-/** The code the fake consent page hands back, readable by `readFakeAuthorizationCode`. */
 export function fakeAuthorizationCode(consent: FakeConsent): string {
   const body = Buffer.from(JSON.stringify(consent), 'utf8').toString('base64url');
   return `${CODE_PREFIX}${body}.${randomBytes(8).toString('hex')}`;
 }
 
-/** The consent a fake code carries, or null for any other code. */
+/** invariant: null for any code that is not a fake one. */
 export function readFakeAuthorizationCode(code: string): FakeConsent | null {
   if (!code.startsWith(CODE_PREFIX)) return null;
   const body = code.slice(CODE_PREFIX.length).split('.')[0] ?? '';
@@ -114,7 +106,7 @@ function unsignedJwt(claims: Record<string, unknown>): string {
   return `${part({ alg: 'none', typ: 'JWT' })}.${part(claims)}.fake`;
 }
 
-/** The vendors whose access tokens are JWTs carrying the granted scopes. */
+/** vendor: these vendors' access tokens are JWTs carrying the granted scopes. */
 function mintsJwtAccessTokens(provider: string): boolean {
   const family = familyOf(provider);
   return family === 'atlassian' || family === 'microsoft';
@@ -138,20 +130,18 @@ function accessTokenFor(provider: string, account: FakeAccount, scope: string | 
   return unsignedJwt(claims);
 }
 
-/** What the exchange knows besides the code: the directory, or the org's host. */
 export interface FakeExchangeContext {
-  /** Microsoft: the directory tenant the app is registered in. */
+  /** vendor: Microsoft. The directory tenant the app is registered in. */
   directoryTenantId?: string;
-  /** Salesforce: the org's My Domain origin, which the token answer names as instance_url. */
+  /**
+   * vendor: Salesforce. The org's My Domain origin, which the token answer
+   * names as instance_url.
+   */
   instanceUrl?: string;
-  /** The scope the exchange itself names (Microsoft sends it again). */
+  /** vendor: Microsoft sends the scope again on the exchange itself. */
   scope?: string | null;
 }
 
-/**
- * The token endpoint's answer for a fake code, shaped as the provider's
- * own: what the delegate's exchange reads and keeps.
- */
 export function fakeTokenAnswer(
   provider: string,
   consent: FakeConsent,
@@ -159,8 +149,8 @@ export function fakeTokenAnswer(
 ): Record<string, unknown> {
   const account = fakeAccount(consent.subject, provider);
   let scope = context.scope || consent.scope;
-  // Zoom mints the Marketplace app's whole set whatever a person narrowed
-  // the request to, and that set always holds the identity scope.
+  // vendor: Zoom mints the Marketplace app's whole set whatever a person
+  // narrowed the request to, and that set always holds the identity scope.
   if (provider === 'zoom' && !(scope ?? '').split(/[\s,]+/).includes('user:read:user')) {
     scope = [scope, 'user:read:user'].filter(Boolean).join(' ');
   }
@@ -171,7 +161,7 @@ export function fakeTokenAnswer(
     expires_in: TOKEN_LIFETIME_SECONDS,
   };
   const family = familyOf(provider);
-  // Bitbucket echoes `scopes`; everyone else `scope`.
+  // vendor: Bitbucket echoes `scopes`; everyone else `scope`.
   if (scope) answer[family === 'atlassian-bitbucket' ? 'scopes' : 'scope'] = scope;
   if (family === 'microsoft') {
     answer.id_token = unsignedJwt({
@@ -197,7 +187,6 @@ export function fakeTokenAnswer(
   return answer;
 }
 
-/** A fresh fake token set, for a refresh. */
 export function fakeRefreshedTokens(provider: string, subject: string): RefreshedTokens {
   const account = fakeAccount(subject, provider);
   return {
@@ -207,7 +196,6 @@ export function fakeRefreshedTokens(provider: string, subject: string): Refreshe
   };
 }
 
-/** Refreshes a fake grant without a vendor: a new fake token set every time. */
 export class FakeOAuthAdapter implements ProviderAdapter {
   constructor(
     readonly provider: string,
@@ -219,20 +207,18 @@ export class FakeOAuthAdapter implements ProviderAdapter {
   }
 }
 
-/** An identity read's answer: a status and a JSON body. */
 export interface FakeAnswer {
   status: number;
   body: unknown;
 }
 
 /**
- * The vendor's answer to an identity read a connect flow makes on its
- * pending token, by path (the host may be a stand-in's), or a 404 for
- * anything else: nothing but identity is read on a pending token.
+ * invariant: answered by path, since the host may be a stand-in's. Anything
+ * else is a 404: nothing but identity is read on a pending token.
  */
 export function fakeIdentityAnswer(provider: string, url: URL, consent: FakeConsent): FakeAnswer {
   const account = fakeAccount(consent.subject, provider);
-  // A loop, not /\/+$/, which backtracks on long runs of slashes.
+  // why: a loop, not /\/+$/, which backtracks on long runs of slashes.
   let end = url.pathname.length;
   while (end > 0 && url.pathname.charAt(end - 1) === '/') end -= 1;
   const path = url.pathname.slice(0, end);

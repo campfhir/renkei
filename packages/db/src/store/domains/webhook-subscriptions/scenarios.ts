@@ -46,7 +46,7 @@ const syncFixture = {
 
 type SyncStates = Awaited<ReturnType<DataStore['webhookSubscriptions']['listSyncStates']>>;
 
-/** lastSyncedAt is now() after a round: compare whether it is set, not when. */
+/** why: lastSyncedAt is now() after a round, so the view compares whether it is set, not when. */
 const syncView = (rows: SyncStates) =>
   rows.map((row) => ({ ...row, lastSyncedAt: row.lastSyncedAt !== null }));
 

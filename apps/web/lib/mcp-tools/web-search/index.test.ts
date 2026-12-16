@@ -1,9 +1,9 @@
 /**
- * web_search's contract: unconfigured orgs get a pointer to the admin page
- * rather than a call; the org allowlist is a ceiling a caller can narrow
- * within but never widen; per-call location overrides the org default;
- * provider failures come back as actionable text; and the rendered result
- * carries the answer, its sources and what was searched.
+ * invariant: unconfigured orgs get a pointer to the admin page rather than
+ * a call; the org allowlist is a ceiling a caller can narrow within but
+ * never widen; per-call location overrides the org default; provider
+ * failures come back as actionable text; and the rendered result carries
+ * the answer, its sources and what was searched.
  */
 
 jest.mock('@/lib/logger', () => ({

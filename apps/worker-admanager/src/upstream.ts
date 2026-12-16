@@ -1,15 +1,14 @@
 /**
- * The one HTTP client that dials an ADManager Plus server. Plain
- * node:http/https rather than fetch, for a reason: per-INSTANCE TLS
- * policy. ADManager Plus ships behind whatever certificate an IT
- * department set up (often self-signed or an internal CA), so an operator
- * may pin one for an instance or, as an explicit recorded decision, skip
- * verification for it — and global fetch offers neither per request
- * without pulling in undici as a dependency.
+ * why: plain node:http/https rather than fetch, for per-instance TLS policy.
+ * ADManager Plus ships behind whatever certificate an IT department set up
+ * (often self-signed or an internal CA), so an operator may pin one for an
+ * instance or, as an explicit recorded decision, skip verification for it.
+ * Global fetch offers neither per request without pulling in undici as a
+ * dependency.
  *
- * Bodies are buffered up to a cap and never streamed: every ADManager
- * Plus answer Renkei wants is a small JSON document, and a runaway
- * response must fail loudly rather than fill the worker's memory.
+ * why: bodies are buffered up to a cap and never streamed. Every ADManager Plus
+ * answer Renkei wants is a small JSON document, and a runaway response must
+ * fail loudly rather than fill the worker's memory.
  */
 
 import { request as httpRequest } from 'node:http';
@@ -17,7 +16,7 @@ import { request as httpsRequest, type RequestOptions } from 'node:https';
 
 export interface TlsPolicy {
   verify: boolean;
-  /** An internal CA to trust instead of the system bundle. */
+  /** invariant: an internal CA to trust instead of the system bundle. */
   caPem?: string | null;
 }
 
@@ -28,18 +27,20 @@ export interface UpstreamRequest {
   body?: Buffer;
   tls: TlsPolicy;
   timeoutMs: number;
-  /** The most bytes of response body accepted; beyond it the call fails 'too_large'.
-   *  Ignored when `readBody` is false — nothing is read, so nothing can hit it. */
+  /**
+   * invariant: beyond it the call fails 'too_large'. Ignored when `readBody` is
+   * false: nothing is read, so nothing can hit it.
+   */
   maxBodyBytes: number;
   /**
-   * false for a reachability check that only needs the status line — the
-   * body is never buffered or counted, so a response bigger than
-   * `maxBodyBytes` can't fail a call that was never going to look at it.
-   * A vendor's own idea of "the lightest read" doesn't always hold across
-   * every deployment (a domain-listing endpoint that's tiny on one org's
-   * server can stream megabytes on another's), so ops built around
-   * `status` alone should never be sized by the body cap at all.
-   * Defaults to true.
+   * why: false for a reachability check that only needs the status line. The
+   * body is never buffered or counted, so a response bigger than `maxBodyBytes`
+   * cannot fail a call that was never going to look at it. Defaults to true.
+   *
+   * vendor: a vendor's idea of "the lightest read" does not hold across every
+   * deployment (a domain-listing endpoint that is tiny on one org's server can
+   * stream megabytes on another's), so ops built around `status` alone are
+   * never sized by the body cap.
    */
   readBody?: boolean;
 }
@@ -56,7 +57,6 @@ export type UpstreamDialer = (
   input: UpstreamRequest
 ) => Promise<UpstreamResponse | UpstreamFailure>;
 
-/** The production dialer; tests inject their own. */
 export const dialUpstream: UpstreamDialer = (input) =>
   new Promise((resolve) => {
     let url: URL;
@@ -88,9 +88,9 @@ export const dialUpstream: UpstreamDialer = (input) =>
 
     const req = make(url, options, (res) => {
       if (input.readBody === false) {
-        // The status line is the whole answer; abandon the socket rather
-        // than let a server that keeps streaming after it hold the
-        // connection open for no reason.
+        // why: the status line is the whole answer; abandon the socket rather
+        // than let a server that keeps streaming after it hold the connection
+        // open for no reason.
         settle({ status: res.statusCode ?? 0, headers: res.headers, body: Buffer.alloc(0) });
         req.destroy();
         return;

@@ -1,12 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The automation tools against a fake Automation API (on the token's
- * fetcher) and a fake Jira (on the admin grant's), with a stand-in
- * change-request store. What must hold: reads name scopes by space key
- * and go only to the Automation base; proposals write nothing; a rule
- * named by a name several share is refused; a new rule needs a trigger
- * and steps or a rule to copy; an update stores the whole rule with the
- * `updated` stamp it read; a run resolves issue keys to ids.
+ * invariant: reads name scopes by space key and go only to the Automation
+ * base; a rule named by a name several share is refused.
  */
 
 jest.mock('@/lib/logger', () => ({

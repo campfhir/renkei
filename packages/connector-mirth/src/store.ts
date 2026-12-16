@@ -1,17 +1,16 @@
 /**
- * Mirth instances and per-user connections, through the data store
- * (`getDataStore().mirthInstances`): the store keeps and returns rows, this file
- * validates them into the connector's types. Everything returns Result and
- * every uncertain outcome denies: a storage error is an error (not "no
- * instances"), and a row that fails validation poisons the read rather
- * than being skipped.
+ * invariant: the data store (`getDataStore().mirthInstances`) keeps and
+ * returns rows, and this file validates them into the connector's types.
+ * Everything returns Result and every uncertain outcome denies: a storage
+ * error is an error (not "no instances"), and a row that fails validation
+ * poisons the read and is not skipped.
  *
- * There is no authorization model here. Operators register an instance's
- * connection details; each person stores their OWN Mirth credential for it
- * (the connection row), and the Mirth server is the sole authority on what
- * that account may do. What a connection row does carry besides the sealed
- * credential is the person's LLM-exposure choice, which the tool layer
- * reads and the worker's request path deliberately does not.
+ * security: there is no authorization model here. Operators register an
+ * instance's connection details, each person stores their own Mirth
+ * credential for it (the connection row), and the Mirth server is the sole
+ * authority on what that account may do. A connection row also carries the
+ * person's LLM-exposure choice, which the tool layer reads and the
+ * worker's request path deliberately does not.
  */
 
 import { getDataStore, type MirthInstanceRecord } from '@renkei/db';
@@ -25,7 +24,7 @@ export type StoreError = 'DB_ERROR' | 'MALFORMED_ROW';
 
 export interface InstanceRow {
   summary: MirthInstanceSummary;
-  /** The pinned CA certificate (PEM), when one is registered. */
+  /** invariant: the pinned CA certificate as PEM; null when none is registered. */
   caPem: string | null;
   settings: Record<string, unknown>;
   createdAt: Date;
@@ -50,8 +49,8 @@ function connectionFromRecord(row: {
   permissions: unknown;
 }): Result<InstanceConnection, StoreError> {
   if (!Array.isArray(row.permissions)) return err('MALFORMED_ROW' as const);
-  // Unknown ids (a permission removed from the catalog) are dropped rather
-  // than poisoning the row: less access, never more.
+  // security: unknown ids (a permission removed from the catalog) are
+  // dropped and do not poison the row: less access, never more.
   return ok({ username: row.username, permissions: normalizePermissions(row.permissions) });
 }
 
@@ -65,29 +64,24 @@ function rowFromRecord(row: MirthInstanceRecord): InstanceRow {
   };
 }
 
-/** The data store's name-uniqueness refusal (the only unique key a write here can hit). */
+/** invariant: the name is the only unique key a write here can hit. */
 function isDuplicateName(cause: unknown): boolean {
   return isRecord(cause) && cause.code === '23505';
 }
-
-// Per-user connections — the caller's own credential + exposure choice.
 
 export interface ConnectedInstance {
   instance: MirthInstanceSummary;
   connection: InstanceConnection;
 }
 
-/** Every enabled instance, with this subject's connection where one exists. */
 export interface InstanceWithConnection {
   instance: MirthInstanceSummary;
   connection: InstanceConnection | null;
 }
 
 /**
- * The connectors-page view: all enabled instances an operator has
- * registered, marked with whether THIS person has connected each. Listing
- * an instance's existence to everyone is deliberate — discovery is not a
- * secret in this model, credentials are the gate.
+ * security: listing an instance's existence to everyone is deliberate.
+ * Discovery is not a secret in this model; credentials are the gate.
  */
 export async function listInstancesWithConnection(
   subject: string
@@ -112,7 +106,6 @@ export async function listInstancesWithConnection(
   return ok(instances);
 }
 
-/** The instances this subject has connected — what the tools list. */
 export async function listConnectedInstances(
   subject: string
 ): Promise<Result<ConnectedInstance[], StoreError>> {
@@ -125,7 +118,7 @@ export async function listConnectedInstances(
   );
 }
 
-/** One connection's exposure row (no credential), or null if not connected. */
+/** invariant: carries no credential; null means not connected. */
 export async function getConnection(
   instanceId: string,
   subject: string
@@ -139,7 +132,7 @@ export async function getConnection(
   return connectionFromRecord(row.val);
 }
 
-/** The sealed credential for one connection — only the worker decrypts it. */
+/** security: the sealed credential, which only the worker decrypts. */
 export async function readConnectionCiphertext(
   instanceId: string,
   subject: string
@@ -153,14 +146,13 @@ export async function readConnectionCiphertext(
 }
 
 export interface ConnectionInput {
-  /** The sealed credential document (encryptCredentials output). */
+  /** invariant: the sealed credential document, as encryptCredentials outputs it. */
   encryptedCredentials: string;
-  /** The account name, for display on the connectors card. */
+
   username: string;
   permissions: readonly MirthPermission[];
 }
 
-/** Store or replace this subject's connection to an instance. */
 export async function upsertConnection(
   instanceId: string,
   subject: string,
@@ -179,7 +171,7 @@ export async function upsertConnection(
   return ok();
 }
 
-/** Change only the permissions, keeping the stored credential. */
+/** invariant: the stored credential is kept. */
 export async function updateConnectionPermissions(
   instanceId: string,
   subject: string,
@@ -196,7 +188,7 @@ export async function updateConnectionPermissions(
   return ok(updated.val > 0);
 }
 
-/** Remove this subject's connection (credential included). */
+/** invariant: the credential goes with the connection. */
 export async function deleteConnection(
   instanceId: string,
   subject: string
@@ -209,19 +201,17 @@ export async function deleteConnection(
   return ok(deleted.val > 0);
 }
 
-/** The permissions this subject holds across every enabled instance — see registry. */
 export interface ToolExposure {
-  /** Any connection at all: the instance list and the lookups register. */
+  /** invariant: any connection at all; with it the instance list and the lookups register. */
   connected: boolean;
-  /** The union of the permissions granted on any connected, enabled instance. */
+  /** invariant: the union over every connected, enabled instance. */
   permissions: MirthPermission[];
 }
 
 /**
- * The availability question the MCP transport asks per connection setup:
- * which Mirth tools should register for this subject? A tool registers
- * when SOME connected instance grants its permission; the per-instance
- * check happens again on every call.
+ * security: a tool registers when some connected instance grants its
+ * permission. The MCP transport asks this per connection setup, and the
+ * per-instance check happens again on every call.
  */
 export async function resolveToolExposure(
   subject: string
@@ -240,7 +230,7 @@ export async function resolveToolExposure(
   return ok({ connected: rows.val.length > 0, permissions: normalizePermissions(granted) });
 }
 
-// Admin accessors — used only behind ROLE_OPERATOR routes.
+// security: the accessors below are admin ones, used only behind ROLE_OPERATOR routes.
 
 export async function listInstances(): Promise<Result<InstanceRow[], StoreError>> {
   const rows = await wrapAsync(() => getDataStore().mirthInstances.list(), 'DB_ERROR' as const);
@@ -264,7 +254,7 @@ export interface InstanceInput {
   environment: string;
   baseUrl: string;
   tlsVerify: boolean;
-  /** Null clears a pinned CA; undefined keeps whatever is stored. */
+  /** invariant: null clears a pinned CA; undefined keeps whatever is stored. */
   caPem: string | null | undefined;
   allowInsecureHttp: boolean;
   enabled: boolean;

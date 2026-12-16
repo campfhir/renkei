@@ -1,50 +1,48 @@
 /**
- * Code space services — a container (Postgres, Redis, a message
- * broker) started beside a space's checkout so its tests have the
- * thing they need, from an image the organization allows. The pure half:
- * how an image reference is read, how an organization's allow-list is
- * written and matched, what a service may be called and handed, and how
- * a running service is announced to the space's commands. The Docker
- * engine, the rows and the HTTP verbs are apps/worker-sandbox's
- * (src/services.ts, src/service-endpoints.ts); the tools and the admin
- * page are apps/web's; both go through exactly this code so an image is
- * refused the same way everywhere.
+ * why: a service is a container (Postgres, Redis, a message broker)
+ * started beside a space's checkout so its tests have the thing they
+ * need, from an image the organization allows. This is the pure half;
+ * apps/worker-sandbox (src/services.ts, src/service-endpoints.ts) and
+ * apps/web both go through exactly this code so an image is refused the
+ * same way everywhere.
  *
- * The allow-list is a set of RULES, one of three shapes, each a
- * normalized `host[/path]`:
+ * invariant: the allow-list is a set of rules, one of three shapes, each
+ * a normalized `host[/path]`:
  *
- *   myorg.azurecr.io              a whole registry — everything on it
- *   myorg.azurecr.io/platform/*   a namespace on one — everything under it
- *   docker.io/library/postgres    one repository — any tag or digest
+ *   myorg.azurecr.io              a whole registry, everything on it
+ *   myorg.azurecr.io/platform/*   a namespace on one, everything under it
+ *   docker.io/library/postgres    one repository, any tag or digest
  *
  * so an organization can allow its own private registry wholesale and
- * Docker Hub only for the handful of public images it names. A rule may
- * carry a registry credential (a service principal, a pull token); the
- * most specific matching rule wins, and its host's credential rides the
- * pull — the worker seals that value, this package never sees it.
+ * Docker Hub only for the handful of public images it names. The most
+ * specific matching rule wins.
+ *
+ * security: a rule may carry a registry credential (a service principal,
+ * a pull token), and the winning rule's host's credential rides the pull.
+ * The worker seals that value; this package never sees it.
  */
 
 import { ENV_NAME_PATTERN, GREP_PATTERN_MAX_CHARS, validateEnvName } from './workspaces';
 import { isRecord } from '@renkei/guards';
 
-/** Services one space may run at once. */
+/** invariant: per space, running at once. */
 export const SERVICE_MAX_PER_SUBJECT = 5;
-/** A service's lifetime since its last use (a command in the space); the worker's sweep stops it after. */
-export const SERVICE_TTL_MS = 24 * 60 * 60_000; // 24 hours
-/** How long a pull and start may take before the verb gives up on it. */
+/** invariant: counted from its last use (a command in the space); the worker's sweep stops it after. */
+export const SERVICE_TTL_MS = 24 * 60 * 60_000;
+/** invariant: covers the pull and the start together; past it the verb gives up. */
 export const SERVICE_START_TIMEOUT_MS = 5 * 60_000;
 export const SERVICE_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
-/** Variables handed to the container itself (POSTGRES_PASSWORD, ...). */
+/** invariant: variables handed to the container itself (POSTGRES_PASSWORD, ...). */
 export const SERVICE_ENV_MAX = 32;
 export const SERVICE_ENV_VALUE_MAX_CHARS = 4_096;
-/** Variables the service exports into the space's commands (DATABASE_URL, ...). */
+/** invariant: variables the service exports into the space's commands (DATABASE_URL, ...). */
 export const SERVICE_EXPORT_MAX = 16;
 export const SERVICE_EXPORT_MAX_CHARS = 2_048;
 export const SERVICE_LOGS_DEFAULT_CHARS = 8_000;
 export const SERVICE_LOGS_MAX_CHARS = 40_000;
 export const SERVICE_LOGS_DEFAULT_LINES = 200;
 export const SERVICE_LOGS_MAX_LINES = 2_000;
-/** Rules one organization may keep. */
+
 export const IMAGE_RULE_MAX_PER_TENANT = 100;
 export const IMAGE_RULE_NOTE_MAX_CHARS = 300;
 export const IMAGE_RULE_USERNAME_MAX_CHARS = 255;
@@ -56,15 +54,15 @@ export type ServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gon
 export interface SandboxServiceSummary {
   id: string;
   name: string;
-  /** The canonical reference the container was created from, tag or digest included. */
+  /** invariant: the canonical reference the container was created from, tag or digest included. */
   image: string;
   status: ServiceStatus;
   error: string | null;
-  /** Where the space's commands reach it while running; null otherwise. */
+  /** invariant: where the space's commands reach it while running; null otherwise. */
   host: string | null;
-  /** The ports the image declares it listens on, in ascending order. */
+  /** invariant: the ports the image declares it listens on, in ascending order. */
   ports: number[];
-  /** Names the service exports into the space's commands — never the templates' rendered values. */
+  /** security: names only, never the templates' rendered values. */
   exportNames: string[];
   createdAt: Date;
   lastUsedAt: Date;
@@ -75,13 +73,13 @@ export interface ImageRuleSummary {
   id: string;
   pattern: string;
   note: string | null;
-  /** The username of the registry credential the rule carries, when it carries one. */
+  /** invariant: null when the rule carries no registry credential. */
   registryUsername: string | null;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** What every organization is allowed before an operator touches the list. */
+/** invariant: what every organization is allowed before an operator touches the list. */
 export const DEFAULT_IMAGE_RULES: ReadonlyArray<{ pattern: string; note: string }> = [
   { pattern: 'docker.io/library/postgres', note: 'PostgreSQL (official image)' },
   { pattern: 'docker.io/pgvector/pgvector', note: 'PostgreSQL with the vector extension' },
@@ -98,7 +96,7 @@ export const DEFAULT_IMAGE_RULES: ReadonlyArray<{ pattern: string; note: string 
   },
 ];
 
-/** The names Docker Hub goes by; every one reads as `docker.io`. */
+/** vendor: the names Docker Hub goes by; every one reads as `docker.io`. */
 const DOCKER_HUB_HOSTS = new Set([
   'docker.io',
   'index.docker.io',
@@ -112,20 +110,20 @@ const TAG_PATTERN = /^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$/;
 const DIGEST_PATTERN = /^sha256:[a-f0-9]{64}$/;
 
 export interface ImageReference {
-  /** The registry, lower-cased, Docker Hub's aliases folded to `docker.io`. */
+  /** invariant: lower-cased, Docker Hub's aliases folded to `docker.io`. */
   host: string;
-  /** The repository under it — `library/postgres` for an official Docker Hub image. */
+  /** example: `library/postgres` for an official Docker Hub image. */
   path: string;
   tag: string | null;
   digest: string | null;
-  /** `host/path:tag` or `host/path@digest`, the one spelling every row and label uses. */
+  /** invariant: `host/path:tag` or `host/path@digest`, the one spelling every row and label uses. */
   canonical: string;
 }
 
 /**
- * Whether the first segment of a reference names a registry: Docker's own
- * rule — it does if it has a dot or a colon, or is `localhost`; otherwise
- * it is the first path component of a Docker Hub repository.
+ * vendor: Docker's own rule. The first segment of a reference names a
+ * registry if it has a dot or a colon, or is `localhost`; otherwise it is
+ * the first path component of a Docker Hub repository.
  */
 function looksLikeHost(segment: string): boolean {
   return segment.includes('.') || segment.includes(':') || segment === 'localhost';
@@ -138,11 +136,9 @@ function hostOf(raw: string): string | null {
 }
 
 /**
- * Read an image reference the way `docker pull` would — `postgres:16`,
- * `pgvector/pgvector:pg16`, `myorg.azurecr.io/team/api@sha256:…` — into
- * its host, repository and tag or digest. A bare name gets `latest`; a
- * single-component Docker Hub name gets `library/`. Anything Docker would
- * not accept is refused with why.
+ * vendor: read the way `docker pull` would (`postgres:16`,
+ * `pgvector/pgvector:pg16`, `myorg.azurecr.io/team/api@sha256:…`). A bare
+ * name gets `latest`; a single-component Docker Hub name gets `library/`.
  */
 export function parseImageReference(
   input: unknown
@@ -168,7 +164,7 @@ export function parseImageReference(
       return { ok: false, message: 'A digest is `sha256:` followed by 64 hex characters.' };
     }
   }
-  // A colon after the last slash is a tag; one before it belongs to the host's port.
+  // vendor: a colon after the last slash is a tag; one before it belongs to the host's port.
   const lastSlash = rest.lastIndexOf('/');
   const colon = rest.lastIndexOf(':');
   if (colon > lastSlash) {
@@ -213,19 +209,20 @@ export function parseImageReference(
 
 export interface ImageRule {
   host: string;
-  /** Empty for a whole registry; `team/*` for a namespace; `library/postgres` for one repository. */
+  /** invariant: empty for a whole registry; `team/*` for a namespace; `library/postgres` for one repository. */
   path: string;
-  /** The normalized `host[/path]` spelling. */
+
   pattern: string;
 }
 
 /**
- * Read a rule as an operator types it — `myorg.azurecr.io`,
- * `myorg.azurecr.io/platform/*`, `postgres`, `docker.io/library/redis`,
- * `pgvector/pgvector:pg16` — into its normalized form. A tag or digest on
- * a rule is dropped with a note: rules are about WHERE an image comes
- * from, not which build of it. A bare single name is a Docker Hub
- * official image, exactly as `docker pull` would read it.
+ * example: an operator types `myorg.azurecr.io`,
+ * `myorg.azurecr.io/platform/*`, `postgres`, `docker.io/library/redis` or
+ * `pgvector/pgvector:pg16`.
+ *
+ * why: a tag or digest on a rule is dropped with a note: rules are about
+ * where an image comes from, not which build of it. A bare single name is
+ * a Docker Hub official image, exactly as `docker pull` would read it.
  */
 export function normalizeImageRule(
   input: unknown
@@ -244,7 +241,7 @@ export function normalizeImageRule(
   }
   const wildcard = raw.endsWith('/*');
   const body = wildcard ? raw.slice(0, -2) : raw;
-  // A whole registry: one segment that reads as a host — a dotted name,
+  // why: a whole registry is one segment that reads as a host: a dotted name,
   // or localhost with or without a port. `postgres:16` has a colon too,
   // but with no dot it is an image and its tag, exactly as `docker pull`
   // reads it.
@@ -260,9 +257,9 @@ export function normalizeImageRule(
     return { ok: true, rule: { host, path: '', pattern: host }, dropped: null };
   }
   if (wildcard) {
-    // A namespace: `host/ns/*`, or `ns/*` on Docker Hub. Read by hand
-    // rather than as a reference, because a one-component Docker Hub
-    // path is a NAMESPACE here (`pgvector/*`), not the official image
+    // why: a namespace (`host/ns/*`, or `ns/*` on Docker Hub) is read by
+    // hand rather than as a reference, because a one-component Docker Hub
+    // path is a namespace here (`pgvector/*`), not the official image
     // `library/pgvector` a reference would make of it.
     if (body.includes(':') && !/^[^/]+:\d+\//.test(body)) {
       return { ok: false, message: 'A namespace rule carries no tag.' };
@@ -298,18 +295,17 @@ export function normalizeImageRule(
   };
 }
 
-/** Whether one rule allows one image. */
 export function imageRuleMatches(rule: ImageRule, image: ImageReference): boolean {
   if (rule.host !== image.host) return false;
   if (rule.path === '') return true;
   if (rule.path.endsWith('/*')) {
-    const prefix = rule.path.slice(0, -1); // keeps the trailing slash
+    const prefix = rule.path.slice(0, -1); // why: keeps the trailing slash, so `team/*` does not match `teammate/x`
     return image.path.startsWith(prefix);
   }
   return rule.path === image.path;
 }
 
-/** How specific a rule is: a repository beats a namespace beats a registry; a longer namespace beats a shorter. */
+/** invariant: a repository beats a namespace beats a registry; a longer namespace beats a shorter. */
 function ruleSpecificity(rule: ImageRule): number {
   if (rule.path === '') return 0;
   if (rule.path.endsWith('/*')) return 1 + rule.path.length / 1_000;
@@ -317,10 +313,8 @@ function ruleSpecificity(rule: ImageRule): number {
 }
 
 /**
- * The rule that allows an image, the most specific of those that do —
- * null when none does. Given the rows with their normalized patterns
- * (`pattern` is what is stored), so the caller can read the credential
- * off the winning row.
+ * why: takes the rows themselves (`pattern` is what is stored), so the
+ * caller can read the credential off the winning row.
  */
 export function matchImageRule<T extends { pattern: string }>(
   rules: T[],
@@ -337,7 +331,7 @@ export function matchImageRule<T extends { pattern: string }>(
   return best?.row ?? null;
 }
 
-/** The host a rule speaks for, for picking a credential for a pull. */
+/** why: for picking a credential for a pull. */
 export function imageRuleHost(pattern: string): string | null {
   const normalized = normalizeImageRule(pattern);
   return normalized.ok ? normalized.rule.host : null;
@@ -357,7 +351,6 @@ export function validateServiceName(
   return { ok: true, name };
 }
 
-/** The container's own environment — what the image reads to configure itself. */
 export function validateServiceEnv(
   input: unknown
 ): { ok: true; env: Record<string, string> } | { ok: false; message: string } {
@@ -390,10 +383,11 @@ export function validateServiceEnv(
 }
 
 /**
- * What the service exports into the space's commands: variable names
- * (the space's own rules for a name, so `PATH` and its kin are refused)
- * to templates over `{host}` and `{port}`, rendered when the service is
- * up — `DATABASE_URL: postgres://app:app@{host}:{port}/app`.
+ * security: names follow the space's own rules for a name, so `PATH` and
+ * its kin are refused.
+ *
+ * example: `DATABASE_URL: postgres://app:app@{host}:{port}/app`, a
+ * template over `{host}` and `{port}` rendered when the service is up.
  */
 export function validateServiceExports(
   input: unknown
@@ -429,12 +423,11 @@ export function validateServiceExports(
   return { ok: true, exports: exported };
 }
 
-/** `db` → `SERVICE_DB`; `pg-16` → `SERVICE_PG_16`: the prefix of the variables announcing a running service. */
+/** example: `db` → `SERVICE_DB`; `pg-16` → `SERVICE_PG_16`. */
 export function serviceEnvPrefix(name: string): string {
   return `SERVICE_${name.toUpperCase().replace(/-/g, '_')}`;
 }
 
-/** A template with its `{host}` and `{port}` filled in. */
 export function renderServiceExport(
   template: string,
   service: { host: string; port: number | null }
@@ -445,13 +438,12 @@ export function renderServiceExport(
 }
 
 /**
- * The variables a running service adds to every command in the space:
- * `SERVICE_<NAME>_HOST`, `SERVICE_<NAME>_PORT` (the lowest port the image
- * declares, when it declares any), `SERVICE_<NAME>_PORTS` (all of them,
- * comma-separated) and its exports rendered. Later services win over
- * earlier ones on a name they share, and the caller lets these win over
- * the space's own `.env` — a service is started to be what the tests
- * talk to.
+ * invariant: `SERVICE_<NAME>_PORT` is the lowest port the image declares,
+ * when it declares any. Later services win over earlier ones on a name
+ * they share.
+ *
+ * why: the caller lets these win over the space's own `.env`: a service
+ * is started to be what the tests talk to.
  */
 export function serviceEnvironment(
   services: Array<{ name: string; host: string; ports: number[]; exports: Record<string, string> }>
@@ -476,15 +468,14 @@ export function serviceLogLines(value: unknown): number {
   return Math.max(1, Math.min(SERVICE_LOGS_MAX_LINES, Math.floor(value)));
 }
 
-/** Entries the tail keeps across every service; the oldest go first when there are more. */
+/** invariant: counted across every service; the oldest go first when there are more. */
 export const SERVICE_TAIL_MAX_ENTRIES = 2_000;
-/** Lines asked of each service on one tail read. */
+/** invariant: per service, on one tail read. */
 export const SERVICE_TAIL_DEFAULT_LINES = 200;
 
 export interface ServiceLogEntry {
-  /** The service's name. */
   service: string;
-  /** RFC 3339 with nanoseconds, as the engine stamps it — sorts as text. */
+  /** invariant: RFC 3339 with nanoseconds, as the engine stamps it, so it sorts as text. */
   at: string;
   line: string;
 }
@@ -492,10 +483,9 @@ export interface ServiceLogEntry {
 const STAMPED_LINE = /^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z) ?(.*)$/;
 
 /**
- * The engine's log text with timestamps on into entries: one per line,
- * each stamped as the engine stamped it. A line without a stamp (a
- * continuation the engine did not split) rides on the previous entry's
- * time, or the epoch when it is the first.
+ * vendor: a line without a stamp is a continuation the engine did not
+ * split. It rides on the previous entry's time, or the epoch when it is
+ * the first.
  */
 export function parseStampedLogs(service: string, text: string): ServiceLogEntry[] {
   const entries: ServiceLogEntry[] = [];
@@ -513,7 +503,7 @@ export function parseStampedLogs(service: string, text: string): ServiceLogEntry
   return entries;
 }
 
-/** A stamp padded to nine fraction digits, so two stamps compare as text. */
+/** why: padded to nine fraction digits so two stamps compare as text. */
 export function normalizeStamp(stamp: string): string {
   const dot = stamp.indexOf('.');
   if (dot < 0) return `${stamp.slice(0, -1)}.000000000Z`;
@@ -522,8 +512,8 @@ export function normalizeStamp(stamp: string): string {
 }
 
 /**
- * Every service's entries in time order, the newest `max` kept. Ties
- * keep their arrival order, which within one service is the engine's.
+ * invariant: ties keep their arrival order, which within one service is
+ * the engine's.
  */
 export function mergeLogEntries(
   perService: ServiceLogEntry[][],
@@ -536,10 +526,10 @@ export function mergeLogEntries(
 }
 
 /**
- * The engine's `since` for "everything after this stamp": the stamp as
- * seconds and nanoseconds since the epoch, one nanosecond on, so the
- * entry the page already has is not read again. Null for a stamp that
- * is not one.
+ * vendor: the engine's `since` is seconds and nanoseconds since the epoch.
+ *
+ * why: one nanosecond on, so the entry the page already has is not read
+ * again.
  */
 export function sinceAfter(stamp: unknown): string | null {
   if (typeof stamp !== 'string') return null;
@@ -557,10 +547,9 @@ export function sinceAfter(stamp: unknown): string | null {
 }
 
 /**
- * What "since" a log reader asks for, as the engine takes it: a stamp
- * from an earlier answer (everything after that line — `sinceAfter`),
+ * invariant: a stamp from an earlier answer (everything after that line)
  * or a duration back from now (`30s`, `5m`, `2h`). Empty means from the
- * start of what is kept; anything else is refused with why.
+ * start of what is kept.
  */
 export function sinceOf(
   value: unknown,
@@ -588,7 +577,7 @@ export function sinceOf(
   };
 }
 
-/** A case-insensitive pattern to keep only matching lines; a plain word works, so does a regex. */
+/** invariant: case-insensitive; a plain word works, so does a regex. */
 export function compileLogMatch(
   input: unknown
 ): { ok: true; match: RegExp | null } | { ok: false; message: string } {
@@ -613,8 +602,8 @@ export function filterLogEntries(
 }
 
 /**
- * Entries as text a reader can reuse: the stamp first (what to pass as
- * `since` next time), the service when several are mixed, then the line.
+ * why: the stamp comes first because it is what a reader passes as
+ * `since` next time.
  */
 export function renderLogEntries(entries: ServiceLogEntry[], withService: boolean): string {
   return entries

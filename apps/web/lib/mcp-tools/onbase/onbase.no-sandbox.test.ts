@@ -1,16 +1,14 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * OnBase, with no live instance behind the tools. Mirrors
- * fileshares.no-sandbox.test.ts: every registered tool, driven for real
- * through registerOnbaseTools, turns a denied auth into a clean errText()
- * rather than crashing — the guarantee that matters because no OnBase
- * sandbox exists to test against at all (the design doc's open question
- * #3), so this suite is what proves the failure path.
+ * why: no OnBase sandbox exists to test against at all (the design doc's
+ * open question #3), so this suite is what proves the failure path: every
+ * registered tool turns a denied auth into a clean errText() rather than
+ * crashing.
  */
 
 jest.mock('@renkei/db', () => ({
   ...jest.requireActual('@renkei/db'),
-  // Every data-store method rejects, as an unreachable database does.
+  // why: every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -60,8 +58,8 @@ const ARGS: Record<string, Record<string, unknown>> = {
   onbase_run_custom_query: { customQuery: 'Recent Invoices' },
   onbase_get_document: { documentId: '42' },
   onbase_read_document: { documentId: '42' },
-  // download builds a link locally — it succeeds even with denied auth, so
-  // it is exercised separately below.
+  // why: download is absent because it builds a link locally and succeeds
+  // even with denied auth; it has its own test below.
   onbase_list_document_types: {},
   onbase_list_keyword_types: {},
   onbase_list_custom_queries: {},

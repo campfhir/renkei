@@ -1,44 +1,45 @@
 /**
- * The SOAP calls the delegate makes for the Salesforce admin connector, all
- * of them reads of the Metadata API: `readMetadata`, which reads a component
- * whole when the Tooling API has no object for it (a custom report type);
- * and `retrieve` with `checkRetrieveStatus`, which hand back named
- * components as the zip a code space's checkout turns into source
- * (apps/web/lib/code/salesforce-pull.ts). SOAP carries the session in the
- * envelope, not a header, so the delegate — the only process that holds the
- * token — builds the envelope itself.
+ * vendor: SOAP carries the session in the envelope, not a header, so the
+ * delegate, the only process that holds the token, builds the envelope
+ * itself. The calls are all reads of the Metadata API: `readMetadata`,
+ * which reads a component whole when the Tooling API has no object for it
+ * (a custom report type); and `retrieve` with `checkRetrieveStatus`, which
+ * hand back named components as the zip a code space's checkout turns into
+ * source (apps/web/lib/code/salesforce-pull.ts).
  *
- * Narrow on purpose. Only an admin grant, only POST, only the Metadata SOAP
- * endpoint at a pinned version, and only a body that is one of those three
- * in the short form below — names in plain text, no other operation,
- * element or markup gets near the token. Anything else sent to that
- * endpoint is refused, so the token in a body can read and never write —
- * every change still deploys through REST with the token in a header, as
- * before. Pure.
+ * security: narrow on purpose. Only an admin grant, only POST, only the
+ * Metadata SOAP endpoint, and only a body that is one of those three in the
+ * short form below: names in plain text, so no other operation, element or
+ * markup gets near the token. Anything else sent to that endpoint is
+ * refused, so the token in a body can read and never write. Every change
+ * still deploys through REST with the token in a header, as before.
+ *
+ * invariant: pure.
  */
 
-/** The Metadata SOAP endpoint, `/services/Soap/m/68.0`; the version is what a retrieve asks for. */
+/** example: `/services/Soap/m/68.0`. The version in the path is the one a retrieve asks for. */
 const SOAP_PATH = /^\/services\/Soap\/m\/(\d{2,3}\.0)\/?$/;
 
 const METADATA_NAMESPACE = 'http://soap.sforce.com/2006/04/metadata';
 
 /**
- * The body a caller sends: one readMetadata in the metadata namespace,
- * holding a type and its full names — names a deploy could take, so no
- * markup, quotes or entities. Read piece by piece, never with one pattern
- * over the whole body: the opening and closing tags are fixed strings, and
- * each piece is optional whitespace then a literal `<`, which no quantifier
- * can share, so reading it is linear in the body however it is crafted.
+ * invariant: the body a caller sends is one readMetadata in the metadata
+ * namespace, holding a type and its full names: names a deploy could take,
+ * so no markup, quotes or entities.
+ *
+ * security: read piece by piece, never with one pattern over the whole
+ * body: the opening and closing tags are fixed strings, and each piece is
+ * optional whitespace then a literal `<`, which no quantifier can share, so
+ * reading it is linear in the body however it is crafted.
  */
 const OPEN = `<readMetadata xmlns="${METADATA_NAMESPACE}">`;
 const CLOSE = '</readMetadata>';
 const TYPE = /^\s*<type>([A-Za-z][A-Za-z0-9]{0,79})<\/type>/;
 const FULL_NAME = /^\s*<fullNames>([A-Za-z0-9_.$/ -]{1,255})<\/fullNames>/;
 const MAX_NAMES = 10;
-/** Ten names of 255 characters and their tags fit with room to spare. */
+/** why: ten names of 255 characters and their tags fit with room to spare. */
 const MAX_BODY_BYTES = 8_192;
 
-/** The type and full names of a readMetadata body, or null when it is anything else. */
 function readMetadataBody(body: Buffer): { type: string; names: string[] } | null {
   if (body.byteLength > MAX_BODY_BYTES) return null;
   const text = body.toString('utf8').trim();
@@ -66,11 +67,12 @@ function xmlEscape(value: string): string {
 }
 
 /**
- * A retrieve as a caller sends it: the manifest alone, each `<types>` a
+ * invariant: a caller sends a retrieve's manifest alone, each `<types>` a
  * metadata type's name and the members wanted of it (`*` for all of a type
  * that takes it; a layout's name carries spaces and percent-escapes). The
- * delegate adds the rest — the API version, one unpackaged package. Read
- * piece by piece like readMetadata, for the same reason.
+ * delegate adds the rest: the API version, one unpackaged package.
+ *
+ * security: read piece by piece like readMetadata, for the same reason.
  */
 const RETRIEVE_OPEN = `<retrieve xmlns="${METADATA_NAMESPACE}">`;
 const RETRIEVE_CLOSE = '</retrieve>';
@@ -87,7 +89,6 @@ interface RetrieveTypes {
   members: string[];
 }
 
-/** The manifest of a retrieve body, or null when it is anything else. */
 function retrieveBody(body: Buffer): RetrieveTypes[] | null {
   if (body.byteLength > MAX_RETRIEVE_BYTES) return null;
   const text = body.toString('utf8').trim();
@@ -117,15 +118,16 @@ function retrieveBody(body: Buffer): RetrieveTypes[] | null {
 }
 
 /**
- * Asking how a retrieve is doing: its id alone; the delegate asks for the
- * zip with it. The tags are fixed strings, as readMetadata's are, and only
+ * invariant: a caller asking how a retrieve is doing sends its id alone;
+ * the delegate asks for the zip with it.
+ *
+ * security: the tags are fixed strings, as readMetadata's are, and only
  * what is between them is matched.
  */
 const CHECK_OPEN = `<checkRetrieveStatus xmlns="${METADATA_NAMESPACE}">`;
 const CHECK_CLOSE = '</checkRetrieveStatus>';
 const PROCESS_ID = /^\s*<asyncProcessId>([A-Za-z0-9]{15,18})<\/asyncProcessId>\s*$/;
 
-/** The retrieve's id of a checkRetrieveStatus body, or null when it is anything else. */
 function checkRetrieveBody(body: Buffer): string | null {
   if (body.byteLength > 512) return null;
   const text = body.toString('utf8').trim();
@@ -134,7 +136,6 @@ function checkRetrieveBody(body: Buffer): string | null {
   return PROCESS_ID.exec(inner)?.[1] ?? null;
 }
 
-/** The operation a body asks for, as the element that goes in the envelope; null when it is none of the three. */
 function operationOf(body: Buffer, version: string): string | null {
   const read = readMetadataBody(body);
   if (read) {
@@ -172,18 +173,16 @@ function operationOf(body: Buffer, version: string): string | null {
 }
 
 export type SoapRequest =
-  /** Not a SOAP request: proxied as every other call. */
+  /** invariant: not a SOAP request: proxied as every other call. */
   | null
-  /** A request to the SOAP endpoint that is not one this sends: refused. */
+  /** invariant: a request to the SOAP endpoint that is not one this sends: refused. */
   | { ok: false; message: string }
-  /** The envelope for a token (built again on a refresh). */
+  /** why: a function of the token, so the envelope is built again on a refresh. */
   | { ok: true; envelope: (token: string) => Buffer };
 
 /**
- * Whether this proxied request is one of the admin connector's Metadata API
- * reads, and if so the envelope to send with the session in it. `admin` is
- * whether the grant is the admin connector's; the CRM connector never sends
- * SOAP.
+ * invariant: `admin` is whether the grant is the admin connector's; the CRM
+ * connector never sends SOAP.
  */
 export function salesforceSoapRequest(
   admin: boolean,
@@ -220,7 +219,7 @@ export function salesforceSoapRequest(
   };
 }
 
-/** Whether a SOAP answer is Salesforce saying the session expired (a fault, HTTP 500, not a 401). */
+/** vendor: Salesforce says an expired session over SOAP with a fault (HTTP 500), not a 401. */
 export function isExpiredSession(status: number, text: string): boolean {
   return status === 500 && /INVALID_SESSION_ID/.test(text);
 }

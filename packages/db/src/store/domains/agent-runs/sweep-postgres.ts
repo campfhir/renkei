@@ -36,7 +36,7 @@ export function postgresAgentRunSweeps(db: () => Kysely<DB>): AgentRunSweepStore
       return Number(claimed.numUpdatedRows ?? 0) > 0;
     },
     async listWaitingWithDecidedCard(decidedBefore, limit) {
-      // decided_at is a timestamp without time zone, compared as the
+      // vendor: decided_at is a timestamp without time zone, compared as the
       // NOW()-based cutoff this replaces was: through the session's zone.
       const rows = await db()
         .selectFrom('agent_runs as r')
@@ -104,8 +104,9 @@ export function postgresAgentRunSweeps(db: () => Kysely<DB>): AgentRunSweepStore
           eb.or([
             eb.and([eb('status', 'in', ['queued', 'running']), eb(clock, '<', clockBefore)]),
             eb.and([eb('status', '=', 'waiting'), eb('waiting_until', '<', waitDueBefore)]),
-            // A run parked for its owner's sign-in (error_kind needs-sign-in)
-            // waits with no deadline on purpose: the next sign-in runs it.
+            // why: a run parked for its owner's sign-in (error_kind
+            // needs-sign-in) waits with no deadline on purpose: the next
+            // sign-in runs it.
             eb.and([
               eb('status', '=', 'waiting'),
               eb('waiting_until', 'is', null),
@@ -143,7 +144,7 @@ export function postgresAgentRunSweeps(db: () => Kysely<DB>): AgentRunSweepStore
       }));
     },
     async closeAbandoned(runId, { errorKind, error }) {
-      // Decided from the row being written, so a cancel request that lands
+      // why: decided from the row being written, so a cancel request that lands
       // between the janitor's read and this write still wins.
       const requested = sql`cancel_requested_at IS NOT NULL`;
       const row = await db()

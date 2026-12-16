@@ -1,8 +1,7 @@
 /**
- * The shapes of a local code space's files as the CLI answers its page
- * tools (`fs_list`, `fs_read`, `fs_write`), and their parsers: plain
- * functions with no server import, read by the routes (files.ts) and by
- * the Files tab in the browser alike.
+ * invariant: plain functions with no server import, because the routes
+ * (files.ts) and the Files tab in the browser both read them. The shapes are
+ * what the CLI answers its page tools (`fs_list`, `fs_read`, `fs_write`).
  */
 
 import { asRecord, isRecord, isString } from '@renkei/guards';
@@ -59,7 +58,7 @@ function json(text: string): Record<string, unknown> | null {
   }
 }
 
-/** A folder as the CLI listed it; entries it did not shape as one are left out. */
+/** invariant: entries the CLI did not shape as one are left out. */
 export function parseListing(text: string): FileEntry[] | null {
   const body = json(text);
   if (!body || !Array.isArray(body.entries)) return null;
@@ -90,7 +89,6 @@ export function parseWritten(text: string): FileWritten | null {
   return { sha256: body.sha256, size: number(body.size) };
 }
 
-/** What a refused call says, in the CLI's words when it gave them. */
 export function parseRefusal(text: string): FilesRefusal {
   const body = json(text);
   const message = body && isString(body.error) ? body.error : text || 'Your machine refused that.';

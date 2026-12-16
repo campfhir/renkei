@@ -1,7 +1,5 @@
 /**
- * The fabric_ reads: what the connection holds, the workspaces a person
- * has a role in, what is in one, a lakehouse's tables, and the capacities
- * a new workspace could go on. Live calls as the person; nothing indexed.
+ * invariant: live calls as the person; nothing is indexed.
  */
 
 import { z } from 'zod';
@@ -218,7 +216,7 @@ export async function registerReadTools(
         `/workspaces/${workspace.id}/lakehouses/${lakehouse.id}/tables?maxResults=100`
       );
       if (!listed.ok) {
-        // Fabric does not list a schema-enabled lakehouse's tables this way.
+        // vendor: Fabric does not list a schema-enabled lakehouse's tables this way.
         return errText(`Could not list the tables of "${lakehouse.displayName}": ${listed.error}`);
       }
       if (listed.values.length === 0)

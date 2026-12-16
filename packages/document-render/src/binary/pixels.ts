@@ -1,13 +1,15 @@
 /**
- * PNG ⇄ raw pixels, and resizing them — what an animation needs to work
- * with the frames an image model draws. Decoding goes through
- * `sanitizePng` first, so every limit and check the validator applies
- * (CRCs, sizes, decompression bombs, filter bytes) applies here too; what
- * is decoded is the rebuilt file, never the caller's bytes.
+ * why: an animation needs raw pixels to work with the frames an image
+ * model draws.
  *
- * Pixels are 8-bit RGBA, row by row, top to bottom: 16-bit samples keep
- * their high byte, low bit depths are scaled up, palettes and tRNS are
- * resolved.
+ * security: decoding goes through `sanitizePng` first, so every limit and
+ * check the validator applies (CRCs, sizes, decompression bombs, filter
+ * bytes) applies here too. What is decoded is the rebuilt file, never the
+ * caller's bytes.
+ *
+ * invariant: pixels are 8-bit RGBA, row by row, top to bottom: 16-bit
+ * samples keep their high byte, low bit depths are scaled up, palettes and
+ * tRNS are resolved.
  */
 
 import { deflateSync, inflateSync } from 'node:zlib';
@@ -16,7 +18,7 @@ import { chunk, sanitizePng, SIGNATURE } from './png';
 export interface RgbaImage {
   width: number;
   height: number;
-  /** width × height × 4 bytes: R, G, B, A. */
+  /** invariant: width × height × 4 bytes: R, G, B, A. */
   data: Uint8Array;
 }
 
@@ -43,7 +45,7 @@ function paeth(a: number, b: number, c: number): number {
   return pb <= pc ? b : c;
 }
 
-/** Reverses one scanline's filter in place; `prev` is the row above, already unfiltered (or null). */
+/** invariant: `prev` is the row above, already unfiltered, or null for the first row. */
 function unfilter(row: Uint8Array, prev: Uint8Array | null, filter: number, bpp: number): void {
   for (let i = 0; i < row.length; i++) {
     const left = i >= bpp ? row[i - bpp]! : 0;
@@ -58,11 +60,10 @@ function unfilter(row: Uint8Array, prev: Uint8Array | null, filter: number, bpp:
   }
 }
 
-/** The PNG's pixels as 8-bit RGBA; the file is validated and rebuilt first. */
 export function decodePng(input: Buffer): PixelsResult {
   const checked = sanitizePng(input);
   if (!checked.ok) return { ok: false, reason: checked.reason };
-  // The rebuilt file: IHDR, the kept ancillary chunks, one IDAT, IEND — all CRC-correct.
+  // invariant: the rebuilt file is IHDR, the kept ancillary chunks, one IDAT, IEND, all CRC-correct.
   const clean = checked.bytes;
   let ihdr: Buffer | null = null;
   let palette: Buffer | null = null;
@@ -157,7 +158,7 @@ export function decodePng(input: Buffer): PixelsResult {
   return { ok: true, image: { width, height, data: out } };
 }
 
-/** 8-bit RGBA pixels as a PNG we wrote ourselves: nothing in it but the pixels. */
+/** security: a PNG we wrote ourselves: nothing in it but the pixels. */
 export function encodePng({ width, height, data }: RgbaImage): Buffer {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
@@ -178,7 +179,7 @@ export function encodePng({ width, height, data }: RgbaImage): Buffer {
   ]);
 }
 
-/** The largest size of this shape that fits within `maxSide` on both sides (never larger than it was). */
+/** invariant: never larger than it was. */
 export function fitWithin(
   { width, height }: { width: number; height: number },
   maxSide: number
@@ -191,9 +192,8 @@ export function fitWithin(
 }
 
 /**
- * The image at another size. Shrinking averages every source pixel a
- * target pixel covers (a box filter, so detail is not aliased away);
- * growing repeats the nearest one.
+ * why: shrinking averages every source pixel a target pixel covers (a box
+ * filter), so detail is not aliased away. Growing repeats the nearest one.
  */
 export function resizeRgba(image: RgbaImage, width: number, height: number): RgbaImage {
   if (image.width === width && image.height === height) {
@@ -233,9 +233,8 @@ export function resizeRgba(image: RgbaImage, width: number, height: number): Rgb
 }
 
 /**
- * The image filling `width` × `height` exactly: the middle of it cropped to
- * that shape, then resized — so a picture drawn in another shape is trimmed,
- * not stretched.
+ * why: the middle is cropped to the wanted shape before resizing, so a
+ * picture drawn in another shape is trimmed, not stretched.
  */
 export function coverRgba(image: RgbaImage, width: number, height: number): RgbaImage {
   const wanted = width / height;

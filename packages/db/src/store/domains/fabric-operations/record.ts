@@ -29,7 +29,7 @@ function partOf(value: unknown): FabricDefinitionPart | null {
   };
 }
 
-/** The stored result back as a typed value; anything malformed reads as none. */
+/** invariant: anything malformed reads as none. */
 export function resultOf(value: unknown): FabricOperationResult | null {
   if (!isRecord(value) || !Array.isArray(value.parts)) return null;
   return {

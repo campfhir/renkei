@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Detailed request management tools for JSM.
- * Handle request approvals, SLA, participants, and attachments.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -12,15 +8,15 @@ import { logger } from '@/lib/logger';
 import { serviceDeskScopes, describeJsmAuthFailure, type JsmAuth } from './jsm-auth';
 import { resolveRequestType } from './components';
 import { createUploadSlot } from '../upload-slots';
-// The same spelling jira_list_fields gives a Jira option field: the two are
-// one question asked of two systems, and a caller reading both should not
+// why: the same spelling jira_list_fields gives a Jira option field. The two
+// are one question asked of two systems, and a caller reading both should not
 // have to notice which it is looking at.
 import { renderOptions } from '../jira/field-schema';
 
-/** How many of a field's accepted values one line spells out. */
+/** invariant: how many of a field's accepted values one line spells out. */
 const VALUES_SHOWN = 25;
 
-/** An ISO timestamp out of JSM's date object, which wraps every format. */
+/** vendor: JSM's date object wraps every format. */
 function jsmDate(value: unknown): string {
   if (typeof value === 'string') return value;
   if (typeof value !== 'object' || value === null) return '';
@@ -29,7 +25,7 @@ function jsmDate(value: unknown): string {
   return typeof date.friendly === 'string' ? date.friendly : '';
 }
 
-const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // 20MB — matches jira_add_attachment
+const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // why: 20MB, to match jira_add_attachment
 
 function errText(value: string) {
   return { content: [{ type: 'text' as const, text: value }], isError: true };
@@ -40,7 +36,6 @@ export async function registerRequestDetailsTools(
   context: MCPToolContext,
   auth: JsmAuth
 ): Promise<void> {
-  // jsm_get_request_type_fields
   server.registerTool(
     'jsm_get_request_type_fields',
     {
@@ -72,10 +67,10 @@ export async function registerRequestDetailsTools(
           };
         }
 
-        // The path takes the desk's key or id, but the request type only
-        // ever by id — a name given here answers "Failed to convert
-        // 'requestTypeId'", so it is resolved first, the way
-        // jsm_create_request resolves it.
+        // vendor: the path takes the desk's key or id, but the request type
+        // only ever by id. A name given here answers "Failed to convert
+        // 'requestTypeId'", so it is resolved first, the way jsm_create_request
+        // resolves it.
         const type = await resolveRequestType(auth, String(serviceDeskId), String(requestTypeId));
         if (!type.ok) return errText(type.message);
 
@@ -87,21 +82,24 @@ export async function registerRequestDetailsTools(
         if (!response.ok) return errText(await describeJsmAuthFailure(response));
 
         const fields = (await response.json()) as any;
-        // The payload key is requestTypeFields — .values belongs to the paged
-        // JSM endpoints, so this silently mapped an empty list ("0 fields").
+        // vendor: the payload key is requestTypeFields. `.values` belongs to
+        // the paged JSM endpoints, so this silently mapped an empty list ("0
+        // fields").
         const fieldList = (fields.requestTypeFields || fields.values || []).map((f: any) => ({
           id: f.fieldId,
           name: f.name,
           required: f.required,
-          // The hint below promised a Type column this never carried, and
-          // the id alone is half an answer anyway: a caller still has to
-          // guess whether the field wants a string, a date or one of a
-          // closed set, and jsm_create_request answers a wrong guess with a
-          // 400 that names nothing.
+          // why: the hint below promised a Type column this never carried, and
+          // the id alone is half an answer. A caller still has to guess whether
+          // the field wants a string, a date or one of a closed set, and
+          // jsm_create_request answers a wrong guess with a 400 that names
+          // nothing.
           type: typeof f.jiraSchema?.type === 'string' ? f.jiraSchema.type : '',
-          // JSM sends the accepted values IN THIS RESPONSE — a form
-          // description that drops them leaves the caller inventing one.
-          // `value` is what a write sends; `label` is what a person reads.
+          // vendor: JSM sends the accepted values in this response. `value` is
+          // what a write sends; `label` is what a person reads.
+          //
+          // why: a form description that drops them leaves the caller inventing
+          // one.
           values: (Array.isArray(f.validValues) ? f.validValues : []).map((v: any) => ({
             value: typeof v.label === 'string' ? v.label : String(v.value ?? ''),
             id: typeof v.value === 'string' ? v.value : undefined,
@@ -152,7 +150,6 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_list_request_approvals
   server.registerTool(
     'jsm_list_request_approvals',
     {
@@ -189,17 +186,18 @@ export async function registerRequestDetailsTools(
         const approvals = (data.values || []).map((a: any) => ({
           id: a.id,
           name: a.name,
-          // The JSM payload calls it finalDecision; `status` alone rendered
-          // "[undefined]" on every row.
+          // vendor: the JSM payload calls it finalDecision. `status` alone
+          // rendered "[undefined]" on every row.
           status: a.finalDecision || a.status || 'unknown',
-          // Who is actually being waited on, and what each of them said —
-          // "Manager approval [pending]" does not say whose desk it is on.
+          // why: who is being waited on, and what each of them said. "Manager
+          // approval [pending]" does not say whose desk it is on.
           approvers: (Array.isArray(a.approvers) ? a.approvers : []).map((entry: any) => {
             const who = entry?.approver?.displayName || entry?.approver?.accountId || 'someone';
             const decision = entry?.approverDecision;
             return decision ? `${who} (${decision})` : who;
           }),
-          // The hint promised a Decided column; the dates were in hand.
+          // why: the hint promised a Decided column, and the dates were in
+          // hand.
           decided: jsmDate(a.completedDate),
           created: jsmDate(a.createdDate),
         }));
@@ -240,7 +238,6 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_get_request_sla
   server.registerTool(
     'jsm_get_request_sla',
     {
@@ -274,9 +271,9 @@ export async function registerRequestDetailsTools(
         if (!response.ok) return errText(await describeJsmAuthFailure(response));
 
         const data = (await response.json()) as any;
-        // SlaInformation has no status/breachTime at the top level: the live
-        // clock is ongoingCycle {breached, paused, remainingTime, breachTime},
-        // finished clocks are completedCycles.
+        // vendor: SlaInformation has no status/breachTime at the top level. The
+        // live clock is ongoingCycle {breached, paused, remainingTime,
+        // breachTime}, finished clocks are completedCycles.
         const slas = (data.values || []).map((s: any) => {
           const cycle = s.ongoingCycle;
           const state = cycle
@@ -297,9 +294,9 @@ export async function registerRequestDetailsTools(
           content: [
             {
               type: 'text' as const,
-              // A request usually carries just one or two SLA clocks — a
-              // hint only earns its keep once there's an actual multi-row
-              // list to reformat.
+              // why: a request usually carries just one or two SLA clocks. A
+              // hint only earns its keep once there is a multi-row list to
+              // reformat.
               text:
                 slas.length > 1
                   ? withPresentationHint(
@@ -322,7 +319,6 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_list_request_participants
   server.registerTool(
     'jsm_list_request_participants',
     {
@@ -392,7 +388,6 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_add_request_participant
   server.registerTool(
     'jsm_add_request_participant',
     {
@@ -444,7 +439,6 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_remove_request_participant
   server.registerTool(
     'jsm_remove_request_participant',
     {
@@ -472,7 +466,7 @@ export async function registerRequestDetailsTools(
           };
         }
 
-        // The account id goes in the body, not the path: there is no
+        // vendor: the account id goes in the body, not the path. There is no
         // .../participant/{accountId} route, so the old form 404'd and the tool
         // still reported success because nothing checked the status.
         const response = await auth.fetch(
@@ -499,9 +493,8 @@ export async function registerRequestDetailsTools(
     }
   );
 
-  // jsm_request_attachment_upload — the out-of-band byte path; JSM tool
-  // arguments must never carry file content (model-generated base64 at any
-  // real size reads as a hang).
+  // invariant: the out-of-band byte path. JSM tool arguments must never carry
+  // file content: model-generated base64 at any real size reads as a hang.
   server.registerTool(
     'jsm_request_attachment_upload',
     {

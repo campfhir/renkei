@@ -1,42 +1,39 @@
 /**
- * What a form (an `ask_person` call's `FormNode` fields) accepts back.
+ * why: ONE rule set, three callers. The card validates as you type, the
+ * answer paths (the web route and the MCP tool) validate what arrives, and
+ * the engine binds what was stored. Three copies of "is this a number"
+ * would differ within a month, and the one that matters, the server's, is
+ * the one nobody would be looking at when they did.
  *
- * ONE rule set, three callers: the card validates as you type, the answer
- * paths (the web route and the MCP tool) validate what arrives, and the
- * engine binds what was stored. Three copies of "is this a number" would
- * differ within a month, and the one that matters — the server's — is the
- * one nobody would be looking at when they did.
+ * invariant: a form is a key/value reply and the key is the field's NAME,
+ * the same name the answer binds to as a variable, so
+ * `{"the issue key": "CIO-12"}` reads the same in the browser's POST, in
+ * the stored result, in an MCP call and in the audit trail. A field may
+ * also carry the DESTINATION's own key (`customfield_10016`); that travels
+ * with the description of the answer, not as the key of it, because what a
+ * later step needs is the pair, and what everything else needs is
+ * legibility.
  *
- * A form is a key/value reply and the key is the field's NAME — the same
- * name the answer binds to as a variable, so `{"the issue key": "CIO-12"}`
- * reads the same in the browser's POST, in the stored result, in an MCP
- * call and in the audit trail. A field may also carry the DESTINATION's
- * own key (`customfield_10016`); that travels with the description of the
- * answer, not as the key of it, because what a later step needs is the
- * pair, and what everything else needs is legibility.
- *
- * The checks stop where authoring stops: a number is a number, a choice is
- * one of the choices, a date is a real calendar date. Whether "CIO-12" is
- * the RIGHT issue is not knowable here and stays the agent's job — the
- * point of the types is to spare it the parsing, not the judgement.
+ * why: the checks stop where authoring stops: a number is a number, a
+ * choice is one of the choices, a date is a real calendar date. Whether
+ * "CIO-12" is the RIGHT issue is not knowable here and stays the agent's
+ * job. The types spare it the parsing, not the judgement.
  */
 
 import { isValidDateString } from './recurrence';
 import { otherAnswer, otherAnswerText, type QuestionField } from './question-field';
 
-/** The longest free-text answer a choice's "something else" box keeps. */
 const OTHER_MAX_CHARS = 2_000;
 
-/** The longest a single text answer may be. */
 export const MAX_QUESTION_ANSWER_CHARS = 10_000;
 
-/** One field's answer: a string, or the picks of a multi-select. */
+/** invariant: a string, or the picks of a multi-select. */
 export type QuestionAnswerValue = string | string[];
 
 export interface QuestionAnswerIssue {
-  /** The field's name — what the answer was keyed by. */
+  /** invariant: the field's name, which is what the answer was keyed by. */
   name: string;
-  /** The field's label, so a caller can say which control is wrong. */
+  /** why: the label lets a caller say which control is wrong. */
   label: string;
   message: string;
 }
@@ -44,7 +41,7 @@ export interface QuestionAnswerIssue {
 export interface QuestionAnswersResult {
   ok: boolean;
   issues: QuestionAnswerIssue[];
-  /** name → cleaned value. Only fields that answered appear. */
+  /** invariant: name → cleaned value. Only fields that answered appear. */
   values: Record<string, QuestionAnswerValue>;
 }
 
@@ -54,12 +51,10 @@ function asStrings(raw: unknown): string[] {
 }
 
 /**
- * Check a submitted answer set against the form that asked for it.
- *
- * Unknown keys are ignored rather than rejected: a card open in a browser
- * while the run moved on will post the fields it was rendered with, and
- * refusing the whole submission for a field that no longer matters loses a
- * person's typing over a race that isn't their fault.
+ * why: unknown keys are ignored rather than rejected. A card open in a
+ * browser while the run moved on will post the fields it was rendered
+ * with, and refusing the whole submission for a field that no longer
+ * matters loses a person's typing over a race that isn't their fault.
  */
 export function checkQuestionAnswers(fields: QuestionField[], raw: unknown): QuestionAnswersResult {
   const submitted: Record<string, unknown> =
@@ -95,7 +90,7 @@ export function checkQuestionAnswers(fields: QuestionField[], raw: unknown): Que
           if (field.required) fail('Needs a number.');
           break;
         }
-        // Number('') is 0 and Number(' 12 ') is 12 — the empty case is
+        // vendor: Number('') is 0 and Number(' 12 ') is 12. The empty case is
         // handled above, and the trim is why the second one is fine.
         const parsed = Number(text);
         if (!Number.isFinite(parsed)) {
@@ -193,9 +188,7 @@ export function checkQuestionAnswers(fields: QuestionField[], raw: unknown): Que
 }
 
 /**
- * One answered field as a line a model can act on: what it was called
- * where the person read it, what the destination calls it, and the value.
- * The destination key is why this is not just "name: value" — a step
+ * why: the destination key is why this is not just "name: value". A step
  * writing to Jira needs `customfield_10016` beside the 8, not a display
  * name it would have to resolve.
  */
@@ -206,11 +199,9 @@ export function describeQuestionAnswer(field: QuestionField, value: QuestionAnsw
 }
 
 /**
- * How one stored answer reads as a variable.
- *
- * Multi-select joins with newlines, matching what a loop's collected list
- * binds as its string form — a var chip for either renders the same way,
- * so nothing has to know which produced it.
+ * why: multi-select joins with newlines, matching what a loop's collected
+ * list binds as its string form. A var chip for either renders the same
+ * way, so nothing has to know which produced it.
  */
 export function questionAnswerText(value: QuestionAnswerValue): string {
   return Array.isArray(value) ? value.join('\n') : value;

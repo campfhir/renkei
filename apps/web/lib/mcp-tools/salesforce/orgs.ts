@@ -1,10 +1,3 @@
-/**
- * salesforce_list_orgs (and salesforce_admin_list_orgs): the organization's
- * connectors of a type — one per org, production and sandboxes — and which
- * of them the person connected, so a model can name the org a call should
- * act in.
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';

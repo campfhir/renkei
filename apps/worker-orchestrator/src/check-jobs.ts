@@ -1,16 +1,15 @@
 /**
- * Test connection as a job: the Sandboxes page starts it and is answered
- * at once, then reads it until it ends — passed, failed or cancelled (by
- * the operator or by the timeout). A test can take minutes (a disk image
- * built for this release, a sandbox that boots), which no single request
- * from a browser should be held open for: a phone that locks its screen,
- * or a proxy's idle timeout, would cut it off and lose the answer.
+ * why: Test connection is a job the Sandboxes page starts, is answered for at
+ * once, and then reads until it ends. A test can take minutes (a disk
+ * image built for this release, a sandbox that boots), which no single
+ * request from a browser should be held open for: a phone that locks its
+ * screen, or a proxy's idle timeout, would cut it off and lose the answer.
  *
- * One test at a time: starting one while another runs answers the one
- * running. The last one is kept after it ends, so the page shows its
- * steps and its answer when it is opened again. Each step is also a log
- * line. Jobs live in this process; a restart ends the one running (its
- * test sandbox, made without a record, is removed by the sweep).
+ * invariant: one test at a time: starting one while another runs answers the
+ * one running. The last one is kept after it ends, so the page shows its
+ * steps and its answer when it is opened again. Jobs live in this process;
+ * a restart ends the one running (its test sandbox, made without a record,
+ * is removed by the sweep).
  */
 
 export type CheckJobState = 'running' | 'passed' | 'failed' | 'cancelled';
@@ -18,9 +17,9 @@ export type CheckJobState = 'running' | 'passed' | 'failed' | 'cancelled';
 export interface CheckJobView {
   id: string;
   state: CheckJobState;
-  /** What the test has done so far, in order. */
+  /** invariant: what the test has done so far, in order. */
   steps: Array<{ at: string; text: string }>;
-  /** The answer, once it has ended. */
+  /** invariant: the answer; null until it has ended. */
   detail: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -34,16 +33,15 @@ export interface CheckRun {
 interface Job {
   view: CheckJobView;
   controller: AbortController;
-  /** Why it was cancelled, when it was. */
+  /** invariant: null unless it was cancelled. */
   cancelledBecause: string | null;
 }
 
 export interface CheckJobsOptions {
-  /** How long a test may run before it is cancelled. */
   timeoutMs?: number;
   newId: () => string;
   now?: () => Date;
-  /** Each step as a log line. */
+  /** why: so each step is also a log line. */
   onStep?: (job: CheckJobView, text: string) => void;
   onEnd?: (job: CheckJobView) => void;
 }
@@ -64,15 +62,15 @@ export class CheckJobs {
     return structuredClone(job.view);
   }
 
-  /** The test running, or the last one, as the page shows it; null when there has been none. */
+  /** invariant: the test running, or the last one; null when there has been none. */
   current(): CheckJobView | null {
     return this.job ? this.snapshot(this.job) : null;
   }
 
   /**
-   * Start a test, or answer the one already running. `run` is handed a
-   * signal (cancelled by the operator or the timeout) and a way to say
-   * each step; what it resolves to is the answer.
+   * invariant: starting while a test runs answers the one already running. `run`
+   * is handed a signal (cancelled by the operator or the timeout) and a way
+   * to say each step; what it resolves to is the answer.
    */
   start(run: (context: CheckRun) => Promise<{ ok: boolean; detail: string }>): CheckJobView {
     if (this.job?.view.state === 'running') return this.snapshot(this.job);
@@ -133,9 +131,9 @@ export class CheckJobs {
   }
 
   /**
-   * Cancel the running test (`id`, when given, must be it). It ends once
-   * what it was doing has stopped — a test sandbox removed — so it may
-   * still read as running for a moment.
+   * invariant: `id`, when given, must be the running test. The test ends once
+   * what it was doing has stopped (a test sandbox removed), so it may still
+   * read as running for a moment.
    */
   cancel(
     id: string | null,

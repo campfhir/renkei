@@ -1,8 +1,9 @@
 /**
- * The gate's contract is default-deny, and these verifiers are the only
- * thing standing between "the index proposed it" and "the user sees it".
- * Every branch that could accidentally ALLOW is tested explicitly: a
- * missing grant, an API failure, an id the provider did not return.
+ * security: the gate's contract is default-deny, and these verifiers are
+ * the only thing standing between "the index proposed it" and "the user
+ * sees it". Every branch that could accidentally ALLOW is tested
+ * explicitly: a missing grant, an API failure, an id the provider did not
+ * return.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -15,10 +16,9 @@ interface FetchCall {
 }
 
 let calls: FetchCall[] = [];
-/** Queued responses, consumed in order; `null` means "make this call fail". */
+/** invariant: consumed in order; `null` means "make this call fail". */
 let responses: (Record<string, unknown> | null)[] = [];
 
-/** The caller's grant fetcher: records what it was asked to send and answers from the queue. */
 const auth: AuthedFetch = Object.assign(
   async (url: string, init?: RequestInit): Promise<Response> => {
     calls.push({
@@ -44,7 +44,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Nothing in these verifiers may bypass the caller's grant.
+  // security: nothing in these verifiers may bypass the caller's grant.
   expect(globalFetch).not.toHaveBeenCalled();
   globalFetch.mockRestore();
 });
@@ -62,7 +62,7 @@ describe('createJiraAccessVerifier', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // ENG-2 was asked about and not returned — that IS the denial.
+    // security: ENG-2 was asked about and not returned, and that IS the denial.
     expect(result.val.map((ref) => ref.refId)).toEqual(['ENG-1']);
   });
 
@@ -72,7 +72,7 @@ describe('createJiraAccessVerifier', () => {
     await verifier.verifyAccess('scott@example.com', refs('jira', ['ENG-1']));
     expect(calls).toHaveLength(1);
     expect(calls[0]?.url).toBe('https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/search/jql');
-    // The delegate behind the grant attaches the credential; we never do.
+    // security: the delegate behind the grant attaches the credential; we never do.
     expect(calls[0]?.authorization).toBeNull();
   });
 
@@ -82,7 +82,7 @@ describe('createJiraAccessVerifier', () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.val).toEqual([]);
-    // And it must not have called the API at all.
+
     expect(calls).toHaveLength(0);
   });
 
@@ -114,17 +114,17 @@ describe('createJiraAccessVerifier', () => {
     );
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    // One API call for both chunks...
+
     expect(calls).toHaveLength(1);
     expect(JSON.stringify(calls[0]?.body)).toContain('ENG-1');
     expect(JSON.stringify(calls[0]?.body)).not.toContain('#0001');
-    // ...and both chunks allowed, since they are the same document.
+    // why: both chunks are allowed, since they are the same document.
     expect(result.val.map((ref) => ref.refId)).toEqual(['ENG-1#0001', 'ENG-1#0002']);
   });
 
   it('does not let one failed batch deny ids another batch verified', async () => {
     const many = Array.from({ length: 60 }, (_unused, index) => `ENG-${index}`);
-    // First batch (50) fails, second (10) succeeds.
+    // example: the first batch (50) fails, the second (10) succeeds.
     responses = [null, { issues: [{ key: 'ENG-55' }] }];
     const verifier = createJiraAccessVerifier(credential);
     const result = await verifier.verifyAccess('scott@example.com', refs('jira', many));

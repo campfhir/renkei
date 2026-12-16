@@ -1,9 +1,8 @@
 /**
- * From the organization's stored configuration to a provider that makes
- * sandboxes. The row is the `sandbox-orchestrator` connector config an
- * operator edits on Organization → Sandboxes (packages/sandbox-client
- * orchestrator-config.ts describes it and validates it); nothing about
- * where sandboxes are made is read from this process's environment.
+ * invariant: where sandboxes are made comes from the `sandbox-orchestrator`
+ * connector config an operator edits on Organization → Sandboxes
+ * (packages/sandbox-client orchestrator-config.ts describes and validates
+ * it). Nothing about it is read from this process's environment.
  */
 
 import {
@@ -30,7 +29,7 @@ import {
   type SandboxProvider,
 } from '@renkei/sandbox-orchestrator';
 
-/** Names this deployment among others sharing an engine or a sandbox group. */
+/** invariant: names this deployment among others sharing an engine or a sandbox group. */
 const DEPLOYMENT = process.env.SANDBOX_DEPLOYMENT?.trim() || 'renkei';
 
 export interface StoredRow {
@@ -41,15 +40,15 @@ export interface StoredRow {
 
 export interface BuiltOrchestration {
   provider: SandboxProvider;
-  /** What every sandbox's worker is started with. */
+  /** invariant: what every sandbox's worker is started with. */
   env: Record<string, string>;
   idleSuspendMs: number;
   idleDeleteMs: number;
-  /** Where a sandbox reaches the orchestrator. */
+  /** invariant: where a sandbox reaches the orchestrator. */
   callbackUrl: string;
 }
 
-/** Stand-ins for what reaches outside this process, for tests. */
+/** why: stand-ins for what reaches outside this process, for tests. */
 export interface BuildDeps {
   azureClient?: (settings: SandboxOrchestratorSettings['azure']) => Promise<AzureSandboxClient>;
 }
@@ -124,14 +123,16 @@ async function providerOf(
 }
 
 /**
- * The provider and rules a stored row asks for, or one sentence saying
- * why it cannot be used. A row is checked again here, as the page checked
- * it when it was saved: an older or hand-written row is refused in words.
+ * invariant: a string answer is one sentence saying why the row cannot be
+ * used.
+ *
+ * why: a row is checked again here, as the page checked it when it was
+ * saved, so an older or hand-written row is refused in words.
  */
 export async function buildFromStored(
   row: StoredRow | null,
   deps: BuildDeps = {},
-  /** The disk image prepared for this build, where the setup leaves it to the orchestrator. */
+  /** invariant: the disk image prepared for this build, where the setup leaves it to the orchestrator. */
   preparedDiskImage: string | null = null
 ): Promise<BuiltOrchestration | string> {
   if (!row) {
@@ -160,28 +161,26 @@ export async function buildFromStored(
   }
 }
 
-/** What preparing a disk image for this build needs. */
 export interface ImageDeps {
   preparer: DiskImagePreparer;
-  /** This orchestrator's full commit (GIT_SHA); null when the build does not know it. */
+  /** invariant: this orchestrator's full commit (GIT_SHA); null when the build does not know it. */
   commit: string | null;
-  /** How long Test connection waits on a preparation before saying it is still under way. */
+  /** invariant: how long Test connection waits on a preparation before saying it is still under way. */
   testWaitMs?: number;
-  /** How often a building image is looked at again. */
+
   pollMs?: number;
 }
 
-/** The disk image an Azure setup leaves to the orchestrator: which one, and its key among preparations. */
+/** invariant: the disk image an Azure setup leaves to the orchestrator; `key` is its key among preparations. */
 export interface AutomaticImage {
   key: string;
   plan: DiskImagePlan;
 }
 
 /**
- * Whether this setup leaves the disk image to the orchestrator — Azure,
- * with no disk image pinned — and if so the one to prepare for this
- * build; null when it does not; a sentence when it does but cannot be
- * done (a build that does not know its commit).
+ * invariant: a setup leaves the disk image to the orchestrator when it is
+ * Azure with no disk image pinned. Null when it does not; a sentence when
+ * it does but cannot be done (a build that does not know its commit).
  */
 export function automaticImageOf(
   row: StoredRow,
@@ -201,9 +200,9 @@ export function automaticImageOf(
 }
 
 /**
- * Prepare (or join the preparation of) this setup's disk image: the one
- * way it happens, whether the orchestrator is starting, the setup was
- * saved, or an operator asked for it again.
+ * invariant: the one way a disk image is prepared or its preparation
+ * joined, whether the orchestrator is starting, the setup was saved, or an
+ * operator asked for it again.
  */
 export function startDiskImage(
   row: StoredRow,
@@ -235,7 +234,6 @@ function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-/** What making a test sandbox needs, besides the setup being tried. */
 export interface TrialDeps {
   trials: TrialSandboxes;
   masterKey: string;
@@ -246,24 +244,16 @@ export interface TrialDeps {
   probe?: TrialProbe;
 }
 
-/**
- * Try a configuration — the one stored, or one about to be saved — by
- * asking its provider whether it answers (the engine and the image for
- * Docker; the identity, its role and the sandbox group for Azure) and
- * then, given `trial`, by making a test sandbox from it the way every
- * sandbox is made and waiting for its worker to answer
- * (@renkei/sandbox-orchestrator trial.ts). A failed try is an answer, in
- * a sentence.
- */
+/** invariant: a failed try is an answer, in a sentence. */
 export async function checkStored(
   row: StoredRow,
   deps: BuildDeps = {},
   trial?: TrialDeps,
   image?: ImageDeps,
   /**
-   * Run as a job (check-jobs.ts): each step said as it is reached, and a
-   * signal that cancels it. Given one, the test waits on a disk image
-   * until it is ready rather than for `testWaitMs` — it can be cancelled.
+   * why: given a signal (run as a job, check-jobs.ts), the test waits on a
+   * disk image until it is ready rather than for `testWaitMs`, because it
+   * can be cancelled.
    */
   progress?: { signal?: AbortSignal; step?: (text: string) => void }
 ): Promise<{ ok: boolean; detail: string }> {
@@ -296,8 +286,8 @@ export async function checkStored(
   }
   if (!trial) return { ok: true, detail: `Reached ${where}. No sandbox was made.` };
 
-  // Where the setup leaves the disk image to the orchestrator, the test
-  // sandbox boots from the one prepared for this build: started (or
+  // why: where the setup leaves the disk image to the orchestrator, the
+  // test sandbox boots from the one prepared for this build, started (or
   // joined) here exactly as the orchestrator itself would.
   let source =
     settings.provider === 'azure'
@@ -326,7 +316,7 @@ export async function checkStored(
       ),
       new Promise<null | 'cancelled'>((resolve) => {
         if (progress?.signal) {
-          // As a job it waits until the image is ready, or until it is cancelled.
+          // why: as a job it waits until the image is ready, or until it is cancelled.
           onAbort = () => resolve('cancelled');
           if (progress.signal.aborted) onAbort();
           else progress.signal.addEventListener('abort', onAbort, { once: true });

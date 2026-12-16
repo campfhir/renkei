@@ -1,8 +1,9 @@
 /**
- * Wire → typed agent payload, shared by the create (POST) and update (PUT)
- * routes so the two can never drift on what a submission looks like.
- * Structural parsing only; the business rules live in @renkei/agents'
- * validator, which runs on the parsed result.
+ * why: shared by the create (POST) and update (PUT) routes so the two can
+ * never drift on what a submission looks like.
+ *
+ * invariant: structural parsing only. The business rules live in
+ * @renkei/agents' validator, which runs on the parsed result.
  */
 
 import { isTriggerDraft, triggerDraftIssue, type AgentDraft } from '@renkei/agents';
@@ -24,7 +25,10 @@ export function parseAgentPayload(
     allowedActions?: unknown;
     connectorInstances?: unknown;
     teammates?: unknown;
-    /** Before per-action allowing: true meant every action. Read as all of its tools. */
+    /**
+     * invariant: from before per-action allowing, when true meant every
+     * action. Read as all of its tools.
+     */
     autoAcceptActions?: unknown;
     refreshDescription?: unknown;
   } = body;
@@ -44,8 +48,8 @@ export function parseAgentPayload(
   if (!Array.isArray(payload.triggers)) return { error: 'triggers must be a list' };
 
   const triggers: TriggerPayload[] = [];
-  // A rejection here names the offending key and its accepted values: this
-  // is the boundary, so the draft never reaches the validator's per-path
+  // why: a rejection here names the offending key and its accepted values.
+  // This is the boundary, so the draft never reaches the validator's per-path
   // messages, and "malformed" alone leaves a caller writing a draft by hand
   // (over MCP, say) guessing at a grammar it cannot read anywhere.
   for (const [index, entry] of payload.triggers.entries()) {
@@ -55,13 +59,15 @@ export function parseAgentPayload(
     }
     const item: { id?: unknown; draft?: unknown; enabled?: unknown } = entry;
     if (item.draft === undefined) {
-      // The likeliest wire mistake is a bare draft where the entry goes:
-      // say which of the two shapes is missing rather than describing the
-      // draft grammar for an entry that has no draft to describe.
+      // why: the likeliest wire mistake is a bare draft where the entry goes,
+      // so this says which of the two shapes is missing rather than
+      // describing the draft grammar for an entry that has no draft to
+      // describe.
       return { error: `${at} needs a "draft" — an entry is {draft, enabled}` };
     }
-    // The guard narrows; the issue function says why it refused. Both run
-    // the same switch, so the reason can never disagree with the verdict.
+    // invariant: the guard narrows and the issue function says why it
+    // refused. Both run the same switch, so the reason can never disagree
+    // with the verdict.
     if (!isTriggerDraft(item.draft)) {
       return { error: [at, triggerDraftIssue(item.draft)].filter(Boolean).join(': ') };
     }
@@ -116,8 +122,8 @@ export function parseAgentPayload(
       connectorInstances,
       teammates,
     },
-    // The builder's Save sets this: an explicit save rewrites the summary
-    // unconditionally, because the person is about to be shown it for
+    // why: the builder's Save sets this: an explicit save rewrites the
+    // summary unconditionally, because the person is about to be shown it for
     // review. The review panel's confirm omits it, so confirming never
     // re-stales the summary that was just read.
     refreshDescription: payload.refreshDescription === true,

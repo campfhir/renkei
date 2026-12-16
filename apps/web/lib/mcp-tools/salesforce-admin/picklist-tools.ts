@@ -1,15 +1,10 @@
 /**
- * Picklists, wherever their values live: a custom field's own values, a
- * global value set (every field on it changes together), or a standard
- * value set (Lead Source, Industry, Stage… — some shared by several
- * objects' fields). Reading one shows its values, active or not, and what
- * each record type offers; a proposal changes the values, and which record
- * types offer them — for Stage and the Status fields, through each record
- * type's business process, which is where Salesforce keeps those.
- *
- * Every part is read whole and written back whole with only the change
- * merged in (@renkei/connector-salesforce picklists.ts), each guarded by a
- * hash of what was read; values are never deleted.
+ * vendor: a picklist's values live in one of three places: a custom field's
+ * own values, a global value set (every field on it changes together), or a
+ * standard value set (Lead Source, Industry, Stage…, some shared by several
+ * objects' fields). For Stage and the Status fields, which values a record
+ * type offers goes through its business process, which is where Salesforce
+ * keeps those.
  */
 
 import { z } from 'zod';
@@ -38,7 +33,6 @@ import {
 
 type Json = Record<string, unknown>;
 
-/** Where a picklist's values live, as read. */
 type Target =
   | { source: 'local'; object: string; label: string; field: string; live: LiveCustomField }
   | { source: 'global'; object?: string; label?: string; field?: string; set: LiveGlobalValueSet }
@@ -52,7 +46,6 @@ type Target =
 
 const PICKLIST_TYPES = new Set(['picklist', 'multipicklist']);
 
-/** The picklist named, or why not. */
 async function resolvePicklist(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -99,7 +92,6 @@ async function resolvePicklist(
   return { source: 'local', ...where, live };
 }
 
-/** Each value as metadata holds it: name, label, default, active. */
 function valueEntries(target: Target): Json[] {
   switch (target.source) {
     case 'local':
@@ -116,7 +108,6 @@ function valueEntries(target: Target): Json[] {
   }
 }
 
-/** Where the values live, in words, with what else changes with them. */
 async function sourceLine(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -197,7 +188,6 @@ export function registerAdminPicklistTools(
   );
 }
 
-/** What each record type (or its process) offers of this picklist, in lines. */
 async function availabilityLines(
   context: MCPToolContext,
   access: SalesforceAccess,

@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Jira Service Management (JSM) tools for MCP.
- * Handle customer requests, service desks, and support operations.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -45,11 +41,10 @@ import { writeWithFieldFallback } from '../jira/field-write';
 import { markdownToAdf } from '../jira/markdown';
 
 /**
- * The cross-family platform scope for the post-create edit below (assignee,
- * and priority when the request form cannot carry it). Same story as
- * read:project.component:jira: the servicedeskapi genuinely has no way to
- * express these, so the JSM app carries one Jira-API write scope, and a
- * grant minted before it was added gets a denial that names the fix.
+ * why: the servicedeskapi has no way to express the post-create edit below
+ * (assignee, and priority when the request form cannot carry it), so the JSM
+ * app carries one Jira-API write scope, as it does read:project.component:jira.
+ * A grant minted before it was added gets a denial that names the fix.
  */
 const ISSUE_EDIT_WRITE = 'write:issue:jira';
 
@@ -66,7 +61,6 @@ export async function registerJsmTools(
   context: MCPToolContext,
   auth: JsmAuth
 ): Promise<void> {
-  // jsm_list_service_desks
   server.registerTool(
     'jsm_list_service_desks',
     {
@@ -133,7 +127,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_list_request_types
   server.registerTool(
     'jsm_list_request_types',
     {
@@ -170,9 +163,8 @@ export async function registerJsmTools(
         const types = (data.values || []).map((type: any) => ({
           id: type.id,
           name: type.name,
-          // What the desk itself says this request type is for. Choosing
-          // between "Report a problem" and "Request something" off the names
-          // alone is a guess the response was already answering.
+          // why: choosing between "Report a problem" and "Request something"
+          // off the names alone is a guess the response was already answering.
           description: typeof type.description === 'string' ? type.description.trim() : '',
           helpText: typeof type.helpText === 'string' ? type.helpText.trim() : '',
         }));
@@ -211,7 +203,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_list_requests
   server.registerTool(
     'jsm_list_requests',
     {
@@ -247,7 +238,8 @@ export async function registerJsmTools(
         const requests = (data.values || []).map((req: any) => ({
           key: req.issueKey,
           summary: req.summary,
-          // The field is currentStatus.status — .name does not exist on this DTO.
+          // vendor: the field is currentStatus.status. `.name` does not exist
+          // on this DTO.
           status: req.currentStatus?.status || 'Unknown',
           reporter: req.reporter?.displayName || '',
         }));
@@ -288,9 +280,9 @@ export async function registerJsmTools(
     }
   );
 
-  // The queue as a card. Each request carries BOTH of its lives: the agent
-  // view (the Jira issue) and the customer portal view — different URLs,
-  // different audiences, one click each.
+  // why: each request carries both of its lives, the agent view (the Jira
+  // issue) and the customer portal view. Different URLs, different audiences,
+  // one click each.
   server.registerTool(
     'jsm_list_requests_preview',
     {
@@ -322,8 +314,8 @@ export async function registerJsmTools(
 
         const data = (await response.json()) as any;
         const requests: any[] = Array.isArray(data.values) ? data.values : [];
-        // Grouped by status like the Jira card. The servicedeskapi DTO
-        // carries no status category, so group chips stay neutral-toned.
+        // vendor: the servicedeskapi DTO carries no status category, so group
+        // chips stay neutral-toned.
         const grouped = new Map<string, any[]>();
         for (const req of requests) {
           const key = str(req.issueKey);
@@ -368,8 +360,8 @@ export async function registerJsmTools(
             kind: 'results',
             title: 'Service desk requests',
             groups,
-            // Flat duplicate for hosts still holding a pre-`groups`
-            // template — see the identical note in jira_search_issues_preview.
+            // why: a flat duplicate for hosts still holding a pre-`groups`
+            // template. See the identical note in jira_search_issues_preview.
             rows: groups.flatMap((group) => group.rows),
           },
         };
@@ -379,7 +371,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_get_request
   server.registerTool(
     'jsm_get_request',
     {
@@ -418,8 +409,8 @@ export async function registerJsmTools(
           `${issueKey}: ${request.summary}`,
           `Status: ${request.currentStatus?.status || 'Unknown'}`,
           `Request Type: ${request.requestType?.name || 'Unknown'}`,
-          // Dates are DateDTO objects; there is no top-level created/updated,
-          // and the payload carries no updated date at all.
+          // vendor: dates are DateDTO objects. There is no top-level
+          // created/updated, and the payload carries no updated date at all.
           `Created: ${request.createdDate?.friendly ?? request.createdDate?.iso8601 ?? 'Unknown'}`,
           `Reporter: ${request.reporter?.displayName ?? 'Unknown'}`,
         ];
@@ -440,7 +431,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_list_components
   server.registerTool(
     'jsm_list_components',
     {
@@ -480,10 +470,9 @@ export async function registerJsmTools(
           const found = await loadRequestTypeComponents(auth, desk.desk.id, requestTypeId);
           if (!found.ok) return errText(found.message);
           if (!found.components.present) {
-            // Not an error — a form without the field is a normal, and
-            // important, answer: nothing can set a component on this
-            // request type, so a caller should stop trying rather than
-            // retry with a different name.
+            // why: not an error. A form without the field is a normal answer:
+            // nothing can set a component on this request type, so a caller
+            // should stop trying rather than retry with a different name.
             return {
               content: [
                 {
@@ -518,8 +507,8 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_create_request — schema and handler shared with the card-invoked
-  // jsm_create_request_confirm below, so the confirm path IS the create path.
+  // invariant: schema and handler are shared with the card-invoked
+  // jsm_create_request_confirm below, so the confirm path is the create path.
   const createRequestSchema = z.object({
     serviceDeskId: z.string().describe('Service desk id, or the project key'),
     requestTypeId: z
@@ -555,10 +544,12 @@ export async function registerJsmTools(
           'set the request is still created and the reply says so.'
       )
       .optional(),
-    // Story points, the original estimate, and any custom field — the same
-    // arguments jira_create_issue takes, finished with one platform edit
-    // right after the create (the request form cannot carry them). Spread
-    // FIRST so the JSM-specific components definition below wins.
+    // why: the request form cannot carry story points, the original estimate or
+    // custom fields, so they are finished with one platform edit right after
+    // the create.
+    //
+    // invariant: spread first, so the JSM-specific components definition below
+    // wins.
     ...extraFieldSchema,
     components: z
       .array(z.string())
@@ -608,40 +599,41 @@ export async function registerJsmTools(
         };
       }
 
-      // The GET endpoints take the project KEY in their URL path, so models
-      // that just used "CAS" for jsm_get_request_type_fields naturally pass
-      // it here too — but POST /request wants the NUMERIC id in the body
-      // and answers a bare 400 for a key. Resolve rather than reject: the
-      // desk lookup accepts the key and echoes its id.
+      // vendor: the GET endpoints take the project key in their URL path, but
+      // POST /request wants the numeric id in the body and answers a bare 400
+      // for a key.
+      //
+      // why: models that just used "CAS" for jsm_get_request_type_fields pass
+      // it here too. Resolve rather than reject: the desk lookup accepts the
+      // key and echoes its id.
       let deskId = String(serviceDeskId).trim();
       if (!/^\d+$/.test(deskId)) {
         const desk = await resolveServiceDesk(auth, deskId);
         if (!desk.ok) return errText(desk.message);
         deskId = desk.desk.id;
       }
-      // Same again for the request type: jsm_list_request_types shows
-      // "Application Error (ID: 42)" and a model passes the name it read.
-      // Every request-type endpoint — the form lookup below first — answers
-      // a name with "Failed to convert 'requestTypeId'", so the name must
-      // become the id BEFORE anything is fetched with it.
+      // vendor: every request-type endpoint, the form lookup below first,
+      // answers a name with "Failed to convert 'requestTypeId'".
+      //
+      // why: jsm_list_request_types shows "Application Error (ID: 42)" and a
+      // model passes the name it read, so the name must become the id before
+      // anything is fetched with it.
       const type = await resolveRequestType(auth, deskId, String(requestTypeId));
       if (!type.ok) return errText(type.message);
       const typeId = type.requestType.id;
 
       /*
-        Components and priority, resolved against the REQUEST TYPE's own
-        form rather than the project at large.
-
-        The servicedeskapi rejects the whole payload for a field the form
-        does not declare, so sending either blindly would turn "the field
-        did not stick" into "the request was never created" — strictly
-        worse. And a name that is off by a case or a space is rejected the
-        same way. So both are checked here, and neither costs the request:
-        an unusable value becomes a NOTE on an otherwise successful create,
-        which is the same posture jira_create_issue takes with a field it
-        could not write. A priority the form cannot carry still has a path —
-        the post-create platform edit below.
-      */
+       * vendor: the servicedeskapi rejects the whole payload for a field the
+       * form does not declare, and for a name that is off by a case or a space.
+       * Sending components or priority blindly would turn "the field did not
+       * stick" into "the request was never created".
+       *
+       * invariant: both are checked against the request type's own form, not
+       * the project at large, and neither costs the request. An unusable value
+       * becomes a note on an otherwise successful create, the posture
+       * jira_create_issue takes with a field it could not write. A priority the
+       * form cannot carry still has the post-create platform edit below.
+       */
       const wanted = Array.isArray(components) ? components.map((c: unknown) => String(c)) : [];
       let componentValues: { id: string }[] = [];
       let priorityValue: { id: string } | null = null;
@@ -655,22 +647,24 @@ export async function registerJsmTools(
       for (const raw of Array.isArray(args.requestParticipants) ? args.requestParticipants : []) {
         const person = String(raw).trim();
         if (!person) continue;
-        // The API wants accountIds; an email is looked up, and one that
-        // cannot be found costs that participant, not the request.
+        // vendor: the API wants accountIds.
+        //
+        // invariant: an email that cannot be found costs that participant, not
+        // the request.
         const resolved = await resolveUserId(auth, person);
         if (resolved.ok) participants.push(resolved.id);
         else notes.push(`Participant "${person}" was not added — ${resolved.reason}.`);
       }
       const extraValues: Record<string, unknown> = {};
-      // The form is ALWAYS read: its required fields decide whether this
+      // why: the form is always read. Its required fields decide whether this
       // create can succeed at all, and a refusal that names them beats the
       // API's bare 400.
       const form = await loadRequestTypeForm(auth, deskId, typeId);
       {
         if (!form.ok) {
           if (wanted.length > 0) notes.push(`Components were not set — ${form.message}`);
-          // The form being unreadable does not decide whether priority can
-          // be set at all — the platform edit still can.
+          // why: an unreadable form does not decide whether priority can be set
+          // at all. The platform edit still can.
           if (priorityWanted) priorityViaEdit = true;
         } else {
           if (wanted.length > 0) {
@@ -709,9 +703,8 @@ export async function registerJsmTools(
             }
           }
 
-          // The rest of the form: each value shaped to its field's schema.
-          // A value the form cannot take is a note unless the field is
-          // required — then the request would be refused, so say so here.
+          // invariant: a value the form cannot take is a note unless the field
+          // is required. Then the request would be refused, so say so here.
           const described = describeForm(form.fields);
           const supplied = new Set<string>();
           for (const [fieldId, value] of Object.entries(formFields)) {
@@ -739,23 +732,24 @@ export async function registerJsmTools(
         }
       }
 
-      // The servicedeskapi wants issue fields nested under
-      // requestFieldValues — top-level summary (platform-API style) is
-      // "Invalid request payload". The 401 scope gate used to fire before
-      // payload validation, which is why this never surfaced until the
-      // JSM app's scopes landed.
+      // vendor: the servicedeskapi wants issue fields nested under
+      // requestFieldValues. A top-level summary (platform-API style) is
+      // "Invalid request payload".
+      //
+      // why: the 401 scope gate used to fire before payload validation, which
+      // is why this never surfaced until the JSM app's scopes landed.
       const postCreate = async (withReporter: boolean): Promise<Response> => {
         const body: any = {
           serviceDeskId: deskId,
           requestTypeId: typeId,
-          // raiseOnBehalfOf is how the servicedeskapi sets the reporter: the
-          // request is raised FOR that customer (email or accountId).
+          // vendor: raiseOnBehalfOf is how the servicedeskapi sets the
+          // reporter. The request is raised for that customer (email or
+          // accountId).
           ...(withReporter && reporter ? { raiseOnBehalfOf: reporter } : {}),
-          // A plain description STRING is read as wiki markup, where a
-          // leading #/## means a (nested) numbered list — so model-written
+          // vendor: a plain description string is read as wiki markup, where a
+          // leading #/## means a (nested) numbered list, so model-written
           // markdown headings render as "1. / 1. Summary". isAdfRequest lets
-          // the description travel as real ADF instead, through the same
-          // converter every platform-API description already goes through.
+          // the description travel as real ADF instead.
           ...(description ? { isAdfRequest: true } : {}),
           requestFieldValues: {
             summary,
@@ -776,9 +770,11 @@ export async function registerJsmTools(
         );
       };
 
-      // A reporter Jira does not recognize (not a customer of this desk, a
-      // typo, a hidden account) rejects the WHOLE payload. That must cost
-      // the reporter, not the request: retry once as the caller and say so.
+      // vendor: a reporter Jira does not recognize (not a customer of this
+      // desk, a typo, a hidden account) rejects the whole payload.
+      //
+      // invariant: that costs the reporter, not the request. Retry once as the
+      // caller and say so.
       let reporterSet = Boolean(reporter);
       let response: Response;
       try {
@@ -804,14 +800,14 @@ export async function registerJsmTools(
       if (!response.ok) return errText(await describeJsmAuthFailure(response));
 
       const result = (await response.json()) as any;
-      // Echo what Jira actually created, not the input.
+
       const realKey = str(result.issueKey);
       const key = realKey || '(no key in response)';
 
-      // The response carries the request's ACTUAL reporter — trust it over
+      // why: the response carries the request's actual reporter, trusted over
       // the input. A raiseOnBehalfOf value Jira quietly dropped (leaving the
-      // caller as reporter) would otherwise read as success forever; and when
-      // it did land, the resolved name reads as confirmation where the raw
+      // caller as reporter) would otherwise read as success forever. When it
+      // did land, the resolved name reads as confirmation where the raw
       // accountId the caller sent reads as a mistake.
       let reporterShown = reporter;
       if (reporter && reporterSet) {
@@ -839,10 +835,11 @@ export async function registerJsmTools(
         }
       }
 
-      // Assignee (always) and priority (when the form could not carry it)
-      // live on the platform API — the request form has no field for them.
-      // Each is best-effort AFTER the create: a value that cannot land
-      // costs itself and a note, never the request.
+      // vendor: assignee and priority live on the platform API. The request
+      // form has no field for assignee, and not always one for priority.
+      //
+      // invariant: each is best-effort after the create. A value that cannot
+      // land costs itself and a note, never the request.
       let assigneeSet = false;
       if (assignee && realKey) {
         const resolved = await resolveUserId(auth, assignee);
@@ -869,11 +866,8 @@ export async function registerJsmTools(
         }
       }
 
-      // Story points, the original estimate, and custom fields — resolved
-      // and shaped by the same machinery jira_create_issue uses (names to
-      // ids, values to each field's schema), then written with one platform
-      // edit. Refusals drop field by field with a note, never the request;
-      // a grant that cannot read the field schema costs a note too.
+      // invariant: refusals drop field by field with a note, never the request.
+      // A grant that cannot read the field schema costs a note too.
       const extrasApplied: string[] = [];
       const wantsExtras =
         args.storyPoints !== undefined ||
@@ -886,8 +880,9 @@ export async function registerJsmTools(
           const extra = await collectExtraFields(
             context,
             auth,
-            // Components deliberately absent: the request form already
-            // carried them above, and this map must not write them twice.
+            // invariant: components are absent on purpose. The request form
+            // already carried them above, and this map must not write them
+            // twice.
             {
               storyPoints: args.storyPoints,
               originalEstimate: args.originalEstimate,
@@ -957,7 +952,7 @@ export async function registerJsmTools(
         content: [
           {
             type: 'text' as const,
-            // Both views: whoever works it needs the Jira issue, whoever
+            // why: both views. Whoever works it needs the Jira issue, whoever
             // reported it can only open the portal.
             text:
               `Created request ${key}` +
@@ -968,18 +963,17 @@ export async function registerJsmTools(
               (extrasApplied.length > 0
                 ? `\n${extrasApplied.map((label) => `• ${label}`).join('\n')}`
                 : '') +
-              // Said out loud, never swallowed: a field that did not land is
-              // the exact failure this whole posture exists to stop being
-              // invisible.
+              // why: a field that did not land is said out loud. That failure
+              // being invisible is what this posture exists to stop.
               (notes.length > 0 ? `\n\n${notes.join('\n')}` : '') +
               `\n\n[Open in Jira](${issueUrl(context.siteUrl, key)}) · ` +
               `[Customer portal](${requestUrl(context.siteUrl, key)})`,
           },
         ],
-        // The receipt turns the owner's notification from "Raised a
-        // service request" into "Raised a service request CAS-101", with a
-        // link to the issue. Only the handler ever sees the key, which is
-        // why it has to be attached here.
+        // why: the receipt turns the owner's notification from "Raised a
+        // service request" into "Raised a service request CAS-101", with a link
+        // to the issue. Only the handler ever sees the key, so it has to be
+        // attached here.
         ...(realKey
           ? {
               _meta: actMeta({
@@ -1017,9 +1011,9 @@ export async function registerJsmTools(
     createRequestHandler
   );
 
-  // Same shape as the Jira issue previews: nothing is created at preview
-  // time, the card holds the request, and its Create button runs the
-  // app-only confirm twin — which IS jsm_create_request's handler.
+  // invariant: nothing is created at preview time. The card holds the request,
+  // and its Create button runs the app-only confirm twin, which is
+  // jsm_create_request's handler.
 
   server.registerTool(
     'jsm_create_request_preview',
@@ -1041,7 +1035,8 @@ export async function registerJsmTools(
         return errText('serviceDeskId, requestTypeId, and summary are required');
       }
 
-      // A request type typed as a name is its own label; an id is not wording.
+      // why: a request type typed as a name is its own label. An id is not
+      // wording.
       const typeLabel = /^\d+$/.test(requestTypeId) ? 'The selected request type' : requestTypeId;
       const readUser = async (accountId: string): Promise<unknown> => {
         const response = await auth.fetch(
@@ -1057,8 +1052,8 @@ export async function registerJsmTools(
         ? await previewUserLabel(readUser, str(args.assignee), 'The selected person')
         : '';
 
-      // Best-effort: name the desk and request type like the portal would
-      // rather than showing bare ids. A failed read costs the labels only.
+      // why: best-effort. The desk and request type are named like the portal
+      // would, and a failed read costs the labels only.
       let deskName = '';
       let typeName = '';
       let formRows: ReturnType<typeof formCardRows> = [];
@@ -1067,7 +1062,7 @@ export async function registerJsmTools(
           serviceDeskScopes('jsm_list_service_desks', true),
           `/rest/servicedeskapi/servicedesk/${encodeURIComponent(serviceDeskId)}`
         );
-        // The desk lookup takes a key or an id; either way its answer
+        // vendor: the desk lookup takes a key or an id. Either way its answer
         // carries the numeric id the request-type lookup needs.
         let deskId = serviceDeskId;
         if (deskResponse.ok) {
@@ -1075,8 +1070,8 @@ export async function registerJsmTools(
           deskName = str(desk?.projectName);
           deskId = str(desk?.id) || deskId;
         }
-        // A request type given by NAME is already its own label; only an
-        // id needs the lookup. The confirm twin resolves the name again on
+        // why: a request type given by name is already its own label, so only
+        // an id needs the lookup. The confirm twin resolves the name again on
         // its own, so the card can carry it as given.
         const type = await resolveRequestType(auth, deskId, requestTypeId);
         if (type.ok && type.requestType.name) {
@@ -1092,15 +1087,13 @@ export async function registerJsmTools(
             typeName = str(requestType?.name);
           }
         }
-        // The form decides which rows the card needs: every required field,
-        // plus components and priority as pick lists. Ids stay in
-        // confirmArgs; the card shows labels.
+        // invariant: ids stay in confirmArgs. The card shows labels.
         if (type.ok) {
           const form = await loadRequestTypeForm(auth, deskId, type.requestType.id);
           if (form.ok) formRows = formCardRows(describeForm(form.fields), args);
         }
       } catch {
-        // preview renders with ids
+        // why: a failed read costs the labels only.
       }
       const shownPeople = async (values: unknown): Promise<string> => {
         const list = Array.isArray(values) ? values.map(String).filter(Boolean) : [];
@@ -1135,17 +1128,18 @@ export async function registerJsmTools(
           fields: [
             { label: 'Service desk', value: deskName || 'The selected service desk' },
             { label: 'Request type', value: typeName || typeLabel },
-            // Only when asked for. A card row reading "Components: —" on
-            // every request would be noise; the point of showing these is
-            // that somebody approving the card can see who it is for, who
-            // gets it, and where it will be filed.
+            // why: only when asked for. A card row reading "Components: —" on
+            // every request would be noise. These are shown so that somebody
+            // approving the card can see who it is for, who gets it, and where
+            // it will be filed.
             ...(reporter ? [{ label: 'Reporter', value: reporter }] : []),
             ...(assignee ? [{ label: 'Assignee', value: assignee }] : []),
             ...(participantsLabel
               ? [{ label: 'Request participants', value: participantsLabel }]
               : []),
-            // The form's own rows (pick lists with labels, required fields)
-            // win; the plain rows below cover a form that could not be read.
+            // why: the form's own rows (pick lists with labels, required
+            // fields) win. The plain rows below cover a form that could not be
+            // read.
             ...formRows,
             ...(!formHas.has('priority') && str(args.priority)
               ? [{ label: 'Priority', value: str(args.priority) }]
@@ -1175,7 +1169,6 @@ export async function registerJsmTools(
     createRequestHandler
   );
 
-  // jsm_add_request_comment
   server.registerTool(
     'jsm_add_request_comment',
     {
@@ -1214,8 +1207,8 @@ export async function registerJsmTools(
             method: 'POST',
             body: JSON.stringify({
               body: comment,
-              // CommentCreateDTO has exactly {body, public} — `internal` is
-              // not a key this API knows, and the sense is inverted.
+              // vendor: CommentCreateDTO has exactly {body, public}. `internal`
+              // is not a key this API knows, and the sense is inverted.
               public: !isInternal,
             }),
           }
@@ -1245,7 +1238,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_list_request_transitions
   server.registerTool(
     'jsm_list_request_transitions',
     {
@@ -1298,7 +1290,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_transition_request
   server.registerTool(
     'jsm_transition_request',
     {
@@ -1326,7 +1317,6 @@ export async function registerJsmTools(
           };
         }
 
-        // Get available transitions
         const transResponse = await auth.fetch(
           serviceDeskScopes('jsm_transition_request', false),
           `/rest/servicedeskapi/request/${issueKey}/transition`
@@ -1350,15 +1340,15 @@ export async function registerJsmTools(
           };
         }
 
-        // Execute transition
         const execResponse = await auth.fetch(
           serviceDeskScopes('jsm_transition_request', false),
           `/rest/servicedeskapi/request/${issueKey}/transition`,
           {
             method: 'POST',
-            // CustomerTransitionExecutionDTO is {id, additionalComment} —
-            // the platform-style {transition:{id}} wrapper 400s here. The id
-            // is a string in this API even when it looks numeric.
+            // vendor: CustomerTransitionExecutionDTO is {id,
+            // additionalComment}. The platform-style {transition:{id}} wrapper
+            // 400s here. The id is a string in this API even when it looks
+            // numeric.
             body: JSON.stringify({ id: String(transition.id) }),
           }
         );
@@ -1384,7 +1374,6 @@ export async function registerJsmTools(
     }
   );
 
-  // jsm_list_customers
   server.registerTool(
     'jsm_list_customers',
     {
@@ -1415,8 +1404,8 @@ export async function registerJsmTools(
         const response = await auth.fetch(
           serviceDeskScopes('jsm_list_customers', true),
           `/rest/servicedeskapi/servicedesk/${serviceDeskId}/customer?limit=${Math.min(maxResults, 50)}`,
-          // Atlassian has kept the customer endpoints "experimental" for
-          // years; without the opt-in header they answer 412.
+          // vendor: Atlassian has kept the customer endpoints "experimental"
+          // for years. Without the opt-in header they answer 412.
           { headers: { 'X-ExperimentalApi': 'opt-in' } }
         );
         if (!response.ok) return errText(await describeJsmAuthFailure(response));

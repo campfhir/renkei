@@ -1,6 +1,5 @@
 import { CheckJobs, type CheckJobView } from './check-jobs';
 
-/** The job until it ends. */
 async function ended(jobs: CheckJobs): Promise<CheckJobView> {
   for (let i = 0; i < 200; i += 1) {
     const job = jobs.current();

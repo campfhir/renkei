@@ -1,21 +1,18 @@
 /**
- * The events a turn's stream carries to the browser, and the one reducer
- * that folds them into the thread — shared by the server (which emits
- * them) and the client (which renders the result), so the two can never
- * disagree about what a delta means.
+ * why: one reducer shared by the server (which emits the events) and the
+ * client (which renders the result), so the two can never disagree about
+ * what a delta means.
  *
- * Two families:
- *   - incremental events, addressed by message id and block index, that
- *     mirror the LLM stream one-to-one plus the turn runner's own
- *     message boundaries (a new assistant message per tool round, the
- *     tool-results message it fed back);
- *   - `snapshot`, the whole turn's rows as the database has them, sent by
- *     a replica that is not running the turn (or after a reconnect the
- *     ring buffer can no longer replay). The reducer treats it as
- *     "replace this turn's messages" — coarser, never wrong.
+ * invariant: incremental events are addressed by message id and block index
+ * and mirror the LLM stream one-to-one, plus the turn runner's own message
+ * boundaries (a new assistant message per tool round, the tool-results
+ * message it fed back). `snapshot` is the whole turn's rows as the database
+ * has them, sent by a replica that is not running the turn, or after a
+ * reconnect the ring buffer can no longer replay; the reducer treats it as
+ * "replace this turn's messages", coarser but never wrong.
  *
- * Pure and dependency-free so it is testable and safe to import from a
- * client component.
+ * invariant: pure and dependency-free, so it is testable and safe to import
+ * from a client component.
  */
 
 import type { LlmUsage } from '@renkei/agent-llm';
@@ -48,13 +45,13 @@ export type ChatStreamEvent =
       model: string | null;
       createdAt: string;
     }
-  /** A whole row appended outside any turn — a code-pane note (lib/code/notes.ts); client-side only. */
+  /** invariant: a whole row appended outside any turn, a code-pane note (lib/code/notes.ts); client-side only. */
   | { type: 'row'; message: ChatMessageView }
   | { type: 'block_start'; messageId: string; index: number; block: ChatBlock }
   | { type: 'text_delta'; messageId: string; index: number; text: string }
   | { type: 'thinking_delta'; messageId: string; index: number; thinking: string }
   | { type: 'input_json_delta'; messageId: string; index: number; partialJson: string }
-  /** Closes a block; for tool_use carries the parsed input. */
+  /** invariant: for tool_use it carries the parsed input. */
   | { type: 'block_stop'; messageId: string; index: number; block?: ChatBlock }
   | {
       type: 'message_end';
@@ -62,21 +59,21 @@ export type ChatStreamEvent =
       status: MessageStatus;
       stopReason: string | null;
       usage: LlmUsage | null;
-      /** The model call's timing, on an assistant row that finished normally. */
+      /** invariant: only on an assistant row that finished normally. */
       timing?: MessageTiming | null;
       error: string | null;
     }
-  /** The runner is executing this tool call (between block_stop and the results message). */
+  /** invariant: sent between the call's block_stop and the results message. */
   | { type: 'tool_call_start'; messageId: string; toolUseId: string; name: string }
   /**
-   * The runner will not run this call until the owner says so: the turn
-   * is parked, the thread shows the ask inline, and a notification goes
+   * invariant: the runner will not run this call until the owner says so. The
+   * turn is parked, the thread shows the ask inline, and a notification goes
    * out for a person who is not looking (turn-runner.ts, permission-notification.ts).
    */
   | { type: 'tool_permission_request'; turnId: string; permission: PendingToolPermission }
   /**
-   * The ask was answered — by the owner, or by the clock ('timeout') —
-   * and the runner moved on: ran the call, or fed the model a refusal.
+   * invariant: the ask was answered, by the owner or by the clock ('timeout'),
+   * and the runner has moved on: it ran the call, or fed the model a refusal.
    */
   | {
       type: 'tool_permission_decided';
@@ -84,13 +81,11 @@ export type ChatStreamEvent =
       toolUseId: string;
       decision: ToolPermissionDecision | 'timeout';
     }
-  /** A tool handed back a file; it is stored and listed under Artifacts. */
   | { type: 'artifact'; messageId: string; attachment: AttachmentView }
   /**
-   * A compaction pass reporting how far it has folded (compaction.ts) —
-   * from a compaction turn (turn.kind === 'compaction') or from the
-   * chat_compact tool running inside an ordinary reply turn alike, so
-   * either way the thread can show it live.
+   * why: raised from a compaction turn (turn.kind === 'compaction') and from
+   * the chat_compact tool running inside an ordinary reply turn alike
+   * (compaction.ts), so either way the thread can show it live.
    */
   | {
       type: 'compaction_progress';
@@ -98,33 +93,32 @@ export type ChatStreamEvent =
       foldedSoFar: number;
       totalToFold: number;
       /**
-       * The pass's own end, when it runs inside a reply turn (start-turn.ts):
-       * 'done' once the summary is written, 'failed' when it threw. Without
-       * it the card could only read the pass's fate off the turn's — and a
+       * why: the pass's own end, when it runs inside a reply turn (start-turn.ts).
+       * Without it the card could only read the pass's fate off the turn's, and a
        * reply that fails AFTER a successful fold would say the fold failed.
        */
       status?: 'done' | 'failed';
     }
   /**
-   * A sub-agent (code_delegate, chat_delegate) reporting how far it is — raised at its
-   * start, after every model call, and at its end — keyed by the
-   * delegating call's tool_use id, which is the card in the thread.
+   * invariant: raised at a sub-agent's (code_delegate, chat_delegate) start,
+   * after every model call, and at its end, keyed by the delegating call's
+   * tool_use id, which is the card in the thread.
    */
   | { type: 'subagent_progress'; turnId: string; subagent: SubagentProgress }
   /**
-   * A preview card settled by the model rather than by its own buttons
-   * (chat_widget_resolve, widget-state-tools.ts): the receipt now recorded
-   * for it, keyed the way chat-view.ts keys `resolved` — so the card open
-   * in the thread shows that receipt at once instead of live buttons for
-   * something already handled.
+   * why: a preview card settled by the model rather than by its own buttons
+   * (chat_widget_resolve, widget-state-tools.ts) must show that receipt at
+   * once, not live buttons for something already handled.
+   *
+   * invariant: `stateKey` is keyed the way chat-view.ts keys `resolved`.
    */
   | { type: 'widget_decided'; turnId: string; stateKey: string; state: WidgetDecisionState }
   /**
-   * The model changed the person's preferences on their word
-   * (renkei_set_preferences, platform-tools/preferences.ts): the documents
-   * that moved, by the names PATCH /api/preferences uses ('theme',
-   * 'voice', …, and 'defaultTools'). Nothing of the thread changes; the
-   * page hears it and re-renders what those preferences decide
+   * invariant: the documents that moved, by the names PATCH /api/preferences
+   * uses ('theme', 'voice', …, and 'defaultTools'), after the model changed
+   * the person's preferences on their word (renkei_set_preferences,
+   * platform-tools/preferences.ts). Nothing of the thread changes; the page
+   * hears it and re-renders what those preferences decide
    * (lib/preferences-events.ts).
    */
   | { type: 'preferences_changed'; turnId: string; documents: string[] }
@@ -136,30 +130,29 @@ export type ChatStreamEvent =
     }
   | { type: 'turn_end'; turnId: string; status: TurnStatus; error: string | null }
   /**
-   * Raised by the page, never by the server: a prompt was resent, so this
-   * row and everything after it are gone, along with the files those
+   * invariant: raised by the page, never by the server. A prompt was resent,
+   * so this row and everything after it are gone, along with the files those
    * replies produced.
    */
   | { type: 'truncate'; fromSeq: number; removedArtifactIds: string[] };
 
-/** A sub-agent's live state, as the thread shows it on its card. */
 export interface SubagentProgress {
   toolUseId: string;
   status: 'running' | 'completed' | 'failed' | 'interrupted';
   steps: number;
   maxSteps: number;
   toolCalls: number;
-  /** The tool it last reached for, while running. */
+
   lastTool: string | null;
-  /** When the run started (ms since the epoch, the server's clock) — its elapsed time reads off this. */
+  /** invariant: ms since the epoch, on the server's clock; the elapsed time reads off it. */
   startedAt: number;
-  /** When it ended, once it has; null while running. */
+  /** invariant: null while running. */
   finishedAt: number | null;
 }
 
 export interface CompactionProgress {
   turnId: string;
-  /** 'running' while folding; 'done'/'failed' once its turn_end arrives — left in state as a marker, not cleared. */
+  /** invariant: 'running' while folding; 'done'/'failed' once its turn_end arrives, and then left in state as a marker, not cleared. */
   status: 'running' | 'done' | 'failed';
   foldedSoFar: number;
   totalToFold: number;
@@ -167,16 +160,16 @@ export interface CompactionProgress {
 
 export interface ThreadState {
   messages: ChatMessageView[];
-  /** Tool calls currently executing, by tool_use id. */
+  /** invariant: tool_use ids of the calls currently executing. */
   pendingToolCalls: string[];
   turn: TurnView | null;
-  /** Files tools produced in this chat, oldest first. */
+  /** invariant: oldest first. */
   artifacts: AttachmentView[];
-  /** A compaction pass in progress right now, live or reconnected mid-way. */
+
   compaction: CompactionProgress | null;
-  /** The tool call the running turn is waiting on the owner for, if any. */
+
   pendingPermission: PendingToolPermission | null;
-  /** Sub-agents this page has watched, by the delegating call's id; kept after they end. */
+  /** invariant: keyed by the delegating call's id; kept after they end. */
   subagents: Record<string, SubagentProgress>;
 }
 
@@ -204,7 +197,7 @@ function updateBlock(
   return { ...message, blocks };
 }
 
-/** Blocks are addressed by provider index; a gap is filled with empty text so later indices line up. */
+/** invariant: blocks are addressed by provider index; a gap is filled with empty text so later indices line up. */
 function withBlockAt(message: ChatMessageView, index: number, block: ChatBlock): ChatMessageView {
   const blocks = message.blocks.slice();
   while (blocks.length < index) blocks.push({ type: 'text', text: '' });
@@ -287,12 +280,13 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
     case 'block_stop': {
       const final = event.block;
       if (!final) return state;
-      // A model whose dialect has no block positions of its own streams a
-      // tool call at a slot the assembled reply does not use, so the
-      // call's opening block — the `{}` placeholder — can sit elsewhere
-      // in the message under the same id. Every copy becomes the final
-      // one, or the placeholder would be the one a card reads its
-      // arguments from while the call waits for a yes.
+      // vendor: a model whose dialect has no block positions of its own streams
+      // a tool call at a slot the assembled reply does not use, so the call's
+      // opening block, the `{}` placeholder, can sit elsewhere in the message
+      // under the same id.
+      //
+      // why: every copy becomes the final one, or the placeholder would be the
+      // one a card reads its arguments from while the call waits for a yes.
       return {
         ...state,
         messages: replaceMessage(state.messages, event.messageId, (message) => {
@@ -308,15 +302,15 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
       };
     }
     case 'message_end':
-      // A tool_use block's `input` only ever becomes real at its own
-      // block_stop (the server sends the parsed args there, replacing the
-      // whole block — see turn-runner.ts). A block that still carries
-      // `partialJson` here never got one: the turn ended (error, timeout,
-      // cancel) mid-argument-stream, and `input` is still the `{}`
-      // placeholder block_start opened with. Leaving `partialJson` in
-      // place keeps the raw partial args on screen — the true, if
-      // incomplete, record of what streamed — instead of a synthesized
-      // `input` that looks like the model called the tool with nothing.
+      // invariant: a tool_use block's `input` only becomes real at its own
+      // block_stop (the server sends the parsed args there, replacing the whole
+      // block, see turn-runner.ts). A block that still carries `partialJson`
+      // here never got one: the turn ended (error, timeout, cancel)
+      // mid-argument-stream, and `input` is still the `{}` placeholder.
+      //
+      // why: leaving `partialJson` in place keeps the raw partial args on screen,
+      // the true if incomplete record of what streamed, not a synthesized `input`
+      // that looks like the model called the tool with nothing.
       return {
         ...state,
         messages: replaceMessage(state.messages, event.messageId, (message) => ({
@@ -361,7 +355,7 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
           return changed ? { ...message, blocks } : message;
         }),
       };
-    // Nothing of the thread: the page re-renders its preferences off it.
+    // why: nothing of the thread changes; the page re-renders its preferences off it.
     case 'preferences_changed':
       return state;
     case 'compaction_progress':
@@ -383,9 +377,9 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
         pendingToolCalls: [],
         turn: event.turn,
         artifacts: withArtifacts(state.artifacts, event.artifacts ?? []),
-        // The snapshot is the database's word on whether an ask is still
-        // open: a row with none means the answer landed (or the turn moved
-        // on), whatever a stale live event said.
+        // why: the snapshot is the database's word on whether an ask is still
+        // open. A row with none means the answer landed (or the turn moved on),
+        // whatever a stale live event said.
         pendingPermission:
           event.turn.status === 'running' ? (event.turn.pendingPermission ?? null) : null,
         subagents: state.subagents,
@@ -422,8 +416,8 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
         ...state,
         pendingToolCalls: [],
         pendingPermission: null,
-        // A pass that already said how it ended keeps its word; one still
-        // running when the turn ends takes the turn's outcome.
+        // invariant: a pass that already said how it ended keeps its word; one
+        // still running when the turn ends takes the turn's outcome.
         compaction:
           state.compaction &&
           state.compaction.turnId === event.turnId &&
@@ -440,8 +434,8 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
               startedAt: new Date(0).toISOString(),
               finishedAt: null,
             },
-        // Whatever was still marked streaming when the turn ended takes the
-        // turn's own outcome — the server's flush will agree.
+        // why: whatever was still marked streaming when the turn ended takes the
+        // turn's own outcome; the server's flush will agree.
         messages: state.messages.map((message) =>
           message.turnId === event.turnId && message.status === 'streaming'
             ? {
@@ -459,7 +453,6 @@ export function applyStreamEvent(state: ThreadState, event: ChatStreamEvent): Th
   }
 }
 
-/** Where a fresh page starts: the persisted rows, no turn in flight. */
 export function initialThreadState(
   messages: ChatMessageView[],
   activeTurn: TurnView | null,

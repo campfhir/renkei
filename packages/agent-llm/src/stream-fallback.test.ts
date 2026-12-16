@@ -1,8 +1,3 @@
-/**
- * streamOrComplete's promise: a provider with only `complete()` still
- * produces the full event sequence, and one with `stream()` is used as-is.
- */
-
 import { ok, err } from '@campfhir/safe-functions/helpers';
 import { streamOrComplete } from './stream-fallback';
 import type { LlmProvider, LlmRequest, LlmStreamEvent } from './contract';

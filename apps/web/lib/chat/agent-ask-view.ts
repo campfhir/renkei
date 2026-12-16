@@ -1,84 +1,72 @@
 /**
- * Agents in chat, as the thread and the composer see them: what a task
- * handed to an agent looks like while it runs and once it has answered,
- * and the agents a person can ask. Pure and shared with the browser —
- * the server side (reading runs, starting them) is agent-asks.ts.
+ * invariant: pure and shared with the browser. The server side (reading
+ * runs, starting them) is agent-asks.ts.
  *
- * The idea, in the person's words: an agent is a colleague who knows an
- * area. In a chat you message it with a task (@-mention it, or let the
- * chat suggest it), it works in the background with its own tools and
- * guardrails — on its owner's accounts, approvals and all — and its
- * answer comes back into the chat, under the request.
- *
- * A chat has members: the bots that were added to it — by addressing one
- * (`@`), from "Add to this chat", or by the chat itself once the person
- * said yes to its suggestion. A member is who the chat may hand work to
- * without asking again; a bot that is not in the chat is first added,
- * and adding is what the person is asked about.
+ * invariant: a chat's members are the bots that were added to it: by
+ * addressing one (`@`), from "Add to this chat", or by the chat itself once
+ * the person said yes to its suggestion. A member is who the chat may hand
+ * work to without asking again; a bot that is not in the chat is first
+ * added, and adding is what the person is asked about.
  */
 
 import { isRecord } from '@renkei/guards';
 import type { PendingAsk } from '@/lib/bots/pending-ask';
 
 export const CHAT_ASK_AGENT_TOOL = 'chat_ask_agent';
-/** Lists the bots the person could bring into the chat, and what each does. */
+
 export const CHAT_LIST_BOTS_TOOL = 'chat_list_bots';
-/** Adds a bot to the chat and hands it its first task; the person is asked. */
+
 export const CHAT_ADD_BOT_TOOL = 'chat_add_bot';
 
-/** Whether a call's card in the thread is a bot speaking: either tool hands a bot a task. */
+/** why: either tool hands a bot a task, so either call's card in the thread is a bot speaking. */
 export function isBotTaskTool(name: string): boolean {
   return name === CHAT_ASK_AGENT_TOOL || name === CHAT_ADD_BOT_TOOL;
 }
 
-/** An agent the person may ask from a chat. */
 export interface AskableAgent {
   id: string;
   name: string;
   description: string | null;
-  /** Someone else's agent shared with the person: whose it is, in words. Null for their own. */
+  /** invariant: null for the person's own; for one shared with them, whose it is, in words. */
   ownerName: string | null;
-  /** On the chat's space team (space_agents). */
+  /** invariant: on the team of the chat's space (space_agents). */
   onTeam: boolean;
-  /** Already in the chat the list was asked for (chat_members). */
+  /** invariant: in the chat the list was asked for (chat_members). */
   inChat: boolean;
 }
 
-/** A bot in a chat, as the chat's header and its "In this chat" list show it. */
 export interface ChatMember {
   agentId: string;
   name: string;
   description: string | null;
-  /** Whose bot it is, in words: "You", or the owner's name. */
+  /** invariant: "You", or the owner's name. */
   ownerName: string;
-  /** Whether this viewer may ask it (their own, or shared with them, and switched on). */
+  /** invariant: the viewer may ask their own, or one shared with them, while it is switched on. */
   canAsk: boolean;
   addedAt: string;
 }
 
-/** One agent on a space's team, as its page lists it. */
 export interface SpaceTeamMember {
   agentId: string;
   name: string;
   description: string | null;
-  /** Whose agent it is, in words. */
+
   ownerName: string;
-  /** Whether this viewer may ask it (their own, or shared with them). */
+  /** invariant: the viewer may ask their own, or one shared with them. */
   canAsk: boolean;
-  /** In a code space: it may change files and run commands. It always reads. */
+  /** invariant: in a code space, it may change files and run commands. It always reads. */
   mayWrite: boolean;
-  /** In a code space: it may use git and the repository host's tools. */
+  /** invariant: in a code space, it may use git and the repository host's tools. */
   mayUseGit: boolean;
 }
 
-/** Where a task handed to an agent stands, as the card says it. */
 export type AskPhase =
   | 'queued'
   | 'working'
-  /** Parked for a person: an approval, a question, or the owner's sign-in. */
+  /** invariant: parked for a person: an approval, a question, or the owner's sign-in. */
   | 'waiting'
   | 'replied'
-  /** The agent found nothing to do, and said why. */
+  /** invariant: the agent found nothing to do, and said why. */
   | 'nothing'
   | 'failed'
   | 'stopped';
@@ -88,36 +76,32 @@ export interface AgentAskView {
   agentId: string;
   agentName: string;
   phase: AskPhase;
-  /** One line under the agent's name: what it is doing or why it waits. */
+
   status: string;
-  /** What the agent answered, once it has (markdown). */
+  /** invariant: markdown; null until the agent has answered. */
   reply: string | null;
   /**
-   * What it is waiting on a person for, while it is: the go-ahead or the
+   * invariant: null unless it is waiting on a person: the go-ahead or the
    * question, with its card to decide when the decision is the viewer's.
    */
   pending: PendingAsk | null;
-  /** The task's page, for a viewer who may open it (its owner and whoever manages the bot); null for anyone else. */
+  /** security: the task's page, for its owner and whoever manages the bot; null for anyone else. */
   runPath: string | null;
   askedAt: string;
   finishedAt: string | null;
-  /**
-   * What this bot handed on to other bots in the chat while it worked,
-   * oldest first; drawn under it. A hand-off's own are not followed here.
-   */
+  /** invariant: oldest first. A hand-off's own hand-offs are not followed here. */
   handoffs: AgentAskView[];
 }
 
-/** Whether the card should keep asking: the run can still move on its own. */
+/** why: the card keeps asking while the run can still move on its own. */
 export function askIsLive(phase: AskPhase): boolean {
   return phase === 'queued' || phase === 'working' || phase === 'waiting';
 }
 
 /**
- * A run's status and error kind, as the card's phase and its line.
- * `owner` is who a waiting task waits for, as the viewer would say it:
- * "you" for the bot's owner, the owner's name for anyone else. Without
- * it the line says only that a person is needed.
+ * invariant: `owner` is who a waiting task waits for, as the viewer would
+ * say it: "you" for the bot's owner, the owner's name for anyone else.
+ * Without it the line says only that a person is needed.
  */
 export function askPhaseOf(
   status: string,
@@ -131,7 +115,7 @@ export function askPhaseOf(
     case 'running':
       return { phase: 'working', status: `${agentName} is working on it` };
     case 'waiting':
-      // Waiting on a teammate it asked is still its own work going on.
+      // why: waiting on a teammate it asked is still its own work going on.
       if (errorKind === 'awaiting-teammate') {
         return { phase: 'working', status: `${agentName} is waiting for a teammate’s answer` };
       }
@@ -162,9 +146,9 @@ export function askPhaseOf(
 }
 
 /**
- * What the agent answered, from its run's turns (oldest first): the
- * finishing turn's `result` — the reply the opening asked it to write —
- * else its finish summary. Null while no turn has finished the run.
+ * invariant: `attempts` are the run's turns, oldest first. The reply is the
+ * finishing turn's `result`, which the run's opening asked it to write, else
+ * its finish summary. Null while no turn has finished the run.
  */
 export function replyOfAttempts(attempts: readonly { detail?: unknown }[]): string | null {
   for (let index = attempts.length - 1; index >= 0; index -= 1) {
@@ -179,11 +163,9 @@ export function replyOfAttempts(attempts: readonly { detail?: unknown }[]): stri
 }
 
 /**
- * The agents in the order a picker offers them: the chat's own first, then
- * the space's team,
- * in the order they joined it, then the person's own, then those shared
- * with them, each by name. `query` narrows by name or description,
- * ignoring case.
+ * invariant: the order a picker offers them in: the chat's own first, then
+ * the space's team in the order they joined it, then the person's own, then
+ * those shared with them, each by name.
  */
 export function orderAskable(agents: readonly AskableAgent[], query = ''): AskableAgent[] {
   const needle = query.trim().toLowerCase();
@@ -201,7 +183,7 @@ export function orderAskable(agents: readonly AskableAgent[], query = ''): Askab
     .sort((a, b) => {
       const byRank = rank(a.agent) - rank(b.agent);
       if (byRank !== 0) return byRank;
-      // The team keeps the order it was put together in.
+      // invariant: the team keeps the order it was put together in.
       if (a.agent.onTeam && !a.agent.inChat) return a.index - b.index;
       return a.agent.name.localeCompare(b.agent.name) || a.index - b.index;
     })

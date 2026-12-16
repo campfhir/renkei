@@ -1,30 +1,27 @@
 /**
- * SharePoint lists — the rows people keep on a site that are not documents:
- * trackers, issue logs, contacts, calendars, tasks, announcements.
+ * why: people name a list by its title ("Project Tracker"), Graph by a GUID.
+ * Every tool takes either (or the list's pasted URL) and resolves it here,
+ * against the site's lists, so the model never has to carry a GUID it could
+ * transcribe wrong.
  *
- * Four facts about Graph's list API shape these tools:
+ * vendor: an item's values live under `fields`, keyed by INTERNAL column
+ * names, exactly as a library's metadata does (see metadata.ts). A column
+ * shown as "Due Date" may be `DueDate` or `Due_x0020_Date`, so
+ * `sharepoint_get_list` reports both and the write tools say to use it.
  *
- *   - A list is named by people by its title ("Project Tracker"), by Graph by
- *     a GUID. Every tool takes either (or the list's pasted URL) and resolves
- *     it here, against the site's lists, so the model never has to carry a
- *     GUID it could transcribe wrong.
- *   - An item's values live under `fields`, keyed by INTERNAL column names,
- *     exactly as a library's metadata does (see metadata.ts). A column shown
- *     as "Due Date" may be `DueDate` or `Due_x0020_Date`, so
- *     `sharepoint_get_list` reports both and the write tools say to use it.
- *   - Filtering on a column the list has not indexed is refused by Graph
- *     unless the request carries `Prefer: HonorNonIndexedQueriesWarningMayFailRandomly`.
- *     Small lists are the common case and are fine with it, so the query
- *     tool always sends it; a very large list may still refuse, and the
- *     error says so.
- *   - Creating a list or a column is a different permission
- *     (Sites.Manage.All) from writing items (Sites.ReadWrite.All). This file
- *     only reads lists and writes their items; changing a list's shape stays
- *     in SharePoint until that grant is offered.
+ * vendor: Graph refuses a filter on a column the list has not indexed unless
+ * the request carries `Prefer: HonorNonIndexedQueriesWarningMayFailRandomly`.
+ * Small lists are the common case and are fine with it, so the query tool
+ * always sends it; a very large list may still refuse, and the error says so.
  *
- * Document libraries are lists too, and Graph returns them from /lists. They
- * are marked as libraries in the listing and pointed at the document tools,
- * whose path-and-file handling an item write would bypass.
+ * vendor: creating a list or a column is a different permission
+ * (Sites.Manage.All) from writing items (Sites.ReadWrite.All).
+ *
+ * vendor: document libraries are lists too, and Graph returns them from
+ * /lists.
+ *
+ * why: libraries are marked as such in the listing and pointed at the
+ * document tools, whose path-and-file handling an item write would bypass.
  */
 
 import { z } from 'zod';
@@ -57,12 +54,12 @@ import {
 
 const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Lets Graph filter and sort on columns the list has not indexed. */
+/** vendor: without this header Graph refuses a filter or sort on a column the list has not indexed. */
 const NON_INDEXED = { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' };
 
 /**
- * Fields every item carries that say nothing a person asked about. Shown,
- * they bury the three columns the list is actually for.
+ * why: every item carries these fields and they say nothing a person asked
+ * about. Shown, they bury the three columns the list is actually for.
  */
 const NOISE = new Set([
   'ContentType',
@@ -83,7 +80,7 @@ export interface ListRef {
   listId: string;
   name: string;
   webUrl: string;
-  /** Graph's template name: genericList, documentLibrary, events, tasks … */
+  /** invariant: Graph's template name: genericList, documentLibrary, events, tasks … */
   template: string;
 }
 
@@ -96,8 +93,8 @@ const listFields = {
 };
 
 /**
- * A site and a list title, id or URL → the list's ids. A pasted list URL
- * (…/sites/eng/Lists/Tracker/AllItems.aspx) carries its own site.
+ * invariant: a pasted list URL (…/sites/eng/Lists/Tracker/AllItems.aspx)
+ * carries its own site.
  */
 export async function resolveList(
   context: GraphCallContext,
@@ -162,7 +159,6 @@ export async function resolveList(
   };
 }
 
-/** True when `url` is the list at `listUrl` or a view or item inside it. */
 function urlInside(url: string, listUrl: string): boolean {
   if (!listUrl) return false;
   const norm = (value: string) => {
@@ -177,7 +173,6 @@ function urlInside(url: string, listUrl: string): boolean {
   return base !== '' && (target === base || target.startsWith(`${base}/`));
 }
 
-/** The item fields worth showing: no OData annotations, no system noise. */
 export function shownFields(fields: Record<string, unknown>): [string, unknown][] {
   return Object.entries(fields).filter(
     ([key, value]) =>
@@ -204,9 +199,8 @@ function itemLines(
 }
 
 /**
- * The people behind the person columns in these items, so an answer never
- * shows a bare site number (see site-users.ts for why that mattered).
- * Costs nothing when no item carries one.
+ * why: an answer must never show a bare site number (see site-users.ts for
+ * why that mattered). Costs nothing when no item carries a person column.
  */
 async function peopleIn(
   context: GraphCallContext,
@@ -225,7 +219,6 @@ async function peopleIn(
   return { personColumns, users: await siteUsersById(context, auth, list.siteId, ids) };
 }
 
-/** Name the column's type from whichever type facet it carries. */
 function columnType(column: Record<string, unknown>): string {
   for (const kind of [
     'text',
@@ -246,14 +239,14 @@ function columnType(column: Record<string, unknown>): string {
 }
 
 /**
- * The next page, as a token the model hands back unchanged.
+ * why: the token carries Graph's whole next-page query (filter, sort,
+ * columns, page size and skiptoken together), not the skiptoken alone, so
+ * the follow-up call cannot drift from the first one: a skiptoken replayed
+ * with a different filter or sort lands on the wrong page or is refused.
  *
- * It carries Graph's whole next-page query (filter, sort, columns, page size
- * and skiptoken together), not the skiptoken alone, so the follow-up call
- * cannot drift from the first one: a skiptoken replayed with a different
- * filter or sort lands on the wrong page or is refused. It also names its
- * list, and is only ever replayed against a path built here — never the
- * nextLink's own host or path — so a token cannot point a call anywhere else.
+ * security: the token names its list, and is only ever replayed against a
+ * path built here, never the nextLink's own host or path, so a token cannot
+ * point a call anywhere else.
  */
 export function pageTokenOf(listId: string, body: Record<string, unknown>): string {
   const next = str(body['@odata.nextLink']);
@@ -267,7 +260,7 @@ export function pageTokenOf(listId: string, body: Record<string, unknown>): stri
   }
 }
 
-/** The query a pageToken stands for, or null when it is not one of this list's. */
+/** invariant: null when the token is not one of this list's. */
 export function queryOfPageToken(listId: string, token: string): string | null {
   try {
     const parsed: unknown = JSON.parse(Buffer.from(token, 'base64url').toString('utf8'));
@@ -279,15 +272,15 @@ export function queryOfPageToken(listId: string, token: string): string | null {
   }
 }
 
-/** Whether a query filters or sorts — what a large list refuses on unindexed columns. */
+/** vendor: a large list refuses a filter or sort on unindexed columns. */
 function narrowed(query: string): boolean {
   const params = new URLSearchParams(query);
   return params.has('$filter') || params.has('$orderby');
 }
 
 /**
- * Graph's error, then what did not happen. describeStatus ends some answers
- * without a full stop ("Microsoft Graph answered 409"), so one is added.
+ * why: describeStatus ends some answers without a full stop ("Microsoft
+ * Graph answered 409"), so one is added.
  */
 export function failed(error: string, outcome: string): string {
   return `${/[.!?)]$/.test(error.trim()) ? error.trim() : `${error.trim()}.`} ${outcome}`;

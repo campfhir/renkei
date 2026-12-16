@@ -1,6 +1,6 @@
 /**
- * The note verifier: pure authorship. Only the ref-prefix owner reads a
- * note; chunk suffixes and case differences never widen access.
+ * security: only the ref-prefix owner reads a note. Chunk suffixes and case
+ * differences never widen access.
  */
 
 import { createNoteAccessVerifier, noteRefId, ownerOfNoteRefId } from './note';

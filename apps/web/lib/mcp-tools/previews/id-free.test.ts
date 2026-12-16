@@ -1,5 +1,3 @@
-/** Mirth, OnBase and Zoom cards show names, never ids. */
-
 import { PREVIEW_BUILDERS } from './index';
 import { nameKey } from './card';
 import { looksLikeId } from './readable';
@@ -10,7 +8,10 @@ const ALERT = 'bbbbbbbb-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const TEMPLATE = 'cccccccc-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const TASK = 'dddddddd-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const RESOURCE = 'eeeeeeee-bbbb-4ccc-8ddd-eeeeeeeeeeee';
-/** A staged file: the document an act sends is named by its id, which a card never shows. */
+/**
+ * invariant: the document an act sends is named by this staged file's id,
+ * which a card never shows.
+ */
 const FILE = 'ffffffff-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 
 const build = (tool: string, args: Record<string, unknown>, names: Record<string, string> = {}) => {

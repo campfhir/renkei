@@ -1,51 +1,45 @@
 /**
- * The web app's client for the OnBase worker (apps/worker-onbase) — the
- * ONLY way any web surface reaches a customer's OnBase API Server or
- * Hyland IdP. Both usually live in private address space the web app's
- * SSRF guard refuses by design, so the web app never dials them: the
- * worker does, against URLs it resolves from the tenant's stored
- * configuration. This client only ever names a tenant, a person (their
- * OIDC subject), and an API path — never a token. The delegate opens the
- * person's OnBase grant and attaches the access token on the way to the
- * worker (docs/delegate-key-design.md), refreshing it when due; the code
- * exchange, refresh and revocation that used to live here are the
- * delegate's own `oauth/exchange`, `api` and `grant/revoke` now.
+ * security: a customer's OnBase API Server and Hyland IdP usually live in
+ * private address space the web app's SSRF guard refuses by design, so the
+ * web app never dials them: the OnBase worker (apps/worker-onbase) does,
+ * against URLs it resolves from the tenant's stored configuration. This
+ * client only ever names a tenant, a person (their OIDC subject) and an API
+ * path, never a token: the delegate opens the person's OnBase grant and
+ * attaches the access token on the way to the worker
+ * (docs/delegate-key-design.md).
  *
- * Configuration: DELEGATE_WORKER_URL + DELEGATE_WORKER_API_KEY (the delegate
- * forwards to the worker; see `config()`). Both
- * absent-or-set-together; a missing pair means every operation answers
- * 'unconfigured' — OnBase is down, never open.
+ * invariant: DELEGATE_WORKER_URL and DELEGATE_WORKER_API_KEY are absent or
+ * set together; a missing pair means every operation answers
+ * 'unconfigured'. OnBase is down, never open.
  *
- * Errors keep the worker's tag + message so each surface phrases its own
- * refusals; `onbaseClientFailure` gives the REST routes one shared
- * status+string mapping so a person and a model hear the same answer.
+ * why: errors keep the worker's tag and message so each surface phrases its
+ * own refusals; `onbaseClientFailure` gives the REST routes one shared
+ * mapping so a person and a model hear the same answer.
  *
- * One worker, two connectors: `onbase` (Document Management API) and
- * `onbase-admin` (Administration API) are separate Hyland OAuth clients
- * with separate `connector_configs` rows, exactly as Jira/JSM/Confluence/
- * Bitbucket are four separate Atlassian connectors. Every function here
- * takes an optional `connector`, forwarded verbatim to the worker, which
- * uses it to pick which row to resolve; omitted defaults to `onbase` there.
+ * invariant: `onbase` (Document Management API) and `onbase-admin`
+ * (Administration API) are separate Hyland OAuth clients with separate
+ * `connector_configs` rows. The optional `connector` is forwarded verbatim
+ * to the worker, which picks the row by it; omitted defaults to `onbase`
+ * there.
  */
 
 import type { OnBaseIdpEndpoints } from '@renkei/connector-onbase';
 import { isRecord } from '@renkei/guards';
 
 export type OnBaseClientError =
-  /** DELEGATE_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
-  /** The worker could not be reached or answered garbage. */
+  /** invariant: the worker could not be reached, or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** The worker refused or failed the operation; type is the worker's tag. */
+  /** invariant: the worker refused or failed the operation; `type` is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type OnBaseClientResult<T> = { ok: true; val: T } | { ok: false; err: OnBaseClientError };
 
-/** One Document API response, enveloped so the upstream status survives. */
+/** why: enveloped so the upstream status survives. */
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** The raw response text; JSON when the API answered JSON. */
+  /** invariant: the raw response text; JSON when the API answered JSON. */
   body: string;
 }
 
@@ -71,11 +65,11 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * The worker is reached THROUGH the delegate (docs/delegate-key-design.md,
- * decision 2): `forward/onbase/<op>` on DELEGATE_WORKER_URL. The delegate
- * opens the person's credential — this process holds no key — and
- * forwards the op to the worker with it attached; the answer comes back
- * as the worker gave it. ONBASE_WORKER_URL is the delegate's setting now.
+ * why: this process holds no key, so the worker is reached through the
+ * delegate (docs/delegate-key-design.md, decision 2), at
+ * `forward/onbase/<op>` on DELEGATE_WORKER_URL: the delegate opens the
+ * person's credential and forwards the op with it attached.
+ * ONBASE_WORKER_URL is the delegate's setting now.
  */
 function config(): { url: string; key: string } | null {
   const url = process.env.DELEGATE_WORKER_URL?.trim().replace(/\/$/, '');
@@ -84,7 +78,6 @@ function config(): { url: string; key: string } | null {
   return { url: `${url}/v1/forward/onbase`, key };
 }
 
-/** Whether the web app can reach an OnBase worker at all. */
 export function onbaseWorkerConfigured(): boolean {
   return config() !== null;
 }
@@ -107,9 +100,9 @@ async function opFailure(response: Response): Promise<{ ok: false; err: OnBaseCl
       message = optStr(parsed.error.message);
     }
   } catch {
-    // A non-JSON failure body: keep the generic tag.
+    // why: a non-JSON failure body keeps the generic tag.
   }
-  // The delegate answers `unconfigured` when it has no address for this
+  // why: the delegate answers `unconfigured` when it has no address for this
   // worker: to a caller that is the same "service not configured" it used
   // to read off its own missing env, so it keeps that shape.
   if (type === 'unconfigured') return { ok: false, err: { kind: 'unconfigured' } };
@@ -153,7 +146,7 @@ async function callJson(op: string, body: unknown): Promise<OnBaseClientResult<u
 }
 
 export async function obDiscover(input: {
-  /** 'onbase' (default) or 'onbase-admin' — which connector's IdP issuer. */
+  /** invariant: 'onbase' (default) or 'onbase-admin': which connector's IdP issuer. */
   connector?: string;
   issuer?: string;
   allowInsecureHttp?: boolean;
@@ -180,13 +173,15 @@ export async function obDiscover(input: {
 }
 
 export async function obApi(input: {
-  /** 'onbase' (default) or 'onbase-admin' — which connector's config/session. */
+  /** invariant: 'onbase' (default) or 'onbase-admin': which connector's config/session. */
   connector?: string;
   /**
-   * Who the call is for: the delegate opens THIS person's grant on the
-   * named connector and attaches the access token. The worker also keys
-   * the OnBase session cookie on it for the `onbase` connector, so one
-   * person's session is never shared with another's.
+   * invariant: the delegate opens this person's grant on the named
+   * connector and attaches the access token.
+   *
+   * security: the worker also keys the OnBase session cookie on it for the
+   * `onbase` connector, so one person's session is never shared with
+   * another's.
    */
   subject: string;
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
@@ -213,7 +208,7 @@ export async function obApi(input: {
 
 export async function obContent(input: {
   connector?: string;
-  /** See obApi: whose grant, and the worker's session key. */
+  /** invariant: whose grant, and the worker's session key (see obApi). */
   subject: string;
   path: string;
   accept?: string;
@@ -232,9 +227,9 @@ export async function obContent(input: {
 }
 
 export async function obPutBytes(input: {
-  /** 'onbase' (default) or 'onbase-admin' — whose grant the delegate opens. */
+  /** invariant: 'onbase' (default) or 'onbase-admin': whose grant the delegate opens. */
   connector?: string;
-  /** See obApi: whose grant, and the worker's session key. */
+  /** invariant: whose grant, and the worker's session key (see obApi). */
   subject: string;
   uploadId: string;
   filePart: number;
@@ -243,12 +238,11 @@ export async function obPutBytes(input: {
   const query = `?uploadId=${encodeURIComponent(input.uploadId)}&filePart=${input.filePart}`;
   const called = await callOp('put-bytes', undefined, {
     query,
-    // A fresh ArrayBuffer-backed copy: fetch's BodyInit refuses the wider
-    // Uint8Array<ArrayBufferLike> a caller may hold (e.g. a Buffer).
+    // vendor: fetch's BodyInit refuses the wider Uint8Array<ArrayBufferLike> a
+    // caller may hold (e.g. a Buffer), so this is a fresh ArrayBuffer-backed copy.
     rawBody: Uint8Array.from(input.bytes),
-    // Headers, not query string: query strings end up in access logs. The
-    // delegate reads these two to pick the grant, then forwards the bytes
-    // with the token attached.
+    // security: headers, not query string: query strings end up in access
+    // logs. The delegate reads these two to pick the grant.
     headers: {
       'x-onbase-subject': input.subject,
       ...(input.connector ? { 'x-onbase-connector': input.connector } : {}),
@@ -290,10 +284,7 @@ export async function obTestConnection(input: {
   };
 }
 
-/**
- * One shared REST mapping for client failures, so every surface phrases
- * the same failure the same way.
- */
+/** why: one shared REST mapping, so every surface phrases the same failure the same way. */
 export function onbaseClientFailure(error: OnBaseClientError): { status: number; message: string } {
   switch (error.kind) {
     case 'unconfigured':

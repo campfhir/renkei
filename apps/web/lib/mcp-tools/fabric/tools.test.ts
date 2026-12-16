@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The fabric_ tools against a fake Fabric: which tools the grant's scopes
- * register, what a read tells the model, that a definition Fabric is slow
- * to prepare comes back as an operation to follow (and reads in full once
- * it is done), and that every write is a card first whose confirm sends
- * exactly Fabric's documented shape — on the ids the preview resolved.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -19,8 +12,6 @@ jest.mock('../widgets', () => ({
   previewToolMeta: (uri: string) => ({ ui: { resourceUri: uri, kind: 'approval' } }),
 }));
 
-// The code space side: a GitHub space the person edits, and what a
-// pull request would carry (lib/fabric/repo.ts is tested on its own).
 const proposed: { files: { path: string; text: string }[]; base: string; title: string }[] = [];
 const pipelineWrites: unknown[] = [];
 jest.mock('@/lib/fabric/repo', () => ({
@@ -118,7 +109,7 @@ const definition = {
 };
 
 type Reply = { status: number; body?: unknown; headers?: Record<string, string> };
-/** `METHOD path` → replies in turn (the last repeats); anything unlisted is 404. */
+/** invariant: `METHOD path` → replies in turn (the last repeats); anything unlisted is 404. */
 let fabric: Record<string, Reply[]>;
 let requests: { method: string; path: string; body: unknown }[];
 
@@ -303,7 +294,7 @@ describe('reading a notebook', () => {
     fabric[getDefinition] = [
       { status: 202, headers: { 'x-ms-operation-id': 'op-1', 'Retry-After': '60' } },
     ];
-    // By id: the workspace and the item are read directly, not listed.
+    // why: given by id, the workspace and the item are read directly, not listed.
     fabric[`GET /workspaces/${WS}`] = [{ status: 200, body: { id: WS, displayName: 'Sales' } }];
     fabric[`GET /workspaces/${WS}/items/${NB.toUpperCase()}`] = [
       {
@@ -319,7 +310,7 @@ describe('reading a notebook', () => {
     const [operation] = await getDataStore().fabricOperations.list('subject-1', { limit: 5 });
     expect(text(first)).toContain(`Operation ${operation.id}`);
 
-    // Fabric finishes; the operation is due again (the lease and Retry-After passed).
+    // why: the operation is polled again only once it is due (the lease and Retry-After passed).
     fabric['GET /operations/op-1'] = [{ status: 200, body: { status: 'Succeeded' } }];
     fabric['GET /operations/op-1/result'] = [{ status: 200, body: definition }];
     await getDataStore().fabricOperations.progress(
@@ -451,8 +442,7 @@ describe('changes are pull requests', () => {
   });
 
   it('workspaces go through the pipeline: an environment’s workspace and capacity become its deploy step', async () => {
-    // The space's environments: dev deploys from develop; production has no branch yet.
-    // They belong to the space's row, which the database requires.
+    // why: the environments belong to the space's row, which the database requires.
     await db.seed({
       spaces: [
         {
@@ -495,7 +485,7 @@ describe('changes are pull requests', () => {
     });
     const confirmArgs = preview.structuredContent?.confirmArgs as Record<string, unknown>;
     const result = await call('fabric_setup_pipeline_confirm', confirmArgs);
-    // A pipeline file lives on its branch: one pull request for each environment's.
+    // why: a pipeline file lives on its branch, so each environment's gets a pull request of its own.
     expect(text(result)).toMatch(
       /^Opened the pipeline’s pull request into develop: https:\/\/github.com\/acme\/sales\/pull\/8\nOpened the pipeline’s pull request into main: https:\/\/github.com\/acme\/sales\/pull\/9/
     );
@@ -515,7 +505,7 @@ describe('changes are pull requests', () => {
       expect(plan.spec.checks).toEqual([
         { block: 'fabric-validate', version: 1, inputs: { items_directory: 'fabric' } },
       ]);
-      // Each branch's pipeline holds the one environment it deploys.
+
       expect(plan.spec.environments.map((e) => [e.name, e.branch])).toEqual([
         [plan.environment, plan.branch],
       ]);
@@ -536,7 +526,7 @@ describe('changes are pull requests', () => {
         },
       ],
     ]);
-    // Workspaces were only read: nothing was created or renamed in Fabric.
+
     expect(requests.filter((r) => r.method !== 'GET')).toEqual([]);
   });
 

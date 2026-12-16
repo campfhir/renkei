@@ -1,41 +1,34 @@
 /**
- * The admanager_* tools — operator-registered ManageEngine ADManager Plus
- * servers each person connects with their OWN ADManager Plus authtoken
- * (Connectors page). An org may run more than one (per domain, per
- * site), so every tool takes the `instanceId` that
- * admanager_list_instances reports. ADManager Plus is the sole
- * authorization authority: every operation crosses the authenticated
- * seam to apps/worker-admanager, which sends the caller's stored
- * authtoken and lets ADManager Plus's own token scope and the
- * technician's delegated rights judge the request.
+ * security: ADManager Plus is the sole authorization authority. Each person
+ * connects with their own ADManager Plus authtoken, and every operation crosses
+ * the authenticated seam to apps/worker-admanager, which sends that stored
+ * authtoken and lets ADManager Plus's own token scope and the technician's
+ * delegated rights judge the request.
  *
- * What this layer enforces is the person's PERMISSIONS, stored on the
- * connection row (packages/connector-admanager/src/permissions.ts):
- * named grants a person recognises — read accounts, unlock accounts,
- * reset passwords, create accounts, edit accounts, modify group
- * membership. Every tool names one; it registers when the caller holds
- * it on some connected instance and re-checks it on the instance named,
- * per call. Permissions can hide access the person holds; they can never
- * mint any — which is why they are checked here and deliberately not in
- * the worker.
+ * security: what this layer enforces is the person's permissions, stored on the
+ * connection row (packages/connector-admanager/src/permissions.ts). Every tool
+ * names one; it registers when the caller holds it on some connected instance
+ * and re-checks it on the instance named, per call. Permissions can hide access
+ * the person holds and can never mint any, which is why they are checked here
+ * and deliberately not in the worker.
  *
- * Coverage is deliberately narrow (see docs/admanager-connector-design.md):
- * account unlock, password reset, create/edit a user (optionally from an
- * ADManager Plus template), and security-group membership (add, remove,
- * or copy another user's groups onto a target) — not the rest of
- * ADManager Plus's REST API.
+ * invariant: an org may run more than one server (per domain, per site), so
+ * every tool takes the `instanceId` that admanager_list_instances reports.
  *
- * Every write here is preview + confirm on its own purpose-built preview
- * card (`directory_action_preview` — see
- * apps/web/lib/mcp-widgets/src/directory-action-preview.ts), not the
- * generic Jira-shaped `issue_preview` card: these are identity/access
- * actions against a real employee's AD account, not a ticket, and the
- * card shows who the account belongs to and (for a generated password)
- * the value itself, neither of which the generic card renders. Every
- * write previews regardless of which permission gates it — a
- * deliberately wider net than Mirth's "only permanent operations" rule,
- * because there is no version history here to catch a model's mistake
- * after the fact.
+ * why: coverage is deliberately narrow (see
+ * docs/admanager-connector-design.md): account unlock, password reset,
+ * create/edit a user (optionally from an ADManager Plus template), and
+ * security-group membership, not the rest of ADManager Plus's REST API.
+ *
+ * why: every write is preview + confirm on its own card
+ * (`directory_action_preview`,
+ * apps/web/lib/mcp-widgets/src/directory-action-preview.ts), not the generic
+ * Jira-shaped `issue_preview` card. These are identity/access actions against a
+ * real employee's AD account, not a ticket, and the card shows who the account
+ * belongs to and (for a generated password) the value itself, neither of which
+ * the generic card renders. Every write previews regardless of which permission
+ * gates it, a wider net than Mirth's "only permanent operations" rule, because
+ * there is no version history here to catch a model's mistake after the fact.
  */
 
 import { randomInt } from 'node:crypto';
@@ -72,13 +65,11 @@ import { NO_SUCH_INSTANCE } from './admanager-auth';
 import type { AdManagerAuth } from './admanager-auth';
 import { isRecord } from '@renkei/guards';
 
-/** A person's identity for the preview card — name plus a detail line (logon name/domain). */
 interface CardPerson {
   name: string;
   detail?: string;
 }
 
-/** One row of the directory_action_preview card's structuredContent. */
 interface DirectoryActionPreview {
   kind: 'directory_action';
   previewId: string;
@@ -96,10 +87,9 @@ interface DirectoryActionPreview {
   confirmArgs: Record<string, unknown>;
 }
 
-/** The connector key the ADManager Plus capabilities register under. */
 export const ADMANAGER_MCP_CONNECTOR = 'admanager';
 
-/** What the caller may do somewhere: the union of their instances' permissions. */
+/** invariant: what the caller may do somewhere: the union of their instances' permissions. */
 export interface AdManagerToolExposure {
   permissions: readonly string[];
 }
@@ -142,16 +132,18 @@ function clip(text: string, maxChars: number): string {
   return `${text.slice(0, maxChars)}\n…[truncated at ${maxChars} of ${text.length} characters]`;
 }
 
-/** Cap a logged body the same way every other connector's client does (github/confluence/zoom/…). */
+/**
+ * why: the same cap every other connector's client puts on a logged body
+ * (github, confluence, zoom, …).
+ */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
 
 /**
- * A random, unambiguous password for reset/create when the caller doesn't
- * supply one. Every draw is `crypto.randomInt` — a password set on a real
- * account must not come from `Math.random`, whose output is predictable
- * from a few observed values.
+ * security: every draw is `crypto.randomInt`. A password set on a real account
+ * must not come from `Math.random`, whose output is predictable from a few
+ * observed values.
  */
 export function generatePassword(): string {
   const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
@@ -163,7 +155,7 @@ export function generatePassword(): string {
   const required = [pick(upper), pick(lower), pick(digits), pick(symbols)];
   const rest = Array.from({ length: 12 }, () => pick(all));
   const chars = [...required, ...rest];
-  // Fisher-Yates so the required classes aren't always in the same four slots.
+  // why: Fisher-Yates, so the required classes aren't always in the same four slots.
   for (let i = chars.length - 1; i > 0; i -= 1) {
     const j = randomInt(i + 1);
     [chars[i], chars[j]] = [chars[j], chars[i]];
@@ -171,7 +163,7 @@ export function generatePassword(): string {
   return chars.join('');
 }
 
-/** "accounts: read, unlock; groups: modify" — the permissions, grouped by area. */
+/** example: "accounts: read, unlock; groups: modify". */
 function permissionSummary(permissions: readonly AdManagerPermission[]): string {
   if (permissions.length === 0) return 'none';
   const byArea = new Map<string, string[]>();
@@ -206,8 +198,8 @@ function clientMessage(what: string, error: AdManagerClientError): string {
   switch (error.type) {
     case 'no_instance':
     case 'not_connected':
-      // One answer for "no such instance" and "not yours": ids must not
-      // become an existence oracle for instances others connected.
+      // security: one answer for "no such instance" and "not yours": ids must
+      // not become an existence oracle for instances others connected.
       return NO_SUCH_INSTANCE;
     case 'bad_credentials':
       return 'Your stored authtoken for this instance cannot be read or was rejected — reconnect it on the Connectors page.';
@@ -239,14 +231,13 @@ function upstreamMessage(what: string, response: WireApiResponse): string {
 }
 
 /**
- * ADManager Plus's legacy `/RestAPI/*` write-endpoint response (unlock,
- * reset-password, force-template): either a JSON array of per-account
- * result entries, or a single `{SEVERITY, STATUS_MESSAGE}` request-level
- * error envelope. Success is a status of `1`/`"1"`/`"SUCCESS"` or a
- * success-shaped message; anything else with content is a failure. These
- * endpoints answer HTTP 200 even on a logical failure, so this is the
- * check that actually matters — `call()`'s ok:true only means the HTTP
- * layer worked.
+ * vendor: ADManager Plus's legacy `/RestAPI/*` write endpoints (unlock,
+ * reset-password, force-template) answer with either a JSON array of
+ * per-account result entries, or a single `{SEVERITY, STATUS_MESSAGE}`
+ * request-level error envelope. Success is a status of `1`/`"1"`/`"SUCCESS"` or
+ * a success-shaped message; anything else with content is a failure. These
+ * endpoints answer HTTP 200 even on a logical failure, so this is the check
+ * that matters: `call()`'s ok:true only means the HTTP layer worked.
  */
 function interpretV1Response(parsed: unknown): { ok: boolean; message: string } {
   if (Array.isArray(parsed)) {
@@ -273,10 +264,11 @@ function interpretV1Response(parsed: unknown): { ok: boolean; message: string } 
 }
 
 /**
- * ADManager Plus's v2 `PATCH /api/v2/users` response: either a request-level
- * `{IAM_ERROR_STATUS: true, eSTATUS}` rejection, or a per-item array whose
- * `status.status_code` must be `1` for success. Like the v1 endpoints, a
- * logical failure still answers HTTP 200 — this is the check that matters.
+ * vendor: ADManager Plus's v2 `PATCH /api/v2/users` answers with either a
+ * request-level `{IAM_ERROR_STATUS: true, eSTATUS}` rejection, or a per-item
+ * array whose `status.status_code` must be `1` for success. Like the v1
+ * endpoints, a logical failure still answers HTTP 200, so this is the check
+ * that matters.
  */
 function interpretV2PatchResponse(parsed: unknown): { ok: boolean; message: string } {
   if (isRecord(parsed) && parsed.IAM_ERROR_STATUS === true) {
@@ -293,14 +285,14 @@ function interpretV2PatchResponse(parsed: unknown): { ok: boolean; message: stri
   return { ok: true, message };
 }
 
-// TELEPHONE_NUMBER and DESCRIPTION are deliberately absent: ADManager
-// Plus's `fields` query param on GET /api/v2/users rejects them on at
-// least one real deployment ("SOME COLUMNS SPECIFIED IN THE FIELDS
-// PARAMETER ARE INVALID"), and neither appears in the confirmed-working
-// reference implementation's read-column vocabulary — unlike every other
-// name below, which does. This is the read side only; PATCH's
-// `data.attributes.telephoneNumber`/`description` (EDITABLE_FIELDS,
-// below) are a different, LDAP-attribute-name vocabulary and unaffected.
+// vendor: TELEPHONE_NUMBER and DESCRIPTION are deliberately absent. ADManager
+// Plus's `fields` query param on GET /api/v2/users rejects them on at least one
+// real deployment ("SOME COLUMNS SPECIFIED IN THE FIELDS PARAMETER ARE
+// INVALID"), and neither appears in the confirmed-working reference
+// implementation's read-column vocabulary, unlike every other name below. This
+// is the read side only; PATCH's
+// `data.attributes.telephoneNumber`/`description` (EDITABLE_FIELDS, below) are
+// a different, LDAP-attribute-name vocabulary and unaffected.
 const USER_FIELDS = [
   'SAM_ACCOUNT_NAME',
   'DISPLAY_NAME',
@@ -313,9 +305,9 @@ const USER_FIELDS = [
   'MANAGER',
   'OU_NAME',
   'DOMAIN_NAME',
-  // Populated only on accounts AD tracks as an employee record (not
-  // every account is); empty otherwise, and formatUser's blank-value
-  // filter already drops it when so.
+  // vendor: populated only on accounts AD tracks as an employee record (not
+  // every account is); empty otherwise, and formatUser's blank-value filter
+  // already drops it when so.
   'EMPLOYEE_ID',
 ];
 const USER_FIELDS_WITH_GROUPS = [...USER_FIELDS, 'MEMBER_OF'];
@@ -348,10 +340,10 @@ export function registerAdManagerTools(
   const granted = new Set(exposure.permissions);
 
   /**
-   * Wrap the server so a tool naming a permission this caller does not
-   * hold on ANY connected instance never registers at all — the tool
-   * list tells the truth about what's available. The handler re-checks
-   * the permission on the instance named, per call.
+   * invariant: a tool naming a permission this caller does not hold on any
+   * connected instance never registers at all, so the tool list tells the truth
+   * about what's available. The handler re-checks the permission on the
+   * instance named, per call.
    */
   const gated = (permission: AdManagerPermission): McpServer =>
     granted.has(permission)
@@ -395,13 +387,15 @@ export function registerAdManagerTools(
           : JSON.stringify(request.body);
     const answered = await admanagerApi(full, request);
     if (!answered.ok) {
-      // Every failure logs the full outbound request (path/method/query and
-      // body) beside the tenant/subject/instance it ran as — a status plus a
+      // why: every failure logs the full outbound request (path/method/query
+      // and body) beside the tenant/subject/instance it ran as. A status plus a
       // one-line reason was repeatedly not enough to diagnose anything, the
       // same reasoning every other connector's client already follows
-      // (jira/fetch, github/fetch, zoom/fetch, …). The body is secure()-
-      // marked since it can carry a real employee's data; the path/query
-      // are not, matching those other clients' own `url` field.
+      // (jira/fetch, github/fetch, zoom/fetch, …).
+      //
+      // security: the body is secure()-marked since it can carry a real
+      // employee's data; the path/query are not, matching those other clients'
+      // own `url` field.
       logger.warn(
         "{caller}'s {method} {path} on ADManager Plus instance {instanceId} failed at the worker ({errorKind}); the tool reported it",
         {
@@ -439,7 +433,7 @@ export function registerAdManagerTools(
     return { ok: true, response: answered.val };
   };
 
-  /** The registered instance behind an id the caller has connected, or null. */
+  /** invariant: null for an id that is not among the instances the caller has connected. */
   const instanceFor = async (instanceId: string): Promise<ConnectedInstance['instance'] | null> => {
     const connected = await auth.listConnected();
     if (typeof connected === 'string') return null;
@@ -449,7 +443,6 @@ export function registerAdManagerTools(
   const instanceNameFor = async (instanceId: string): Promise<string> =>
     (await instanceFor(instanceId))?.name ?? 'ADManager Plus';
 
-  /** One user record by logon name, or an error string. */
   const getUserRecord = async (
     instanceId: string,
     domainName: string,
@@ -478,8 +471,6 @@ export function registerAdManagerTools(
     }
     return { ok: true, user };
   };
-
-  // Read tools — registered for any connection / gated on accounts.read.
 
   server.registerTool(
     'admanager_list_instances',
@@ -603,8 +594,6 @@ export function registerAdManagerTools(
     }
   );
 
-  // Unlock account.
-
   const unlockSchema = z.object({
     instanceId: instanceIdField,
     domainName: domainField,
@@ -722,7 +711,7 @@ export function registerAdManagerTools(
     'mustChangePassword: false to reset without forcing a change, or ask an operator to configure ' +
     'the template.';
 
-  /** The instance's configured template, or a refusal when a forced change needs one and none exists. */
+  /** invariant: a refusal when a forced change needs a template and none exists. */
   const resetTemplateFor = async (
     instanceId: string,
     mustChangePassword: boolean
@@ -742,10 +731,10 @@ export function registerAdManagerTools(
     const domainName = str(args.domainName);
     const newPassword = str(args.newPassword) || generatePassword();
     const mustChangePassword = args.mustChangePassword !== false;
-    // Resolved from the instance's own setting on EVERY call, never from
-    // an argument: the template lives in that server's configuration and
-    // an operator recorded its exact name, so a model has nothing to
-    // guess and no way to point the change at some other template.
+    // security: resolved from the instance's own setting on every call, never
+    // from an argument. The template lives in that server's configuration and
+    // an operator recorded its exact name, so a model has nothing to guess and
+    // no way to point the change at some other template.
     const template = await resetTemplateFor(instanceId, mustChangePassword);
     if (!template.ok) return errText(template.message);
     const templateName = template.templateName;
@@ -769,13 +758,13 @@ export function registerAdManagerTools(
     }
 
     if (mustChangePassword && templateName) {
-      // ResetPwd cannot touch pwdLastSet, so a template applied through
-      // ModifyUser is what actually forces the change. ModifyUser can
-      // locate the account by whatever identifying field the instance's
-      // template keys on (EMPLOYEE_ID, email, ...); sAMAccountName is
-      // the one every account here already has, so that's what's used.
-      // domainName travels on every legacy call, this one included — the
-      // confirmed-working reference sends it as a v1 client default.
+      // vendor: ResetPwd cannot touch pwdLastSet, so a template applied through
+      // ModifyUser is what actually forces the change. ModifyUser can locate
+      // the account by whatever identifying field the instance's template keys
+      // on (EMPLOYEE_ID, email, ...); sAMAccountName is the one every account
+      // here already has, so that's what's used. domainName travels on every
+      // legacy call, this one included: the confirmed-working reference sends
+      // it as a v1 client default.
       const modify = await call(instanceId, 'force a password change at next logon', {
         method: 'POST',
         path: '/RestAPI/ModifyUser',
@@ -830,8 +819,9 @@ export function registerAdManagerTools(
       const newPassword = str(args.newPassword) || generatePassword();
       const instanceName = await instanceNameFor(instanceId);
       const displayName = str(existing.user.DISPLAY_NAME) || samAccountName;
-      // The password is resolved HERE and carried in confirmArgs, so confirm
-      // uses exactly what the human sees on the card — never regenerated.
+      // why: the password is resolved here and carried in confirmArgs, so
+      // confirm uses exactly what the human sees on the card, never a
+      // regenerated one.
       const confirmArgs = { ...args, newPassword, mustChangePassword };
       const preview: DirectoryActionPreview = {
         kind: 'directory_action',
@@ -877,8 +867,6 @@ export function registerAdManagerTools(
     resetPasswordHandler
   );
 
-  // Create user (optionally from a template).
-
   const createUserSchema = z.object({
     instanceId: instanceIdField,
     domainName: domainField,
@@ -906,7 +894,10 @@ export function registerAdManagerTools(
     enabled: z.boolean().optional().describe('Account enabled state (default true).'),
   });
 
-  /** The flat attribute object ADManager Plus's v1 CreateUser takes as one `inputFormat` entry. */
+  /**
+   * vendor: ADManager Plus's v1 CreateUser takes a flat attribute object as one
+   * `inputFormat` entry.
+   */
   function createUserBody(
     args: Record<string, unknown>,
     password: string
@@ -945,8 +936,9 @@ export function registerAdManagerTools(
     });
     if (!created.ok) return errText(created.message);
 
-    // Success is a JSONArray of per-user entries; a request-level failure
-    // (bad OU, duplicate account, …) comes back as a single error envelope.
+    // vendor: success is a JSONArray of per-user entries; a request-level
+    // failure (bad OU, duplicate account, …) comes back as a single error
+    // envelope.
     const parsed = parseJson(created.response.body);
     if (!Array.isArray(parsed)) {
       const message = isRecord(parsed) ? str(parsed.STATUS_MESSAGE) : '';
@@ -1048,7 +1040,7 @@ export function registerAdManagerTools(
     createUserHandler
   );
 
-  // Update user (attributes only — never group membership; see below).
+  // invariant: update user changes attributes only, never group membership; see below.
 
   const updateUserSchema = z.object({
     instanceId: instanceIdField,
@@ -1130,16 +1122,16 @@ export function registerAdManagerTools(
       if (refusal) return errText(refusal);
       const samAccountName = str(args.samAccountName);
       const domainName = str(args.domainName);
-      // A template is required on every call, so "just reapply the
-      // template" with zero other changes is always a meaningful update —
+      // why: a template is required on every call, so "just reapply the
+      // template" with zero other changes is always a meaningful update:
       // nothing to refuse here.
       const changed = EDITABLE_FIELDS.filter(
         ([argKey]) => typeof args[argKey] === 'string' && args[argKey]
       );
-      // TELEPHONE_NUMBER/DESCRIPTION aren't requested here — see the note
-      // on USER_FIELDS above; their old value shows as "(none)" below
-      // rather than a real comparison, since ADManager Plus's `fields`
-      // param rejects them on at least one real deployment.
+      // vendor: TELEPHONE_NUMBER/DESCRIPTION aren't requested here, since
+      // ADManager Plus's `fields` param rejects them on at least one real
+      // deployment (see USER_FIELDS above). Their old value shows as "(none)"
+      // below rather than a real comparison.
       const existing = await getUserRecord(instanceId, domainName, samAccountName, [
         'DISPLAY_NAME',
         'DEPARTMENT',
@@ -1206,8 +1198,6 @@ export function registerAdManagerTools(
     },
     updateUserHandler
   );
-
-  // Group membership — additive verbs only; see docs/admanager-connector-design.md.
 
   const groupNamesField = z
     .array(z.string().min(1))
@@ -1413,7 +1403,7 @@ export function registerAdManagerTools(
         ],
         confirmTool: 'admanager_remove_user_from_groups_confirm',
         confirmLabel: 'Remove from groups',
-        // Only the groups actually held are sent to confirm — never a
+        // invariant: only the groups actually held are sent to confirm, never a
         // guess at a group the account was never in.
         confirmArgs: { ...args, groupNames: toRemove },
       };
@@ -1440,7 +1430,7 @@ export function registerAdManagerTools(
     removeGroupsHandler
   );
 
-  // Copy group membership from one user onto another (merge, never narrows).
+  // invariant: copying group membership from one user onto another is a merge; it never narrows.
 
   gated('groups.modify').registerTool(
     'admanager_copy_group_membership_preview',
@@ -1503,9 +1493,9 @@ export function registerAdManagerTools(
         },
         fields: [{ label: 'Template', value: str(args.templateName) }],
         groupLists: [{ label: 'Groups to add', groups: toAdd, tone: 'add' }],
-        // Reuses the add-groups confirm tool directly: by the time a
-        // human clicks confirm, this is exactly an "add these groups to
-        // this user" action with the list already resolved.
+        // why: reuses the add-groups confirm tool directly. By the time a human
+        // clicks confirm, this is exactly an "add these groups to this user"
+        // action with the list already resolved.
         confirmTool: 'admanager_add_user_to_groups_confirm',
         confirmLabel: 'Copy groups',
         confirmArgs: {

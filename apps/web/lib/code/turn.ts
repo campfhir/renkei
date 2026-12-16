@@ -1,29 +1,26 @@
 /**
- * What a chat turn inside a code space gets: the code_* tools bound to
- * the space's checkout, and what the system prompt says about the
- * repository. Asked once per turn, because the checkout's state lives on
- * the sandbox worker — and because the checkout is made here: nothing is
- * cloned when a space is created; the first turn that needs it clones
- * the repository with the chatting person's own grant on the space's
- * git host and hands the turn a step that waits for it — shown in the chat like a
- * tool call, "Cloning the repository", right after the prompt — so the
- * tools are usable by the time the model speaks. A checkout the worker's
- * sweep retired, or whose clone failed, is cloned again the same way.
+ * why: asked once per turn, because the checkout's state lives on the sandbox
+ * worker and because the checkout is made here. Nothing is cloned when a
+ * space is created; the first turn that needs it clones the repository with
+ * the chatting person's own grant on the space's git host and hands the turn
+ * a step that waits for it (shown in the chat like a tool call, "Cloning the
+ * repository", right after the prompt), so the tools are usable by the time
+ * the model speaks. A checkout the worker's sweep retired, or whose clone
+ * failed, is cloned again the same way.
  *
- * The tools never work in that clone itself: it is the space's base,
- * left alone. Each chat works in a git worktree of it, made here on the
- * chat's first turn (`startChatWorktree`, lib/code/spaces.ts) and
- * recorded on the chat, so chats in one space run at the same time
- * without seeing each other's files or branch switches. A new space's
- * first turn waits for the clone, then makes the worktree, in the same
- * step.
+ * invariant: the tools never work in that clone itself: it is the space's
+ * base, left alone. Each chat works in a git worktree of it, made here on the
+ * chat's first turn (`startChatWorktree`, lib/code/spaces.ts) and recorded on
+ * the chat, so chats in one space run at the same time without seeing each
+ * other's files or branch switches. A new space's first turn waits for the
+ * clone, then makes the worktree, in the same step.
  *
- * A checkout can also go mid-turn — the worker's volume replaced, its row
- * retired, another chat's clone replacing it. The tools are handed a way
- * back (`recover`, lib/code/tools.ts): re-read the space, adopt a newer
- * clone if one is there, otherwise clone again with the same grant, make
- * the chat's worktree in it, wait as the first step would, and let the
- * call that hit the wall run again.
+ * why: a checkout can also go mid-turn: the worker's volume replaced, its row
+ * retired, another chat's clone replacing it. The tools are handed a way back
+ * (`recover`, lib/code/tools.ts): re-read the space, adopt a newer clone if
+ * one is there, otherwise clone again with the same grant, make the chat's
+ * worktree in it, wait as the first step would, and let the call that hit the
+ * wall run again.
  */
 
 import { getPublicBaseUrl } from '@renkei/settings';
@@ -57,10 +54,9 @@ import {
   type Target,
 } from './checkout';
 
-/** The name the clone step carries in the transcript, beside the code_* tools. */
 export const CLONE_STEP_NAME = 'code_clone';
 /**
- * How long the turn's own step waits on a clone before handing the wait
+ * why: how long the turn's own step waits on a clone before handing the wait
  * to the background (checkout.ts): long enough for a clone that is nearly
  * done, short enough that the person is not left watching a step.
  */
@@ -74,11 +70,10 @@ function bytes(value: number): string {
 }
 
 /**
- * Bring a chat's checkout back for the tools mid-turn. The space row
- * and the chat are read again first: another chat may already have cloned
- * the space anew (its id is adopted, its clone waited on) — only a
- * base that is truly gone or failed is cloned again, with the chatting
- * person's grant — and the chat's worktree is then made in it.
+ * why: the space row and the chat are read again first, because another chat
+ * may already have cloned the space anew (its id is adopted, its clone waited
+ * on). Only a base that is truly gone or failed is cloned again, with the
+ * chatting person's grant, and the chat's worktree is then made in it.
  */
 async function recoverCheckout(
   space: SpaceRow,
@@ -92,8 +87,8 @@ async function recoverCheckout(
   const seconds = () => Math.round((Date.now() - started) / 1000);
   const fresh = (await getSpaceRow(space.id)) ?? space;
   const freshChat = (await getChatRow(chat.id)) ?? chat;
-  // The lost id is the chat's worktree or the base under it; the base is
-  // only cloned again when the worker no longer has it.
+  // invariant: the lost id is the chat's worktree or the base under it; the
+  // base is only cloned again when the worker no longer has it.
   const base = await resolveBase(fresh, actor, target, { notId: lostId });
   if (!base.ok) return { ok: false, message: base.message };
   const settled = await awaitClone(target, base.val, started + CLONE_WAIT_MS);
@@ -104,8 +99,8 @@ async function recoverCheckout(
   if (settled.status !== 'ready') {
     return { ok: false, message: `the clone is still running after ${seconds()}s.` };
   }
-  // The base under the chat's worktree may be the one that is gone: its row
-  // reads ready until a worktree is asked of it.
+  // vendor: the base under the chat's worktree may be the one that is gone:
+  // its row reads ready until a worktree is asked of it.
   const worktree = await worktreeOfBase(
     fresh,
     freshChat,
@@ -124,11 +119,13 @@ async function recoverCheckout(
 }
 
 /**
- * A code chat's turn is a working session, not an answer: it may run a
+ * why: a code chat's turn is a working session, not an answer: it may run a
  * test suite several times, read across a repository, and hand tasks to
- * sub-agents. Its limits are set far above an ordinary chat's — for now
- * effectively unlimited; an organisation-level allowance per day or
- * week is the place for a ceiling when one is wanted.
+ * sub-agents. Its limits are set far above an ordinary chat's, for now
+ * effectively unlimited.
+ *
+ * todo: an organisation-level allowance per day or week is the place for a
+ * ceiling when one is wanted.
  */
 export const CODE_TURN_LIMITS: Partial<TurnLimits> = {
   maxIterations: 1_000,
@@ -137,11 +134,11 @@ export const CODE_TURN_LIMITS: Partial<TurnLimits> = {
 };
 
 /**
- * The answer to a code_* call in a turn that has no code tools — a call
- * the model makes from its memory of earlier turns. Without it the call
- * goes looking for a connector's tool of that name and comes back as
- * "could not be reached", which says nothing. Handed to the runner as the
- * tools this turn goes without (turn-runner.ts `unavailable`).
+ * why: a turn that has no code tools can still get a code_* call, made by the
+ * model from its memory of earlier turns. Without this answer the call goes
+ * looking for a connector's tool of that name and comes back as "could not be
+ * reached", which says nothing. Handed to the runner as the tools this turn
+ * goes without (turn-runner.ts `unavailable`).
  */
 export function codeToolsRefusal(prompt: {
   notReady: string | null;
@@ -163,26 +160,35 @@ export interface CodeTurnContext {
     ready: boolean;
     notReady: string | null;
     /**
-     * Not ready because the space's sandbox is still coming up (after a
-     * release, a restart): the model is told to sleep and look again
+     * invariant: not ready because the space's sandbox is still coming up
+     * (after a release, a restart). The model is told to sleep and look again
      * rather than to give up on the repository.
      */
     starting: boolean;
     envNames: string[];
-    /** The checkout is being cloned as this turn's first step. */
+    /** invariant: the checkout is being cloned as this turn's first step. */
     clonedNow: boolean;
-    /** The code_service_* tools are in the turn: containers may be started beside the checkout. */
+    /**
+     * invariant: the code_service_* tools are in the turn, so containers may
+     * be started beside the checkout.
+     */
     servicesEnabled: boolean;
-    /** The person's setting: the chat watches the pipeline of a pull request it opens, unasked. */
+    /**
+     * invariant: the person's setting: the chat watches the pipeline of a
+     * pull request it opens, unasked.
+     */
     watchPullRequests: boolean;
     /**
-     * A local code space (lib/code/local/turn.ts): the person's own
-     * machine the tools run on, null while none is connected. Absent for
-     * a space with a checkout.
+     * invariant: for a local code space (lib/code/local/turn.ts), the
+     * person's own machine the tools run on; null while none is connected.
+     * Absent for a space with a checkout.
      */
     machine?: { label: string; root: string } | null;
   };
-  /** The clone to run before the model speaks; null when the checkout is already usable. */
+  /**
+   * invariant: the clone to run before the model speaks; null when the
+   * checkout is already usable.
+   */
   prelude: PreludeStep | null;
 }
 
@@ -193,13 +199,16 @@ export async function codeSpaceContext(
     origin?: string;
     auto?: boolean;
     chat: Chat;
-    /** The session's roles, for the note turn that wakes the chat when its checkout is ready. */
+    /**
+     * why: the note turn that wakes the chat when its checkout is ready needs
+     * the session's roles.
+     */
     roles?: string[];
     /**
-     * The chatting person's role on the space. A viewer's chat gets the
-     * tools that read the checkout and none that change it, the repository
-     * or its pipelines — the same line the space's own routes draw
-     * (route-access.ts, pipelines-access.ts). Absent means unrestricted.
+     * security: a viewer's chat gets the tools that read the checkout and
+     * none that change it, the repository or its pipelines, the same line the
+     * space's own routes draw (route-access.ts, pipelines-access.ts). Absent
+     * means unrestricted.
      */
     spaceRole?: ResourceRole;
   },
@@ -209,7 +218,8 @@ export async function codeSpaceContext(
   const target = codeSpaceTarget(space.id);
   const envNamesNone: string[] = [];
   const servicesEnabled = await sandboxServicesEnabled();
-  // Read each turn, so switching it in Preferences shows in the next message.
+  // why: read each turn, so switching it in Preferences shows in the next
+  // message.
   const watchPullRequests = (await getCodeWatchPrefs(actor.subject, { fresh: true }))
     .watchPipelines;
   const base = {
@@ -229,12 +239,14 @@ export async function codeSpaceContext(
     return unavailable('code workspaces are not enabled for this organization');
   }
 
-  // The space's clone as it is: present and usable, still cloning, or
-  // gone (never cloned, failed, or retired by the worker's sweep).
+  // invariant: the space's clone is one of three: present and usable, still
+  // cloning, or gone (never cloned, failed, or retired by the worker's
+  // sweep).
   const resolvedBase = await resolveBase(space, actor, target);
   if (!resolvedBase.ok) {
-    // Either the sandbox gave no answer about the checkout it has, or there
-    // was none and the clone could not be started: the message says which.
+    // invariant: either the sandbox gave no answer about the checkout it has,
+    // or there was none and the clone could not be started; the message says
+    // which.
     return unavailable(`the checkout could not be prepared: ${resolvedBase.message}`, {
       starting: resolvedBase.starting === true,
     });
@@ -242,17 +254,18 @@ export async function codeSpaceContext(
   let clonedNow = 'cloned' in resolvedBase && resolvedBase.cloned === true;
   let baseWorkspace = resolvedBase.val;
 
-  // The chat works in a worktree of that clone, made now when the clone is
-  // ready, or by the first step below once it is.
+  // invariant: the chat works in a worktree of that clone, made now when the
+  // clone is ready, or by the first step below once it is.
   let workspace = baseWorkspace;
   if (baseWorkspace.status === 'ready') {
     const worktree = await ensureChatWorktree(space, actor.chat, baseWorkspace, actor);
     if (worktree.ok) {
       workspace = worktree.val;
     } else if (baseLost(worktree)) {
-      // The clone's row reads ready and the worker no longer has its files
-      // (a sandbox restarted or replaced without them): cloned again here,
-      // and the turn's first step below waits for it as for any clone.
+      // vendor: the clone's row can read ready when the worker no longer has
+      // its files (a sandbox restarted or replaced without them). It is
+      // cloned again here, and the turn's first step below waits for it as
+      // for any clone.
       const again = await resolveBase(space, actor, target, { notId: baseWorkspace.id });
       if (!again.ok) {
         return unavailable(`the repository could not be cloned again: ${again.message}`, {
@@ -270,8 +283,8 @@ export async function codeSpaceContext(
   }
   const workspaceRef = { id: workspace.id };
 
-  // The org's roster, read once per turn: the orchestrator picks a
-  // sub-agent's model from it per task (delegate.ts) — the same enabled
+  // invariant: the org's roster is read once per turn. The orchestrator picks
+  // a sub-agent's model from it per task (delegate.ts), from the same enabled
   // rows the composer's own picker offers.
   const [env, subagentModels, previewHost, salesforce] = await Promise.all([
     sbEnvList(target),
@@ -303,11 +316,11 @@ export async function codeSpaceContext(
   const tools =
     actor.spaceRole === 'viewer' ? allTools.filter((tool) => tool.readOnly === true) : allTools;
 
-  // A clone in flight — this turn's or an earlier one's — is the turn's
-  // first step: it waits a little, makes the chat's worktree, and answers
-  // the way a tool would. A clone that takes longer than that is handed to
-  // the background (checkout.ts): the model is told to say so and end its
-  // turn, and a note turn wakes the chat when the checkout is ready.
+  // invariant: a clone in flight, this turn's or an earlier one's, is the
+  // turn's first step: it waits a little, makes the chat's worktree, and
+  // answers the way a tool would. A clone that takes longer than that is
+  // handed to the background (checkout.ts): the model is told to say so and
+  // end its turn, and a note turn wakes the chat when the checkout is ready.
   if (baseWorkspace.status === 'cloning') {
     const repoFullName = space.repo.fullName;
     const started = Date.now();

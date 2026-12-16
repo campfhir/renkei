@@ -1,19 +1,14 @@
 /**
- * What a person does to the repository from the code pane — a file
- * saved, a commit, a push — written into the chat's transcript as a
- * **note row**: user-role, kind 'note', stored and shown like auto
- * mode's nudge rows (a small line in the thread, never the person's
- * bubble). One row does three things: the next turn's model reads it in
- * the conversation, so it knows a person changed those files by hand
- * rather than finding a surprise in git status; `chat-commits.ts` counts
- * a commit made here exactly like one the chat's tool made; and the
- * thread stays an honest log of what happened to the checkout.
+ * why: one note row does three things. The next turn's model reads it in the
+ * conversation, so it knows a person changed those files by hand rather than
+ * finding a surprise in git status; `chat-commits.ts` counts a commit made here
+ * exactly like one the chat's tool made; and the thread stays an honest log of
+ * what happened to the checkout.
  *
- * The text is written for the model and parsed back for the thread:
- * `noteText` renders one, `parseNote` reads one. A commit's first line
- * is the commit tool's own "Committed on <branch>: <sha> <subject>", so
- * the one parser serves both. Pure — the browser reads notes with it;
- * the write is notes.ts.
+ * invariant: a note row is user-role, kind 'note', stored and shown like auto
+ * mode's nudge rows, never the person's bubble. A commit's first line is the
+ * commit tool's own "Committed on <branch>: <sha> <subject>", so the one parser
+ * serves both. Pure: the browser reads notes with it; the write is notes.ts.
  */
 
 import { parseCommitResult, parsePushResult } from './chat-commits';
@@ -32,7 +27,6 @@ const PUSH_SUFFIX = '\nNote from the editor: the person pushed from the code pan
 
 export const NOTE_MAX_PATHS = 200;
 
-/** The note as the row stores it. */
 export function noteText(note: ChatNote): string {
   switch (note.type) {
     case 'edit':
@@ -44,7 +38,6 @@ export function noteText(note: ChatNote): string {
   }
 }
 
-/** The note a row's text describes, or null for text that is not one. */
 export function parseNote(text: string): ChatNote | null {
   const first =
     text
@@ -66,7 +59,6 @@ export function parseNote(text: string): ChatNote | null {
   return null;
 }
 
-/** A note as a request body names it, checked; null for anything else. */
 export function noteFromInput(value: unknown): ChatNote | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const raw: Record<string, unknown> = Object.fromEntries(Object.entries(value));

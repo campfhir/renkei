@@ -1,20 +1,20 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The cancel-event preview/confirm pair: the preview only READS (the card
- * does the canceling), and the confirm re-checks the organizer role
- * server-side — organizer → POST /cancel (attendees get a cancellation),
- * anyone else → DELETE (their copy only). The role must come from Graph,
- * never from the card's pass-through args.
+ * invariant: the preview only reads; the card does the canceling.
+ *
+ * security: the confirm re-checks the organizer role server-side. An
+ * organizer sends POST /cancel (attendees get a cancellation); anyone else
+ * sends DELETE (their copy only). The role must come from Graph, never from
+ * the card's pass-through args.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -76,11 +76,10 @@ type ToolResult = {
 };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
-/** Every Graph request the tools made, in order. */
 let requests: { method: string; url: string; body: unknown }[] = [];
-/** What the fake Graph says the user's role on the event is. */
+
 let isOrganizer = true;
-/** What the fake Graph says about the event's place in a series. */
+
 let series: { type: string; seriesMasterId?: string } = { type: 'singleInstance' };
 
 beforeEach(() => {
@@ -117,7 +116,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls, so they run on a fake
+// clock (see settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });

@@ -1,9 +1,3 @@
-/**
- * The Responses API contract: what goes on the wire (tool declaration,
- * location, filters, auth headers, endpoint tolerance) and how the answer
- * is read back — by item type, never by position.
- */
-
 import { buildRequestBody, parseResponseOutput, responsesEndpoint, runWebSearch } from './client';
 import type { WebSearchConfig } from './config';
 
@@ -27,7 +21,7 @@ describe('responsesEndpoint', () => {
     expect(responsesEndpoint({ ...baseConfig, baseUrl: `${baseConfig.baseUrl}/responses` })).toBe(
       'https://res.openai.azure.com/openai/v1/responses'
     );
-    // Copied from the LLM-models page, which stores the chat surface's path.
+    // why: copied from the LLM-models page, which stores the chat surface's path.
     expect(
       responsesEndpoint({ ...baseConfig, baseUrl: `${baseConfig.baseUrl}/chat/completions` })
     ).toBe('https://res.openai.azure.com/openai/v1/responses');
@@ -50,7 +44,7 @@ describe('buildRequestBody', () => {
     expect(body.input).toBe('renewable energy trends');
     expect(body.tools).toEqual([{ type: 'web_search' }]);
     expect(body.reasoning).toBeUndefined();
-    // The query is a person's own words: never stored on the provider's side.
+    // security: the query is a person's own words: never stored on the provider's side.
     expect(body.store).toBe(false);
     expect(String(body.instructions)).toContain('Today is Friday, 2026-09-04.');
   });
@@ -85,7 +79,7 @@ describe('buildRequestBody', () => {
         filters: { allowed_domains: ['www.who.int'], blocked_domains: ['www.reddit.com'] },
       },
     ]);
-    // A caller's (already-narrowed) list replaces the org list on the wire.
+    // invariant: a caller's (already-narrowed) list replaces the org list on the wire.
     const narrowed = buildRequestBody(config, { query: 'q', allowedDomains: ['cdc.gov'] });
     const tool: { filters?: { allowed_domains?: string[] } } = Array.isArray(narrowed.tools)
       ? narrowed.tools[0]

@@ -55,11 +55,11 @@ describe('partitionChatTools', () => {
       ],
       { connectors: ['knowledge', 'jira'] }
     );
-    // knowledge is a core connector (always eager); jira is not, so its
-    // tools are discoverable even though the chat has it turned on. A
-    // preview tool is offered like any other tool now that the thread can
-    // render the card its result binds to (widget-card.tsx) — only an
-    // app-only tool (card_action) stays excluded.
+    // why: knowledge is a core connector (always eager). jira is not, so its
+    // tools are discoverable even though the chat has it turned on. A preview
+    // tool is offered like any other now that the thread renders the card its
+    // result binds to (widget-card.tsx); only an app-only tool (card_action)
+    // stays excluded.
     expect(eager.map((tool) => tool.name)).toEqual(['search_knowledge', 'whoami']);
     expect(discoverable.map((entry) => entry.def.name)).toEqual([
       'jira_create_issue_preview',
@@ -134,17 +134,17 @@ describe('previewRouting', () => {
   const catalog = [
     act('outlook_send_mail', 'microsoft'),
     act('outlook_send_mail_preview', 'microsoft'),
-    // The reply family's preview is not named after its direct tool.
+    // why: the reply family's preview is not named after its direct tool.
     act('outlook_reply_message', 'microsoft'),
     act('outlook_reply_preview', 'microsoft'),
-    // Generated previews are in the catalog like hand-written ones.
+    // why: generated previews are in the catalog like hand-written ones.
     act('confluence_create_page', 'atlassian-confluence'),
     act('confluence_create_page_preview', 'atlassian-confluence'),
     act('bitbucket_create_pull_request', 'atlassian-bitbucket'),
     act('bitbucket_create_pull_request_preview', 'atlassian-bitbucket'),
-    // No preview in the catalog: a platform-internal act, left as it is.
+    // why: no preview in the catalog, so a platform-internal act that is left as it is.
     act('card_create', 'cards'),
-    // A preview with no plain tool at all (a directory write) is never hidden.
+    // why: a preview with no plain tool at all (a directory write) is never hidden.
     act('entra_create_application_preview', 'entra-developer'),
     act('outlook_send_draft_confirm', 'microsoft'),
     descriptor({ name: 'outlook_list_messages', connector: 'microsoft' }),
@@ -168,8 +168,8 @@ describe('previewRouting', () => {
 
   it('keeps the plain tools of a direct connector, and drops their previews instead', () => {
     const { hidden, previewOnly } = previewRouting(catalog, new Set(AUTO_DIRECT_CONNECTORS));
-    // Auto mode in a code space: the repository's host and the wiki act
-    // unasked; mail is not code development, so it is still previewed.
+    // why: in auto mode in a code space the repository's host and the wiki act
+    // unasked. Mail is not code development, so it is still previewed.
     expect([...hidden].sort()).toEqual([
       'bitbucket_create_pull_request_preview',
       'confluence_create_page_preview',
@@ -244,7 +244,7 @@ describe('tool config', () => {
       connectors: ['jira', 'knowledge'],
     });
     expect(parseToolConfig('{"connectors":["sandbox"]}')).toEqual({ connectors: ['sandbox'] });
-    // A remote MCP server's key carries its slug, underscores and all.
+    // invariant: a remote MCP server's key carries its slug, underscores and all.
     expect(parseToolConfig({ connectors: ['mcp-keeper_docs'] })).toEqual({
       connectors: ['mcp-keeper_docs'],
     });
@@ -265,7 +265,7 @@ describe('tool config', () => {
   it('gives a code space’s chat the code default when no default of its own kind is saved', () => {
     const personal = { connectors: ['webex'] };
     expect(effectiveToolConfig(null, null, personal)).toEqual(personal);
-    // The caller passes the code-kind default; none saved falls to the built-in.
+    // why: the caller passes the code-kind default; none saved falls to the built-in.
     expect(effectiveToolConfig(null, null, null, 'code')).toEqual({
       connectors: [...CODE_SPACE_DEFAULT_CONNECTORS],
     });
@@ -274,7 +274,7 @@ describe('tool config', () => {
     expect(CODE_SPACE_DEFAULT_CONNECTORS).toContain('atlassian-bitbucket');
     expect(CODE_SPACE_DEFAULT_CONNECTORS).toContain('jira');
     expect(CODE_SPACE_DEFAULT_CONNECTORS).not.toContain('agents');
-    // The chat's and the space's own choice still win.
+
     expect(effectiveToolConfig(null, { connectors: ['b'] }, personal, 'code')).toEqual({
       connectors: ['b'],
     });
@@ -306,15 +306,15 @@ describe('spaceToolConfig', () => {
   it('always carries Bitbucket and GitHub in a code space, whatever the chat chose', () => {
     expect(CODE_SPACE_CONNECTORS).toContain('atlassian-bitbucket');
     expect(CODE_SPACE_CONNECTORS).toContain('github');
-    // The code default, when nothing was chosen — both already in it.
+
     expect(
       spaceToolConfig(effectiveToolConfig(null, null, null, 'code'), 'code').connectors
     ).toEqual([...new Set([...CODE_SPACE_DEFAULT_CONNECTORS, ...builtIns])].sort());
-    // A chat that chose without them still gets them.
+
     expect(spaceToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual(
       ['atlassian-bitbucket', 'github', 'jira', ...builtIns].sort()
     );
-    // A chat that turned everything off still gets them.
+
     expect(spaceToolConfig({ connectors: [] }, 'code').connectors).toEqual(
       ['atlassian-bitbucket', 'github', ...builtIns].sort()
     );

@@ -59,7 +59,7 @@ const fixture = {
   ],
 };
 
-/** Without the timestamps now() picked. */
+/** why: now() picked the timestamps, so they are left out. */
 function stable(record: McpServerRecord | null) {
   if (!record) return null;
   const { createdAt: _c, updatedAt: _u, id: _id, ...rest } = record;

@@ -1,29 +1,33 @@
 /**
- * Chats: one row per conversation (migration 092 and later). Ownership is
- * structural — every owner-scoped write names the owner — and who else may
- * read a chat is apps/web/lib/chat/access.ts's decision, not the store's.
+ * invariant: ownership is structural: every owner-scoped write names the owner.
+ *
+ * why: who else may read a chat is apps/web/lib/chat/access.ts's decision, not
+ * the store's.
  */
 
 export interface ChatRecord {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
-  /** The project the chat is about (asking its assistant); null for none. */
+  /** invariant: the project the chat is about (asking its assistant); null for none. */
   projectId: string | null;
   title: string | null;
   llmModelId: string | null;
-  /** The stored JSON, unparsed (the caller validates it). */
+  /** invariant: the stored JSON, unparsed; the caller validates it. */
   toolConfig: unknown;
   /**
-   * The owner's per-chat tool answers from the permission card, stored
-   * JSON unparsed (apps/web/lib/chat/chat-permissions.ts reads it); null
+   * invariant: the owner's per-chat tool answers from the permission card,
+   * stored JSON unparsed (apps/web/lib/chat/chat-permissions.ts reads it); null
    * when there are none.
    */
   toolPermissions: unknown;
   thinkingEnabled: boolean;
   autoMode: boolean;
   autoTitleAsked: boolean;
-  /** No memories, and deleted (not archived) after a day without activity. */
+  /**
+   * invariant: a temporary chat has no memories, and is deleted (not archived)
+   * after a day without activity.
+   */
   temporary: boolean;
   workspaceId: string | null;
   lastMessageAt: Date | null;
@@ -35,25 +39,25 @@ export interface ChatRecord {
 export interface NewChat {
   ownerSubject: string;
   spaceId: string | null;
-  /** Default null. */
+  /** invariant: default null. */
   projectId?: string | null;
   llmModelId: string | null;
-  /** JSON-serializable, or null. */
+  /** invariant: JSON-serializable, or null. */
   toolConfig: unknown;
   thinkingEnabled: boolean;
   autoMode: boolean;
-  /** Default false. */
+  /** invariant: default false. */
   temporary?: boolean;
 }
 
-/** Fields an owner may change; absent ones stay. `archived` sets or clears archived_at (now). */
+/** invariant: absent fields stay. `archived` sets or clears archived_at (now). */
 export interface ChatRecordPatch {
   title?: string | null;
   llmModelId?: string | null;
   toolConfig?: unknown;
   thinkingEnabled?: boolean;
   autoMode?: boolean;
-  /** The caller allows this only while the chat is empty. */
+  /** invariant: the caller allows this only while the chat is empty. */
   temporary?: boolean;
   archived?: boolean;
 }
@@ -61,78 +65,83 @@ export interface ChatRecordPatch {
 export interface ChatStore {
   get(chatId: string): Promise<ChatRecord | null>;
   /**
-   * An owner's chats, most recently touched first (ties by id). Archived
-   * ones only with `includeArchived`; `since` (inclusive) and `before`
-   * (exclusive) bound `updatedAt`.
+   * invariant: most recently touched first, ties by id. Archived ones only with
+   * `includeArchived`; `since` (inclusive) and `before` (exclusive) bound
+   * `updatedAt`.
    */
   listOwned(
     ownerSubject: string,
     options: { includeArchived?: boolean; since?: Date; before?: Date; limit: number }
   ): Promise<ChatRecord[]>;
-  /** The owner's unarchived chats in one space, most recently touched first (ties by id). */
+  /** invariant: unarchived only, most recently touched first, ties by id. */
   listOwnedInSpace(ownerSubject: string, spaceId: string, limit: number): Promise<ChatRecord[]>;
-  /** The unarchived chats about one project, most recently touched first (ties by id). */
+  /** invariant: unarchived only, most recently touched first, ties by id. */
   listInProject(projectId: string, limit: number): Promise<ChatRecord[]>;
-  /** Whether the owner has a chat with a message, touched before `before`. */
+  /** invariant: counts only a chat with a message, touched before `before`. */
   hasOwnedBefore(ownerSubject: string, before: Date): Promise<boolean>;
   /**
-   * The unarchived chats in these spaces, most recently touched first
-   * (ties by id), leaving out `excludeOwner`'s own; `since` bounds
-   * `updatedAt` (inclusive).
+   * invariant: unarchived only, most recently touched first, ties by id;
+   * `since` bounds `updatedAt`, inclusive.
    */
   listInSpaces(
     spaceIds: string[],
     options: { excludeOwner: string | null; since?: Date; limit: number }
   ): Promise<ChatRecord[]>;
-  /** These chats (unknown ids left out), most recently touched first (ties by id). */
+  /** invariant: unknown ids are left out; most recently touched first, ties by id. */
   listByIds(chatIds: string[]): Promise<ChatRecord[]>;
-  /** A new chat; its id. */
   create(chat: NewChat): Promise<string>;
-  /** Change one of the owner's chats, bumping `updatedAt`; false when it is not theirs or not there. */
+  /** invariant: bumps `updatedAt`; false when it is not theirs or not there. */
   update(ownerSubject: string, chatId: string, patch: ChatRecordPatch): Promise<boolean>;
-  /** Re-home one of the owner's chats (null: out of any space), bumping `updatedAt`. */
+  /** invariant: null takes it out of any space; bumps `updatedAt`. */
   move(ownerSubject: string, chatId: string, spaceId: string | null): Promise<boolean>;
-  /** Delete one of the owner's chats (its rows cascade); false when it is not theirs. */
+  /** invariant: its rows cascade; false when it is not theirs. */
   delete(ownerSubject: string, chatId: string): Promise<boolean>;
-  /** Activity: last message and update now; the title only while it has none; the model when given. */
+  /**
+   * invariant: last message and update become now; the title is set only while
+   * it has none, the model only when given.
+   */
   touch(
     chatId: string,
     input: { titleIfMissing?: string; llmModelId?: string | null }
   ): Promise<void>;
-  /** Set the auto-title flag if unset; the title as it stood when this call set it, else null. */
+  /**
+   * invariant: sets the auto-title flag only if unset; answers the title as it
+   * stood when this call set it, else null.
+   */
   claimAutoTitle(chatId: string): Promise<{ placeholder: string | null } | null>;
-  /** Rename only while the title is still `expected` (null: untitled); whether it changed. */
+  /**
+   * invariant: renames only while the title is still `expected` (null:
+   * untitled); returns whether it changed.
+   */
   renameIfTitledAs(chatId: string, expected: string | null, title: string): Promise<boolean>;
-  /** The request overhead the chat's last turn measured, or null. */
+  /** invariant: in tokens, as the chat's last turn measured it, or null. */
   getRequestOverhead(chatId: string): Promise<number | null>;
   setRequestOverhead(chatId: string, tokens: number): Promise<void>;
-  /** Record the chat's worktree on the sandbox worker. */
+  /** invariant: the chat's worktree on the sandbox worker. */
   setWorkspace(chatId: string, workspaceId: string | null): Promise<void>;
   /**
-   * Replace the chat's per-chat tool answers (JSON-serializable, or null to
-   * clear). Leaves `updatedAt` alone: answering a card is not activity
+   * invariant: `value` is JSON-serializable; null clears.
+   *
+   * why: leaves `updatedAt` alone, because answering a card is not activity
    * that should reorder the person's chat list.
    */
   setToolPermissions(chatId: string, value: unknown): Promise<void>;
 
   /**
-   * Delete everyone's chats never written in (no last message) and created
-   * before `createdBefore` that hold no message and no attachment; returns
-   * their ids, sorted.
+   * invariant: anyone's chats, but only those never written in (no last
+   * message), created before `createdBefore`, that hold no message and no
+   * attachment. Returns their ids, sorted.
    */
   deleteAbandoned(createdBefore: Date): Promise<string[]>;
   /**
-   * Archive the owner's unarchived chats last updated before
-   * `updatedBefore` that have no running turn; returns their ids, sorted.
+   * invariant: only unarchived chats last updated before `updatedBefore` that
+   * have no running turn. Returns their ids, sorted.
    */
   archiveIdle(ownerSubject: string, updatedBefore: Date): Promise<string[]>;
-  /**
-   * Up to `limit` temporary chats (anyone's) last updated before `before`
-   * with no running turn, oldest first (ties by id).
-   */
+  /** invariant: anyone's; only those with no running turn; oldest first, ties by id. */
   listTemporaryIdleIds(before: Date, limit: number): Promise<string[]>;
-  /** Up to `limit` chats (anyone's) last updated before `before`, oldest first (ties by id). */
+  /** invariant: anyone's; oldest first, ties by id. */
   listIdsUpdatedBefore(before: Date, limit: number): Promise<string[]>;
-  /** Delete these chats (anyone's; what they hold cascades); returns how many went. */
+  /** invariant: anyone's; what they hold cascades. */
   deleteMany(chatIds: readonly string[]): Promise<number>;
 }

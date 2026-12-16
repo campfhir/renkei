@@ -1,14 +1,12 @@
 /**
- * Periodic Microsoft subscription health — the Graph flavor of "connectors
- * silently rot". Graph subscriptions EXPIRE by design (days, not forever),
- * so unlike the WebEx sweep this one is not just repair, it is routine
- * upkeep: renew what is near expiry, recreate what lapsed or was removed,
- * bootstrap grants that somehow never got their set (a dead-lettered
- * connect event), and run a catch-up delta round where notifications have
- * gone quiet — the scheduler-as-producer fallback.
+ * vendor: Graph subscriptions expire by design (days, not forever), so unlike
+ * the WebEx sweep this one is routine upkeep, not just repair: renew what is
+ * near expiry, recreate what lapsed or was removed, bootstrap grants that never
+ * got their set (a dead-lettered connect event), and run a catch-up delta round
+ * where notifications have gone quiet.
  *
- * Per-grant failures are logged and skipped; one revoked grant must not
- * stall the sweep for the rest.
+ * invariant: per-grant failures are logged and skipped; one revoked grant must
+ * not stall the sweep for the rest.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -25,19 +23,24 @@ import { ensureMicrosoftSubscriptions, runSubscriptionSync } from '../handlers/m
 
 const COMPONENT = 'microsoft/subscription-health';
 
-/** Whose grant is the organization's rather than a person's (@renkei/user-keys says the same). */
+/**
+ * invariant: a subject with this prefix is the organization's rather than a
+ * person's (@renkei/user-keys says the same).
+ */
 const ORGANIZATION_SUBJECT_PREFIX = 'org:';
 
-/** Same cadence as the WebEx sweep; renewal margin is 24h, so plenty. */
+/** why: same cadence as the WebEx sweep; the renewal margin is 24h, so plenty. */
 export const MICROSOFT_SUBSCRIPTION_INTERVAL_MS = 15 * 60_000;
 
-/** A cursor this stale means notifications are not arriving; catch up. */
+/**
+ * invariant: a cursor this stale means notifications are not arriving, and the
+ * sweep catches up.
+ */
 const STALE_SYNC_MS = 6 * 60 * 60 * 1000;
 
 /**
- * Delete subscriptions that exist at Graph, point at THIS deployment, and
- * have no row here. Best-effort: a failure leaves the orphan delivering,
- * which is where it already was.
+ * why: best-effort. A failure leaves the orphan delivering, which is where it
+ * already was.
  */
 async function reapOrphanedGraphSubscriptions(
   accountId: string,
@@ -67,7 +70,8 @@ async function reapOrphanedGraphSubscriptions(
 
   for (const subscription of listed.val) {
     if (known.has(subscription.id)) continue;
-    // Ours only: same origin AND this account's path segment.
+    // invariant: only ours is reaped: same origin and this account's path
+    // segment.
     const url = subscription.notificationUrl ?? '';
     if (!url.startsWith(baseUrl) || !url.includes(`/${accountId}`)) continue;
 
@@ -111,8 +115,8 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
     return;
   }
 
-  // Rows whose grant vanished (deleted outside the disconnect route) serve
-  // nobody and would never renew — drop them.
+  // why: rows whose grant vanished (deleted outside the disconnect route) serve
+  // nobody and would never renew.
   const grantKeys = new Set(grants.map((g) => g.accountId));
   const allRows = await store.webhookSubscriptions.listForProvider(MICROSOFT);
   for (const row of allRows) {
@@ -129,34 +133,33 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
     }
   }
 
-  // Someone who has not used Renkei for a week is left alone: their grant
+  // why: someone who has not used Renkei for a week is left alone. Their grant
   // cannot be opened without them, and asking every pass only fills the log.
   const away = await awayCheck(new Date());
   for (const { accountId, subject } of grants) {
-    // The organization's own Microsoft sign-ins (a SharePoint organization
-    // account, docs/organization-accounts.md) are for bots' tools alone:
-    // never subscribed to, never indexed into anybody's Library.
+    // invariant: the organization's own Microsoft sign-ins (a SharePoint
+    // organization account, docs/organization-accounts.md) are for bots' tools
+    // alone: never subscribed to, never indexed into anybody's Library.
     if (subject?.startsWith(ORGANIZATION_SUBJECT_PREFIX)) continue;
     if (away.isAway(subject)) continue;
     const owner = await whoHas(accountId);
     try {
       const access = await resolveMicrosoftAccess(accountId);
       const rows = await ensureMicrosoftSubscriptions(access, baseUrl);
-      // ensure returns only rows the user opted into — catching up on a
-      // row it withheld would index a category the user turned off.
+      // why: ensure returns only rows the user opted into. Catching up on a row
+      // it withheld would index a category the user turned off.
       const desiredIds = new Set(rows.map((row) => row.id));
 
-      // RECONCILE THE OTHER DIRECTION. A subscription can survive at Graph
-      // with no row here — a grant deleted outside the disconnect route, a
-      // restore from a backup, a database moved between hosts. Graph then
-      // delivers to it until it expires, and every delivery is a
-      // notification we cannot attribute and must drop. Deleting it is the
-      // only thing that actually stops that.
+      // why: a subscription can survive at Graph with no row here (a grant
+      // deleted outside the disconnect route, a restore from a backup, a
+      // database moved between hosts). Graph then delivers to it until it
+      // expires, and every delivery is a notification we cannot attribute and
+      // must drop. Deleting it is the only thing that stops that.
       //
-      // Scoped by notificationUrl, NOT merely by "absent from our table":
-      // one Entra app registration is commonly shared by several
-      // deployments, and a dev box reaping by table-absence alone would
-      // happily delete production's subscriptions.
+      // invariant: scoped by notificationUrl, not merely by "absent from our
+      // table". One Entra app registration is commonly shared by several
+      // deployments, and a dev box reaping by table-absence alone would delete
+      // production's subscriptions.
       await reapOrphanedGraphSubscriptions(accountId, owner, access.auth, baseUrl);
 
       const staleBefore = Date.now() - STALE_SYNC_MS;
@@ -176,8 +179,8 @@ export async function sweepMicrosoftSubscriptions(): Promise<void> {
           delta_link: row.deltaLink,
         });
         if (synced.changed > 0 || synced.removed > 0) {
-          // Loud on purpose: catch-up finding changes means notifications
-          // were being missed until now.
+          // why: a warn on purpose. Catch-up finding changes means
+          // notifications were being missed until now.
           logger.warn(
             "a catch-up delta round over {actor}'s {resource} found {changed} changed and {removed} removed item(s); notifications had been missed until now",
             {

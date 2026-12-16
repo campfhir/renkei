@@ -1,10 +1,3 @@
-/**
- * The act-preview card's rules (act-preview.model.ts): what used to be
- * proved by pressing buttons inside the card's iframe
- * (e2e/act-preview.spec.ts), plus what the card decides that no spec
- * looked at.
- */
-
 import type { ActCard } from './act-card';
 import {
   cancelDecision,
@@ -21,7 +14,6 @@ import {
   wordsView,
 } from './act-preview.model';
 
-/** The card jira_add_comment_preview draws for "Tell PROJ-12 it looks good." */
 const COMMENT: ActCard = {
   kind: 'act',
   previewId: 'pv-1',
@@ -263,7 +255,7 @@ describe('when an event or worklog happens', () => {
   });
 
   it('same day means the day as written, whatever the viewer’s time zone', () => {
-    // Early on the written day: in a zone behind UTC the start would fall
+    // why: early on the written day: in a zone behind UTC the start would fall
     // on the day before, which once made the end read in full.
     expect(eventSpan('2026-10-21T02:00:00', '2026-10-21T09:00:00')).toBe(
       'Wed, Oct 21, 2026 · 2:00 AM – 9:00 AM'

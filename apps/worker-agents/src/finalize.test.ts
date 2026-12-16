@@ -1,11 +1,3 @@
-/**
- * Chaining and the failure event, against a real database (skipped without
- * DATABASE_URL). What must hold: success starts every authorized chained
- * agent with the parent in its lineage; a cycle refuses with the reason on
- * the target trigger; failure emits exactly one run.failed event and no
- * chain.
- */
-
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import { InMemoryQueue } from '@renkei/queue';
@@ -18,7 +10,7 @@ const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 maybe('finalize hook', () => {
   jest.setTimeout(20_000);
 
-  // Every suite run seeds under its own owner and ids, so nothing needs
+  // why: every suite run seeds under its own owner and ids, so nothing needs
   // deleting afterwards and a shared database never collides.
   const suiteId = randomUUID();
   const owner = `chain-owner-${suiteId.slice(0, 8)}`;
@@ -72,7 +64,6 @@ maybe('finalize hook', () => {
   const chainTrigger = (targetAgentId: string, callerAgentId: string): Promise<string> =>
     addTrigger(targetAgentId, { kind: 'agent', config: { callerAgentId } });
 
-  /** A run created queued, then ended by its executor as succeeded. */
   async function seedFinishedRun(run: {
     agentId: string;
     lineage: string[];
@@ -102,7 +93,6 @@ maybe('finalize hook', () => {
   const seedRun = (agentId: string, lineage: string[]): Promise<string> =>
     seedFinishedRun({ agentId, lineage, triggerKind: 'manual' });
 
-  /** A run started by a WebEx event trigger, thread coordinates in state. */
   async function seedWebexRun(agentId: string): Promise<string> {
     const triggerId = await addTrigger(agentId, {
       kind: 'event',
@@ -155,7 +145,8 @@ maybe('finalize hook', () => {
     const childId = childRuns[0].id;
     const link = await getDataStore().agentRuns.findChainLink(childId);
     expect(link?.parentRunId).toBe(parentRunId);
-    // The depth is the lineage's length; the store derives one from the other.
+    // invariant: the depth is the lineage's length; the store derives one from
+    // the other.
     expect(link?.lineage).toEqual([a]);
     expect(link?.triggerKind).toBe('agent');
     const child = await getDataStore().agentRuns.findForExecution(childId);
@@ -170,8 +161,8 @@ maybe('finalize hook', () => {
   it('refuses a cycle and says so on the target trigger', async () => {
     const a = await seedAgent('cycle-a');
     const b = await seedAgent('cycle-b');
-    const backTrigger = await chainTrigger(a, b); // A runs after B — the back edge
-    // B's run was itself chained from A.
+    const backTrigger = await chainTrigger(a, b);
+
     const bRunId = await seedRun(b, [a]);
 
     const agentQueue = new InMemoryQueue();

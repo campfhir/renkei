@@ -1,10 +1,4 @@
-/**
- * `mcp/prepare` against the dev database with a scripted network: discovery
- * of the authorization server, dynamic client registration, the refusal of
- * an authorization server that is not a public address, a server that needs
- * no sign-in, and one that offers no registration. Needs DATABASE_URL and
- * TOKEN_ENCRYPTION_KEY.
- */
+/** invariant: runs only with DATABASE_URL and TOKEN_ENCRYPTION_KEY set. */
 
 import type { ServerResponse } from 'node:http';
 import { randomUUID } from 'node:crypto';
@@ -30,7 +24,6 @@ interface Answer {
   body: Record<string, unknown>;
 }
 
-/** A ServerResponse that only remembers what sendJson wrote. */
 function capture(): { response: ServerResponse; answer: () => Answer } {
   let status = 0;
   let payload = '';
@@ -56,7 +49,7 @@ function loadKey() {
 }
 
 describeDb('mcp/prepare', () => {
-  // Parsed in beforeAll: a skipped describe still runs its body, and CI has no key.
+  // why: parsed in beforeAll: a skipped describe still runs its body, and CI has no key.
   let key: ReturnType<typeof loadKey>;
   const created: string[] = [];
   const requests: { url: string; method: string; body: string }[] = [];
@@ -81,7 +74,6 @@ describeDb('mcp/prepare', () => {
     scopes_supported: ['mcp:read'],
   };
 
-  /** A server that 401s, names its resource metadata, and has the metadata above. */
   function protectedServer(overrides: { registration?: boolean } = {}) {
     return (url: string, init: RequestInit | undefined): Response => {
       if (url === `${ORIGIN}/mcp`) {
@@ -170,7 +162,7 @@ describeDb('mcp/prepare', () => {
     const stored = await getServer(server.id);
     expect(stored.ok && stored.val?.clientId).toBe('registered-client');
     expect(stored.ok && stored.val?.oauth?.tokenEndpoint).toBe(`${AUTH}/token`);
-    // The secret is sealed, and only the delegate's key opens it.
+    // security: the secret is sealed, and only the delegate's key opens it.
     const sealed = await getSealedClientSecret(server.id);
     expect(sealed.ok && sealed.val).toBeTruthy();
     expect(sealed.ok && sealed.val && decrypt(sealed.val, key)).toMatchObject({
@@ -206,7 +198,7 @@ describeDb('mcp/prepare', () => {
     expect(answer.status).toBe(502);
     expect(answer.body).toMatchObject({ error: { type: 'DISCOVERY_FAILED' } });
     expect(JSON.stringify(answer.body)).toContain('private address');
-    // Nothing was registered with a server the guard refused.
+    // security: nothing is registered with a server the guard refused.
     expect(requests.some((r) => r.url === `${AUTH}/register`)).toBe(false);
   });
 

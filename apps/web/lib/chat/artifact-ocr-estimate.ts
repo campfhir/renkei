@@ -1,12 +1,13 @@
 /**
- * How long an OCR run has left, from the runs that already finished. The
- * connector answers one call per file, so nothing is known about pages
- * still to read while a run is in flight; the estimate is the median time
- * of finished runs of about the same size (or, with too few of those, the
- * median time per byte across all of them, scaled to this file). It is
- * only a guide, and says how many runs it was built from.
+ * vendor: the OCR connector answers one call per file, so nothing is known
+ * about pages still to read while a run is in flight.
  *
- * Kept free of framework imports so the arithmetic can be tested alone.
+ * why: so the estimate is the median time of finished runs of about the same
+ * size (or, with too few of those, the median time per byte across all of them,
+ * scaled to this file). It is only a guide, and says how many runs it was built
+ * from.
+ *
+ * why: kept free of framework imports so the arithmetic can be tested alone.
  */
 
 export interface OcrSample {
@@ -15,19 +16,19 @@ export interface OcrSample {
 }
 
 export interface OcrEstimate {
-  /** Milliseconds left by the estimate, or null when there is no estimate yet. */
+  /** invariant: milliseconds; null when there is no estimate yet. */
   remainingMs: number | null;
-  /** The run has taken longer than the estimate it was given. */
+  /** invariant: the run has taken longer than the estimate it was given. */
   overdue: boolean;
-  /** The estimate's full duration, for a bar that moves with the run. */
+  /** invariant: the estimate's full duration, for a bar that moves with the run. */
   totalMs: number | null;
-  /** Finished runs the estimate was built from. */
+  /** invariant: finished runs the estimate was built from. */
   basedOn: number;
 }
 
-/** A file this many times bigger or smaller than another is not "similar" to it. */
+/** invariant: a file this many times bigger or smaller than another is not "similar" to it. */
 export const SIMILAR_SIZE_FACTOR = 2;
-/** Fewer finished runs than this give no estimate at all. */
+/** invariant: fewer finished runs than this give no estimate at all. */
 export const MIN_SAMPLES = 3;
 
 function median(values: number[]): number {
@@ -59,8 +60,8 @@ export function estimateOcrRemaining(
     );
     totalMs = perByte * sizeBytes;
   }
-  // Without an estimate, basedOn is how many finished runs there are so far,
-  // so the page can say how many more it is waiting for.
+  // why: without an estimate, basedOn is how many finished runs there are so
+  // far, so the page can say how many more it is waiting for.
   if (totalMs === null) return { remainingMs: null, overdue: false, totalMs: null, basedOn };
   const overdue = elapsedMs >= totalMs;
   return {

@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The run guards beside the org's daily cap, on a test database: one
- * owner and one event/API trigger have ceilings of their own, so neither
- * can use up the day for everyone else.
+ * why: one owner and one event/API trigger have ceilings of their own beside
+ * the org's daily cap, so neither can use up the day for everyone else.
  */
 
 let orgCap = 200;
@@ -11,7 +10,8 @@ jest.mock('@renkei/settings', () => ({
     ok: true,
     val: { agentMaxChainDepth: 3, agentMaxRunsPerDay: orgCap },
   }),
-  // Nobody here is over a token limit: these tests are about the run ceilings.
+  // why: nobody here is over a token limit; these tests are about the run
+  // ceilings.
   checkTokenLimit: async () => null,
   tokenLimitMessage: () => '',
 }));
@@ -48,7 +48,7 @@ describe('per-owner and per-trigger run ceilings', () => {
   useTestDataStore();
   beforeEach(async () => {
     orgCap = 200;
-    // Every run here is the one agent's, so it must exist.
+    // invariant: every run here is the one agent's, so it must exist.
     await getDataStore().agents.create({
       id: AGENT,
       ownerSubject: 'ann',
@@ -71,7 +71,7 @@ describe('per-owner and per-trigger run ceilings', () => {
   });
 
   it('stops one owner at their share while another owner still runs', async () => {
-    orgCap = 40; // owner ceiling 20
+    orgCap = 40; // invariant: owner ceiling 20
     for (let i = 0; i < 20; i++) {
       expect((await createAgentRun(producer, input({}))).ok).toBe(true);
     }
@@ -83,7 +83,7 @@ describe('per-owner and per-trigger run ceilings', () => {
   });
 
   it('stops an event trigger at its share, but not a schedule or a manual run', async () => {
-    orgCap = 40; // trigger ceiling 10, owner ceiling 20
+    orgCap = 40; // invariant: trigger ceiling 10, owner ceiling 20
     const trigger = '00000000-0000-4000-8000-0000000000aa';
     await getDataStore().agents.applyTriggerChanges(AGENT, {
       update: [],

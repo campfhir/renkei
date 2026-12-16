@@ -1,10 +1,9 @@
 /**
- * The worker's one resolution step: from (tenant, instance, subject) to the
- * instance's connection details plus the CALLER'S OWN decrypted credential,
- * opened under the caller's own key (user-credentials.ts). Every
- * uncertain outcome denies, and "no such instance" and "not connected"
- * are distinguished here but collapsed by the tools before a model sees
- * them (ids must not become an existence oracle).
+ * security: the credential resolved is the caller's own, opened under the
+ * caller's own key (user-credentials.ts), and every uncertain outcome
+ * denies. "No such instance" and "not connected" are distinguished here
+ * but collapsed by the tools before a model sees them, so ids do not
+ * become an existence oracle.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -25,7 +24,7 @@ export interface SubjectTarget {
   subject: string;
 }
 
-/** The enabled instance alone — for probes that carry their own credential. */
+/** why: for probes that carry their own credential and need only the enabled instance. */
 export async function resolveInstance(
   instanceId: string
 ): Promise<Result<InstanceRow, 'no_instance' | 'store'>> {
@@ -36,10 +35,9 @@ export async function resolveInstance(
 }
 
 /**
- * The instance and the person's credential. The credential is what the
- * DELEGATE opened and attached to the request (`provided`) — the one
- * process that holds a key (docs/delegate-key-design.md); a worker given
- * none has nothing to open it with and answers `not_connected`.
+ * security: `provided` is the credential the delegate opened and attached
+ * to the request. The delegate is the one process that holds a key
+ * (docs/delegate-key-design.md). A null answers `not_connected`.
  */
 export async function resolveTarget(
   target: SubjectTarget,

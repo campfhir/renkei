@@ -1,22 +1,22 @@
 /**
- * Cleaning up after a chat's work: which branches a chat may delete, and
- * deleting one on the space's host (code_git_cleanup_branch,
- * git-tools.ts, makes the call and takes the local branch and worktree
- * with it).
+ * invariant: a chat may delete only branches named for it: its own branch
+ * (`renkei/<last 12 of the chat id>`, spaces.ts's chatBranchName) and any
+ * branch starting with it and a dash (`renkei/abcdef123456-sub-…`, a
+ * sub-agent's, delegate.ts's subagentBranchName;
+ * `renkei/abcdef123456-fix-login`, one the chat made). Every other branch
+ * (the space's base branch, another chat's, a person's, `renkei/pipeline`) is
+ * refused.
  *
- * A chat may delete only branches named for it — deterministic names, so
- * the rule needs no record of who made what: its own branch
- * (`renkei/<last 12 of the chat id>`, spaces.ts's chatBranchName) and
- * any branch starting with it and a dash (`renkei/abcdef123456-sub-…`, a
- * sub-agent's, delegate.ts's subagentBranchName; `renkei/abcdef123456-fix-login`,
- * one the chat made). Every other branch — the space's base branch,
- * another chat's, a person's, `renkei/pipeline` — is refused. So is a
- * branch with an open pull request: deleting its source branch closes the
- * pull request on the host.
+ * why: the names are deterministic, so the rule needs no record of who made
+ * what.
  *
- * The remote half goes through the host's API with the chatting person's
- * own grant, as bitbucket_delete_branch does; a branch already gone is
- * not an error.
+ * vendor: deleting a pull request's source branch closes the pull request on
+ * the host, so a branch with an open one is refused too.
+ *
+ * invariant: the remote half goes through the host's API with the chatting
+ * person's own grant, as bitbucket_delete_branch does; a branch already gone
+ * is not an error. code_git_cleanup_branch (git-tools.ts) makes the call and
+ * takes the local branch and worktree with it.
  */
 
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
@@ -28,13 +28,13 @@ import { ownerRepoOf } from './github-actions';
 import { repoBase } from './bitbucket-pipelines';
 import { chatBranchName } from './spaces';
 
-/** Why the chat may not delete this branch; null when it may. */
+/** invariant: null when the chat may delete the branch. */
 export function cleanupRefusal(input: {
   branch: string;
   chatId: string;
-  /** The space's base branch, never deleted. */
+  /** invariant: the space's base branch, never deleted. */
   baseBranch: string | null;
-  /** Source branches of the repository's open pull requests. */
+  /** invariant: source branches of the repository's open pull requests. */
   openPullRequestBranches: string[];
 }): string | null {
   const own = chatBranchName(input.chatId);
@@ -56,7 +56,7 @@ export function cleanupRefusal(input: {
 
 export type RemoteDeletion = { ok: true; existed: boolean } | { ok: false; error: string };
 
-/** Delete one branch on the host, with the person's grant; a branch already gone answers existed: false. */
+/** invariant: a branch already gone answers existed: false. */
 export async function deleteRemoteBranch(input: {
   provider: string;
   repoFullName: string;

@@ -1,8 +1,3 @@
-/**
- * The configuration caches keep their own default unless
- * RENKEI_CONFIG_CACHE_TTL_MS names a usable lifetime.
- */
-
 import { configCacheTtlMs } from './config-cache';
 
 describe('configCacheTtlMs', () => {

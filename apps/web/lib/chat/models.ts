@@ -1,14 +1,9 @@
-/**
- * The org's model roster as the composer's picker sees it: enabled rows
- * only, the default flagged, and whether the model takes a thinking
- * budget. Keys never leave the database.
- */
+/** security: keys never leave the database. */
 
 import { getDataStore } from '@renkei/db';
 import { modelLimitNotes } from '@/lib/token-limits/own';
 import type { ModelOption } from './views';
 
-/** The context window an admin recorded in a model's settings, if it is a usable number. */
 function contextWindowOf(settings: unknown): number | null {
   if (typeof settings !== 'object' || settings === null || !('contextWindow' in settings)) {
     return null;
@@ -18,7 +13,8 @@ function contextWindowOf(settings: unknown): number | null {
 }
 
 export async function listChatModels(): Promise<ModelOption[]> {
-  // An image generation model cannot answer chat: never in the picker.
+  // invariant: an image generation model cannot answer chat, so it is never in
+  // the picker.
   const rows = await getDataStore().chatModels.listChatModels();
   return rows.map((row) => ({
     id: row.id,
@@ -32,9 +28,8 @@ export async function listChatModels(): Promise<ModelOption[]> {
 }
 
 /**
- * The roster as `subject`'s own picker shows it: each model they are at a
- * token limit for carries why (`limitReached`), so it can be shown as
- * unavailable before they pick it.
+ * why: each model the person is at a token limit for carries why
+ * (`limitReached`), so it can be shown as unavailable before they pick it.
  */
 export async function listChatModelsFor(subject: string): Promise<ModelOption[]> {
   const models = await listChatModels();
@@ -46,7 +41,6 @@ export async function listChatModelsFor(subject: string): Promise<ModelOption[]>
   return models.map((model) => ({ ...model, limitReached: notes.get(model.id) ?? null }));
 }
 
-/** An image generation model the org has enabled, as the chat's image tool offers it. */
 export interface ImageModelChoice {
   id: string;
   label: string;

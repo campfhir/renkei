@@ -1,14 +1,12 @@
 /**
- * The connection a person's work goes through for one product: their own
- * when they have connected it, else an organization account open to them
- * (rules.ts has the rules; this reads the rows and asks them).
+ * invariant: scopes only, read through the data store: nothing here opens
+ * a token, so a page that lists tools can ask as freely as the MCP endpoint
+ * does (rules.ts has the rules; this reads the rows and asks them).
  *
- * Scopes only, read through the data store: nothing here opens a token,
- * so a page that lists tools can ask as freely as the MCP endpoint does.
- *
- * Fails CLOSED. A person whose groups cannot be read is in no group, and
- * an account whose grant row is missing is not connected: both land on
- * "no organization account", never on one that was not meant for them.
+ * security: fails closed. A person whose groups cannot be read is in no
+ * group, and an account whose grant row is missing is not connected: both
+ * land on "no organization account", never on one that was not meant for
+ * them.
  */
 
 import { isOrganizationBot } from '@renkei/agents';
@@ -33,21 +31,23 @@ import {
   type OrganizationAccountProduct,
 } from './rules';
 
-/** Whose work it is: the person the bot works as, and who asked when that is somebody else. */
 export interface WorkFor {
   subject: string;
-  /** The person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own. */
+  /**
+   * invariant: the person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own.
+   */
   askedBy?: string | null;
-  /** The servers, orgs and accounts the bot is kept to (a run token's list); absent = every one. */
+  /**
+   * invariant: the servers, orgs and accounts the bot is kept to (a run token's list); absent means every one.
+   */
   only?: readonly string[];
 }
 
-/** A grant's row as the tool surface reads it (lib/mcp-tools/grant-row.ts). */
 type GrantRow = NonNullable<Awaited<ReturnType<typeof grantRow>>>;
 
 export interface ProductConnection {
   row: GrantRow;
-  /** The organization account the work goes through, or null when the connection is the person's own. */
+  /** invariant: null when the connection is the person's own. */
   organization: { id: string; name: string; ceiling: OrganizationAccountCeiling } | null;
 }
 
@@ -58,10 +58,9 @@ async function userOf(subject: string): Promise<AccountUser> {
 }
 
 /**
- * Everyone the work is for: the person the bot works as, then whoever
- * asked when that is somebody else. A bot the organization owns works as
- * nobody: for the person who asked it alone, and with nobody asking, for
- * the organization itself (rules.ts, `organization`).
+ * invariant: a bot the organization owns works as nobody: for the person
+ * who asked it alone, and with nobody asking, for the organization itself
+ * (rules.ts, `organization`).
  */
 export async function usersOf(work: WorkFor): Promise<AccountUser[]> {
   if (isOrganizationBot(work.subject) && work.askedBy) return [await userOf(work.askedBy)];
@@ -71,10 +70,9 @@ export async function usersOf(work: WorkFor): Promise<AccountUser[]> {
 }
 
 /**
- * The organization account of a product open to this work, with its
- * grant's row: open to the person the bot works as and, for a task
- * somebody else asked for, to that person too — a bot shared with a
- * colleague is no way around an account's list.
+ * security: open to the person the bot works as and, for a task somebody
+ * else asked for, to that person too: a bot shared with a colleague is no
+ * way around an account's list.
  */
 export async function organizationConnectionFor(
   product: OrganizationAccountProduct,
@@ -107,10 +105,10 @@ export async function organizationConnectionFor(
 }
 
 /**
- * A person's own grant for a product, if they connected it. SharePoint
- * rides the one Microsoft grant with Outlook and the rest, so a person
- * has SharePoint of their own only when that grant carries its scopes:
- * someone who connected Microsoft for mail alone has none.
+ * vendor: SharePoint rides the one Microsoft grant with Outlook and the
+ * rest, so a person has SharePoint of their own only when that grant
+ * carries its scopes: someone who connected Microsoft for mail alone has
+ * none.
  */
 export async function ownConnection(
   product: OrganizationAccountProduct,
@@ -121,7 +119,9 @@ export async function ownConnection(
   return grantsSharePoint(own.granted_scopes ?? own.requested_scopes) ? own : undefined;
 }
 
-/** A person's own connection first; the organization's account only when they have none. */
+/**
+ * invariant: a person's own connection first; the organization's account only when they have none.
+ */
 export async function connectionFor(
   product: OrganizationAccountProduct,
   work: WorkFor
@@ -132,10 +132,10 @@ export async function connectionFor(
 }
 
 /**
- * What a SharePoint account's grant is taken to carry: what was asked for
- * and granted, and of that no more than its ceiling allows. Microsoft can
- * put every scope the tenant consented to for the app into a token, mail
- * included, so the token's own list is never taken alone.
+ * vendor: Microsoft can put every scope the tenant consented to for the
+ * app into a token, mail included, so the token's own list is never taken
+ * alone: only what was asked for and granted, and of that no more than the
+ * ceiling allows.
  */
 function sharepointScopesOf(
   ceiling: OrganizationAccountCeiling,
@@ -147,12 +147,10 @@ function sharepointScopesOf(
 }
 
 /**
- * Whether one organization account, by its service account's id, may
- * still make changes for this work: a change asked earlier (an upload
- * whose file comes later) goes out only if, when it does, an account
- * signed in as that service account is still open to everyone the work is
- * for and still may make changes, and the person has not since connected
- * the product themselves.
+ * why: a change asked earlier (an upload whose file comes later) goes out
+ * only if, when it does, an account signed in as that service account is
+ * still open to everyone the work is for and still may make changes, and
+ * the person has not since connected the product themselves.
  */
 export async function organizationAccountMayChange(
   product: OrganizationAccountProduct,
@@ -172,16 +170,13 @@ export async function organizationAccountMayChange(
   );
 }
 
-/** Whether nothing that changes something may go through this connection. */
 export function readsOnly(connection: ProductConnection | undefined): boolean {
   return connection?.organization?.ceiling === 'read';
 }
 
 /**
- * The organization's accounts a person's bot could go through, by
- * connector, for the builder's choice of which to keep it to: those open
- * to them, of the products they have not connected themselves (their own
- * connection is used there, and there is nothing to choose).
+ * why: only the products they have not connected themselves: their own
+ * connection is used there, and there is nothing to choose.
  */
 export async function accountChoicesFor(
   subject: string
@@ -189,7 +184,7 @@ export async function accountChoicesFor(
   const store = getDataStore();
   const user = await userOf(subject);
   const choices: Record<string, { key: string; label: string }[]> = {};
-  // Salesforce is chosen org by org, with the bot's other servers and orgs.
+  // why: Salesforce is chosen org by org, with the bot's other servers and orgs.
   for (const product of CONNECTABLE_PRODUCTS.filter((one) => one !== 'salesforce')) {
     if (await ownConnection(product, subject)) continue;
     const open = accountsOpenTo(

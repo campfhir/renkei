@@ -1,22 +1,21 @@
 /**
- * Web crawls on the sandbox worker: the crawl (sandbox_crawls), the pages
- * it read (sandbox_crawl_pages) and the recipes saved by name
- * (sandbox_crawl_recipes). A page's content is kept as the sealed text the
- * worker hands in — sealing, opening and validating a recipe's shape are
- * the worker's. Every per-caller read names the subject; the crawler's own
- * bookkeeping goes by crawl id, and the sweeps read across callers.
+ * invariant: a page's content is kept as the sealed text the worker hands
+ * in. Sealing, opening and validating a recipe's shape are the worker's.
  * Timestamps are the caller's (`at`).
+ *
+ * security: every per-caller read names the subject. The crawler's own
+ * bookkeeping goes by crawl id, and the sweeps read across callers.
  */
 
 export interface SandboxCrawlRecord {
   id: string;
   subject: string;
   recipeName: string | null;
-  /** The recipe as stored (JSON). */
+  /** invariant: JSON, as stored. */
   recipe: unknown;
-  /** As stored: 'queued', 'running', 'completed', 'stopped' or 'failed'. */
+  /** invariant: as stored: 'queued', 'running', 'completed', 'stopped' or 'failed'. */
   status: string;
-  /** The pages still to visit, as stored (JSON). */
+  /** invariant: the pages still to visit, JSON as stored. */
   queue: unknown;
   pagesDone: number;
   pagesFailed: number;
@@ -32,7 +31,7 @@ export interface SandboxCrawlPageRecord {
   depth: number;
   status: string;
   title: string | null;
-  /** The sealed content, or null when none was kept. */
+  /** invariant: sealed; null when none was kept. */
   content: string | null;
   textChars: number;
   tableCount: number;
@@ -47,7 +46,7 @@ export interface SandboxCrawlRecipeRecord {
 }
 
 export interface SandboxCrawlStore {
-  /** A new crawl, 'queued' (`id` generated unless given). */
+  /** invariant: starts 'queued'; `id` is generated unless given. */
   create(crawl: {
     id?: string;
     subject: string;
@@ -57,13 +56,13 @@ export interface SandboxCrawlStore {
     expiresAt: Date;
   }): Promise<SandboxCrawlRecord>;
   get(subject: string, id: string): Promise<SandboxCrawlRecord | null>;
-  /** The crawler's own read of a crawl it is running. */
+  /** security: by id alone: the crawler's own read of a crawl it is running. */
   getById(id: string): Promise<SandboxCrawlRecord | null>;
-  /** The subject's crawls, newest first (ties by id), at most `limit`. */
+  /** invariant: newest first, ties by id. */
   list(subject: string, limit: number): Promise<SandboxCrawlRecord[]>;
   /**
-   * Move to `to` only from one of `from`, stamping `at` and `finishedAt`
-   * (and the error, when given); false when the crawl was in no such state.
+   * invariant: moves only from one of `from`; false when the crawl was in no
+   * such state.
    */
   transition(
     id: string,
@@ -71,27 +70,28 @@ export interface SandboxCrawlStore {
     to: string,
     change: { at: Date; finishedAt: Date | null; error?: string | null }
   ): Promise<boolean>;
-  /** The crawl's progress after one page. */
+
   progress(
     id: string,
     update: { queue: unknown; done: number; failed: number; at: Date }
   ): Promise<void>;
-  /** A new recipe, requeued, the error cleared. */
+  /** invariant: the crawl is requeued and its error cleared. */
   extend(id: string, recipe: unknown, at: Date): Promise<void>;
-  /** Record a page (or replace what an earlier visit to its URL recorded). */
+  /** invariant: a later visit to a URL replaces what the earlier one recorded. */
   putPage(crawlId: string, page: SandboxCrawlPageRecord, at: Date): Promise<void>;
-  /** The URLs a crawl has recorded pages for, sorted. */
+  /** invariant: sorted. */
   visitedUrls(crawlId: string): Promise<string[]>;
   /**
-   * A page of one of the subject's crawl's pages, by seq (ties by url),
-   * optionally only these URLs; nothing when the crawl is not the subject's.
+   * invariant: by seq, ties by url.
+   *
+   * security: nothing when the crawl is not the subject's.
    */
   pages(
     subject: string,
     crawlId: string,
     query: { urls?: string[]; offset: number; limit: number }
   ): Promise<SandboxCrawlPageRecord[]>;
-  /** Save a recipe under a name, replacing one saved before. */
+  /** invariant: a recipe saved before under the name is replaced. */
   saveRecipe(
     subject: string,
     name: string,
@@ -100,10 +100,13 @@ export interface SandboxCrawlStore {
     at: Date
   ): Promise<void>;
   recipe(subject: string, name: string): Promise<SandboxCrawlRecipeRecord | null>;
-  /** The subject's recipes, most recently saved first (ties by name). */
+  /** invariant: most recently saved first, ties by name. */
   recipes(subject: string): Promise<SandboxCrawlRecipeRecord[]>;
-  /** Crawls queued or running, untouched since `olderThan`: stopped with this error; how many. */
+  /**
+   * invariant: only crawls queued or running and untouched since `olderThan`
+   * are stopped; answers how many.
+   */
   releaseStale(olderThan: Date, change: { error: string; at: Date }): Promise<number>;
-  /** Delete crawls (and their pages) expired before `now`; how many. */
+  /** invariant: an expired crawl takes its pages with it. */
   sweepExpired(now: Date): Promise<number>;
 }

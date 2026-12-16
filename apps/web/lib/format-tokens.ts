@@ -1,4 +1,4 @@
-/** 1234 → "1.2k", 1234567 → "1.2M"; small numbers as they are. */
+/** example: 1234 → "1.2k", 1234567 → "1.2M"; small numbers as they are. */
 export function formatTokens(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
@@ -6,10 +6,11 @@ export function formatTokens(n: number): string {
 }
 
 /**
- * The inverse of formatTokens for a typed count: "200k" → 200000,
- * "1m" → 1000000, "1.5M" → 1500000, "200,000" → 200000, "200000" → 200000.
- * Null for anything that is not a positive whole number of tokens once
- * scaled, so the caller can say what it expects rather than guess.
+ * example: "200k" → 200000, "1m" → 1000000, "1.5M" → 1500000, "200,000" →
+ * 200000, "200000" → 200000.
+ *
+ * invariant: null for anything that is not a positive whole number of tokens
+ * once scaled, so the caller can say what it expects rather than guess.
  */
 export function parseTokenCount(input: string): number | null {
   const match = /^(\d+(?:\.\d+)?|\.\d+)([km])?$/.exec(input.replace(/[,_\s]/g, '').toLowerCase());

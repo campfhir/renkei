@@ -4,7 +4,6 @@ import { uploadFromRow } from './record';
 import type { UploadRecord, UploadStore } from './types';
 
 export function postgresUploads(db: () => Kysely<DB>): UploadStore {
-  /** Flips an open upload to `status` and drops its parts, in one transaction. */
   const settle = (
     uploadId: string,
     status: 'completed' | 'abandoned'
@@ -59,7 +58,7 @@ export function postgresUploads(db: () => Kysely<DB>): UploadStore {
       return row ? uploadFromRow(row) : null;
     },
     async recordPart(uploadId, index) {
-      // The insert reads the upload in the same statement, so a part is
+      // why: the insert reads the upload in the same statement, so a part is
       // never noted on an upload that was settled a moment before.
       const noted = await sql<{ id: string }>`
         WITH open AS (SELECT id FROM uploads WHERE id = ${uploadId} AND status = 'open'),

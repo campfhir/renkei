@@ -2,7 +2,7 @@ import type { Selectable } from 'kysely';
 import type { Artifacts } from '../../../db.types';
 import type { ArtifactRecord } from './types';
 
-/** Every column but the sealed text and the search index. */
+/** invariant: leaves out the sealed text and the search index. */
 export const ARTIFACT_COLUMNS = [
   'id',
   'owner_subject',
@@ -57,7 +57,7 @@ export function artifactFromRow(row: ArtifactRow): ArtifactRecord {
   };
 }
 
-/** `%` and `_` in a term are characters to find, not wildcards. */
+/** invariant: `%` and `_` in a term are characters to find, not wildcards. */
 export function likePattern(term: string): string {
   return `%${term.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }

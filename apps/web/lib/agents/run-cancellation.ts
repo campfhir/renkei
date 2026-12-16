@@ -1,23 +1,19 @@
 /**
- * The human half of stopping a run: requesting it.
+ * why: a queued run has not started, so there is nothing for the engine to
+ * wind down. It is canceled in the request (agentRuns.cancelQueued, which
+ * only applies while the run is still queued) and its queued jobs discarded,
+ * instead of waiting behind every job ahead of it in the agent's queue. The
+ * cancel request is recorded too, so a worker that claimed the run's job a
+ * moment before still stops at its first checkpoint, before any model call.
  *
- * A QUEUED run has not started, so there is nothing for the engine to wind
- * down: it is canceled here and now (agentRuns.cancelQueued, which only
- * applies while the run is still queued) and its queued jobs discarded, so
- * a cancel lands in the request instead of waiting behind every job ahead
- * of it in the agent's queue. A worker that claimed the run's job a moment
- * before still stops at its first checkpoint, before any model call: the
- * cancel request is recorded too.
+ * invariant: any other live run belongs to the engine (approvals.ts's header,
+ * the same rule). This writes `cancel_requested_at`, a one-way flag, and for
+ * a waiting run wakes an executor the way an approval decision does. A
+ * `running` run needs no wake: its one continuous executeRun call notices the
+ * flag itself between steps (engine.ts's per-step checkpoint).
  *
- * Any other live run belongs to the ENGINE (approvals.ts's header, the same
- * rule): this writes `cancel_requested_at`, a one-way flag, and for a
- * waiting run wakes an executor the same way an approval decision does. A
- * `running` run needs no wake: it is already inside its one continuous
- * executeRun call, and that call notices the flag itself between steps —
- * see engine.ts's per-step checkpoint.
- *
- * The route and the MCP tool are both callers, so the semantics live here
- * once, same reasoning as decideApproval/answerQuestion.
+ * why: the route and the MCP tool are both callers, so the semantics live
+ * here once, as with decideApproval/answerQuestion.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -29,9 +25,9 @@ import { whoIs, whichAgent } from '@/lib/log-actor';
 import { discardRunJobs } from './run-jobs';
 
 export type RequestCancelRunResult =
-  /** It was queued, and is canceled now. */
+  /** invariant: it was queued, and is canceled now. */
   | { outcome: 'canceled' }
-  /** It had started: the engine stops it at its next checkpoint. */
+  /** invariant: it had started; the engine stops it at its next checkpoint. */
   | { outcome: 'canceling' }
   | { outcome: 'already-final'; status: string }
   | { outcome: 'not-found' };
@@ -41,9 +37,9 @@ export async function requestRunCancellation(
   input: {
     agentId: string;
     runId: string;
-    /** The run's owner_subject — whose grants it acts under. */
+    /** invariant: the run's owner_subject, whose grants it acts under. */
     ownerSubject: string;
-    /** Who clicked cancel — the owner, or a grantee troubleshooting for them. */
+    /** invariant: the owner, or a grantee troubleshooting for them. */
     canceledBySubject: string;
   }
 ): Promise<RequestCancelRunResult> {
@@ -64,8 +60,8 @@ export async function requestRunCancellation(
     return { outcome: 'already-final', status: run.status };
   }
 
-  // Not started yet: cancel it outright. False means a worker started it
-  // (or it finished) in the gap above — fall through to asking the engine.
+  // why: false means a worker started it (or it finished) in the gap above;
+  // fall through to asking the engine.
   if (run.status === 'queued' && (await runs.cancelQueued(input.runId, input.canceledBySubject))) {
     await discardRunJobs(input.runId);
     await recordAgentRunOutcome({
@@ -83,12 +79,12 @@ export async function requestRunCancellation(
     return { outcome: 'canceled' };
   }
 
-  // The one-way claim: first request wins, a repeat click or a second
-  // caller racing it is a no-op rather than a second wake.
+  // invariant: the claim is one-way. The first request wins; a repeat click
+  // or a second caller racing it is a no-op rather than a second wake.
   const claimed = await runs.requestCancel(input.runId, input.canceledBySubject);
   if (!claimed) {
-    // Already requested, or it reached a terminal status in the gap above
-    // — either way there is nothing more for this call to do.
+    // why: already requested, or it reached a terminal status in the gap
+    // above. Either way there is nothing more for this call to do.
     return { outcome: 'canceling' };
   }
 
@@ -103,9 +99,9 @@ export async function requestRunCancellation(
     }
   );
 
-  // Queued and waiting runs have no worker actively driving them right
-  // now — wake one, exactly the way an approval decision does, so the
-  // flag gets noticed promptly instead of at the next unrelated poll.
+  // why: queued and waiting runs have no worker driving them right now.
+  // Waking one, the way an approval decision does, gets the flag noticed
+  // promptly instead of at the next unrelated poll.
   if (run.status === 'queued' || run.status === 'waiting') {
     await producer.enqueue({
       source: `agents:${input.agentId}`,

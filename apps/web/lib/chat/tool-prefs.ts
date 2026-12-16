@@ -1,20 +1,19 @@
 /**
- * A person's own default toolsets — the connectors a brand new chat (or a
- * space-less chat whose space has none either) starts with, before
- * anyone has picked a toolset for that specific chat; and, apart from it,
- * the connectors a NEW CODE SPACE is given the moment it is created
- * (code/spaces/route.ts copies it onto the space, so a later change
- * to the preference leaves existing spaces as they are). Two keys, one
- * shape: a developer's default has nothing to do with the chat default a
- * person saved for mail and tickets.
+ * invariant: two keys, one shape. One is the connectors a brand new chat
+ * starts with, before anyone has picked a toolset for that specific chat; the
+ * other is the connectors a new code space is given the moment it is created
+ * (app/api/code/spaces/route.ts copies it onto the space, so a later change
+ * to the preference leaves existing spaces as they are). A developer's
+ * default has nothing to do with the chat default a person saved for mail and
+ * tickets.
  *
- * Stored in @renkei/user-prefs's key/value table (`user_preferences`) under
- * its own key, the same way every other preference is added — no migration,
- * just a key and a parser. Kept here rather than in that package because
- * only apps/web ever needs it: a chat's toolset is a web/chat concept the
- * agents worker has no reason to read, unlike notification prefs.
+ * why: stored in @renkei/user-prefs's key/value table (`user_preferences`)
+ * under its own key, so no migration, just a key and a parser. Kept here
+ * rather than in that package because only apps/web ever needs it: a chat's
+ * toolset is a web/chat concept the agents worker has no reason to read,
+ * unlike notification prefs.
  *
- * Same shape and cache discipline as packages/user-prefs/src/index.ts: a
+ * invariant: same cache discipline as packages/user-prefs/src/index.ts: a
  * short in-memory cache for the hot path (resolved on every turn), `fresh`
  * for a caller that must see its own just-written value, and only a
  * successful read is ever cached.
@@ -30,9 +29,8 @@ import {
   type ToolDefaultsKind,
 } from './tool-config';
 
-/** The ordinary chat default's key, next to 'notifications' in the same table. */
 export const CHAT_TOOLS_PREF_KEY = 'chatTools';
-/** The code space default's key: what a new code space inherits. */
+
 export const CODE_SPACE_TOOLS_PREF_KEY = 'codeSpaceTools';
 
 function prefKey(kind: ToolDefaultsKind): string {
@@ -51,11 +49,9 @@ const cache = new Map<string, CacheEntry>();
 const cacheKey = (subject: string, kind: ToolDefaultsKind) => `${subject} ${kind}`;
 
 /**
- * This person's saved default toolset, or null when they have never set one
- * (a new chat then falls through to the space's toolset, then the core
- * set — see effectiveToolConfig).
+ * invariant: null when they have never set one.
  *
- * Never fails loudly: a database problem yields null, the same as "no
+ * why: never fails loudly. A database problem yields null, the same as "no
  * preference saved", because refusing to start a turn over an unreadable
  * preference would be a worse failure than starting it with the core set.
  */
@@ -79,7 +75,7 @@ export async function getDefaultChatTools(
   return value;
 }
 
-/** Save, or clear (pass null) this person's default toolset of that kind. */
+/** invariant: passing null clears it. */
 export async function setDefaultChatTools(
   subject: string,
   config: ChatToolConfig | null,

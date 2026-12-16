@@ -9,7 +9,7 @@ import {
 } from './permissions';
 
 function unknownPermission(): AdManagerPermission {
-  // A runtime-invalid id, produced without an `as` assertion: JSON.parse
+  // why: a runtime-invalid id, produced without an `as` assertion: JSON.parse
   // returns `any`, which satisfies this function's declared return type
   // without a cast.
   return JSON.parse('"nope"');

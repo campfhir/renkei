@@ -1,14 +1,12 @@
 /**
- * A sub-agent that works a task of the chat's task list, shared by
- * `chat_delegate` (chat-delegate.ts) and a code space's `code_delegate`
- * (lib/code/delegate.ts): the task goes in progress when the sub-agent
- * starts, its report completes the task (or fails it), and — in the
- * background — the delegating call answers at once while the sub-agent
- * works on, so the assistant's own calls carry on and, once it suspends
- * on `chat_task_wait` (tasks/wake.ts), the chat is idle for the person to
- * write in. A background sub-agent ends with the process's shutdown, or
- * when its task is finished from elsewhere: cancelling the task in the
- * tasks dialog is how a person stops one.
+ * why: in the background the delegating call answers at once while the
+ * sub-agent works on, so the assistant's own calls carry on and, once it
+ * suspends on `chat_task_wait` (tasks/wake.ts), the chat is idle for the
+ * person to write in.
+ *
+ * invariant: a background sub-agent ends with the process's shutdown, or when
+ * its task is finished from elsewhere. Cancelling the task in the tasks
+ * dialog is how a person stops one.
  */
 
 import type { McpToolResult } from '@renkei/mcp-client';
@@ -20,13 +18,14 @@ import { descendantsOf, findTask, isFinished, taskRef, type ChatTaskView } from 
 import { changeTask, listTasks } from './tasks/store';
 import { wakeSoon } from './tasks/wake';
 
-/** Where a sub-agent's answer turns from the run's counts to its report (subagent.ts). */
+/**
+ * invariant: where a sub-agent's answer turns from the run's counts to its
+ * report, as subagent.ts writes it.
+ */
 const REPORT_MARKER = '\n\nReport:\n';
 
-/** How often a background sub-agent looks at whether its task was finished under it. */
 export const TASK_CANCEL_POLL_MS = 10_000;
 
-/** What a sub-agent working a task is told about it; `besides` names what else it does. */
 export function taskNote(task: ChatTaskView, besides = 'Besides reading'): string {
   return `You are working task ${taskRef(task)} of the assistant's task list: “${task.title}”${
     task.detail ? ` (${task.detail})` : ''
@@ -37,15 +36,10 @@ export function taskNote(task: ChatTaskView, besides = 'Besides reading'): strin
   )} on its own; if the task cannot be done, say so plainly in the report and it is marked failed.`;
 }
 
-/** Whether a delegating call named a task at all. */
 export function namesTask(ref: unknown): boolean {
   return ref !== undefined && ref !== null && ref !== '';
 }
 
-/**
- * The task a sub-agent is to work: it must be open and free to start, and
- * it goes in progress now.
- */
 export async function startLinkedTask(
   context: LocalToolContext,
   ref: unknown
@@ -69,9 +63,8 @@ export async function startLinkedTask(
 }
 
 /**
- * The sub-agent reported (or failed): its task completes with the report,
- * or fails with the reason — unless it was finished meanwhile (the
- * sub-agent's own call, the person's cancel). Then any wait looks again.
+ * invariant: a task finished meanwhile (the sub-agent's own call, the
+ * person's cancel) is left as it is.
  */
 export async function settleLinkedTask(
   context: LocalToolContext,
@@ -84,10 +77,12 @@ export async function settleLinkedTask(
     const said = outcome.content
       .flatMap((block) => (block.type === 'text' ? [block.text] : []))
       .join('\n');
-    // The task keeps the report itself, not the run's counts above it (subagent.ts's report()).
+    // why: the task keeps the report itself, not the run's counts above it
+    // (subagent.ts's report()).
     const marker = said.indexOf(REPORT_MARKER);
     const report = (marker >= 0 ? said.slice(marker + REPORT_MARKER.length) : said).trim();
-    // Subtasks the sub-agent left open would refuse the completion: they end with it.
+    // why: subtasks the sub-agent left open would refuse the completion, so
+    // they end with it.
     for (const sub of descendantsOf(taskId, tasks).filter((t) => !isFinished(t.status))) {
       await changeTask(context.chatId, context.cipher, sub.id, { status: 'cancelled' }, new Date());
     }
@@ -121,10 +116,8 @@ export async function settleLinkedTask(
 }
 
 /**
- * Run a sub-agent on its task in the background and answer at once: the
- * turn may go on, or end (and suspend on chat_task_wait), while it works.
- * Its stop is the process's shutdown or its task being finished under it
- * (cancelled by the person), never the turn's Stop; the turn's tool
+ * invariant: its stop is the process's shutdown or its task being finished
+ * under it (cancelled by the person), never the turn's Stop. The turn's tool
  * surface is held open until it is done.
  */
 export function startInBackground(

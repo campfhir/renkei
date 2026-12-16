@@ -3,11 +3,10 @@ import { everyTargetKnown } from './progress';
 import { COACH_MARK_TOURS, tourById } from './tours';
 
 /**
- * The registry is product copy checked in as code; this is what keeps it
- * honest. A tour with a duplicate id would share a progress row with
- * another; a step pointing at an anchor nothing carries would show a
- * centred card where a spotlight was meant; a version of 0 would never
- * outrank a stored row.
+ * why: the registry is product copy checked in as code. A tour with a
+ * duplicate id would share a progress row with another; a step pointing at an
+ * anchor nothing carries would show a centred card where a spotlight was
+ * meant; a version of 0 would never outrank a stored row.
  */
 describe('the tour registry', () => {
   it('has at least the welcome tour, first, pinned to the home feed', () => {
@@ -35,8 +34,9 @@ describe('the tour registry', () => {
   it('pins every auto-start tour to at least one anchor, all of them known', () => {
     for (const tour of COACH_MARK_TOURS) {
       expect(tour.startPath.startsWith('/')).toBe(true);
-      // A tour that requires nothing belongs on every page; one that starts
-      // unasked must say where it belongs, or it would greet every visit.
+      // why: a tour that requires nothing belongs on every page; one that
+      // starts unasked must say where it belongs, or it would greet every
+      // visit.
       if (tour.autoStart) expect(tour.requires?.length ?? 0).toBeGreaterThan(0);
       expect(everyTargetKnown(tour.requires ?? [])).toBe(true);
     }

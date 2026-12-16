@@ -1,10 +1,8 @@
 /**
- * How a preview card names a person it was given by accountId.
- *
- * An email or a name is already something a person recognises, so it is left
- * alone. An accountId is a handle for the call, never wording: it is read
- * back as the person's display name, and when that cannot be read the card
- * says `generic` instead.
+ * why: an email or a name is already something a person recognises, so it is
+ * left alone. An accountId is a handle for the call, never wording: it is read
+ * back as the person's display name, and when that cannot be read the card says
+ * `generic` instead.
  */
 
 import { looksLikeAccountId } from './resolve-user';

@@ -1,8 +1,3 @@
-/**
- * Reading a table out of separated text: a CSV or TSV file, or what a
- * person pasted into a message.
- */
-
 import { detectSeparator, parseDelimited, tableInText } from './delimited';
 import { cellOfText, columnNames, tableText, type DataTable } from './table';
 
@@ -57,7 +52,7 @@ describe('separated text', () => {
     expect(detectSeparator('a\tb\n1\t2')).toBe('\t');
     expect(detectSeparator('a;b\n1;2')).toBe(';');
     expect(detectSeparator('a|b\n1|2')).toBe('|');
-    // A comma inside every field of a tab-separated table does not fool it.
+    // why: a comma inside every field of a tab-separated table must not win.
     expect(detectSeparator('Name\tPlace\nAda, L\tLondon, UK')).toBe('\t');
   });
 
@@ -122,7 +117,7 @@ describe('a table in a message', () => {
 
   it('is nothing when the message holds none', () => {
     expect(tableInText('Chart the sales, please.')).toBeNull();
-    // One line with a comma in it is a sentence.
+    // why: one line with a comma in it is a sentence, not a table.
     expect(tableInText('Hello, world')).toBeNull();
   });
 });

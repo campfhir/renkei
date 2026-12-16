@@ -1,9 +1,3 @@
-/**
- * Which kind of chat session a chat is, for the person's lists
- * (permission-prefs.ts) and the tool rules (tool-decision.ts): a code
- * space's chat, a chat space's chat, or an ordinary chat.
- */
-
 import { getSpaceRow, type SpaceRow } from './spaces';
 import type { ChatSessionKind } from './permission-rules';
 
@@ -12,7 +6,6 @@ export function sessionKindOf(space: Pick<SpaceRow, 'kind'> | null): ChatSession
   return space.kind === 'code' ? 'code' : 'space';
 }
 
-/** A chat's kind and its space, read once. */
 export async function chatSession(chat: {
   spaceId: string | null;
 }): Promise<{ kind: ChatSessionKind; space: SpaceRow | null }> {

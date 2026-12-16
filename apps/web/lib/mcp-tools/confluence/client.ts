@@ -1,21 +1,18 @@
 /**
- * Confluence Cloud REST client, over the caller's own delegated grant on
- * the third Atlassian app ("Renkei Confluence"). Follows the Outlook/
- * WebEx/Zoom pattern, not the Jira/JSM one: Confluence is a different
- * product with its own gateway path
- * (api.atlassian.com/ex/confluence/{cloudId}/wiki/...), so there's no
- * benefit to reusing Jira's apiBaseUrl/jiraAuth context-swap trick —
- * each tool call resolves its own access fresh from the grant. The token
- * itself lives in the delegate worker (docs/delegate-key-design.md): the
- * `auth` fetcher here is what attaches it, refreshes it when due and
- * retries a 401.
+ * why: this follows the Outlook/WebEx/Zoom pattern, not the Jira/JSM one.
+ * Confluence is a different product with its own gateway path
+ * (api.atlassian.com/ex/confluence/{cloudId}/wiki/...), so there's no benefit
+ * to reusing Jira's apiBaseUrl/jiraAuth context-swap trick; each tool call
+ * resolves its own access fresh from the grant. The token itself lives in the
+ * delegate worker (docs/delegate-key-design.md): the `auth` fetcher here is
+ * what attaches it, refreshes it when due and retries a 401.
  *
- * Confluence's v2 REST API (`/wiki/api/v2/...`) is the intended target,
- * but has real gaps a new integration has to route around: no v2 search,
- * no v2 attachment upload, unreliable v2 drafts/move. Both API versions
- * live under the same `/wiki` gateway prefix, so `confluenceGet`/etc. take
- * the full sub-path (`/api/v2/pages` or `/rest/api/search`) rather than
- * having two separate client instances.
+ * vendor: Confluence's v2 REST API (`/wiki/api/v2/...`) is the intended
+ * target, but has real gaps a new integration has to route around: no v2
+ * search, no v2 attachment upload, unreliable v2 drafts/move. Both API
+ * versions live under the same `/wiki` gateway prefix, so
+ * `confluenceGet`/etc. take the full sub-path (`/api/v2/pages` or
+ * `/rest/api/search`) rather than having two separate client instances.
  */
 
 import { ATLASSIAN_CONFLUENCE, readAtlassianMetadata } from '@renkei/provider-grants';
@@ -38,28 +35,28 @@ import {
 
 export interface ConfluenceAccess {
   /**
-   * The fetcher every call goes out through. Production's is the delegate's
-   * for the caller's grant (Bearer attached there); a personal API token
-   * (see ../test-support/atlassian-sandbox.ts's `patConfluenceAuth`)
-   * authenticates with Basic auth instead — confirmed directly against the
-   * sandbox that a personal token does NOT work as a Bearer token (404 on
-   * both the bare `/wiki/...` path and the `/ex/confluence/{cloudId}/wiki/...`
-   * gateway). Carrying a fetcher here, rather than building a header inline
-   * in confluenceRequest, is what makes that swappable.
+   * why: carrying a fetcher here, rather than building a header inline in
+   * confluenceRequest, is what makes the authentication swappable.
+   * Production's is the delegate's for the caller's grant (Bearer attached
+   * there); a personal API token (see ../test-support/atlassian-sandbox.ts's
+   * `patConfluenceAuth`) authenticates with Basic auth instead.
+   *
+   * vendor: a personal token does NOT work as a Bearer token: 404 on both the
+   * bare `/wiki/...` path and the `/ex/confluence/{cloudId}/wiki/...` gateway
+   * (confirmed directly against the sandbox).
    */
   auth: AuthedFetch;
   cloudId: string;
   accountId: string;
 }
 
-/** The caller's Confluence grant as a fetcher, plus its cloud id. */
 export async function resolveConfluenceAccess(
   context: MCPToolContext
 ): Promise<ConfluenceAccess | string> {
   if (!context.subject) return 'No signed-in subject on this MCP session.';
 
-  // The caller's own grant, or the organization's account where the
-  // surface was built on one (the caller has connected none themselves).
+  // invariant: the caller's own grant, or the organization's account where
+  // the surface was built on one (the caller has connected none themselves).
   const ref = context.confluenceOrganizationAccountId
     ? { provider: ATLASSIAN_CONFLUENCE, accountId: context.confluenceOrganizationAccountId }
     : { provider: ATLASSIAN_CONFLUENCE, subject: context.subject };
@@ -89,7 +86,7 @@ function describeStatus(status: number): string {
   return `Confluence API answered ${status}`;
 }
 
-/** Cap a logged body: enough to diagnose, bounded against megabyte payloads. */
+/** why: enough to diagnose, bounded against megabyte payloads. */
 function truncateForLog(text: string): string {
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
@@ -104,12 +101,13 @@ async function confluenceRequest(
 ): Promise<{ ok: true; response: Response } | { ok: false; error: string }> {
   const jsonBody = init?.json !== undefined ? JSON.stringify(init.json) : undefined;
   const body = jsonBody ?? init?.body;
-  // Uploads (FormData) get the long budget; a missing deadline here used to
-  // turn a stalled upstream into a tool call that never returned.
+  // why: uploads (FormData) get the long budget. A missing deadline here used
+  // to turn a stalled upstream into a tool call that never returned.
   const timeoutMs = body instanceof FormData ? UPLOAD_TIMEOUT_MS : REQUEST_TIMEOUT_MS;
   let response: Response;
   try {
-    // No Authorization here: the fetcher's owner (the delegate) attaches it.
+    // why: no Authorization here: the fetcher's owner (the delegate) attaches
+    // it.
     response = await access.auth(
       `${ATLASSIAN_GATEWAY}/confluence/${access.cloudId}/wiki${pathAndQuery}`,
       {
@@ -143,8 +141,8 @@ async function confluenceRequest(
         : 'Could not reach api.atlassian.com',
     };
   }
-  // The delegate's own refusal never reached Confluence — say so in the
-  // resolver's words rather than as a Confluence status.
+  // why: the delegate's own refusal never reached Confluence, so say so in
+  // the resolver's words rather than as a Confluence status.
   const refusal = delegateRefusal(response);
   if (refusal) {
     logger.warn(
@@ -189,7 +187,7 @@ export async function confluenceGet(
   return { ok: true, body: body as Record<string, unknown> };
 }
 
-/** POST/PUT with a JSON body; 204 answers have no body. */
+/** vendor: 204 answers have no body. */
 async function confluenceWrite(
   method: 'POST' | 'PUT',
   scope: ConfluenceLogScope,
@@ -205,7 +203,7 @@ async function confluenceWrite(
   try {
     body = JSON.parse(text);
   } catch {
-    // no body worth parsing
+    // why: no body worth parsing.
   }
   return {
     ok: true,
@@ -243,10 +241,10 @@ export async function confluenceDelete(
 }
 
 /**
- * Upload a file to the v1-only multipart attachment endpoint — v2
- * attachments are read/delete only, so this is the sole write path.
- * Confluence requires the `X-Atlassian-Token: nocheck` header on this
- * endpoint or it refuses the request as a possible CSRF.
+ * vendor: v2 attachments are read/delete only, so the v1-only multipart
+ * attachment endpoint is the sole write path. Confluence requires the
+ * `X-Atlassian-Token: nocheck` header on this endpoint or it refuses the
+ * request as a possible CSRF.
  */
 export async function confluenceUpload(
   scope: ConfluenceLogScope,
@@ -288,7 +286,10 @@ export function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** Version numbers, counts, and the like are numbers, not strings — str() would silently return ''. */
+/**
+ * why: version numbers, counts, and the like are numbers, not strings; str()
+ * would silently return ''.
+ */
 export function num(value: unknown): string {
   return typeof value === 'number' ? String(value) : '';
 }

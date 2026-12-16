@@ -1,21 +1,19 @@
 /**
- * `key:value` filters over a knowledge chunk's metadata, compiled to SQL.
+ * why: the `key:value` syntax and its parser are bored-logs', the same thing
+ * the activity log search speaks, so anyone who has filtered logs here already
+ * knows how to filter knowledge. Only the compilation is ours: logs match
+ * against their attributes table, these against `knowledge_chunks.metadata`. It
+ * lives here because the store's Postgres side is what runs it;
+ * @renkei/knowledge re-exports it alongside `splitQuery`.
  *
- * The syntax and its parser are bored-logs' — the same thing the activity log
- * search speaks, so anyone who has filtered logs here already knows how to
- * filter knowledge. Only the COMPILATION is ours: logs match against their
- * attributes table, and these match against `knowledge_chunks.metadata`.
- * (@renkei/knowledge re-exports this alongside `splitQuery`; it lives here
- * because the store's Postgres side is what runs it.)
+ * why: the tree type is declared structurally rather than imported, so the
+ * knowledge layer takes no dependency on a logging library for a three-member
+ * union. The web app parses; this compiles.
  *
- * The tree type is declared structurally rather than imported, so the
- * knowledge layer does not take a dependency on a logging library for the
- * sake of a three-member union. The web app parses; this compiles.
- *
- * A bare word is NOT handled here. The parser turns bare words into
- * `$message` leaves, and the caller lifts those out to use as the semantic
- * query — searching the vector is what a bare word means, and no amount of
- * SQL over metadata would do that job.
+ * invariant: a bare word is not handled here. The parser turns bare words into
+ * `$message` leaves and the caller lifts those out as the semantic query:
+ * searching the vector is what a bare word means, and no SQL over metadata
+ * would do that job.
  */
 
 import { sql, type RawBuilder } from 'kysely';
@@ -34,7 +32,7 @@ export type MetadataFilterExpr =
   | { type: 'or'; nodes: MetadataFilterExpr[] }
   | { type: 'filter'; filter: MetadataFilterToken };
 
-/** The key bored-logs gives a bare, un-keyed word. */
+/** vendor: the key bored-logs gives a bare, un-keyed word. */
 export const FREE_TEXT_KEY = '$message';
 
 function escapeLike(value: string): string {
@@ -42,20 +40,18 @@ function escapeLike(value: string): string {
 }
 
 /**
- * One comparison against `metadata`.
- *
- * Values are compared as TEXT via `->>`, which is what makes this work
- * uniformly across the shapes connectors actually write: a string compares
- * directly, and an array (mail's `to`, its `cc`) renders as its JSON text,
- * so `to:evan` matches a recipient list without needing a separate array
- * path. Numbers additionally get a numeric comparison when both sides look
- * numeric, so `version:>3` orders as a person expects rather than as
- * strings do.
+ * why: values are compared as text via `->>`, which works across the shapes
+ * connectors write: a string compares directly, and an array (mail's `to`, its
+ * `cc`) renders as its JSON text, so `to:evan` matches a recipient list without
+ * a separate array path. When both sides look numeric the comparison is numeric
+ * as well, so `version:>3` orders as a person expects rather than as strings
+ * do.
  */
 function leaf(token: MetadataFilterToken): RawBuilder<boolean> {
-  // Keys come from user input and cannot be parameterised as identifiers —
-  // but they are not identifiers here: `->>` takes the key as a VALUE, so
-  // it parameterises like any other. No injection surface, no escaping.
+  // security: keys come from user input and cannot be parameterised as
+  // identifiers, but they are not identifiers here: `->>` takes the key as a
+  // value, so it parameterises like any other. No injection surface, no
+  // escaping.
   const key = token.key;
   const value = token.value;
 
@@ -63,8 +59,8 @@ function leaf(token: MetadataFilterToken): RawBuilder<boolean> {
   if (token.operator === 'contains') {
     comparison = sql<boolean>`metadata ->> ${key} ILIKE ${`%${escapeLike(value)}%`} ESCAPE '\\'`;
   } else if (token.operator === '=') {
-    // Case-insensitive on purpose: nobody types "ENG-787" and means to miss
-    // "eng-787", and every value here is a name or an id, not a password.
+    // why: case-insensitive on purpose. Nobody types "ENG-787" and means to
+    // miss "eng-787", and every value here is a name or an id, not a password.
     comparison = sql<boolean>`lower(metadata ->> ${key}) = lower(${value})`;
   } else {
     const numeric = Number(value);
@@ -79,18 +75,18 @@ function leaf(token: MetadataFilterToken): RawBuilder<boolean> {
       : sql<boolean>`metadata ->> ${key} ${operator} ${value}`;
   }
 
-  // A negated filter must also match rows that lack the key entirely:
-  // "not from Evan" is true of a document with no `from` at all, and the
-  // SQL NULL from a missing key would otherwise silently exclude it.
+  // why: a negated filter must also match rows that lack the key entirely. "not
+  // from Evan" is true of a document with no `from` at all, and the SQL NULL
+  // from a missing key would otherwise silently exclude it.
   return token.negated
     ? sql<boolean>`(metadata ->> ${key} IS NULL OR NOT (${comparison}))`
     : comparison;
 }
 
 /**
- * The whole tree as one boolean fragment, or null when it says nothing —
- * a caller uses null to mean "no metadata narrowing", keeping the unfiltered
- * query plan byte-identical to what it was before this existed.
+ * invariant: null when the tree says nothing. A caller takes null as "no
+ * metadata narrowing", which keeps the unfiltered query plan byte-identical to
+ * what it was before this existed.
  */
 export function compileMetadataFilter(
   expr: MetadataFilterExpr | null | undefined

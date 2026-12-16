@@ -5,11 +5,12 @@ import { requireLogCipher, type LogCipher } from './log-encryption';
 import packageJson from '../package.json';
 
 /**
- * The sandbox worker's logger — the same stack and env contract as
- * apps/worker-fileshares' and apps/worker-onbase's (console + Postgres/HTTP
- * persistence, component attributes), with THIS package's identity stamped
- * on every row so a log line names which process produced it. Structure
- * mirrors apps/worker-fileshares/src/logger.ts; the workers evolve together.
+ * why: this package's identity is stamped on every row so a log line names
+ * which process produced it.
+ *
+ * invariant: the same stack and env contract as apps/worker-fileshares'
+ * and apps/worker-onbase's. Structure mirrors
+ * apps/worker-fileshares/src/logger.ts; the workers evolve together.
  */
 const commit = process.env.GIT_COMMIT;
 const version = commit ? `${packageJson.version}+${commit}` : packageJson.version;
@@ -33,7 +34,7 @@ logger.addAdapter(
   })
 );
 
-/** See apps/worker/src/logger.ts — same two shapes, chosen by LOG_SHIP_ENDPOINT. */
+/** invariant: the same two shapes as apps/worker/src/logger.ts, chosen by LOG_SHIP_ENDPOINT. */
 export async function attachPersistentLogging(): Promise<void> {
   const endpoint = process.env.LOG_SHIP_ENDPOINT;
   if (endpoint) {
@@ -41,7 +42,7 @@ export async function attachPersistentLogging(): Promise<void> {
     return;
   }
 
-  // A sandbox made for one scope has no database to write its log to: it
+  // why: a sandbox made for one scope has no database to write its log to. It
   // ships it (LOG_SHIP_ENDPOINT, handed over sealed with the rest of its
   // environment) or, without that, logs to its console alone.
   if (process.env.SANDBOX_ORCHESTRATED === '1') {
@@ -63,9 +64,9 @@ export async function attachPersistentLogging(): Promise<void> {
     );
     return;
   }
-  // Encryption is mandatory on the direct-Postgres path: a missing or malformed
-  // key is fatal, never a silent plaintext downgrade, so crash rather than write
-  // secure() bodies in the clear.
+  // security: encryption is mandatory on the direct-Postgres path. A missing
+  // or malformed key is fatal, never a silent plaintext downgrade, so crash
+  // rather than write secure() bodies in the clear.
   let cipher: LogCipher;
   try {
     cipher = requireLogCipher();
@@ -124,7 +125,7 @@ function attachHttpShipping(endpoint: string): void {
       ? { clientId: process.env.LOG_SHIP_CLIENT_ID ?? 'renkei-worker-sandbox', signingKeys }
       : {},
     onError: (err) => {
-      // Raw console on purpose: logger.error here would enqueue the failure
+      // why: raw console on purpose. logger.error here would enqueue the failure
       // report into this same adapter, which is currently failing.
       console.error('[worker-sandbox/log-ship] delivery failed', err);
     },
@@ -138,7 +139,7 @@ function attachHttpShipping(endpoint: string): void {
   });
 }
 
-/** LOG_SHIP_SIGNING_KEYS: the JWK pair `generate:log-ship-keys` prints. */
+/** invariant: LOG_SHIP_SIGNING_KEYS is the JWK pair `generate:log-ship-keys` prints. */
 function parseSigningKeys(): E2ESigningKeysJwk | undefined {
   const raw = process.env.LOG_SHIP_SIGNING_KEYS;
   if (!raw) return undefined;

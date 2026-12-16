@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The generated tools' contract: a schema per operation built from its
- * own fields, exact request construction (path substitution, query
- * encoding, XML-by-staged-file / text / form / multipart bodies), registration by kind,
- * the exposure gate, and the destructive preview/confirm pair — driven
- * through registerOperationTools with a scripted runtime.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import { MIRTH_OPERATIONS, MIRTH_PERMISSION_IDS } from '@renkei/connector-mirth';
@@ -46,7 +39,8 @@ describe('inputSchemaFor', () => {
       schema.safeParse({ instanceId: INSTANCE_ID, channelId: 'c1', messageId: '5' }).success
     ).toBe(false);
     expect(schema.safeParse({ instanceId: INSTANCE_ID, channelId: 'c1' }).success).toBe(false);
-    // metaDataId is a connector reference: an int id, or a connector name.
+    // invariant: metaDataId is a connector reference: an int id, or a
+    // connector name.
     expect(
       schema.safeParse({ instanceId: INSTANCE_ID, channelId: 'c1', messageId: 5, metaDataId: true })
         .success
@@ -81,7 +75,8 @@ describe('inputSchemaFor', () => {
   it('requires a body document where the operation needs one, and form fields where it takes a form', () => {
     const alert = inputSchemaFor(byTool('create_alert'));
     expect(alert.safeParse({ instanceId: INSTANCE_ID }).success).toBe(false);
-    // The document is the id of the staged file that holds it, never the XML itself.
+    // invariant: the document is the id of the staged file that holds it,
+    // never the XML itself.
     expect(alert.safeParse({ instanceId: INSTANCE_ID, alertModelFileId: 'f1' }).success).toBe(true);
     expect(alert.safeParse({ instanceId: INSTANCE_ID, alertModel: '<alertModel/>' }).success).toBe(
       false
@@ -375,7 +370,8 @@ describe('registerOperationTools', () => {
       confirmTool: 'mirth_delete_alert_confirm',
       confirmArgs: { instanceId: INSTANCE_ID, alertId: 'a1' },
     });
-    // The card names the alert (or says "An alert"); it never shows the id.
+    // invariant: the card names the alert (or says "An alert"); it never
+    // shows the id.
     expect(JSON.stringify(preview.structuredContent?.fields)).toContain('An alert');
     expect(JSON.stringify(preview.structuredContent?.fields)).not.toContain('a1"');
     expect(calls).toEqual([]);

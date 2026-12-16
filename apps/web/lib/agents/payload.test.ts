@@ -1,11 +1,11 @@
 /**
- * The payload boundary's rejections, which are the only words a caller
- * writing a definition by hand (over MCP, or against the REST routes) gets:
- * a draft that fails the structural guard never reaches the validator's
- * per-path messages, so the reason has to travel with the refusal.
+ * why: the payload boundary's rejections are the only words a caller writing
+ * a definition by hand (over MCP, or against the REST routes) gets. A draft
+ * that fails the structural guard never reaches the validator's per-path
+ * messages, so the reason has to travel with the refusal.
  *
- * Entries here are always {draft, enabled} — the MCP tools wrap a bare
- * draft into one before calling this.
+ * invariant: entries here are always {draft, enabled}; the MCP tools wrap a
+ * bare draft into one before calling this.
  */
 
 import { parseAgentPayload } from './payload';

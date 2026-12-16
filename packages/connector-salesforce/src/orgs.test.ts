@@ -98,7 +98,6 @@ describe('Salesforce connectors (one per org)', () => {
     expect(
       validateOrg({ name: 'uat', myDomain: 'z.my.salesforce.com', clientId: 'k' }, orgs)
     ).toMatchObject({ ok: false });
-    // Editing keeps the key, and may keep its own domain and name.
     expect(
       validateOrg(
         { name: 'Live', myDomain: 'acme.my.salesforce.com', clientId: 'k2' },
@@ -113,7 +112,7 @@ describe('Salesforce connectors (one per org)', () => {
     expect(orgKeyOf('--UAT--')).toBe('uat');
     expect(orgKeyOf('!!!')).toBe('org');
     expect(orgKeyOf(`${'a'.repeat(39)} b`)).toBe('a'.repeat(39));
-    // A long run of dashes is where /^-+|-+$/ backtracked.
+    // why: a long run of dashes is where /^-+|-+$/ backtracked.
     const started = Date.now();
     orgKeyOf(`${'-'.repeat(50_000)}x`);
     expect(Date.now() - started).toBeLessThan(200);

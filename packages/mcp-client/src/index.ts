@@ -1,8 +1,6 @@
 /**
- * @renkei/mcp-client — the in-house MCP caller: an HTTP JSON-RPC client
- * for the app's own endpoint and the run-token minting that authenticates
- * it. Shared by the agents worker (runs) and the web app (chat turns) so
- * both go through every gate the endpoint applies.
+ * security: shared by the agents worker (runs) and the web app (chat turns)
+ * so both go through every gate the app's own MCP endpoint applies.
  */
 
 export {

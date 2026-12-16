@@ -1,12 +1,10 @@
 /**
- * The JSM side of components.
- *
- * The asymmetry these pin down: a service desk request can only carry a
- * field its REQUEST TYPE declares, so "the project has a Billing component"
- * and "this request can be filed under Billing" are different questions.
- * Answering the first when asked the second is how a component silently
- * fails to land — the servicedeskapi rejects the whole payload for a field
- * the form does not have, which would cost the request itself.
+ * vendor: a service desk request can only carry a field its request type
+ * declares, so "the project has a Billing component" and "this request can
+ * be filed under Billing" are different questions. The servicedeskapi
+ * rejects the whole payload for a field the form does not have, which would
+ * cost the request itself; answering the first question when asked the
+ * second is how a component silently fails to land.
  */
 
 import {
@@ -19,7 +17,6 @@ import {
 } from './components';
 import type { JsmAuth } from './jsm-auth';
 
-/** A JsmAuth that serves canned bodies by URL fragment and records scopes. */
 function stub(routes: Record<string, unknown>): {
   auth: JsmAuth;
   calls: { path: string; scopes: readonly string[] }[];
@@ -55,9 +52,9 @@ describe('resolveServiceDesk', () => {
   });
 
   it('carries the project key back, since the same response already has it', async () => {
-    // The whole reason this returns a desk rather than a bare id: the
-    // project listing needs the key, and paying for a second lookup to get
-    // something the first response contained would be silly.
+    // why: this returns a desk rather than a bare id because the project
+    // listing needs the key, and paying for a second lookup to get something
+    // the first response contained would be silly.
     const { auth, calls } = stub({
       '/servicedeskapi/servicedesk/7': { id: '7', projectKey: 'ENG' },
     });
@@ -109,16 +106,15 @@ describe('loadRequestTypeComponents', () => {
   });
 
   it('reports a form with no components field as absent, not as an error', async () => {
-    // The distinction that matters: absent means "stop trying, nothing can
-    // set one here", where an error means "try again". Collapsing the two
-    // sends a caller round a loop it cannot win.
+    // why: absent means "stop trying, nothing can set one here", where an error
+    // means "try again". Collapsing the two sends a caller round a loop it
+    // cannot win.
     const { auth } = stub({ [FIELD_URL]: { requestTypeFields: [{ fieldId: 'summary' }] } });
     const found = await loadRequestTypeComponents(auth, '7', '42');
     expect(found.ok && found.components).toEqual({ present: false, options: [] });
   });
 
   it('treats a present-but-empty option set as present', async () => {
-    // The form has the field; the project just has no components yet.
     const { auth } = stub({
       [FIELD_URL]: { requestTypeFields: [{ fieldId: 'components', validValues: [] }] },
     });
@@ -137,7 +133,7 @@ describe('loadRequestTypeComponents', () => {
   });
 
   it('costs only the JSM read scope', async () => {
-    // The point of preferring this path: it works on a connection that has
+    // why: this path is preferred because it works on a connection that has
     // never been granted anything from the Jira project family.
     const { auth, calls } = stub({ [FIELD_URL]: { requestTypeFields: [] } });
     await loadRequestTypeComponents(auth, '7', '42');
@@ -184,9 +180,9 @@ describe('matchComponents', () => {
   });
 
   it('separates the good from the bad rather than failing the lot', () => {
-    // A request with two of three components is worth creating; the third
-    // is worth SAYING. Refusing everything because one name was wrong is
-    // the behaviour this replaces.
+    // why: a request with two of three components is worth creating; the third
+    // is worth saying. Refusing everything because one name was wrong is the
+    // behaviour this replaces.
     const { resolved, missing } = matchComponents(['Billing', 'Billling'], OPTIONS);
     expect(resolved).toEqual([{ id: '10042', name: 'Billing' }]);
     expect(missing).toEqual(['Billling']);

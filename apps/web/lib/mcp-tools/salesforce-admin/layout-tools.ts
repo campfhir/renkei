@@ -1,15 +1,3 @@
-/**
- * Page layouts: reading an object's layouts (which profiles and record
- * types use each, and one layout's sections field by field with its related
- * lists), and proposing a change to one — fields placed, moved, taken off
- * or made required or read only there; sections added, renamed or removed;
- * related lists added or removed; and which profiles see the layout. A
- * layout deploys whole, so a proposal carries the live layout with only its
- * changes merged in (mergeLayoutChanges, @renkei/connector-salesforce), and applying it is refused if anyone
- * edited the layout since it was read. Which profile sees it deploys as a
- * Profile file holding only that assignment, which Salesforce overlays.
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import {

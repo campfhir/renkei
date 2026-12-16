@@ -1,17 +1,13 @@
 /**
- * A person's artifacts as a library (docs/artifacts-design.md): the files
- * they own and the ones shared with them, where each is used, and the
- * acts on one that go beyond a chat's attach-and-send — attach it to a
- * space, share it, hand it over, copy it, delete it with its impact
- * known. attachments.ts holds the rows; artifact-access.ts says who may;
- * this is what a route does once they may.
+ * invariant: this is what a route does once the actor may: attachments.ts holds
+ * the rows and artifact-access.ts says who may (docs/artifacts-design.md).
  *
- * Keys follow the rules in artifact-access.ts: an artifact with a key of
- * its own is wrapped under every space that holds it and to every
- * person it is shared with; one still sealed under the chat or space
- * it was uploaded to is RE-SEALED under a key of its own the first time
- * it is shared or attached anywhere else (`promoteKey`), so a chat's
- * upload never has to leave the chat's key until it does.
+ * invariant: keys follow the rules in artifact-access.ts. An artifact with a
+ * key of its own is wrapped under every space that holds it and to every person
+ * it is shared with. One still sealed under the chat or space it was uploaded
+ * to is re-sealed under a key of its own the first time it is shared or
+ * attached anywhere else (`promoteKey`), so a chat's upload never has to leave
+ * the chat's key until it does.
  */
 
 import { getDataStore, type ArtifactRecord } from '@renkei/db';
@@ -61,7 +57,6 @@ import { openText, resourceCipher, sealText, type ContentCipher } from './conten
 import type { OutboundRedactor } from './outbound-redaction';
 import { notifyArtifactEvent } from './artifact-notifications';
 
-/** Why an act on an artifact was refused. */
 export type ArtifactActError =
   | 'NOT_FOUND'
   | 'FORBIDDEN'
@@ -72,15 +67,12 @@ export type ArtifactActError =
   | 'BUDGET'
   | 'INVALID';
 
-/** How large "always in context" may grow per space, in tokens (chars / 4). */
+/** invariant: per space, in tokens (chars / 4). */
 export const ALWAYS_BUDGET_TOKENS = 24_000;
 export const tokensOf = (chars: number): number => Math.ceil(chars / 4);
 
 /**
- * A new artifact under a key of its own, owned by `ownerSubject`: a
- * library upload, a space upload, or a chat upload the person asked to
- * keep. The key is minted first so the text seals under it; a row that
- * then fails to insert leaves a key the sweep prunes.
+ * why: the key is minted first so the text seals under it.
  */
 export async function createOwnedArtifact(input: {
   ownerSubject: string;
@@ -115,7 +107,8 @@ export async function createOwnedArtifact(input: {
     return created;
   }
   if (input.chatId) {
-    // Readers of the chat open it through the chat's key, as they do the chat.
+    // why: readers of the chat open it through the chat's key, as they do the
+    // chat.
     await wrapKeyUnder(
       'artifact',
       { id, ownerSubject: input.ownerSubject },
@@ -126,12 +119,11 @@ export async function createOwnedArtifact(input: {
 }
 
 /**
- * Re-seals a row still under its chat's or space's key under a key of
- * its own, wrapped under the chat it lives in and every space that
- * holds it. Needs the owner's key (minting is the owner's) and a cipher
- * that opens the text and the bytes as they are — the caller's access.
- * The bytes go first: a row that says `artifact` must find its file under
- * the artifact's key.
+ * invariant: needs the owner's key (minting is the owner's) and a cipher that
+ * opens the text and the bytes as they are, which is the caller's access.
+ *
+ * why: the bytes go first, because a row that says `artifact` must find its
+ * file under the artifact's key.
  */
 export async function promoteKey(
   access: ArtifactAccess
@@ -160,9 +152,9 @@ export async function promoteKey(
     const put = await storeSealed(store.val, row.blobKey, bytes.val, own);
     if (!put.ok) return err('CONTENT_KEY' as const);
   } else if (bytes.err.type === 'CONTENT_KEY' || bytes.err.type === 'STORE') {
-    // No bytes at all (no store, or none kept for this row) is nothing to
-    // move; bytes that will not open or cannot be read must not be left
-    // behind under a key the row no longer names.
+    // why: no bytes at all (no store, or none kept for this row) is nothing to
+    // move; bytes that will not open or cannot be read must not be left behind
+    // under a key the row no longer names.
     return err('CONTENT_KEY' as const);
   }
   await getDataStore().artifacts.update(row.id, {
@@ -184,7 +176,6 @@ export async function promoteKey(
   return promoted ? ok(promoted) : err('CONTENT_KEY' as const);
 }
 
-/** Tokens the space's "always" artifacts already take, with `except` left out. */
 export async function alwaysTokensOf(
   spaceId: string,
   except: string | null = null
@@ -193,15 +184,13 @@ export async function alwaysTokensOf(
     spaceId,
     except && isUuid(except) ? except : null
   );
-  // Sealed text is base64 over the plaintext, so this slightly overstates.
+  // why: sealed text is base64 over the plaintext, so this slightly overstates.
   return rows.reduce((sum, row) => sum + tokensOf(row.chars), 0);
 }
 
 /**
- * Attaches an artifact the actor may USE (owns, or was shared) to a
- * space the actor may edit. Legacy keys are promoted first; the
- * artifact's key is then wrapped under the space's so every member
- * opens it. `always` is refused past the space's budget.
+ * why: legacy keys are promoted first, then the artifact's key is wrapped under
+ * the space's, so every member opens it.
  */
 export async function attachToSpace(input: {
   actorSubject: string;
@@ -214,7 +203,7 @@ export async function attachToSpace(input: {
   const space = await resolveResourceAccess(input.actorSubject, 'space', input.spaceId);
   if (!space) return err('NOT_FOUND' as const);
   if (space.role === 'viewer') return err('FORBIDDEN' as const);
-  // A member may re-attach a space's own artifact (say, to another of
+  // security: a member may re-attach a space's own artifact (say, to another of
   // the same owner's spaces) only when they may use it.
   if (!mayUse(access) && access.spaceId !== input.spaceId) return err('FORBIDDEN' as const);
   if (input.mode === 'always') {
@@ -239,9 +228,8 @@ export async function attachToSpace(input: {
 }
 
 /**
- * A file just uploaded for a space, attached to it the way the
- * uploader asked, or on demand when "always" would not fit the budget:
- * over the budget, it still lands. Null when it could not be attached.
+ * invariant: an upload over the "always" budget still lands, on demand. Null
+ * when it could not be attached.
  */
 export async function attachUploadToSpace(input: {
   actorSubject: string;
@@ -267,7 +255,7 @@ async function alwaysBudgetCheck(
   return ok();
 }
 
-/** Space owner or editor, or the artifact's owner: sets how the space's chats use it. */
+/** security: space owner or editor, or the artifact's owner. */
 export async function setSpaceArtifactMode(input: {
   actorSubject: string;
   artifactId: string;
@@ -288,7 +276,11 @@ export async function setSpaceArtifactMode(input: {
   return changed ? ok() : err('NOT_FOUND' as const);
 }
 
-/** Space owner or editor, or the artifact's owner: the space lets go of it; the file stays. */
+/**
+ * security: space owner or editor, or the artifact's owner.
+ *
+ * invariant: the space lets go of it; the file stays.
+ */
 export async function detachFromSpace(input: {
   actorSubject: string;
   artifactId: string;
@@ -318,7 +310,7 @@ async function mayManageInSpace(
   return ok(row);
 }
 
-/** Owner shares with a person: they may use it, never change it. */
+/** security: only the owner shares, and the person shared with may use it, never change it. */
 export async function shareArtifact(input: {
   ownerSubject: string;
   artifactId: string;
@@ -359,7 +351,6 @@ export async function listArtifactGrants(
   return listResourceGrants(ownerSubject, 'artifact', artifactId);
 }
 
-/** Owner takes a share back. */
 export async function revokeArtifactShare(input: {
   ownerSubject: string;
   artifactId: string;
@@ -376,7 +367,7 @@ export async function revokeArtifactShare(input: {
   return true;
 }
 
-/** A person it was shared with takes it off their own list; the owner's file is untouched. */
+/** invariant: only this person's share goes; the owner's file is untouched. */
 export async function leaveArtifact(input: {
   subject: string;
   artifactId: string;
@@ -398,7 +389,6 @@ export interface ArtifactImpact {
   chat: { id: string; title: string | null } | null;
 }
 
-/** What deleting (or handing over) an artifact touches: who reads it through what. */
 export async function artifactImpact(row: AttachmentRow): Promise<ArtifactImpact> {
   const store = getDataStore();
   const references = await listReferencesOf(row.id);
@@ -414,7 +404,7 @@ export async function artifactImpact(row: AttachmentRow): Promise<ArtifactImpact
       id: space.id,
       name: space.name,
       kind: space.kind,
-      // The owner and the people granted access.
+      // why: the owner and the people granted access.
       members: space.grants + 1,
       mode: modes.get(space.id) ?? 'on_demand',
     })),
@@ -429,7 +419,7 @@ export async function artifactImpact(row: AttachmentRow): Promise<ArtifactImpact
   };
 }
 
-/** Owner deletes it for everyone: row, bytes, key, shares. References cascade. */
+/** invariant: gone for everyone: row, bytes, key, shares. References cascade. */
 export async function deleteArtifact(row: AttachmentRow): Promise<boolean> {
   const deleted = await deleteAttachment(row);
   if (!deleted) return false;
@@ -439,10 +429,11 @@ export async function deleteArtifact(row: AttachmentRow): Promise<boolean> {
 }
 
 /**
- * Owner hands it over: the new owner keeps the file, every space
- * attachment and every share; the old owner's own access ends (they can
- * be shared it back). The new owner opens it through the share's sealed
- * box, which their next signed-in read turns into a wrapping of their own.
+ * invariant: the new owner keeps the file, every space attachment and every
+ * share; the old owner's own access ends (they can be shared it back).
+ *
+ * why: the new owner opens it through the share's sealed box, which their next
+ * signed-in read turns into a wrapping of their own.
  */
 export async function transferArtifact(input: {
   ownerSubject: string;
@@ -457,7 +448,7 @@ export async function transferArtifact(input: {
   const resource = { id: input.artifactId, ownerSubject: input.ownerSubject };
   const shared = await shareKey('artifact', resource, input.newOwnerSubject);
   if (!shared) return err('CONTENT_KEY' as const);
-  // Owners need no grant; the old owner keeps none of their wrappings.
+  // why: owners need no grant; the old owner keeps none of their wrappings.
   await getDataStore().artifacts.transferOwnership(input.artifactId, input.newOwnerSubject);
   await revokeKey('artifact', input.artifactId, input.ownerSubject);
   notifyArtifactEvent({
@@ -470,12 +461,6 @@ export async function transferArtifact(input: {
   return ok();
 }
 
-/**
- * A person it is shared with (or a member reading it) makes a copy they
- * own: the same bytes under a new row and key of their own, optionally
- * attached to one of their spaces in place of the original. The
- * original's owner is told.
- */
 export async function copyArtifact(input: {
   actorSubject: string;
   artifactId: string;
@@ -516,7 +501,7 @@ export async function copyArtifact(input: {
           : ('STORE' as const)
     );
   }
-  // Extraction ran again on the bytes; when the original had OCR'd text
+  // why: extraction ran again on the bytes; when the original had OCR'd text
   // the copy would otherwise lose it, so carry the text across.
   if (created.val.extractStatus !== 'done' && access.row.extractStatus === 'done') {
     const text = await getAttachmentText(access.row.id, access.cipher);
@@ -534,7 +519,7 @@ export async function copyArtifact(input: {
       }
     }
   }
-  // The same bytes are about the same things: the digest comes across
+  // why: the same bytes are about the same things, so the digest comes across
   // too, in the clear as it was, rather than being asked for again.
   if (access.row.digestStatus === 'done' && access.row.summary !== null) {
     await getDataStore().artifacts.copyDigest({
@@ -552,7 +537,7 @@ export async function copyArtifact(input: {
       mode: input.mode,
     });
     if (access.spaceId === input.attachSpaceId || access.role === 'use') {
-      // In place of the original where this person may let go of it.
+      // why: in place of the original where this person may let go of it.
       await detachFromSpace({
         actorSubject: input.actorSubject,
         artifactId: access.row.id,
@@ -575,7 +560,7 @@ function copyName(filename: string): string {
   return dot > 0 ? `${filename.slice(0, dot)} (copy)${filename.slice(dot)}` : `${filename} (copy)`;
 }
 
-/** Owner renames; the bytes and every reference stay. */
+/** invariant: the bytes and every reference stay. */
 export async function renameArtifact(input: {
   ownerSubject: string;
   artifactId: string;
@@ -598,28 +583,28 @@ export interface LibraryItem {
   origin: string;
   ownerSubject: string;
   ownerName: string | null;
-  /** How the viewer holds it: theirs, shared with them, or read through a space or chat. */
+
   via: 'owner' | 'grant' | 'space' | 'chat';
-  /** The chat it came from, when that chat still exists. */
+  /** invariant: null when the chat it came from no longer exists. */
   chat: { id: string; title: string | null; spaceId: string | null } | null;
   spaces: { id: string; name: string; kind: string; mode: ReferenceMode }[];
-  /** People it is shared with — the owner's view only. */
+  /** security: people it is shared with, counted for the owner only; zero for anyone else. */
   sharedWith: number;
-  /** The digest for the search index (artifact-digest.ts), when the model has written it. */
+  /** invariant: null until the model has written the digest (artifact-digest.ts). */
   summary: string | null;
   keywords: string[];
   digestStatus: string;
-  /** Whether OCR takes this file (a PDF or an image), so the page can offer it. */
+  /** invariant: whether OCR takes this file (a PDF or an image), so the page can offer it. */
   ocrSupported: boolean;
-  /** The OCR run in flight, with how long it has taken and how long it has left. */
+  /** invariant: null unless an OCR run is in flight. */
   ocr: OcrRun | null;
-  /** Pages the last OCR read, once one has finished. */
+  /** invariant: pages the last OCR read; null until one has finished. */
   ocrPages: number | null;
   createdAt: string;
   updatedAt: string;
 }
 
-/** Everything in this person's library: what they own, then what was shared with them. */
+/** invariant: what they own comes first, then what was shared with them. */
 export async function listLibrary(viewerSubject: string): Promise<LibraryItem[]> {
   const store = getDataStore();
   const owned = await store.artifacts.listOwned(viewerSubject);
@@ -634,7 +619,6 @@ export async function listLibrary(viewerSubject: string): Promise<LibraryItem[]>
   return libraryItems(viewerSubject, [...owned, ...sharedRows], () => 'grant');
 }
 
-/** One artifact as the viewer holds it (artifact-access.ts says how). */
 export async function libraryItemFor(
   viewerSubject: string,
   access: ArtifactAccess
@@ -642,13 +626,13 @@ export async function libraryItemFor(
   const raw = await getDataStore().artifacts.get(access.row.id);
   if (!raw) return null;
   const items = await libraryItems(viewerSubject, [raw], () =>
-    // A project's file reads like one shared with the person.
+    // why: a project's file reads like one shared with the person.
     access.via === 'owner' || access.via === 'project' ? 'grant' : access.via
   );
   return items[0] ?? null;
 }
 
-/** The rows as library items: where each is used, who shares it, and who owns it, looked up once for the lot. */
+/** why: where each is used, who shares it and who owns it are looked up once for the lot. */
 export async function libraryItems(
   viewerSubject: string,
   rows: ArtifactRecord[],
@@ -656,7 +640,8 @@ export async function libraryItems(
 ): Promise<LibraryItem[]> {
   if (rows.length === 0) return [];
   const store = getDataStore();
-  // The estimate's samples are read only when a run is in flight to need one.
+  // why: the estimate's samples are read only when a run is in flight to need
+  // one.
   const samples = rows.some((row) => row.ocrStartedAt) ? await ocrSamples() : [];
   const now = Date.now();
   const sharedRows = rows.filter((row) => row.ownerSubject !== viewerSubject);
@@ -711,8 +696,8 @@ export async function libraryItems(
 }
 
 /**
- * The owner replaces the bytes, keeping the row, every reference and
- * every share: the text is extracted again and sealed under the same key.
+ * invariant: the row, every reference and every share stay; the text is
+ * extracted again and sealed under the same key.
  */
 export async function replaceArtifactBytes(input: {
   access: ArtifactAccess;
@@ -724,9 +709,8 @@ export async function replaceArtifactBytes(input: {
 }): Promise<Result<AttachmentRow, ArtifactActError>> {
   const { row } = input.access;
   if (input.access.role !== 'owner') return err('FORBIDDEN' as const);
-  // Re-extraction is createAttachment's; a replacement is a new row's
-  // worth of work under the old row's identity, so do it as a swap: the
-  // new row takes the old id after the old row's bytes are dropped.
+  // why: re-extraction is createAttachment's; a replacement is a new row's
+  // worth of work under the old row's identity, so it is done as a swap.
   const promoted = await promoteKey(input.access);
   if (!promoted.ok) return err('CONTENT_KEY' as const);
   const cipher: ContentCipher = await cipherAsOwner('artifact', {
@@ -750,9 +734,9 @@ export async function replaceArtifactBytes(input: {
   if (!temp.ok) {
     return err(temp.err.type === 'TOO_LARGE' ? ('INVALID' as const) : ('STORE' as const));
   }
-  // The old digest described the old bytes: it starts over.
+  // why: the old digest described the old bytes, so it starts over.
   const adopted = await getDataStore().artifacts.adoptContent(row.id, temp.val.id);
-  // Deleted meanwhile: the row still names its old bytes, so they stay.
+  // why: deleted meanwhile; the row still names its old bytes, so they stay.
   if (!adopted) return err('NOT_FOUND' as const);
   const dropped = await store.val.deleteObject(row.blobKey);
   if (!dropped.ok) {

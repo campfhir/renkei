@@ -1,19 +1,17 @@
 /**
- * Minimal WebEx API client. The credential is a constructor argument of
- * one of two shapes, and every method works identically against either:
+ * invariant: the credential has one of two shapes, and every method works
+ * identically against either. A string is the org's bot token
+ * (connector_configs 'webex-bot'); an `AuthedFetch` is a person's grant,
+ * from @renkei/delegate-client.
  *
- *   - a string: the org's BOT token (connector_configs 'webex-bot'), an
- *     org-wide secret that legitimately lives in this process. Requests go
- *     out through global `fetch` with the Bearer header set here.
- *   - an `AuthedFetch`: a PERSON's grant, from @renkei/delegate-client.
- *     The delegate worker holds the token and attaches it, so every
- *     request goes out through that fetcher with no Authorization of ours
- *     — which is how a caller with no MCP session of its own (the
- *     interactive worker) can still act as a specific person without ever
- *     seeing their token.
+ * security: the bot token is an org-wide secret that legitimately lives
+ * in this process. A person's token never does: the delegate worker holds
+ * it and attaches it, so a caller with no MCP session of its own (the
+ * interactive worker) can act as a specific person without ever seeing
+ * their token.
  *
- * Live queries only — this connector persists nothing itself (see the data
- * contract in index.ts).
+ * invariant: live queries only. This connector persists nothing itself
+ * (see the data contract in index.ts).
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -23,48 +21,51 @@ import { LaneLimiter, type RequestLane } from '@renkei/rate-limit';
 import { isRecord } from '@renkei/guards';
 
 const API_BASE = 'https://webexapis.com/v1';
-/** The largest page WebEx serves for /rooms. */
+/** vendor: the largest page WebEx serves for /rooms. */
 const ROOMS_PAGE_SIZE = 100;
 /**
- * Bounds every call out to WebEx. Without this, an unreachable host (DNS not
- * yet up right after a boot, a stalled connection) hangs `fetch` forever —
- * and a hung request in the worker's webhook-health sweep or in ambient
- * message processing has nothing to say why it never came back.
+ * why: without a bound, an unreachable host (DNS not yet up right after a
+ * boot, a stalled connection) hangs `fetch` forever, and a hung request in
+ * the worker's webhook-health sweep or in ambient message processing has
+ * nothing to say why it never came back.
  */
 const REQUEST_TIMEOUT_MS = 15_000;
 /**
- * A message carrying a file attachment: a 20MB upload on a slow uplink
- * legitimately takes minutes of transfer, so a multipart POST gets a longer
- * deadline than an ordinary JSON call (matches apps/web's fetch-guard.ts
- * UPLOAD_TIMEOUT_MS — this package cannot import that, so the number is
- * duplicated rather than adding a cross-package dependency for one constant).
+ * why: a 20MB upload on a slow uplink legitimately takes minutes of
+ * transfer, so a multipart POST gets a longer deadline than an ordinary
+ * JSON call.
+ *
+ * invariant: matches UPLOAD_TIMEOUT_MS in apps/web's fetch-guard.ts. This
+ * package cannot import that, so the number is duplicated rather than
+ * adding a cross-package dependency for one constant.
  */
 const UPLOAD_TIMEOUT_MS = 120_000;
 /**
- * WebEx rejects a message's markdown/text outright past this many UTF-8
- * bytes ("The maximum message length is 7439 bytes.", per WebEx's Messaging
- * API spec) — a caller composing a message that might run long checks
- * against this and falls back to attaching the overflow as a file instead
- * of failing the send.
+ * vendor: WebEx rejects a message's markdown/text outright past this many
+ * UTF-8 bytes ("The maximum message length is 7439 bytes.", per WebEx's
+ * Messaging API spec).
+ *
+ * why: exported so a caller composing a message that might run long can
+ * check against it and attach the overflow as a file instead of failing
+ * the send.
  */
 export const MESSAGE_TEXT_LIMIT_BYTES = 7439;
-/** The space `sendNoteToSelf` finds or creates — see its own doc comment. */
+
 const NOTE_TO_SELF_TITLE = 'Note to Self';
-/** At most this many group rooms probed for membership before giving up and creating one. */
+/** invariant: at most this many group rooms are probed for membership before giving up and creating one. */
 const SOLO_PROBE_CAP = 8;
 
 /**
- * Process-scoped, split by lane: every WebexClient in this process shares
- * these two buckets.
+ * invariant: every WebexClient in this process shares these two buckets.
  *
- * Background covers webhook floods and sweeps over many tenants, which would
- * otherwise fire a burst at WebEx all at once. Interactive covers the live
- * ACL check behind a knowledge search, which is sized for one whole query
- * without queuing: a search verifies up to one membership call per distinct
- * room across its overfetched candidates — as many as 20 — and the gate drops
- * whatever is still unverified after 3 seconds. Sharing one bucket meant a
- * webhook flood could push a user's search past that deadline, and withheld
- * results read as "you do not have access".
+ * why: background covers webhook floods and sweeps over many tenants,
+ * which would otherwise fire a burst at WebEx all at once. Interactive
+ * covers the live ACL check behind a knowledge search and is sized for one
+ * whole query without queuing: a search makes up to one membership call
+ * per distinct room across its overfetched candidates, as many as 20, and
+ * the gate drops whatever is still unverified after 3 seconds. Sharing one
+ * bucket meant a webhook flood could push a user's search past that
+ * deadline, and withheld results read as "you do not have access".
  */
 const limiter = new LaneLimiter({
   interactive: { capacity: 20, refillPerSecond: 10 },
@@ -78,7 +79,7 @@ export interface WebexMessage {
   text: string | null;
   personId: string | null;
   personEmail: string | null;
-  /** Thread root when the message is a threaded reply. */
+  /** invariant: the thread root when the message is a threaded reply, else null. */
   parentId: string | null;
   created: string | null;
 }
@@ -101,11 +102,12 @@ function optionalString(value: unknown): string | null {
 }
 
 /**
- * WebEx pages list endpoints RFC 5988-style: a `Link: <url>; rel="next"`
- * header, never a cursor in the body. The url is absolute; every request
- * here takes a path relative to API_BASE, so this hands back the relative
- * form, or null on the last page (or for a link off the API host, which is
- * never followed).
+ * vendor: WebEx pages list endpoints RFC 5988-style, with a
+ * `Link: <url>; rel="next"` header and never a cursor in the body. The url
+ * is absolute.
+ *
+ * security: a link off the API host is never followed; it answers null,
+ * as the last page does.
  */
 export function webexNextPagePath(linkHeader: string | null): string | null {
   if (!linkHeader) return null;
@@ -114,7 +116,7 @@ export function webexNextPagePath(linkHeader: string | null): string | null {
     if (!match) continue;
     const url = match[1];
     if (url.startsWith(API_BASE)) return url.slice(API_BASE.length);
-    // A relative link (never seen from WebEx, but harmless to honor).
+    // vendor: a relative link has never been seen from WebEx, but is harmless to honor.
     if (url.startsWith('/')) return url;
     return null;
   }
@@ -125,13 +127,13 @@ export interface WebexAttachmentAction {
   id: string;
   personId: string | null;
   roomId: string | null;
-  /** The message carrying the card whose button was pressed. */
+  /** invariant: the message carrying the card whose button was pressed. */
   messageId: string | null;
-  /** The submitted Action.Submit data plus any card Input values. */
+  /** vendor: the submitted Action.Submit data plus any card Input values, in one object. */
   inputs: Record<string, unknown>;
 }
 
-/** A single file to carry on a message — WebEx allows at most one per message. */
+/** vendor: WebEx allows at most one file per message. */
 export interface OutgoingFile {
   filename: string;
   contentType?: string;
@@ -139,36 +141,35 @@ export interface OutgoingFile {
 }
 
 export interface OutgoingMessage {
-  /** Post into a space. One of roomId / toPersonEmail is required. */
+  /** invariant: one of roomId / toPersonEmail is required. */
   roomId?: string;
-  /** Direct-message a person instead of posting into a space. */
+
   toPersonEmail?: string;
-  /** Thread root to reply under; omitted = new top-level message. */
+  /** invariant: the thread root to reply under; omitted means a new top-level message. */
   parentId?: string;
   markdown?: string;
   text?: string;
-  /** Adaptive Card attachments, pre-shaped by the caller (see cards.ts). */
+  /** invariant: Adaptive Card attachments, already shaped by the caller (see cards.ts). */
   attachments?: unknown[];
   /**
-   * A file to attach, sent as multipart/form-data instead of JSON — WebEx's
-   * JSON `files` field only accepts a public URL, not bytes. Set this
-   * instead of (or alongside a short) markdown/text when the caller has
-   * actual file content to carry, e.g. the overflow when markdown/text runs
-   * past MESSAGE_TEXT_LIMIT_BYTES.
+   * vendor: WebEx's JSON `files` field only accepts a public URL, not
+   * bytes, so a message with a file goes as multipart/form-data.
+   *
+   * example: the overflow when markdown/text runs past
+   * MESSAGE_TEXT_LIMIT_BYTES, alongside a short markdown/text or alone.
    */
   file?: OutgoingFile;
 }
 
-/** A webhook registration as WebEx reports it. */
 export interface WebexWebhook {
   id: string;
   name: string | null;
   targetUrl: string | null;
   resource: string | null;
   event: string | null;
-  /** WebEx echoes the signing secret back on reads — how drift is detected. */
+  /** vendor: WebEx echoes the signing secret back on reads, which is how drift is detected. */
   secret: string | null;
-  /** 'active', or 'inactive' once WebEx gives up on a failing target. */
+  /** vendor: 'active', or 'inactive' once WebEx gives up on a failing target. */
   status: string | null;
 }
 
@@ -224,16 +225,12 @@ function readWebhook(body: Record<string, unknown>): WebexWebhook | null {
 
 export class WebexClient {
   /**
-   * The lane every call from this client uses. Set it at construction, where
-   * the caller knows what it is doing: the knowledge verifier builds an
-   * interactive client, the worker a background one.
+   * why: set at construction, where the caller knows what it is doing: the
+   * knowledge verifier builds an interactive client, the worker a
+   * background one.
    */
   private readonly lane: RequestLane;
 
-  /**
-   * @param credential the org's bot token (a string), or a person's grant
-   *   fetcher (an `AuthedFetch`) — see the file header.
-   */
   constructor(
     private readonly credential: string | AuthedFetch,
     options?: { lane?: RequestLane }
@@ -242,10 +239,10 @@ export class WebexClient {
   }
 
   /**
-   * The one place a request leaves this client. A bot token is a Bearer
-   * header on global `fetch`; a person's grant goes through their fetcher,
-   * which attaches the credential itself (anything we set in Authorization
-   * would be dropped by the delegate anyway, so none is).
+   * invariant: the one place a request leaves this client.
+   *
+   * vendor: a person's fetcher attaches the credential itself, and the
+   * delegate would drop anything we set in Authorization, so none is set.
    */
   private send(
     url: string,
@@ -270,8 +267,7 @@ export class WebexClient {
   }
 
   /**
-   * One call, plus the relative path of the page after it when WebEx says
-   * there is one — the paging cursor lives in a header, not the body, so
+   * vendor: WebEx's paging cursor lives in a header, not the body, so
    * `request` alone cannot see it.
    */
   private async requestPage(
@@ -306,7 +302,7 @@ export class WebexClient {
       });
     }
 
-    // Deletes answer 204 with no body.
+    // vendor: deletes answer 204 with no body.
     if (response.status === 204) return ok({ body: {}, next: null });
 
     const parsed: unknown = await response.json().catch(() => null);
@@ -321,10 +317,12 @@ export class WebexClient {
   }
 
   /**
-   * POST multipart/form-data — the one shape `request` cannot make, since it
-   * always JSON-encodes. Used only for a message carrying a `file`: string
-   * fields ride alongside the bytes in one form, exactly as WebEx's own
-   * Message Attachments guide describes (`-F roomId=... -F files=@doc.pdf`).
+   * why: multipart/form-data is the one shape `request` cannot make, since
+   * it always JSON-encodes. Only a message carrying a `file` needs it.
+   *
+   * vendor: string fields ride alongside the bytes in one form, as WebEx's
+   * own Message Attachments guide describes
+   * (`-F roomId=... -F files=@doc.pdf`).
    */
   private async postForm(
     path: string,
@@ -371,7 +369,7 @@ export class WebexClient {
     return ok(parsed);
   }
 
-  /** Fetch a message's content — webhooks carry only its id. */
+  /** vendor: a webhook carries only a message's id, never its content. */
   async getMessage(messageId: string): Promise<Result<WebexMessage, 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/messages/${encodeURIComponent(messageId)}`);
     if (!result.ok) return result;
@@ -383,16 +381,17 @@ export class WebexClient {
   }
 
   /**
-   * Up to `max` rooms the token's owner belongs to, most recently active
-   * first. Works with any bearer — a bot token sees the bot's rooms, a user
-   * token sees the user's own — which is what lets a user's own grant search
-   * spaces the bot was never invited to (see webex-forward-context.ts in the
-   * worker).
+   * invariant: the rooms are the token owner's, most recently active
+   * first. A bot token sees the bot's rooms and a user token the user's
+   * own, which is what lets a user's own grant search spaces the bot was
+   * never invited to.
    *
-   * WebEx serves at most 100 per page and offers no offset, so anything past
-   * that is gathered by following the `Link: rel="next"` header until `max`
-   * is reached or the pages run out. A failed page fails the call: a silent
-   * partial list would read as "these are all your rooms".
+   * vendor: WebEx serves at most 100 per page and offers no offset, so
+   * anything past that is gathered by following the `Link: rel="next"`
+   * header.
+   *
+   * why: a failed page fails the call, because a silent partial list would
+   * read as "these are all your rooms".
    */
   async listRooms(max = 30): Promise<Result<WebexRoom[], 'WEBEX_API_ERROR'>> {
     const rooms: WebexRoom[] = [];
@@ -410,14 +409,14 @@ export class WebexClient {
         const room = readRoom(item);
         if (room) rooms.push(room);
       }
-      // An empty page with a next link would loop forever on a WebEx quirk;
+      // why: an empty page with a next link would loop forever on a WebEx quirk;
       // treat it as the end.
       path = items.length === 0 ? null : result.val.next;
     }
     return ok(rooms);
   }
 
-  /** Recent messages in a room, newest first — the token owner's own access. */
+  /** invariant: newest first, and only what the token's owner may read. */
   async listMessages(roomId: string, max = 20): Promise<Result<WebexMessage[], 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/messages?roomId=${encodeURIComponent(roomId)}&max=${max}`);
     if (!result.ok) return result;
@@ -434,7 +433,6 @@ export class WebexClient {
     return ok(messages);
   }
 
-  /** One room's details — its title, for a day window's heading. */
   async getRoom(roomId: string): Promise<Result<WebexRoom, 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/rooms/${encodeURIComponent(roomId)}`);
     if (!result.ok) return result;
@@ -444,10 +442,11 @@ export class WebexClient {
   }
 
   /**
-   * A page of a room's history, newest first, ending before a point in
-   * time or before a given message — the two cursors WebEx offers. The
-   * room-day rebuild walks a day backwards with these until it crosses
-   * the day's start.
+   * vendor: a point in time and a given message are the two cursors WebEx
+   * offers into a room's history, which it serves newest first.
+   *
+   * why: the room-day rebuild walks a day backwards with these until it
+   * crosses the day's start.
    */
   async listMessagesBefore(
     roomId: string,
@@ -472,9 +471,9 @@ export class WebexClient {
   }
 
   /**
-   * Is this person currently a member of the room? The live ACL check for
-   * WebEx content: room membership is exactly WebEx's own access rule for
-   * messages, verified at query time with the bot credential.
+   * security: this is the live ACL check for WebEx content. Room
+   * membership is exactly WebEx's own access rule for messages, asked at
+   * query time.
    */
   async isRoomMember(
     roomId: string,
@@ -488,9 +487,8 @@ export class WebexClient {
   }
 
   /**
-   * Post a message (optionally with card attachments) as the token's owner.
-   * The room comes back too: a `toPersonEmail` send lands in a 1:1 room the
-   * caller never named, and only this response says which.
+   * why: the room comes back too, because a `toPersonEmail` send lands in
+   * a 1:1 room the caller never named, and only this response says which.
    */
   async postMessage(
     message: OutgoingMessage
@@ -515,9 +513,9 @@ export class WebexClient {
   }
 
   /**
-   * Fetch an Action.Submit event's substance from the API. The webhook only
-   * carries the action id — and even if it carried more, acting on unfetched
-   * webhook data would mean trusting the network instead of WebEx.
+   * security: the webhook only carries the action id, and even if it
+   * carried more, acting on unfetched webhook data would mean trusting the
+   * network instead of WebEx.
    */
   async getAttachmentAction(
     actionId: string
@@ -544,7 +542,7 @@ export class WebexClient {
     });
   }
 
-  /** Look up a person — how a button press resolves to an identity. */
+  /** why: this is how a button press resolves to an identity. */
   async getPerson(personId: string): Promise<Result<WebexPerson, 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/people/${encodeURIComponent(personId)}`);
     if (!result.ok) return result;
@@ -561,9 +559,10 @@ export class WebexClient {
   }
 
   /**
-   * The bot's webhook registrations. Webhooks are scoped to the creating
-   * credential, so this is exactly the set Renkei's bot owns — the cap of
-   * 100 is far beyond the two registrations Renkei maintains.
+   * vendor: webhooks are scoped to the creating credential, so this is
+   * exactly the set this client's credential owns.
+   *
+   * why: the cap of 100 is far beyond the registrations Renkei maintains.
    */
   async listWebhooks(): Promise<Result<WebexWebhook[], 'WEBEX_API_ERROR'>> {
     const result = await this.get('/webhooks?max=100');
@@ -581,7 +580,6 @@ export class WebexClient {
     return ok(hooks);
   }
 
-  /** Register a webhook — Renkei pointing WebEx at its own receipt endpoint. */
   async createWebhook(
     registration: WebhookRegistration
   ): Promise<Result<WebexWebhook, 'WEBEX_API_ERROR'>> {
@@ -592,14 +590,12 @@ export class WebexClient {
     return ok(hook);
   }
 
-  /** Remove a webhook — half of "recreate", and how strays are cleaned up. */
   async deleteWebhook(webhookId: string): Promise<Result<void, 'WEBEX_API_ERROR'>> {
     const result = await this.request('DELETE', `/webhooks/${encodeURIComponent(webhookId)}`);
     if (!result.ok) return result;
     return ok();
   }
 
-  /** The bot's own identity, for filtering its own messages out of ingestion. */
   async getMe(): Promise<Result<WebexPerson, 'WEBEX_API_ERROR'>> {
     const result = await this.get('/people/me');
     if (!result.ok) return result;
@@ -616,9 +612,8 @@ export class WebexClient {
   }
 
   /**
-   * Group rooms the token's owner belongs to — never 1:1s, which always
-   * have exactly two members and so can never be the solo room
-   * `sendNoteToSelf` is hunting for.
+   * why: never 1:1s, which always have exactly two members and so can
+   * never be the solo room `sendNoteToSelf` is hunting for.
    */
   private async listGroupRooms(max = 100): Promise<Result<WebexRoom[], 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/rooms?max=${max}&type=group&sortBy=lastactivity`);
@@ -636,7 +631,6 @@ export class WebexClient {
     return ok(rooms);
   }
 
-  /** How many people are currently in a room. */
   private async roomMemberCount(roomId: string): Promise<Result<number, 'WEBEX_API_ERROR'>> {
     const result = await this.get(`/memberships?roomId=${encodeURIComponent(roomId)}&max=2`);
     if (!result.ok) return result;
@@ -656,19 +650,17 @@ export class WebexClient {
   }
 
   /**
-   * Post to the token owner's own private note-to-self space. WebEx cannot
-   * deliver a 1:1 message to your own address, so this is THE way to WebEx
-   * yourself: find a group room containing only you (title matches probed
-   * first, so the space this creates is found on the first probe of every
-   * later call), creating one titled "Note to Self" if none exists yet,
-   * then post there.
+   * vendor: WebEx cannot deliver a 1:1 message to your own address, so the
+   * way to message yourself is a group room containing only you.
    *
-   * A from-scratch twin of the `webex_note_to_self` MCP tool
+   * why: title matches are probed first, so the space this creates is
+   * found on the first probe of every later call.
+   *
+   * why: a from-scratch twin of the `webex_note_to_self` MCP tool
    * (apps/web/lib/mcp-tools/webex/index.ts), for callers with no MCP
-   * session of their own to call that tool through — the interactive
+   * session of their own to call that tool through: the interactive
    * worker's run-failure notifier, and the upload executor carrying a
-   * file the user asked to have sent to themself (`file`, the one
-   * attachment WebEx allows per message).
+   * file the user asked to have sent to themself.
    */
   async sendNoteToSelf(
     markdown: string,
@@ -706,11 +698,13 @@ export class WebexClient {
 }
 
 /**
- * The connector_configs row holding the org's WebEx bot — a bot created at
- * developer.webex.com whose long-lived token Renkei posts notes to people
- * with. Optional, and separate from 'webex-user' (the Integration people
- * grant their own access through): every read still runs as the person;
- * the bot only ever speaks TO them.
+ * invariant: the connector_configs row holding the org's WebEx bot, a bot
+ * created at developer.webex.com whose long-lived token Renkei posts notes
+ * to people with. Optional, and separate from 'webex-user' (the
+ * Integration people grant their own access through).
+ *
+ * security: every read still runs as the person; the bot only ever speaks
+ * to them.
  */
 export const WEBEX_BOT_CONNECTOR = 'webex-bot';
 
@@ -718,35 +712,35 @@ export interface NoteDelivery {
   id: string;
   roomId: string;
   /**
-   * 'bot': a direct message from the org's bot — a different author, so
-   * WebEx shows it unread and raises its own notification. 'self': posted
-   * into the person's solo "Note to Self" space with their own token,
-   * which WebEx treats as already read the moment it lands.
+   * vendor: 'bot' is a direct message from the org's bot, a different
+   * author, so WebEx shows it unread and raises its own notification.
+   * 'self' was posted into the person's solo "Note to Self" space with
+   * their own token, which WebEx treats as already read the moment it
+   * lands.
    */
   via: 'bot' | 'self';
 }
 
 export interface NoteToPerson {
-  /** The org's bot, when one is configured — null falls straight through to the solo space. */
+  /** invariant: null when no bot is configured, which falls straight through to the solo space. */
   bot: Pick<WebexClient, 'postMessage'> | null;
-  /** The person's own client, for the solo-space fallback. */
+
   user: Pick<WebexClient, 'sendNoteToSelf'>;
-  /** The person's WebEx address, the bot's only way to reach them; null when unknown. */
+  /** invariant: the person's WebEx address, the bot's only way to reach them; null when unknown. */
   personEmail: string | null;
   markdown: string;
 }
 
 /**
- * Leave a person a note: as a direct message from the org's bot when there
- * is one and their address is known, else in their own note-to-self space.
+ * vendor: a note a person posts to themself is authored by them, so WebEx
+ * treats it as read the instant it lands and shows no badge, and the
+ * public API has no way to mark it unread again. A message from the bot
+ * is somebody else's, so it arrives unread with a native notification.
+ * That is the one reason the bot exists.
  *
- * The bot exists for one reason — a note a person posts to themself is
- * authored by them, so WebEx treats it as read the instant it lands and
- * shows no badge; the public API has no way to mark it unread again. A
- * message FROM the bot is somebody else's, so it arrives unread with a
- * native notification. When the bot cannot deliver (a token WebEx revoked,
- * an org policy that blocks bots from messaging this person) the solo
- * space still gets the note: reach degrades, the note is never lost.
+ * invariant: when the bot cannot deliver (a token WebEx revoked, an org
+ * policy that blocks bots from messaging this person) the solo space
+ * still gets the note. Reach degrades; the note is never lost.
  */
 export async function sendNoteToPerson(
   note: NoteToPerson
@@ -756,7 +750,7 @@ export async function sendNoteToPerson(
       toPersonEmail: note.personEmail,
       markdown: note.markdown,
     });
-    // A 1:1 send always lands in a room; an answer without one is a
+    // why: a 1:1 send always lands in a room; an answer without one is a
     // malformed success, treated like a failure so the fallback still runs.
     if (sent.ok && sent.val.roomId) {
       return ok({ id: sent.val.id, roomId: sent.val.roomId, via: 'bot' as const });
@@ -767,7 +761,7 @@ export async function sendNoteToPerson(
   return ok({ ...sent.val, via: 'self' as const });
 }
 
-/** WebEx's `{message, trackingId}` refusal, bounded — the tracking id is what WebEx support asks for. */
+/** vendor: WebEx refuses with `{message, trackingId}`; the tracking id is what WebEx support asks for. */
 async function webexErrorDetail(response: Response): Promise<string> {
   const parsed: unknown = await response.json().catch(() => null);
   if (!isRecord(parsed)) return '';

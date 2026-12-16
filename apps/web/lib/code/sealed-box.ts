@@ -1,13 +1,15 @@
 /**
- * libsodium's sealed box (`crypto_box_seal`), which is how GitHub takes a
- * secret: sealed to the repository's (or environment's) public key, so
- * only GitHub can open it. An ephemeral X25519 key pair is made for each
- * value; the nonce is BLAKE2b-24 of the ephemeral public key and the
+ * vendor: GitHub takes a secret as libsodium's sealed box
+ * (`crypto_box_seal`), sealed to the repository's (or environment's) public
+ * key, so only GitHub can open it. An ephemeral X25519 key pair is made for
+ * each value; the nonce is BLAKE2b-24 of the ephemeral public key and the
  * recipient's; the box is XSalsa20-Poly1305 (tweetnacl's `box`); and what
- * travels is the ephemeral public key followed by the box. The ephemeral
- * secret key is dropped, so not even the sender can open it again.
+ * travels is the ephemeral public key followed by the box.
  *
- * `openSealed` is the other half, for the tests and the browser suite's
+ * security: the ephemeral secret key is dropped, so not even the sender can
+ * open the box again.
+ *
+ * why: `openSealed` is the other half, for the tests and the browser suite's
  * stand-in for GitHub.
  */
 
@@ -23,7 +25,10 @@ function nonceFor(ephemeral: Uint8Array, recipient: Uint8Array): Uint8Array {
   return blake2b(both, { dkLen: nacl.box.nonceLength });
 }
 
-/** The value sealed to the base64 public key, as base64; null when the key is not one. */
+/**
+ * invariant: the key and the answer are base64; null when the key is not a
+ * public key.
+ */
 export function sealTo(publicKeyBase64: string, value: string): string | null {
   const recipient = new Uint8Array(Buffer.from(publicKeyBase64, 'base64'));
   if (recipient.length !== KEY_BYTES) return null;
@@ -37,7 +42,7 @@ export function sealTo(publicKeyBase64: string, value: string): string | null {
   return Buffer.concat([ephemeral.publicKey, boxed]).toString('base64');
 }
 
-/** What a sealed value holds, for the key pair it was sealed to; null when it does not open. */
+/** invariant: null when the value does not open for this key pair. */
 export function openSealed(
   sealedBase64: string,
   keys: { publicKey: Uint8Array; secretKey: Uint8Array }

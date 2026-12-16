@@ -1,10 +1,9 @@
 /**
- * @renkei/gates — the two enforcement gates of RENKEI.md, as deterministic
- * pipeline primitives below the agentic layer (Decisions #14–#16, #18).
- *
- * Built ahead of their consumers on purpose: the retrieval pipeline
- * (Phase 1–2) and every egress path must be written on top of these
- * contracts, because neither gate can be retrofitted.
+ * why: the two enforcement gates of RENKEI.md (Decisions #14–#16, #18) are
+ * deterministic and sit below the agentic layer. They were built ahead of
+ * their consumers on purpose: the retrieval pipeline (Phase 1–2) and every
+ * egress path must be written on top of these contracts, because neither
+ * gate can be retrofitted.
  */
 
 export type {

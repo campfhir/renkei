@@ -1,24 +1,23 @@
 /**
- * Unread WebEx messages in the period.
- *
- * "Unread" is the hard part: WebEx exposes no unread flag on a message. What
- * it gives is `lastActivity` per room and, per membership, `lastSeenId` — the
- * last message that person actually looked at. So unread is derived: for each
+ * vendor: WebEx exposes no unread flag on a message. What it gives is
+ * `lastActivity` per room and, per membership, `lastSeenId`: the last
+ * message that person actually looked at. So unread is derived: for each
  * room the caller is in, everything after their lastSeenId. That is the same
- * definition the WebEx client itself uses, rather than a guess based on time.
+ * definition the WebEx client itself uses, rather than a guess based on
+ * time.
  *
- * Memberships are fetched in ONE call rather than one per room. `/memberships`
- * without a roomId returns every membership the caller has, which is both
- * fewer round trips and the reason this does not cache them: `lastSeenId` is
- * the most volatile field WebEx exposes — it moves every time the person
- * reads anything — so a cached copy would keep reporting already-read
- * messages as unread, and would be wrong in the direction nobody notices. The
- * ROSTER of a room is stable enough to cache for days; the read cursor
- * riding along with it is not, and they arrive together.
+ * why: memberships are fetched in ONE call rather than one per room.
+ * `/memberships` without a roomId returns every membership the caller has,
+ * which is fewer round trips. They are not cached: `lastSeenId` is the most
+ * volatile field WebEx exposes, moving every time the person reads anything,
+ * so a cached copy would keep reporting already-read messages as unread,
+ * and would be wrong in the direction nobody notices. The ROSTER of a room
+ * is stable enough to cache for days; the read cursor riding along with it
+ * is not, and they arrive together.
  *
- * Rooms are visited newest-activity first and capped, because a person in
- * eighty spaces would otherwise pay eighty round trips for a morning brief.
- * The cap is reported, since "you have nothing unread" and "I stopped
+ * why: rooms are visited newest-activity first and capped, because a person
+ * in eighty spaces would otherwise pay eighty round trips for a morning
+ * brief. The cap is reported, since "you have nothing unread" and "I stopped
  * looking after ten rooms" are very different statements.
  */
 
@@ -37,7 +36,7 @@ import { isRecord } from '@renkei/guards';
 
 const WEBEX_API = 'https://webexapis.com/v1';
 
-/** Rooms checked per summary; beyond this the cost outruns the value. */
+/** why: beyond this many rooms per summary the cost outruns the value. */
 const MAX_ROOMS = 10;
 
 function str(value: unknown): string {
@@ -45,8 +44,9 @@ function str(value: unknown): string {
 }
 
 async function webexGet(auth: AuthedFetch, path: string): Promise<Record<string, unknown> | null> {
-  // The grant's fetcher attaches the credential; a delegate refusal is a
-  // non-OK Response like any other, and reads as "nothing to report".
+  // invariant: the grant's fetcher attaches the credential; a delegate
+  // refusal is a non-OK Response like any other, and reads as "nothing to
+  // report".
   const response = await auth(`${WEBEX_API}${path}`, {
     headers: { Accept: 'application/json' },
   }).catch(() => null);
@@ -77,8 +77,8 @@ export async function collectWebex(
   );
   if (rooms.length === 0) return null;
 
-  // Every membership in one request. Filtering per room would be N calls for
-  // the same data, and lastSeenId is per-membership either way.
+  // why: every membership in one request. Filtering per room would be N
+  // calls for the same data, and lastSeenId is per-membership either way.
   const lastSeenByRoom = new Map<string, string>();
   for (const membership of itemsOf(await webexGet(auth, '/memberships?max=200'))) {
     const roomId = str(membership.roomId);
@@ -96,8 +96,8 @@ export async function collectWebex(
     const roomId = str(room.id);
     if (!roomId) continue;
 
-    // WebEx's own notion of "read": everything after the last message this
-    // person actually looked at.
+    // vendor: WebEx's own notion of "read": everything after the last message
+    // this person actually looked at.
     const lastSeenId = lastSeenByRoom.get(roomId) ?? '';
 
     const messages = itemsOf(
@@ -108,7 +108,7 @@ export async function collectWebex(
     );
     if (messages.length === 0) continue;
 
-    // Newest first from the API; everything before lastSeenId is unread.
+    // vendor: the API returns newest first, so everything before lastSeenId is unread.
     const unread: Record<string, unknown>[] = [];
     for (const message of messages) {
       if (lastSeenId && str(message.id) === lastSeenId) break;

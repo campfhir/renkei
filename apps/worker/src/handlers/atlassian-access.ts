@@ -1,15 +1,12 @@
 /**
- * Per-grant Atlassian access for the worker, for both the Jira and
- * Confluence apps — describe the grant at the delegate, hand back its
- * fetcher plus the cloud id every gateway URL needs.
+ * security: the worker holds no token (docs/delegate-key-design.md, "Phase 1
+ * as built"). The fetcher rides the grant at the delegate, which attaches
+ * the credential, refreshes it when due and retries a 401 once.
  *
- * The worker holds no token (docs/delegate-key-design.md, "Phase 1 as
- * built"): the fetcher rides the grant at the delegate, which attaches the
- * credential, refreshes it when due and retries a 401 once. That is why
- * the proactive refresh this file used to do is gone — a sweep still has
- * no user to retry for, but the delegate retries for it.
+ * why: the proactive refresh this file used to do is gone for that reason. A
+ * sweep still has no user to retry for, but the delegate retries for it.
  *
- * Throws with operator-readable reasons — a missing grant or an
+ * why: throws with operator-readable reasons. A missing grant or an
  * unreachable delegate surfaces on the dead-lettered event's last_error,
  * which is where an operator will look.
  */
@@ -18,22 +15,21 @@ import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-c
 import { readAtlassianMetadata } from '@renkei/provider-grants';
 
 export interface AtlassianAccess {
-  /** The grant's fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
   accountId: string;
-  /** The Atlassian site — every gateway path is /ex/{product}/{cloudId}/… */
+  /** vendor: every gateway path is /ex/{product}/{cloudId}/… */
   cloudId: string;
   /**
-   * The site's own address, e.g. https://acme.atlassian.net. Carried so
-   * indexed content can record a link a person can actually open — a
-   * cloudId is a routing detail, not somewhere to click.
+   * why: the site's own address (e.g. https://acme.atlassian.net) is carried so
+   * indexed content can record a link a person can open. A cloudId is a
+   * routing detail, not somewhere to click.
    */
   siteUrl: string;
 }
 
 /**
- * @param provider The grant provider key — ATLASSIAN for Jira,
- *   ATLASSIAN_CONFLUENCE for Confluence. Each app has its own grant rows.
+ * invariant: `provider` is ATLASSIAN for Jira, ATLASSIAN_CONFLUENCE for
+ * Confluence. Each app has its own grant rows.
  */
 export async function resolveAtlassianAccess(
   accountId: string,

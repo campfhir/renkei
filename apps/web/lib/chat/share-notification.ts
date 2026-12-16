@@ -1,11 +1,8 @@
 /**
- * The "someone shared a chat with you" ping — written when a grant lands
- * through the chat's own share route (share-modal.tsx → the grants API).
- *
- * Same write-time preference rule as `edit-notification.ts`'s twin: read
- * fresh (the preferences page saves through a different module graph),
- * and a suppressed channel never fires retroactively. Fire-and-forget —
- * a notification must never fail or slow the share it describes.
+ * why: the preference is read fresh at write time (the preferences page
+ * saves through a different module graph), and a suppressed channel never
+ * fires retroactively. Fire-and-forget, because a notification must never
+ * fail or slow the share it describes.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -21,14 +18,12 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
 export function notifyChatShared(input: {
-  /** Who now has access — the notification's reader. */
+  /** invariant: who now has access, the notification's reader. */
   granteeSubject: string;
-  /** Who shared it. */
   actorSubject: string;
   chatId: string;
   chatTitle: string | null;
 }): void {
-  // The sharer as {actor} and the person it was shared with as {grantee}.
   const about = async () => {
     const grantee = await whoIs(input.granteeSubject);
     return {
@@ -71,7 +66,7 @@ export function notifyChatShared(input: {
         meta: null,
       });
 
-      // Fire-and-forget, same as edit-notification.ts's row.
+      // why: fire-and-forget; the push must never fail or slow the share.
       const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
       if (keyResult.ok) {
         void sendPush(

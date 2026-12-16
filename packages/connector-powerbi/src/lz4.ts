@@ -1,7 +1,7 @@
 /**
- * LZ4 frames, for the Arrow reader: Power BI compresses each record batch
- * of a DAX answer that way. lz4js is plain JavaScript and ships no types,
- * so the two calls used are typed here.
+ * vendor: Power BI compresses each record batch of a DAX answer as an LZ4
+ * frame. lz4js is plain JavaScript and ships no types, so the two calls used
+ * are typed here.
  */
 
 // @ts-expect-error lz4js ships no type declarations; `Lz4` below is what it exports.

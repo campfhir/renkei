@@ -1,13 +1,13 @@
 /**
- * Jest stand-in for src/logger.ts, wired via moduleNameMapper. The real
- * module imports the bored-logs Postgres adapter, which reaches ESM-only
- * kysely helpers jest cannot parse.
+ * why: jest maps src/logger.ts here (moduleNameMapper) because the real module
+ * imports the bored-logs Postgres adapter, which reaches ESM-only kysely
+ * helpers jest cannot parse.
  *
- * Silent, but no longer amnesiac: warn/error calls are recorded so a test can
- * assert on the SENTENCE a failure produces. That matters because the
- * interpolator leaves an unresolved `{placeholder}` sitting in the message
- * instead of throwing — a defect nothing but the rendered text reveals, and
- * one that shipped unnoticed precisely because no test could see it.
+ * why: warn/error calls are recorded so a test can assert on the sentence a
+ * failure produces. The interpolator leaves an unresolved `{placeholder}`
+ * sitting in the message instead of throwing: a defect nothing but the
+ * rendered text reveals, and one that shipped unnoticed because no test could
+ * see it.
  */
 
 export interface RecordedLog {
@@ -18,7 +18,7 @@ export interface RecordedLog {
 
 const recorded: RecordedLog[] = [];
 
-/** Every warn/error since the last reset, oldest first. */
+/** invariant: oldest first, since the last reset. */
 export function recordedLogs(): RecordedLog[] {
   return recorded;
 }
@@ -28,9 +28,9 @@ export function resetRecordedLogs(): void {
 }
 
 /**
- * The message as bored-logs would render it: `{key}` replaced by its
- * attribute, and left ALONE when the attribute is missing. Kept faithful to
- * the real `interpolate` so a test that passes here would pass in production.
+ * invariant: kept faithful to the real `interpolate`, so a test that passes
+ * here would pass in production: `{key}` is left alone when its attribute is
+ * missing.
  */
 export function renderLog(entry: RecordedLog): string {
   return entry.template.replace(/\{([\w$]+)\}/g, (whole, key: string) => {

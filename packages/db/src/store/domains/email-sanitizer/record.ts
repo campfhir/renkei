@@ -64,7 +64,7 @@ export function scriptValues(script: Omit<CleanerScriptRecord, 'lastError'>) {
   };
 }
 
-/** `coalesce(settings->>'apiSurface', '')`, as Postgres reads it. */
+/** invariant: answers as Postgres reads `coalesce(settings->>'apiSurface', '')`. */
 export function apiSurfaceOf(settings: unknown): string {
   if (typeof settings !== 'object' || settings === null || Array.isArray(settings)) return '';
   const value: unknown = Reflect.get(settings, 'apiSurface');

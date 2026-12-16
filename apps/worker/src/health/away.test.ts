@@ -13,7 +13,6 @@ const info = jest.mocked(logger.info);
 
 const db = useTestDataStore();
 
-/** A person who signed in long ago and last used that session `daysAgo` days back. */
 async function lastSeen(subject: string, daysAgo: number): Promise<void> {
   const id = randomUUID();
   await db.store.sessions.create({

@@ -1,48 +1,46 @@
 /**
- * Timeouts and attachment-payload hygiene for the MCP tool layer's outbound
- * HTTP — deliberately dependency-free. Several tool test suites mock
- * ../common wholesale (it transitively pulls @renkei/db), so anything that
- * must stay REAL under those mocks cannot live there.
+ * why: dependency-free on purpose. Several tool test suites mock ../common
+ * wholesale (it transitively pulls @renkei/db), so anything that must stay
+ * real under those mocks cannot live there.
  *
- * Every packages/connector-* client already aborts at 15s; the web-side
+ * why: every packages/connector-* client already aborts at 15s. The web-side
  * clients (jiraFetch, the Confluence and Graph clients, Outlook's local
- * helpers) historically did not — which is how a stalled upstream turned
- * into a tool call that never returns while the MCP SSE keepalive kept the
- * connection looking healthy forever.
+ * helpers) once did not, and a stalled upstream became a tool call that
+ * never returned while the MCP SSE keepalive kept the connection looking
+ * healthy.
  */
 
-/** Reads and ordinary writes: matches the connector packages' 15s abort. */
+/** why: matches the connector packages' 15s abort. */
 export const REQUEST_TIMEOUT_MS = 15_000;
 
 /**
- * Multipart/byte uploads: a 20MB attachment on a slow uplink legitimately
- * takes minutes of transfer; 120s also matches the nginx proxy_read_timeout
- * the deployment docs recommend, so the two layers agree on who gives up.
+ * why: a 20MB attachment on a slow uplink legitimately takes minutes of
+ * transfer; 120s also matches the nginx proxy_read_timeout the deployment
+ * docs recommend, so the two layers agree on who gives up.
  */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
-/** A caller-supplied signal wins; otherwise the request gets a deadline. */
 export function timeoutSignal(init: RequestInit | undefined, ms: number): AbortSignal {
   return init?.signal ?? AbortSignal.timeout(ms);
 }
 
-/** AbortSignal.timeout aborts with a TimeoutError; plain aborts do not. */
+/** vendor: AbortSignal.timeout aborts with a TimeoutError; plain aborts do not. */
 export function isTimeoutError(error: unknown): boolean {
   return error instanceof Error && error.name === 'TimeoutError';
 }
 
 export type DecodedAttachment =
-  | { ok: true; buffer: Buffer<ArrayBuffer> }
-  | { ok: false; error: string };
+  { ok: true; buffer: Buffer<ArrayBuffer> } | { ok: false; error: string };
 
 /**
- * Base64 attachment payload → Buffer, strictly. Buffer.from(x, 'base64')
- * never throws — it silently drops what it cannot decode, which turns a
- * data: URL prefix or a truncated payload into a CORRUPT file rather than
- * an error. So: strip an optional data:*;base64, prefix (models send those;
- * the schema docs promise they are accepted), drop whitespace (models wrap
- * base64 in newlines), then validate the alphabet and padding before
- * decoding. Size caps stay at the call sites — they are org-configurable.
+ * vendor: Buffer.from(x, 'base64') never throws. It silently drops what it
+ * cannot decode, which turns a data: URL prefix or a truncated payload into
+ * a corrupt file rather than an error.
+ *
+ * why: models send a data:*;base64, prefix (the schema docs promise it is
+ * accepted) and wrap base64 in newlines, so both are stripped before the
+ * alphabet and padding are validated. Size caps stay at the call sites
+ * because they are org-configurable.
  */
 export function decodeBase64Attachment(input: string): DecodedAttachment {
   let text = input.trim();
@@ -68,8 +66,7 @@ export function decodeBase64Attachment(input: string): DecodedAttachment {
 }
 
 /**
- * The schema-level character budget for a base64 field carrying at most
- * maxBytes of decoded content — 4/3 inflation plus headroom for a data:
+ * why: the budget is the 4/3 inflation of maxBytes plus headroom for a data:
  * prefix and padding.
  */
 export function base64LengthFor(maxBytes: number): number {

@@ -1,8 +1,3 @@
-/**
- * Space templates as documents: what a template keeps of a space (never
- * the people), what it reads back, and how a live space is compared to it.
- */
-
 jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: false }) }));
 jest.mock('@renkei/provider-grants', () => ({}));
 jest.mock('@/lib/atlassian-app', () => ({ getAtlassianAdminApp: jest.fn() }));
@@ -67,7 +62,7 @@ describe('the template document', () => {
           groups: [{ groupId: 'g-admins', name: 'ops-admins' }],
         },
       ],
-      // No component leads: Backend's issues fall to the space's default.
+      // invariant: no component leads, so Backend's issues fall to the space's default.
       components: [
         { name: 'Backend', description: 'Services and jobs', assigneeType: 'PROJECT_DEFAULT' },
         { name: 'Reports', description: null, assigneeType: 'PROJECT_LEAD' },
@@ -132,7 +127,7 @@ describe('comparing a space to a template', () => {
       'Category: the template has “Internal”, FIN has none.',
       'Administrators: FIN is missing group “ops-admins”.',
       'Administrators: FIN also has group “fin-admins”, which the template does not.',
-      // By name, ignoring case: "backend" is Backend.
+      // invariant: components match by name, ignoring case: "backend" is Backend.
       'Components: FIN is missing “Reports”.',
       'Components: FIN also has “Ledger”, which the template does not.',
     ]);

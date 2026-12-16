@@ -1,26 +1,23 @@
 /**
- * A building block: one step of a CI pipeline, written once and rendered
- * for Bitbucket Pipelines or GitHub Actions (render.ts).
+ * invariant: a block is written once and rendered for Bitbucket Pipelines or
+ * GitHub Actions (render.ts). It runs in a container image on a hosted runner,
+ * or on whatever target a pipeline picks for it (a group of self-hosted
+ * runners, later a cloud service).
  *
- * A block says what it is (`kind`), where it runs — in a container image
- * on a hosted runner, or on whatever target a pipeline picks for it (a
- * group of self-hosted runners, later a cloud service) — the inputs a
- * pipeline fills in, the repository or environment variables it reads,
- * the artifacts it takes and leaves, the caches it keeps, and its
- * commands. Commands are shell, one per line, and may use placeholders
+ * invariant: commands are shell, one per line, and may use placeholders
  * each host spells its own way:
- *
  *   ${commit}  the commit being built      ${branch}  its branch
  *   ${repo}    the repository's full name  ${env}     the environment it deploys
  *   ${input.NAME}  an input's value, as the pipeline filled it in
  *
- * Variables are read as ordinary shell variables (`$REGISTRY_TOKEN`): a
- * Bitbucket step gets repository and deployment variables by itself; a
- * GitHub job is given them from `vars` or `secrets` by the renderer. A
- * variable the commands can do without is marked optional, and a pipeline
- * is not told to set it.
+ * vendor: variables are read as ordinary shell variables (`$REGISTRY_TOKEN`). A
+ * Bitbucket step gets repository and deployment variables by itself; a GitHub
+ * job is given them from `vars` or `secrets` by the renderer.
  *
- * A hosted block that builds or runs containers says it needs Docker: a
+ * invariant: a variable the commands can do without is marked optional, and a
+ * pipeline is not told to set it.
+ *
+ * why: a hosted block that builds or runs containers says it needs Docker: a
  * container has no engine of its own, and each host lends one its own way
  * (render.ts). A block on a target uses the engine its machine has.
  */
@@ -34,49 +31,61 @@ export const INPUT_TYPES = ['text', 'number', 'boolean', 'url'] as const;
 export type InputType = (typeof INPUT_TYPES)[number];
 
 export interface BlockInput {
-  /** `service_name`: what `${input.service_name}` names. */
+  /** example: `service_name`, which `${input.service_name}` names. */
   name: string;
   type: InputType;
-  /** Used when a pipeline leaves it empty; none makes the input required. */
+  /**
+   * invariant: used when a pipeline leaves it empty; none makes the input
+   * required.
+   */
   default?: string;
   description?: string;
 }
 
 export interface BlockVariable {
-  /** `REGISTRY_TOKEN`: read as `$REGISTRY_TOKEN`. */
+  /** example: `REGISTRY_TOKEN`, read as `$REGISTRY_TOKEN`. */
   name: string;
-  /** A secret: a secured variable on Bitbucket, a secret on GitHub. */
+  /** vendor: a secret is a secured variable on Bitbucket, a secret on GitHub. */
   secured: boolean;
-  /** The commands run without it: a pipeline that has not set it is not held up. */
+  /**
+   * invariant: the commands run without it: a pipeline that has not set it is
+   * not held up.
+   */
   optional?: true;
   description?: string;
 }
 
-/** The Docker engine a hosted block is lent. */
 export interface BlockDocker {
-  /** Megabytes for the engine on Bitbucket, out of the step's 4096; unset is Bitbucket's 1024. */
+  /**
+   * vendor: megabytes for the engine on Bitbucket, out of the step's 4096;
+   * unset is Bitbucket's 1024.
+   */
   memory?: number;
 }
 
 export interface BlockArtifact {
   name: string;
-  /** Paths or globs, relative to the repository. */
+  /** invariant: paths or globs, relative to the repository. */
   paths: string[];
 }
 
 export interface BlockCache {
-  /** A cache's name: `node`, `pip`, `go-build`. */
+  /** example: `node`, `pip`, `go-build`. */
   name: string;
-  /** The directory kept between runs. */
+
   path: string;
-  /** Files whose contents decide when the cache is stale (GitHub's key): `package-lock.json`. */
+  /**
+   * invariant: files whose contents decide when the cache is stale (GitHub's
+   * key).
+   *
+   * example: `package-lock.json`.
+   */
   keyFiles: string[];
 }
 
 export type BlockRunsOn =
-  /** In this container image on a hosted runner. */
   | { type: 'hosted'; image: string; docker?: BlockDocker }
-  /** On the target a pipeline picks: a runner group's machines (no container). */
+  /** invariant: a target is a runner group's machines, with no container. */
   | { type: 'target' };
 
 export interface BlockDefinition {
@@ -84,7 +93,7 @@ export interface BlockDefinition {
   runsOn: BlockRunsOn;
   inputs: BlockInput[];
   variables: BlockVariable[];
-  /** Artifacts an earlier block left, by name. */
+  /** invariant: artifacts an earlier block left, by name. */
   consumes: string[];
   produces: BlockArtifact[];
   caches: BlockCache[];
@@ -96,22 +105,22 @@ const VARIABLE_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const ARTIFACT_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
 const IMAGE = /^[a-z0-9][a-z0-9._\-/:@]{0,199}$/;
 /**
- * What Bitbucket lets its Docker service have on a standard step: no less
- * than 128 MB, and no more than leaves the step's own container 1024 of
+ * vendor: what Bitbucket lets its Docker service have on a standard step: no
+ * less than 128 MB, and no more than leaves the step's own container 1024 of
  * the 4096 they share.
  */
 export const DOCKER_MEMORY = { min: 128, max: 3072 } as const;
-/** Names a host keeps for itself and a block may not shadow. */
+/** invariant: names a host keeps for itself and a block may not shadow. */
 const RESERVED_VARIABLE = /^(BITBUCKET_|GITHUB_|RUNNER_|CI$|HOME$|PATH$|RENKEI_)/;
 /**
- * `${name}`. The name excludes `$`, `{` and `}` and is bounded, so each try
+ * security: the name excludes `$`, `{` and `}` and is bounded, so each try
  * stops at the next `$` and a long run of `${${…` is read in linear time.
  */
 export function placeholderPattern(): RegExp {
   return /\$\{([^${}]{0,120})\}/g;
 }
 
-/** Text with the dashes at either end taken off, without a backtracking pattern. */
+/** security: a loop, not a backtracking pattern. */
 export function trimDashes(value: string): string {
   let start = 0;
   let end = value.length;
@@ -126,7 +135,7 @@ export type Read<T> = { ok: true; value: T } | { ok: false; errors: string[] };
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 const list = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 
-/** The placeholders a block's commands use, in order of first use. */
+/** invariant: in order of first use. */
 export function placeholdersIn(commands: string): string[] {
   const seen = new Set<string>();
   for (const match of commands.matchAll(placeholderPattern())) seen.add(match[1].trim());
@@ -134,8 +143,8 @@ export function placeholdersIn(commands: string): string[] {
 }
 
 /**
- * A stored or submitted definition, checked whole: every problem is named
- * at once, in words a person fixes in the editor.
+ * why: checked whole, so every problem is named at once, in words a person
+ * fixes in the editor.
  */
 export function readBlockDefinition(value: unknown): Read<BlockDefinition> {
   const errors: string[] = [];

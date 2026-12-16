@@ -1,8 +1,6 @@
 /**
- * The slice of the Language Server Protocol the code pane's editor
- * speaks, typed as the wire has it, and the mapping between a checkout
- * path and the URI a server knows it by. The conversions to Monaco's
- * own shapes live in monaco.ts; nothing here imports Monaco.
+ * invariant: nothing here imports Monaco. The conversions to Monaco's own
+ * shapes live in monaco.ts.
  */
 
 export interface LspPosition {
@@ -36,12 +34,12 @@ export type LspMarkedString = string | { language: string; value: string };
 
 export interface LspDiagnostic {
   range: LspRange;
-  /** 1 error, 2 warning, 3 information, 4 hint. */
+  /** vendor: 1 error, 2 warning, 3 information, 4 hint. */
   severity?: 1 | 2 | 3 | 4;
   code?: number | string;
   source?: string;
   message: string;
-  /** 1 unnecessary, 2 deprecated. */
+  /** vendor: 1 unnecessary, 2 deprecated. */
   tags?: number[];
   relatedInformation?: { location: LspLocation; message: string }[];
 }
@@ -67,7 +65,7 @@ export interface LspCompletionItem {
   sortText?: string;
   filterText?: string;
   insertText?: string;
-  /** 1 plain text, 2 snippet. */
+  /** vendor: 1 plain text, 2 snippet. */
   insertTextFormat?: 1 | 2;
   textEdit?: LspTextEdit | LspInsertReplaceEdit;
   additionalTextEdits?: LspTextEdit[];
@@ -137,7 +135,6 @@ export interface LspWorkspaceEdit {
   )[];
 }
 
-/** What a server says it can do, in the fields the editor reads; the rest rides along. */
 export interface LspServerCapabilities {
   textDocumentSync?: number | { openClose?: boolean; change?: number; save?: boolean | object };
   completionProvider?: { triggerCharacters?: string[]; resolveProvider?: boolean };
@@ -163,12 +160,11 @@ export function capabilityOn(value: unknown): boolean {
   return value === true || (typeof value === 'object' && value !== null);
 }
 
-/** A checkout path as the server names it: under the session's root, each segment encoded. */
 export function uriForPath(rootUri: string, path: string): string {
   return `${rootUri}/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
-/** The checkout path a server's URI names, or null for one outside the checkout (or not a file). */
+/** invariant: null for a URI outside the checkout, or one that is not a file. */
 export function pathForUri(rootUri: string, uri: string): string | null {
   const root = `${rootUri}/`;
   if (!uri.startsWith(root)) return null;
@@ -179,7 +175,6 @@ export function pathForUri(rootUri: string, uri: string): string | null {
   }
 }
 
-/** The text of a hover or a documentation field, as Markdown. */
 export function markdownOf(
   contents: LspHover['contents'] | string | LspMarkupContent | undefined
 ): string[] {

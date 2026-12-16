@@ -27,8 +27,8 @@ export function postgresUserPreferences(db: () => Kysely<DB>): UserPreferenceSto
     async merge(subject, key, patch) {
       const now = new Date().toISOString();
       const json = JSON.stringify(patch);
-      // One statement: the merge happens on the stored row, so two patches
-      // of different fields landing together both survive.
+      // why: one statement, so the merge happens on the stored row and two
+      // patches of different fields landing together both survive.
       await db()
         .insertInto('user_preferences')
         .values({ subject, key, value: json, updated_at: now })

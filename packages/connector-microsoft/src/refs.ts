@@ -1,17 +1,16 @@
 /**
- * The Microsoft connector's refId scheme — the string the retrieval gate's
- * ACL decision hangs on, so its shape is a contract, not a convenience.
+ * security: the retrieval gate's ACL decision hangs on this refId, so its
+ * shape is a contract.
  *
- * `${upn}/${kind}/${id}`: the owner's UPN comes FIRST so ownership can be
- * read back without knowing anything about the kind or the (opaque, Graph-
- * assigned, occasionally '/'-free-but-never-guaranteed) object id. The UPN is
- * lowercased at construction so comparison is byte-equality; Graph treats
- * UPNs case-insensitively but reports them in mixed case.
+ * invariant: `${upn}/${kind}/${id}`. The owner's UPN comes first, so
+ * ownership can be read back without knowing the kind or the object id,
+ * which is opaque, assigned by Graph and not guaranteed free of '/'. Long
+ * documents are indexed as chunks with a `#0001`-style suffix after the id,
+ * and a suffixed refId parses the same way.
  *
- * Long documents are indexed as chunks with a `#0001`-style suffix appended
- * after the id. Because the owner is the FIRST segment, a suffixed refId
- * parses identically — ownerOfMicrosoftRefId never needs to know about
- * chunking.
+ * vendor: Graph treats UPNs case-insensitively but reports them in mixed
+ * case. The UPN is lowercased at construction so comparison is
+ * byte-equality.
  */
 
 export type MicrosoftRefKind = 'msg' | 'evt' | 'task';
@@ -21,8 +20,8 @@ export function microsoftRefId(upn: string, kind: MicrosoftRefKind, id: string):
 }
 
 /**
- * The owning UPN of a refId, lowercased — or null when the ref is malformed
- * (no separator, or an empty owner segment). Null must deny downstream.
+ * security: null means the ref is malformed (no separator, or an empty
+ * owner segment) and must deny downstream.
  */
 export function ownerOfMicrosoftRefId(refId: string): string | null {
   const slash = refId.indexOf('/');
@@ -31,10 +30,12 @@ export function ownerOfMicrosoftRefId(refId: string): string | null {
 }
 
 /**
- * The Graph object id of a refId — everything after `${upn}/${kind}/`,
- * chunk suffix included if present. Null when the ref is malformed. The
- * override flow (a mailbox owner correcting their own message) uses this to
- * recover the id to re-fetch, since bodies are never persisted at rest.
+ * invariant: everything after `${upn}/${kind}/`, chunk suffix included.
+ * Null means the ref is malformed.
+ *
+ * why: the override flow (a mailbox owner correcting their own message)
+ * recovers the id to re-fetch from this, since bodies are never persisted
+ * at rest.
  */
 export function objectIdOfMicrosoftRefId(refId: string): string | null {
   const firstSlash = refId.indexOf('/');

@@ -1,18 +1,16 @@
 /**
- * chat_write_chart — the model's way to hand the person a chart or a
- * diagram: a bar or line chart, a pie, a Gantt plan, a flowchart, a
- * sequence diagram. The model writes Mermaid text (never bytes), the
- * sandbox worker draws it in its own headless Chromium
- * (apps/worker-sandbox/src/charts.ts) as a PNG, an SVG or a one-page PDF,
- * and the bytes come back through `_meta.renkeiDocuments` — the same door
- * chat_write_file uses — so the chart lands under the chat's Artifacts
- * for download or copying to a network share. The org agent's equivalent
- * is sandbox_render_chart, which stages the same render in the scratch
- * space instead.
+ * why: the model writes Mermaid text, never bytes. The sandbox worker
+ * draws it in its own headless Chromium
+ * (apps/worker-sandbox/src/charts.ts), and the bytes come back through
+ * `_meta.renkeiDocuments`, the same door chat_write_file uses, so the
+ * chart lands under the chat's Artifacts for download or copying to a
+ * network share. The org agent's equivalent is sandbox_render_chart,
+ * which stages the same render in the scratch space instead.
  *
- * Offered only where the organization has a store to keep files in AND a
- * sandbox worker with charts enabled (chat-local-tools.ts), so the model
- * is never given a verb that can only fail.
+ * invariant: offered only where the organization has a store to keep
+ * files in AND a sandbox worker with charts enabled
+ * (chat-local-tools.ts), so the model is never given a verb that can only
+ * fail.
  */
 
 import {
@@ -107,7 +105,7 @@ export function chartTools(): LocalTool[] {
                 ...digestFieldsOf(input),
               },
             ],
-            // The model wrote this; it does not need to read it back.
+            // why: the model wrote this; it does not need to read it back.
             renkeiDocumentsShown: false,
           }
         );

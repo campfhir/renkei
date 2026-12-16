@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * GFM tables were previously "unsupported by choice", which in practice
- * meant a model's comparison table arrived in Jira and Confluence as a wall
- * of pipe characters. adf.ts could already READ tables, so the gap was only
- * ever in the writer.
+ * why: GFM tables were once "unsupported by choice", so a model's comparison
+ * table arrived in Jira and Confluence as a wall of pipe characters. adf.ts
+ * could already read tables; the gap was only in the writer.
  *
- * The delicate part is not the table itself but everything adjacent to it:
- * prose containing a pipe must stay prose, and a ragged row must not cost
- * the document.
+ * invariant: prose containing a pipe stays prose, and a ragged row does not
+ * cost the document.
  */
 
 import { markdownToAdf } from './markdown';
@@ -28,7 +26,6 @@ function firstOfType(nodes: Node[], type: string): Node | undefined {
   return undefined;
 }
 
-/** The plain text of a cell, however deeply the paragraph nests it. */
 function textOf(node: Node | undefined): string {
   if (!node) return '';
   if (typeof node.text === 'string') return node.text;
@@ -69,7 +66,8 @@ describe('markdownToAdf — tables', () => {
   });
 
   it('leaves prose containing a pipe as prose', () => {
-    // The delimiter row is what makes a table; without it a pipe is a pipe.
+    // invariant: the delimiter row is what makes a table; without it a pipe is
+    // a pipe.
     const doc = markdownToAdf('A plausible theory was a port typo (5001 | 50001).');
     expect(firstOfType(doc.content as Node[], 'table')).toBeUndefined();
     expect(textOf(doc.content[0] as Node)).toContain('5001 | 50001');

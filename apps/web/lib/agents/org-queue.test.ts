@@ -1,7 +1,4 @@
-/**
- * The operator's queue view: the organization's live runs with agent name
- * and owner, and a batch halt that halts what it can and reports the rest.
- */
+/** invariant: a batch halt halts what it can and reports the rest. */
 
 jest.mock('@renkei/agents/runs', () => ({
   recordAgentRunOutcome: jest.fn(async () => ({ ok: true })),

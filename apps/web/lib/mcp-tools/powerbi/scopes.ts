@@ -1,16 +1,16 @@
 /**
- * Which delegated Power BI scope each powerbi_ tool stands on, by the short
- * names a Power BI token carries (lib/powerbi-scopes.ts shortens the
- * requested ones to match). withScopeGate filters at REGISTRATION with AND
- * semantics, so a tool whose scopes the grant lacks never appears.
+ * invariant: scopes are named by the short names a Power BI token carries
+ * (lib/powerbi-scopes.ts shortens the requested ones to match). withScopeGate
+ * filters at registration with AND semantics, so a tool whose scopes the
+ * grant lacks never appears.
  *
- * Power BI takes ReadWrite wherever it takes Read, and exporting a
- * report's file wants ReadWrite (or Read on both the report and its
- * model), so the layout tool stands on Report.ReadWrite.All.
+ * vendor: Power BI takes ReadWrite wherever it takes Read, and exporting a
+ * report's file wants ReadWrite (or Read on both the report and its model),
+ * so the layout tool stands on Report.ReadWrite.All.
  *
- * The `default:` branch is load-bearing: a new tool nobody mapped stands
- * on the data scope, which is off unless an org admin ticked it — it can
- * only hide the tool, never under-gate it.
+ * security: the `default:` branch is load-bearing. A new tool nobody mapped
+ * stands on the data scope, which is off unless an org admin ticked it, so it
+ * can only hide the tool, never under-gate it.
  */
 export function powerbiScopeFor(toolName: string): string[] {
   switch (toolName) {

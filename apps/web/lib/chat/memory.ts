@@ -1,11 +1,11 @@
 /**
- * Space memory — what a space's chats carry between conversations,
- * shaped exactly like agent memory (packages/agents/src/memory.ts):
- * append-only entries plus one rolling summary, rendered into the prompt
- * under a fixed character budget, newest entries winning the leftover.
- * Content is sealed at rest like every other chat text; who wrote an
- * entry and from which chat is recorded so members can see each other's
- * notes for what they are.
+ * invariant: shaped exactly like agent memory (packages/agents/src/memory.ts):
+ * append-only entries plus one rolling summary, rendered into the prompt under
+ * a fixed character budget, newest entries winning the leftover. Content is
+ * sealed at rest like every other chat text.
+ *
+ * why: who wrote an entry and from which chat is recorded so members can see
+ * each other's notes for what they are.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -28,7 +28,7 @@ export interface SpaceMemoryEntry {
 
 export interface SpaceMemory {
   summary: string | null;
-  /** Newest first. */
+  /** invariant: newest first. */
   entries: SpaceMemoryEntry[];
 }
 
@@ -86,14 +86,14 @@ export async function appendSpaceMemory(input: {
   content: string;
   authorSubject: string;
   chatId: string | null;
-  /** The space's cipher (access.ts's SpaceAccess, or LocalToolContext.spaceCipher). */
+
   cipher: ContentCipher;
 }): Promise<string | null> {
   const content = clip(input.content.trim(), SPACE_MEMORY_ENTRY_MAX_CHARS);
   if (!content) return null;
   const sealed = sealText(content, input.cipher);
   if (!sealed.ok) return null;
-  // A hard cap keeps a busy space from growing without bound; the oldest
+  // why: a hard cap keeps a busy space from growing without bound; the oldest
   // entries go first.
   return getDataStore().spaces.appendMemory({
     spaceId: input.spaceId,

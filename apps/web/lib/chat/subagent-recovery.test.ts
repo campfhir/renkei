@@ -1,10 +1,3 @@
-/**
- * A background sub-agent whose process died, on a test database: its run
- * stops reading "working", the task it was on is failed with the reason,
- * and one still being touched — or under a turn still running — is left
- * alone.
- */
-
 jest.mock('./chat-keys', () => ({
   cipherAsOwner: jest.fn(async () =>
     jest.requireActual('./content-crypto').resourceCipher({
@@ -42,8 +35,8 @@ useTestDataStore();
 let CHAT: string;
 let TURN: string;
 
-// The chat, and the turn that delegated, which has since ended: a
-// background sub-agent outlives its turn.
+// why: the turn that delegated has ended, because a background sub-agent
+// outlives its turn.
 beforeEach(async () => {
   CHAT = await getDataStore().chats.create({
     ownerSubject: 'ann',
@@ -69,7 +62,6 @@ beforeEach(async () => {
   });
 });
 
-/** A turn that delegated `task_id` to a background sub-agent, whose run was started. */
 async function delegated(toolUseId: string, taskId?: number) {
   await insertMessage({
     chatId: CHAT,
@@ -113,7 +105,7 @@ describe('a helper bot that lost its process', () => {
     await changeTask(CHAT, cipher, 1, { status: 'in_progress' }, new Date());
     await delegated('tu-1', 1);
 
-    // Still inside the grace: a heartbeat may only be late.
+    // why: still inside the grace, a heartbeat may only be late.
     expect(await interruptLostSubagentRuns(later(SUBAGENT_IDLE_SECONDS - 30))).toBe(0);
     expect((await getSubagentRunByCall(CHAT, 'tu-1', cipher))?.status).toBe('running');
 
@@ -125,7 +117,6 @@ describe('a helper bot that lost its process', () => {
     expect(task.status).toBe('failed');
     expect(task.result).toBe(SUBAGENT_LOST_TASK_RESULT);
 
-    // Once: the next pass finds nothing left.
     expect(await interruptLostSubagentRuns(later(SUBAGENT_IDLE_SECONDS + 60))).toBe(0);
   });
 

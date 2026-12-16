@@ -115,7 +115,7 @@ const filter = (overrides: Partial<LibraryFilter> = {}): LibraryFilter => ({
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
 const page = { limit: 20, offset: 0 };
 
-/** A write's now() is not compared: only that updated_at moved off the fixture's. */
+/** why: a write's now() cannot be compared, only that updated_at moved off the fixture's. */
 const stamped = (record: ArtifactRecord | null) =>
   record ? { ...record, createdAt: null, updatedAt: record.updatedAt > at(1000) } : null;
 

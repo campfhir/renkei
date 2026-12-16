@@ -1,45 +1,34 @@
 /**
- * What changed in Renkei, newest first — the content behind About.
+ * invariant: releases are newest first.
  *
- * ## Why this is TypeScript and not CHANGELOG.md
+ * why: this is TypeScript and not a CHANGELOG.md at the repo root, which was
+ * tried first. The runtime image copies `apps/`, `packages/` and a handful
+ * of named config files, so a root markdown file is absent in production and
+ * reading it would throw there. Shipping it would take a Dockerfile change
+ * and a markdown parser, and this app has no renderer. As a module it ships
+ * with the bundle and the compiler catches a malformed entry.
  *
- * A markdown file at the repo root reads better in a diff, and it was the
- * first thing tried. It does not survive deployment: the runtime image copies
- * `apps/` and `packages/` and a handful of named config files, so a root
- * CHANGELOG.md is simply absent in production and reading it would throw on
- * the one machine where it matters. Shipping it would mean a Dockerfile
- * change plus a markdown parser (there is no renderer in this app, and
- * hand-rolling one is a tar pit for the sake of two heading levels).
- *
- * As a module it ships with the bundle, needs no parser, and the compiler
- * catches a malformed entry. The cost is that it is edited as code.
- *
- * ## Writing entries
- *
- * For the people who USE Renkei, not the people who wrote it. Say what is
- * different now. If nobody outside this codebase would notice the change, it
- * does not get an entry — a changelog that lists refactors is one nobody
- * reads, and then the entries that matter are missed too.
- *
- * `date` is the day the work landed on `main`, ISO. Entries are not written by
- * hand into a finished release: `pnpm changelog add` stamps today's date as
- * the work lands, and `pnpm changelog check` runs in CI and fails a pull
- * request that changes the product without an entry (a commit saying
- * `Changelog: none` opts out). `node scripts/changelog.mjs` documents both.
+ * invariant: entries are for the people who use Renkei. A change nobody
+ * outside this codebase would notice gets no entry: a changelog that lists
+ * refactors is one nobody reads, and then the entries that matter are missed
+ * too. Entries are not written by hand into a finished release:
+ * `pnpm changelog add` stamps today's date as the work lands, and
+ * `pnpm changelog check` fails a pull request that changes the product
+ * without an entry (a commit saying `Changelog: none` opts out).
+ * `node scripts/changelog.mjs` documents both.
  */
 
 export interface ChangelogEntry {
-  /** What changed, in a few words. */
   title: string;
-  /** One or two sentences. Say the behaviour, not the implementation. */
+  /** invariant: one or two sentences that say the behaviour, not the implementation. */
   detail: string;
   kind: 'added' | 'changed' | 'fixed';
 }
 
 export interface ChangelogRelease {
-  /** ISO date (YYYY-MM-DD) the work landed on main. */
+  /** invariant: the day the work landed on main, as YYYY-MM-DD. */
   date: string;
-  /** Optional theme, when a group of entries share one. */
+
   heading?: string;
   entries: ChangelogEntry[];
 }
@@ -4370,7 +4359,6 @@ export const CHANGELOG: ChangelogRelease[] = [
   },
 ];
 
-/** The running build, for the About page's footer. */
 export function buildLabel(packageVersion: string): string {
   const commit = process.env.GIT_COMMIT;
   return commit ? `${packageVersion}+${commit}` : packageVersion;
@@ -4392,13 +4380,12 @@ const MONTHS = [
 ];
 
 /**
- * A release's heading on the About page: `2026-08-25` → `25 August 2026`,
- * with no timezone in sight.
+ * example: `2026-08-25` gives `25 August 2026`.
  *
- * Deliberately not LocalTime: a release date is a CALENDAR date, not an
+ * why: not LocalTime, because a release date is a calendar date, not an
  * instant. Parsing it as midnight UTC and rendering it in the viewer's zone
- * shows the day before for anyone west of Greenwich, which is both wrong and
- * the kind of wrong nobody reports.
+ * shows the day before for anyone west of Greenwich, which is wrong and the
+ * kind of wrong nobody reports.
  */
 export function releaseDate(iso: string): string {
   const [year, month, day] = iso.split('-').map(Number);

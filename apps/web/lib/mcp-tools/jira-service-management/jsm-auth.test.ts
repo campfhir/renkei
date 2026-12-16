@@ -1,10 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `oauthJsmAuth`, `describeJsmAuthFailure`, `serviceDeskScopes` and
- * `customerScopes` in isolation. Mirrors ops-auth.test.ts's shape (same
- * two-member interface) — there is no denied/no-sandbox tier here (unlike
- * WebEx/Zoom/Graph): classic JSM has a real sandbox, exercised end to end
- * in jsm.integration.test.ts instead.
+ * why: mirrors ops-auth.test.ts's shape (same two-member interface). There
+ * is no denied/no-sandbox tier here, unlike WebEx/Zoom/Graph: classic JSM
+ * has a real sandbox, exercised end to end in jsm.integration.test.ts.
  */
 
 import {
@@ -22,7 +20,7 @@ jest.mock('../common', () => ({
 
 const { jiraFetch } = jest.requireMock('../common') as { jiraFetch: jest.Mock };
 
-/** The grant's fetcher as the delegate would hand it out; never called here — jiraFetch is mocked. */
+/** invariant: never called here, because jiraFetch is mocked. */
 const jiraAuth = authedFetch(async () => new Response('{}'), 'atlassian-jsm:acct-1');
 
 const context = (overrides: Partial<MCPToolContext> = {}): MCPToolContext =>

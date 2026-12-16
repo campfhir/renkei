@@ -1,16 +1,16 @@
 /**
- * The retry helper's contract. The backoff suites assert the delays the
- * module REPORTS through onRetry rather than the wall clock it burns, so the
- * offsets here are deliberately tiny — proving 10ms/20ms/40ms is the same
- * proof as 1s/2s/4s and costs the suite milliseconds instead of seconds.
+ * why: the backoff suites assert the delays the module reports through
+ * onRetry rather than the wall clock it burns, so the offsets here are
+ * tiny. Proving 10ms/20ms/40ms is the same proof as 1s/2s/4s and costs the
+ * suite milliseconds instead of seconds.
  *
- * Web standards only, like the module itself: no node: imports, so these
- * tests keep passing if the suite is ever run in a browser environment.
+ * invariant: web standards only, like the module itself: no node: imports,
+ * so these tests keep passing if the suite is ever run in a browser
+ * environment.
  */
 
 import { retryWithBackoff, RetryExhaustedError, OperationAbortedError } from './retry-with-backoff';
 
-/** Settle a rejection into a value so the assertion can inspect it. */
 async function rejection(promise: Promise<unknown>): Promise<unknown> {
   return promise.then(
     () => {
@@ -80,7 +80,6 @@ describe('retryWithBackoff', () => {
         })
       );
 
-      // offset * 2^0, 2^1, 2^2
       expect(delays).toEqual([10, 20, 40]);
     });
 
@@ -121,8 +120,8 @@ describe('retryWithBackoff', () => {
         })
       );
 
-      // offset * 1, 2, 3 — the third delay is what separates this from
-      // exponential, which would be 40 here.
+      // why: the third delay is what separates this from exponential, which
+      // would be 40 here.
       expect(delays).toEqual([10, 20, 30]);
     });
 
@@ -154,7 +153,7 @@ describe('retryWithBackoff', () => {
         retryWithBackoff(fn, {
           timeout: 100,
           maxRetries: 5,
-          backoffOffset: 500, // A single delay already overruns the timeout
+          backoffOffset: 500, // why: a single delay already overruns the timeout
         })
       ).rejects.toThrow(RetryExhaustedError);
     });
@@ -177,7 +176,7 @@ describe('retryWithBackoff', () => {
     });
 
     it('gives up within the custom timeout rather than running all retries', async () => {
-      // Fake time makes "bounded by the timeout" an exact check instead of a
+      // why: fake time makes "bounded by the timeout" an exact check instead of a
       // generous real-clock bound that a loaded CI box could still blow
       // through, and costs the suite nothing instead of ~150ms.
       jest.useFakeTimers();
@@ -187,14 +186,13 @@ describe('retryWithBackoff', () => {
         const assertion = expect(
           retryWithBackoff(fn, {
             timeout: 300,
-            maxRetries: 10, // 10 retries at these delays would far outlast 300ms
+            maxRetries: 10, // why: 10 retries at these delays would far outlast 300ms
             backoffOffset: 50,
           })
         ).rejects.toThrow(RetryExhaustedError);
         await jest.runAllTimersAsync();
         await assertion;
 
-        // Bounded by the timeout, not by maxRetries.
         expect(fn.mock.calls.length).toBeLessThan(10);
       } finally {
         jest.useRealTimers();
@@ -217,14 +215,14 @@ describe('retryWithBackoff', () => {
     });
 
     it('aborts during backoff delay', async () => {
-      // Fake time proves the abort cuts the wait short without actually
-      // paying any of the 1000ms backoff.
+      // why: fake time proves the abort cuts the wait short without paying any
+      // of the 1000ms backoff.
       jest.useFakeTimers();
       try {
         const controller = new AbortController();
         const fn = jest.fn().mockRejectedValue(new Error('fail'));
 
-        // A long backoff so the abort lands squarely inside the wait.
+        // why: a long backoff so the abort lands squarely inside the wait.
         const promise = retryWithBackoff(fn, {
           timeout: 10000,
           maxRetries: 5,
@@ -237,7 +235,6 @@ describe('retryWithBackoff', () => {
         await jest.advanceTimersByTimeAsync(30);
         await assertion;
 
-        // Attempted once, then interrupted during the first backoff
         expect(fn).toHaveBeenCalledTimes(1);
       } finally {
         jest.useRealTimers();
@@ -245,8 +242,8 @@ describe('retryWithBackoff', () => {
     });
 
     it('aborts while an attempt is still running, without waiting it out', async () => {
-      // Fake time proves the abort wins even though the operation itself
-      // won't settle until far later: if the signal were only consulted
+      // why: fake time proves the abort wins even though the operation itself
+      // won't settle until far later. If the signal were only consulted
       // between attempts, advancing just 30ms would leave the promise
       // pending and this test would time out.
       jest.useFakeTimers();
@@ -278,9 +275,9 @@ describe('retryWithBackoff', () => {
     });
 
     it('leaves no pending timer behind on success', async () => {
-      // A Promise.race against an uncleared timeout timer keeps the event
+      // why: a Promise.race against an uncleared timeout timer keeps the event
       // loop alive for the full attempt cap (60s) after the call already
-      // returned — on every successful call, not just failures.
+      // returned, on every successful call, not just failures.
       jest.useFakeTimers();
       try {
         const fn = jest.fn().mockResolvedValue('success');
@@ -293,11 +290,11 @@ describe('retryWithBackoff', () => {
     });
 
     it('removes its abort listener once an attempt settles', async () => {
-      // A listener left on a caller-owned signal accumulates across calls and
+      // why: a listener left on a caller-owned signal accumulates across calls and
       // trips the host's max-listeners warning. EventTarget exposes no
       // listener count, so watch the calls: every add needs a matching
-      // remove. (Counting via the standard EventTarget methods keeps this
-      // test free of any node: import.)
+      // remove. Counting via the standard EventTarget methods keeps this
+      // test free of any node: import.
       const controller = new AbortController();
       const added = jest.spyOn(controller.signal, 'addEventListener');
       const removed = jest.spyOn(controller.signal, 'removeEventListener');
@@ -331,20 +328,18 @@ describe('retryWithBackoff', () => {
 
       expect(onRetry).toHaveBeenCalledTimes(2);
 
-      // First retry
       expect(onRetry).toHaveBeenNthCalledWith(
         1,
-        1, // attempt number
-        expect.any(Error), // error
-        10 // delay (2^0 * 10)
+        1,
+        expect.any(Error),
+        10
       );
 
-      // Second retry
       expect(onRetry).toHaveBeenNthCalledWith(
         2,
-        2, // attempt number
-        expect.any(Error), // error
-        20 // delay (2^1 * 10)
+        2,
+        expect.any(Error),
+        20
       );
     });
   });
@@ -392,7 +387,6 @@ describe('retryWithBackoff', () => {
         })
       );
 
-      // 1 initial + 2 retries
       expect(attempts.length).toBe(2);
       expect(fn).toHaveBeenCalledTimes(3);
     });
@@ -404,8 +398,8 @@ describe('retryWithBackoff', () => {
       await rejection(
         retryWithBackoff(fn, {
           timeout: 10000,
-          maxRetries: 3, // three retries: linear and exponential diverge only
-          backoffOffset: 10, // on the third (30 vs 40)
+          maxRetries: 3, // why: linear and exponential diverge only on the third retry (30 vs 40)
+          backoffOffset: 10,
           onRetry: (attempt, error, delay) => delays.push(delay),
         })
       );
@@ -414,7 +408,7 @@ describe('retryWithBackoff', () => {
     });
 
     it('defaults to a 1s backoff offset', async () => {
-      // Fake time observes the same schedule (onRetry still reports the
+      // why: fake time observes the same schedule (onRetry still reports the
       // real computed delay) without paying the 1s it names.
       jest.useFakeTimers();
       try {

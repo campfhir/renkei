@@ -1,11 +1,12 @@
 /**
- * A unified diff between two texts, made in the browser — for the code
- * pane's Compare, where the checkout's file and the person's unsaved
- * edits are both already here and nothing on the worker has seen the
- * edits. Myers' shortest-edit-script over lines, the diff `git` prints
- * by default, so `lib/code/diff.ts` parses the result and the thread's
- * DiffView draws it. Bounded: past `MAX_LINES` on either side the answer
- * is null and the caller shows the two texts instead.
+ * why: made in the browser for the code pane's Compare, where the checkout's
+ * file and the person's unsaved edits are both already here and nothing on
+ * the worker has seen the edits. Myers' shortest edit script over lines is
+ * the diff `git` prints by default, so `lib/code/diff.ts` parses the result
+ * and the thread's DiffView draws it.
+ *
+ * invariant: past `MAX_LINES` on either side the answer is null and the
+ * caller shows the two texts instead.
  */
 
 export const MAX_LINES = 20_000;
@@ -17,7 +18,7 @@ function edits(a: string[], b: string[]): Op[] | null {
   const m = b.length;
   const max = n + m;
   if (n > MAX_LINES || m > MAX_LINES) return null;
-  // Myers, with the V arrays of every step kept for the backtrack.
+  // why: Myers, with the V arrays of every step kept for the backtrack.
   const offset = max;
   const trace: Int32Array[] = [];
   let v = new Int32Array(2 * max + 2);
@@ -43,7 +44,7 @@ function edits(a: string[], b: string[]): Op[] | null {
     }
     v = next;
   }
-  // Backtrack from the end.
+
   const out: Op[] = [];
   let x = n;
   let y = m;
@@ -74,9 +75,8 @@ function edits(a: string[], b: string[]): Op[] | null {
 }
 
 /**
- * The unified diff of `before` → `after`, named `path`, with `context`
- * lines around each change; an empty string when they are the same,
- * null when either is past the bound.
+ * invariant: an empty string when the texts are the same, null when either is
+ * past the bound.
  */
 export function unifiedDiff(
   path: string,
@@ -90,7 +90,7 @@ export function unifiedDiff(
   const ops = edits(a, b);
   if (!ops) return null;
   const lines: string[] = [`diff --git a/${path} b/${path}`, `--- a/${path}`, `+++ b/${path}`];
-  // Group ops into hunks: a change plus `context` equal lines around it.
+
   let i = 0;
   let oldLine = 1;
   let newLine = 1;
@@ -101,10 +101,11 @@ export function unifiedDiff(
       newLine += 1;
       continue;
     }
-    // Hunk starts `context` lines before this change.
+
     const start = Math.max(0, i - context);
     let end = i;
-    // Extend through changes separated by at most 2*context equal lines.
+    // invariant: changes separated by at most 2*context equal lines share a
+    // hunk.
     let j = i;
     while (j < ops.length) {
       if (ops[j].kind !== 'eq') {
@@ -139,7 +140,7 @@ export function unifiedDiff(
       }
     }
     lines.push(`@@ -${hunkOldStart},${oldCount} +${hunkNewStart},${newCount} @@`, ...body);
-    // Advance the counters past the hunk.
+
     for (let k = i; k < tail; k += 1) {
       const op = ops[k];
       if (op.kind === 'eq') {

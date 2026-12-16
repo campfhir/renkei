@@ -1,12 +1,9 @@
 /**
- * Language server sessions — one server process per (checkout, server,
- * editor), started the way every other process in a checkout is (as
- * the caller's own uid, in the checkout, with an environment built from
- * nothing), spoken to over stdio in the protocol's `Content-Length`
- * framing, and relayed to the browser's editor by the `lsp/*` verbs in
- * workspace-endpoints.ts.
+ * invariant: one server process per (checkout, server, editor), spoken to
+ * over stdio in the protocol's `Content-Length` framing and relayed to the
+ * browser's editor by the `lsp/*` verbs in workspace-endpoints.ts.
  *
- * The worker is the process's owner, the browser its client. So the
+ * why: the worker is the process's owner, the browser its client. So the
  * worker runs `initialize`/`initialized` itself, rooted at the checkout
  * and nowhere else, keeps the server's capabilities to hand the editor,
  * answers the few server→client requests that are about this process
@@ -14,11 +11,13 @@
  * progress tokens, the workspace folder), and shuts the server down on
  * close, on idleness, and when this process exits. Everything else the
  * server says is queued for the editor: buffered while no events stream
- * is attached (a reconnecting browser), streamed as it comes otherwise,
- * every string scrubbed of the caller's environment values like every
- * other text this worker returns.
+ * is attached (a reconnecting browser), streamed as it comes otherwise.
  *
- * A session is named by a random id and remembered with its owner's
+ * security: a server is started the way every other process in a checkout
+ * is: as the caller's own uid, in the checkout, with an environment built
+ * from nothing. Every string it says is scrubbed of the caller's
+ * environment values, like every other text this worker returns. A
+ * session is named by a random id and remembered with its owner's
  * (tenantId, subject); a verb that names a session of another owner is
  * told there is no such session, the same rule as workspaces.
  */
@@ -55,7 +54,7 @@ import { isRecord } from '@renkei/guards';
 const COMPONENT = 'worker-sandbox/lsp';
 const REAP_INTERVAL_MS = 30_000;
 const SHUTDOWN_GRACE_MS = 3_000;
-/** The directories a caller's PATH names, for the boot probe (childEnvironment builds the same). */
+/** invariant: the directories a caller's PATH names; childEnvironment builds the same. */
 const PROBE_PATH = childEnvironment({
   cwd: '/',
   home: '/nonexistent',
@@ -73,12 +72,12 @@ export interface LspOwner {
 export interface OpenSessionInput {
   owner: LspOwner;
   workspaceId: string;
-  /** The checkout's directory on disk — the server's root and working directory. */
+  /** invariant: the checkout's directory on disk, the server's root and working directory. */
   rootDir: string;
   home: string;
   identity: ExecIdentity | null;
   server: LanguageServerId;
-  /** The editor's own id, so two tabs of one chat each get their own server. */
+  /** why: the editor's own id, so two tabs of one chat each get their own server. */
   clientId: string;
 }
 
@@ -91,7 +90,7 @@ export interface SessionView {
   server: LanguageServerId;
   workspaceId: string;
   rootUri: string;
-  /** The server's `initialize` result capabilities, verbatim. */
+  /** invariant: the server's `initialize` result capabilities, verbatim. */
   capabilities: unknown;
   serverInfo: unknown;
 }
@@ -110,24 +109,24 @@ interface Session {
   exit: { code: number | null; signal: string | null } | null;
   capabilities: unknown;
   serverInfo: unknown;
-  /** Messages for the editor while no listener is attached. */
+  /** invariant: messages for the editor, held only while no listener is attached. */
   buffer: string[];
   listener: Listener | null;
   lastActivity: number;
-  /** Requests this worker made (initialize, shutdown) awaiting their response, as the wire had it. */
+  /** invariant: requests this worker made (initialize, shutdown) awaiting their response, as the wire had it. */
   pending: Map<string, (response: Record<string, unknown>) => void>;
   nextId: number;
-  /** The server's stderr tail, for the log when it dies. */
+  /** why: kept for the log when the server dies. */
   stderrTail: string;
 }
 
-/** Parse the protocol's `Content-Length: N\r\n\r\n<body>` framing off a byte stream. */
+/** vendor: the protocol frames each message as `Content-Length: N\r\n\r\n<body>`. */
 export class FrameReader {
   private pending: Buffer = Buffer.alloc(0);
 
   constructor(private readonly maxBytes: number) {}
 
-  /** Feed bytes; answers every complete body they finish, or throws when a frame is oversized. */
+  /** invariant: answers every complete body the bytes finish; throws when a frame is oversized. */
   push(chunk: Buffer): string[] {
     this.pending = this.pending.length ? Buffer.concat([this.pending, chunk]) : chunk;
     const bodies: string[] = [];
@@ -160,9 +159,10 @@ export function frame(body: string): Buffer {
 }
 
 /**
- * Which of the registry's servers this worker can start: the command is
- * on the PATH a caller's process gets. Probed once; the image does not
- * change under a running worker.
+ * invariant: a server can be started when its command is on the PATH a
+ * caller's process gets.
+ *
+ * why: probed once; the image does not change under a running worker.
  */
 let availableServers: Promise<LanguageServerId[]> | null = null;
 
@@ -177,7 +177,7 @@ export function probeLanguageServers(): Promise<LanguageServerId[]> {
             found.push(spec.id);
             break;
           } catch {
-            // Not here; the next directory.
+            // why: not here; the next directory is tried.
           }
         }
       }
@@ -187,16 +187,15 @@ export function probeLanguageServers(): Promise<LanguageServerId[]> {
   return availableServers;
 }
 
-/** Test-only: forget the probe so a test can put a server on the PATH. */
+/** why: test-only, so a test can put a server on the PATH after the probe. */
 export function resetLanguageServerProbeForTests(): void {
   availableServers = null;
 }
 
 /**
- * What the worker tells a server the editor can do. Broad enough that a
- * server offers its full protocol (the editor decides what to use), and
- * honest about the two things the client is not: it applies no
- * workspace edits and holds no configuration.
+ * why: broad enough that a server offers its full protocol (the editor
+ * decides what to use), and honest about the two things the client is
+ * not: it applies no workspace edits and holds no configuration.
  */
 export function clientCapabilities(): Record<string, unknown> {
   return {
@@ -204,7 +203,7 @@ export function clientCapabilities(): Record<string, unknown> {
       applyEdit: false,
       workspaceEdit: { documentChanges: false },
       configuration: true,
-      // One checkout is one root: `rootUri` says it, and a client that
+      // vendor: one checkout is one root, and `rootUri` says it. A client that
       // announces multi-root support gets a different start-up from some
       // servers (Pyright waits on it and never analyses a file).
       workspaceFolders: false,
@@ -305,7 +304,7 @@ const SEMANTIC_TOKEN_MODIFIERS = [
 ];
 
 export interface LspSessionsDeps {
-  /** Test-only: a different spawn (a scripted server). */
+  /** why: test-only, a scripted server. */
   spawnServer?: (input: OpenSessionInput, sessionId: string) => ChildProcess;
 }
 
@@ -322,7 +321,7 @@ export class LspSessions {
     return this.sessions.size;
   }
 
-  /** The session by id, when it is the caller's; otherwise nothing, whoever's it is. */
+  /** security: another owner's session answers as no session at all. */
   private owned(id: string, owner: LspOwner): Session | null {
     const session = this.sessions.get(id);
     if (!session) return null;
@@ -344,9 +343,8 @@ export class LspSessions {
   }
 
   /**
-   * Start a server for the editor, or hand back the one it already has
-   * for this checkout and language (a reload of the page comes back with
-   * the same client id and finds its server still there).
+   * why: a reload of the page comes back with the same client id and finds
+   * its server for this checkout and language still there.
    */
   async open(input: OpenSessionInput): Promise<OpenOutcome> {
     const existing = [...this.sessions.values()].find(
@@ -441,7 +439,6 @@ export class LspSessions {
     return { ok: true, session: this.view(session), reused: false };
   }
 
-  /** Wire the child's streams: frames in, their messages routed; stderr kept; exit noted. */
   private attach(session: Session): void {
     const reader = new FrameReader(LSP_MESSAGE_MAX_BYTES);
     session.child.stdout?.on('data', (chunk: Buffer) => {
@@ -449,7 +446,7 @@ export class LspSessions {
       try {
         bodies = reader.push(chunk);
       } catch (error) {
-        // A stream handler, so the (cached, never-throwing) lookup is not awaited.
+        // why: a stream handler, so the (cached, never-throwing) lookup is not awaited.
         void actorAttrs(session.owner.subject).then((who) => {
           logger.warn(
             'the {server} language server of {actor} sent an unreadable frame; it was killed and the editor is told it exited: {error}',
@@ -481,7 +478,7 @@ export class LspSessions {
         resolve({ jsonrpc: '2.0', error: { code: -32000, message: 'The server exited.' } });
       }
       session.pending.clear();
-      // The editor learns the server is gone the way it learns anything
+      // why: the editor learns the server is gone the way it learns anything
       // else: a message on the stream, this one the worker's own.
       this.toClient(session, {
         jsonrpc: '2.0',
@@ -514,12 +511,12 @@ export class LspSessions {
       session,
       'initialize',
       {
-        // Null, never this worker's pid: a server checks the pid it is
+        // vendor: null, never this worker's pid. A server checks the pid it is
         // given with a zero signal every few seconds and exits when that
-        // fails, and a process running as the space's uid cannot
-        // signal this root-owned one — so the server would die three
-        // seconds after starting, every time. The worker's own lifecycle
-        // handling (close, idle, exit) is what ends a server here.
+        // fails, and a process running as the space's uid cannot signal this
+        // root-owned one, so the server would die three seconds after
+        // starting, every time. The worker's own lifecycle handling (close,
+        // idle, exit) is what ends a server here.
         processId: null,
         clientInfo: { name: 'renkei-code-pane', version: '1' },
         locale: 'en',
@@ -551,7 +548,7 @@ export class LspSessions {
     return { ok: true };
   }
 
-  /** A request of this worker's own to the server: initialize, shutdown. Null when it times out. */
+  /** invariant: null when the server does not answer in time. */
   private requestServer(
     session: Session,
     method: string,
@@ -585,7 +582,6 @@ export class LspSessions {
     }
   }
 
-  /** One message off the server's stdout: the worker's own, answered here; the rest, the editor's. */
   private fromServer(session: Session, body: string): void {
     let message: unknown;
     try {
@@ -595,7 +591,7 @@ export class LspSessions {
     }
     if (!isRecord(message)) return;
     const id = message.id;
-    // A response to this worker's own request.
+
     if (typeof id === 'string' && id.startsWith('renkei-') && message.method === undefined) {
       const resolve = session.pending.get(id);
       if (resolve) {
@@ -604,7 +600,7 @@ export class LspSessions {
       }
       return;
     }
-    // A server→client request about this process rather than the editor.
+
     if (typeof message.method === 'string' && id !== undefined && id !== null) {
       const answered = this.answerServerRequest(session, message.method, message.params);
       if (answered !== undefined) {
@@ -612,12 +608,12 @@ export class LspSessions {
         return;
       }
     }
-    // Progress, log and telemetry noise the editor does not draw.
+    // why: telemetry and trace noise the editor does not draw.
     if (message.method === 'telemetry/event' || message.method === '$/logTrace') return;
     this.toClient(session, message);
   }
 
-  /** The worker's answers to a server; `undefined` means the editor should answer instead. */
+  /** invariant: `undefined` means the editor should answer instead. */
   private answerServerRequest(session: Session, method: string, params: unknown): unknown {
     switch (method) {
       case 'workspace/configuration': {
@@ -653,12 +649,12 @@ export class LspSessions {
     }
   }
 
-  /** The checkout root a session's messages must stay inside, for the verb's check; null for no such session. */
+  /** security: the checkout root a session's messages must stay inside, for the verb's check; null for no such session. */
   rootUriOf(id: string, owner: LspOwner): string | null {
     return this.owned(id, owner)?.rootUri ?? null;
   }
 
-  /** The editor's message to the server, already validated by the verb. */
+  /** invariant: the message was already validated by the verb. */
   send(
     id: string,
     owner: LspOwner,
@@ -677,12 +673,13 @@ export class LspSessions {
   }
 
   /**
-   * Attach the editor's events stream: what the server said while nobody
-   * listened comes first, then everything after, live. One listener per
-   * session — a second attach replaces the first (a reconnect), never
-   * doubles the stream. Every text goes through `scrub` first (the
-   * verb's: the owner's environment values masked), synchronously, so
-   * messages keep their order. Answers the detach.
+   * invariant: what the server said while nobody listened comes first, then
+   * everything after, live. One listener per session: a second attach
+   * replaces the first (a reconnect), never doubles the stream.
+   *
+   * security: every text goes through `scrub` first (the verb's: the
+   * owner's environment values masked), synchronously, so messages keep
+   * their order.
    */
   subscribe(
     id: string,
@@ -730,7 +727,7 @@ export class LspSessions {
     return true;
   }
 
-  /** The polite end: shutdown, exit, and a kill if the server lingers. */
+  /** invariant: the polite end is shutdown, exit, and a kill if the server lingers. */
   private async shutdown(session: Session): Promise<void> {
     this.sessions.delete(session.id);
     if (session.state === 'exited') return;
@@ -757,12 +754,12 @@ export class LspSessions {
       try {
         session.child.kill(signal);
       } catch {
-        // Already gone.
+        // why: already gone.
       }
     }
   }
 
-  /** Sessions with no listener and no message for LSP_IDLE_MS, and exited ones, are let go. */
+  /** invariant: idle is no listener and no message for LSP_IDLE_MS; exited sessions go too. */
   async reapIdle(now = Date.now()): Promise<number> {
     let reaped = 0;
     for (const session of [...this.sessions.values()]) {
@@ -775,7 +772,6 @@ export class LspSessions {
     return reaped;
   }
 
-  /** Every server, on the way out. */
   async closeAll(): Promise<void> {
     clearInterval(this.reaper);
     await Promise.all([...this.sessions.values()].map((session) => this.shutdown(session)));
@@ -797,9 +793,9 @@ function exitedMessage(session: Session): string {
 }
 
 /**
- * What a server is told at start, per server. Kept to what makes a
- * server useful in a checkout it has never seen, with nothing the
- * repository's own configuration would not already say.
+ * why: kept to what makes a server useful in a checkout it has never
+ * seen, with nothing the repository's own configuration would not already
+ * say.
  */
 export function initializationOptions(server: LanguageServerId): Record<string, unknown> {
   switch (server) {
@@ -825,7 +821,7 @@ export function initializationOptions(server: LanguageServerId): Record<string, 
   }
 }
 
-/** The answer to a server's `workspace/configuration` item; nothing is configured, some servers want a shape. */
+/** vendor: nothing is configured, but some servers want a shape in answer to `workspace/configuration`. */
 export function configurationFor(server: LanguageServerId, item: unknown): unknown {
   const section = isRecord(item) && typeof item.section === 'string' ? item.section : '';
   if (server === 'python') {
@@ -839,7 +835,7 @@ export function configurationFor(server: LanguageServerId, item: unknown): unkno
   return null;
 }
 
-/** Start a server the way the checkout's commands start: its uid, its directory, an environment from nothing. */
+/** security: a server starts the way the checkout's commands start: its uid, its directory, an environment from nothing. */
 function spawnServer(input: OpenSessionInput, sessionId: string): ChildProcess {
   const spec = languageServerSpec(input.server);
   const args = serverArgs(spec, { home: input.home, session: sessionId });
@@ -850,15 +846,15 @@ function spawnServer(input: OpenSessionInput, sessionId: string): ChildProcess {
     env: {},
     timeoutMs: 0,
     extraEnv: {
-      // The Node-based servers otherwise size their heap to the machine.
+      // vendor: the Node-based servers otherwise size their heap to the machine.
       NODE_OPTIONS: '--max-old-space-size=2048',
-      // Scratch files (tsserver's logs and typings installs) under the
+      // why: scratch files (tsserver's logs and typings installs) go under the
       // caller's own home, not a shared /tmp.
       TMPDIR: `${input.home}/.cache/tmp`,
     },
   };
-  // Behind the shell prelude for its process and file-size limits, then
-  // exec'd so the server IS the process the group is killed by.
+  // why: behind the shell prelude for its process and file-size limits, then
+  // exec'd so the server is the process the group is killed by.
   const wrapped = wrapCommand(input.identity, 'bash', [
     '-c',
     `${shellPrelude()}mkdir -p "$TMPDIR" 2>/dev/null\nexec "$@"`,

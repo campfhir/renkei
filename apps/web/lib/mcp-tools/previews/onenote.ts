@@ -1,6 +1,5 @@
 /**
- * Preview cards for OneNote: a section, a page, an addition to a page, and
- * a deletion. The notebook, section and page arrive as ids; the lookup
+ * invariant: the notebook, section and page arrive as ids. The lookup
  * (onenote/preview-lookups.ts) names them, and where it could not the card
  * says "the page", never the id.
  */
@@ -11,7 +10,6 @@ import { siteLabel } from './graph-names';
 
 const ONENOTE = 'OneNote';
 
-/** "your notebooks", or the site or group a call points at. */
 function whose(args: Record<string, unknown>, names: Names): string[] {
   if (text(args.site)) {
     const site = siteLabel(names, args.site);

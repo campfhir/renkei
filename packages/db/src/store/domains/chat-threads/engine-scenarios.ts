@@ -3,7 +3,10 @@ import type { DataStore } from '../../types';
 import { ANN, BOB, CHAT, FUTURE, at, chatWorld, uid } from '../chats/fixtures';
 import type { ChatTurnRecord } from './types';
 
-/** Turns, one running per chat at most (the partial unique index holds for the fixture too). */
+/**
+ * invariant: one running turn per chat at most; the partial unique index holds
+ * for the fixture too.
+ */
 const T = {
   done: uid(1501),
   live: uid(1502),
@@ -161,7 +164,7 @@ const fixture = {
   ],
 };
 
-/** A turn without what a write stamped "now" (or a default made up). */
+/** why: a write stamps "now", or makes up a default. */
 function shape(t: ChatTurnRecord | null) {
   if (!t) return null;
   return {
@@ -187,7 +190,6 @@ function shape(t: ChatTurnRecord | null) {
 
 const code = (error: { code?: string }) => error.code ?? 'no-code';
 
-/** The chat's messages as (seq, role, kind, status, content, turn) — ids and times left out. */
 async function thread(store: DataStore, chatId: string) {
   return (await store.chatThreads.listMessages(chatId)).map((m) => ({
     seq: m.seq,
@@ -324,7 +326,8 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
         inputTokens: 0,
         outputTokens: 0,
       });
-      // The same id again, with nothing running: refused all the same.
+      // invariant: the same send id again, with nothing running, is refused all
+      // the same.
       const again = await store.chatThreads
         .openTurn({ turn: turn(SEND), messages: [] })
         .then(() => 'accepted', code);
@@ -807,7 +810,8 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
     name: 'running runs of finished turns not touched since, never a running turn’s',
     fixture,
     run: async (store) => {
-      // A background run: started under a turn that has since finished.
+      // invariant: a background run is one started under a turn that has since
+      // finished.
       const background = {
         chatId: CHAT.annA,
         turnId: T.done,
@@ -826,12 +830,13 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
         return run && [run.status, run.error, run.finishedAt !== null];
       };
       return [
-        // Touched a moment ago: not idle since the distant past.
+        // why: touched a moment ago, so not idle since the distant past.
         await store.chatThreads.interruptIdleSubagentRuns(at(0), 'process died'),
         await store.chatThreads.interruptIdleSubagentRuns(FUTURE, 'process died'),
         await store.chatThreads.interruptIdleSubagentRuns(FUTURE, 'again'),
         await pick('tu-bg-a'),
-        // The running turn's run is its recovery's to end; a finished run stays.
+        // why: the running turn's run is its recovery's to end; a finished run
+        // stays.
         await pick('tu-sub'),
         await pick('tu-old'),
       ];
@@ -864,7 +869,7 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
       chat_subagent_runs: [
         ...(fixture.chat_subagent_runs ?? []),
         ...[
-          // Started together: the tool_use id breaks the tie.
+          // why: started together, so the tool_use id breaks the tie.
           { call: 'tu-bg-b', status: 'running', started: 4, finished: null },
           { call: 'tu-bg-a', status: 'running', started: 4, finished: null },
           { call: 'tu-bg-failed', status: 'failed', started: 2, finished: 6 },
@@ -903,7 +908,7 @@ export const chatTurnEngineScenarios: Scenario<DataStore>[] = [
       ],
     },
     run: async (store) => [
-      // The fixture's own running run (tu-sub) is not a background one.
+      // why: the fixture's own running run (tu-sub) is not a background one.
       await store.chatThreads.listBackgroundSubagentRuns(CHAT.annA, at(5)),
       (await store.chatThreads.listBackgroundSubagentRuns(CHAT.annA, at(3))).map(
         (run) => run.toolUseId

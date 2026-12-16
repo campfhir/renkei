@@ -1,77 +1,72 @@
-/**
- * The package's shared vocabulary. No logic, no I/O — the same split
- * email-sanitizer keeps between types.ts and its pipeline.
- */
-
 export type DocumentFormat =
   'pdf' | 'docx' | 'xlsx' | 'pptx' | 'text' | 'markdown' | 'csv' | 'html';
 
 export type ExtractErrorTag =
-  /** Legacy .doc/.xls/.ppt, images, archives, unknown bytes. */
+  /** invariant: legacy .doc/.xls/.ppt, images, archives, unknown bytes. */
   | 'UNSUPPORTED_FORMAT'
-  /** Refused on declared size, before decoding. */
+  /** invariant: refused on declared size, before decoding. */
   | 'INPUT_TOO_LARGE'
-  /** Password-protected PDF, or OOXML wrapped in a CFB EncryptedPackage. */
+  /** invariant: a password-protected PDF, or OOXML wrapped in a CFB EncryptedPackage. */
   | 'ENCRYPTED'
-  /** Bad archive, missing required part, malformed document. */
+  /** invariant: a bad archive, a missing required part, a malformed document. */
   | 'CORRUPT'
-  /** Parsed cleanly but yielded nothing worth indexing. */
+  /** invariant: parsed cleanly but yielded nothing worth indexing. */
   | 'EMPTY'
   /**
-   * The PDF backend could not be loaded — a fact about this DEPLOYMENT, not
-   * about the file.
+   * invariant: the PDF backend could not be loaded, a fact about this
+   * DEPLOYMENT, not about the file.
    *
-   * It has its own tag because everything else here is a permanent property
-   * of the bytes, and callers lean on that: they report the reason to a user
-   * and they skip without retrying. Folding a missing dependency into
-   * UNSUPPORTED_FORMAT told a reader their perfectly good PDF was unreadable
-   * and told the indexer never to try it again — so a deployment that lost
-   * pdfjs would quietly index no PDF at all, and say only that PDFs are not
-   * a supported format. This tag is the one that is worth retrying.
+   * why: it has its own tag because everything else here is a permanent
+   * property of the bytes, and callers lean on that: they report the reason
+   * to a user and they skip without retrying. Folding a missing dependency
+   * into UNSUPPORTED_FORMAT told a reader their perfectly good PDF was
+   * unreadable and told the indexer never to try it again. A deployment that
+   * lost pdfjs would quietly index no PDF at all, and say only that PDFs are
+   * not a supported format. This tag is the one that is worth retrying.
    */
   | 'PDF_BACKEND_UNAVAILABLE'
   | 'EXTRACTION_FAILED';
 
 export type ExtractNote =
-  /** Pages exist but carry no text layer. There is no OCR here. */
+  /** invariant: pages exist but carry no text layer. There is no OCR here. */
   | 'scanned-pdf'
-  /** The character budget was spent before the document ended. */
+  /** invariant: the character budget was spent before the document ended. */
   | 'output-truncated'
-  /** A part failed its guard and was dropped; the rest was read. */
+  /** invariant: a part failed its guard and was dropped; the rest was read. */
   | 'parts-skipped';
 
 export interface ExtractedDocument {
   format: DocumentFormat;
-  /** Plain text, ready for chunkText(). Never empty on the ok branch. */
+  /** invariant: plain text, ready for chunkText(). Never empty on the ok branch. */
   text: string;
   truncated: boolean;
-  /** PDF pages / xlsx sheets / pptx slides. Absent for flat formats. */
+  /** invariant: PDF pages, xlsx sheets or pptx slides. Absent for flat formats. */
   sections?: number;
   notes: ExtractNote[];
 }
 
 export interface ExtractOptions {
-  /** Graph's file.mimeType — the LOWEST-priority format signal. */
+  /** invariant: Graph's file.mimeType, the LOWEST-priority format signal. */
   contentType?: string;
-  /** Used for the extension tiebreak and in diagnostics. */
+  /** invariant: used for the extension tiebreak and in diagnostics. */
   fileName?: string;
   maxInputBytes?: number;
   maxChars?: number;
 }
 
-/** 25 MiB. Also the pre-download gate against driveItem.size. */
+/** invariant: 25 MiB. Also the pre-download gate against driveItem.size. */
 export const DEFAULT_MAX_INPUT_BYTES = 26_214_400;
 
 /**
- * 600k characters ≈ 300 chunks at knowledge's 2000-char default ≈ 5 embedding
- * round trips at a batch of 64. A document costing more than that is not a
- * document, it is a data dump — and the budget is what actually bounds
- * extraction runtime, more than any timeout.
+ * why: 600k characters ≈ 300 chunks at knowledge's 2000-char default ≈ 5
+ * embedding round trips at a batch of 64. A document costing more than that
+ * is not a document, it is a data dump, and the budget is what actually
+ * bounds extraction runtime, more than any timeout.
  */
 export const DEFAULT_MAX_CHARS = 600_000;
 
 /**
- * A shared character budget threaded through every extractor, so a huge
+ * why: one character budget is threaded through every extractor, so a huge
  * spreadsheet stops being read the moment it can no longer contribute.
  */
 export class TextBudget {
@@ -81,7 +76,7 @@ export class TextBudget {
 
   constructor(private readonly maxChars: number = DEFAULT_MAX_CHARS) {}
 
-  /** True once nothing further can be accepted — callers should stop work. */
+  /** invariant: true once nothing further can be accepted; callers should stop work. */
   get spent(): boolean {
     return this.used >= this.maxChars;
   }
@@ -111,7 +106,6 @@ export class TextBudget {
   }
 }
 
-/** Collapse runs of blank lines and trailing spaces the formats leave behind. */
 export function tidyText(text: string): string {
   return text
     .replace(/\r\n?/g, '\n')

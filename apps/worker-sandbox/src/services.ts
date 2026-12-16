@@ -1,13 +1,5 @@
 /**
- * Code space services — the I/O half: a container the Docker engine
- * runs beside a space's checkout, from an image the organization's
- * allow-list admits (image-rules-store.ts), reachable from the space's
- * commands by address on a network of its own. The pure half (the
- * reference, the rules, the environment a service announces itself
- * with) is @renkei/connector-sandbox's services.ts; the HTTP surface is
- * service-endpoints.ts.
- *
- * Where the containment lives, since a space's command now has a
+ * security: where the containment lives, since a space's command now has a
  * neighbour:
  *
  *  - The engine answers to THIS process. The socket (or the proxy in
@@ -15,7 +7,7 @@
  *    space may start is decided here, against the organization's
  *    rules, never by anything a command can run.
  *  - The image is the boundary. A rule allows a registry, a namespace or
- *    a repository — never "anything"; the most specific rule wins and
+ *    a repository, never "anything"; the most specific rule wins and
  *    its host's credential rides the pull, in that one request. The
  *    reference is normalized before it is matched, so `postgres`,
  *    `docker.io/postgres:16` and `index.docker.io/library/postgres` are
@@ -26,14 +18,14 @@
  *    turned out to be more than a database cannot reach the internet or
  *    the other compose services from there. It is reached by address from
  *    this worker's own container (connected to the same network at
- *    boot), which is where every space's commands run — so, as with
+ *    boot), which is where every space's commands run. So, as with
  *    the checkouts' shared network, one space can reach another's
  *    service if it knows the address and the password; the password is
  *    the space's own, never shared.
- *  - Lifetime. A service lives SERVICE_TTL_MS past its last use (any
- *    command in the space); the sweep stops and removes it after,
- *    with its anonymous volumes, and removes any container carrying our
- *    label that no row claims.
+ *
+ * invariant: a service lives SERVICE_TTL_MS past its last use (any command in
+ * the space); the sweep stops and removes it after, with its anonymous
+ * volumes, and removes any container carrying our label that no row claims.
  */
 
 import {
@@ -62,18 +54,27 @@ const LABEL_ID = 'renkei.sandbox.id';
 const LABEL_NAME = 'renkei.sandbox.name';
 
 const STOP_GRACE_SECONDS = 10;
-/** How long a freshly started container gets to be running with an address before it is judged. */
+/**
+ * invariant: how long a freshly started container gets to be running with an
+ * address before it is judged.
+ */
 const READY_WAIT_MS = 3_000;
 const READY_POLL_MS = 250;
 const FAILURE_LOG_LINES = 40;
 
 export interface ServiceManagerOptions {
   engine: DockerEngine;
-  /** The network every service is created on and this worker is attached to. */
+  /**
+   * invariant: every service is created on this network and this worker is
+   * attached to it.
+   */
   network: string;
-  /** This worker's own container, attached to the network at boot; null when not in one. */
+  /**
+   * invariant: attached to the network at boot; null when this worker is not
+   * in a container.
+   */
   selfContainer: string | null;
-  /** The ceilings for a service container, read as one is created: the organization's settings. */
+  /** invariant: read as a container is created: the organization's settings. */
   limits: () => Promise<ServiceLimits>;
 }
 
@@ -118,7 +119,10 @@ export class ServiceManager {
     this.limits = options.limits;
   }
 
-  /** At boot: the engine answers, the network exists, this worker is on it. Throws with why otherwise. */
+  /**
+   * invariant: throws with why unless the engine answers, the network exists
+   * and this worker is on it.
+   */
   async prepare(): Promise<{ version: string; apiVersion: string }> {
     const version = await this.engine.version();
     await this.engine.ensureNetwork(this.network);
@@ -126,7 +130,6 @@ export class ServiceManager {
     return version;
   }
 
-  /** Which rule admits an image, and the credential its host pulls with — or the refusal. */
   private async admit(image: ImageReference): Promise<{ auth: RegistryAuth | null }> {
     const all = await rules.listImageRulesForMatching();
     const winner = matchImageRule(all, image);
@@ -141,7 +144,8 @@ export class ServiceManager {
           'An operator changes the list under Organization → Code services.'
       );
     }
-    // The winning rule's credential, else any rule for the same host that has one.
+    // invariant: the winning rule's credential, else any rule for the same
+    // host that has one.
     const key = rules.registrySecretsKey();
     const candidates = [
       winner,
@@ -189,7 +193,7 @@ export class ServiceManager {
           `A service named ${input.name} is already ${state.status} (${state.image}); stop it first, or pick another name.`
         );
       }
-      // A stopped, failed or vanished one under that name makes way.
+      // why: a stopped, failed or vanished one under that name makes way.
       await this.remove(state);
     }
     const others = await store.listServices(target);
@@ -266,9 +270,8 @@ export class ServiceManager {
       return fail(`The container could not be started: ${engineMessage(error)}`);
     }
 
-    // Running with an address, or gone straight back down: a database
-    // handed a bad environment exits within a second, and its last
-    // lines say why better than "not running" ever would.
+    // why: a database handed a bad environment exits within a second, and its
+    // last lines say why better than "not running" ever would.
     const deadline = Date.now() + READY_WAIT_MS;
     let state = await this.engine.inspectContainer(containerId, this.network);
     while (state && state.running && !state.ip && Date.now() < deadline) {
@@ -310,11 +313,6 @@ export class ServiceManager {
     );
   }
 
-  /**
-   * A row against the engine: a container that is gone marks the row
-   * `gone`, one that stopped on its own `stopped` (with its exit code),
-   * and a running one keeps its address fresh.
-   */
   private async reconcile(service: store.StoredService): Promise<store.StoredService> {
     if (!service.containerId) return service;
     if (service.status === 'failed' || service.status === 'gone') return service;
@@ -380,9 +378,8 @@ export class ServiceManager {
   }
 
   /**
-   * One service's recent lines, stamped by the engine: `lines` from the
-   * end, or only those after `since`, and only those `match` keeps —
-   * so a reader asks for the error it is after rather than everything.
+   * why: `since` and `match` let a reader ask for the error it is after rather
+   * than everything.
    */
   async logs(
     target: store.ServiceTarget,
@@ -409,12 +406,8 @@ export class ServiceManager {
   }
 
   /**
-   * Every service's recent lines in one time-ordered stream, for the
-   * space's Services page: `lines` from each container (the running
-   * and the stopped alike, while the container is there), stamped by
-   * the engine so they interleave, and only those after `since` when
-   * the page is following. A service whose logs cannot be read is
-   * named rather than failing the rest.
+   * why: the lines are stamped by the engine so they interleave. A service
+   * whose logs cannot be read is named rather than failing the rest.
    */
   async tail(
     target: store.ServiceTarget,
@@ -441,7 +434,6 @@ export class ServiceManager {
     return { ...mergeLogEntries(perService), unreadable };
   }
 
-  /** Stop the container, remove it with its volumes, forget the row. */
   private async remove(service: store.StoredService): Promise<void> {
     if (service.containerId) {
       try {
@@ -468,11 +460,7 @@ export class ServiceManager {
     return { ...service, status: 'stopped', host: null };
   }
 
-  /**
-   * What a command in the space runs with, from its running services:
-   * `SERVICE_<NAME>_HOST` and friends and each service's exports. A use
-   * extends every running service's lifetime.
-   */
+  /** invariant: a use extends every running service's lifetime. */
   async environmentFor(target: store.ServiceTarget): Promise<Record<string, string>> {
     const rows = await store.listServices(target);
     if (rows.length === 0) return {};
@@ -499,10 +487,10 @@ export class ServiceManager {
   }
 
   /**
-   * Expired services lose their container, then their row; a container
-   * carrying our label that no row claims (a row deleted with its
-   * tenant, a crash between create and the row's update) goes too. One
-   * failure never stops the batch.
+   * why: a container carrying our label that no row claims (a row deleted with
+   * its tenant, a crash between create and the row's update) goes too.
+   *
+   * invariant: one failure never stops the batch.
    */
   async sweep(limit: number): Promise<void> {
     const expired = await store.listExpiredServices(limit);

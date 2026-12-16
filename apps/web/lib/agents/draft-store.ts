@@ -1,11 +1,8 @@
 /**
- * Reads and writes for `agent_drafts` — the durable half of background
- * drafting.
- *
- * The shape to hold onto: a draft belongs to a SUBJECT, and drafting runs
- * with that subject's tool catalog. So every read here is scoped by owner,
- * not merely filtered after the fact — a draft is not something another
- * member of the tenant may collect, however uninteresting its contents.
+ * security: a draft belongs to a subject, and drafting runs with that
+ * subject's tool catalog. Every read here is scoped by owner, not filtered
+ * after the fact: a draft is not something another member of the tenant may
+ * collect, however uninteresting its contents.
  */
 
 import { getDataStore, type AgentDraftRecord, type Json } from '@renkei/db';
@@ -14,11 +11,10 @@ import { isUuid } from '@/lib/uuid';
 export type DraftStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface DraftRequest {
-  /** The prose the person wrote. */
   text: string;
   /**
-   * The builder's instructions and tools at the moment they asked —
-   * revision context ({instructions, tools}), or null for a new agent.
+   * invariant: the builder's {instructions, tools} at the moment they asked,
+   * as revision context; null for a new agent.
    */
   current: Json;
   triggerVars: Json;
@@ -31,7 +27,7 @@ export interface AgentDraft {
   agentId: string | null;
   status: DraftStatus;
   request: DraftRequest;
-  /** The drafted document, once it exists. */
+
   result: Json | null;
   error: string | null;
   errorDetail: string | null;
@@ -44,7 +40,7 @@ function statusOf(value: string): DraftStatus {
 }
 
 function requestOf(value: Json): DraftRequest {
-  // The row's own jsonb, so its members are already Json — narrowing by
+  // why: the row's own jsonb, so its members are already Json. Narrowing by
   // annotation rather than assertion keeps that true without claiming it.
   const record: { [key: string]: Json | undefined } =
     typeof value === 'object' && value !== null && !Array.isArray(value) ? value : {};
@@ -73,7 +69,7 @@ function viewOf(row: AgentDraftRecord): AgentDraft {
   };
 }
 
-/** Start a draft. The queue job that does the work is enqueued by the caller. */
+/** invariant: the caller enqueues the queue job that does the work. */
 export async function createDraft(params: {
   ownerSubject: string;
   agentId: string | null;
@@ -86,7 +82,10 @@ export async function createDraft(params: {
   });
 }
 
-/** One draft, for its owner. Null for anyone else, which is the same answer. */
+/**
+ * security: null for anyone but the owner, the same answer as for a draft
+ * that does not exist.
+ */
 export async function getDraft(ownerSubject: string, draftId: string): Promise<AgentDraft | null> {
   if (!isUuid(draftId)) return null;
   const row = await getDataStore().agentDrafts.find(ownerSubject, draftId);
@@ -94,13 +93,10 @@ export async function getDraft(ownerSubject: string, draftId: string): Promise<A
 }
 
 /**
- * The draft the builder should offer when it opens.
- *
- * The newest SUCCEEDED one for this agent (or, with no agent, for this
- * person's next agent) that has not been used yet. Deliberately not the
- * newest of any status: a queued draft has nothing to offer, and a failed
- * one is reported through the draft the builder is already polling rather
- * than resurrected on a later visit as though it were a result.
+ * why: the newest succeeded one that has not been used yet, not the newest of
+ * any status. A queued draft has nothing to offer, and a failed one is
+ * reported through the draft the builder is already polling, not resurrected
+ * on a later visit as though it were a result.
  */
 export async function latestReadyDraft(
   ownerSubject: string,
@@ -112,11 +108,9 @@ export async function latestReadyDraft(
 }
 
 /**
- * Mark a draft as picked up by the builder.
- *
- * Called when the result is actually LOADED into the editor, not when it is
- * merely offered — dismissing the offer leaves the draft available, because
- * "not now" and "never" are different answers.
+ * invariant: called when the result is loaded into the editor, not when it is
+ * offered. Dismissing the offer leaves the draft available, because "not now"
+ * and "never" are different answers.
  */
 export async function consumeDraft(ownerSubject: string, draftId: string): Promise<void> {
   if (!isUuid(draftId)) return;
@@ -124,12 +118,10 @@ export async function consumeDraft(ownerSubject: string, draftId: string): Promi
 }
 
 /**
- * Mark a draft as being worked on.
- *
- * The `queued` guard is what makes a redelivered queue row a no-op rather
+ * invariant: the `queued` guard makes a redelivered queue row a no-op rather
  * than a second model call: whoever wins this UPDATE proceeds, and a
- * duplicate finds zero rows and stops. Same shape as the trigger firing
- * lock, and for the same reason.
+ * duplicate finds zero rows and stops. The trigger firing lock has the same
+ * shape for the same reason.
  */
 export async function claimDraft(draftId: string): Promise<boolean> {
   return getDataStore().agentDrafts.claim(draftId);
@@ -153,13 +145,12 @@ export async function finishDraft(
   );
 }
 
-/** A value as the JSON it is stored as (what JSON.stringify keeps of it). */
 function asJson(value: unknown): Json {
   const json: Json = JSON.parse(JSON.stringify(value ?? null));
   return json;
 }
 
-/** Remove a draft whose job could not be queued. */
+/** why: for a draft whose job could not be queued. */
 export async function deleteDraft(draftId: string): Promise<void> {
   await getDataStore().agentDrafts.delete(draftId);
 }

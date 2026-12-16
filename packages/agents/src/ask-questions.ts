@@ -1,22 +1,19 @@
 /**
- * What an `ask_person` call becomes on its question card.
+ * invariant: an `ask_person` call has one of two shapes the model chooses
+ * between. A conversation: an `intro` answered in ONE reply box, right for
+ * an open question, or for related questions a person would rather answer
+ * in a sentence or two than field by field. A batch: an `intro` plus
+ * `questions`, each one complete sentence with the evidence behind it and
+ * its own answer control, right for separate decisions (which issue?
+ * should I comment? by when?).
  *
- * A run asks the way a person would, in one of two shapes the model
- * chooses between:
- *  - a conversation: an `intro` that says what it needs, answered in ONE
- *    reply box — right for an open question, or for related questions a
- *    person would rather answer in a sentence or two than field by field;
- *  - a batch: an `intro` plus `questions`, each one complete sentence with
- *    the evidence behind it and its own answer control — right for
- *    separate decisions (which issue? should I comment? by when?), the
- *    way stage_actions batches separate changes.
- * Either way every question may be left blank (skipped), and a batch ends
- * with an "Anything else?" box, so a person is never boxed in by the form
- * the model guessed at.
+ * why: every question may be left blank, and a batch ends with an
+ * "Anything else?" box, so a person is never boxed in by the form the
+ * model guessed at.
  *
- * The older `{message, form}` shape is still read (cards already waiting
- * hold it); a form with nothing to answer gets the one reply box, rather
- * than a card whose only control is Send.
+ * why: the older `{message, form}` shape is still read because cards
+ * already waiting hold it. A form with nothing to answer gets the one
+ * reply box, rather than a card whose only control is Send.
  */
 
 import { flattenFormFields, parseFormNodes, type FormNode } from './question-form';
@@ -29,14 +26,15 @@ export const MAX_QUESTION_CONTEXT_CHARS = 1_500;
 export const MAX_INTRO_CHARS = 4_000;
 const MAX_OPTIONS = 25;
 
-/** The one reply box of a conversational question. */
 export const REPLY_FIELD = 'reply';
-/** The free box closing every batch. */
+
 export const ANYTHING_ELSE_FIELD = 'anything_else';
 
-/** The free-text choice every choice/multi question carries. */
 export const OTHER_LABEL = 'Something else';
-/** Options a model adds as a catch-all; the card's own replaces them. */
+/**
+ * why: the card always offers "Something else" with a box of its own, so a
+ * catch-all the model listed itself is dropped in its favour.
+ */
 const CATCH_ALL =
   /^(something else|other|others|none of (these|the above)|other \(.*\)|something else.*)$/i;
 
@@ -56,10 +54,6 @@ export type AskedQuestions =
   | { ok: true; message: string; form: FormNode[]; timeoutHours?: number }
   | { ok: false; error: string };
 
-/**
- * An `ask_person` call's arguments as the card's message and form — the
- * conversational or batch shape, or the older {message, form}.
- */
 export function askedQuestionsOf(input: unknown): AskedQuestions {
   const args = isRecord(input) ? input : {};
   const timeout =
@@ -147,8 +141,6 @@ function questionField(raw: unknown, index: number): FormNode | string {
     type = 'choice';
     fieldOptions = ['Yes', 'No'];
   } else if (kind === 'choice' || kind === 'multi') {
-    // The card always offers "Something else" with a box of its own; a
-    // catch-all the model listed itself folds into it.
     options = options.filter((option) => !CATCH_ALL.test(option));
     if (options.length < 2) return `a ${kind} answer needs at least two options.`;
     if (options.length > MAX_OPTIONS) return `offer at most ${MAX_OPTIONS} options.`;
@@ -168,7 +160,7 @@ function questionField(raw: unknown, index: number): FormNode | string {
     name: `q${index + 1}`,
     label: question,
     type,
-    // Any question may be skipped: the agent decides what a blank means.
+    // why: any question may be skipped; the agent decides what a blank means.
     required: false,
     ...(fieldOptions ? { options: fieldOptions } : {}),
     ...(kind === 'choice' || kind === 'multi' ? { other: OTHER_LABEL } : {}),
@@ -182,10 +174,6 @@ function questionField(raw: unknown, index: number): FormNode | string {
   return { kind: 'field', ...field };
 }
 
-/**
- * A card's answers as the agent reads them: each question and its answer,
- * a blank one marked skipped, the closing box only when something is in it.
- */
 export function answersForAgent(form: FormNode[], answers: Record<string, unknown>): string {
   const blocks: string[] = [];
   for (const field of flattenFormFields(form)) {

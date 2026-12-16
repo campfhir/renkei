@@ -1,4 +1,4 @@
-/** Real files made with ImageMagick (24x16 red→blue gradient) — the fixtures the binary validators are tested against. */
+/** invariant: real files made with ImageMagick, each a 24x16 red→blue gradient. */
 export const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAABgAAAAQBAMAAAD+CqKmAAAAMFBMVEX/AADuABHdACLMADO7AESqAFWZAGaIAHd3AIhmAJlVAKpEALszAMwiAN0RAO4AAP8lworGAAAAO0lEQVQI103BQQEAEADAwFVQQQUVVFBBBRVUUEEFFVRQQQW+uwMLQhSSkIUiVKEJXRjCFJawhSNc4ckHGRdfoQLKecQAAAAASUVORK5CYII=',
   'base64'

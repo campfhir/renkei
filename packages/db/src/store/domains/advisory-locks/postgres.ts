@@ -5,10 +5,10 @@ import type { AdvisoryLockStore } from './types';
 export function postgresAdvisoryLocks(db: () => Kysely<DB>): AdvisoryLockStore {
   return {
     async withTryLock(namespace, name, fn) {
-      // Session-level locks, taken and released on ONE pinned connection:
-      // an advisory lock belongs to the connection that took it, so
-      // releasing through the pool at large would unlock some other
-      // session's lock (or nothing).
+      // vendor: an advisory lock belongs to the connection that took it, so a
+      // session-level lock is taken and released on ONE pinned connection.
+      // Releasing through the pool at large would unlock some other session's
+      // lock (or nothing).
       return db()
         .connection()
         .execute(async (conn) => {

@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The retention sweep's temporary chats, on a test database: one idle
- * past its day is deleted — gone, not archived — with its grants, while
- * an ordinary chat as idle, a temporary one touched within the day, and a
- * temporary one with a reply running are left alone. And retention's
- * files: a chat's own are deleted with it, bytes first, while one a space
- * holds or someone else owns outlives it, detached.
- */
 
 let retentionDays = 0;
 jest.mock('@renkei/settings', () => ({
@@ -23,9 +15,10 @@ import type { BlobStore } from '@renkei/blob-store';
 import { createChatRetentionSweep } from './chat-sweep';
 
 const OWNER = 'temporary-sweep-owner';
-// Only the clock is faked: the database driver needs real timers and ticks.
-// The database stamps a chat with its own clock, which the fake one does not
-// move, so the fake clock starts at the real time and only runs ahead of it.
+// why: only the clock is faked: the database driver needs real timers and
+// ticks. The database stamps a chat with its own clock, which the fake one does
+// not move, so the fake clock starts at the real time and only runs ahead of
+// it.
 const REAL_TIMERS = [
   'nextTick',
   'queueMicrotask',
@@ -48,7 +41,7 @@ async function newChat(temporary: boolean): Promise<string> {
     autoMode: false,
     temporary,
   });
-  // Written in, so the abandoned-chat sweep does not take it first.
+  // why: written in, so the abandoned-chat sweep does not take it first.
   await getDataStore().chats.touch(id, { titleIfMissing: 'Hello' });
   return id;
 }
@@ -74,7 +67,7 @@ describe('temporary chats in the retention sweep', () => {
       runner: null,
     });
     jest.setSystemTime(Date.now() + 23 * HOUR_MS);
-    // Touched now, 23 hours on: seeded, since the database would stamp it
+    // why: touched now, 23 hours on: seeded, since the database would stamp it
     // with its own clock.
     const recent = randomUUID();
     await db.seed({

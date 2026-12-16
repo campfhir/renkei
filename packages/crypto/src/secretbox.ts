@@ -1,13 +1,11 @@
 /**
- * AES-256-GCM envelope for secrets held at rest (Atlassian access and refresh
- * tokens). Authenticated encryption is the point: a tampered ciphertext fails
- * to decrypt rather than yielding attacker-chosen plaintext.
+ * security: authenticated encryption (AES-256-GCM) is the point: a tampered
+ * ciphertext fails to decrypt rather than yielding attacker-chosen plaintext.
  *
- * Two wire formats, each part base64:
+ * invariant: three wire formats, each part base64:
  *
  *   v1.<iv>.<tag>.<ciphertext>          one key, unnamed
- *   v2.<kid>.<iv>.<tag>.<ciphertext>    `kid` names the key: the first 8 hex
- *                                       characters of SHA-256(key bytes)
+ *   v2.<kid>.<iv>.<tag>.<ciphertext>    `kid` names the key (see `keyId`)
  *   v3.<kid>.<iv>.<tag>.<ciphertext>    as v2, and the GCM tag also covers
  *                                       ASSOCIATED DATA (purpose and, where
  *                                       known, row id) that is not stored: a
@@ -16,23 +14,25 @@
  *                                       copied into another column or row
  *                                       does not decrypt there (audit R-04)
  *
- * The version prefix exists so a key rotation can be detected instead of
- * silently misparsed. A KEYRING (see `loadKeyring`) is the current key with
- * the previous ones behind it: `encrypt` under a keyring writes `v2` under
- * the current key; `decrypt` under a keyring opens `v2` by its kid and tries
- * every key of the ring, current first, on a `v1` — so rotation is "add the
- * new key in front, keep the old one behind it, rewrap, drop the old one"
- * (DEPLOYMENT.md, "Rotating TOKEN_ENCRYPTION_KEY"). A bare key (no ring)
- * still writes `v1`: the browser's secretbox (browser/webcrypto.ts) opens
- * `v1` only, and the per-user and resource keys it shares with the server
- * are never org keys and never rotate through a ring.
+ * why: the version prefix exists so a key rotation can be detected instead of
+ * silently misparsed.
  *
- * Backward compatibility: `v1`/`v2` carry no associated data and keep opening
- * when the caller demands none. `encrypt(…, aad)` always writes `v3`;
- * `decrypt(…, aad)` opens `v3` only, and `v3` never opens without its aad.
- * Call sites that must still read rows sealed before they adopted AAD use
- * `decryptBound`, which accepts a legacy envelope unless the deployment
- * sets RENKEI_REQUIRE_AAD=1 (set it once `rewrap --aad` has run).
+ * invariant: a KEYRING (see `loadKeyring`) is the current key with the previous
+ * ones behind it. `encrypt` under a keyring writes `v2` under the current key;
+ * `decrypt` under a keyring opens `v2` by its kid and tries every key of the
+ * ring, current first, on a `v1`. So rotation is "add the new key in front,
+ * keep the old one behind it, rewrap, drop the old one" (DEPLOYMENT.md,
+ * "Rotating TOKEN_ENCRYPTION_KEY"). A bare key (no ring) still writes `v1`: the
+ * browser's secretbox (browser/webcrypto.ts) opens `v1` only, and the per-user
+ * and resource keys it shares with the server are never org keys and never
+ * rotate through a ring.
+ *
+ * `v1`/`v2` carry no associated data and keep opening when the caller demands
+ * none. `encrypt(…, aad)` always writes `v3`; `decrypt(…, aad)` opens `v3`
+ * only, and `v3` never opens without its aad. Call sites that must still read
+ * rows sealed before they adopted AAD use `decryptBound`, which accepts a
+ * legacy envelope unless the deployment sets RENKEI_REQUIRE_AAD=1 (set it once
+ * `rewrap --aad` has run).
  */
 
 import {
@@ -55,14 +55,17 @@ const TAG_BYTES = 16;
 const KID_HEX_CHARS = 8;
 
 /**
- * The previous keys ride on the current key's Buffer under this symbol, so a
- * keyring IS a Buffer: every `key: Buffer` signature between an env read and
+ * why: the previous keys ride on the current key's Buffer under this symbol, so
+ * a keyring IS a Buffer: every `key: Buffer` signature between an env read and
  * `encrypt`/`decrypt` carries the ring through unchanged, and a Buffer that
  * never came from `loadKeyring` behaves exactly as before.
  */
 const RING = Symbol.for('@renkei/crypto.keyring');
 
-/** A 32-byte key, possibly carrying the previous keys of its ring (see `loadKeyring`). */
+/**
+ * invariant: a 32-byte key, possibly carrying the previous keys of its ring
+ * (see `loadKeyring`).
+ */
 export type Keyring = Buffer & { readonly [RING]?: readonly Buffer[] };
 
 export class DecryptionError extends Error {
@@ -73,9 +76,8 @@ export class DecryptionError extends Error {
 }
 
 /**
- * Decodes and length-checks TOKEN_ENCRYPTION_KEY. Base64 decoding is lenient —
- * it silently drops invalid characters — so the byte-length check is what
- * actually catches a malformed or truncated key.
+ * vendor: base64 decoding is lenient and silently drops invalid characters, so
+ * the byte-length check is what actually catches a malformed or truncated key.
  */
 export function parseEncryptionKey(encoded: string): Result<Buffer, 'INVALID_ENCRYPTION_KEY'> {
   const key = Buffer.from(encoded, 'base64');
@@ -90,9 +92,8 @@ export function parseEncryptionKey(encoded: string): Result<Buffer, 'INVALID_ENC
 }
 
 /**
- * The key's id as a `v2` envelope names it: 8 hex characters derived from
- * the key with HKDF-SHA256 under a fixed label. A derivation rather than a
- * bare digest, so the id reveals nothing usable about the key and no scanner
+ * security: a derivation (HKDF-SHA256 under a fixed label) rather than a bare
+ * digest, so the id reveals nothing usable about the key and no scanner
  * mistakes it for a password hash.
  */
 export function keyId(key: Buffer): string {
@@ -101,22 +102,23 @@ export function keyId(key: Buffer): string {
   ).toString('hex');
 }
 
-/** The current key first, then the previous ones; a bare key is a ring of one. */
+/** invariant: the current key first, then the previous ones; a bare key is a ring of one. */
 export function keyringKeys(key: Keyring): readonly Buffer[] {
   const previous = key[RING];
   return previous && previous.length > 0 ? [key, ...previous] : [key];
 }
 
-/** Whether the key came from `parseKeyring`/`loadKeyring` (and so writes `v2`). */
+/** invariant: a key from `parseKeyring`/`loadKeyring` writes `v2`; a bare key writes `v1`. */
 export function isKeyring(key: Keyring): boolean {
   return key[RING] !== undefined;
 }
 
 /**
- * `<current>,<previous>,...` — each a base64 32-byte key — into a keyring:
- * the first key, as a Buffer, with the rest behind it. A single key is a
- * ring of one. Any malformed entry fails the whole ring: a rotation that
- * silently dropped the old key would leave every row under it unreadable.
+ * invariant: `<current>,<previous>,...`, each a base64 32-byte key. A single
+ * key is a ring of one.
+ *
+ * why: any malformed entry fails the whole ring: a rotation that silently
+ * dropped the old key would leave every row under it unreadable.
  */
 export function parseKeyring(encoded: string): Result<Keyring, 'INVALID_ENCRYPTION_KEY'> {
   const parts = encoded
@@ -142,12 +144,10 @@ export function parseKeyring(encoded: string): Result<Keyring, 'INVALID_ENCRYPTI
 }
 
 /**
- * The deployment's keyring for one purpose, from the environment:
- * `<NAME>S` (comma-separated, current first, previous behind it) when set,
- * else `<NAME>` alone — so `loadKeyring('TOKEN_ENCRYPTION_KEY')` reads
- * TOKEN_ENCRYPTION_KEYS or TOKEN_ENCRYPTION_KEY, and a deployment with one
- * key and no rotation under way changes nothing. The same error as
- * `parseEncryptionKey` when neither is set or either is malformed.
+ * invariant: reads `<NAME>S` (comma-separated, current first, previous behind
+ * it) when set, else `<NAME>` alone, so a deployment with one key and no
+ * rotation under way changes nothing. The same error as `parseEncryptionKey`
+ * when neither is set or either is malformed.
  */
 export function loadKeyring(
   name: string,
@@ -163,7 +163,7 @@ export function loadKeyring(
   return ring;
 }
 
-/** Which of the ring's keys sealed a value: a `v2`/`v3` envelope's kid, or null for `v1` (or anything else). */
+/** invariant: a `v2`/`v3` envelope's kid, or null for `v1` (or anything else). */
 export function envelopeKeyId(payload: string): string | null {
   const parts = payload.split('.');
   if (parts.length === 5 && (parts[0] === VERSION_V2 || parts[0] === VERSION_V3) && parts[1]) {
@@ -172,21 +172,22 @@ export function envelopeKeyId(payload: string): string | null {
   return null;
 }
 
-/** Whether a secretbox envelope (without any marker before it) is AAD-bound (`v3`). */
+/** invariant: the envelope is given without any marker before it. */
 export function isBoundEnvelope(payload: string): boolean {
   return payload.startsWith(`${VERSION_V3}.`) && payload.split('.').length === 5;
 }
 
 /**
- * The associated data for a purpose, and a row when the seal knows it:
- * `<purpose>` or `<purpose>\0<rowId>`. Purposes are constants at the call
- * sites (`AAD_PURPOSE`); never user input.
+ * example: `<purpose>` or `<purpose>\0<rowId>`.
+ *
+ * security: purposes are constants at the call sites (`AAD_PURPOSE`); never
+ * user input.
  */
 export function aadFor(purpose: string, rowId?: string): string {
   return rowId === undefined ? purpose : `${purpose}\0${rowId}`;
 }
 
-/** One constant per kind of org-level secret, so one cannot stand in for another. */
+/** security: one constant per kind of org-level secret, so one cannot stand in for another. */
 export const AAD_PURPOSE = {
   connectorConfig: 'connector-config',
   llmModelKey: 'llm-model-key',
@@ -195,8 +196,8 @@ export const AAD_PURPOSE = {
 } as const;
 
 /**
- * Seals `plaintext`. With `aad` the result is a `v3` envelope that opens only
- * with the same `aad`; without it, `v1` (bare key) or `v2` (keyring) as before.
+ * invariant: with `aad` the result is a `v3` envelope that opens only with the
+ * same `aad`; without it, `v1` (bare key) or `v2` (keyring).
  */
 export function encrypt(plaintext: string, key: Keyring, aad?: string): string {
   const iv = randomBytes(IV_BYTES);
@@ -245,8 +246,8 @@ function open(
     ]).toString('utf8');
     return ok(decrypted);
   } catch (cause) {
-    // Wrong key or tampered payload both land here. Deliberately opaque: the
-    // caller has no legitimate use for knowing which.
+    // security: wrong key or tampered payload both land here. Deliberately
+    // opaque: the caller has no legitimate use for knowing which.
     return err('DECRYPTION_ERROR' as const, {
       message: 'token decryption failed (wrong key or tampered payload)',
       cause,
@@ -255,9 +256,9 @@ function open(
 }
 
 /**
- * Opens an envelope. `aad` given: only a `v3` sealed with that same `aad`
- * opens (a legacy envelope is refused here; see `decryptBound` for the
- * migration-window reader). `aad` omitted: `v1`/`v2` open as ever, `v3` never.
+ * invariant: `aad` given: only a `v3` sealed with that same `aad` opens (a
+ * legacy envelope is refused here; `decryptBound` is the migration-window
+ * reader). `aad` omitted: `v1`/`v2` open, `v3` never.
  */
 export function decrypt(
   payload: string,
@@ -318,9 +319,9 @@ export function decrypt(
     });
   }
 
-  // A v1 envelope names no key: the current one first, then each previous
-  // key of the ring. GCM's tag makes a wrong key a clean failure, never a
-  // wrong plaintext, so trying them in turn is safe.
+  // why: a v1 envelope names no key, so the current one is tried first, then
+  // each previous key of the ring. GCM's tag makes a wrong key a clean failure,
+  // never a wrong plaintext, so trying them in turn is safe.
   let last: Result<string, 'DECRYPTION_ERROR'> | null = null;
   for (const candidate of keyringKeys(key)) {
     last = open(candidate, ivPart, tagPart, ciphertextPart);
@@ -329,17 +330,17 @@ export function decrypt(
   return last ?? err('DECRYPTION_ERROR' as const, { message: 'no key' });
 }
 
-/** True when RENKEI_REQUIRE_AAD is set: legacy (no-AAD) envelopes are then refused by `decryptBound`. */
+/** invariant: with RENKEI_REQUIRE_AAD set, `decryptBound` refuses legacy (no-AAD) envelopes. */
 export function requireBoundEnvelopes(env: NodeJS.ProcessEnv = process.env): boolean {
   const value = env.RENKEI_REQUIRE_AAD?.trim().toLowerCase();
   return value === '1' || value === 'true';
 }
 
 /**
- * The reader for a purpose that has adopted AAD but may still hold rows
- * sealed before: a `v3` opens under `aad`; a `v1`/`v2` opens as legacy
- * (`legacy: true`, so a caller with a write path can re-seal it) unless the
- * deployment demands bound envelopes. A `v3` for another purpose fails.
+ * invariant: for a purpose that has adopted AAD but may still hold rows sealed
+ * before: a `v3` opens under `aad`; a `v1`/`v2` opens as legacy (`legacy:
+ * true`, so a caller with a write path can re-seal it) unless the deployment
+ * demands bound envelopes. A `v3` for another purpose fails.
  */
 export function decryptBound(
   payload: string,
@@ -360,7 +361,6 @@ export function decryptBound(
   return opened.ok ? ok({ value: opened.val, legacy: true }) : opened;
 }
 
-/** `decryptBound` for callers that only want the plaintext. */
 export function decryptBoundValue(
   payload: string,
   key: Keyring,
@@ -371,7 +371,7 @@ export function decryptBoundValue(
   return opened.ok ? ok(opened.val.value) : opened;
 }
 
-/** Constant-time comparison for OAuth `state` and other short secrets. */
+/** security: constant-time comparison, for OAuth `state` and other short secrets. */
 export function safeEqual(a: string, b: string): boolean {
   const left = Buffer.from(a, 'utf8');
   const right = Buffer.from(b, 'utf8');

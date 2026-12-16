@@ -1,14 +1,12 @@
 /**
- * Run history reads, with the visibility rule applied AT THE QUERY SEAM.
- *
- * Two audiences, one schema: status/outcome/timing columns are content-free
- * and safe for any org operator; the turns' `detail` jsonb and the staged
- * batches' actions are CONTENT. The owner gets it always; an admin gets it
- * only on a FAILED run — enough to troubleshoot a broken agent, nothing of
- * a working one's inner life. The
- * projection happens here, in the functions pages call, so no page can
- * forget to redact: the admin functions never even SELECT what they must
- * not show.
+ * security: the visibility rule is applied at the query seam. Two audiences,
+ * one schema: status, outcome and timing columns are content-free and safe
+ * for any org operator; the turns' `detail` jsonb and the staged batches'
+ * actions are content. The owner gets content always; an admin only on a
+ * failed run, enough to troubleshoot a broken agent and nothing of a working
+ * one's inner life. The projection happens in the functions pages call, so no
+ * page can forget to redact: the admin functions never even select what they
+ * must not show.
  */
 
 import {
@@ -39,9 +37,9 @@ export interface RunSummary {
   id: string;
   status: string;
   /**
-   * The task's name, a few plain words stored in the clear; null when
-   * nothing has named it. Screens show it through taskName
-   * (lib/bots/task-words.ts), for every audience.
+   * invariant: a few plain words stored in the clear; null when nothing has
+   * named it. Screens show it through taskName (lib/bots/task-words.ts), for
+   * every audience.
    */
   title: string | null;
   triggerKind: string;
@@ -50,22 +48,25 @@ export interface RunSummary {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
-  /** Milliseconds, when both ends exist. */
+  /** invariant: milliseconds, when both ends exist. */
   durationMs: number | null;
-  /** How many times an owner resumed this run from a failure (migration 099). */
+  /**
+   * invariant: how many times an owner resumed this run from a failure
+   * (migration 099).
+   */
   resumeCount: number;
-  /** The latest resume, when there was one. */
+
   resumedAt: string | null;
 }
 
 /**
- * One model turn of a run (an agent_run_steps row with step_id 'turn'):
- * what the agent said and called, and what came back.
+ * invariant: one model turn of a run is an agent_run_steps row with step_id
+ * 'turn'.
  */
 export interface AttemptView {
   stepId: string;
   stepIndex: number;
-  /** The turn number, from 1. */
+  /** invariant: the turn number, from 1. */
   attempt: number;
   iteration: number;
   status: string;
@@ -74,52 +75,57 @@ export interface AttemptView {
   toolCallCount: number;
   startedAt: string | null;
   finishedAt: string | null;
-  /** Absent = redacted (admin viewing a non-failed attempt). */
+  /** security: absent means redacted (an admin viewing a non-failed attempt). */
   detail?: Json;
   redacted: boolean;
 }
 
-/** A batch of staged actions, as the run page shows it. */
 export interface ActionBatchView {
   id: string;
-  /** The turn that staged it. */
+
   turn: number;
   status: string;
-  /** Why a person had to accept it ('owner' | 'high-risk' | 'policy'); null = auto-accepted. */
+  /**
+   * invariant: why a person had to accept it ('owner' | 'high-risk' |
+   * 'policy'); null means auto-accepted.
+   */
   reviewReason: string | null;
   acceptedBy: string | null;
   createdAt: string;
   finishedAt: string | null;
-  /** Content — absent when redacted, by the same rule as the turns'. */
+  /** security: content, absent when redacted by the same rule as the turns'. */
   summary?: string;
   actions?: StagedAction[];
   results?: ActionResult[];
   comment?: string | null;
-  /** How many actions it held — visible even when the content is not. */
+  /**
+   * invariant: how many actions it held stays visible even when the content
+   * is not.
+   */
   actionCount: number;
 }
 
 export interface RunDetail extends RunSummary {
-  /** What the run executed: its instructions and tools, frozen at start. */
+  /** invariant: the instructions and tools as frozen at the run's start. */
   definition: AgentDefinition | null;
-  /** The run's model turns, in order. */
+
   attempts: AttemptView[];
-  /** The action batches it staged, in order. */
+
   batches: ActionBatchView[];
-  /** The run's active-time clock, in ms (waits on a person excluded). */
+  /** invariant: the run's active-time clock in ms, waits on a person excluded. */
   activeMs: number;
   /**
-   * What the trigger handed the run — the `trigger.*` variables it started
-   * with. Absent when redacted, which follows the SAME rule the per-attempt
-   * detail does: the owner always, an admin only on a failed run. It is
-   * content (an email's subject, a message's text), so it cannot be treated
-   * as the content-free status columns are.
+   * security: the `trigger.*` variables the run started with are content (an
+   * email's subject, a message's text), so they cannot be treated as the
+   * content-free status columns are. Absent when redacted, by the same rule
+   * as the per-attempt detail: the owner always, an admin only on a failed
+   * run.
    */
   initialState?: Json;
   initialStateRedacted: boolean;
   /**
-   * What the owner said to do differently when they last resumed the run.
-   * Content the owner wrote, so it follows the owner-always /
+   * security: what the owner said to do differently when they last resumed
+   * the run is content the owner wrote, so it follows the owner-always,
    * admin-on-failure rule the turn detail does.
    */
   resumeGuidance: string | null;
@@ -148,9 +154,9 @@ function summaryOf(row: RunSummaryRecord): RunSummary {
 }
 
 /**
- * Every status a run can be in — the one authoritative list. The runs
- * pages' filter tabs, the MCP surface, and the query options all read
- * this so a status added later cannot be missed by one of them.
+ * invariant: the one authoritative list of run statuses. The runs pages'
+ * filter tabs, the MCP surface and the query options all read it, so a status
+ * added later cannot be missed by one of them.
  */
 export const RUN_STATUSES = [
   'queued',
@@ -169,20 +175,24 @@ export function isRunStatus(value: string | undefined): value is RunStatus {
 
 interface RunListOptions {
   status?: RunStatus;
-  /** A quick filter's conditions (run-views.ts runViewFilter); combines with `status`. */
+  /**
+   * invariant: a quick filter's conditions (run-views.ts runViewFilter)
+   * combine with `status`.
+   */
   filter?: RunViewFilter;
   /**
-   * Free-text search. The owner sees everything about their own runs, so
-   * the search may read content: the error text, the trigger kind, and
-   * the trigger input (the payload the run started from — the thing a
-   * person actually remembers about "that particular run"); an admin's
-   * matches the input only on failed runs — a match count over healthy
-   * runs' content would leak by side channel what the admin cannot read.
-   * A pasted run id matches exactly.
+   * security: the owner sees everything about their own runs, so their search
+   * may read content: the error text, the trigger kind and the trigger input
+   * (the payload the run started from, the thing a person remembers about a
+   * particular run). An admin's matches the input only on failed runs: a
+   * match count over healthy runs' content would leak by side channel what
+   * the admin cannot read.
+   *
+   * invariant: a pasted run id matches exactly.
    */
   q?: string;
   limit?: number;
-  /** Rows of the same order to skip first, for paging. */
+
   offset?: number;
 }
 
@@ -208,13 +218,15 @@ async function listRuns(
   return rows.map(summaryOf);
 }
 
-/** How many of an agent's runs are in one live status, and when the oldest was created. */
 export interface LiveRunCount {
   agentId: string;
   status: 'queued' | 'running' | 'waiting';
   count: number;
   oldestCreatedAt: string;
-  /** The oldest of them, for a line that names one task: its title and how it was started. */
+  /**
+   * invariant: the oldest of them, for a line that names one task: its title
+   * and how it was started.
+   */
   oldestTitle: string | null;
   oldestTriggerKind: string;
 }
@@ -224,10 +236,10 @@ function isLiveStatus(status: string): status is LiveRunCount['status'] {
 }
 
 /**
- * The live runs of these agents, per agent and status — the agents page's
- * overview of what is in flight. Content-free (counts, times and the oldest
- * task's name, which is not sealed), so it is the same for every audience; the CALLER passes only agents it has already
- * resolved access to (the viewer's own, and those shared with them).
+ * security: content-free (counts, times and the oldest task's name, which is
+ * not sealed), so it is the same for every audience. The caller passes only
+ * agents it has already resolved access to: the viewer's own, and those
+ * shared with them.
  */
 export async function listLiveRunCounts(agentIds: readonly string[]): Promise<LiveRunCount[]> {
   const ids = agentIds.filter(isUuid);
@@ -258,17 +270,17 @@ export async function listRunsForOwner(
 }
 
 /**
- * Attempt rows with their sealed content opened AS THE RUN'S OWNER
- * (step-detail.ts in @renkei/agents): the content half of a finished
- * attempt is one `uenc1:` envelope under the owner's automation key, and
- * the delegate opens it for whoever may read the row — the owner through
- * their session, an admin on a failed run through the owner's automation
- * delegation, which is exactly the key the run itself wrote under. When
- * that delegation is not live (the owner has not signed in for a month,
- * or has paused their agents) the row renders the marker the chat uses
- * for a locked row, in place of the summary, rather than failing the
- * page. Rows without an envelope — pauses, rows from before sealing —
- * pass through as they are.
+ * security: the content half of a finished attempt is one `uenc1:` envelope
+ * under the owner's automation key. The delegate opens it as the run's owner
+ * for whoever may read the row: the owner through their session, an admin on
+ * a failed run through the owner's automation delegation, which is the key
+ * the run itself wrote under.
+ *
+ * why: when that delegation is not live (the owner has not signed in for a
+ * month, or has paused their agents) the row renders the marker the chat uses
+ * for a locked row, in place of the summary, rather than failing the page.
+ * Rows without an envelope (pauses, rows from before sealing) pass through as
+ * they are.
  */
 async function openAttemptDetails<T extends { detail: Json | null }>(
   ownerSubject: string,
@@ -292,10 +304,11 @@ async function openAttemptDetails<T extends { detail: Json | null }>(
 }
 
 /**
- * The last turn of each of these runs, opened as their owner, by run id:
- * where a finished task's answer is kept (lib/bots/task-story.ts reads it
- * out). For the owner's own list of tasks, and whoever the owner shared
- * the bot with to manage; a run with no turn yet has no entry.
+ * invariant: a run's last turn is where a finished task's answer is kept
+ * (lib/bots/task-story.ts reads it out). A run with no turn yet has no entry.
+ *
+ * security: opened as the owner, for the owner's own list of tasks and
+ * whoever the owner shared the bot with to manage.
  */
 export async function listLastTurnsForOwner(
   ownerSubject: string,
@@ -310,11 +323,11 @@ export async function listLastTurnsForOwner(
 
 async function runDetail(record: RunDetailRecord, audience: RunAudience): Promise<RunDetail> {
   const storedRows = record.steps;
-  // THE visibility rule: content for the owner always; for an admin only
-  // when the RUN failed (troubleshooting is their job, reading a working
-  // agent's content is not). A run's turns are one conversation, so the
-  // rule is the run's, not the turn's. Only what this audience may see is
-  // opened: an admin's view of a working run never asks the delegate.
+  // security: the visibility rule. Content for the owner always; for an admin
+  // only when the run failed (troubleshooting is their job, reading a working
+  // agent's content is not). A run's turns are one conversation, so the rule
+  // is the run's, not the turn's. Only what this audience may see is opened:
+  // an admin's view of a working run never asks the delegate.
   const contentVisible = audience === 'owner' || record.status === 'failed';
   const contentRows = contentVisible ? storedRows : [];
   const openedById = new Map(
@@ -389,7 +402,10 @@ export async function getRunForOwner(
   return record ? runDetail(record, 'owner') : null;
 }
 
-/** Admin oversight: any agent's runs, statuses always, content on failures. */
+/**
+ * security: admin oversight sees any agent's runs: statuses always, content
+ * on failures.
+ */
 export async function listRunsForAdmin(
   agentId: string,
   options: RunListOptions = {}
@@ -398,10 +414,10 @@ export async function listRunsForAdmin(
 }
 
 /**
- * Admin run detail. The store withholds the trigger payload and resume
- * note of a non-failed run from this audience at the query itself, so
- * content an admin may not see never leaves the database; runDetail
- * applies the same rule again to the turns and batches.
+ * security: the store withholds the trigger payload and resume note of a
+ * non-failed run from this audience at the query itself, so content an admin
+ * may not see never leaves the database. runDetail applies the same rule
+ * again to the turns and batches.
  */
 export async function getRunForAdmin(agentId: string, runId: string): Promise<RunDetail | null> {
   if (!isUuid(agentId) || !isUuid(runId)) return null;
@@ -441,7 +457,6 @@ function adminRowOf(record: AgentAdminRecord): AdminAgentDetail {
   };
 }
 
-/** One agent, for the admin detail page — the single-row sibling of listAgentsForAdmin. */
 export async function getAgentForAdmin(agentId: string): Promise<AdminAgentDetail | null> {
   if (!isUuid(agentId)) return null;
   const record = await getDataStore().agents.findForAdmin(agentId);
@@ -449,10 +464,8 @@ export async function getAgentForAdmin(agentId: string): Promise<AdminAgentDetai
 }
 
 /**
- * Every agent in the org, or every agent owned by one person — the shared
- * query behind the oversight list and the per-person view on Organization
- * usage. Run and failure tallies come from the run log (agent_run_log),
- * not from here: run ROWS are pruned by retention, the log is not.
+ * why: run and failure tallies come from the run log (agent_run_log), not
+ * from here: run rows are pruned by retention, the log is not.
  */
 async function listAgentRows(ownerSubject: string | null): Promise<AdminAgentRow[]> {
   const records = await getDataStore().agents.listForAdmin({ ownerSubject });
@@ -466,19 +479,18 @@ export async function listAgentsForAdmin(): Promise<AdminAgentRow[]> {
   return listAgentRows(null);
 }
 
-/** One person's own agents — the per-person view on Organization usage. */
 export async function listAgentsForOwner(ownerSubject: string): Promise<AdminAgentRow[]> {
   return listAgentRows(ownerSubject);
 }
 
-/** How many of an agent's live jobs the runs page reads for its Queue panel. */
 export const QUEUE_PANEL_LIMIT = 50;
 
 /**
- * Where an agent's work is in the queue: its live jobs (oldest first) and
- * the jobs the queue gave up on (most recent first), as the runs page's
- * Queue panel reads them. Content-free — ids, states, delivery counts and
- * the last error — so any viewer the caller resolved access for may see it.
+ * invariant: live jobs come oldest first, the jobs the queue gave up on most
+ * recent first.
+ *
+ * security: content-free (ids, states, delivery counts and the last error),
+ * so any viewer the caller resolved access for may see it.
  */
 export async function listAgentQueue(agentId: string): Promise<{
   jobs: {

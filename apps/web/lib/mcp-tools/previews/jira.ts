@@ -1,6 +1,6 @@
 /**
- * Preview cards for Jira's act tools that have no hand-written one
- * (issue create/update/delete/move have their own, in jira/write.ts).
+ * why: issue create/update/delete/move are not here: they have hand-written
+ * cards in jira/write.ts.
  */
 
 import type { PreviewBuilder } from './card';

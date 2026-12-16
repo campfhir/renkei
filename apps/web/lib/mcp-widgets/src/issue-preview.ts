@@ -1,10 +1,11 @@
 /**
- * Work-item preview card (Jira issues, JSM requests).
+ * why: generic where the email card is specific. Issue-shaped writes
+ * (Jira issues, JSM requests) differ only in their field list and which
+ * confirm tool they run, so the preview tool ships the whole contract in
+ * structuredContent and this one card serves create, update and JSM
+ * request alike.
  *
- * Deliberately generic where the email card is specific: issue-shaped writes
- * differ only in their field list and which confirm tool they run, so the
- * preview tool ships the whole contract in structuredContent —
- *
+ * example:
  *   { kind: 'issue', title, subtitle?,
  *     confirmTool, confirmLabel, confirmOutcome?,
  *     cancelTool?, cancelLabel?, cancelOutcome?,
@@ -12,35 +13,30 @@
  *     editable?: { summaryKey?, descriptionKey? },   // keys into confirmArgs
  *     fields: [{ label, value, oldValue?, editable?, link? }] }   // display rows
  *
- * — and this one card serves create, update, and JSM request alike. An
- * update's rows carry oldValue so the user sees what changes, not just the
- * end state. Summary/description are always editable via the top-level
- * `editable` keys above; any OTHER row (priority, a custom field, …) is
- * editable only when the preview tool resolved enough about it to say so —
- * `row.editable` names the path into `confirmArgs` to write back to, what
- * kind of control to render, and (for a picklist/checkbox/chips row) the
- * options. `chips` is a combo box whose picks collect as removable chips,
- * for a multi-select with many options (a desk's components).
- * A row with no `editable` stays a plain value — project/type never carry
- * one, so the card cannot be used to redirect the write structurally.
+ * invariant: an update's rows carry oldValue so the user sees what
+ * changes, not just the end state. Summary and description are editable
+ * through the top-level `editable` keys; any other row only when the
+ * preview tool resolved enough about it to say so: `row.editable` names
+ * the path into `confirmArgs` to write back to, the kind of control, and
+ * (for a picklist, checkbox or chips row) the options. `chips` is for a
+ * multi-select with many options (a desk's components).
  *
- * Cancel is local-only (nothing was written, so there is nothing to tell a
- * host) UNLESS the preview sets `cancelTool` — then Cancel becomes a second
- * confirm-shaped button: same field edits gathered, `cancelTool` called
- * instead of `confirmTool`. This is what lets a host outside chat (an
- * agent's approval card, never chat's own preview tools, which never set
- * this) reuse Cancel AS its decline, instead of the card needing a second,
- * redundant "no" control next to it. `confirmLabel`/`cancelLabel` are the
- * button TEXT, free to read naturally in whatever surface hosts the card
- * ("Create"/"Cancel" in chat); `confirmOutcome`/`cancelOutcome` are a
- * separate, optional semantic tag ("approved"/"declined", or anything else
- * a future host cares about) a generic chat host has no reason to read but
- * a decision-shaped host can, without needing to know Jira- or
- * email-specific tool names to tell two buttons apart.
+ * security: a row with no `editable` stays a plain value. Project and type
+ * never carry one, so the card cannot be used to redirect the write
+ * structurally.
  *
- * Those rules — what a preview shows, what a press sends, what each
- * answer leaves on the card — are issue-preview.model.ts, tested in node
- * (issue-preview.model.test.ts); this file draws the card and wires it.
+ * why: Cancel is local-only (nothing was written, so there is nothing to
+ * tell a host) unless the preview sets `cancelTool`. Then Cancel is a
+ * second confirm-shaped button: the same field edits gathered,
+ * `cancelTool` called instead of `confirmTool`. That lets a host outside
+ * chat (an agent's approval card; chat's own preview tools never set it)
+ * reuse Cancel as its decline, instead of a second, redundant "no" control.
+ *
+ * invariant: `confirmLabel`/`cancelLabel` are the button text, free to
+ * read naturally in whatever surface hosts the card. `confirmOutcome`/
+ * `cancelOutcome` are a separate, optional semantic tag ("approved"/
+ * "declined") that a decision-shaped host reads to tell the two buttons
+ * apart without knowing Jira- or email-specific tool names.
  */
 
 import { WidgetBridge, type ToolResult } from './bridge';
@@ -76,7 +72,6 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   if (!root) return;
   root.textContent = '';
 
-  // What the result shows, and every rule below, is issue-preview.model.ts.
   const shown = issueCardOf(result, recallDone);
   if (shown.kind === 'error') {
     const card = el('div', 'card');
@@ -107,8 +102,8 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
   const summaryInput = summary !== null ? inputField('Summary', summary) : null;
   if (summaryInput) card.append(summaryInput.field);
 
-  // One read() per editable row, gathered on a press rather than per
-  // keystroke — the control IS the state, this just knows how to read it.
+  // why: one read() per editable row, gathered on a press rather than per
+  // keystroke: the control is the state, this just knows how to read it.
   const fieldReads: { edit: FieldEdit; read: () => string | string[] }[] = [];
   for (const row of preview.rows) {
     if (!row.editable) {
@@ -177,7 +172,7 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
     if (plan.kind === 'local') {
       outcome = plan;
     } else {
-      // A refusal from the host (another device already decided this
+      // invariant: a refusal from the host (another device already decided this
       // card) rejects here, and cardActions shows its words.
       const answered = settle(
         preview,

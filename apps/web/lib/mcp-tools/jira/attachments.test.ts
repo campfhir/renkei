@@ -1,21 +1,18 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Regression tests for the Jira attachment tools.
- *
- * jira_add_attachment deliberately has NO base64 content parameter — a tool
- * argument is text the calling model must generate, and megabytes of base64
- * read as the tool "hanging". Bytes come from a Microsoft 365 source fetched
- * server-side, or out-of-band via jira_request_attachment_upload.
+ * why: jira_add_attachment has no base64 content parameter. A tool argument
+ * is text the calling model must generate, and megabytes of base64 read as
+ * the tool "hanging". Bytes come from a Microsoft 365 source fetched server-
+ * side, or out-of-band via jira_request_attachment_upload.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
-// getCachedDisplayName is the only runtime import attachments.ts still has from
+// why: getCachedDisplayName is the only runtime import attachments.ts still has from
 // ../common — but merely importing ../common transitively pulls in @renkei/db,
 // whose kysely import is ESM-only and untransformed here.
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -34,7 +31,7 @@ jest.mock('../common', () => ({
   }),
   getCachedDisplayName: () => 'Tester',
 }));
-// graph/client and upload-slots both sit on @renkei/db too; str/rec are pure
+// why: graph/client and upload-slots both sit on @renkei/db too; str/rec are pure
 // and reproduced verbatim so argument plumbing behaves as in production.
 jest.mock('../graph/client', () => ({
   graphGet: jest.fn(),
@@ -69,7 +66,6 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<{
 
 const jiraFetchMock = jest.fn();
 
-/** A stub JiraAuth routing every call to jiraFetchMock with just the relative path. */
 function stubAuth(): JiraAuth {
   return {
     kind: 'oauth',

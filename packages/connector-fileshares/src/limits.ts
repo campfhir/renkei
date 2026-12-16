@@ -1,8 +1,6 @@
 /**
- * Bounds on what one process will do to a file server.
- *
- * A NAS is not a SaaS API: it has no 429s, no per-app quotas, and often no
- * headroom — an agent loop that opens forty SMB sessions can genuinely
+ * why: a NAS is not a SaaS API. It has no 429s, no per-app quotas, and often
+ * no headroom: an agent loop that opens forty SMB sessions can genuinely
  * degrade a share other people are using. Three bounds compose here:
  *
  *   - the lane limiter (same shape as every connector client) keeps
@@ -19,7 +17,7 @@ export const CONNECT_TIMEOUT_MS = 10_000;
 export const OP_TIMEOUT_MS = 15_000;
 export const TRANSFER_TIMEOUT_MS = 60_000;
 
-/** Concurrent protocol sessions per share; excess callers wait their turn. */
+/** invariant: concurrent protocol sessions per share; excess callers wait their turn. */
 const MAX_SESSIONS_PER_SHARE = 4;
 
 export const fileshareLimiter = new LaneLimiter({
@@ -52,9 +50,8 @@ function releaseSession(shareId: string): void {
 }
 
 /**
- * Run one backend session under all three bounds. The session slot is held
- * for the whole callback so "open, operate, close" counts as one session,
- * not one slot per operation.
+ * why: the session slot is held for the whole callback so "open, operate,
+ * close" counts as one session, not one slot per operation.
  */
 export async function withSessionLimits<T>(
   shareId: string,
@@ -78,10 +75,9 @@ export class OperationTimeout extends Error {
 }
 
 /**
- * Race a protocol promise against a deadline. The underlying library call
- * is not cancellable; the caller must close the session afterwards so an
- * eventually-completing operation cannot act on a connection someone else
- * is now using.
+ * invariant: the underlying library call is not cancellable. The caller must
+ * close the session afterwards so an eventually-completing operation cannot
+ * act on a connection someone else is now using.
  */
 export async function withTimeout<T>(operation: string, ms: number, work: Promise<T>): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;

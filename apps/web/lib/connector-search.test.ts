@@ -7,7 +7,7 @@ describe('searchConnectors', () => {
   });
 
   it('finds a product by a synonym a person would actually type', () => {
-    // Nobody searching for their inbox types "Outlook" first.
+    // why: nobody searching for their inbox types "Outlook" first.
     const labels = searchConnectors(userConnectableConnectors(), 'email').map((e) => e.label);
     expect(labels[0]).toBe('Outlook');
   });

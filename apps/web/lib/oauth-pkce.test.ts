@@ -33,7 +33,8 @@ describe('PKCE parameters', () => {
     expect(verifierMatchesChallenge(verifier, challenge)).toBe(true);
     expect(verifierMatchesChallenge(`${verifier}a`, challenge)).toBe(false);
     expect(verifierMatchesChallenge(verifier, challenge.slice(0, 42))).toBe(false);
-    // The same value computed the long way round (RFC 7636 appendix B).
+    // why: the expected value is the same one computed the long way round in
+    // RFC 7636 appendix B.
     expect(computeS256('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk')).toBe(
       'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM'
     );

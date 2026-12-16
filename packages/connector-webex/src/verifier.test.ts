@@ -1,5 +1,5 @@
 /**
- * The verifier's contract: membership in the ref's room grants the ref,
+ * security: membership in the ref's room grants the ref,
  * everything unresolvable denies, and identical room checks are made once.
  */
 

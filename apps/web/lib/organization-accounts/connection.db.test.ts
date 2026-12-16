@@ -1,10 +1,3 @@
-/**
- * Which connection a person's work goes through, on a real database: their
- * own first, the organization's account only as the fallback, and only for
- * the people the admin named — the bot's owner and, when a colleague asked
- * a shared bot, that colleague too.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { ATLASSIAN } from '@renkei/provider-grants';
@@ -44,7 +37,6 @@ maybe('the connection a person’s work goes through', () => {
       idpGroups,
     });
 
-  /** An organization account of Jira, signed in as the service account `robot`. */
   const account = async (
     name: string,
     open: { subjects?: string[]; groups?: string[] },
@@ -169,7 +161,7 @@ maybe('the connection a person’s work goes through', () => {
       'B writer (organization account, may make changes)',
     ]);
 
-    // Once they connect Jira themselves there is nothing to choose: their own is used.
+    // why: once they connect Jira themselves there is nothing to choose: their own is used.
     await grant('ada-jira', 'ada');
     expect(await accountChoicesFor('ada')).toEqual({});
   });

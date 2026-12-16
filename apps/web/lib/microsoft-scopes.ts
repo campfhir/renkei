@@ -1,11 +1,10 @@
 /**
- * The Microsoft Graph delegated scopes Renkei's Outlook connector uses —
- * rendered as grouped checkboxes via ScopePicker. Pure data, importable from
- * client components; the server config reader re-exports the default.
+ * why: short scope names on purpose. Graph accepts them in the scope parameter,
+ * and the resource-qualified URIs (https://graph.microsoft.com/Mail.Read) would
+ * bloat the authorize URL for nothing, the Atlassian 414 lesson.
  *
- * Short scope names on purpose: Graph accepts them in the scope parameter,
- * and the resource-qualified URIs (https://graph.microsoft.com/Mail.Read)
- * would bloat the authorize URL for nothing — the Atlassian 414 lesson.
+ * invariant: pure data, importable from client components; the server config
+ * reader re-exports the default.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -151,10 +150,12 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     group: 'directory',
     defaultChecked: true,
   },
-  // The ReadWrite bundles carry their Read scope too, so checking "manage"
-  // alone still registers the read tools — the same reasoning confluence's
-  // scope bundles use. Every option below is off by default and needs the
-  // matching delegated permission on the Entra app first.
+  // why: the ReadWrite bundles carry their Read scope too, so checking "manage"
+  // alone still registers the read tools, the same reasoning confluence's scope
+  // bundles use.
+  //
+  // invariant: every option below is off by default and needs the matching
+  // delegated permission on the Entra app first.
   {
     id: 'Files.Read',
     scopes: ['Files.Read'],
@@ -260,10 +261,10 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     defaultChecked: false,
   },
 
-  // Teams. Chats and channels are read live as the user and never indexed
-  // (the Outlook rule: personal conversations stay out of knowledge). Every
-  // option is off by default and needs the matching delegated permission on
-  // the Entra app registration first, like the Files and Sites options.
+  // invariant: Teams chats and channels are read live as the user and never
+  // indexed (the Outlook rule: personal conversations stay out of knowledge).
+  // Every option is off by default and needs the matching delegated permission
+  // on the Entra app registration first, like the Files and Sites options.
   {
     id: 'Chat.Read',
     scopes: ['Chat.Read'],
@@ -327,11 +328,11 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
     group: 'teams',
     defaultChecked: false,
   },
-  // OneNote. The Notes scopes split on WHOSE notebook the way the Files
-  // scopes split on whose drive: Notes.Read / Notes.ReadWrite reach the
-  // user’s own notebooks, the .All pair also reaches notebooks on SharePoint
-  // sites and Microsoft 365 groups (a team’s notebook). Same bundling as
-  // Files, for the same reason.
+  // vendor: the OneNote scopes split on whose notebook, the way the Files
+  // scopes split on whose drive. Notes.Read / Notes.ReadWrite reach the user's
+  // own notebooks; the .All pair also reaches notebooks on SharePoint sites and
+  // Microsoft 365 groups (a team's notebook). Same bundling as Files, for the
+  // same reason.
   {
     id: 'Notes.Read',
     scopes: ['Notes.Read'],
@@ -388,11 +389,12 @@ export const MICROSOFT_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice — structural, not capabilities:
- * openid/profile/email put the identity claims (oid, tid, upn) in the
- * id_token so the callback knows WHO granted; offline_access is what makes
- * Microsoft mint a refresh token at all; User.Read backs the GET /me
+ * why: always requested, never a choice: these are structural, not
+ * capabilities. openid/profile/email put the identity claims (oid, tid, upn) in
+ * the id_token so the callback knows who granted; User.Read backs the GET /me
  * fallback when a claim is missing.
+ *
+ * vendor: offline_access is what makes Microsoft mint a refresh token at all.
  */
 export const MICROSOFT_REQUIRED_SCOPES = [
   'openid',

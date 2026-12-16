@@ -1,21 +1,13 @@
 /**
- * Salesforce orgs through CI: the pipeline on each environment's branch
- * gets the "Salesforce: check a deploy" block among its checks and a
- * "Salesforce: deploy to an org" step for that environment (packages/db
- * migration 200). A pipeline file lives on its branch, so each branch gets
- * the pipeline builder's own pull request; merging it is what makes later
- * merges to that branch deploy.
+ * why: a pipeline file lives on its branch, so each branch gets the pipeline
+ * builder's own pull request; merging it is what makes later merges to that
+ * branch deploy.
  *
- * Which org a step signs in to is not here: the blocks read it from the
- * host's variables (SF_LOGIN_URL, SF_CLIENT_ID and the secret
+ * security: which org a step signs in to is not here. The blocks read it from
+ * the host's variables (SF_LOGIN_URL, SF_CLIENT_ID and the secret
  * SF_CLIENT_CREDENTIAL), an environment's own for its deploy and the
- * repository's for the checks on a pull request. A person sets the secret
- * on the space's Variables tab; no tool here sees it.
- *
- * Planning (`planSalesforcePipeline` for one pipeline,
- * `planSalesforcePipelines` for the space's branches) is apart from the
- * call that writes, and code_salesforce_setup_pipeline is both: a local
- * tool of a code space's chat, bound to that space.
+ * repository's for the checks on a pull request. A person sets the secret on
+ * the space's Variables tab; no tool here sees it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -52,30 +44,40 @@ export const TEST_LEVELS = [
 ] as const;
 
 export interface SalesforceEnvironment {
-  /** The environment's name in the pipeline: `uat`, `production`. */
+  /** example: `uat`, `production`. */
   name: string;
-  /** Its branch; needed only for an environment the pipeline does not have yet. */
+  /**
+   * invariant: needed only for an environment the pipeline does not have yet.
+   */
   branch?: string;
-  /** The integration user, when the environment's credential is a private key. */
+  /**
+   * invariant: the integration user, set when the environment's credential is
+   * a private key.
+   */
   username?: string;
-  /** Apex tests the deploy runs; absent leaves it to Salesforce. */
+  /** invariant: absent leaves the choice of Apex tests to Salesforce. */
   testLevel?: string;
 }
 
 export interface SalesforcePipelineOptions {
-  /** Where the repository keeps its Salesforce source. */
   sourceDirectory: string;
-  /** The integration user pull requests are checked as, when the repository's credential is a private key. */
+  /**
+   * invariant: the integration user pull requests are checked as, set when
+   * the repository's credential is a private key.
+   */
   checkUsername?: string;
 }
 
 export interface SalesforcePipelinePlan {
   spec: PipelineSpec;
-  /** One line per change, in the tool's answer. */
+  /** invariant: one line per change, for the tool's answer. */
   changes: string[];
 }
 
-/** A source directory inside the repository, without the slashes at its ends; null when it is not one. */
+/**
+ * invariant: without the slashes at its ends; null when the value is not a
+ * directory inside the repository.
+ */
 export function sourceDirectoryOf(value: string): string | null {
   const path = value.trim().replace(/^\/+|\/+$/g, '');
   if (!path) return 'force-app';
@@ -100,9 +102,9 @@ function inputsProblem(
 }
 
 /**
- * The spec with Salesforce's blocks in it: the check once among the checks,
- * and one deploy step per environment named — replacing the one there, or
- * added after its other steps. A string says why it cannot be.
+ * invariant: the check is in once among the checks; an environment's deploy
+ * step replaces the one there, or is added after its other steps. A string
+ * says why it cannot be.
  */
 export function planSalesforcePipeline(
   current: PipelineSpec | null,
@@ -173,7 +175,10 @@ export function planSalesforcePipeline(
   return { spec, changes };
 }
 
-/** The published versions of the two Salesforce blocks; a string when the organization has removed one. */
+/**
+ * invariant: a string when the organization has removed one of the two
+ * blocks.
+ */
 export async function salesforceBlockVersions(): Promise<
   { validate: number; deploy: number } | string
 > {
@@ -190,18 +195,22 @@ export async function salesforceBlockVersions(): Promise<
 
 export interface SalesforcePipelinePlans {
   branches: { environment: string; branch: string; spec: PipelineSpec }[];
-  /** The space's environments as they will be: a branch newly assigned, an environment added. */
+  /**
+   * invariant: the space's environments as they will be: a branch newly
+   * assigned, an environment added.
+   */
   environments: SpaceEnvironment[];
   changes: string[];
 }
 
 /**
- * A pipeline file lives on a branch, so Salesforce is set up branch by
- * branch: each named environment's branch — the one given, else the first
- * assigned to it — gets the check among its pipeline's checks and the
- * deploy step for that environment. An environment the space does not
- * have, or a branch not assigned to it yet, is added to the space's
- * environments. A string says why it cannot be.
+ * why: a pipeline file lives on a branch, so Salesforce is set up branch by
+ * branch.
+ *
+ * invariant: a named environment's branch is the one given, else the first
+ * assigned to it. An environment the space does not have, or a branch not
+ * assigned to it yet, is added to the space's environments. A string says why
+ * it cannot be.
  */
 export async function planSalesforcePipelines(
   repo: RepoSpace,
@@ -254,7 +263,7 @@ export async function planSalesforcePipelines(
 
 const text = (value: unknown): string => (isString(value) ? value.trim() : '');
 
-/** The environments a call named, read from its input; a string says what is wrong with them. */
+/** invariant: a string says what is wrong with the environments. */
 function environmentsOf(value: unknown): SalesforceEnvironment[] | string {
   if (!Array.isArray(value) || value.length === 0) return 'Name at least one environment.';
   if (value.length > 6) return 'At most six environments in one call.';

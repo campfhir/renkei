@@ -1,10 +1,9 @@
 /**
- * The Atlassian OAuth app registration, from the database.
- *
+ * invariant: nothing about the Atlassian app lives in the environment.
  * Client id, scopes and redirect URI are connector configuration
- * (connector_configs, provider 'atlassian'); the client secret is sealed
- * with the deployment key. Nothing about the Atlassian app lives in the
- * environment — an org-admin stores it through the connectors API.
+ * (connector_configs, provider 'atlassian'), the client secret is sealed
+ * with the deployment key, and an org admin stores it through the
+ * connectors API.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -13,37 +12,40 @@ import { logger } from '@/lib/logger';
 
 export const ATLASSIAN_CONNECTOR = 'atlassian';
 /**
- * The second Atlassian app ("Renkei JSM") — JSM + Ops scopes on their own
- * grant, because all-of scope enforcement × the consent-URL length cliff
- * makes the combined union unfittable on one app.
+ * why: JSM and Ops scopes sit on a second app ("Renkei JSM") with its own
+ * grant. Atlassian enforces every scope an endpoint lists, and the consent
+ * URL has a length cliff, so the combined set does not fit on one app.
  */
 export const ATLASSIAN_JSM_CONNECTOR = 'atlassian-jsm';
 /**
- * The third Atlassian app ("Renkei Confluence") — Confluence's own product
- * API, on its own dedicated grant. Not the same site's API as Jira/JSM, so
- * it doesn't share a consent-URL budget with either.
+ * why: a third app ("Renkei Confluence") with its own grant. Confluence is
+ * its own product API, not the Jira/JSM site's, so it shares a consent-URL
+ * budget with neither.
  */
 export const ATLASSIAN_CONFLUENCE_CONNECTOR = 'atlassian-confluence';
 /**
- * The fourth Atlassian app ("Renkei Bitbucket") — Bitbucket Cloud on its
- * own OAuth system entirely: the consumer is registered on bitbucket.org,
- * not developer.atlassian.com, tokens come from bitbucket.org's token
- * endpoint, and the API lives at api.bitbucket.org. Grouped with the
- * others because it is the same vendor and the same connect-per-product
- * shape, not because it shares any plumbing with 3LO.
+ * vendor: Bitbucket Cloud has an OAuth system of its own. The consumer is
+ * registered on bitbucket.org, not developer.atlassian.com, tokens come
+ * from bitbucket.org's token endpoint, and the API lives at
+ * api.bitbucket.org.
+ *
+ * why: grouped with the others because it is the same vendor and the same
+ * connect-per-product shape, not because it shares any plumbing with 3LO.
  */
 export const ATLASSIAN_BITBUCKET_CONNECTOR = 'atlassian-bitbucket';
 /**
- * The fifth Atlassian app ("Renkei Jira Admin") — Jira administration on
- * its own grant, with CLASSIC scopes (atlassian-scopes.ts says why), so only
- * Jira admins ever consent to it and an org admin can switch it off on its
- * own. Same 3LO mechanics and callback as the Jira, JSM and Confluence apps.
+ * why: Jira administration is a fifth app ("Renkei Jira Admin") on its own
+ * grant, with classic scopes (atlassian-scopes.ts says why), so only Jira
+ * admins ever consent to it and an org admin can switch it off on its own.
+ * Its 3LO mechanics and callback are those of the Jira, JSM and Confluence
+ * apps.
  */
 export const ATLASSIAN_ADMIN_CONNECTOR = 'atlassian-admin';
 
-// The scope catalog lives in atlassian-scopes.ts (pure data, client-importable
-// — the admin form renders it as checkboxes); re-exported here for the server
-// routes that already import it from this module.
+// why: the scope catalog lives in atlassian-scopes.ts, pure data a client
+// component can import (the admin form draws it as checkboxes). It is
+// re-exported here for the server routes that already import it from this
+// module.
 import {
   DEFAULT_ATLASSIAN_SCOPES,
   DEFAULT_ATLASSIAN_JSM_SCOPES,
@@ -72,31 +74,28 @@ export interface AtlassianApp {
 }
 
 /**
- * The tenant's Atlassian app, or null when not (fully) configured — the
- * caller answers 503, because without an app registration no Atlassian flow
- * can start. `origin` supplies the default redirect URI so authorize and
- * token-exchange always derive the same value.
+ * why: null is an app not (fully) configured, and the caller answers 503:
+ * without an app registration no Atlassian flow can start.
+ *
+ * invariant: `origin` supplies the default redirect URI, so authorize and
+ * token exchange always derive the same value.
  */
 export async function getAtlassianApp(origin: string): Promise<AtlassianApp | null> {
   return readApp(origin, ATLASSIAN_CONNECTOR, usableAtlassianCeiling);
 }
 
-/** The tenant's second Atlassian app (JSM + Ops), same contract. */
 export async function getAtlassianJsmApp(origin: string): Promise<AtlassianApp | null> {
   return readApp(origin, ATLASSIAN_JSM_CONNECTOR, usableAtlassianJsmCeiling);
 }
 
-/** The tenant's third Atlassian app (Confluence), same contract. */
 export async function getAtlassianConfluenceApp(origin: string): Promise<AtlassianApp | null> {
   return readApp(origin, ATLASSIAN_CONFLUENCE_CONNECTOR, usableAtlassianConfluenceCeiling);
 }
 
-/** The tenant's fourth Atlassian app (Bitbucket Cloud), same contract. */
 export async function getAtlassianBitbucketApp(origin: string): Promise<AtlassianApp | null> {
   return readApp(origin, ATLASSIAN_BITBUCKET_CONNECTOR, usableAtlassianBitbucketCeiling);
 }
 
-/** The tenant's fifth Atlassian app (Jira administration), same contract. */
 export async function getAtlassianAdminApp(origin: string): Promise<AtlassianApp | null> {
   return readApp(origin, ATLASSIAN_ADMIN_CONNECTOR, usableAtlassianAdminCeiling);
 }
@@ -139,9 +138,9 @@ async function readApp(
     return null;
   }
 
-  // The ceiling filter keeps only scopes this connector's catalog knows;
-  // settings saved before the granular migration (or before the app split)
-  // degrade to the connector's default set until an admin re-saves.
+  // why: settings saved before the granular migration, or before the app
+  // split, hold scopes this connector's catalog does not know. They degrade
+  // to the connector's default set until an admin saves again.
   const scopes = usableCeiling(
     typeof config.settings.scopes === 'string' ? config.settings.scopes : null
   ).join(' ');

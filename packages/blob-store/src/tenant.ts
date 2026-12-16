@@ -1,17 +1,16 @@
 /**
- * The org's own store. An operator configures Azure Blob Storage for the
- * organization on the Organization → Storage page; the row lives in
- * `connector_configs` under the `blob-storage` key, its account key
- * sealed like every other connector secret. The environment (config.ts)
- * remains the fallback — a single-org deployment can still wire storage
- * on the containers — and neither configured means closed: uploads are
- * off, tools' files are not kept, and the model is told not to produce
- * any.
+ * invariant: the org's own row comes first: an operator configures Azure Blob
+ * Storage on the Organization → Storage page, and the row lives in
+ * `connector_configs` under the `blob-storage` key, its account key sealed like
+ * every other connector secret. The environment (config.ts) remains the
+ * fallback, so a single-org deployment can still wire storage on the
+ * containers. Neither configured means closed: uploads are off, tools' files
+ * are not kept, and the model is told not to produce any.
  *
- * The store is built once per configuration and kept on globalThis like
- * the environment singleton; the connector-config cache bounds how long
- * a saved change takes to reach a running process (its TTL), and the
- * admin route drops that cache in the process that saved.
+ * invariant: the store is built once per configuration and kept on globalThis
+ * like the environment singleton. The connector-config cache's TTL bounds how
+ * long a saved change takes to reach a running process, and the admin route
+ * drops that cache in the process that saved.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -23,7 +22,6 @@ import { createAzureBlobStore } from './azure';
 import { createLocalBlobStore } from './local';
 import type { BlobStore } from './contract';
 
-/** The connector_configs key the Storage page writes. */
 export const BLOB_STORAGE_CONNECTOR = 'blob-storage';
 
 interface TenantStoreState {
@@ -35,7 +33,10 @@ declare global {
   var __renkeiTenantBlobStore: TenantStoreState | undefined;
 }
 
-/** The store's settings as the admin page reads and writes them (no secret). */
+/**
+ * security: the settings as the admin page reads and writes them carry no
+ * secret.
+ */
 export interface StoredBlobSettings {
   provider: 'azure';
   account: string;
@@ -44,8 +45,8 @@ export interface StoredBlobSettings {
 }
 
 /**
- * The org's configuration, validated the same way as the environment's:
- * the row's fields are laid over an empty environment and read back.
+ * why: validated the same way as the environment's: the row's fields are laid
+ * over an empty environment and read back.
  */
 export function blobStoreConfigOfRow(
   settings: Record<string, unknown>,
@@ -62,7 +63,6 @@ export function blobStoreConfigOfRow(
   });
 }
 
-/** The configuration in force for an org: its own row, else the environment. */
 export async function resolveTenantBlobConfig(): Promise<
   Result<BlobStoreConfig, 'BLOB_UNCONFIGURED'>
 > {
@@ -76,7 +76,10 @@ export async function resolveTenantBlobConfig(): Promise<
   return blobStoreConfig();
 }
 
-/** A store for one configuration, however it was arrived at (the admin page's test uses this). */
+/**
+ * why: takes any configuration, however it was arrived at: the admin page's
+ * test uses this.
+ */
 export function blobStoreFor(config: BlobStoreConfig): BlobStore {
   return config.provider === 'local' ? createLocalBlobStore(config) : createAzureBlobStore(config);
 }
@@ -92,12 +95,11 @@ export async function resolveTenantBlobStore(): Promise<Result<BlobStore, 'BLOB_
   return ok(store);
 }
 
-/** Whether this org can hold files at all — the "attachments on" switch. */
 export async function tenantBlobStoreConfigured(): Promise<boolean> {
   return (await resolveTenantBlobConfig()).ok;
 }
 
-/** Test hook. */
+/** why: a test hook. */
 export function resetTenantBlobStores(): void {
   globalThis.__renkeiTenantBlobStore = undefined;
 }

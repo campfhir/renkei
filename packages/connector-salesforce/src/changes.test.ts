@@ -83,7 +83,7 @@ describe('mergeLayoutChanges', () => {
       'Add Outcome__c to “Information”',
       'New section “Follow-up” with Notes__c',
     ]);
-    // The input is not touched.
+
     expect(layoutSections(layout)[0].columns[0]).toEqual(['Name', 'Stage__c']);
   });
 
@@ -160,7 +160,7 @@ describe('mergeLayoutChanges beyond placing fields', () => {
       'Remove the related list RelatedContactList',
       'Add the related list Follow_Up__c.Visit__c showing NAME, Due__c',
     ]);
-    // Sections are untouched by a related-list change.
+
     expect(layoutSections(merged.layout)).toEqual(layoutSections(layout));
   });
 

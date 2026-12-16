@@ -1,12 +1,11 @@
 /**
- * The lines every Pipelines route starts with, once: codeSpaceContext
- * (the session, the person's access, the space as a code space),
- * then what these routes add — the repository must be on Bitbucket, a
- * write needs the editor role and an org not in read-only mode, and the
- * person's Bitbucket grant scopes are read so a missing capability can
- * be named in the Connectors page's words before Bitbucket is asked.
- * Not codeSpaceContext's own `write` option: that gates on the
- * sandbox worker, which Pipelines never touch.
+ * invariant: the repository must be on Bitbucket, a write needs the editor role
+ * and an org not in read-only mode, and the person's Bitbucket grant scopes are
+ * read so a missing capability can be named in the Connectors page's words
+ * before Bitbucket is asked.
+ *
+ * why: not codeSpaceContext's own `write` option: that gates on the sandbox
+ * worker, which Pipelines never touch.
  */
 
 import type { NextRequest } from 'next/server';
@@ -21,9 +20,12 @@ import { codeSpaceContext } from '@/lib/code/route-access';
 export interface PipelinesSpaceContext {
   space: SpaceRow & { repo: NonNullable<SpaceRow['repo']> };
   subject: string;
-  /** What the person's connection to the space's host carries; null when not connected. */
+  /** invariant: null when the person is not connected to the space's host. */
   scopes: string[] | null;
-  /** The branch the request named (`?branch=`), which `space.repo.branch` then is; null when none. */
+  /**
+   * invariant: the branch the request named (`?branch=`), which
+   * `space.repo.branch` then is; null when none.
+   */
   branchAsked: string | null;
 }
 
@@ -61,7 +63,7 @@ export async function pipelinesSpaceContext(
     }
   }
   const scopes = await grantScopes(session.subject, host);
-  // A request about one branch names it (`?branch=`): its runs, its
+  // invariant: a request about one branch names it (`?branch=`): its runs, its
   // pipeline file. Without one it is about the space's own branch.
   const asked = request.nextUrl.searchParams.get('branch')?.trim() ?? '';
   const branch = asked && asked.length <= 200 ? asked : space.repo.branch;

@@ -1,8 +1,4 @@
-/**
- * The lines every project route starts with: the session, and the
- * project with the caller's role on it. A project the caller is not on
- * answers as one that does not exist.
- */
+/** security: a project the caller is not on answers as one that does not exist. */
 
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
@@ -41,9 +37,8 @@ const locked = (cipher: ContentCipher): NextResponse =>
   );
 
 /**
- * What a route seals a project's text with, as the caller: the charter,
- * a note, what done looks like. When the project's key does not open
- * for them the answer is the response to send, and nothing is written.
+ * invariant: when the project's key does not open for the caller the
+ * answer is the response to send, and nothing is written.
  */
 export async function projectSeal(ready: {
   session: Session;
@@ -61,7 +56,6 @@ export async function projectSeal(ready: {
   };
 }
 
-/** The person behind a request, as the one acting on the project. */
 export const actorOf = (ready: { session: Session; access: ProjectAccess }): ProjectActor => ({
   subject: ready.session.subject,
   role: ready.access.role,
@@ -69,7 +63,6 @@ export const actorOf = (ready: { session: Session; access: ProjectAccess }): Pro
   bot: null,
 });
 
-/** What a route sends for a step that was taken or refused (lib/projects/acting.ts). */
 export function answer<T>(
   done: Done<T>,
   body: (done: { ok: true } & T) => Record<string, unknown> = () => ({ ok: true }),

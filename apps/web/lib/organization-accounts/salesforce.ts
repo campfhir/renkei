@@ -1,21 +1,18 @@
 /**
- * Salesforce through the organization's accounts.
+ * vendor: Salesforce is one connector per org (production, each sandbox),
+ * and its tools pick the org and the connection per call
+ * (mcp-tools/salesforce/org-choice.ts). So an organization account of
+ * Salesforce is an account of one org, standing where a person's own
+ * connection to that org would.
  *
- * Salesforce is one connector per org (production, each sandbox), and its
- * tools pick the org and the connection per call (mcp-tools/salesforce/
- * org-choice.ts). So an organization account of Salesforce is an account
- * of one org, and it stands in the same place a person's own connection
- * to that org would: this adds one connection for each org the person has
- * not connected themselves and an account is open to them for.
- *
- * The ceiling is said in the connection's own capabilities: a read-only
- * account's connection carries the reading ones alone
+ * security: the ceiling is said in the connection's own capabilities: a
+ * read-only account's connection carries the reading ones alone
  * (SALESFORCE_READ_SCOPES), so the check every call already makes against
  * its connection refuses a change, and nothing that changes something
  * registers on such connections alone.
  *
- * The CRM connector only: the admin connector builds in an org as a named
- * administrator, which is never the organization's shared account.
+ * why: the CRM connector only: the admin connector builds in an org as a
+ * named administrator, which is never the organization's shared account.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -32,7 +29,6 @@ import {
   type OrganizationAccountCeiling,
 } from './rules';
 
-/** A connection that is the organization's, with the account it is. */
 export interface OrganizationSalesforceConnection extends SalesforceConnection {
   organization: { id: string; name: string; ceiling: OrganizationAccountCeiling };
 }
@@ -44,10 +40,9 @@ export function isOrganizationConnection(
 }
 
 /**
- * The organization's connection for each of `orgs` this work may go
- * through an account of, except the orgs in `connected` (the person's own
- * connections come first). Open to everyone the work is for, as for the
- * other products.
+ * invariant: the orgs in `connected` are left out (the person's own
+ * connections come first), and an account must be open to everyone the
+ * work is for, as for the other products.
  */
 export async function organizationSalesforceConnections(
   work: WorkFor,
@@ -86,7 +81,6 @@ export async function organizationSalesforceConnections(
   return connections;
 }
 
-/** A person's own connections with the organization's standing in where they have none. */
 export async function withOrganizationConnections(
   work: WorkFor,
   orgs: readonly SalesforceOrg[],
@@ -97,9 +91,9 @@ export async function withOrganizationConnections(
 }
 
 /**
- * The organization's connections standing in for this work, for the tool
- * list: nothing is read of the orgs or of the person's own connections
- * until the organization has an account of Salesforce at all.
+ * why: for the tool list, nothing is read of the orgs or of the person's
+ * own connections until the organization has an account of Salesforce at
+ * all.
  */
 export async function organizationSalesforceFor(
   work: WorkFor,

@@ -1,19 +1,20 @@
 /**
- * What a person lets their LLM do on a connected ADManager Plus instance,
- * as a set of named permissions a person recognises — the connector-mirth
- * shape (post-migration-107) from the start, never a read / act /
- * destructive ladder. Each admanager_* tool names exactly one permission;
- * a tool registers for a caller only when some connected instance grants
- * it, and every call re-checks the permission on the instance it targets.
+ * why: named permissions a person recognises, the connector-mirth shape
+ * (post-migration-107) from the start, never a read / act / destructive
+ * ladder.
  *
- * These narrow what the tools may ATTEMPT with a credential the person
- * already holds. They never widen anything: ADManager Plus's own
+ * invariant: each admanager_* tool names exactly one permission. A tool
+ * registers for a caller only when some connected instance grants it, and
+ * every call re-checks the permission on the instance it targets.
+ *
+ * security: these narrow what the tools may ATTEMPT with a credential the
+ * person already holds. They never widen anything: ADManager Plus's own
  * authtoken scope and the technician's own delegated rights still judge
  * every request.
  *
- * The ids are stored on the connection row (`permissions text[]`), so
- * renaming one is a migration; adding one is a new entry here plus the
- * tools that name it.
+ * invariant: the ids are stored on the connection row (`permissions
+ * text[]`), so renaming one is a migration; adding one is a new entry here
+ * plus the tools that name it.
  */
 
 export const ADMANAGER_PERMISSIONS = [
@@ -70,25 +71,23 @@ export function isAdManagerPermission(value: unknown): value is AdManagerPermiss
   return typeof value === 'string' && ADMANAGER_PERMISSION_IDS.some((id) => id === value);
 }
 
-/** The catalog entry, for labels in refusals and on the card. */
 export function admanagerPermission(id: AdManagerPermission) {
   const found = ADMANAGER_PERMISSIONS.find((permission) => permission.id === id);
   if (!found) throw new Error(`unknown ADManager Plus permission ${id}`);
   return found;
 }
 
-/** The group order the card renders in. */
+/** invariant: the order the card renders the groups in. */
 export const ADMANAGER_PERMISSION_GROUPS: readonly string[] = [
   ...new Set(ADMANAGER_PERMISSIONS.map((permission) => permission.group)),
 ];
 
-/** Unknown values dropped, duplicates folded, catalog order kept. */
+/** invariant: unknown values dropped, duplicates folded, catalog order kept. */
 export function normalizePermissions(values: readonly unknown[]): AdManagerPermission[] {
   const wanted = new Set(values.filter(isAdManagerPermission));
   return ADMANAGER_PERMISSION_IDS.filter((id) => wanted.has(id));
 }
 
-/** Named starting points the card offers. */
 export const ADMANAGER_PERMISSION_PRESETS: readonly {
   id: string;
   label: string;
@@ -121,5 +120,4 @@ export const ADMANAGER_PERMISSION_PRESETS: readonly {
   },
 ];
 
-/** What a new connection starts with when nothing was chosen. */
 export const DEFAULT_ADMANAGER_PERMISSIONS: readonly AdManagerPermission[] = ['accounts.read'];

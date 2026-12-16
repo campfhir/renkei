@@ -1,10 +1,3 @@
-/**
- * A mockup's document: each format becomes one page that needs nothing
- * from the network; a React component that does not compile — or reaches
- * for anything but React — is refused with a message the model can fix
- * it from; the host's own script rides in every one.
- */
-
 import { MOCKUP_CSP, buildMockupDocument } from './document';
 import { parseMockupRequest, type MockupRequest } from './request';
 
@@ -85,7 +78,7 @@ describe('buildMockupDocument', () => {
     expect(out).toContain('id="root"');
     expect(out).toContain('__mockup');
     expect(out).toContain('__RENKEI_MOCKUP__');
-    // React is inlined, not fetched.
+    // invariant: React is inlined, not fetched.
     expect(out).not.toMatch(/<script[^>]*\ssrc=/);
   });
 
@@ -125,10 +118,8 @@ describe("Renkei's components in a mockup", () => {
 
   it('are importable, and inlined beside React only for a mockup that uses them', async () => {
     const out = await html({ format: 'react', source });
-    // The library is on the page, with its classes for Tailwind to find…
     expect(out).toContain('__RENKEI_MOCKUP__.ui');
     expect(out).toContain('bg-blue-600');
-    // …and still nothing is fetched.
     expect(out).not.toMatch(/<script[^>]*\ssrc=/);
 
     const plain = await html({

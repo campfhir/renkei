@@ -1,23 +1,21 @@
 /**
- * The OnBase registration, from the database — for either of the two
- * Hyland connectors, since they share the identical shape and lookup
- * logic (RENKEI.md Decision #9): 'onbase' (Document Management API) and
- * 'onbase-admin' (Administration API) are separate Hyland OAuth clients
- * with separate `connector_configs` rows, mirroring how
- * Jira/JSM/Confluence/Bitbucket are four separate Atlassian connectors
- * rather than one.
+ * why: one module for either of the two Hyland connectors, since they share the
+ * identical shape and lookup logic (RENKEI.md Decision #9). 'onbase' (Document
+ * Management API) and 'onbase-admin' (Administration API) are separate Hyland
+ * OAuth clients with separate `connector_configs` rows, mirroring how
+ * Jira/JSM/Confluence/Bitbucket are four separate Atlassian connectors rather
+ * than one.
  *
- * Unlike every SaaS connector there is no vendor host or Renkei-registered
- * app — the customer runs their own OnBase API Server and Hyland IdP, and
- * registers a client for Renkei on that IdP, for each connector separately.
- * All of it is tenant configuration: the API server base URL, the IdP
- * issuer, the client id and the IdP scope name are settings; the client
- * secret (absent for a public PKCE client) is sealed with the deployment
- * key.
+ * vendor: unlike every SaaS connector there is no vendor host or
+ * Renkei-registered app. The customer runs their own OnBase API Server and
+ * Hyland IdP, and registers a client for Renkei on that IdP, for each connector
+ * separately. All of it is tenant configuration: the API server base URL, the
+ * IdP issuer, the client id and the IdP scope name are settings; the client
+ * secret (absent for a public PKCE client) is sealed with the deployment key.
  *
- * The web app never dials either host — apps/worker-onbase does (see
- * lib/onbase/service-client.ts) — so the URLs here are handed to the
- * worker and to the user's browser, never fetched from this process.
+ * security: the web app never dials either host; apps/worker-onbase does (see
+ * lib/onbase/service-client.ts). The URLs here are handed to the worker and to
+ * the user's browser, never fetched from this process.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -31,26 +29,24 @@ export interface OnBaseApp {
   apiBaseUrl: string;
   idpIssuer: string;
   clientId: string;
-  /** Null for a public PKCE client. */
+  /** invariant: null for a public PKCE client. */
   clientSecret: string | null;
-  /** The API-resource scope name configured on the IdP (5_document_management.json). */
+  /** invariant: the API-resource scope name configured on the IdP. */
   idpScopeName: string;
   allowInsecureHttp: boolean;
   redirectUri: string;
 }
 
-/** The scope string a connect asks the IdP for. */
 export function onbaseAuthorizeScopes(app: Pick<OnBaseApp, 'idpScopeName'>): string {
-  // openid: the id_token whose `sub` becomes the grant's account id.
-  // offline_access: a refresh token, so the grant outlives one session.
+  // vendor: openid gives the id_token whose `sub` becomes the grant's account
+  // id; offline_access gives a refresh token, so the grant outlives one
+  // session.
   return `openid offline_access ${app.idpScopeName}`;
 }
 
 /**
- * The tenant's registration for one Hyland connector, or null when not
- * (fully) configured.
- *
- * @param connector `ONBASE_CONNECTOR` (default) or `ONBASE_ADMIN_CONNECTOR`.
+ * invariant: null when the connector is not fully configured. `connector` is
+ * `ONBASE_CONNECTOR` (default) or `ONBASE_ADMIN_CONNECTOR`.
  */
 export async function getOnBaseApp(
   origin: string,

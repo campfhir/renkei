@@ -1,32 +1,30 @@
 /**
- * The sandbox browser — one headless Chromium owned by this worker, one
- * isolated browser context per caller, driven only through the named verbs
- * below. This is what backs the sandbox_browser_* tools: an agent can open
- * a page, read what's on it, click, type, and screenshot, without any
- * selector, script, or byte ever crossing the tool boundary.
+ * security: an agent drives the browser only through the named verbs below
+ * (the sandbox_browser_* tools). No selector, script, or byte ever crosses
+ * the tool boundary.
  *
- * Why it lives HERE and not in the web app: a browser is a large,
+ * why: it lives here and not in the web app because a browser is a large,
  * network-reaching process. The sandbox worker is already the container
  * that holds nothing but an agent's own transient working state, reachable
- * only over the internal network with a bearer key — the same isolation
- * the credential-holding workers get. So the browser gets that container
- * too, and its screenshots land in the same scratch space with the same
- * TTL and quota.
+ * only over the internal network with a bearer key, the same isolation the
+ * credential-holding workers get. So the browser gets that container too,
+ * and its screenshots land in the same scratch space with the same TTL and
+ * quota.
  *
- * Containment, in order of importance:
+ * security: containment, in order of importance:
  *  - Chromium has no direct network: it is launched behind the loopback
  *    egress proxy (browser-proxy.ts), which resolves every host itself and
- *    refuses the localhost family and every private range — sub-resources,
+ *    refuses the localhost family and every private range, sub-resources,
  *    redirects and websockets included, not just the URL a tool was given.
  *    Loopback is explicitly un-bypassed, so `http://127.0.0.1` from inside
  *    a page reaches the proxy and is refused there.
  *  - Top-level navigation is https-only and additionally pre-checked with
  *    `assertPublicHttpsUrl`, so a blocked URL is refused with a clear
  *    message before the browser ever sees it.
- *  - One context per (tenantId, subject): cookies, storage and pages never
- *    cross callers. Contexts are closed after BROWSER_SESSION_IDLE_MS of
- *    disuse and capped at BROWSER_MAX_SESSIONS (least recently used is
- *    evicted); the browser process itself exits once no session remains.
+ *  - One context per caller: cookies, storage and pages never cross
+ *    callers. Contexts are closed after BROWSER_SESSION_IDLE_MS of disuse
+ *    and capped at BROWSER_MAX_SESSIONS (least recently used is evicted);
+ *    the browser process itself exits once no session remains.
  *  - Every action addresses an element by the ref the last snapshot
  *    stamped on it (`data-renkei-ref`), validated to the `e<digits>` shape
  *    before it goes anywhere near a selector. Downloads are refused,
@@ -34,10 +32,10 @@
  *  - Calls on one session are serialized, so two tool calls racing for the
  *    same page cannot interleave a click with a snapshot.
  *
- * Every verb is one `BrowserStep` (@renkei/connector-sandbox) executed by
- * `perform`; `run` executes a whole list of them in one round trip and
- * reports how far it got. The single-verb methods exist so the common
- * case stays one call with one snapshot back.
+ * why: every verb is one `BrowserStep` (@renkei/connector-sandbox) executed
+ * by `perform`, and `run` executes a whole list of them in one round trip.
+ * The single-verb methods exist so the common case stays one call with one
+ * snapshot back.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -103,14 +101,13 @@ export interface BrowserTarget {
   subject: string;
 }
 
-/** The subset of a launched browser the session manager relies on — the test seam. */
+/** why: the test seam, the subset of a launched browser the session manager relies on. */
 export type LaunchBrowser = (proxyServer: string) => Promise<Browser>;
 
 /**
- * Resolves a type step's `secret` reference into the value to type — or
- * throws a `secret_unavailable` BrowserOpError saying why not (unknown,
- * locked, wrong host, no such field). Wired in from secrets.ts; absent in
- * a deployment with no secrets subsystem.
+ * invariant: throws a `secret_unavailable` BrowserOpError saying why not
+ * (unknown, locked, wrong host, no such field). Wired in from secrets.ts;
+ * absent in a deployment with no secrets subsystem.
  */
 export type ResolveSecret = (
   target: BrowserTarget,
@@ -119,25 +116,25 @@ export type ResolveSecret = (
 ) => Promise<string>;
 
 export interface BrowserSessionsDeps {
-  /** Default: playwright-core's chromium, headless, behind the egress proxy. */
+  /** invariant: the default is playwright-core's chromium, headless, behind the egress proxy. */
   launch?: LaunchBrowser;
   /**
-   * Where a session's portable state (cookies, URL, last refs) is kept
-   * between calls, so another replica — or this one after a restart —
-   * resumes it (browser-state.ts). Absent, a session is this process's
-   * memory and nothing more.
+   * why: a session's portable state (cookies, URL, last refs) is kept here
+   * between calls, so another replica, or this one after a restart, resumes
+   * it (browser-state.ts). Absent, a session is this process's memory and
+   * nothing more.
    */
   state?: BrowserStateStore | null;
-  /** Default: the real loopback proxy; tests may hand in a stub. */
+  /** invariant: the default is the real loopback proxy; tests may hand in a stub. */
   proxy?: () => Promise<EgressProxy>;
   now?: () => number;
   idleMs?: number;
   maxSessions?: number;
-  /** How often idle sessions are swept; default one minute. */
+  /** invariant: the default is one minute. */
   sweepIntervalMs?: number;
-  /** The secrets subsystem, when this deployment has one. */
+
   secrets?: ResolveSecret;
-  /** What this process signs its saved sessions with; default a random id per process. */
+  /** invariant: what this process signs its saved sessions with; default a random id per process. */
   replica?: string;
 }
 
@@ -147,37 +144,37 @@ interface Session {
   context: BrowserContext;
   page: Page;
   lastUsedAt: number;
-  /** The tail of this session's serialized work queue. */
+  /** invariant: the tail of this session's serialized work queue. */
   queue: Promise<unknown>;
   /**
-   * Every secret value typed in this session, so it can be blanked out of
-   * anything the model reads — a page that echoes it, a URL that carries
-   * it. In memory only, gone with the session.
+   * security: every secret value typed in this session, so it can be blanked
+   * out of anything the model reads: a page that echoes it, a URL that
+   * carries it. In memory only, gone with the session.
    */
   secretValues: Set<string>;
-  /** What each ref in the last snapshot the model received pointed at — see requireRef. */
+  /** invariant: what each ref in the last snapshot the model received pointed at (see requireRef). */
   refSignatures: Map<string, { sig: string; ordinal: number }>;
-  /** Set by the page's 'crash' event; the next read reports it instead of a blank page. */
+  /** invariant: set by the page's 'crash' event; the next read reports it instead of a blank page. */
   crashed: boolean;
 }
 
-/** How long after a click/submit/key press a popup is still waited for. */
+/** invariant: how long after a click/submit/key press a popup is still waited for. */
 const POPUP_WAIT_MS = 500;
-/** The attribute a ref-recovery walk stamps, so it never disturbs the model's numbering. */
+/** why: a ref-recovery walk stamps this attribute, so it never disturbs the model's numbering. */
 const PROBE_ATTRIBUTE = 'data-renkei-probe';
 /**
- * DOM-quiet wait after a load: this many consecutive samples, this far
- * apart, must agree (a one-second window — long enough to catch a
- * single-page app that bootstraps a beat after `load`), within this budget.
+ * why: after a load, this many consecutive samples, this far apart, must
+ * agree, within this budget. That is a one-second window, long enough to
+ * catch a single-page app that bootstraps a beat after `load`.
  */
 const DOM_QUIET_SAMPLE_MS = 250;
 const DOM_QUIET_MIN_SAMPLES = 4;
 const DOM_QUIET_TIMEOUT_MS = 5_000;
-/** A walk this thin on a real page is usually a page still rendering: wait once more and re-walk. */
+/** why: a walk this thin on a real page is usually a page still rendering, so wait once more and re-walk. */
 const SPARSE_WALK_NODES = 8;
 const SPARSE_WALK_RETRY_MS = 1_500;
 
-/** Why a caller's session went away — what the next `no_session` refusal explains. */
+/** invariant: why a caller's session went away, which the next `no_session` refusal explains. */
 type SessionLoss = 'idle' | 'evicted' | 'closed' | 'moved' | 'browser_exited';
 
 const LOSS_EXPLANATION: Record<SessionLoss, string> = {
@@ -191,16 +188,15 @@ const LOSS_EXPLANATION: Record<SessionLoss, string> = {
 };
 
 /**
- * What identifies an interactive element across a re-render: its role,
- * accessible name and link target, plus which of its look-alikes it was.
- * A framework that re-creates DOM nodes drops the ref attribute; the
- * element the model meant is still the one with this signature.
+ * why: a framework that re-creates DOM nodes drops the ref attribute. The
+ * element the model meant is still the one with this role, accessible name
+ * and link target, plus which of its look-alikes it was.
  */
 function signatureOf(node: BrowserSnapshotNode): string {
   return `${node.role}|${node.name}|${node.href ?? ''}`;
 }
 
-/** ref → (signature, ordinal among that signature) for one walk. */
+/** invariant: ref → (signature, ordinal among that signature) for one walk. */
 function refSignatures(
   nodes: readonly BrowserSnapshotNode[]
 ): Map<string, { sig: string; ordinal: number }> {
@@ -215,10 +211,10 @@ function refSignatures(
   }
   return map;
 }
-/** A beat after a scroll, for smooth scrolling and lazy content to catch up. */
+/** why: a beat after a scroll, for smooth scrolling and lazy content to catch up. */
 const SCROLL_SETTLE_MS = 150;
 
-/** Playwright's messages carry a call log; the first line is the part a model can act on. */
+/** vendor: Playwright's messages carry a call log; the first line is the part a model can act on. */
 function firstLine(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   const line = message.split('\n')[0]?.trim() ?? '';
@@ -229,12 +225,11 @@ function sessionKey(target: BrowserTarget): string {
   return target.subject;
 }
 
-/** Chromium via browser-launch.ts: unprivileged where the worker is root, its own sandbox on where it can be. */
 export function defaultLaunch(proxyServer: string): Promise<Browser> {
   return launchChromium({
     headless: true,
-    // `<-loopback>` removes Chromium's implicit proxy bypass for localhost,
-    // so even 127.0.0.1 is sent to the proxy — and refused there.
+    // vendor: `<-loopback>` removes Chromium's implicit proxy bypass for
+    // localhost, so even 127.0.0.1 is sent to the proxy, and refused there.
     proxy: { server: proxyServer, bypass: '<-loopback>' },
     args: [
       '--disable-dev-shm-usage',
@@ -259,12 +254,12 @@ export class BrowserSessions {
   private readonly stateStore: BrowserStateStore | null;
   private readonly replica: string;
   private readonly sessions = new Map<string, Session>();
-  /** A session being opened for a caller, so two calls arriving together share one. */
+  /** why: a session being opened for a caller is kept here, so two calls arriving together share one. */
   private readonly opening = new Map<string, Promise<Session>>();
-  /** Why each caller's most recent session ended, so the next refusal can say. */
+  /** why: each caller's most recent session loss is kept, so the next refusal can say why. */
   private readonly lastLoss = new Map<string, SessionLoss>();
   private browser: Browser | null = null;
-  /** Contexts handed to the crawler: the idle sweep keeps the browser while any is open. */
+  /** invariant: contexts handed to the crawler; the idle sweep keeps the browser while any is open. */
   private crawlContexts = 0;
   private launching: Promise<Browser> | null = null;
   private proxy: EgressProxy | null = null;
@@ -285,9 +280,11 @@ export class BrowserSessions {
   }
 
   /**
-   * A fresh context for a crawl (crawler.ts): no caller's cookies, no
-   * session of anyone's, the same egress proxy and limits as every
-   * session. Closing it is the crawler's; until then the browser stays up.
+   * security: a crawl's context (crawler.ts) has no caller's cookies and no
+   * session of anyone's, with the same egress proxy and limits as every
+   * session.
+   *
+   * invariant: closing it is the crawler's; until then the browser stays up.
    */
   async newCrawlContext(): Promise<CrawlContext> {
     const browser = await this.browserInstance();
@@ -321,7 +318,6 @@ export class BrowserSessions {
     };
   }
 
-  /** How many callers currently hold an open browser context. */
   sessionCount(): number {
     return this.sessions.size;
   }
@@ -336,7 +332,7 @@ export class BrowserSessions {
         this.proxy ??= await this.startProxy();
         const browser = await this.launch(`http://127.0.0.1:${this.proxy.port}`);
         browser.once('disconnected', () => {
-          // A crash takes every context with it; forget them so the next
+          // why: a crash takes every context with it. Forget them so the next
           // call relaunches instead of talking to a dead process. Expected
           // (and silent) when this worker closed the browser itself.
           const expected = this.closed || this.browser !== browser;
@@ -376,7 +372,6 @@ export class BrowserSessions {
     return this.launching;
   }
 
-  /** The caller's saved state, when there is a store and something in it. */
   private async savedState(target: BrowserTarget): Promise<SavedBrowserState | null> {
     if (!this.stateStore) return null;
     try {
@@ -395,9 +390,10 @@ export class BrowserSessions {
   }
 
   /**
-   * What the next call — anywhere — needs to carry on: written after every
-   * verb, serialized behind the session's queue. Never fatal: a session
-   * that cannot be saved still answers.
+   * why: written after every verb, serialized behind the session's queue, so
+   * the next call, anywhere, can carry on.
+   *
+   * invariant: never fatal. A session that cannot be saved still answers.
    */
   private async persist(session: Session): Promise<void> {
     if (!this.stateStore) return;
@@ -453,8 +449,8 @@ export class BrowserSessions {
       acceptDownloads: false,
       serviceWorkers: 'block',
       ignoreHTTPSErrors: false,
-      // Cookies and local storage from wherever this caller's session was
-      // last: a login made on another replica holds here.
+      // why: cookies and local storage from wherever this caller's session was
+      // last, so a login made on another replica holds here.
       ...(saved ? { storageState: saved.storageState } : {}),
     });
     context.setDefaultTimeout(BROWSER_ACTION_TIMEOUT_MS);
@@ -474,7 +470,7 @@ export class BrowserSessions {
     const watchCrash = (watched: Page) =>
       watched.on('crash', () => {
         session.crashed = true;
-        // The handler has no async context; the name lookup is cached and never throws.
+        // why: the handler has no async context; the name lookup is cached and never throws.
         void actorAttrs(target.subject).then((who) => {
           logger.warn(
             'a page in the browser session of {actor} crashed; their next call reopens the session',
@@ -483,7 +479,7 @@ export class BrowserSessions {
         });
       });
     watchCrash(page);
-    // A popup becomes the active page: that is where the flow went.
+    // why: a popup becomes the active page, because that is where the flow went.
     context.on('page', (opened) => {
       session.page = opened;
       watchCrash(opened);
@@ -517,7 +513,7 @@ export class BrowserSessions {
     for (const session of Array.from(this.sessions.values())) {
       if (session.lastUsedAt < cutoff) await this.closeSession(session, 'idle');
     }
-    // Saved sessions outlive an idle close on purpose; only their own TTL ends them.
+    // why: saved sessions outlive an idle close on purpose; only their own TTL ends them.
     await this.stateStore?.sweep(this.now()).catch(() => 0);
     if (this.sessions.size === 0 && this.crawlContexts === 0 && this.browser && !this.launching) {
       const browser = this.browser;
@@ -527,10 +523,9 @@ export class BrowserSessions {
   }
 
   /**
-   * Run one verb against a caller's session, serialized behind whatever
-   * that session is already doing. `create` opens a session when the
-   * caller has none; verbs that only make sense on an open page refuse
-   * instead.
+   * invariant: a verb runs serialized behind whatever the session is already
+   * doing. `create` opens a session when the caller has none; verbs that only
+   * make sense on an open page refuse instead.
    */
   private async withSession<T>(
     target: BrowserTarget,
@@ -538,16 +533,16 @@ export class BrowserSessions {
     work: (session: Session, page: Page) => Promise<T>
   ): Promise<T> {
     let session = this.sessions.get(sessionKey(target));
-    // The saved copy is the truth about where the caller's flow IS. A
-    // session held here in memory is only current while this process was
-    // the last to touch it: with several replicas behind one name, the
-    // caller's calls land on any of them, and a replica that keeps serving
-    // the page it has — one still on the site the caller started from —
-    // answers with that page's refs and that page's snapshot. (The symptom:
-    // a fill by a ref the last snapshot showed as a text box lands on a
-    // link of the page before.) So every verb reads the saved copy first,
-    // and a session another replica has written since is dropped here and
-    // reopened from it, exactly as a replica with no session would.
+    // why: the saved copy is the truth about where the caller's flow is. A
+    // session held here in memory is only current while this process was the
+    // last to touch it. With several replicas behind one name, the caller's
+    // calls land on any of them, and a replica that keeps serving the page it
+    // has, one still on the site the caller started from, answers with that
+    // page's refs and that page's snapshot. (The symptom: a fill by a ref the
+    // last snapshot showed as a text box lands on a link of the page before.)
+    // So every verb reads the saved copy first, and a session another replica
+    // has written since is dropped here and reopened from it, exactly as a
+    // replica with no session would.
     let saved: SavedBrowserState | null = null;
     if (this.stateStore) {
       saved = await this.savedState(target);
@@ -559,10 +554,10 @@ export class BrowserSessions {
         session = undefined;
       }
     }
-    // A session this process does not hold may still be on the shared
-    // disk — left by another replica, or by this one before a restart or
-    // an idle close. Its cookies come back with the context either way;
-    // a verb that needs an open page also gets the saved page reopened.
+    // why: a session this process does not hold may still be on the shared
+    // disk, left by another replica, or by this one before a restart or an
+    // idle close. Its cookies come back with the context either way; a verb
+    // that needs an open page also gets the saved page reopened.
     let resumeUrl: string | null = null;
     if (!session) {
       const resumeTo = saved !== null && /^https?:/i.test(saved.url) ? saved.url : null;
@@ -584,7 +579,7 @@ export class BrowserSessions {
       current.lastUsedAt = this.now();
       let page = await this.activePage(current);
       if (resumeUrl) {
-        // Reopened as it loads now; if it will not load, the verb's own
+        // why: reopened as it loads now. If it will not load, the verb's own
         // reading of the page says so.
         await page.goto(resumeUrl).catch(() => {});
         await this.settle(page);
@@ -620,11 +615,13 @@ export class BrowserSessions {
   }
 
   /**
-   * A single-page app keeps rendering after the network goes quiet (and
+   * why: a single-page app keeps rendering after the network goes quiet (and
    * analytics beacons can keep it from ever going quiet). Sampling the
-   * element count until two samples agree is what turns "the page loaded"
-   * into "the page is showing what it is going to show", so a snapshot
-   * is not taken of a half-built list. Bounded, and never fatal.
+   * element count until consecutive samples agree turns "the page loaded"
+   * into "the page is showing what it is going to show", so a snapshot is
+   * not taken of a half-built list.
+   *
+   * invariant: bounded, and never fatal.
    */
   private async waitForDomQuiet(page: Page): Promise<void> {
     const deadline = Date.now() + DOM_QUIET_TIMEOUT_MS;
@@ -645,10 +642,10 @@ export class BrowserSessions {
   }
 
   /**
-   * Arm a short wait for a popup BEFORE an action that might open one. The
-   * context's 'page' listener adopts a popup whenever it arrives; this
-   * promise just makes `finish` hold the door for one that is still being
-   * created when the action itself returns.
+   * why: armed before an action that might open a popup. The context's
+   * 'page' listener adopts a popup whenever it arrives; this promise just
+   * makes `finish` hold the door for one that is still being created when
+   * the action itself returns.
    */
   private popupWindow(session: Session): Promise<Page | null> {
     return session.context.waitForEvent('page', { timeout: POPUP_WAIT_MS }).then(
@@ -657,7 +654,7 @@ export class BrowserSessions {
     );
   }
 
-  /** After a verb: whichever page the flow is on now (a popup may have taken over), settled and read. */
+  /** why: a popup may have taken over, so the page read is whichever one the flow is on now. */
   private async finish(
     session: Session,
     maxChars: number,
@@ -683,8 +680,8 @@ export class BrowserSessions {
     }
     const url = page.url();
     if (url.startsWith('chrome-error://')) {
-      // Chromium's own error page: the egress proxy refused the host, or it
-      // was unreachable. Nothing on it is worth reading.
+      // vendor: Chromium's own error page means the egress proxy refused the
+      // host, or it was unreachable. Nothing on it is worth reading.
       throw new BrowserOpError(
         'navigation_failed',
         'The browser could not load that page — the address was refused (private and internal ' +
@@ -692,7 +689,7 @@ export class BrowserSessions {
       );
     }
     if (!/^https?:/i.test(url) && url !== 'about:blank') {
-      // Only http(s) pages are ever readable; anything else is walked away from.
+      // security: only http(s) pages are ever readable; anything else is walked away from.
       await page.goto('about:blank').catch(() => {});
       throw new BrowserOpError(
         'navigation_failed',
@@ -703,8 +700,8 @@ export class BrowserSessions {
     try {
       walked = await page.evaluate<PageWalkResult>(pageScriptSource(BROWSER_SNAPSHOT_MAX_NODES));
     } catch (firstError) {
-      // A navigation mid-evaluate tears the execution context down; wait
-      // for the new document and walk that one instead.
+      // vendor: a navigation mid-evaluate tears the execution context down.
+      // Wait for the new document and walk that one instead.
       await this.settle(page);
       try {
         walked = await page.evaluate<PageWalkResult>(pageScriptSource(BROWSER_SNAPSHOT_MAX_NODES));
@@ -716,7 +713,7 @@ export class BrowserSessions {
       }
     }
     if (walked.nodes.length < SPARSE_WALK_NODES && /^https?:/i.test(page.url())) {
-      // Seven elements on a careers site is a shell whose app has not
+      // why: seven elements on a careers site is a shell whose app has not
       // painted yet, far more often than a page with seven things on it.
       // One more beat, one more walk; the thin result stands if it holds.
       await page.waitForTimeout(SPARSE_WALK_RETRY_MS).catch(() => {});
@@ -724,7 +721,7 @@ export class BrowserSessions {
       try {
         walked = await page.evaluate<PageWalkResult>(pageScriptSource(BROWSER_SNAPSHOT_MAX_NODES));
       } catch {
-        // Keep the walk we have.
+        // why: keep the walk we have.
       }
     }
     session.refSignatures = refSignatures(walked.nodes);
@@ -735,8 +732,9 @@ export class BrowserSessions {
       maxChars,
       walked.truncated
     );
-    // Everything the model reads passes through the scrub — snapshot, URL
-    // and title alike — so a typed secret cannot come back as page text.
+    // security: everything the model reads passes through the scrub,
+    // snapshot, URL and title alike, so a typed secret cannot come back as
+    // page text.
     const scrub = (text: string) => scrubSecretValues(text, session.secretValues);
     return {
       url: scrub(page.url()),
@@ -757,14 +755,14 @@ export class BrowserSessions {
   }
 
   /**
-   * The element a ref names. Fast path: the attribute the snapshot stamped
-   * is still on it. Otherwise the page re-rendered since (a framework
-   * re-created its nodes, a list finished loading) and the attribute went
-   * with the old node — so walk again under a probe attribute, find the
-   * element with the same signature (role, name, link, and which of its
-   * look-alikes it was) as the model's ref pointed at, and re-stamp THAT
-   * element with the model's ref. The model's numbering stays valid for
-   * everything it can still find; only a truly gone element is refused.
+   * why: when the attribute the snapshot stamped is gone, the page
+   * re-rendered since (a framework re-created its nodes, a list finished
+   * loading) and the attribute went with the old node. So walk again under a
+   * probe attribute, find the element with the same signature (role, name,
+   * link, and which of its look-alikes it was) as the model's ref pointed at,
+   * and re-stamp that element with the model's ref. The model's numbering
+   * stays valid for everything it can still find; only a truly gone element
+   * is refused.
    */
   private async requireRef(session: Session, page: Page, ref: unknown): Promise<Locator> {
     const locator = this.locatorFor(page, ref);
@@ -817,10 +815,9 @@ export class BrowserSessions {
   }
 
   /**
-   * Execute one step on the session's active page. The core every public
-   * verb and `run` share: it does the action and nothing else — no settle,
-   * no snapshot — and reports whether the step may have moved the page
-   * (so the caller waits for it to load) and any popup window it armed.
+   * invariant: does the action and nothing else, no settle, no snapshot.
+   * `moves` says the step may have moved the page, so the caller waits for it
+   * to load; `popup` is any popup window it armed.
    */
   private async perform(
     session: Session,
@@ -842,7 +839,7 @@ export class BrowserSessions {
       }
       case 'click': {
         const locator = await this.requireRef(session, page, step.ref);
-        // A link meant for a new tab is followed in THIS tab instead: the
+        // why: a link meant for a new tab is followed in this tab instead. The
         // flow has one page, and a popup that is blocked or slow to appear
         // would otherwise leave the model looking at an unchanged snapshot.
         const newTabHref = await locator
@@ -875,15 +872,15 @@ export class BrowserSessions {
         const locator = await this.requireRef(session, page, step.ref);
         let text = step.text ?? '';
         if (step.secret) {
-          // Resolved here, on the worker, against the page's CURRENT host:
-          // the value never appears in a tool argument or a tool result.
+          // security: resolved here, on the worker, against the page's current
+          // host. The value never appears in a tool argument or a tool result.
           text = await this.secretValue(session, step.secret, page);
         }
         const popup = step.submit ? this.popupWindow(session) : undefined;
         try {
           await locator.fill(text);
           if (step.secret) {
-            // The walk masks any control carrying this attribute, so the
+            // security: the walk masks any control carrying this attribute, so the
             // next snapshot shows the field as filled, not what with.
             await locator.evaluate((el, attr) => el.setAttribute(attr, '1'), SECRET_ATTRIBUTE);
           }
@@ -923,7 +920,7 @@ export class BrowserSessions {
             const amount = step.amount ?? BROWSER_SCROLL_DEFAULT_PX;
             await page.mouse.wheel(0, step.direction === 'up' ? -amount : amount);
           }
-          // Smooth scrolling and lazy-loaded content need a beat before a
+          // why: smooth scrolling and lazy-loaded content need a beat before a
           // snapshot reflects the new viewport.
           await page.waitForTimeout(SCROLL_SETTLE_MS);
         } catch (error) {
@@ -960,7 +957,7 @@ export class BrowserSessions {
     }
   }
 
-  /** A secret's value for this page, remembered for scrubbing; refuses when the deployment has no secrets. */
+  /** security: the value is remembered so it can be scrubbed from what the model reads. */
   private async secretValue(session: Session, ref: SecretRef, page: Page): Promise<string> {
     if (!this.secrets) {
       throw new BrowserOpError(
@@ -979,7 +976,7 @@ export class BrowserSessions {
     return value;
   }
 
-  /** The https-only, public-address check every top-level navigation passes first. */
+  /** security: the https-only, public-address check every top-level navigation passes first. */
   private async publicUrl(raw: string): Promise<URL> {
     try {
       return await assertPublicHttpsUrl(raw);
@@ -989,7 +986,6 @@ export class BrowserSessions {
     }
   }
 
-  /** One validated step, then the page it left behind. */
   private single(
     target: BrowserTarget,
     raw: unknown,
@@ -1010,7 +1006,7 @@ export class BrowserSessions {
     rawUrl: string,
     maxChars: number
   ): Promise<BrowserPageState> {
-    // Checked before a session is opened, so a blocked URL never costs a
+    // why: checked before a session is opened, so a blocked URL never costs a
     // browser launch or an empty context.
     await this.publicUrl(rawUrl);
     return this.single(target, { kind: 'navigate', url: rawUrl }, maxChars, true);
@@ -1052,7 +1048,7 @@ export class BrowserSessions {
     return this.single(target, { kind: 'press', key }, maxChars);
   }
 
-  /** Scroll the page (or bring one ref into view); `input` is the scroll step's fields. */
+  /** invariant: `input` is the scroll step's fields. */
   async scroll(target: BrowserTarget, input: unknown, maxChars: number): Promise<BrowserPageState> {
     const fields = typeof input === 'object' && input !== null ? input : {};
     return this.single(target, { ...fields, kind: 'scroll' }, maxChars);
@@ -1063,19 +1059,18 @@ export class BrowserSessions {
   }
 
   /**
-   * Several steps in one round trip, stopping at the first that fails.
-   * Every step waits for the page to load when it may have moved it, so a
-   * type-then-submit-then-wait-for-text sequence behaves as it reads. The
-   * answer carries how far it got and the page it ended on, so a partial
-   * run is still something the model can continue from.
+   * why: every step waits for the page to load when it may have moved it, so
+   * a type-then-submit-then-wait-for-text sequence behaves as it reads. The
+   * answer carries how far it got and the page it ended on, so a partial run
+   * is still something the model can continue from.
    */
   async run(target: BrowserTarget, rawSteps: unknown, maxChars: number): Promise<BrowserRunResult> {
     const parsed = parseBrowserSteps(rawSteps);
     if (!parsed.ok) throw new BrowserOpError(parsed.type, parsed.message);
     const steps = parsed.steps;
     const first = steps[0];
-    // Only a navigate may open a session; and its URL is checked before
-    // the launch, as the single verb does.
+    // invariant: only a navigate may open a session, and its URL is checked
+    // before the launch, as the single verb does.
     const create = first.kind === 'navigate';
     if (create) await this.publicUrl(first.url);
     return this.withSession(target, create, async (session) => {
@@ -1102,16 +1097,15 @@ export class BrowserSessions {
       try {
         page = await this.state(session, await this.activePage(session), maxChars);
       } catch (error) {
-        // The page after a failed navigation may be unreadable; the failure
-        // already says why, so the run answers without a snapshot rather
-        // than hiding how far it got.
+        // why: the page after a failed navigation may be unreadable. The failure
+        // already says why, so the run answers without a snapshot rather than
+        // hiding how far it got.
         if (!failed) throw error;
       }
       return { completed, page, failed };
     });
   }
 
-  /** A PNG of the current page; the server stages it as a scratch-space file. */
   async screenshot(
     target: BrowserTarget,
     fullPage: boolean
@@ -1127,7 +1121,7 @@ export class BrowserSessions {
     });
   }
 
-  /** Close a caller's session, here and on disk; true when there was one. */
+  /** invariant: closes the session here and on disk; true when there was one. */
   async close(target: BrowserTarget): Promise<boolean> {
     const session = this.sessions.get(sessionKey(target));
     if (session) {
@@ -1142,7 +1136,6 @@ export class BrowserSessions {
     return session !== undefined || saved;
   }
 
-  /** Close everything — every context, the browser, the proxy. */
   async shutdown(): Promise<void> {
     this.closed = true;
     clearInterval(this.sweep);

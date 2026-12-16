@@ -1,10 +1,9 @@
 /**
- * What the Azure backend sends for an object written in blocks and for a
- * ranged read, against a server in this process that answers as Blob
- * Storage does for those calls. It shows the requests' shape — a block's
- * body streamed under a Content-Length, the block list, the range header
- * — not the service's own behaviour; stream.test.ts runs the same store
- * against Azurite or a real account when one is named.
+ * why: the server in this process answers as Blob Storage does for these calls,
+ * so this shows the requests' shape (a block's body streamed under a
+ * Content-Length, the block list, the range header), not the service's own
+ * behaviour. stream.test.ts runs the same store against Azurite or a real
+ * account when one is named.
  */
 
 import { createServer, type IncomingMessage, type Server } from 'node:http';
@@ -21,7 +20,9 @@ interface Seen {
 let server: Server;
 let store: BlobStore;
 let seen: Seen[];
-/** Staged blocks by block id, and committed blobs by path. */
+/**
+ * invariant: staged blocks by block id, committed blobs by path.
+ */
 let staged: Map<string, Buffer>;
 let blobs: Map<string, Buffer>;
 
@@ -42,7 +43,8 @@ beforeEach(async () => {
   server = createServer((request, response) => {
     void (async () => {
       const url = new URL(request.url ?? '/', 'http://fake');
-      // A request the client gave up on half way carries no whole body: it stages nothing.
+      // why: a request the client gave up on half way carries no whole body, so
+      // it stages nothing.
       const body = await bodyOf(request).catch(() => null);
       if (!body) return;
       seen.push({
@@ -120,7 +122,8 @@ describe('a block sent to Azure', () => {
     if (!put.ok) throw new Error(`expected ok: ${put.err.message}`);
     const request = seen.find((entry) => entry.url.includes('comp=block'));
     expect(request?.method).toBe('PUT');
-    // A length, not chunked: the service refuses a block without one.
+    // vendor: the service refuses a block without a Content-Length, so a
+    // length, not chunked.
     expect(request?.headers['content-length']).toBe(String(second.byteLength));
     expect(request?.headers['transfer-encoding']).toBeUndefined();
     expect(request?.bodyBytes).toBe(second.byteLength);

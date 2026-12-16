@@ -1,9 +1,3 @@
-/**
- * Every events-queue handler this worker runs, registered by source and
- * type. index.ts registers them at boot; embedded.ts does the same inside
- * the browser suite's web servers.
- */
-
 import { registerHandler } from './handlers';
 import { createWebexUserMessageHandler } from './handlers/webex-user-message';
 import {
@@ -30,12 +24,11 @@ import { createFileTransferHandler } from './handlers/file-transfers';
 import { logger } from './logger';
 
 /**
- * Handlers register unconditionally; whether a connector is actually
- * configured is per-tenant database state, resolved when its events are
- * processed. A tenant without configuration fails its events visibly (into
- * the retry/dead-letter path) rather than having them silently swallowed.
+ * why: handlers register unconditionally. Whether a connector is configured
+ * is per-tenant database state, resolved when its events are processed. A
+ * tenant without configuration fails its events visibly (into the
+ * retry/dead-letter path) rather than having them silently swallowed.
  */
-/** Bitbucket's pull request events that are queued and recorded, with nothing acting on them. */
 export const BITBUCKET_RECORDED_ONLY_EVENTS = [
   'pullrequest:created',
   'pullrequest:updated',
@@ -53,22 +46,18 @@ export function registerConnectorHandlers(): void {
   registerHandler('microsoft', 'message-override', createMicrosoftMessageOverrideHandler());
   registerHandler('zoom', 'recording.transcript_completed', createZoomTranscriptHandler());
   registerHandler('zoom', 'meeting.summary_completed', createZoomSummaryHandler());
-  // A subscribed pull request's pipeline outcome or review (app/api/
-  // webhooks/github|bitbucket/route.ts in apps/web) — matched against
-  // pr_subscriptions, recorded, merged on green when asked, and marked
-  // to wake the chat that subscribed (handlers/pr-pipeline-events.ts).
+
   registerHandler('github', 'workflow_run', createGitHubPrPipelineHandler());
   registerHandler('github', 'pull_request_review', createGitHubPrReviewHandler());
-  // A build status appearing or changing: either may be the one that ends
-  // a pipeline (a CI that posts only its result sends "created" alone).
+  // vendor: a build status appearing or changing may each be the one that ends
+  // a pipeline. A CI that posts only its result sends "created" alone.
   const bitbucketPipelines = createBitbucketPrPipelineHandler();
   registerHandler('atlassian-bitbucket', 'repo:commit_status_created', bitbucketPipelines);
   registerHandler('atlassian-bitbucket', 'repo:commit_status_updated', bitbucketPipelines);
   const bitbucketReviews = createBitbucketPrReviewHandler();
   registerHandler('atlassian-bitbucket', 'pullrequest:approved', bitbucketReviews);
   registerHandler('atlassian-bitbucket', 'pullrequest:changes_request_created', bitbucketReviews);
-  // A watched pull request merged or declined, and a comment on one: the
-  // chat is told and judges what to do.
+
   const bitbucketClosed = createBitbucketPrClosedHandler();
   registerHandler('atlassian-bitbucket', 'pullrequest:fulfilled', bitbucketClosed);
   registerHandler('atlassian-bitbucket', 'pullrequest:rejected', bitbucketClosed);
@@ -77,39 +66,37 @@ export function registerConnectorHandlers(): void {
     'pullrequest:comment_created',
     createBitbucketPrCommentHandler()
   );
-  // The rest of a pull request's life, which the workspace webhook also
-  // sends (BITBUCKET_WEBHOOK_EVENTS, apps/web/lib/bitbucket-webhook.ts):
-  // nothing acts on these yet, so each is recorded as skipped and Events
-  // shows that it arrived.
+  // why: the workspace webhook also sends the rest of a pull request's life
+  // (BITBUCKET_WEBHOOK_EVENTS, apps/web/lib/bitbucket-webhook.ts). Nothing
+  // acts on these yet, so each is recorded as skipped and Events shows that
+  // it arrived.
   for (const type of BITBUCKET_RECORDED_ONLY_EVENTS) {
     registerHandler('atlassian-bitbucket', type, async () => 'skipped');
   }
-  // Async Outlook bulk mail actions — submitted by the MCP tool as a bare
-  // {jobId} pointer; the mail_bulk_jobs row is the source of truth.
+  // invariant: submitted by the MCP tool as a bare {jobId} pointer. The
+  // mail_bulk_jobs row is the source of truth.
   registerHandler('mailjobs', 'bulk-action', createMailBulkJobHandler());
-  // A stored file on its way into a code workspace, a slice at a time —
-  // a bare {transferId} pointer; the file_transfers row is the truth.
+  // invariant: a bare {transferId} pointer. The file_transfers row is the
+  // truth.
   registerHandler('filetransfers', 'move', createFileTransferHandler());
-  // Emitted by worker-agents when a run fails; delivery of the owner's
-  // notification belongs here, where the connector paths live. (run.reply
-  // is gone: agents that answer in a room do it as a STEP now.)
+  // why: worker-agents emits this when a run fails, but delivery of the owner's
+  // notification belongs here, where the connector paths live. (run.reply is
+  // gone: agents that answer in a room do it as a step now.)
   registerHandler('agents', 'run.failed', createAgentRunFailedHandler());
-  // Domain events published by the provider handlers above arrive on
-  // `domain:{provider}` lanes; the colon-lane fallback in handlerFor
-  // resolves them to the one dispatch handler, registered per type.
+  // why: domain events published by the provider handlers above arrive on
+  // `domain:{provider}` lanes. The colon-lane fallback in handlerFor resolves
+  // them to the one dispatch handler, registered per type.
   const dispatch = createDomainDispatchHandler();
   registerHandler('domain', 'message.received', dispatch);
   registerHandler('domain', 'mail.received', dispatch);
   registerHandler('domain', 'recording.transcript_completed', dispatch);
   registerHandler('domain', 'meeting.summary_completed', dispatch);
-  // Published by the batch-jobs worker (batch-jobs/lifecycle.ts) when a
-  // batch begins or ends; dispatched here so the agent fan-out lives in
-  // one process regardless of who published.
+  // why: published by the batch-jobs worker (batch-jobs/lifecycle.ts) but
+  // dispatched here, so the agent fan-out lives in one process regardless of
+  // who published.
   registerHandler('domain', 'job.started', dispatch);
   registerHandler('domain', 'job.completed', dispatch);
-  // A deployment reported, or a deployed application's health changed
-  // (enqueued by the web app, and by the deployment-health sweep when an
-  // application goes quiet): tell the space's people and wake their agents.
+
   const deployments = createDeploymentsChangeHandler();
   registerHandler(DEPLOYMENTS_SOURCE, DEPLOYMENT_CHANGED, deployments);
   registerHandler(DEPLOYMENTS_SOURCE, HEALTH_CHANGED, deployments);

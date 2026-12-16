@@ -6,14 +6,12 @@ export const ARTIFACT_BULK_JOBS = 'artifact_bulk_jobs' as const;
 
 const text = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 
-/** The ids as written: strings only. */
 function idsOf(value: unknown): string[] {
   return Array.isArray(value)
     ? value.filter((entry): entry is string => typeof entry === 'string')
     : [];
 }
 
-/** The answers as written: each an object with a string id. */
 function resultsOf(value: unknown): ArtifactBulkResult[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((entry: unknown) => {
@@ -47,6 +45,5 @@ export function artifactBulkJobFromRow(row: Selectable<ArtifactBulkJobs>): Artif
   };
 }
 
-/** The answers as stored: only the three fields, in order. */
 export const resultsValue = (results: readonly ArtifactBulkResult[]) =>
   results.map((result) => ({ id: result.id, filename: result.filename, error: result.error }));

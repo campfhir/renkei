@@ -1,5 +1,5 @@
 /**
- * The key hierarchy's pure half: a KEK is a function of (master, salt,
+ * invariant: a KEK is a function of (master, salt,
  * identity) and nothing else; a wrapped key opens only under the KEK it
  * was wrapped with; the two envelopes are recognizable and name their
  * keys.
@@ -45,7 +45,7 @@ describe('deriveUserKek', () => {
 
   it('does not let a subject spill into the tenant field', () => {
     const salt = generateUserKeySalt();
-    // The separator keeps ("ab", "c") and ("a", "bc") apart.
+    // security: the separator keeps ("ab", "c") and ("a", "bc") apart.
     expect(
       deriveUserKek(master, salt, 'ab', 'c').equals(deriveUserKek(master, salt, 'a', 'bc'))
     ).toBe(false);
@@ -80,7 +80,7 @@ describe('renc2 resource envelope', () => {
     const stored = encryptWithResourceKey('what was said', keyId, key);
     expect(stored.startsWith(RESOURCE_ENVELOPE_PREFIX)).toBe(true);
     expect(isResourceEncrypted(stored)).toBe(true);
-    // Never mistaken for the deployment-key envelope.
+    // invariant: never mistaken for the deployment-key envelope.
     expect(isEncryptedContent(stored)).toBe(false);
     expect(parseResourceEnvelope(stored)).toEqual({
       keyId,
@@ -161,11 +161,11 @@ describe('own-key derivation', () => {
     expect(deriveOwnKek('correct horse battery staple', salt, 't', 'alice').equals(a)).toBe(true);
     expect(deriveOwnKek('correct horse battery stapl', salt, 't', 'alice').equals(a)).toBe(false);
     expect(deriveOwnKek('correct horse battery staple', salt, 't', 'bob').equals(a)).toBe(false);
-    // NFKC: the same passphrase typed in a different normalization form is the same key.
+    // invariant: NFKC makes the same passphrase typed in a different normalization form the same key.
     expect(
       deriveOwnKek('café', salt, 't', 'alice').equals(deriveOwnKek('café', salt, 't', 'alice'))
     ).toBe(true);
-    // Not the managed KEK, and not the unlock key either.
+    // invariant: not the managed KEK, and not the unlock key either.
     expect(deriveUserKek(master, salt, 't', 'alice').equals(a)).toBe(false);
     expect(
       deriveUnlockKey(master, salt, 't', 'alice').equals(deriveUserKek(master, salt, 't', 'alice'))
@@ -191,7 +191,7 @@ describe('renc2b sealed bytes', () => {
       true
     );
     expect(parseResourceBytesEnvelope(sealed)?.keyId).toBe(keyId);
-    // The content itself is not in the clear anywhere in the envelope.
+    // security: the content itself is not in the clear anywhere in the envelope.
     expect(sealed.includes(Buffer.from('the whole file'))).toBe(false);
     const opened = openBytesWithResourceKey(sealed, keyId, key);
     expect(opened.ok && opened.val.equals(bytes)).toBe(true);

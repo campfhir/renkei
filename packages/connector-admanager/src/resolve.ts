@@ -1,11 +1,7 @@
 /**
- * The worker's one resolution step: from (tenant, instance, subject) to
- * the instance's connection details plus the CALLER'S OWN decrypted
- * credential. Only the ADManager Plus worker calls this — it is the only
- * process holding the encryption key for a purpose other than sealing on
- * the way in. Every uncertain outcome denies, and "no such instance" and
- * "not connected" are distinguished here but collapsed by the tools
- * before a model sees them (ids must not become an existence oracle).
+ * security: every uncertain outcome denies. "No such instance" and "not
+ * connected" are distinguished here but collapsed by the tools before a
+ * model sees them (ids must not become an existence oracle).
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -26,7 +22,7 @@ export interface SubjectTarget {
   subject: string;
 }
 
-/** The enabled instance alone — for probes that carry their own credential. */
+/** why: the instance alone is for probes that carry their own credential. */
 export async function resolveInstance(
   instanceId: string
 ): Promise<Result<InstanceRow, 'no_instance' | 'store'>> {
@@ -37,10 +33,9 @@ export async function resolveInstance(
 }
 
 /**
- * The instance and the person's credential. The credential is what the
- * DELEGATE opened and attached to the request (`provided`) — the one
- * process that holds a key (docs/delegate-key-design.md); a worker given
- * none has nothing to open it with and answers `not_connected`.
+ * invariant: `provided` is the credential the DELEGATE opened and attached
+ * to the request (docs/delegate-key-design.md). Null answers
+ * `not_connected`.
  */
 export async function resolveTarget(
   target: SubjectTarget,

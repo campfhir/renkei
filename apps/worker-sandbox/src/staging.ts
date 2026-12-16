@@ -1,11 +1,11 @@
 /**
- * Staging bytes this process holds into the scratch space — the quota,
- * cap and TTL every staged file is held to, in one place, so a fetched
- * URL, a written body, a browser screenshot and a file a script wrote
- * all land under exactly the same rules (docs/sandbox-connector-design.md,
- * "Why this is a bigger decision than it looks"). server.ts uses the
- * headroom and expiry halves inline on its streaming paths; scripts.ts
- * uses `stageBytes` for the files a run leaves in `out/`.
+ * invariant: the quota, cap and TTL every staged file is held to are decided
+ * here, in one place, so a fetched URL, a written body, a browser screenshot
+ * and a file a script wrote all land under exactly the same rules
+ * (docs/sandbox-connector-design.md, "Why this is a bigger decision than it
+ * looks"). server.ts uses the headroom and expiry halves inline on its
+ * streaming paths; scripts.ts uses `stageBytes` for the files a run leaves in
+ * `out/`.
  */
 
 import { Readable } from 'node:stream';
@@ -23,13 +23,13 @@ import * as disk from './disk';
 import * as store from './store';
 
 /**
- * How much more this caller may stage right now, after their file-count
- * ceiling — 0 (or less) means "refuse outright," which the caller checks
- * before doing any I/O. A batchId switches to the SEPARATE, much larger
- * batch pool (packages/connector-sandbox/src/limits.ts) keyed by
- * (tenantId, batchId) instead of the interactive per-subject one, so a
- * document-ocr-pipeline batch never competes with the same person's
- * ordinary scratch space.
+ * invariant: 0 (or less) means "refuse outright", which the caller checks
+ * before doing any I/O.
+ *
+ * why: a batchId switches to the separate, much larger batch pool
+ * (packages/connector-sandbox/src/limits.ts) keyed by (tenantId, batchId)
+ * instead of the interactive per-subject one, so a document-ocr-pipeline batch
+ * never competes with the same person's ordinary scratch space.
  */
 export async function quotaHeadroom(
   target: store.SandboxTarget,
@@ -58,11 +58,11 @@ export type StageRefusal =
   | { ok: false; reason: 'too_large'; cap: number };
 
 /**
- * Stage bytes already in hand under the caller's interactive quota: the
- * file-count ceiling, the remaining bytes, and the per-file cap (the
- * org's attachment limit, never above the sandbox's own). `sizeBytes` is
- * checked before `bytes` is read so an oversized file is refused without
- * being loaded.
+ * why: `sizeBytes` is checked before `bytes` is read so an oversized file is
+ * refused without being loaded.
+ *
+ * invariant: the per-file cap is the org's attachment limit, never above the
+ * sandbox's own.
  */
 export async function stageBytes(
   target: store.SandboxTarget,

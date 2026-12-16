@@ -1,15 +1,14 @@
 /**
- * The Metadata API's retrieve, as the admin connector asks for it: named
- * components of an org handed back as a zip in the Metadata API's own
- * layout, which a code project's checkout turns into source format with
- * the Salesforce CLI (apps/web/lib/code/salesforce-pull.ts).
+ * vendor: a retrieve hands the named components back as a zip in the
+ * Metadata API's own layout. A code project's checkout turns that into
+ * source format with the Salesforce CLI
+ * (apps/web/lib/code/salesforce-pull.ts).
  *
- * The bodies here are the short form the delegate accepts
- * (apps/worker-delegate/src/salesforce-soap.ts): it alone holds the token,
- * so it writes the envelope, the API version and the options, and a caller
- * says only which types and members, or which retrieve. What a name may
- * hold is the delegate's rule, repeated here so a selection is refused in
- * words before it is sent. Pure.
+ * why: the bodies are the short form the delegate accepts
+ * (apps/worker-delegate/src/salesforce-soap.ts). It alone holds the token,
+ * so it writes the envelope, the API version and the options. What a name
+ * may hold is the delegate's rule, repeated here so a selection is refused
+ * in words before it is sent.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -17,9 +16,9 @@ import { METADATA_NAMESPACE } from './metadata';
 import { soapResult } from './xml';
 
 export interface RetrieveSelection {
-  /** A metadata type: `CustomObject`, `ApexClass`, `LightningComponentBundle`. */
+  /** example: `CustomObject`, `ApexClass`, `LightningComponentBundle`. */
   type: string;
-  /** Full names, or `*` for every one of a type that takes it. */
+  /** invariant: full names, or `*` for every one of a type that takes it. */
   members: string[];
 }
 
@@ -29,7 +28,6 @@ export const RETRIEVE_MAX_MEMBERS = 5_000;
 const TYPE = /^[A-Za-z][A-Za-z0-9]{0,79}$/;
 const MEMBER = /^[A-Za-z0-9_.$%/* -]{1,255}$/;
 
-/** A selection as a tool was given it, checked whole; the first problem in words. */
 export function readRetrieveSelection(
   value: unknown
 ): { ok: true; types: RetrieveSelection[] } | { ok: false; error: string } {
@@ -64,7 +62,7 @@ export function readRetrieveSelection(
   return { ok: true, types };
 }
 
-/** The body that starts a retrieve of a checked selection. */
+/** invariant: takes a checked selection; names go into the XML unescaped. */
 export function retrieveBody(types: readonly RetrieveSelection[]): string {
   const manifest = types
     .map(
@@ -77,12 +75,10 @@ export function retrieveBody(types: readonly RetrieveSelection[]): string {
   return `<retrieve xmlns="${METADATA_NAMESPACE}">${manifest}</retrieve>`;
 }
 
-/** The body that asks how a retrieve is doing. */
 export function checkRetrieveBody(id: string): string {
   return `<checkRetrieveStatus xmlns="${METADATA_NAMESPACE}"><asyncProcessId>${id}</asyncProcessId></checkRetrieveStatus>`;
 }
 
-/** The id of a retrieve Salesforce has started, from its answer. */
 export function readRetrieveStarted(xml: string): { id: string } | { fault: string } {
   const answer = soapResult(xml, 'retrieve');
   if (!answer.ok) return { fault: answer.fault };
@@ -97,13 +93,13 @@ export type RetrieveStatus =
   | { done: false }
   | {
       done: true;
-      /** The zip, base64 as Salesforce sent it; empty when it failed. */
+      /** invariant: base64 as Salesforce sent it; empty when the retrieve failed. */
       zip: string;
-      /** The components in the zip, the manifest left out. */
+      /** invariant: the manifest is left out. */
       components: { type: string; fullName: string }[];
-      /** What Salesforce could not give: a name that names nothing, a type it does not know. */
+      /** invariant: what Salesforce could not give: an unknown name or type. */
       problems: string[];
-      /** Why it failed, when it did. */
+      /** invariant: null unless the retrieve failed. */
       error: string | null;
     }
   | { fault: string };
@@ -111,14 +107,13 @@ export type RetrieveStatus =
 const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === undefined || value === null ? [] : [value];
 
-/** A checkRetrieveStatus answer: still running, or what came back. */
 export function readRetrieveStatus(xml: string): RetrieveStatus {
   const answer = soapResult(xml, 'checkRetrieveStatus');
   if (!answer.ok) return { fault: answer.fault };
   const { result } = answer;
   if (result.done !== 'true') return { done: false };
-  // Salesforce lists files, and a bundle (a Lightning web component) is
-  // several under one name: each component is named once.
+  // vendor: Salesforce lists files, and a bundle (a Lightning web
+  // component) is several under one name, so each component is named once.
   const seen = new Set<string>();
   const components = list(result.fileProperties)
     .filter(isRecord)

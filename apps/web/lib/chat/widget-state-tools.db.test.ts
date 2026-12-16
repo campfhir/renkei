@@ -1,20 +1,10 @@
-/**
- * chat_widget_resolve against a real database (skipped without
- * DATABASE_URL and TOKEN_ENCRYPTION_KEY): marking a card decided writes
- * the same `chat_widget_decisions` row the card's own button would, keyed
- * so chat-view.ts reads it back as `resolved`, announces it on the turn's
- * stream, and refuses a card already decided, a card that is not in this
- * chat, and a losing race against a button click — first decision wins,
- * as between two devices.
- */
-
 import { randomUUID } from 'node:crypto';
 import { closeDataStore, getDataStore } from '@renkei/db';
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { insertMessage } from './messages';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -41,7 +31,6 @@ maybe('chat_widget_resolve', () => {
   const text = (result: { content: Array<{ type: string; text?: string }> }) =>
     result.content.map((block) => block.text ?? '').join('\n');
 
-  /** How the decision under `stateKey` went and who made it, as chat-view.ts's batch read sees it. */
   const decisionRow = async (stateKey: string) => {
     const rows = await getDataStore().chatThreads.listWidgetDecisions(chatId);
     const row = rows.find((candidate) => candidate.stateKey === stateKey);
@@ -74,7 +63,7 @@ maybe('chat_widget_resolve', () => {
         emitted.push(decision);
       },
     };
-    // The reply that presented both cards, finished.
+
     const turnId = await store.chatThreads.createTurn({
       chatId,
       kind: 'reply',
@@ -136,7 +125,7 @@ maybe('chat_widget_resolve', () => {
       inputTokens: 0,
       outputTokens: 0,
     });
-    // A card in a different chat of the same tenant: never reachable from here.
+
     await insertMessage({
       chatId: otherChatId,
       turnId: null,
@@ -157,7 +146,7 @@ maybe('chat_widget_resolve', () => {
   });
 
   afterAll(async () => {
-    // A chat's messages, turns and decisions go with it.
+    // why: a chat's messages, turns and decisions go with it.
     const store = getDataStore();
     await store.chats.delete(me, chatId);
     await store.chats.delete(me, otherChatId);
@@ -195,14 +184,14 @@ maybe('chat_widget_resolve', () => {
     );
     expect(text(resolved)).toContain('Nothing was sent');
 
-    // Keyed exactly as the email card keys itself (ui.ts's rememberDone),
-    // so chat-view.ts joins it back onto the card as `resolved`.
+    // invariant: keyed exactly as the email card keys itself (ui.ts's
+    // rememberDone), so chat-view.ts joins it back onto the card as `resolved`.
     expect(await getWidgetDecision(`renkei-email:${draftId}`)).toEqual({
       icon: 'sent',
       headline: 'Sent manually from Outlook',
       detail: 'To michael@example.org',
     });
-    // Recorded on this chat, as a confirm, by the person.
+
     expect(await decisionRow(`renkei-email:${draftId}`)).toEqual({
       decision: 'confirmed',
       decidedBy: me,
@@ -248,9 +237,6 @@ maybe('chat_widget_resolve', () => {
   });
 
   it('loses to a button click that lands first, and says so', async () => {
-    // The card's own decision (widget-tools.ts's recordWidgetDecision, off
-    // ui/report-decision) between the tool's read and its write: the tool
-    // wrote nothing, and reports the receipt the card actually shows.
     const raced = createLocalToolSet(widgetStateTools());
     const clicked = await recordWidgetDecision({
       chatId,
@@ -260,7 +246,7 @@ maybe('chat_widget_resolve', () => {
       state: { icon: 'sent', headline: 'Created issue OPS-7.' },
     });
     expect(clicked).toEqual({ ok: true });
-    // The plain path: already decided by the time the tool reads.
+
     const late = await raced.run(
       WIDGET_RESOLVE_TOOL,
       { widget: previewId, outcome: 'cancelled' },

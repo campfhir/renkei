@@ -1,7 +1,6 @@
 /**
- * The names behind the ids a SharePoint act's preview card carries (see
- * ../lookup.ts): the site, and a page's title. Reads only; a failure leaves
- * the name out and the card says "the page".
+ * invariant: reads only (see ../lookup.ts). A failure leaves the name out
+ * and the card says "the page".
  */
 
 import type { MCPToolContext } from '../common';
@@ -31,8 +30,8 @@ export function registerSharePointPreviewLookups(context: MCPToolContext, auth: 
     return names;
   });
 
-  // A list item's card: the site, the list's title (from its id or URL) and
-  // the item's own Title, so a delete says what it deletes.
+  // why: a list item's card carries the list's title and the item's own
+  // Title, so a delete says what it deletes.
   const listItems = withReader(context, auth, async (read, args) => {
     const list = text(args.list);
     const site = text(args.site) || (list.startsWith('https://') ? list : '');

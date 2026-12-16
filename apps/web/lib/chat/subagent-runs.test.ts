@@ -1,7 +1,6 @@
 /**
- * The pure half of a sub-agent's record: a stored transcript read back as
- * chat blocks, and the recorder's stream events. Sealing is stood in for:
- * no content key here, and the envelope is the crypto package's concern.
+ * why: sealing is stood in for. There is no content key here, and the
+ * envelope is the crypto package's concern.
  */
 
 jest.mock('./content-crypto', () => ({
@@ -15,7 +14,7 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { createSubagentRecorder, parseTranscript } from './subagent-runs';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -32,7 +31,7 @@ describe('parseTranscript', () => {
           { type: 'tool_use', id: 'g1', name: 'code_grep', input: { pattern: 'x' } },
           { type: 'bogus' },
         ],
-        // How long the model call took (delegate.ts keeps it on the message).
+        // invariant: how long the model call took (delegate.ts keeps it on the message).
         durationMs: 4200,
       },
       {
@@ -86,7 +85,7 @@ describe('createSubagentRecorder', () => {
     const failing = async () => {
       throw new Error('db down');
     };
-    // The run is written for real; its later writes fail, as a dropped connection would.
+    // why: the run is written for real; its later writes fail, as a dropped connection would.
     registerDataStore({
       ...store,
       chatThreads: {
@@ -143,12 +142,12 @@ describe('createSubagentRecorder', () => {
         finishedAt: expect.any(Number),
       }),
     ]);
-    // Every event carries the one start, so a card can count elapsed time from it.
+    // why: a card counts elapsed time from the one start every event carries.
     const starts = new Set(events.map((event) => event.startedAt));
     expect(starts.size).toBe(1);
     expect(events[0]?.finishedAt).toBeNull();
     expect(events[2]?.finishedAt).toBeGreaterThanOrEqual(events[0]?.startedAt ?? 0);
-    // The failed writes were logged, never thrown into the sub-agent's loop.
+    // invariant: a failed write is logged, never thrown into the sub-agent's loop.
     expect(logged.length).toBe(2);
   });
 });

@@ -9,7 +9,7 @@ import type { LlmMessage } from '@renkei/agent-llm';
 import type { DiscoverableTool } from './tool-surface';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -143,8 +143,8 @@ describe('findToolsTool', () => {
     expect(text).toContain('3 more tool(s) matched but are not callable yet');
     expect(text).toContain('sharepoint_tool_12, sharepoint_tool_13, sharepoint_tool_14.');
 
-    // The overflow names are not listed as callable, so a later turn does
-    // not recall them as if they had been offered.
+    // invariant: the overflow names are not listed as callable, so a later
+    // turn does not recall them as if they had been offered.
     const history: LlmMessage[] = [
       {
         role: 'assistant',
@@ -226,7 +226,7 @@ describe('findToolsTool with remote MCP servers', () => {
     expect(result.meta.discoveredTools).toHaveLength(2);
     const text = result.content[0]?.text ?? '';
     expect(text).toContain('About Acme Docs: Insurance claims and policy documents.');
-    // The context appears once per server, not once per tool.
+    // invariant: the context appears once per server, not once per tool.
     expect(text.match(/About Acme Docs/g)).toHaveLength(1);
   });
 });
@@ -255,7 +255,7 @@ describe('recallDiscoveredTools', () => {
   });
 
   it('recalls every tool a find_tools result listed, called since or not', async () => {
-    // The real result text, so the recall stays in step with the format.
+    // why: the real result text, so the recall stays in step with the format.
     const tools = createLocalToolSet([findToolsTool(catalog)!]);
     const found = await tools.run(FIND_TOOLS_NAME, { query: 'jira' }, context);
     const history: LlmMessage[] = [
@@ -292,7 +292,7 @@ describe('recallDiscoveredTools', () => {
             content:
               'Found 2 tool(s), now callable:\n- jira_delete_everything: gone\n- jira_create_issue: Create',
           },
-          // Not a find_tools result — its lines are just text.
+          // invariant: not a find_tools result, so its lines are just text.
           { type: 'tool_result', toolUseId: 'tu2', content: '- sharepoint_search_documents: hi' },
         ],
       },

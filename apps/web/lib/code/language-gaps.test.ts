@@ -1,8 +1,3 @@
-/**
- * The pure half of the language-gap record: what a file is grouped by,
- * and why it has no server.
- */
-
 import { extensionOf, gapReason } from './language-gaps';
 
 describe('extensionOf', () => {

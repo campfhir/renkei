@@ -1,6 +1,6 @@
 /**
- * Starting a run under a token limit: an agent's tokens are its owner's, so
- * the owner's limit decides whether a new run is made — whoever asked.
+ * why: an agent's tokens are its owner's, so the owner's limit decides
+ * whether a new run is made, whoever asked.
  */
 
 import { useTestDataStore } from '@renkei/db/testing';
@@ -54,7 +54,7 @@ describe('createAgentRun under a token limit', () => {
   beforeEach(async () => {
     invalidateSettingsCache();
     enqueued = 0;
-    // The spend and the runs name this model and agent, so both must exist.
+    // why: the spend and the runs name this model and agent, so both must exist.
     await db.store.llmModels.create(MODEL, {
       label: 'Model',
       provider: 'openai',
@@ -143,7 +143,7 @@ describe('createAgentRun names the task', () => {
 
   beforeEach(async () => {
     invalidateSettingsCache();
-    // The runs name this model and agent, so both must exist.
+    // why: the runs name this model and agent, so both must exist.
     await db.store.llmModels.create(MODEL, {
       label: 'Model',
       provider: 'openai',

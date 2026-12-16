@@ -1,15 +1,13 @@
 /**
- * The event dispatcher inside another process: the events-queue consumer
- * with every handler index.ts registers, running on the host's event
- * loop. For the browser suite's app servers
+ * why: for the browser suite's app servers
  * (apps/web/lib/embedded-workers.ts), where one server is the whole app a
- * spec drives and the consumer claims, the moment they are enqueued, what
- * that server's routes put on the queue; for nothing in a real deployment, which runs this
- * worker as its own process (index.ts).
+ * spec drives and the consumer claims what that server's routes enqueue the
+ * moment they do. A real deployment runs this worker as its own process
+ * (index.ts).
  *
- * Only the events consumer: no provider sweeps, no embedding (ingest) or
- * batch-jobs worker. The loop waits on the store's queue notify rather
- * than polling, when the host passes one.
+ * invariant: only the events consumer: no provider sweeps, no embedding
+ * (ingest) or batch-jobs worker. When the host passes a wake, the loop waits
+ * on the store's queue notify rather than polling.
  */
 
 import { wakeOnSignal, type LoopWake } from '@renkei/worker-loop';
@@ -19,7 +17,7 @@ import { registerConnectorHandlers } from './connector-handlers';
 import { createEventLoop } from './loop';
 
 export interface EmbeddedWorker {
-  /** Stop claiming; resolves once the event in hand has wound down. */
+  /** invariant: resolves once the event in hand has wound down. */
   stop(): Promise<void>;
 }
 

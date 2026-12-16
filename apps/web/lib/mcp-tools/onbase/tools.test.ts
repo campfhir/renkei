@@ -1,17 +1,9 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The OnBase tools against a scripted API — the behaviors that must
- * survive any refactor:
- *
- *   - names resolve to ids INSIDE the tools (the caller never runs a
- *     lookup errand), and ambiguity is refused with named candidates;
- *   - the search is the two-step handle flow;
- *   - keyword updates READ-MERGE-WRITE (the PUT replaces everything, so
- *     the payload must carry the untouched keywords and the keywordGuid);
- *   - a 300 from the archive POST is a refusal, never a success.
- *
- * The worker seam is faked at the OnBaseAuth boundary; the upload-slot
- * read in archive is faked at @renkei/db's data store.
+ * invariant: the behaviors that must survive any refactor. Names resolve to
+ * ids inside the tools, and ambiguity is refused with named candidates.
+ * Keyword updates read, merge and write, because the PUT replaces
+ * everything. A 300 from the archive POST is a refusal, never a success.
  */
 
 let slotRow: Record<string, unknown> | undefined;
@@ -58,7 +50,6 @@ interface Scripted {
   auth: OnBaseAuth;
 }
 
-/** An OnBaseAuth whose api() plays scripted routes and records requests. */
 function scriptedAuth(
   routes: (request: OnBaseApiRequest) => { status: number; body: unknown } | undefined
 ): Scripted {
@@ -186,8 +177,8 @@ describe('onbase_update_keywords', () => {
     expect(result.isError).toBeUndefined();
 
     const put = scripted.requests.find((request) => request.method === 'PUT');
-    // The untouched Invoice Amount keyword and the integrity guid MUST ride
-    // the write — the API replaces everything it is given.
+    // vendor: the API replaces everything it is given, so the untouched
+    // Invoice Amount keyword and the integrity guid must ride the write.
     expect(put?.body).toEqual({
       keywordGuid: 'guid-1',
       items: [

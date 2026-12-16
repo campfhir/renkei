@@ -15,7 +15,7 @@ export function postgresCoachMarks(db: () => Kysely<DB>): CoachMarkStore {
       return rows.map(coachMarkFromRow);
     },
     async apply(subject, tourId, next) {
-      // Advisory rather than SELECT … FOR UPDATE: the first report of a
+      // why: advisory rather than SELECT … FOR UPDATE: the first report of a
       // tour has no row to lock yet.
       const lockKey = `coach_mark_progress:${subject}:${tourId}`;
       return db()

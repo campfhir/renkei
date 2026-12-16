@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The powerbi_ tools against a fake Power BI: which tools the grant's
- * scopes register (a model's data only when that scope was granted), what
- * a read tells the model, that a report's visuals and filters are read
- * out of its exported file, and that a query goes out as the person wrote
- * it and comes back as rows — by Arrow, or by JSON for a model that does
- * not take the Arrow call.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -45,7 +37,7 @@ const DASH = '44444444-4444-4444-8444-444444444444';
 const APP = '55555555-5555-4555-8555-555555555555';
 
 type Reply = { status: number; body?: unknown; bytes?: Uint8Array };
-/** `METHOD path` → its reply; anything unlisted is 404. */
+/** invariant: keyed `METHOD path`; anything unlisted is answered 404. */
 let powerbi: Record<string, Reply>;
 let requests: { method: string; path: string; body: unknown }[];
 
@@ -59,7 +51,6 @@ const stubAuth: PowerBiAuth = {
   }),
 };
 
-/** A report file with one page, one visual and a report-level filter on Sales[Region]. */
 async function pbix(): Promise<Uint8Array> {
   const region = { Column: { Expression: { SourceRef: { Entity: 'Sales' } }, Property: 'Region' } };
   const layout = {
@@ -141,7 +132,7 @@ beforeEach(() => {
       body: { value: [{ id: MODEL, name: 'Sales model', configuredBy: 'dana@contoso.com' }] },
     },
   };
-  // The same two by id, as Power BI serves a single report or model.
+
   powerbi[`GET /groups/${WS}/reports/${REPORT}`] = {
     status: 200,
     body: { id: REPORT, name: 'Sales overview', datasetId: MODEL, reportType: 'PowerBIReport' },
@@ -318,7 +309,8 @@ describe('reports', () => {
     expect(text(result)).toMatch(
       /Download is disabled\..*powerbi_get_report still lists its pages/
     );
-    // A refusal of the person is final: the file is not asked for a second way.
+    // why: a refusal of the person is final: the file is not asked for a
+    // second way.
     expect(requests.filter((request) => request.path.includes('/Export'))).toHaveLength(1);
   });
 });

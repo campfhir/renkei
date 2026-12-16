@@ -1,22 +1,16 @@
 /**
- * `mcp/prepare` — everything a connect needs to know before the browser is
- * sent to a remote MCP server's authorization server (docs/mcp-connector-
- * design.md). It runs here because the delegate is the one process that
- * dials MCP servers and holds their client secrets:
+ * why: `mcp/prepare` runs here because the delegate is the one process that
+ * dials MCP servers and holds their client secrets
+ * (docs/mcp-connector-design.md). It does discovery (RFC 9728, RFC 8414)
+ * and, when the server has no client yet, dynamic registration (RFC 7591):
+ * as a public PKCE client where it can, else with a secret that is sealed
+ * on the row. Where there is no registration endpoint the admin must type
+ * a client id.
  *
- *   1. discovery (RFC 9728, RFC 8414): the server's 401 challenge or
- *      well-known document names its authorization server, whose metadata
- *      names the endpoints. Saved on the server's row.
- *   2. registration (RFC 7591): when the server has no client yet and its
- *      authorization server offers dynamic registration, Renkei registers
- *      itself as a public PKCE client where it can, else with a secret that
- *      is sealed on the row. Where there is no registration endpoint the
- *      admin must type a client id, and this says so.
- *
- * An authorization server other than the MCP server's own origin is named by
- * the MCP server, i.e. by a remote party, so its endpoints must be public
- * https addresses. The server's own origin is the admin's registration and
- * is trusted as typed (it may be on a private network).
+ * security: an authorization server other than the MCP server's own origin
+ * is named by the MCP server, i.e. by a remote party, so its endpoints must
+ * be public https addresses. The server's own origin is the admin's
+ * registration and is trusted as typed (it may be on a private network).
  */
 
 import type { ServerResponse } from 'node:http';
@@ -64,14 +58,14 @@ export class McpPreparer {
   constructor(
     private readonly encryptionKey: Buffer,
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
-    /** Tests replace the DNS-resolving guard. */
+    /** why: tests replace the DNS-resolving guard. */
     private readonly assertPublic: (url: string) => Promise<unknown> = assertPublicHttpsUrl,
     private readonly logger: DelegateLogger = silentDelegateLogger
   ) {}
 
   async prepare(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const serverId = str(body.serverId);
-    // The server's name once it is read; its id until then.
+    // invariant: the server's name once it is read; its id until then.
     let serverName = serverId;
     const fail = (type: McpPrepareError, message?: string): void => {
       if (statusFor(type) >= 500) {
@@ -94,7 +88,7 @@ export class McpPreparer {
     if (!read.ok || !read.val || !read.val.enabled) return fail('unknown_server');
     let server = read.val;
     serverName = server.name;
-    // An open server, and one on a key the organization typed in, have no
+    // why: an open server, and one on a key the organization typed in, have no
     // sign-in to prepare. One on the organization's own OAuth sign-in is
     // prepared exactly as a person's is: an admin walks the same flow once.
     // One on client credentials has nobody to send anywhere, but its token
@@ -160,7 +154,7 @@ export class McpPreparer {
   }
 
   /**
-   * One request to an address that a remote server (not an operator) named:
+   * security: the address was named by a remote server, not an operator, so
    * redirects are followed by hand, and every hop, the first included, goes
    * through `guard` before it is dialed. A hostile public MCP server could
    * otherwise 30x the delegate into internal GET and POST requests. A POST
@@ -197,7 +191,7 @@ export class McpPreparer {
     }
   }
 
-  /** The server's own challenge, else null; 'open' when it needs no token. */
+  /** invariant: `metadataUrl` is from the server's own challenge, else null; `open` when it needs no token. */
   private async probe(server: McpServer): Promise<{ open: boolean; metadataUrl: string | null }> {
     const request =
       server.transport === 'sse'
@@ -259,7 +253,7 @@ export class McpPreparer {
         break;
       }
     }
-    // Older servers are their own authorization server (MCP 2025-03-26).
+    // vendor: older servers are their own authorization server (MCP 2025-03-26).
     issuer ??= new URL(server.url).origin;
 
     for (const url of authServerMetadataUrls(issuer)) {
@@ -282,7 +276,7 @@ export class McpPreparer {
     );
   }
 
-  /** An endpoint off the MCP server's own origin must be a public https address. */
+  /** security: an endpoint off the MCP server's own origin must be a public https address. */
   private async guard(server: McpServer, url: string): Promise<void> {
     if (sameOrigin(server.url, url)) return;
     try {

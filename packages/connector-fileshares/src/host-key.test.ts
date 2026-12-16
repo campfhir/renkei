@@ -7,7 +7,7 @@ import {
   type HostKeyVerdict,
 } from './host-key';
 
-/** An ed25519 host key as ssh2 hands it to hostVerifier: the raw SSH wire blob. */
+/** vendor: ssh2 hands hostVerifier the host key as the raw SSH wire blob. */
 function sshKeyBlob(): Buffer {
   const { publicKey } = generateKeyPairSync('ed25519');
   const raw = publicKey.export({ type: 'spki', format: 'der' }).subarray(-32);

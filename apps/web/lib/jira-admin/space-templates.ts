@@ -1,18 +1,15 @@
 /**
- * Jira space templates (migration 124): a space's configuration captured
- * as a document, for stamping out new spaces the same way
- * (`jira_admin_propose_space`) and for checking an existing space against
- * (`jira_admin_compare_space_to_template`).
+ * why: templates (migration 124) are org-wide rather than per person,
+ * because the organization's Jira admins share them.
  *
- * Org-wide rather than per person — the organization's Jira admins share
- * them — and per site: a template names schemes by id, and ids mean nothing
- * on another Jira site, so every caller checks `cloudId` against the grant
- * it is about to use.
+ * invariant: a template is per site. It names schemes by id, and ids mean
+ * nothing on another Jira site, so every caller checks `cloudId` against
+ * the grant it is about to use.
  *
- * The document keeps the GROUPS in each role and never the people: a
- * template describes a kind of space, and who works in the next one is
- * named when it is created. Components are kept the same way — by name,
- * description and who their issues go to, without a lead.
+ * invariant: the document keeps the groups in each role and never the
+ * people. A template describes a kind of space, and who works in the next
+ * one is named when it is created. Components are kept the same way: by
+ * name, description and who their issues go to, without a lead.
  */
 
 import { getDataStore, type JiraSpaceTemplateRecord } from '@renkei/db';
@@ -38,9 +35,9 @@ export interface TemplateComponent {
   name: string;
   description: string | null;
   /**
-   * Who a new issue with the component goes to: 'PROJECT_DEFAULT',
-   * 'PROJECT_LEAD' or 'UNASSIGNED' — never 'COMPONENT_LEAD', since a
-   * template holds no people to lead one.
+   * invariant: who a new issue with the component goes to:
+   * 'PROJECT_DEFAULT', 'PROJECT_LEAD' or 'UNASSIGNED'. Never
+   * 'COMPONENT_LEAD', since a template holds no people to lead one.
    */
   assigneeType: string;
 }
@@ -52,11 +49,11 @@ export interface TemplateDocument {
   category: { id: string; name: string } | null;
   schemes: SpaceSchemes;
   roles: TemplateRole[];
-  /** Null in a template saved before Renkei kept components. */
+  /** invariant: null in a template saved before Renkei kept components. */
   components: TemplateComponent[] | null;
 }
 
-/** A component as a template keeps it: a component lead's issues fall to the space's default. */
+/** why: a template holds no lead, so a component lead's issues fall to the space's default. */
 export function templateComponent(component: {
   name: string;
   description: string | null;
@@ -84,7 +81,7 @@ export interface SpaceTemplate {
   updatedAt: Date;
 }
 
-/** What a template keeps of a space: everything but the people. */
+/** invariant: a template keeps everything of a space but the people. */
 export function documentFromSpace(space: SpaceConfiguration): TemplateDocument {
   return {
     version: 1,
@@ -101,7 +98,6 @@ export function documentFromSpace(space: SpaceConfiguration): TemplateDocument {
   };
 }
 
-/** A template's components in a phrase — or that it predates keeping them. */
 export function componentsText(document: Pick<TemplateDocument, 'components'>): string {
   if (document.components === null) return 'not kept (saved before Renkei kept components)';
   if (document.components.length === 0) return 'none';
@@ -110,7 +106,7 @@ export function componentsText(document: Pick<TemplateDocument, 'components'>): 
 
 const COMPONENT_ASSIGNEES = new Set(['PROJECT_DEFAULT', 'PROJECT_LEAD', 'UNASSIGNED']);
 
-/** Stored components, or null when the document predates them. */
+/** invariant: null when the document predates keeping components. */
 export function readTemplateComponents(value: unknown): TemplateComponent[] | null {
   if (!Array.isArray(value)) return null;
   return records(value)
@@ -131,7 +127,7 @@ function schemeRef(value: unknown): SchemeRef | null {
     : null;
 }
 
-/** The document as stored, or null when it is not one this code wrote. */
+/** invariant: null when the stored document is not one this code wrote. */
 export function readTemplateDocument(value: unknown): TemplateDocument | null {
   const record = rec(value);
   if (record.version !== 1 || !str(record.projectTypeKey)) return null;
@@ -194,7 +190,7 @@ export function nameKeyOf(name: string): string {
 
 const templates = () => getDataStore().jiraSpaceTemplates;
 
-/** A stored row, or null when its document is unreadable (and so unusable). */
+/** invariant: null when the row's document is unreadable, and so unusable. */
 function fromRecord(row: JiraSpaceTemplateRecord): SpaceTemplate | null {
   const document = readTemplateDocument(row.document);
   if (!document) return null;
@@ -218,9 +214,9 @@ export type SaveResult =
   | { ok: false; reason: 'exists' | 'unreadable' };
 
 /**
- * Save a template under its name. Without `overwrite`, a name already taken
- * on the site is refused rather than replaced; with it, the old document is
- * replaced whole.
+ * invariant: without `overwrite`, a name already taken on the site is
+ * refused rather than replaced; with it, the old document is replaced
+ * whole.
  */
 export async function saveSpaceTemplate(input: {
   cloudId: string;
@@ -233,8 +229,8 @@ export async function saveSpaceTemplate(input: {
   overwrite: boolean;
 }): Promise<SaveResult> {
   const name = input.name.trim().slice(0, TEMPLATE_NAME_MAX);
-  // Without overwrite a taken name is left alone — the store answers null,
-  // even when two saves race.
+  // invariant: without overwrite a taken name is left alone. The store
+  // answers null, even when two saves race.
   const row = await templates().save(
     {
       cloudId: input.cloudId,
@@ -251,8 +247,8 @@ export async function saveSpaceTemplate(input: {
   if (!row) return { ok: false, reason: 'exists' };
   const template = fromRecord(row);
   if (!template) return { ok: false, reason: 'unreadable' };
-  // A fresh insert stamps both times from one clock reading; a replaced row
-  // keeps its original created_at.
+  // why: a fresh insert stamps both times from one clock reading; a replaced
+  // row keeps its original created_at.
   return {
     ok: true,
     template,
@@ -261,9 +257,9 @@ export async function saveSpaceTemplate(input: {
 }
 
 /**
- * A template by id or by name. By name, this site's comes first; one saved
- * for another site is still returned, so the caller can say that rather
- * than "no such template".
+ * why: by name, this site's comes first, and one saved for another site is
+ * still returned, so the caller can say that rather than "no such
+ * template".
  */
 export async function findSpaceTemplate(
   cloudId: string,
@@ -279,7 +275,6 @@ export async function findSpaceTemplate(
   return row ? fromRecord(row) : null;
 }
 
-/** Every template in the organization, by name. */
 export async function listSpaceTemplates(): Promise<SpaceTemplate[]> {
   const rows = await templates().list(200);
   return rows.flatMap((row) => {
@@ -294,10 +289,10 @@ export async function deleteSpaceTemplate(id: string): Promise<boolean> {
 }
 
 /**
- * How a live space differs from a template, in plain words — the drift
- * check. Reported, never corrected: which way to resolve a difference is a
- * person's call (docs/project-management-design.md, "Keeping spaces in
- * step"). People are not compared, since templates never hold them.
+ * why: drift is reported, never corrected. Which way to resolve a
+ * difference is a person's call (docs/project-management-design.md,
+ * "Keeping spaces in step"). People are not compared, since templates
+ * never hold them.
  */
 export function templateDifferences(
   template: TemplateDocument,
@@ -355,7 +350,7 @@ export function templateDifferences(
       );
     }
   }
-  // Components by name; a template saved before they were kept has no say.
+  // why: a template saved before components were kept has no say on them.
   if (template.components) {
     const names = (list: { name: string }[]) => new Set(list.map((c) => c.name.toLowerCase()));
     const have = names(space.components);

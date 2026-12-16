@@ -6,8 +6,9 @@ const TB = 1_099_511_627_776;
 const UNITS: Record<string, number> = { b: 1, kb: KB, mb: MB, gb: GB, tb: TB };
 
 /**
- * A size typed as a person writes it: "70MB", "2 GB", "1.5TB", "512kb", or a bare
- * byte count. Units are binary, matching the rest of the app (1MB is
+ * example: "70MB", "2 GB", "1.5TB", "512kb", or a bare byte count.
+ *
+ * invariant: units are binary, matching the rest of the app (1MB is
  * 1,048,576 bytes). Null when the text is not a size, or is not a whole
  * byte count.
  */
@@ -19,7 +20,7 @@ export function parseByteSize(text: string): number | null {
   return Number.isSafeInteger(bytes) ? bytes : null;
 }
 
-/** The largest unit the byte count divides into evenly: 73400320 is "70MB". */
+/** example: the largest unit the byte count divides into evenly: 73400320 is "70MB". */
 export function formatByteSize(bytes: number): string {
   if (bytes >= TB && bytes % TB === 0) return `${bytes / TB}TB`;
   if (bytes >= GB && bytes % GB === 0) return `${bytes / GB}GB`;
@@ -31,9 +32,9 @@ export function formatByteSize(bytes: number): string {
 const PB = 1_125_899_906_842_624;
 
 /**
- * A size for a person to read at a glance, rounded to the largest unit
- * it reaches: "812 B", "2.5 MB", "3 GB", "1.2 TB", "4 PB". One decimal
- * past a kilobyte, dropped when it is zero.
+ * example: "812 B", "2.5 MB", "3 GB", "1.2 TB", "4 PB". Rounded to the
+ * largest unit it reaches, one decimal past a kilobyte, dropped when it is
+ * zero.
  */
 export function readableByteSize(bytes: number): string {
   if (bytes < KB) return `${bytes} B`;

@@ -1,7 +1,6 @@
 /**
- * The names behind the ids an Outlook mailbox act's preview card carries (see
- * ../lookup.ts): a message's subject, a mail folder's or a category's name. Reads
- * only; a failure leaves the name out and the card says "a message", never the id.
+ * invariant: reads only. A failure leaves the name out and the card says "a
+ * message", never the id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -10,7 +9,10 @@ import { enc, withReader, type GraphReader } from '../graph/preview-lookups';
 import { registerPreviewLookups } from '../lookup';
 import { nameKey, strings, text, type Names } from '../previews/card';
 
-/** How many message subjects a bulk card names before saying "and N more". */
+/**
+ * invariant: how many message subjects a bulk card names before saying "and N
+ * more".
+ */
 export const BULK_NAMED = 3;
 
 async function messageName(read: GraphReader, messageId: unknown): Promise<Names> {
@@ -45,7 +47,6 @@ async function ruleName(read: GraphReader, ruleId: unknown): Promise<Names> {
   return name ? { [nameKey('rule', id)]: name } : {};
 }
 
-/** The folder a rule's actions file into, when the call names one. */
 function ruleFolderOf(actions: unknown): unknown {
   return typeof actions === 'object' && actions !== null && 'moveToFolder' in actions
     ? actions.moveToFolder

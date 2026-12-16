@@ -1,24 +1,25 @@
 'use client';
 
 /**
- * Monaco coloured by the app's one highlighter
- * (lib/code-highlight/highlighter.ts): its tokenizers are the TextMate
- * grammars the chat's code blocks are coloured with, and its themes are
- * the same VS Code themes, so a file in the editor and the same code
- * quoted in a reply read alike. Monaco's own Monarch tokenizers are
- * replaced for every language the highlighter has a grammar for.
+ * why: Monaco is coloured by the app's one highlighter
+ * (lib/code-highlight/highlighter.ts). Its tokenizers are the TextMate grammars
+ * the chat's code blocks are coloured with, and its themes are the same VS Code
+ * themes, so a file in the editor and the same code quoted in a reply read
+ * alike. Monaco's own Monarch tokenizers are replaced for every language the
+ * highlighter has a grammar for.
  *
- * Monaco colours a token by its name, looked up in the theme's rules; a
+ * vendor: Monaco colours a token by its name, looked up in the theme's rules; a
  * TextMate grammar answers with a colour already resolved against the
- * highlighter's current theme. The bridge between the two: a token is
- * named after its colour and font style (`tm-0000ff-1`), and each theme
- * given to Monaco carries a rule for every colour it has. So the
- * highlighter's current theme and Monaco's must be the same one —
- * `applyTextmateTheme` sets both, and has every open file tokenized again
- * when the theme changes. Monaco draws one theme at a time, page-wide.
+ * highlighter's current theme. The bridge between the two: a token is named
+ * after its colour and font style (`tm-0000ff-1`), and each theme given to
+ * Monaco carries a rule for every colour it has.
  *
- * A theme also carries rules for the tokens a language server reports
- * (lib/code-highlight/semantic.ts), which Monaco matches by token type.
+ * invariant: the highlighter's current theme and Monaco's must be the same one.
+ * `applyTextmateTheme` has every open file tokenized again when the theme
+ * changes. Monaco draws one theme at a time, page-wide.
+ *
+ * invariant: a theme also carries rules for the tokens a language server
+ * reports (lib/code-highlight/semantic.ts), which Monaco matches by token type.
  */
 
 import type * as Monaco from 'monaco-editor';
@@ -34,11 +35,14 @@ import {
 } from '@/lib/code-highlight/highlighter';
 import { semanticRules } from '@/lib/code-highlight/semantic';
 
-/** A line longer than this is left plain: one minified line can cost seconds. */
+/** why: a line longer than this is left plain: one minified line can cost seconds. */
 const MAX_LINE = 20_000;
 const LINE_TIME_LIMIT_MS = 500;
 
-/** Bold, italic, underline and strikethrough, by the bit a grammar's answer sets for each. */
+/**
+ * vendor: bold, italic, underline and strikethrough, by the bit a grammar's
+ * answer sets for each.
+ */
 const FONT_BITS: readonly [number, string][] = [
   [1, 'italic'],
   [2, 'bold'],
@@ -51,7 +55,10 @@ const fontStyleOf = (bits: number) =>
     .map(([, name]) => name)
     .join(' ');
 
-/** `#RGB`, `#rrggbbaa` and the rest as the six or eight lower-case digits Monaco's rules take. */
+/**
+ * example: `#RGB`, `#rrggbbaa` and the rest become the six or eight lower-case
+ * digits Monaco's rules take.
+ */
 function bare(color: string): string {
   const digits = color.replace(/^#/, '').toLowerCase();
   return digits.length <= 4 ? [...digits].map((digit) => digit + digit).join('') : digits;
@@ -69,7 +76,10 @@ class LineState implements Monaco.languages.IState {
   }
 }
 
-/** The colours of the highlighter's current theme, by the index a grammar's answer carries. */
+/**
+ * invariant: the colours of the highlighter's current theme, by the index a
+ * grammar's answer carries.
+ */
 let colorMap: string[] = [];
 
 function tokensProvider(
@@ -97,13 +107,15 @@ function tokensProvider(
   };
 }
 
-/** Monaco language id → the grammar that colours it, for the languages the highlighter has. */
+/**
+ * invariant: Monaco language id to the grammar that colours it, for the
+ * languages the highlighter has.
+ */
 const grammarOf = new Map<string, string>();
 
 /**
- * Every Monaco language the highlighter has a grammar for is given it in
- * place of Monaco's own tokenizer. The grammar is fetched when Monaco
- * first meets a file in the language, as Monaco's own would be.
+ * why: the grammar is fetched when Monaco first meets a file in the language,
+ * as Monaco's own would be.
  */
 export function registerTextmateLanguages(
   monaco: typeof Monaco,
@@ -112,7 +124,8 @@ export function registerTextmateLanguages(
   const ids = new Map(
     monaco.languages.getLanguages().map((language) => [language.id, language.id])
   );
-  // The pane's own ids for TypeScript and JavaScript (pane-languages.ts).
+  // why: the pane has its own ids for TypeScript and JavaScript
+  // (pane-languages.ts).
   for (const [language, id] of Object.entries(aliases)) ids.set(id, language);
   for (const [id, language] of ids) {
     const grammar = codeGrammar(language);
@@ -127,18 +140,14 @@ export function registerTextmateLanguages(
   }
 }
 
-/** A pick as a Monaco theme's name, which takes letters, digits and hyphens. */
+/** vendor: a Monaco theme's name takes letters, digits and hyphens. */
 export function monacoThemeName(ref: string): string {
   return `renkei-${ref.replace(/[^a-zA-Z0-9]/g, '-')}`;
 }
 
 const defined = new Set<string>();
 
-/**
- * A loaded theme, defined in Monaco under its pick's name: the theme's
- * editor colours, a rule for each of its token colours in each font
- * style, and its rules for semantic tokens. Null while the theme loads.
- */
+/** invariant: null while the theme loads. */
 export function defineTextmateTheme(
   monaco: typeof Monaco,
   resolved: ResolvedCodeTheme,
@@ -180,14 +189,16 @@ export function defineTextmateTheme(
   return name;
 }
 
-/** The theme the highlighter last resolved colours against, by the highlighter's name for it. */
+/**
+ * invariant: the theme the highlighter last resolved colours against, by the
+ * highlighter's name for it.
+ */
 let current: string | null = null;
 
 /**
- * Make a defined theme the one tokens are coloured against, and have
- * every open file tokenized again: the tokens Monaco holds are named
- * after the last theme's colours. Monaco itself is given the theme by
- * the editor's `theme` prop.
+ * why: every open file is tokenized again because the tokens Monaco holds are
+ * named after the last theme's colours. Monaco itself is given the theme by the
+ * editor's `theme` prop.
  */
 export async function applyTextmateTheme(
   monaco: typeof Monaco,

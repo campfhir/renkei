@@ -1,21 +1,20 @@
 /**
- * The calls a code space's chat makes that a person actually waits
- * for — a commit, a push, a pull request opened, merged or closed, a
- * branch made or removed. The thread folds a reply's tool calls into
- * one collapsed line so that ten file reads read as a line, not a wall;
- * these are the calls that must NOT disappear into that line. They are
- * lifted out of the fold as milestone cards, in order, with a sentence,
- * the headline the tool answered with, and the link it gave. Every other
- * exchange with the git host — reading a file, listing branches or
- * pipelines, a comment on a pull request — folds like any other tool
- * call; and outside a code space nothing is lifted at all (segment.ts
- * asks only there), a word to Bitbucket or GitHub being a tool call like
- * any other. Pure; the icons and the cards live in message-list.tsx.
+ * why: the thread folds a reply's tool calls into one collapsed line so that
+ * ten file reads read as a line, not a wall. The calls a person actually waits
+ * for (a commit, a push, a pull request opened, merged or closed, a branch made
+ * or removed) must not disappear into that line, so they are lifted out of the
+ * fold as milestone cards.
+ *
+ * invariant: outside a code space nothing is lifted at all (segment.ts asks
+ * only there). Pure; the icons and the cards live in message-list.tsx.
  */
 
 import { friendlyToolName } from '@/lib/tool-name';
 
-/** A milestone changes the repository's history or its host: there is no other kind. */
+/**
+ * invariant: a milestone changes the repository's history or its host: there is
+ * no other kind.
+ */
 export type MilestoneKind = 'act';
 
 export type MilestoneState = 'pending' | 'done' | 'failed' | 'waiting';
@@ -337,15 +336,13 @@ const SENTENCES: Record<string, Sentences> = {
   },
 };
 
-/** The prefixes of the git-host tool families whose acts are milestones. */
 const HOST_TOOL_PREFIXES = ['bitbucket_', 'github_'];
 
 /**
- * The git-host verbs a person waits on: a pull request opened, changed,
- * approved, merged, declined or closed; a commit; a branch made or
- * removed. Reads (a file, a diff, a list of branches or pipelines) and
- * the quieter acts (a comment, a task, a pipeline run, a permission
- * grant) are ordinary tool calls and fold with the rest.
+ * invariant: only the git-host verbs a person waits on. Reads (a file, a diff,
+ * a list of branches or pipelines) and the quieter acts (a comment, a task, a
+ * pipeline run, a permission grant) are ordinary tool calls and fold with the
+ * rest.
  */
 const MILESTONE_ACTIONS = new Set([
   'create_pull_request',
@@ -361,18 +358,10 @@ const MILESTONE_ACTIONS = new Set([
   'delete_branch',
 ]);
 
-/** A `_preview` or `_confirm` variant reads as its plain tool. */
 function baseName(name: string): string {
   return name.replace(/_(preview|confirm)$/, '');
 }
 
-/**
- * Whether this call is a milestone: the chat's own git verbs that reach
- * the repository's history or its host, and the `bitbucket_*`/`github_*`
- * acts on pull requests, commits and branches. Everything else — every
- * read, and the host's other acts — is null, and folds.
- */
-/** The code tools that change the branch, the remote, or what is running — the acts worth a line. */
 const CODE_ACTS = new Set([
   'code_git_commit',
   'code_git_push',
@@ -392,7 +381,6 @@ export function milestoneKindOf(name: string): MilestoneKind | null {
   return MILESTONE_ACTIONS.has(base.slice(prefix.length)) ? 'act' : null;
 }
 
-/** The card's own line for a call in this state. */
 export function milestoneSentence(name: string, state: MilestoneState): string {
   const own = SENTENCES[baseName(name)];
   const label = friendlyToolName(name, null);
@@ -414,9 +402,15 @@ export interface MilestoneLink {
 }
 
 export interface MilestoneSummary {
-  /** The result's first line, links flattened to their labels; null when it would not read as one. */
+  /**
+   * invariant: the result's first line, links flattened to their labels; null
+   * when it would not read as one.
+   */
   headline: string | null;
-  /** The first Markdown link in the result that points somewhere over https. */
+  /**
+   * invariant: the first Markdown link in the result that points somewhere over
+   * https.
+   */
   link: MilestoneLink | null;
 }
 
@@ -424,10 +418,11 @@ const HEADLINE_MAX_CHARS = 160;
 const MARKDOWN_LINK = /\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/g;
 
 /**
- * What the tool said, in one line — "Committed on feat/x: 1a2b3c4 Fix
- * the timeout", "Created pull request #12: Fix the timeout" — and the
- * link it gave. Nothing here guesses at identifiers: it is the tool's
- * own first line and the tool's own link, or nothing.
+ * invariant: nothing here guesses at identifiers: it is the tool's own first
+ * line and the tool's own link, or nothing.
+ *
+ * example: "Committed on feat/x: 1a2b3c4 Fix the timeout", "Created pull
+ * request #12: Fix the timeout".
  */
 export function milestoneSummary(resultText: string): MilestoneSummary {
   const links: MilestoneLink[] = [];
@@ -441,8 +436,8 @@ export function milestoneSummary(resultText: string): MilestoneSummary {
   let headline: string | null = null;
   if (first) {
     const flat = first.replace(MARKDOWN_LINK, '$1').trim();
-    // A line that is a document rather than a sentence (JSON, a table
-    // row) has no business as a headline; the details hold it in full.
+    // why: a line that is a document rather than a sentence (JSON, a table row)
+    // has no business as a headline; the details hold it in full.
     if (flat && !/^[{[|]/.test(flat) && !flat.startsWith('```')) {
       headline =
         flat.length > HEADLINE_MAX_CHARS ? `${flat.slice(0, HEADLINE_MAX_CHARS - 1)}…` : flat;

@@ -24,7 +24,7 @@ export function coachMarkFromRow(row: Selectable<CoachMarkProgress>): CoachMarkP
   };
 }
 
-/** The columns an apply writes, besides the key and the first view. */
+/** invariant: the key and the first view are not here; an apply writes neither again. */
 export function coachMarkValues(record: CoachMarkProgressRecord, now: string) {
   return {
     tour_version: record.version,

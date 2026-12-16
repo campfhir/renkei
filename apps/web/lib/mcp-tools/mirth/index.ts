@@ -1,49 +1,46 @@
 /**
- * The mirth_* tools — operator-registered Mirth Connect (NextGen Connect
- * 4.5.2) servers each person connects with their OWN Mirth account
+ * invariant: the servers are operator-registered Mirth Connect (NextGen
+ * Connect 4.5.2) and each person connects with their own Mirth account
  * (Connectors page). An org runs several (dev, test, prod…), so every tool
- * takes the `instanceId` that mirth_list_instances reports. The Mirth
- * server is the sole authorization authority: every operation crosses the
- * authenticated seam to apps/worker-mirth, which logs in as the caller's
- * stored account and lets Mirth judge the request.
+ * takes the `instanceId` that mirth_list_instances reports.
  *
- * What this layer enforces is the person's PERMISSIONS, stored on the
- * connection row (packages/connector-mirth/src/permissions.ts): named
- * grants a person recognises — read channels, deploy channels, delete
- * messages, restore the server… Every tool names one; it registers when
- * the caller holds it on some connected instance and re-checks it on the
- * instance named, per call. Permissions can hide access the person holds;
- * they can never mint any — which is why they are checked here and
- * deliberately not in the worker.
+ * security: the Mirth server is the sole authorization authority. Every
+ * operation crosses the authenticated seam to apps/worker-mirth, which
+ * logs in as the caller's stored account and lets Mirth judge the request.
+ * What this layer enforces is the person's permissions, stored on the
+ * connection row (packages/connector-mirth/src/permissions.ts). Every tool
+ * names one; it registers when the caller holds it on some connected
+ * instance and re-checks it on the instance named, per call. Permissions
+ * can hide access the person holds and can never mint any, which is why
+ * they are checked here and deliberately not in the worker.
  *
- * Coverage: the whole REST API, every route a named tool with its own
- * validated arguments. The curated tools below phrase the everyday
- * operations (channels, deployment, statuses, statistics, messages,
- * events, alerts, code templates, configuration, users, extensions) and
- * unwrap Mirth's wire format into readable lines; every other route is
- * generated from the operation table in @renkei/connector-mirth by
- * operations.ts — one `mirth_<operation>` tool each, with the route's own
- * path, query and body fields as its schema, sharing this file's call
- * path and exposure gate. Nothing on the server is out of reach, and
- * nothing bypasses the gate.
+ * invariant: the whole REST API is covered, every route a named tool with
+ * its own validated arguments. The curated tools below phrase the everyday
+ * operations and unwrap Mirth's wire format into readable lines; every
+ * other route is generated from the operation table in
+ * @renkei/connector-mirth by operations.ts, one `mirth_<operation>` tool
+ * each, sharing this file's call path and exposure gate. Nothing bypasses
+ * the gate.
  *
- * Permanent operations (delete a channel, purge messages, restore the
- * server…) are additionally preview + confirm on a card, whatever the
+ * security: permanent operations (delete a channel, purge messages,
+ * restore the server…) are also preview + confirm on a card, whatever the
  * permission says: a human click sits between the model and the act.
  *
- * An XML document — a channel, an alert, a user as the Administrator
- * exports it — never passes through the model, in either direction
- * (staged-xml.ts): a read stages it in the caller's scratch space and
- * answers the file's id, a write takes the id of a staged file. What a
- * tool builds itself from plain values (the configuration map, the global
- * scripts) is not a document the model writes, and stays an argument.
+ * invariant: an XML document (a channel, an alert, a user as the
+ * Administrator exports it) never passes through the model, in either
+ * direction (staged-xml.ts). A read stages it in the caller's scratch
+ * space and answers the file's id; a write takes the id of a staged file.
+ * What a tool builds itself from plain values (the configuration map, the
+ * global scripts) is not a document the model writes, and stays an
+ * argument.
  *
- * Shape the curated tools by the QUESTION a person asks, not by the route
- * that answers it: "which channels does no alert watch", "what sends to
- * localhost:8888", "who writes to the collector". Such a tool fetches what
- * it needs (several routes if so), reads it in a pure module beside this
- * file (alerts.ts, endpoints.ts) and answers in names, whole — a dump
- * that clips at the character cap is a route tool, not a question tool.
+ * why: the curated tools are shaped by the question a person asks, not by
+ * the route that answers it: "which channels does no alert watch", "what
+ * sends to localhost:8888", "who writes to the collector". Such a tool
+ * fetches what it needs (several routes if so), reads it in a pure module
+ * beside this file (alerts.ts, endpoints.ts) and answers in names, whole.
+ * A dump that clips at the character cap is a route tool, not a question
+ * tool.
  */
 
 import { z } from 'zod';
@@ -111,14 +108,14 @@ import {
   type AlertSummary,
 } from './alerts';
 
-/** The connector key the Mirth capabilities register under. */
 export const MIRTH_MCP_CONNECTOR = 'mirth';
 
 /**
- * The generated tools that reach message content, and how the PHI access
- * trail (lib/phi-access.ts) names what they did. The curated search and
- * read tools record inline; everything else in the operation table is
- * configuration, status or an act, none of it a patient's record.
+ * security: these are the generated tools that reach message content,
+ * mapped to how the PHI access trail (lib/phi-access.ts) names what they
+ * did. The curated search and read tools record inline; everything else in
+ * the operation table is configuration, status or an act, none of it a
+ * patient's record.
  */
 const PHI_OPERATION_ACTIONS: Record<string, PhiAction> = {
   export_messages: 'export',
@@ -127,20 +124,23 @@ const PHI_OPERATION_ACTIONS: Record<string, PhiAction> = {
   get_dicom_message: 'read',
 };
 
-/** Mirth's own PHI audit routes (operations.ts), by what happened. */
+/** vendor: Mirth's own PHI audit routes (operations.ts), by what happened. */
 const MIRTH_AUDIT_PATHS = {
   accessed: '/channels/_auditAccessedPHIMessage',
   queried: '/channels/_auditQueriedPHIMessage',
   exported: '/channels/_auditExportMessages',
 } as const;
 
-/** What the caller may do somewhere: the union of their instances' permissions. */
+/** invariant: the union of the caller's instances' permissions. */
 export interface MirthToolExposure {
   permissions: readonly string[];
 }
 
 const DEFAULT_MAX_CHARS = 60_000;
-/** Bulk channel operations run one request per id; keep the fan-out honest. */
+/**
+ * why: bulk channel operations run one request per id; this bounds the
+ * fan-out.
+ */
 const MAX_BULK_CHANNELS = 50;
 
 type ToolResult = {
@@ -166,7 +166,7 @@ function clip(text: string, maxChars: number): string {
   return `${text.slice(0, maxChars)}\n…[truncated at ${maxChars} of ${text.length} characters]`;
 }
 
-/** "channels: read, deploy; messages: read" — the permissions, grouped by area. */
+/** example: "channels: read, deploy; messages: read". */
 function permissionSummary(permissions: readonly MirthPermission[]): string {
   if (permissions.length === 0) return 'none';
   const byArea = new Map<string, string[]>();
@@ -190,8 +190,8 @@ function instanceLine(connected: ConnectedInstance): string {
 }
 
 /**
- * Phrase a worker refusal or failure for the model. The worker's own
- * messages pass through — they are written user-facing at the source.
+ * why: the worker's own messages pass through, because they are written
+ * user-facing at the source.
  */
 function clientMessage(what: string, error: MirthClientError): string {
   if (error.kind === 'unconfigured') {
@@ -203,7 +203,7 @@ function clientMessage(what: string, error: MirthClientError): string {
   switch (error.type) {
     case 'no_instance':
     case 'not_connected':
-      // One answer for "no such instance" and "not yours": ids must not
+      // security: one answer for "no such instance" and "not yours". Ids must not
       // become an existence oracle for instances others connected.
       return NO_SUCH_INSTANCE;
     case 'login_failed':
@@ -223,7 +223,6 @@ function clientMessage(what: string, error: MirthClientError): string {
   }
 }
 
-/** Phrase a non-2xx answer from Mirth itself. */
 function upstreamMessage(what: string, response: WireApiResponse): string {
   const excerpt = clip(response.body.replace(/\s+/g, ' ').trim(), 400);
   switch (response.status) {
@@ -248,11 +247,10 @@ function parseJson(body: string): unknown {
 }
 
 /**
- * A route whose Mirth type is a bare number (a long or int count, id, or
- * status code) answers either the number itself or, depending on the
- * server, that number wrapped in its Java type name — {"long": N} or
- * {"int": N}, XStream's usual JSON shape for a primitive root. Either way,
- * this is the number as text.
+ * vendor: a route whose Mirth type is a bare number (a long or int count,
+ * id, or status code) answers either the number itself or, depending on
+ * the server, that number wrapped in its Java type name: {"long": N} or
+ * {"int": N}, XStream's usual JSON shape for a primitive root.
  */
 function numericBody(raw: string): string {
   const parsed = parseJson(raw);
@@ -261,7 +259,6 @@ function numericBody(raw: string): string {
   return raw;
 }
 
-/** A short table line from a channel dashboard status. */
 function statusLine(status: Record<string, unknown>): string {
   const stats = isRecord(status.statistics) ? unwrapMap(status.statistics) : {};
   const counts = ['RECEIVED', 'FILTERED', 'QUEUED', 'SENT', 'ERROR']
@@ -278,13 +275,12 @@ function statusLine(status: Record<string, unknown>): string {
 }
 
 function dateOf(value: unknown): string {
-  // Mirth serializes Calendars as {"time": epochMillis, "timezone": "..."}.
+  // vendor: Mirth serializes Calendars as {"time": epochMillis, "timezone": "..."}.
   if (isRecord(value) && typeof value.time === 'number') return new Date(value.time).toISOString();
   if (typeof value === 'number') return new Date(value).toISOString();
   return str(value);
 }
 
-/** Query values a model may pass, dropped when empty. */
 type QueryValue = string | number | boolean | string[] | undefined;
 function queryOf(
   values: Record<string, QueryValue>
@@ -299,7 +295,10 @@ function queryOf(
   return query;
 }
 
-/** Looking names up reveals what exists, so a lookup needs that area's read permission. */
+/**
+ * security: looking names up reveals what exists, so a lookup needs that
+ * area's read permission.
+ */
 const READ_PERMISSION_FOR_KIND: Record<RefKind, MirthPermission> = {
   channel: 'channels.read',
   channel_group: 'channels.read',
@@ -324,14 +323,17 @@ const channelIdField = z
   .string()
   .min(1)
   .describe('The channel id or its name (from mirth_list_channels).');
-/** A connector of the channel the same call names: its metaDataId (0 = source) or its name. */
+/**
+ * invariant: a connector of the channel the same call names, by its
+ * metaDataId (0 = source) or its name.
+ */
 const connectorField = z
   .union([z.number().int().nonnegative(), z.string().min(1)])
   .describe('A connector metaDataId (0 = source, 1.. = destinations) or its name.');
 
 /**
- * A date argument: any ISO 8601 date-time a model writes, checked here and
- * sent to Mirth in the one Calendar form it parses (toMirthDate).
+ * vendor: Mirth parses dates in one Calendar form (toMirthDate). Any ISO
+ * 8601 date-time a model writes is checked here and sent in that form.
  */
 const dateField = (description: string) =>
   z
@@ -339,25 +341,25 @@ const dateField = (description: string) =>
     .refine((value) => toMirthDate(value) !== undefined, 'Expected an ISO 8601 date-time.')
     .optional()
     .describe(`${description} ISO 8601 date-time (e.g. 2026-09-01T00:00:00Z).`);
-/** The Mirth form of a validated date argument, or undefined when it was not given. */
+
 const dateArg = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() ? toMirthDate(value) : undefined;
 
 /**
- * A 32-bit signed integer argument. Some Mirth REST query parameters (event
- * ids, user ids) bind to a Java `int`, not a `long`; a value outside its
- * range fails that binding server-side and Mirth answers 404 rather than a
- * useful error, which reads as "not found" instead of "out of range". This
- * rejects it before the request ever goes out.
+ * vendor: some Mirth REST query parameters (event ids, user ids) bind to a
+ * Java `int`, not a `long`. A value outside its range fails that binding
+ * server-side and Mirth answers 404, which reads as "not found" instead of
+ * "out of range". This rejects it before the request goes out.
  */
 const int32Field = () => z.number().int().min(-2147483648).max(2147483647);
 
 /**
- * The operators Mirth's custom-metadata search recognises. On the wire each
- * predicate is one string "COLUMN operator value" (Mirth's own
- * MetaDataSearch query-param converter splits it back apart); a column name
- * is a SQL-safe identifier, never containing the operator's own spaces, so
- * that join is unambiguous.
+ * vendor: on the wire each predicate of Mirth's custom-metadata search is
+ * one string "COLUMN operator value" (Mirth's own MetaDataSearch
+ * query-param converter splits it back apart).
+ *
+ * invariant: a column name is a SQL-safe identifier and never contains the
+ * operator's own spaces, so that join is unambiguous.
  */
 const METADATA_OPERATORS = [
   '=',
@@ -374,7 +376,6 @@ const METADATA_OPERATORS = [
   'DOES NOT END WITH',
 ] as const;
 
-/** One predicate on a channel's custom metadata column, as a model sees it. */
 const metadataFilterField = z.object({
   column: z
     .string()
@@ -394,7 +395,10 @@ const metadataFilterField = z.object({
     .describe('Ignore case for a text column (default false).'),
 });
 
-/** The message search filters Mirth's GET /channels/{id}/messages accepts, as a model sees them. */
+/**
+ * vendor: the message search filters Mirth's GET /channels/{id}/messages
+ * accepts.
+ */
 const messageFilterFields = {
   minMessageId: z.number().int().optional(),
   maxMessageId: z.number().int().optional(),
@@ -457,7 +461,7 @@ export function registerMirthTools(
   options: { directory?: Directory; xmlFiles?: XmlFiles } = {}
 ): void {
   const xmlFiles = options.xmlFiles ?? sandboxXmlFiles(context);
-  /** Stage a document Mirth answered, named for what it is, and say where it went. */
+
   const stageAnswer = async (what: string, xml: string): Promise<ToolResult> => {
     const name = /<name>([^<]+)<\/name>/.exec(xml)?.[1]?.trim();
     const staged = await xmlFiles.stage(name || what, xml);
@@ -467,10 +471,9 @@ export function registerMirthTools(
     return textResult(stagedLine(name ? `${what} "${name}"` : what, staged));
   };
   /**
-   * The per-call exposure gate for act tools: the caller's own connection,
-   * read fresh, must expose the needed family on THIS instance. An
-   * instance the caller never connected answers the shared not-connected
-   * refusal.
+   * security: the per-call gate for act tools. The caller's own connection,
+   * read fresh, must hold the permission on this instance. An instance the
+   * caller never connected answers the shared not-connected refusal.
    */
   const exposureRefusal = async (
     instanceId: string,
@@ -485,7 +488,10 @@ export function registerMirthTools(
     );
   };
 
-  /** What this caller holds on some connected instance: the registration gate. */
+  /**
+   * invariant: what this caller holds on some connected instance. This is the
+   * registration gate.
+   */
   const granted = new Set<string>(exposure.permissions);
 
   const targetFor = (instanceId: string): MirthTarget | string => {
@@ -494,7 +500,6 @@ export function registerMirthTools(
     return { ...target, instanceId };
   };
 
-  /** One call, with every failure already phrased. */
   const call = async (
     instanceId: string,
     what: string,
@@ -512,10 +517,10 @@ export function registerMirthTools(
   };
 
   /**
-   * Names ↔ ids (resolve.ts). Every tool registered on `server` below gets
-   * its `instanceId` and reference arguments (channelId, alertId, metaDataId…)
-   * resolved from a name before its handler runs, and a legend of the ids
-   * its answer mentions after — so handlers only ever see ids.
+   * invariant: every tool registered on `server` below gets its `instanceId`
+   * and reference arguments (channelId, alertId, metaDataId…) resolved from
+   * a name before its handler runs (resolve.ts), and a legend of the ids its
+   * answer mentions after. So handlers only ever see ids.
    */
   const scope = auth.target();
   const directory =
@@ -525,14 +530,15 @@ export function registerMirthTools(
     listConnected: () => auth.listConnected(),
     directory,
   });
-  // The names the generated preview cards show in place of ids (../lookup.ts).
+  // why: the names the generated preview cards show in place of ids
+  // (../lookup.ts).
   registerMirthPreviewLookups(context, {
     listConnected: () => auth.listConnected(),
     directory,
     xmlFiles,
   });
 
-  /** The instance's name for a card; never its id. */
+  /** invariant: the instance's name for a card, never its id. */
   const instanceLabel = async (instanceId: string): Promise<string> => {
     const connected = await auth.listConnected();
     if (typeof connected === 'string') return 'Mirth Connect';
@@ -542,8 +548,8 @@ export function registerMirthTools(
   };
 
   /**
-   * A tool registers only when the caller holds its permission on some
-   * connected instance — so the tool list tells the truth — and its
+   * security: a tool registers only when the caller holds its permission on
+   * some connected instance, so the tool list tells the truth, and its
    * handler re-checks the permission on the instance named, per call.
    */
   const gated = (permission: MirthPermission): McpServer =>
@@ -569,13 +575,15 @@ export function registerMirthTools(
   };
 
   /**
-   * The PHI access trail: who read which message on which channel, by id,
-   * every time a message tool answers — and, best effort, the same fact
-   * told to Mirth's own event log through its `_audit…PHIMessage` routes,
-   * so an operator reading either audit sees the read. Neither write may
-   * fail the read it describes: the content is already in hand, and a
-   * trail that failed reads would be turned off. The trail insert logs
-   * its own failure (lib/phi-access.ts); the Mirth audit logs here.
+   * security: the PHI access trail records who read which message on which
+   * channel, by id, every time a message tool answers. Best effort, the same
+   * fact is told to Mirth's own event log through its `_audit…PHIMessage`
+   * routes, so an operator reading either audit sees the read.
+   *
+   * invariant: neither write may fail the read it describes. The content is
+   * already in hand, and a trail that failed reads would be turned off. The
+   * trail insert logs its own failure (lib/phi-access.ts); the Mirth audit
+   * logs here.
    */
   const actor = phiActorOf(context);
   const auditInMirth = async (
@@ -645,8 +653,8 @@ export function registerMirthTools(
   };
 
   /**
-   * What the generated, one-tool-per-route half (operations.ts) borrows:
-   * the same call path, the same exposure gate, the same instance names.
+   * invariant: the generated, one-tool-per-route half (operations.ts) uses
+   * the same call path, the same exposure gate and the same instance names.
    */
   const runtime: OperationRuntime = {
     call,
@@ -679,8 +687,6 @@ export function registerMirthTools(
     xmlFiles,
     maxChars: DEFAULT_MAX_CHARS,
   };
-
-  // Read tools — registered for any connection.
 
   server.registerTool(
     'mirth_list_instances',
@@ -1117,7 +1123,7 @@ export function registerMirthTools(
         return textResult(clip(JSON.stringify(one.value, null, 2), DEFAULT_MAX_CHARS));
       }
       const all = await getJson(instanceId, 'read the statistics', '/channels/statistics', {
-        // Mirth reads the repeatable channel filter from the singular key.
+        // vendor: Mirth reads the repeatable channel filter from the singular key.
         ...(ids.length ? { channelId: ids } : {}),
         includeUndeployed: true,
         aggregateStats: true,
@@ -1173,7 +1179,7 @@ export function registerMirthTools(
       const instanceId = str(args.instanceId);
       const ids = Array.isArray(args.channelIds) ? args.channelIds.map(String) : [];
       const all = await getJson(instanceId, 'read the statistics', '/channels/statistics', {
-        // Mirth reads the repeatable channel filter from the singular key.
+        // vendor: Mirth reads the repeatable channel filter from the singular key.
         ...(ids.length ? { channelId: ids } : {}),
         includeUndeployed: true,
         aggregateStats: true,
@@ -1442,7 +1448,7 @@ export function registerMirthTools(
     async (args: Record<string, unknown>) => {
       const found = await getJson(str(args.instanceId), 'read the events', '/events', {
         ...queryOf({
-          // Mirth reads the repeatable level filter from the singular key.
+          // vendor: Mirth reads the repeatable level filter from the singular key.
           level: Array.isArray(args.levels) ? args.levels.map(String) : undefined,
           name: str(args.name) || undefined,
           outcome: str(args.outcome) || undefined,
@@ -1456,7 +1462,8 @@ export function registerMirthTools(
         limit: typeof args.limit === 'number' ? args.limit : 50,
       });
       if (!found.ok) return errText(found.message);
-      // User ids are integers the legend cannot recognise; name them here.
+      // why: user ids are integers the legend cannot recognise, so they are named
+      // here.
       const users = await directory.entries(str(args.instanceId), 'user');
       const usernames = new Map(typeof users === 'string' ? [] : users.map((u) => [u.id, u.name]));
       const lines = unwrapList(found.value).map((event) => {
@@ -1497,7 +1504,7 @@ export function registerMirthTools(
     }
   );
 
-  /** Channel ids → names on an instance; empty when the directory cannot say. */
+  /** invariant: empty when the directory cannot say. */
   const channelNamesOf = async (instanceId: string): Promise<Map<string, string>> => {
     const entries = await directory.entries(instanceId, 'channel');
     return new Map(typeof entries === 'string' ? [] : entries.map((e) => [e.id, e.name]));
@@ -1505,7 +1512,6 @@ export function registerMirthTools(
   const named = (names: Map<string, string>, channelId: string): string =>
     names.has(channelId) ? `${names.get(channelId)} (${channelId})` : channelId;
 
-  /** The alert's actions, one line each, channel recipients named. */
   const actionLines = (alert: AlertSummary, names: Map<string, string>): string[] =>
     alert.actionGroups.flatMap((group, index) => [
       ...(alert.actionGroups.length > 1 ? [`Action group ${index + 1}:`] : []),
@@ -2040,14 +2046,14 @@ export function registerMirthTools(
     }
   );
 
-  // Every route the curated tools do not phrase, one named tool each,
-  // for the permissions this caller holds somewhere.
+  // invariant: every route the curated tools do not phrase gets one named
+  // tool, for the permissions this caller holds somewhere.
   registerOperationTools(server, runtime, granted);
 
-  // Act tools — each behind the permission it names, registered when the
-  // caller holds it somewhere and re-checked per instance on every call.
+  // security: each act tool below sits behind the permission it names,
+  // registered when the caller holds it somewhere and re-checked per
+  // instance on every call.
 
-  /** Run one per-channel POST for a bounded list of ids and report per id. */
   const perChannel = async (
     instanceId: string,
     what: string,
@@ -2488,7 +2494,7 @@ export function registerMirthTools(
         entries.set(key, next);
         changed.push(`${key} = ${next.value}`);
       }
-      // The XML form is the canonical wire shape; it round-trips exactly.
+      // vendor: the XML form is the canonical wire shape; it round-trips exactly.
       const escape = (text: string) =>
         text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
       const xml =
@@ -2603,13 +2609,14 @@ export function registerMirthTools(
   );
 
   /*
-    Destructive operations are preview + confirm only (the fileshare delete
-    shape): deleting a channel or purging a message store has no undo, so
-    the card puts a human click between the model and the irreversible act.
-    Both registrations run through the same handler — the confirm path IS
-    the destructive path — and both re-check the per-instance opt-in,
-    because the card can outlive a change of heart on the connectors page.
-  */
+   * security: destructive operations are preview + confirm only (the
+   * fileshare delete shape). Deleting a channel or purging a message store
+   * has no undo, so the card puts a human click between the model and the
+   * irreversible act. Both registrations run through the same handler, so
+   * the confirm path is the destructive path, and both re-check the
+   * per-instance permission, because the card can outlive a change of heart
+   * on the connectors page.
+   */
 
   const previewGuidance = (what: string) =>
     `${what} is awaiting the user's decision on the preview card. Do not do it another ` +

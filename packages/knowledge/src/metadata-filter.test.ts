@@ -1,7 +1,7 @@
 /**
- * The `key:value` half of knowledge search. What matters: bare words go to
- * the vector and filters go to SQL, with their grouping kept. (What a
- * filter compiles to is the store's: packages/db's metadata-filter test.)
+ * why: what a filter compiles to is the store's to test (packages/db's
+ * metadata-filter test). Here it is only the split: bare words to the
+ * vector, filters to SQL, with their grouping kept.
  */
 
 import { splitQuery, type MetadataFilterExpr } from './metadata-filter';
@@ -15,7 +15,7 @@ const filter = (
   filter: { key, value, operator: extra.operator ?? 'contains', ...extra },
 });
 
-/** The parsed shape bored-logs actually emits for a bare word. */
+/** vendor: the parsed shape bored-logs actually emits for a bare word. */
 const bare = (value: string): MetadataFilterExpr => filter('$message', value);
 
 describe('splitQuery', () => {
@@ -34,8 +34,8 @@ describe('splitQuery', () => {
       nodes: [filter('reporter', 'Evan'), filter('space', 'Engineering')],
     });
     expect(terms).toEqual([]);
-    // Both survive — the caller browses newest-matching rather than
-    // embedding an empty string.
+    // why: both filters survive, and the caller browses newest-matching
+    // rather than embedding an empty string.
     expect(kept?.type).toBe('and');
   });
 
@@ -85,8 +85,8 @@ describe('|| across the two halves', () => {
   });
 
   it('refuses a word OR-ed with a filter instead of quietly ANDing it', () => {
-    // The halves recombine as AND by construction, so this cannot be
-    // honoured — and answering a narrower question without saying so is the
+    // why: the halves recombine as AND by construction, so this cannot be
+    // honoured, and answering a narrower question without saying so is the
     // worst of the options.
     const {
       unsupported,

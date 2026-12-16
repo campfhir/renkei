@@ -1,6 +1,5 @@
 /**
- * `email_classifier_rules`, through the data store
- * (`getDataStore().emailSanitizer`) — content-free sender policy, safe for
+ * security: `email_classifier_rules` is content-free sender policy, safe for
  * an org-admin route to read and write directly.
  */
 
@@ -22,8 +21,8 @@ function isMatchType(value: string): value is ClassifierRule['matchType'] {
 function toRule(row: ClassifierRuleRecord): ClassifierRule {
   return {
     id: row.id,
-    // A row's category/match_type only ever come from upsertClassifierRule's own
-    // literal-union input, so these fallbacks are unreachable in practice — the
+    // why: a row's category/match_type only ever come from upsertClassifierRule's
+    // own literal-union input, so these fallbacks are unreachable in practice. The
     // guard exists because the DB layer can't prove that at the type level.
     category: isCategory(row.category) ? row.category : 'human',
     matchType: isMatchType(row.matchType) ? row.matchType : 'domain',
@@ -75,13 +74,12 @@ export async function upsertClassifierRule(
 }
 
 /**
- * Give a brand-new tenant the shipped starting rules.
+ * why: called at tenant creation; migration 029 does the same for tenants that
+ * already existed. Both are needed, since a migration cannot reach a tenant
+ * created after it ran.
  *
- * Called at tenant creation; migration 029 does the same for tenants that
- * already existed. Both are needed — a migration cannot reach a tenant
- * created after it ran. Idempotent by (matchType, matchValue), so calling
- * it twice is harmless and an admin's edit to a seeded rule is never
- * clobbered.
+ * invariant: idempotent by (matchType, matchValue), so calling it twice is
+ * harmless and an admin's edit to a seeded rule is never clobbered.
  */
 export async function seedDefaultClassifierRules(): Promise<
   Result<{ inserted: number }, 'DB_ERROR'>

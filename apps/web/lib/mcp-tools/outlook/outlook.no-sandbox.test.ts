@@ -1,28 +1,24 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Outlook, with no sandbox to test against. Mirrors
- * sharepoint/sharepoint.no-sandbox.test.ts and onedrive/onedrive.no-sandbox.
- * test.ts — see those for the full reasoning.
+ * vendor: Microsoft Graph is delegated-OAuth-only (MSAL), with no
+ * personal-token equivalent at all, so no real integration test is possible
+ * here yet.
  *
- * Microsoft Graph is delegated-OAuth-only (MSAL), with no personal-token
- * equivalent at all. So there is no real integration test possible here yet;
- * this proves the one thing that IS testable without a sandbox: every
+ * why: this proves the one thing that is testable without a sandbox: every
  * registered tool, driven for real through registerOutlookTools, turns a
- * denied credential into a clean errText() rather than crashing.
- *
- * Every Outlook tool is a live Graph call under the caller's grant — mail
- * is never indexed, so there is no index-backed tool here any more — which
- * is why each one, against `{}` args, produces the denial string.
+ * denied credential into a clean errText() rather than crashing. Every
+ * Outlook tool is a live Graph call under the caller's grant (mail is never
+ * indexed), which is why each one, against `{}` args, produces the denial
+ * string. sharepoint/sharepoint.no-sandbox.test.ts and
+ * onedrive/onedrive.no-sandbox.test.ts do the same.
  */
 
-// ../common's own import of refreshAtlassianTokenDirect transitively pulls
-// in @renkei/db for OTHER exports this suite never touches, and @renkei/db
-// imports kysely, which ships ESM-only and jest's CJS runtime cannot parse.
-// deniedGraphAuth() denies before any handler reaches a real database call,
-// so this mock does nothing useful — it exists purely to keep the module
-// graph parseable, same as every other no-sandbox suite in this codebase.
+// why: ../common's import of refreshAtlassianTokenDirect pulls in @renkei/db,
+// which imports kysely, which ships ESM-only and jest's CJS runtime cannot
+// parse. deniedGraphAuth() denies before any handler reaches a database call,
+// so this mock only keeps the module graph parseable, as in every other
+// no-sandbox suite.
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -78,7 +74,7 @@ async function tools(): Promise<Map<string, Handler>> {
 
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
-/** Every tool registerOutlookTools registers. */
+/** invariant: every tool registerOutlookTools registers. */
 const TOOLS = [
   'outlook_list_mail_folders',
   'outlook_list_messages',

@@ -1,20 +1,15 @@
 /**
- * A project's charter: why the project exists, what done looks like,
- * what is in and out, who decides what, and the risks. It is written in
- * versions. A version is a draft while it is written, waits once it is
- * sent to the sponsors, and is in force when enough of them say yes;
- * the charter in force is the highest approved version, and only one
- * version is open at a time.
+ * invariant: a version is a draft while it is written, waits once it is
+ * sent to the sponsors, and is in force when enough of them say yes. The
+ * charter in force is the highest approved version, and only one version
+ * is open at a time. A suggested change alters nothing until it is
+ * approved.
  *
- * A project has one sponsor or several, and its own rule for how many
- * of them a charter needs: any one (the default), most, or all. The
- * project manager can approve on their behalf, for sponsors who do not
- * use the app; that is recorded as such.
+ * why: the project manager can approve on the sponsors' behalf because
+ * some sponsors do not use the app; that is recorded as such.
  *
- * The manager or product owner writes the first. After that anyone on
- * the project may suggest a change, and nothing changes until it is
- * approved. Nothing here is stored or fetched: the rules are
- * read by the routes that refuse and the screens that hide.
+ * invariant: nothing here is stored or fetched. The rules are read by the
+ * routes that refuse and the screens that hide.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -38,7 +33,7 @@ export const APPROVAL_RULE_LABEL: Record<ApprovalRule, string> = {
   all: 'Every sponsor says yes',
 };
 
-/** How many of `sponsors` sponsors must say yes under the rule: at least one, however few there are. */
+/** invariant: at least one sponsor must say yes, however few there are. */
 export function approvalsNeeded(rule: ApprovalRule, sponsors: number): number {
   if (rule === 'all') return Math.max(1, sponsors);
   if (rule === 'majority') return Math.floor(sponsors / 2) + 1;
@@ -56,7 +51,7 @@ export interface CharterText {
 
 export type CharterList = Exclude<keyof CharterText, 'why'>;
 
-/** The lists of a charter, in the order they are read, each with what to put in it. */
+/** invariant: in the order they are read. */
 export const CHARTER_LISTS: readonly { key: CharterList; label: string; hint: string }[] = [
   { key: 'done', label: 'What done looks like', hint: 'How everyone will know it is finished.' },
   { key: 'inScope', label: 'In scope', hint: 'What this project will deliver.' },
@@ -89,7 +84,6 @@ function lines(value: unknown): string[] {
     .slice(0, CHARTER_MAX_LINES);
 }
 
-/** A charter's text out of anything shaped like one, trimmed to its limits; null for anything else. */
 export function readCharterText(value: unknown): CharterText | null {
   if (!isRecord(value)) return null;
   return {
@@ -102,7 +96,6 @@ export function readCharterText(value: unknown): CharterText | null {
   };
 }
 
-/** A charter's text as it was stored; null when what is there is not one (it could not be opened). */
 export function parseCharter(stored: string): CharterText | null {
   try {
     return readCharterText(JSON.parse(stored));
@@ -114,32 +107,29 @@ export function parseCharter(stored: string): CharterText | null {
 export const charterIsBlank = (text: CharterText): boolean =>
   !text.why && CHARTER_LISTS.every((list) => text[list.key].length === 0);
 
-/** A box of typed lines as a list: one item a line, blanks dropped. */
 export const linesOf = (typed: string): string[] => lines(typed.split('\n'));
 
 export interface CharterView {
   id: string;
   version: number;
   status: CharterStatus;
-  /** Null when it could not be opened. */
+  /** invariant: null when it could not be opened. */
   text: CharterText | null;
-  /** What this version changes, in a line. */
   summary: string | null;
   authorSubject: string;
-  /** ISO instants. */
+  /** invariant: ISO instants. */
   createdAt: string;
   sentAt: string | null;
   decidedBy: string | null;
   decidedAt: string | null;
-  /** The note it was sent back with. */
+  /** invariant: the note it was sent back with. */
   note: string | null;
-  /** Who has said yes to it while it waits, first first. */
+  /** invariant: the subjects who said yes while it waits, first first. */
   approvedBy: string[];
-  /** Approved by the project manager on the sponsors' behalf. */
+  /** invariant: true when the project manager approved on the sponsors' behalf. */
   override: boolean;
 }
 
-/** The charter in force: the highest approved version. */
 export const charterInForce = (charters: readonly CharterView[]): CharterView | null =>
   charters
     .filter((charter) => charter.status === 'approved')
@@ -148,7 +138,6 @@ export const charterInForce = (charters: readonly CharterView[]): CharterView | 
       null
     );
 
-/** The version being written or waiting for the sponsor, if there is one. */
 export const openCharter = (charters: readonly CharterView[]): CharterView | null =>
   charters.find((charter) => charter.status !== 'approved') ?? null;
 
@@ -161,23 +150,20 @@ interface Actor {
 }
 
 interface Chartered {
-  /** The subjects of the project's sponsors. */
+  /** invariant: subjects. */
   sponsors: readonly string[];
   charterApproval: ApprovalRule;
   charters: readonly CharterView[];
 }
 
 export interface ApprovalCount {
-  /** The sponsors who have said yes. A yes from someone no longer a sponsor does not count. */
+  /** invariant: a yes from someone no longer a sponsor does not count. */
   said: string[];
-  /** The sponsors who have not. */
   waiting: string[];
   needed: number;
-  /** Enough have said yes for the charter to be in force. */
   enough: boolean;
 }
 
-/** Where a waiting version stands against the project's rule. */
 export function approvalCount(
   project: Omit<Chartered, 'charters'>,
   charter: CharterView
@@ -192,7 +178,6 @@ export function approvalCount(
   };
 }
 
-/** Why this person may not take this step with the charter, or null when they may. */
 export function charterRefusal(actor: Actor, project: Chartered, step: CharterStep): string | null {
   const open = openCharter(project.charters);
   if (step === 'write') {
@@ -224,13 +209,13 @@ export function charterRefusal(actor: Actor, project: Chartered, step: CharterSt
 }
 
 export interface CharterEvent {
-  /** `"Version 2 approved"`, or the line a change was suggested with. */
+  /** example: `"Version 2 approved"`, or the line a change was suggested with. */
   what: string;
   who: string;
   at: string;
 }
 
-/** What happened to the charter, newest first: each version written, sent, sent back or approved. */
+/** invariant: newest first. */
 export function charterHistory(charters: readonly CharterView[]): CharterEvent[] {
   const events = charters.flatMap((charter): CharterEvent[] => {
     const name = `Version ${charter.version}`;

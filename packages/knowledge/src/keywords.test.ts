@@ -1,7 +1,6 @@
 /**
- * Keyword enrichment: the prompt is bounded, the reply parser is tolerant
- * of the ways a model disobeys "strict JSON", and resolution is enrichment
- * only — every way of being unconfigured yields null, never an error.
+ * invariant: keyword resolution is enrichment only. Every way of being
+ * unconfigured yields null, never an error.
  */
 
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));

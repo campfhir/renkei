@@ -1,15 +1,3 @@
-/**
- * Deployment reports from pipeline steps, with tokens signed here as each
- * host signs them: a GitHub job's token (Renkei as its audience) and a
- * Bitbucket step's (its repository's UUID) land on the code space whose
- * builder wrote one of that repository's pipelines (there is one a
- * branch) — a start, then its outcome on the same row — and everything
- * else is refused with nothing recorded: no token, a token another issuer
- * or key signed, one for another audience or repository, an environment
- * the space does not have. Each report that changes a deployment's
- * status is raised as a change, for the space's people and their agents.
- */
-
 jest.mock('./deployment-changes', () => ({ raiseChange: jest.fn(async () => true) }));
 
 import { SignJWT, createLocalJWKSet, exportJWK, generateKeyPair, type JWTPayload } from 'jose';
@@ -51,16 +39,14 @@ async function token(claims: JWTPayload, key: CryptoKey = signing): Promise<stri
     .sign(key);
 }
 
-/** A branch's pipeline, as the builder keeps it: the checks and the one environment it deploys. */
 const specFor = (environment: string, branch: string) => ({
   checks: [],
   environments: [{ name: environment, branch, steps: [] }],
 });
 
 /**
- * A code space with dev on develop and production on main: its
- * environments, and a pipeline for each branch — main's in a pull request,
- * so the host's name for the repository is known.
+ * why: main's pipeline is in a pull request so the host's name for the
+ * repository is known.
  */
 async function codeSpace(provider: string, fullName: string, repoKey: string): Promise<string> {
   const store = getDataStore();
@@ -281,8 +267,6 @@ describe('a Bitbucket step’s report', () => {
   });
 
   it('is taken for an environment the space has, whichever branch’s pipeline deploys it', async () => {
-    // Only develop has a pipeline here, never put in a pull request: the
-    // report for production still finds the space through that row.
     const store = getDataStore();
     const id = await store.spaces.create({
       ownerSubject: 'auth0|ada',
@@ -310,7 +294,7 @@ describe('a Bitbucket step’s report', () => {
       spaceId: id,
       environment: 'production',
     });
-    // A second branch of dev reports to dev, under the space's spelling.
+
     expect(
       await report(
         await token({ ...claims, branchName: 'feature/intake' }),
@@ -378,7 +362,6 @@ describe('a pipeline written by hand', () => {
     actor: 'jordan',
   };
 
-  /** A code space with its environments and no pipeline built here. */
   async function handmade(name: string, environments: string[]): Promise<string> {
     const store = getDataStore();
     const id = await store.spaces.create({
@@ -434,7 +417,7 @@ describe('a pipeline written by hand', () => {
       runId: 'github:77.1',
       actor: 'jordan',
     });
-    // No pipeline row was made for it along the way.
+
     expect(await getDataStore().ciPipelines.listForSpace(id)).toEqual([]);
   });
 
@@ -460,7 +443,8 @@ describe('a pipeline written by hand', () => {
   it('of two spaces on the repository, the one that has the environment reported gets it', async () => {
     const live = await handmade('live', ['production']);
     const staging = await handmade('staging', ['production', 'staging']);
-    // The one without the environment is the last recorded, so the first asked.
+    // why: the one without the environment is the last recorded, so the first
+    // asked.
     await getDataStore().ciRepoKeys.set(staging, 'github', 'acme/handmade');
     await getDataStore().ciRepoKeys.set(live, 'github', 'acme/handmade');
     const taken = await report(await token(claims), body({ environment: 'staging' }));

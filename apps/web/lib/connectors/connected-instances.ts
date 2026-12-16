@@ -1,8 +1,9 @@
 /**
- * The servers and orgs a person is connected to, by product: what a chat
- * or an agent can be kept to some of (instance-keys.ts withinInstances).
- * Only those the org offers this person, so one outside their audience is
- * never named.
+ * invariant: the servers and orgs a person is connected to, by product: what a
+ * chat or an agent can be kept to some of (instance-keys.ts withinInstances).
+ *
+ * security: only those the org offers this person, so one outside their
+ * audience is never named.
  */
 
 import { resolveAudienceAllows } from './audience';
@@ -10,9 +11,9 @@ import { parseInstanceKey } from './instance-keys';
 import { resolveUserCatalog } from './user-catalog';
 
 export interface ConnectedInstance {
-  /** Its connector key: `mirth:<id>`, `salesforce:<org>`. */
+  /** example: `mirth:<id>`, `salesforce:<org>`. */
   key: string;
-  /** What the Connectors page calls it: "Mirth Connect · Production". */
+  /** example: what the Connectors page calls it, "Mirth Connect · Production". */
   label: string;
 }
 

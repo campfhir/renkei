@@ -1,23 +1,35 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Repository access management. GitHub has no grouping above a
- * repository the way Bitbucket has projects — repositories sit directly
- * under an organization or user account — so this module covers only
- * what carries over: a repository's collaborators and their permission.
+ * vendor: GitHub has no grouping above a repository the way Bitbucket has
+ * projects; repositories sit directly under an organization or user
+ * account. So this module covers only what carries over: a repository's
+ * collaborators and their permission.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { actMeta } from '@renkei/tool-outcomes';
 import type { MCPToolContext } from '../common';
 import type { GitHubAuth } from './github-auth';
-import { arr, describeGitHubFailure, errText, ghJson, moreLine, repoUrl, str, textResult } from './client';
+import {
+  arr,
+  describeGitHubFailure,
+  errText,
+  ghJson,
+  moreLine,
+  repoUrl,
+  str,
+  textResult,
+} from './client';
 import { githubScopeFor } from './scopes';
 
 function repoPath(owner: string, repo: string): string {
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-const ownerArg = z.string().min(1).describe('Account (organization or user) login, from github_list_accounts');
+const ownerArg = z
+  .string()
+  .min(1)
+  .describe('Account (organization or user) login, from github_list_accounts');
 const repoArg = z.string().min(1).describe('Repository name, from github_list_repositories');
 
 export async function registerPermissionTools(
@@ -29,7 +41,8 @@ export async function registerPermissionTools(
     'github_list_repository_collaborators',
     {
       title: 'GitHub · Read — List a repository’s collaborators',
-      description: 'Who has access to a repository, with their permission level (pull, triage, push, maintain, admin).',
+      description:
+        'Who has access to a repository, with their permission level (pull, triage, push, maintain, admin).',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         owner: ownerArg,
@@ -46,7 +59,8 @@ export async function registerPermissionTools(
       );
       if (!result.ok) return errText(result.error);
       const lines = arr(result.body).map(
-        (collaborator) => `${str(collaborator.login)} — ${str(collaborator.role_name) || 'collaborator'}`
+        (collaborator) =>
+          `${str(collaborator.login)} — ${str(collaborator.role_name) || 'collaborator'}`
       );
       if (lines.length === 0) return textResult('No collaborators.');
       return textResult(lines.join('\n') + moreLine(result.hasMore, 'raise max to see more.'));
@@ -82,7 +96,10 @@ export async function registerPermissionTools(
       const url = repoUrl(owner, repo);
       return {
         content: [
-          { type: 'text' as const, text: `Granted ${str(args.permission)} on ${repo} to ${username}.` },
+          {
+            type: 'text' as const,
+            text: `Granted ${str(args.permission)} on ${repo} to ${username}.`,
+          },
         ],
         _meta: actMeta({ id: username, url: `${url}/settings/access` }),
       };
@@ -93,7 +110,8 @@ export async function registerPermissionTools(
     'github_revoke_repository_permission',
     {
       title: 'GitHub · Act — Revoke repository access',
-      description: 'Remove a collaborator’s access to a repository. Access held another way — org-wide or via a team — is untouched.',
+      description:
+        'Remove a collaborator’s access to a repository. Access held another way — org-wide or via a team — is untouched.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         owner: ownerArg,
@@ -110,7 +128,9 @@ export async function registerPermissionTools(
       );
       if (!response.ok) return errText(await describeGitHubFailure(response));
       return {
-        content: [{ type: 'text' as const, text: `Revoked ${username}'s access to ${str(args.repo)}.` }],
+        content: [
+          { type: 'text' as const, text: `Revoked ${username}'s access to ${str(args.repo)}.` },
+        ],
         _meta: actMeta({ id: username }),
       };
     }

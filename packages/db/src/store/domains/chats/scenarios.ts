@@ -4,7 +4,7 @@ import { ANN, BOB, CAT, CHAT, SPACE, at, chatWorld, uid } from './fixtures';
 
 const fixture = chatWorld();
 const ids = (rows: { id: string }[]) => rows.map((row) => row.id);
-/** What a write leaves behind, without the timestamps it set to now. */
+/** why: a write sets the timestamps to now. */
 const settled = (chat: { title: string | null; spaceId: string | null } | null) =>
   chat && {
     title: chat.title,

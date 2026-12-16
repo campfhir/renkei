@@ -1,10 +1,6 @@
 /**
- * A sub-agent's run against a real database (skipped without
- * DATABASE_URL): the model it ran on (migration 118) is kept with the run
- * and read back with the config's label as it is today — and stands on
- * its name columns alone once that config is gone. Content sealing is
- * stood in for: no content key here, and the envelope is the crypto
- * package's concern.
+ * why: content sealing is stood in for. There is no content key here, and
+ * the envelope is the crypto package's concern.
  */
 
 jest.mock('./content-crypto', () => ({
@@ -18,7 +14,7 @@ import { closeDataStore, getDataStore } from '@renkei/db';
 import { createSubagentRun, finishSubagentRun, getSubagentRunByCall } from './subagent-runs';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -29,7 +25,7 @@ const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 maybe('chat_subagent_runs model', () => {
   const suiteId = randomUUID();
   const subject = `owner-${suiteId.slice(0, 8)}`;
-  // Labels are unique organization-wide: this suite's is its own.
+  // invariant: labels are unique organization-wide, so this suite's is its own.
   const fastLabel = `Fast model ${suiteId}`;
   const fastModelId = randomUUID();
   let chatId = '';
@@ -66,7 +62,7 @@ maybe('chat_subagent_runs model', () => {
   });
 
   afterAll(async () => {
-    // The chat's turns and sub-agent runs go with it.
+    // invariant: the chat's turns and sub-agent runs go with it.
     const store = getDataStore();
     await store.chats.delete(subject, chatId);
     await store.llmModels.delete(fastModelId);
@@ -105,7 +101,6 @@ maybe('chat_subagent_runs model', () => {
       label: fastLabel,
     });
 
-    // The config removed: the run still says what answered, by name.
     expect(await getDataStore().llmModels.delete(fastModelId)).toBe(true);
     const later = await getSubagentRunByCall(chatId, 'toolu_fast', testCipher);
     expect(later?.model).toEqual({ provider: 'anthropic', model: 'claude-haiku-4-5', label: null });

@@ -1,9 +1,7 @@
 /**
- * chat_memory_remember / chat_memory_forget / chat_memory_list — a
- * person's own memory, carried across every chat they own. Offered only
- * outside a space (a space chat writes the space's memory instead,
- * via memory-tools.ts, which every other member of the space also
- * reads) and only when the org is not read-only.
+ * invariant: a person's own memory, carried across every chat they own. A
+ * chat in a space writes the space's memory instead (memory-tools.ts),
+ * which every other member of the space also reads.
  */
 
 import { appendUserMemory, forgetUserMemory, readUserMemory } from './user-memory';

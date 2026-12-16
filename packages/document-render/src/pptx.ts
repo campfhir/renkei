@@ -1,12 +1,11 @@
 /**
- * Blocks → a slide deck, with pptxgenjs. Markdown has no slides, so the
- * rule is the one people already use in outlines: every level-1 or
- * level-2 heading starts a slide titled by it; what follows until the
- * next such heading is that slide's body. A leading level-1 heading
- * whose body is nothing but a paragraph or two becomes a title slide.
- * Bullets keep their nesting, a table becomes a slide table, code goes
- * in a monospace box, and body text shrinks to fit rather than overflow.
- * With no headings at all, one slide carries everything.
+ * why: Markdown has no slides, so the rule is the one people already use in
+ * outlines. Every level-1 or level-2 heading starts a slide titled by it,
+ * and what follows until the next such heading is that slide's body.
+ *
+ * invariant: a leading level-1 heading whose body is nothing but a
+ * paragraph or two becomes a title slide. With no headings at all, one
+ * slide carries everything. Body text shrinks to fit rather than overflow.
  */
 
 import PptxGenJS from 'pptxgenjs';
@@ -93,7 +92,6 @@ function listRuns(items: ListItem[], ordered: boolean, level: number, out: TextP
   }
 }
 
-/** Body blocks → the text runs of one text box, with slide-level lines broken. */
 function bodyRuns(blocks: Block[]): TextProps[] {
   const out: TextProps[] = [];
   for (const block of blocks) {
@@ -139,7 +137,7 @@ function bodyRuns(blocks: Block[]): TextProps[] {
         out.push({ text: '', options: { breakLine: true } });
         break;
       case 'table':
-        // Tables get their own box; see addSlide.
+        // why: tables get their own box; see addSlide.
         break;
     }
   }

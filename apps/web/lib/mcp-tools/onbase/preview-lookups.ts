@@ -1,14 +1,12 @@
 /**
- * The names behind the ids an OnBase act's preview card carries (see
- * ../lookup.ts): a document's name, and the document type / keyword type /
- * group an argument names by id or by name. Each lookup reads (one document,
- * or the connector's own cached catalogs) and a failure just leaves the name
- * out, so the card says "a document" rather than an id.
+ * invariant: a lookup only reads (one document, or the connector's own
+ * cached catalogs), and a failure leaves the name out, so the card says
+ * "a document" rather than an id.
  *
- * What the call gives is "a name or an id" for most of these, so each entry
- * is keyed by the value as given and answers the catalog's own name for it.
+ * why: what the call gives is "a name or an id" for most of these, so each
+ * entry is keyed by the value as given and answers the catalog's own name
+ * for it.
  */
-
 import type { MCPToolContext } from '../common';
 import { registerPreviewLookups } from '../lookup';
 import { nameKey, records, strings, text, type Args, type Names } from '../previews/card';
@@ -20,9 +18,9 @@ export interface CatalogEntry {
 }
 
 export interface OnbasePreviewDeps {
-  /** One catalog's entries; a string is a refusal. */
+  /** invariant: a string is a refusal. */
   catalog(kind: string): Promise<CatalogEntry[] | string>;
-  /** The name of one document, or '' when it cannot be read. */
+  /** invariant: '' when the document cannot be read. */
   documentName?(id: string): Promise<string>;
 }
 
@@ -58,7 +56,6 @@ async function namesFor(deps: OnbasePreviewDeps, wants: Want[]): Promise<Names> 
 
 const one = (value: unknown): string[] => (text(value) ? [text(value)] : []);
 
-/** Document Management API: documents, and the types on a document's cards. */
 export function registerOnbasePreviewLookups(
   context: MCPToolContext,
   deps: OnbasePreviewDeps
@@ -105,7 +102,6 @@ export function registerOnbasePreviewLookups(
   });
 }
 
-/** Administration API: the catalogs its arguments name by id or by name. */
 export function registerOnbaseAdminPreviewLookups(
   context: MCPToolContext,
   deps: OnbasePreviewDeps

@@ -1,20 +1,16 @@
 /**
- * The pipeline builder's assistant, answered in the background so the
- * page holds no request open while the model reads the repository and
- * thinks (that can take minutes). The salesforce-admin apply job's shape:
+ * why: answered in the background so the page holds no request open while the
+ * model reads the repository and thinks (that can take minutes). The POST
+ * writes a job row and answers 202 with its id, the work runs in `after()`, and
+ * the GET reads the row: the salesforce-admin apply job's shape.
  *
- *   POST …/pipeline-builder/assistant          a job row, then 202 { jobId };
- *                                              the work runs in `after()`
- *   GET  …/pipeline-builder/assistant/[jobId]  the row: running with its
- *                                              step, or the answer, or why not
+ * invariant: the question lives only in the process working on it; the row
+ * holds what it is doing (`step`) and, at the end, the answer or the error.
+ * Each step is also the heartbeat: a running job silent for STALE_MS reads as
+ * interrupted (its process went away in a deploy or a restart), so a page never
+ * waits forever, and asking again is the remedy. Jobs are kept a day.
  *
- * The question lives only in the process working on it; the row holds what
- * it is doing (`step`) and, at the end, the answer or the error. Each step
- * is also the heartbeat: a running job silent for STALE_MS reads as
- * interrupted (its process went away — a deploy, a restart), so a page
- * never waits forever, and asking again is the remedy. Jobs are kept a day.
- *
- * Every model call goes to the usage ledger under purpose
+ * invariant: every model call goes to the usage ledger under purpose
  * `pipeline_assistant`, attributed to the person who asked (meteredComplete).
  */
 
@@ -31,7 +27,7 @@ import {
   type AssistantReply,
 } from './pipeline-assistant';
 
-/** A running job this long without a step is taken as interrupted. */
+/** invariant: a running job this long without a step is taken as interrupted. */
 export const STALE_MS = 5 * 60 * 1000;
 const KEEP_MS = 24 * 60 * 60 * 1000;
 export const INTERRUPTED =
@@ -41,17 +37,14 @@ const jobs = () => getDataStore().ciAssistantJobs;
 
 export type AssistantJobView =
   | { status: 'running'; step: string | null }
-  /** The AssistantReply finishJob wrote, as stored. */
   | { status: 'succeeded'; answer: Json }
   | { status: 'failed'; error: string };
 
-/** An answer as the job stores it: its JSON round trip. */
 function asJson(reply: AssistantReply): Json {
   const value: Json = JSON.parse(JSON.stringify(reply));
   return value;
 }
 
-/** A job as the page reads it, `now` deciding whether a silent one was interrupted. */
 export function jobView(job: CiAssistantJobRecord, now: Date): AssistantJobView {
   if (job.status === 'running') {
     return now.getTime() - job.updatedAt.getTime() > STALE_MS
@@ -64,10 +57,7 @@ export function jobView(job: CiAssistantJobRecord, now: Date): AssistantJobView 
   return { status: 'failed', error: job.error ?? 'The assistant did not answer.' };
 }
 
-/**
- * The model's `complete`, each answered call written to the usage ledger
- * as this person's spend. A failed write never fails the call.
- */
+/** invariant: a failed write to the usage ledger never fails the call. */
 export function meteredComplete(
   llm: Pick<ResolvedLlm, 'provider' | 'providerName' | 'model' | 'modelConfigId'>,
   subject: string
@@ -97,7 +87,6 @@ export function meteredComplete(
   };
 }
 
-/** Start a job for this person and space (and drop yesterday's). */
 export async function startAssistantJob(
   id: string,
   subject: string,
@@ -108,7 +97,6 @@ export async function startAssistantJob(
   await jobs().create({ id, subject, spaceId, step: 'Starting' }, now);
 }
 
-/** One of this person's jobs on this space, as the page reads it; null when there is none. */
 export async function readAssistantJob(
   subject: string,
   spaceId: string,
@@ -120,8 +108,8 @@ export async function readAssistantJob(
 }
 
 /**
- * Work the question out and write the outcome to the job. Never throws:
- * whatever goes wrong ends the job with words the page shows.
+ * invariant: never throws. Whatever goes wrong ends the job with words the page
+ * shows.
  */
 export async function runAssistantJob(
   id: string,

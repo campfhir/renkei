@@ -1,27 +1,20 @@
 /**
- * Email preview card.
+ * invariant: the outlook_*_preview tool's handler has already created a
+ * real Graph draft, and this card shows exactly that draft. Discard
+ * deletes it. Edits ride to the confirm tool as overrides and are PATCHed
+ * onto the draft before it goes out.
  *
- * Rendered by the outlook_*_preview tools: their handler has already created
- * a real Graph draft, and this card shows exactly that draft. Send runs the
- * app-only outlook_send_draft_confirm; Discard runs
- * outlook_discard_draft_confirm and deletes the draft. Every card is
- * editable — edits ride to the confirm tool as overrides and are PATCHed
- * onto the draft before it goes out. A reply/reply-all/forward's own text
- * is the exception to PATCHing: Graph's draft body is that text and the
- * quoted thread as one, so an edited comment goes to the confirm tool with
- * the message it answers (`messageId`) and the draft is rebuilt from it.
+ * vendor: Graph's draft body for a reply, reply-all or forward is the
+ * person's text and the quoted thread as one, so that text cannot be
+ * PATCHed: an edited comment goes to the confirm tool with the message it
+ * answers (`messageId`) and the draft is rebuilt from it.
  *
- * "Send later" picks a moment and turns Send into Schedule: the confirm tool
- * gets a `sendAt` and Exchange holds the message in the Outbox until then.
+ * vendor: given a `sendAt`, Exchange holds the message in the Outbox until
+ * then.
  *
- * Bodies are Markdown. The editable textarea holds the Markdown source
- * (what the confirm tool renders on send); a read-only body shows the
- * server's rendering of it, so the user sees the email as it will arrive.
- *
- * What the card shows, which fields are editable, what Send and Discard
- * call and what each answer leaves are decided in email-compose.model.ts
- * (tested beside it); this file draws that, reads the fields and the
- * clock, and makes the calls.
+ * invariant: bodies are Markdown. The editable textarea holds the source
+ * the confirm tool renders on send; a read-only body shows the server's
+ * rendering of it, so the user sees the email as it will arrive.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';
@@ -109,11 +102,11 @@ function render(bridge: WidgetBridge, result: ToolResult): void {
     );
   }
 
-  // A time the model picked arrives as a UTC instant; the picker works in the
+  // why: a time the model picked arrives as a UTC instant; the picker works in the
   // viewer's local clock, so it is shown there. A time that has already
   // passed is left off rather than pre-filled into a refusal.
   const suggested = suggestedSendFields(draft.sendAt, Date.now());
-  // Date and time are two inputs: a native date-time control is wider than a
+  // why: date and time are two inputs. A native date-time control is wider than a
   // phone column and is hard to fill by hand, while each half is a plain field.
   const sendDate = inputField('Send date (optional)', suggested?.day ?? '');
   sendDate.input.type = 'date';

@@ -1,20 +1,19 @@
 /**
- * What happens after a run finishes: chained agents and the failure
- * notification event.
+ * security: chaining is authorized on the target. Agent B runs after agent
+ * A only because B's owner attached an "after A" trigger.
  *
- * Chaining is authorized on the TARGET — agent B runs after agent A only
- * because B's owner attached an "after A" trigger — and guarded in
- * createAgentRun: the child's lineage carries every ancestor agent id, so
- * A→B→A refuses at the second A, and depth stops at the org's ceiling. A
- * refused chain lands on the target trigger's last_error, where its owner
- * looks.
+ * invariant: the child's lineage carries every ancestor agent id
+ * (createAgentRun), so A→B→A refuses at the second A, and depth stops at
+ * the org's ceiling. A refused chain lands on the target trigger's
+ * last_error, where its owner looks.
  *
- * Failures become an ordinary `agents/run.failed` event on the interactive
- * queue: notification delivery (owner's Outlook mail, WebEx DM) belongs to
- * the interactive worker, which owns those connector paths.
+ * why: a failure becomes an ordinary `agents/run.failed` event on the
+ * interactive queue, because notification delivery (the owner's Outlook
+ * mail, WebEx DM) belongs to the interactive worker, which owns those
+ * connector paths.
  *
- * There is deliberately NO automatic thread reply here: an agent that
- * should answer in the triggering room stages that reply itself
+ * why: there is no automatic thread reply here. An agent that should
+ * answer in the triggering room stages that reply itself
  * (webex_send_message with trigger.roomId/messageId), where the owner
  * controls whether and what it says.
  */
@@ -29,8 +28,8 @@ import { notifyChatAsker } from './chat-ask-notification';
 import { AWAITING_TEAMMATE } from './teammates';
 
 /**
- * A bot that handed part of its task to this one and is waiting for the
- * answer (teammates.ts, the engine's hand-off pause) is woken now, however
+ * why: a bot that handed part of its task to this one and is waiting for
+ * the answer (teammates.ts, the engine's hand-off pause) is woken however
  * this run ended: its re-entry reads what this run wrote. A wake that is
  * not queued is not lost: the waiting run's own deadline wakes it.
  */
@@ -61,16 +60,13 @@ async function wakeWaitingParent(producer: QueueProducer, run: FinalizedRun): Pr
 
 export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer: QueueProducer) {
   return async function onFinalized(run: FinalizedRun): Promise<void> {
-    // A quiet stop is the run ASKING for invisibility: no notification,
-    // no chained agents. History still has it; nothing else. A 'stopped'
-    // run (nothing to do) is quiet by construction — and guarded here
-    // explicitly too, because nothing was done to notify or chain from.
-    // 'canceled' is the same story from the other direction: someone
-    // outside the run asked it to stop, so they already know — engine.ts
-    // always pairs it with quiet: true, but the status check stays here
-    // as a second, explicit guard against ever chaining from one.
-    // Whoever asked from a chat hears the answer, a quiet one included:
-    // it is the reply to what they asked, not a notice about the agent.
+    // why: a quiet stop is the run asking for invisibility: no notification,
+    // no chained agents, only history. A 'stopped' run did nothing to notify
+    // or chain from. A 'canceled' run was stopped by someone outside it, who
+    // already knows; engine.ts always pairs it with quiet: true, and the
+    // status check stays as a second guard against ever chaining from one.
+    // Whoever asked from a chat hears the answer, a quiet one included: it
+    // is the reply to what they asked, not a notice about the agent.
     await notifyChatAsker(run);
     await wakeWaitingParent(agentProducer, run);
     const agent = await agentAttrs(run.agentId);
@@ -87,9 +83,9 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
       return;
     }
 
-    // The failure notice is mailed from the owner's own mailbox, and the
-    // organization's bot has no owner and no mailbox: whoever it worked
-    // for has the notice in their feed, and the admins see it on its page.
+    // why: the failure notice is mailed from the owner's own mailbox, and the
+    // organization's bot has no owner and no mailbox. Whoever it worked for
+    // has the notice in their feed, and the admins see it on its page.
     if (run.status === 'failed' && isOrganizationBot(run.ownerSubject)) return;
 
     if (run.status === 'failed') {
@@ -117,7 +113,7 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
       return;
     }
 
-    // The parent run's chain state seeds the children's guards.
+    // why: the parent run's chain state seeds the children's guards.
     const store = getDataStore();
     const parent = await store.agentRuns.findChainLink(run.runId);
     const parentLineage = Array.isArray(parent?.lineage)
@@ -129,7 +125,8 @@ export function createFinalizeHook(agentProducer: QueueProducer, eventsProducer:
     const chained = await store.agents.listChainTargets(run.agentId);
 
     for (const trigger of chained) {
-      // The chained agent and its owner, for the lines createAgentRun writes.
+      // why: the chained agent and its owner are for the lines createAgentRun
+      // writes.
       const chainedAgent = await agentAttrs(trigger.agentId);
       const produced = [
         ...(run.vars.summary ? [`Its summary: ${run.vars.summary}`] : []),

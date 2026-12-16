@@ -1,17 +1,9 @@
 /**
- * Pipeline-secrets card.
- *
- * Rendered by code_pipeline_request_secrets: a chat drafting a pipeline
- * names the secrets it needs (a deploy token, an API key) and this card
- * asks the person for their values. Save runs the app-only
- * code_pipeline_secrets_confirm, which writes them to the host as secrets
- * — sealed for GitHub, secured for Bitbucket — so a value goes from this
- * card to the host and is never in the chat's transcript or a model's
- * context; the chat is told which names were set.
- *
- * What the card shows, what Save sends and what each answer leaves are
- * decided in secrets-request.model.ts (tested beside it); this file draws
- * that, reads the fields and makes the call.
+ * security: Save runs the app-only code_pipeline_secrets_confirm, which
+ * writes the values to the host as secrets (sealed for GitHub, secured for
+ * Bitbucket). A value goes from this card to the host and is never in the
+ * chat's transcript or a model's context; the chat is told only which
+ * names were set.
  */
 
 import { WidgetBridge, resultText, type ToolResult } from './bridge';

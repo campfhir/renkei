@@ -5,7 +5,7 @@ const T0 = '2026-03-01T09:00:00.000Z';
 const T1 = '2026-03-01T09:05:00.000Z';
 const T2 = '2026-03-02T09:00:00.000Z';
 
-/** Each record made is a moment later than the last, as a browser's would be. */
+/** why: each record made is a moment later than the last, as a browser's would be. */
 let clock = Date.parse('2026-03-01T08:00:00.000Z');
 const record = (over: Partial<CoachMarkRecord>): CoachMarkRecord => ({
   tourId: 'welcome',
@@ -176,12 +176,10 @@ describe('applyCoachMarkEvent', () => {
   it('ignores a report that happened before the last one applied, whatever it says', () => {
     const viewed = record({ event: 'viewed' });
     const dismissed = record({ event: 'dismissed', step: 1 });
-    // The dismissal lands first; the 'viewed' that preceded it straggles in.
     const settled = applyCoachMarkEvent(null, dismissed, T1);
     const after = applyCoachMarkEvent(settled, viewed, T1);
     expect(after).toBe(settled);
     expect(after.status).toBe('dismissed');
-    // A genuinely new pass, later on the clock, does open.
     const replay = applyCoachMarkEvent(after, record({ event: 'viewed' }), T2);
     expect(replay.status).toBe('viewed');
     expect(replay.viewCount).toBe(2);

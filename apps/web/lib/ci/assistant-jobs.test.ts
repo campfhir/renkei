@@ -1,10 +1,3 @@
-/**
- * The pipeline assistant in the background: a job runs with its steps
- * readable as it goes, ends with the answer or why there is none, is
- * read only by the person who asked on that space, and one silent for
- * minutes reads as interrupted.
- */
-
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
 }));

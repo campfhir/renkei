@@ -1,10 +1,3 @@
-/**
- * The runner's TurnStore over the real tables — the only place the loop's
- * "append a row", "flush the row", "am I canceled", "the turn is over"
- * touch Kysely. Token spend goes to the shared ledger under purpose
- * 'chat', attributed to the person whose turn it was.
- */
-
 import { recordLlmCall, type LlmCallModel } from '@renkei/agents/runs';
 import { getOrgSettings } from '@renkei/settings';
 import { logger } from '@/lib/logger';
@@ -29,9 +22,10 @@ import type { AttachmentView } from './views';
 import type { ContentCipher } from './content-crypto';
 
 /**
- * The largest file a chat keeps, read from the org's attachment limit: a
- * tool's file beyond this is not kept; the model saw what it saw. A tool
- * that reads bytes back from somewhere else to hand over
+ * invariant: a tool's file beyond the org's attachment limit is not kept; the
+ * model saw what it saw.
+ *
+ * why: a tool that reads bytes back from somewhere else to hand over
  * (chat_attach_from_sandbox) checks against it first, so it can say why
  * rather than hand over nothing.
  */
@@ -44,15 +38,15 @@ export function createTurnStore(scope: {
   chatId: string;
   turnId: string;
   subject: string;
-  /** For the permission notification's wording; null before the first reply names the chat. */
+  /** invariant: null before the first reply names the chat. */
   chatTitle: string | null;
-  /** The model this turn runs on, stamped on every ledger row it writes. */
+
   model: LlmCallModel | null;
-  /** The chat's cipher: every row this turn writes is sealed under it. */
+  /** invariant: every row this turn writes is sealed under it. */
   cipher: ContentCipher;
   /**
-   * Whether the turn has sub-agents working in the background as it ends
-   * (start-turn.ts's holds): their runs are still running, and say so.
+   * invariant: true while sub-agents started in the background are still
+   * working as the turn ends (start-turn.ts's holds).
    */
   hasBackgroundWork?: () => boolean;
 }): TurnStore {
@@ -78,7 +72,7 @@ export function createTurnStore(scope: {
     },
     async finishTurn(outcome) {
       await finishTurn(scope.turnId, outcome);
-      // A sub-agent still marked running now has no turn to report to —
+      // why: a sub-agent still marked running now has no turn to report to,
       // unless it was started in the background, to work on past this
       // turn's end and report to its task: its run closes itself.
       if (!scope.hasBackgroundWork?.()) await interruptSubagentRunsOfTurn(scope.turnId);
@@ -86,7 +80,7 @@ export function createTurnStore(scope: {
     },
     async suspendTurn(iterations) {
       await suspendTurn(scope.turnId, iterations);
-      // A sub-agent in flight dies with this process; the resumed turn
+      // why: a sub-agent in flight dies with this process; the resumed turn
       // is told its delegation was interrupted and delegates again.
       await interruptSubagentRunsOfTurn(scope.turnId);
     },
@@ -104,7 +98,7 @@ export function createTurnStore(scope: {
         ...(usage.cacheWriteInputTokens !== undefined
           ? { cacheWriteInputTokens: usage.cacheWriteInputTokens }
           : {}),
-        // A sub-agent on a model of its own says so; everything else is the turn's.
+        // invariant: a model given here is a sub-agent's own; null means the turn's.
         model: model ?? scope.model,
       });
     },
@@ -115,8 +109,8 @@ export function createTurnStore(scope: {
         name: ask.name,
         requestedAt: ask.requestedAt,
       });
-      // Fire-and-forget: the row above is what the wait reads; this is
-      // reach for a person who is not looking at the chat.
+      // why: fire-and-forget, because the row above is what the wait reads; this
+      // is reach for a person who is not looking at the chat.
       notifyChatToolPermission({
         ownerSubject: scope.subject,
         chatId: scope.chatId,
@@ -143,7 +137,7 @@ export function createTurnStore(scope: {
           contentType: file.mediaType,
           bytes: Buffer.from(file.dataBase64, 'base64'),
           maxBytes,
-          // Tool output was redacted at the MCP boundary already.
+          // why: tool output was redacted at the MCP boundary already.
           redactor: null,
           cipher: scope.cipher,
           key: { kind: 'chat', ref: scope.chatId },
@@ -152,10 +146,10 @@ export function createTurnStore(scope: {
         });
         if (created.ok) {
           kept.push(toAttachmentView(created.val));
-          // Its summary and keywords for the library's search: the ones
-          // the model gave as it wrote the file, stored as they are; else
-          // asked of the organization's model once the turn's response is
-          // out of the way (or, on a turn served by no request, beside it).
+          // why: the summary and keywords the model gave as it wrote the file are
+          // stored as they are. Without them the organization's model is asked
+          // only once the turn's response is out of the way (or, on a turn
+          // served by no request, beside it).
           if (file.digest) await storeDigest(created.val.id, file.digest);
           else deferDigest(scope.subject, [created.val], after);
         } else if (created.err.type !== 'UNCONFIGURED') {

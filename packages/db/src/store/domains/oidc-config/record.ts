@@ -20,7 +20,7 @@ export function oidcConfigFromRow(row: {
   };
 }
 
-/** The columns a save replaces on an existing row (undefined ones are left alone). */
+/** invariant: on an existing row a save leaves an undefined column alone. */
 export function oidcConfigPatch(config: OidcConfigInput) {
   return {
     issuer: config.issuer,

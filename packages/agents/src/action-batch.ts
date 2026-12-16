@@ -1,55 +1,46 @@
 /**
- * Staged actions — how an agent changes anything.
+ * security: an agent's own token cannot reach a tool that changes a system.
+ * The run stages those calls in one `stage_actions` batch, and a SEPARATE
+ * executor (the agents worker's `actions` job, under its own token) runs an
+ * accepted batch, so this path is the only way an act call happens.
  *
- * An agent run may call read tools freely, but it never calls a tool that
- * changes a system. It STAGES those calls instead: one `stage_actions` call
- * proposes an ordered batch (a single action or a series — "create the
- * ticket, then comment on the thread"), each with the reason it is part of
- * the plan. Staging ends the agent's turn and hands control away:
+ * invariant: staging ends the agent's turn. The engine writes an
+ * `agent_action_batches` row ('proposed') and raises ONE card for the whole
+ * batch, or accepts it on the owner's behalf when the agent auto-accepts
+ * and nothing requires a person (act-approval.ts). The executor runs the
+ * actions in order, stops at the first failure, records each outcome on the
+ * batch and hands the run back; the `stage_actions` call returns that
+ * report.
  *
- *   1. the engine writes an `agent_action_batches` row ('proposed') and
- *      either raises ONE card for the whole batch, or — when the agent
- *      auto-accepts and nothing requires a person (act-approval.ts) —
- *      accepts it on the owner's behalf;
- *   2. an accepted batch is run by a SEPARATE executor (the agents
- *      worker's `actions` job, under its own token), in order, stopping at
- *      the first failure — the agent's own token cannot reach these tools
- *      at all, so the only way an act call happens is this path;
- *   3. the executor records each action's outcome on the batch and hands
- *      the run back; the agent's `stage_actions` call returns that report
- *      and the agent carries on — adjusting, retrying, or finishing.
+ * invariant: while the batch waits and runs, the run's active-time clock is
+ * stopped: control is out of the agent's hands.
  *
- * While the batch waits and runs, the run's active-time clock is stopped:
- * control is out of the agent's hands.
- *
- * This module is the shape both sides agree on, and pure.
+ * invariant: pure. This is the shape both sides agree on.
  */
 
 import { untrustedBlock } from './untrusted';
 import { isRecord } from '@renkei/guards';
 
-/** How many actions one batch may hold. A batch is a plan, not a bulk job. */
+/** why: a batch is a plan, not a bulk job. */
 export const MAX_STAGED_ACTIONS = 20;
-/** The longest reason an action may carry — one or two sentences. */
+/** why: room for one or two sentences. */
 export const MAX_ACTION_REASON_CHARS = 500;
-/** The longest summary a batch may carry. */
+
 export const MAX_BATCH_SUMMARY_CHARS = 1_000;
 /**
- * What one action's result keeps for the agent and the card — the same
- * bound a direct read gets (TOOL_RESULT_CHARS, run-prompts.ts). A staged
- * call is often a read the agent needs whole: a browser page is an act
- * only because it drives a session, and at 4 000 a segment page's field
- * table was cut at its fifth row.
+ * why: the same bound a direct read gets (TOOL_RESULT_CHARS,
+ * run-prompts.ts). A staged call is often a read the agent needs whole: a
+ * browser page is an act only because it drives a session, and at 4 000 a
+ * segment page's field table was cut at its fifth row.
  */
 export const ACTION_RESULT_CHARS = 30_000;
 /**
- * The most a whole batch's report hands back to the agent: twenty full
- * results would be 600 000 characters in one tool result. Past this the
- * succeeded results share it evenly, each cut with a marker saying so.
+ * why: twenty full results would be 600 000 characters in one tool result.
+ * Past this the succeeded results share it evenly.
  */
 export const ACTION_REPORT_CHARS = 120_000;
 
-/** Cut `text` to `max`, saying what was cut and why, so it is never read as the whole. */
+/** why: the cut says what was dropped, so a clipped result is never read as the whole. */
 export function clipActionResult(text: string, max: number): string {
   if (text.length <= max) return text;
   return `${text.slice(0, max)}\n… [truncated by the action executor: ${text.length - max} more characters were not kept; the tool returned more than this — narrow the call to see the rest]`;
@@ -58,11 +49,12 @@ export function clipActionResult(text: string, max: number): string {
 export interface StagedAction {
   tool: string;
   args: Record<string, unknown>;
-  /** What this action does and why, in the agent's words: its line on the approval card. */
+  /** invariant: in the agent's words; it is this action's line on the approval card. */
   reason: string;
 }
 
 /**
+ * invariant: what each status means.
  * proposed  → waiting on a person (or about to be auto-accepted);
  * accepted  → queued for the executor;
  * declined / expired → never run, reported back as such;
@@ -77,14 +69,14 @@ export type ActionOutcome = 'succeeded' | 'failed' | 'skipped';
 export interface ActionResult {
   tool: string;
   outcome: ActionOutcome;
-  /** The tool's reply (clipped), or why it failed / was skipped. */
+  /** invariant: the tool's reply (clipped), or why it failed or was skipped. */
   text: string;
   durationMs: number;
 }
 
 /**
- * Models sometimes pass a nested array or object as its JSON text. Read it
- * rather than reject a batch that is otherwise well formed.
+ * vendor: models sometimes pass a nested array or object as its JSON text.
+ * Read it rather than reject a batch that is otherwise well formed.
  */
 function jsonIfString(value: unknown): unknown {
   if (typeof value !== 'string') return value;
@@ -96,11 +88,11 @@ function jsonIfString(value: unknown): unknown {
 }
 
 /**
- * A `stage_actions` call's arguments → the batch, or the reason the call
- * cannot be staged as written (returned to the model as the tool's error
- * so it can correct itself). `stageable` is the set of act tools this run
- * may propose: the agent's own selection, minus the read tools it already
- * calls directly.
+ * why: the reason a call cannot be staged goes back to the model as the
+ * tool's error, so it can correct itself.
+ *
+ * invariant: `stageable` is the set of act tools this run may propose: the
+ * agent's own selection, minus the read tools it already calls directly.
  */
 export function parseStagedActions(
   input: unknown,
@@ -148,7 +140,6 @@ export function isStagedAction(value: unknown): value is StagedAction {
   );
 }
 
-/** Stored JSON → the batch's actions; malformed entries are dropped. */
 export function parseStoredActions(value: unknown): StagedAction[] {
   return Array.isArray(value) ? value.filter(isStagedAction) : [];
 }
@@ -163,21 +154,19 @@ export function isActionResult(value: unknown): value is ActionResult {
   );
 }
 
-/** Stored JSON → the batch's results; malformed entries are dropped. */
 export function parseStoredResults(value: unknown): ActionResult[] {
   return Array.isArray(value) ? value.filter(isActionResult) : [];
 }
 
 /**
- * What the agent's `stage_actions` call returns once control is handed
- * back: the decision and, when it ran, every action's outcome. Tool replies
- * are fenced as data (untrusted.ts) like any other tool result.
+ * security: tool replies are fenced as data (untrusted.ts) like any other
+ * tool result.
  */
 export function batchReportForAgent(input: {
   status: ActionBatchStatus;
   actions: readonly StagedAction[];
   results: readonly ActionResult[];
-  /** Who accepted: a person, or auto-accept on the owner's behalf. */
+  /** invariant: 'auto' is auto-accept on the owner's behalf. */
   acceptedBy: 'person' | 'auto' | null;
   comment: string | null;
 }): string {
@@ -191,7 +180,7 @@ export function batchReportForAgent(input: {
   if (input.status !== 'completed') {
     return `The batch is ${input.status}; no outcome has been reported yet.`;
   }
-  // Past the report budget, the succeeded results share it evenly.
+
   const succeeded = input.results.filter((result) => result.outcome === 'succeeded');
   const total = succeeded.reduce((sum, result) => sum + result.text.length, 0);
   const share =

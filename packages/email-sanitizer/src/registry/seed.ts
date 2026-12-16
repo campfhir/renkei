@@ -1,16 +1,15 @@
 /**
- * Illustrative seed templates for Jira Cloud and Jira Service Management
- * notification emails, expressed in the same `TemplateSegment[]` format any
- * admin-taught sender uses — proving the engine needs no special-cased code
- * for these two senders, just data.
+ * why: the Jira Cloud and Jira Service Management seed templates use the same
+ * `TemplateSegment[]` format any admin-taught sender uses, proving the engine
+ * needs no special-cased code for these two senders, just data.
  *
- * These are placeholders, not a verified match for any real tenant's
- * current Jira instance: Jira's notification HTML varies by version/theme
- * and changes over time, which is exactly the drift problem this system
- * exists to handle. On real mail these will very likely score below their
- * threshold at first — which is the intended fail-safe (fall through to the
- * generic cleaner and flag for the message's owner to re-teach the format
- * from a real sample) rather than silently extracting nothing useful.
+ * vendor: these are placeholders, not a verified match for any real tenant's
+ * current Jira instance. Jira's notification HTML varies by version and theme
+ * and changes over time, which is the drift this system exists to handle. On
+ * real mail they will very likely score below their threshold at first. That
+ * is the intended fail-safe: fall through to the generic cleaner and flag for
+ * the message's owner to re-teach the format from a real sample, rather than
+ * silently extracting nothing useful.
  */
 
 import type { TemplateSegment } from '../types';
@@ -50,25 +49,23 @@ export const SEED_TEMPLATES: readonly SeedTemplate[] = [
 ];
 
 /**
- * Classifier rules every tenant starts with.
+ * why: the pipeline's fail-safe default is `human`. With an empty rule set
+ * nothing is ever categorized as a notification or marketing, so a mailbox
+ * indexes Zoom recaps and Jira digests as though they were colleagues' mail.
+ * The fail-safe is right, unrecognized mail must never be dropped, but "no
+ * rules at all" made it the only outcome.
  *
- * These exist because the pipeline's fail-safe default is `human`: with an
- * empty rule set NOTHING is ever categorized as a notification or
- * marketing, so a mailbox indexes Zoom recaps and Jira digests as though
- * they were colleagues' mail. The fail-safe is right — unrecognized mail
- * must never be dropped — but "no rules at all" made it the only outcome.
- *
- * Chosen to be near-zero-false-positive rather than exhaustive. Every rule
- * keys on something no human-composed message carries: a machine local
- * part (`no-reply@`), a vendor's notification-only domain, or a fixed
- * system tag in the Message-ID. Anything ambiguous is deliberately absent —
- * a false positive here quietly buries real mail, which is far worse than
- * a false negative that merely leaves noise indexed. Admins extend this at
+ * invariant: near-zero false positives rather than exhaustive. Every rule keys
+ * on something no human-composed message carries: a machine local part
+ * (`no-reply@`), a vendor's notification-only domain, or a fixed system tag
+ * in the Message-ID. Anything ambiguous is absent, because a false positive
+ * quietly buries real mail, which is far worse than a false negative that
+ * leaves noise indexed. Admins extend this at
  * /[slug]/admin/email-sanitizer, and may edit or delete any of it.
  *
- * `marketing` is EXCLUDED from indexing entirely; `system_notification` is
- * still indexed, but extraction-templated and never mistaken for
- * correspondence — so the bar for `marketing` is higher.
+ * invariant: `marketing` is excluded from indexing entirely;
+ * `system_notification` is still indexed, but extraction-templated and never
+ * mistaken for correspondence. So the bar for `marketing` is higher.
  */
 export interface SeedClassifierRule {
   category: 'human' | 'system_notification' | 'marketing';
@@ -83,12 +80,12 @@ export interface SeedClassifierRule {
   matchValue: string;
   senderKey: string | null;
   priority: number;
-  /** Why this rule is safe — surfaced nowhere, kept for whoever edits this list. */
+  /** invariant: why this rule is safe. Surfaced nowhere, kept for whoever edits this list. */
   rationale: string;
 }
 
 export const DEFAULT_CLASSIFIER_RULES: readonly SeedClassifierRule[] = [
-  // --- machine local parts: the single strongest signal, domain-independent.
+  // why: machine local parts are the single strongest signal, and domain-independent.
   {
     category: 'system_notification',
     matchType: 'sender_email_contains',
@@ -137,9 +134,9 @@ export const DEFAULT_CLASSIFIER_RULES: readonly SeedClassifierRule[] = [
     priority: 15,
     rationale: 'Bounce/delivery notices, never correspondence.',
   },
-  // --- SharePoint/OneDrive share notices, which impersonate a colleague in
-  // every visible header. The Message-ID is the only reliable tell; see
-  // classify.ts's header comment for the sample that proved this out.
+  // vendor: SharePoint/OneDrive share notices impersonate a colleague in every
+  // visible header. The Message-ID is the only reliable tell; see classify.ts's
+  // header comment.
   {
     category: 'system_notification',
     matchType: 'message_id_contains',
@@ -148,9 +145,9 @@ export const DEFAULT_CLASSIFIER_RULES: readonly SeedClassifierRule[] = [
     priority: 20,
     rationale: 'Fixed system tag on SharePoint/OneDrive share notices; From is a real person.',
   },
-  // --- notification-only vendor domains. Kept to domains that send ONLY
-  // machine mail; a domain that also carries human correspondence (github.com,
-  // atlassian.net) is deliberately handled by the local-part rules above.
+  // invariant: the vendor domains here send only machine mail. A domain that
+  // also carries human correspondence (github.com, atlassian.net) is handled by
+  // the local-part rules above.
   {
     category: 'system_notification',
     matchType: 'domain',

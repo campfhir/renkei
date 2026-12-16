@@ -1,19 +1,16 @@
 /**
- * The site's field schema, and what it takes to write to a field.
+ * why: a custom field id means nothing on its own and differs per site
+ * (`customfield_10016` is Story Points on one, a sprint reference on
+ * another), so nothing may hardcode one. /rest/api/3/field answers which id a
+ * name refers to and the JSON shape a write to it has to take: a number field
+ * wants `5`, a select field wants `{ value: "Approved" }`, and sending one
+ * where the other belongs is a 400 at best and the wrong data at worst.
  *
- * Custom fields are the reason this exists. `customfield_10016` means nothing
- * on its own — it is Story Points on one site, a sprint reference on another —
- * and its id differs per instance, so nothing may hardcode one. /rest/api/3/field
- * answers both halves: which id a name refers to, and the JSON shape a write to
- * it has to take, since a number field wants `5` and a select field wants
- * `{ value: "Approved" }` and sending one where the other belongs is a 400 at
- * best and the wrong data at worst.
- *
- * The schema is cached for a day. It describes the site's configuration, which
- * changes when an administrator adds a field, not when an issue changes, so
- * re-fetching per call would spend a round trip on an answer that is almost
- * always the same. A name that fails to resolve refreshes it once — that is
- * exactly the case where the cache is the thing that is stale.
+ * why: the schema is cached for a day. It describes the site's configuration,
+ * which changes when an administrator adds a field, not when an issue
+ * changes, so re-fetching per call would spend a round trip on an answer that
+ * is almost always the same. A name that fails to resolve refreshes it once,
+ * since that is the case where the cache is the thing that is stale.
  */
 
 import type { MCPToolContext } from '../common';
@@ -26,31 +23,34 @@ import { granularJiraScopes, type JiraAuth } from './jira-auth';
 import { createUserResolver, looksLikeAccountId } from './resolve-user';
 import { isRecord } from '@renkei/guards';
 
-/** Field/metadata reads that back every write — same scope regardless of caller. */
+/**
+ * why: field and metadata reads back every write, so they take the same scope
+ * regardless of caller.
+ */
 const FIELD_SCHEMA_SCOPES = granularJiraScopes('jira_list_fields', true);
 
 export interface JiraField {
-  /** `summary`, `customfield_10016`. What the REST payload is keyed by. */
+  /** invariant: what the REST payload is keyed by, such as `summary` or `customfield_10016`. */
   id: string;
-  /** `Story Points`. What a person calls it. */
+  /** invariant: what a person calls it, such as `Story Points`. */
   name: string;
   custom: boolean;
-  /** `schema.type`: number, string, option, array, user, date, timetracking… */
+  /** invariant: `schema.type`: number, string, option, array, user, date, timetracking… */
   type: string;
-  /** `schema.items` for an array field — the type of one member. */
+  /** invariant: `schema.items` for an array field — the type of one member. */
   itemType?: string | undefined;
   /**
-   * `schema.custom`, the plugin key of a custom field.
+   * invariant: `schema.custom`, the plugin key of a custom field.
    *
-   * Needed because `type` alone does not say whether a field takes rich text.
-   * Jira reports a multi-line text custom field as `type: "string"` while its
-   * write API requires an Atlassian Document, so the plugin key is the only
-   * thing that distinguishes it from a field that really does take a string.
+   * vendor: Jira reports a multi-line text custom field as `type: "string"`
+   * while its write API requires an Atlassian Document, so the plugin key is
+   * the only thing that distinguishes it from a field that really does take a
+   * string.
    */
   customType?: string | undefined;
-  /** The JQL spellings, which include `cf[10016]`. */
+  /** invariant: the JQL spellings, which include `cf[10016]`. */
   clauseNames: string[];
-  /** Valid option values for select/option fields (fetched from createmeta). */
+  /** invariant: valid option values for select/option fields (fetched from createmeta). */
   allowedValues?: FieldOption[] | undefined;
 }
 
@@ -59,13 +59,13 @@ export interface FieldOption {
   id?: string | undefined;
 }
 
-/** How long the schema is trusted. It tracks configuration, not content. */
+/** why: a day, because the schema tracks configuration, not content. */
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 
 /**
- * How stale the schema must be before an unresolvable name is allowed to force a
- * refetch. Without this, a caller repeatedly asking for a field that genuinely
- * does not exist would refetch on every attempt.
+ * why: how stale the schema must be before an unresolvable name may force a
+ * refetch. Without this, a caller repeatedly asking for a field that does not
+ * exist would refetch on every attempt.
  */
 const REFRESH_GRACE_MS = 60 * 1000;
 
@@ -75,15 +75,15 @@ interface CacheEntry {
 }
 
 /**
- * Keyed by API base, which carries the cloudId — the schema belongs to the site,
+ * invariant: keyed by API base, which carries the cloudId — the schema belongs to the site,
  * not to the tenant or the user, so two users of one site share an entry.
  */
 const schemaCache = new Map<string, CacheEntry>();
 
-/** In-flight fetches, so concurrent tool calls make one request between them. */
+/** why: concurrent tool calls make one request between them. */
 const inFlight = new Map<string, Promise<JiraField[]>>();
 
-/** Reset the cache. For tests, and for a caller that knows it just added a field. */
+/** why: for tests, and for a caller that knows it just added a field. */
 export function clearFieldSchemaCache(): void {
   schemaCache.clear();
   inFlight.clear();
@@ -92,12 +92,10 @@ export function clearFieldSchemaCache(): void {
 }
 
 /**
- * One `/rest/api/3/field` entry, or null when it is not one.
- *
- * Exported because `jira_list_fields` reads the same endpoint for its own
- * rendering and needs the parsed shape (`type`, `itemType`) to decide which
- * of its matches have options worth fetching — deriving that a second time
- * is how two readings of one payload drift.
+ * why: exported because `jira_list_fields` reads the same endpoint for its
+ * own rendering and needs the parsed shape (`type`, `itemType`) to decide
+ * which of its matches have options worth fetching. Deriving that a second
+ * time is how two readings of one payload drift.
  */
 export function parseField(raw: unknown): JiraField | null {
   if (!isRecord(raw)) return null;
@@ -165,12 +163,11 @@ export type FieldLookup =
   { ok: true; field: JiraField } | { ok: false; reason: 'unknown' | 'ambiguous'; message: string };
 
 /**
- * Find the field a caller named.
- *
- * Ids and JQL spellings first, since those are unambiguous, then the exact
- * display name, then a unique partial match. A partial match that hits more than
- * one field is refused rather than guessed: writing story points into a field
- * called "Story Points (old)" is not a mistake worth making silently.
+ * why: ids and JQL spellings first, since those are unambiguous, then the
+ * exact display name, then a unique partial match. A partial match that hits
+ * more than one field is refused rather than guessed: writing story points
+ * into a field called "Story Points (old)" is not a mistake worth making
+ * silently.
  */
 export function lookupField(fields: readonly JiraField[], reference: string): FieldLookup {
   const wanted = reference.trim();
@@ -215,16 +212,12 @@ function ambiguous(reference: string, candidates: readonly JiraField[]): string 
 }
 
 /**
- * Custom field types whose values are Atlassian Documents.
- *
- * `textarea` is the multi-line text field, which Jira describes as
+ * vendor: `textarea` is the multi-line text field, which Jira describes as
  * `type: "string"` and then refuses to accept a string for: "Operation value
- * must be an Atlassian Document". Treating those two facts as one is what this
- * list is for.
+ * must be an Atlassian Document".
  */
 const RICH_TEXT_CUSTOM_TYPES = [':textarea'];
 
-/** Does this field hold an Atlassian Document, whatever its `type` claims? */
 export function isRichTextField(field: JiraField): boolean {
   if (field.type === 'doc') return true;
   const custom = field.customType ?? '';
@@ -232,29 +225,24 @@ export function isRichTextField(field: JiraField): boolean {
 }
 
 /**
- * The JSM Request Type field (`com.atlassian.servicedesk:vp-origin`).
- *
- * Its wire format is the request-type ID — a display name 400s — so unlike
- * every other option-shaped field it cannot be passed through and left to
- * Jira: the name has to be resolved to the ID first.
+ * vendor: the wire format of the JSM Request Type field
+ * (`com.atlassian.servicedesk:vp-origin`) is the request-type ID, and a
+ * display name 400s. Unlike every other option-shaped field it cannot be
+ * passed through and left to Jira: the name has to be resolved to the ID
+ * first.
  */
 export function isRequestTypeField(field: JiraField): boolean {
   return field.type === 'sd-customerrequesttype' || (field.customType ?? '').endsWith(':vp-origin');
 }
 
-/** A field whose valid values are an enumerable option set worth fetching. */
 /**
- * Whether it is worth a createmeta/editmeta round trip to learn what this
- * field accepts.
- *
- * COMPONENTS AND VERSIONS BELONG HERE, and their absence was a silent bug.
- * They are closed sets exactly like a select — a project has the components
- * it has — but because they never triggered enrichment, a name was wrapped
- * as `{name: "backend"}` and sent unchecked. Jira answers 400 for a name it
- * does not have, `writeWithFieldFallback` drops the field and retries, and
- * the issue is created WITHOUT the component. From the caller's side the
- * write succeeded; the loss is a line in a comment nobody reads. That is
- * the whole of "components are not being set on created tickets".
+ * why: components and versions belong here, and their absence was a silent
+ * bug. They are closed sets exactly like a select, but because they never
+ * triggered enrichment, a name was wrapped as `{name: "backend"}` and sent
+ * unchecked. Jira answers 400 for a name it does not have,
+ * `writeWithFieldFallback` drops the field and retries, and the issue is
+ * created without the component. From the caller's side the write succeeded;
+ * the loss is a line in a comment nobody reads.
  */
 export function isOptionBearing(field: JiraField): boolean {
   return (
@@ -268,13 +256,11 @@ export function isOptionBearing(field: JiraField): boolean {
   );
 }
 
-/** How many options a mismatch message shows before pointing at the tools. */
 const OPTIONS_PREVIEW_LIMIT = 20;
 
 /**
- * The field's valid options, phrased for the caller's retry. This is the
- * whole point of fetching allowed values: a mismatch that answers "then
- * what?" costs one round trip; an opaque 400 costs a whole investigation.
+ * why: a mismatch that answers "then what?" costs one round trip; an opaque
+ * 400 costs a whole investigation.
  */
 export function optionsHint(field: JiraField): string {
   const options = field.allowedValues ?? [];
@@ -287,9 +273,9 @@ export function optionsHint(field: JiraField): string {
 }
 
 /**
- * The options themselves, quoted, each with its id where the id is what a
- * write has to send. Shared so every surface that lists options — a write's
- * mismatch message, `jira_list_fields` — spells them the same way.
+ * why: shared so every surface that lists options (a write's mismatch
+ * message, `jira_list_fields`) spells them the same way, each with its id
+ * where the id is what a write has to send.
  */
 export function renderOptions(options: readonly FieldOption[], limit: number): string {
   return options
@@ -302,25 +288,22 @@ export function renderOptions(options: readonly FieldOption[], limit: number): s
 
 export type Coercion = { ok: true; value: unknown } | { ok: false; message: string };
 
-/** True for something already shaped as an Atlassian Document. */
 function isAdfDocument(value: unknown): boolean {
   return isRecord(value) && value.type === 'doc' && Array.isArray(value.content);
 }
 
 /**
- * Turn whatever arrived into an Atlassian Document.
- *
- * A string is read as markdown, which is what the write tools accept
- * everywhere else. A document passes through. An ADF fragment — a bare
- * paragraph, or a node copied out of another issue — is flattened and rebuilt
- * so the result is a whole document rather than something Jira half-accepts.
+ * why: a string is read as markdown, which is what the write tools accept
+ * everywhere else. An ADF fragment (a bare paragraph, or a node copied out of
+ * another issue) is flattened and rebuilt so the result is a whole document
+ * rather than something Jira half-accepts.
  */
 function richTextValue(value: unknown): Coercion {
   if (isAdfDocument(value)) return { ok: true, value };
   if (typeof value === 'string') return { ok: true, value: markdownToAdf(value) };
 
   if (isRecord(value)) {
-    // renderFieldValue handles ADF nodes, option objects and users alike, so a
+    // why: renderFieldValue handles ADF nodes, option objects and users alike, so a
     // value copied from a read of another issue keeps its text either way.
     const text = renderFieldValue(value) || adfToMarkdown(value);
     if (text) return { ok: true, value: markdownToAdf(text) };
@@ -331,10 +314,8 @@ function richTextValue(value: unknown): Coercion {
 }
 
 /**
- * A string for a field that genuinely wants one.
- *
- * Never `String(value)` on an object: that is where "[object Object]" came
- * from, and it reached Jira as the field's new contents.
+ * why: never `String(value)` on an object. That is where "[object Object]"
+ * came from, and it reached Jira as the field's new contents.
  */
 function plainStringValue(value: unknown): string {
   if (typeof value === 'string') return value;
@@ -344,22 +325,21 @@ function plainStringValue(value: unknown): string {
 }
 
 /**
- * Put a plain value into the shape the field's schema type requires.
- *
- * A model writing `{"Story Points": 5}` should not have to know that a select
- * field needs `{value: …}` while a number field needs the bare number. What it
- * cannot do is guess an account id, so a user field asks for one explicitly
- * instead of sending an email address that Jira silently ignores.
+ * why: a model writing `{"Story Points": 5}` should not have to know that a
+ * select field needs `{value: …}` while a number field needs the bare number.
+ * What it cannot do is guess an account id, so a user field asks for one
+ * explicitly instead of sending an email address that Jira silently ignores.
  */
 export function coerceFieldValue(field: JiraField, value: unknown): Coercion {
-  // Clearing a field is a legitimate update, and null is how Jira spells it.
+  // vendor: null is how Jira spells clearing a field, which is a legitimate
+  // update.
   if (value === null) return { ok: true, value: null };
 
-  // Before the switch: a rich-text field reports `type: "string"`, so matching
+  // why: before the switch: a rich-text field reports `type: "string"`, so matching
   // on type alone sends a string to a field that only accepts a document.
   if (isRichTextField(field)) return richTextValue(value);
 
-  // Also before the switch: Request Type's own type string would land in the
+  // why: also before the switch: Request Type's own type string would land in the
   // pass-through default, sending a display name Jira refuses.
   if (isRequestTypeField(field)) return requestTypeValue(field, value);
 
@@ -379,7 +359,7 @@ export function coerceFieldValue(field: JiraField, value: unknown): Coercion {
       return validateOptionValue(field, value);
 
     case 'option-with-child':
-      // Both levels need ids or values the caller has to know; pass through.
+      // why: both levels need ids or values the caller has to know; pass through.
       return isRecord(value)
         ? { ok: true, value }
         : { ok: false, message: `${field.name} needs {value, child} — see jira_list_fields` };
@@ -401,24 +381,24 @@ export function coerceFieldValue(field: JiraField, value: unknown): Coercion {
       return { ok: true, value: { originalEstimate: String(value) } };
 
     default:
-      // `any` and the field types this does not model: send it as given rather
+      // why: `any` and the field types this does not model: send it as given rather
       // than refuse. Jira validates, and its error names the field.
       return { ok: true, value };
   }
 }
 
 function validateOptionValue(field: JiraField, value: unknown): Coercion {
-  // If already a record (structured value), pass through
   if (isRecord(value)) return { ok: true, value };
 
   const stringValue = String(value).trim();
 
-  // If no allowed values are defined, we can't validate — pass through and let Jira validate
+  // why: with no allowed values there is nothing to validate against; pass
+  // through and let Jira validate.
   if (!field.allowedValues || field.allowedValues.length === 0) {
     return { ok: true, value: { value: stringValue } };
   }
 
-  // Check if the value matches any allowed option (case-insensitive for user-friendliness)
+  // why: case-insensitive for user-friendliness.
   const lowerStringValue = stringValue.toLowerCase();
   const match = field.allowedValues.find(
     (opt) =>
@@ -427,7 +407,7 @@ function validateOptionValue(field: JiraField, value: unknown): Coercion {
   );
 
   if (match) {
-    // The id when the options carry one — unambiguous where two options can
+    // why: the id when the options carry one — unambiguous where two options can
     // share a rendering — else the exact-case value from the option set.
     return { ok: true, value: match.id ? { id: match.id } : { value: match.value } };
   }
@@ -439,10 +419,8 @@ function validateOptionValue(field: JiraField, value: unknown): Coercion {
 }
 
 /**
- * Resolve a Request Type reference to the bare request-type ID — the only
- * form the platform write API accepts for this field. A name is matched
- * against the enriched option set; a value that already looks like an ID
- * (matches an option's id, or no option set is known) goes through as-is.
+ * vendor: the bare request-type ID is the only form the platform write API
+ * accepts for this field.
  */
 function requestTypeValue(field: JiraField, value: unknown): Coercion {
   if (isRecord(value)) return { ok: true, value };
@@ -450,7 +428,7 @@ function requestTypeValue(field: JiraField, value: unknown): Coercion {
   const text = String(value).trim();
   const options = field.allowedValues ?? [];
 
-  // Nothing to check against: send the raw value. An ID works; a name fails
+  // why: nothing to check against: send the raw value. An ID works; a name fails
   // with Jira's own error, and the write fallback records the value.
   if (options.length === 0) return { ok: true, value: text };
 
@@ -467,7 +445,7 @@ function requestTypeValue(field: JiraField, value: unknown): Coercion {
 }
 
 /**
- * By the time coercion runs, an email should already have been turned into
+ * why: by the time coercion runs, an email should already have been turned into
  * an accountId by `resolveUserFields`. If one is still here, resolution was
  * skipped or failed, and passing it through would be the worst outcome
  * available: Jira accepts `{ accountId: 'someone@example.com' }`, writes
@@ -487,18 +465,15 @@ function userValue(field: JiraField, value: unknown): Coercion {
 }
 
 /**
- * Members of a closed set — select options, versions, components — matched
- * against what the field actually accepts.
+ * why: an id when the option set has one, since ids cannot be near-missed on
+ * case or a trailing space, and a message naming the real options when
+ * nothing matches. `validateOptionValue` is the single-value twin and behaves
+ * the same way for the same reason. Refusing here turns a silent drop into a
+ * sentence the caller can act on: the caller is a model, which will write the
+ * correct name on the next attempt.
  *
- * The single-value twin of this is `validateOptionValue`, and the two now
- * behave the same way for the same reason: an id when the option set has
- * one, since ids cannot be near-missed on case or a trailing space, and a
- * message naming the real options when nothing matches. Refusing HERE turns
- * a silent drop into a sentence the caller can act on — the caller being a
- * model, which will simply write the correct name on the next attempt.
- *
- * With no option set (enrichment failed, or the field is genuinely open)
- * the old pass-through stands: shape it and let Jira be the judge.
+ * why: with no option set (enrichment failed, or the field is genuinely open)
+ * the value is shaped and Jira is the judge.
  */
 function closedSetMembers(field: JiraField, members: readonly unknown[]): Coercion {
   const key = field.itemType === 'option' ? 'value' : 'name';
@@ -513,7 +488,7 @@ function closedSetMembers(field: JiraField, members: readonly unknown[]): Coerci
   const resolved: unknown[] = [];
   const missing: string[] = [];
   for (const member of members) {
-    // An object is the caller being explicit about the shape; leave it.
+    // why: an object is the caller being explicit about the shape; leave it.
     if (isRecord(member)) {
       resolved.push(member);
       continue;
@@ -540,7 +515,7 @@ function closedSetMembers(field: JiraField, members: readonly unknown[]): Coerci
 }
 
 function arrayValue(field: JiraField, value: unknown): Coercion {
-  // A comma-separated string is how these get written in practice.
+  // why: a comma-separated string is how these get written in practice.
   const members = Array.isArray(value)
     ? value
     : String(value)
@@ -556,7 +531,7 @@ function arrayValue(field: JiraField, value: unknown): Coercion {
     case 'component':
       return closedSetMembers(field, members);
     case 'user': {
-      // Same silent-no-op hazard as the single-user case: an unresolved
+      // vendor: same silent-no-op hazard as the single-user case: an unresolved
       // email wrapped as an accountId is accepted and discarded.
       const unresolved = members.filter(
         (member) => !isRecord(member) && String(member).includes('@')
@@ -592,10 +567,10 @@ function describe(value: unknown): string {
 }
 
 /**
- * The names Story Points goes by. Team-managed projects call it "Story point
- * estimate" and company-managed ones "Story Points", and a site can have both —
- * which is why this resolves by name against the schema rather than assuming an
- * id, and prefers an exact hit before a partial one.
+ * vendor: team-managed projects call it "Story point estimate" and company-
+ * managed ones "Story Points", and a site can have both. That is why this
+ * resolves by name against the schema rather than assuming an id, and prefers
+ * an exact hit before a partial one.
  */
 const STORY_POINT_NAMES = ['story points', 'story point estimate', 'story points estimate'];
 
@@ -621,45 +596,44 @@ export function findStoryPointsField(fields: readonly JiraField[]): FieldLookup 
   };
 }
 
-/** Jira durations: 2w 3d 4h 30m, in any combination. */
+/** example: 2w 3d 4h 30m, in any combination. */
 export function isJiraDuration(value: string): boolean {
   return /^(\d+(\.\d+)?[wdhm]\s*)+$/i.test(value.trim());
 }
 
 export interface FieldUpdates {
-  /** Ready to merge into the `fields` object of an issue create or update. */
   fields: Record<string, unknown>;
-  /** `Story Points (customfield_10016) → 5`, for the reply. */
+  /** example: `Story Points (customfield_10016) → 5`, for the reply. */
   applied: string[];
-  /** Names that did not resolve, or values that did not fit. */
+  /** invariant: names that did not resolve, or values that did not fit. */
   problems: string[];
   /**
-   * Field id → "Valid options: …", for every option-bearing field whose
-   * option set is known. Carried to the write fallback so that when Jira
-   * refuses one of these fields anyway, the refusal names what would have
-   * been accepted instead of leaving the caller to guess.
+   * invariant: field id → "Valid options: …", for every option-bearing field
+   * whose option set is known.
+   *
+   * why: carried to the write fallback so that when Jira refuses one of these
+   * fields anyway, the refusal names what would have been accepted instead of
+   * leaving the caller to guess.
    */
   optionHints: Record<string, string>;
 }
 
-/** Where a write is headed, which decides where its allowed values live. */
+/** why: where a write is headed decides where its allowed values live. */
 export interface EnrichmentSource {
-  /** Creating: createmeta needs the project. */
+  /** invariant: set when creating; createmeta needs the project. */
   projectKey?: string;
-  /** Creating: the issue type NAME or id, matched against createmeta's list. */
+  /** invariant: set when creating; the issue type name or id, matched against createmeta's list. */
   issueType?: string;
-  /** Updating: editmeta answers for this exact issue, no type needed. */
+  /** invariant: set when updating; editmeta answers for this exact issue, no type needed. */
   issueKey?: string;
 }
 
 /**
- * Replace any human reference in a user-typed field with an accountId.
+ * why: anything already resolved (an accountId, or an explicit `{ accountId
+ * }` object) is left untouched, so a caller who did the lookup themselves
+ * pays nothing.
  *
- * Handles the single-user and multi-user shapes alike, and leaves anything
- * already resolved — an accountId, or an explicit `{ accountId }` object —
- * untouched so a caller who did the lookup themselves pays nothing.
- *
- * A failure to resolve is returned as a message rather than thrown: one
+ * why: a failure to resolve is returned as a message rather than thrown. One
  * unresolvable name should cost that one field, not the whole write.
  */
 async function resolveUserReferences(
@@ -674,7 +648,7 @@ async function resolveUserReferences(
   const one = async (
     member: unknown
   ): Promise<{ ok: true; value: unknown } | { ok: false; message: string }> => {
-    // An object is the caller being explicit; a plain accountId needs no
+    // why: an object is the caller being explicit; a plain accountId needs no
     // round trip. Only a human-readable reference costs a search.
     if (isRecord(member)) return { ok: true, value: member };
     const text = String(member).trim();
@@ -705,13 +679,6 @@ async function resolveUserReferences(
   return { ok: true, value: out };
 }
 
-/**
- * Resolve a map of field references to a REST payload.
- *
- * Refuses on the first unresolvable name rather than sending a partial update:
- * a caller told "3 of 4 fields were set" has to work out which, and a half-
- * applied planning session is worse than one that failed outright.
- */
 export async function buildFieldUpdates(
   context: MCPToolContext,
   auth: JiraAuth,
@@ -723,7 +690,7 @@ export async function buildFieldUpdates(
 
   let schema = await loadFieldSchema(context, auth);
 
-  // A name that does not resolve is the one case where the cache is the likely
+  // why: a name that does not resolve is the one case where the cache is the likely
   // culprit, so it earns a single refetch before being reported as unknown.
   const unresolved = entries.filter(([reference]) => !lookupField(schema, reference).ok);
   if (unresolved.length > 0) {
@@ -733,7 +700,7 @@ export async function buildFieldUpdates(
     }
   }
 
-  // Allowed values cost an extra round trip (createmeta or editmeta), so only
+  // why: allowed values cost an extra round trip (createmeta or editmeta), so only
   // pay for it when a requested field actually carries an option set worth
   // validating before Jira sees it.
   const needsAllowedValues = entries.some(([reference]) => {
@@ -743,7 +710,7 @@ export async function buildFieldUpdates(
   if (needsAllowedValues) {
     schema = await enrichFieldsWithAllowedValues(context, auth, schema, options);
 
-    // Request Type is often absent from create/edit meta (it is JSM's, not
+    // vendor: Request Type is often absent from create/edit meta (it is JSM's, not
     // the platform's) — the service-desk API is the fallback option source.
     const requestTypeUncovered = entries.some(([reference]) => {
       const lookup = lookupField(schema, reference);
@@ -766,7 +733,7 @@ export async function buildFieldUpdates(
   const problems: string[] = [];
   const optionHints: Record<string, string> = {};
 
-  // Emails and display names become accountIds BEFORE coercion. This used
+  // why: emails and display names become accountIds BEFORE coercion. This used
   // to be the caller's job — the tool refused the value and told them to go
   // and call jira_search_users — which is work it has everything it needs
   // to do, and which produced an "unwritten field" note on an issue that
@@ -810,7 +777,7 @@ function schemaCacheAge(context: MCPToolContext): number | null {
 }
 
 /**
- * Allowed values track project configuration, not issue content — but they
+ * why: allowed values track project configuration, not issue content — but they
  * are also per-project/per-issue, so they get their own short-lived cache
  * rather than riding on the day-long schema cache.
  */
@@ -822,7 +789,7 @@ const enrichmentCache = new Map<
 
 function parseOption(opt: unknown): FieldOption {
   const record = isRecord(opt) ? opt : {};
-  // Selects carry `value`; request types, versions and components carry
+  // vendor: selects carry `value`; request types, versions and components carry
   // `name`. Reading only `value` is how Request Type options came out as
   // "[object Object]".
   const value =
@@ -854,15 +821,14 @@ function collectAllowedValues(
 }
 
 /**
- * Fetch allowed values for option-bearing fields.
+ * why: an update reads editmeta, the answer for that exact issue with no
+ * issue type needed. A create reads createmeta filtered to the project and
+ * matches the caller's issue type by name or id against the response. The old
+ * code sent the name where the API wanted ids, which silently filtered to
+ * nothing.
  *
- * An update reads editmeta — the answer for that exact issue, no issue type
- * needed. A create reads createmeta filtered to the project, matching the
- * caller's issue type by NAME or id against the response (the old code sent
- * the name where the API wanted ids, which silently filtered to nothing).
- *
- * Failures fall back to unenriched fields; option values then pass through
- * for Jira to validate.
+ * invariant: failures fall back to unenriched fields; option values then pass
+ * through for Jira to validate.
  */
 export async function enrichFieldsWithAllowedValues(
   context: MCPToolContext,
@@ -931,7 +897,7 @@ export async function enrichFieldsWithAllowedValues(
         error: error instanceof Error ? error.message : String(error),
       }
     );
-    // Gracefully return fields without allowed values
+
     return fields;
   }
 }
@@ -946,7 +912,6 @@ function mergeAllowedValues(
   }));
 }
 
-/** Request types straight from JSM, when create/edit meta had none. */
 const requestTypeCache = new Map<string, { options: FieldOption[]; fetchedAt: number }>();
 
 async function loadRequestTypeOptions(
@@ -957,7 +922,7 @@ async function loadRequestTypeOptions(
   if (cached && Date.now() - cached.fetchedAt < ENRICHMENT_TTL_MS) return cached.options;
 
   try {
-    // The cross-service-desk listing, so no serviceDeskId is needed here.
+    // vendor: the cross-service-desk listing, so no serviceDeskId is needed here.
     // Requires JSM scopes on the grant; without them this lands in the catch
     // and the value passes through for Jira to name the problem.
     const response = await auth.fetch(FIELD_SCHEMA_SCOPES, '/rest/servicedeskapi/requesttype');

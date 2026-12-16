@@ -1,17 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The salesforce_ tools against a fake org with a custom object of its own:
- * which tools a connection's capabilities register (and that none register
- * without them), that writes are checked against the describe before
- * anything is sent, resolve names to ids, update conditionally, and report
- * what the org's automation changed; that a validation rule's field comes
- * back to ask the person about; that bulk work and deletes are cards whose
- * confirm acts on resolved ids, all or none; that report runs carry their
- * scope and per-run changes; that reads stop at the org's API budget; that
- * what a connector keeps away from the model (hidden objects and fields,
- * the Restricted switch) never comes back from any of them; and that files
- * move between the org and the scratch space without passing the model.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -65,7 +52,6 @@ const VISIT = 'a01000000000001AAA';
 const VISIT_2 = 'a01000000000002AAA';
 const USER = '005000000000001AAA';
 
-/** The connector's data policy for the test at hand. */
 let policy: DataPolicy;
 
 const stubAuth: SalesforceAuth = {
@@ -84,7 +70,6 @@ const stubAuth: SalesforceAuth = {
   }),
 };
 
-/** The org's schema: Account, and a custom object of the org's own. */
 const describes: Record<string, unknown> = {
   Account: {
     name: 'Account',
@@ -196,7 +181,7 @@ let requests: {
   body: unknown;
   headers: Record<string, string>;
 }[];
-/** Per-test overrides: return a Response to answer, or undefined to fall through. */
+
 let override: ((method: string, path: string, query: string) => Response | undefined) | null;
 let limitInfo: string;
 
@@ -207,7 +192,6 @@ function answer(status: number, body: unknown): Response {
   });
 }
 
-/** A visit record as Salesforce holds it, stage and the org's stamp moving together. */
 let visit: Record<string, unknown>;
 
 function fakeOrg(method: string, path: string, query: string, body: unknown): Response {
@@ -296,7 +280,8 @@ function fakeOrg(method: string, path: string, query: string, body: unknown): Re
   if (method === 'GET' && path === `${V}/sobjects/Site_Visit__c/${VISIT}`)
     return answer(200, { attributes: {}, ...visit });
   if (method === 'PATCH' && path === `${V}/sobjects/Site_Visit__c/${VISIT}`) {
-    // The org's own before-save automation stamps the stage change.
+    // why: stands in for the org's own before-save automation, which stamps the
+    // stage change.
     visit = {
       ...visit,
       ...(body as Record<string, unknown>),
@@ -405,8 +390,8 @@ describe('registration', () => {
     expect(readOnly.has('salesforce_update_record')).toBe(false);
     expect(readOnly.has('salesforce_delete_records_preview')).toBe(false);
 
-    // No recorded capabilities is no tools — never everything — beyond the
-    // list of orgs, which needs none.
+    // invariant: no recorded capabilities is no tools, never everything, beyond
+    // the list of orgs, which needs none.
     expect([...(await tools(null)).keys()]).toEqual(['salesforce_list_orgs']);
   });
 });
@@ -504,7 +489,7 @@ describe('reads', () => {
     const paused = await call('salesforce_query', { soql: 'SELECT Id FROM Account' });
     expect(paused.isError).toBe(true);
     expect(text(paused)).toContain('13,000 of its 15,000');
-    // A write still goes through — the reads it makes included.
+    // invariant: a write still goes through, the reads it makes included.
     const write = await call('salesforce_update_record', {
       object: 'Site_Visit__c',
       record: VISIT,
@@ -516,7 +501,7 @@ describe('reads', () => {
 });
 
 describe('Apex source', () => {
-  /** A 3 000-line class, each line saying its number, past any one tool result. */
+  /** why: 3 000 lines is past any one tool result. */
   const body = Array.from({ length: 3000 }, (_, i) =>
     i === 1799 ? '  public void reconcile() { // line 1800' : `  // line ${i + 1} ${'x'.repeat(40)}`
   ).join('\n');
@@ -701,7 +686,7 @@ describe('cards first', () => {
     });
     const card = preview.structuredContent ?? {};
     expect(card.confirmTool).toBe('salesforce_delete_records_confirm');
-    // The confirm acts in the org the preview resolved, on its ids.
+
     expect(card.confirmArgs).toEqual({ org: 'production', object: 'Account', ids: [ACCOUNT] });
     expect(JSON.stringify(card.groupLists)).toContain('3 Site Visits');
     expect(requests.some((r) => r.method === 'DELETE')).toBe(false);
@@ -825,8 +810,8 @@ describe('what the connector keeps away from the model', () => {
     expect(text(described)).toContain('Stage__c');
     expect(text(described)).not.toContain('Stage_Changed__c');
 
-    // A whole-record read names the describe's fields instead of FIELDS(ALL),
-    // and what comes back is scrubbed by type besides.
+    // invariant: a whole-record read names the describe's fields instead of
+    // FIELDS(ALL), and what comes back is scrubbed by type besides.
     override = (method, path, query) => {
       const q = new URLSearchParams(query).get('q') ?? '';
       if (method === 'GET' && path === `${V}/query` && /^SELECT Id, Name, Account__c/.test(q)) {
@@ -865,7 +850,8 @@ describe('what the connector keeps away from the model', () => {
     });
     expect(write.isError).toBe(true);
 
-    // The org's automation still stamps the hidden field; the receipt does not say so.
+    // invariant: the org's automation still stamps the hidden field; the
+    // receipt does not say so.
     const update = await call('salesforce_update_record', {
       object: 'Site_Visit__c',
       record: VISIT,

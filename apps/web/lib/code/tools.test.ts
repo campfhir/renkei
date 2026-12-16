@@ -1,12 +1,3 @@
-/**
- * The code_* tools against a scripted worker client: every verb reaches
- * the worker under the SPACE's target with the bound checkout (no
- * argument names a workspace), reads are marked read-only, a run's
- * answer carries the verdict and both streams (an error result on a
- * non-zero exit), a push spends the chatting person's own credential and
- * never echoes it, and a worker refusal becomes a clean error.
- */
-
 jest.mock('@renkei/sandbox-client', () => ({
   clientFailure: jest.fn((error: { kind: string; type?: string; message?: string }) => ({
     status: 400,
@@ -80,7 +71,7 @@ import { WITHHELD_FROM_SUBAGENTS } from './delegate';
 import type { LocalToolContext } from '@/lib/chat/local-tools';
 import { resourceCipher } from '@/lib/chat/content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -125,7 +116,7 @@ const checkoutGone = {
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // A clean working tree unless a test says otherwise.
+
   client.sbWorkspaceGitDiff.mockResolvedValue({
     ok: true,
     val: { branch: 'main', diff: '', files: [], truncated: false },
@@ -299,7 +290,7 @@ describe('a checkout lost mid-turn', () => {
     expect(result.content[0]!.text).toBe(
       '[The checkout had gone from the sandbox; it was cloned again (7s) and this call ran again in the new one.]\n\nREADME.md (12 B)'
     );
-    // Every tool now works in the new checkout, with no further recovery.
+
     client.sbWorkspaceRead.mockResolvedValue({
       ok: true,
       val: { path: 'a', text: 'x', truncated: false, sizeBytes: 1 },
@@ -361,7 +352,7 @@ describe('a checkout lost mid-turn', () => {
     const set = tools(recover);
     for (let attempt = 0; attempt < MAX_CHECKOUT_RECOVERIES_PER_TURN; attempt += 1) {
       const result = await set.get('code_ls')!.execute({}, context);
-      // Recovered, but the retried call found it gone again.
+
       expect(result.isError).toBe(true);
     }
     expect(recover).toHaveBeenCalledTimes(MAX_CHECKOUT_RECOVERIES_PER_TURN);
@@ -498,7 +489,7 @@ describe('code_run', () => {
         id: WS_ID,
         command: 'pnpm test',
       },
-      // No turn behind this context, so no signal to pass down.
+      // why: no turn behind this context, so no signal to pass down.
       {}
     );
     expect(result.isError).toBe(true);
@@ -517,8 +508,8 @@ describe('code_run', () => {
   });
 
   it('waits on a command for as long as the command itself may run', () => {
-    // The runner's default local-tool budget is two minutes; a test suite
-    // allowed ten by timeoutSeconds must not be abandoned at two.
+    // why: the runner's default local-tool budget is two minutes; a test
+    // suite allowed ten by timeoutSeconds must not be abandoned at two.
     const run = tools().get('code_run')!;
     expect(run.timeoutMs).toBe(EXEC_TOOL_TIMEOUT_MS);
     expect(EXEC_TOOL_TIMEOUT_MS).toBeGreaterThanOrEqual(EXEC_MAX_TIMEOUT_MS + 30_000);
@@ -1021,9 +1012,10 @@ describe('previews', () => {
     const text = result.content[0].type === 'text' ? result.content[0].text : '';
     expect(text).toContain(`app (port 10000, PORT): open https://r.example${shared}/`);
     expect(text).toContain(`served under base path ${shared} — a share link, no sign-in`);
-    // The signed-in address would ask the app for a path it does not serve.
+    // why: the signed-in address would ask the app for a path it does not
+    // serve.
     expect(text).not.toContain('/previews/web/app/');
-    // Without the option nothing is asked of the worker.
+
     client.sbPreviewStart.mockClear();
     await tools().get('code_preview_start')!.execute({ name: 'web', command: 'pnpm dev' }, context);
     expect(client.sbPreviewStart.mock.calls[0][1]).not.toHaveProperty('basePath');
@@ -1081,7 +1073,7 @@ describe('a helper bot’s own worktree', () => {
     ok: true,
     val: { content, stopReason, usage: { inputTokens: 1, outputTokens: 1 } },
   });
-  /** A model that writes one file, then reports. */
+
   function writingModel() {
     const replies = [
       reply(
@@ -1123,7 +1115,8 @@ describe('a helper bot’s own worktree', () => {
     client.sbWorkspaceWrite.mockResolvedValue({ ok: true, val: { path: 'notes.md', bytes: 5 } });
     client.sbWorkspaceGitStatus.mockResolvedValue({
       ok: true,
-      // A clean tree as git reports it: the branch line and nothing changed.
+      // vendor: a clean tree as git reports it is the branch line and nothing
+      // changed.
       val: {
         branch: 'renkei/abc123-sub-abcdefgh',
         status: '## renkei/abc123-sub-abcdefgh',
@@ -1148,10 +1141,11 @@ describe('a helper bot’s own worktree', () => {
       branch: 'renkei/abc123-sub-abcdefgh',
       startLocal: 'renkei/abc123',
     });
-    // The write landed in the sub-agent's worktree, not the chat's.
+
     expect(client.sbWorkspaceWrite.mock.calls[0][1]).toMatchObject({ id: SUB_ID });
-    // Nothing was left uncommitted — git's status still has its branch line,
-    // which is not a change — so there is no work-in-progress commit to make.
+    // why: git's status still has its branch line, which is not a change, so
+    // nothing was left uncommitted and there is no work-in-progress commit to
+    // make.
     expect(client.sbWorkspaceGitCommit).not.toHaveBeenCalled();
     expect(client.sbWorkspaceDelete).toHaveBeenCalledWith(TARGET, SUB_ID);
     const text = result.content.map((block) => block.text).join('\n');
@@ -1222,7 +1216,8 @@ describe('code_git_cleanup_branch', () => {
   const host = jest.requireMock<{ hostAdapterFor: jest.Mock }>('./repo-host');
   const cleanup = jest.requireMock<{ deleteRemoteBranch: jest.Mock }>('./branch-cleanup');
   const spaces = jest.requireMock<{ getSpaceRow: jest.Mock }>('@/lib/chat/spaces');
-  // The context's chat is chat-1, so its own branch is renkei/chat-1.
+  // invariant: the context's chat is chat-1, so its own branch is
+  // renkei/chat-1.
   const openPullRequests = (sourceBranches: string[]) =>
     host.hostAdapterFor.mockReturnValue({
       listPullRequests: jest.fn().mockResolvedValue({

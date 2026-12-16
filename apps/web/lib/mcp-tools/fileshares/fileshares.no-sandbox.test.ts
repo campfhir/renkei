@@ -1,15 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * FileShares, with no live store behind the tools. Mirrors
- * sharepoint.no-sandbox.test.ts: every registered tool, driven for real
- * through registerFileshareTools, turns a denied auth into a clean
- * errText() rather than crashing — the guarantee that matters when the
- * registry mounts these tools for a caller whose access evaporated
+ * why: a denied auth must turn into a clean errText() rather than a crash.
+ * The registry can mount these tools for a caller whose access evaporated
  * between registration and call.
  */
 
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
+  // why: every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},

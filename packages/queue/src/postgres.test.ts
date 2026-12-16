@@ -1,9 +1,3 @@
-/**
- * The store-backed queue (`createPostgresQueue`) end to end on a test's
- * own Postgres database: the contract's policy (retry versus dead letter,
- * release, requeue) over the `queues` domain.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import { createPostgresQueue, webhookEventsQueue } from './postgres';
 

@@ -1,12 +1,10 @@
 /**
- * `oauthGraphAuth` and `deniedGraphAuth` in isolation.
+ * why: narrower than the other three connectors' auth tests because the
+ * interface is narrower: resolve() takes no requiredScopes and there is no
+ * fetch() to wrap (graph-auth.ts's header says why).
  *
- * Narrower than the other three connectors' auth tests because the
- * interface itself is narrower — see graph-auth.ts's header for why
- * resolve() takes no requiredScopes and there is no fetch() to wrap: Graph's
- * client.ts already separated "resolve a credential" from "make a call",
- * and this only had to make the first half swappable. What resolving yields
- * is the delegate's fetcher for the grant, never a token.
+ * invariant: what resolving yields is the delegate's fetcher for the grant,
+ * never a token.
  */
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
@@ -54,7 +52,7 @@ describe('oauthGraphAuth', () => {
     expect(access.upn).toBe('alice@example.com');
     expect(access.accountId).toBe('acct-1');
     expect(typeof access.auth).toBe('function');
-    // The grant is named by subject; the delegate maps it to the row itself.
+    // invariant: the grant is named by subject; the delegate maps it to the row itself.
     expect(access.auth.grantKey).toBe('microsoft:subject-1');
     expect(mockDescribe).toHaveBeenCalledWith({
       provider: 'microsoft',
@@ -74,8 +72,8 @@ describe('oauthGraphAuth', () => {
   });
 
   it('reports an unresolved grant as a string, not a thrown error', async () => {
-    // No subject is resolveGraphAccess's own "not signed in" failure — the
-    // same union every handler already checks with `typeof access === 'string'`.
+    // invariant: no subject is resolveGraphAccess's own "not signed in" failure,
+    // the same union every handler already checks with `typeof access === 'string'`.
     const auth = oauthGraphAuth(context({ subject: undefined }));
 
     const access = await auth.resolve();

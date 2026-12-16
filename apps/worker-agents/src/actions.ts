@@ -1,26 +1,27 @@
 /**
- * The action executor: runs an accepted action batch, then hands its run
- * back to the agent.
- *
- * This is the ONLY path by which an agent run changes anything. The agent
- * stages tool calls (stage_actions → an `agent_action_batches` row); a
+ * security: this is the only path by which an agent run changes anything. The
+ * agent stages tool calls (stage_actions → an `agent_action_batches` row); a
  * person accepts the batch on its card, or auto-accept does where the org
- * allows it; and this job — a separate `{ batchId }` message on the agents
- * queue, under its own token naming just the batch's tools — makes the
- * calls. The agent's own token never carries an act tool, so it cannot do
- * any of this itself.
+ * allows it; and this job, a separate `{ batchId }` message on the agents
+ * queue, makes the calls under its own token naming just the batch's tools. The
+ * agent's own token never carries an act tool, so it cannot do any of this
+ * itself.
  *
- *  - In order, one at a time; the first failure stops the batch and every
- *    later action is recorded as skipped (they were planned as a series).
- *  - Each outcome is written to the batch as it lands. A batch found
- *    'executing' on redelivery was interrupted mid-call: the action that
- *    was running is recorded as failed with its outcome unknown and the
- *    rest skipped — never made a second time.
- *  - A batch whose run was canceled meanwhile is not executed; a cancel
- *    that lands mid-batch stops it before the next action.
- *  - Done, the run is re-enqueued; the engine reads the batch and returns
- *    the report as the agent's stage_actions result. The run's clock was
- *    stopped the whole time.
+ * invariant: actions run in order, one at a time. The first failure stops the
+ * batch and every later action is recorded as skipped (they were planned as a
+ * series).
+ *
+ * invariant: each outcome is written to the batch as it lands. A batch found
+ * 'executing' on redelivery was interrupted mid-call: the action that was
+ * running is recorded as failed with its outcome unknown and the rest skipped,
+ * never made a second time.
+ *
+ * invariant: a batch whose run was canceled meanwhile is not executed; a cancel
+ * that lands mid-batch stops it before the next action.
+ *
+ * invariant: done, the run is re-enqueued; the engine reads the batch and
+ * returns the report as the agent's stage_actions result. The run's clock was
+ * stopped the whole time.
  */
 
 import { agentAttrsFor, getDataStore } from '@renkei/db';
@@ -43,14 +44,17 @@ import { NOTIFIER_TOOLS, notifierFor } from './notifications';
 import { mintRunToken, revokeRunToken } from './token';
 import { logger } from './logger';
 
-/** The executor's token lives this long: a batch is at most twenty calls. */
+/** why: a batch is at most twenty calls. */
 const TOKEN_TTL_SECONDS = 30 * 60;
-/** An 'executing' batch untouched for this long was abandoned by its executor. */
+/**
+ * invariant: an 'executing' batch untouched for this long was abandoned by its
+ * executor.
+ */
 const ABANDONED_AFTER_MS = 2 * 60_000;
 
 export interface ActionsDeps {
   webBaseUrl: string;
-  /** Where the run goes back to once the batch has an outcome. */
+
   runProducer: QueueProducer;
   createMcpClient?: (token: string, webBaseUrl: string, runId?: string) => McpClient;
   mintToken?: typeof mintRunToken;
@@ -58,7 +62,7 @@ export interface ActionsDeps {
   now?: () => number;
 }
 
-/** Thrown to have the queue retry later: nothing about the batch is wrong. */
+/** why: thrown to have the queue retry later; nothing about the batch is wrong. */
 class TransientFailure extends Error {}
 
 function textOf(result: McpToolResult): string {
@@ -114,17 +118,17 @@ export function createActionsHandler(deps: ActionsDeps) {
       });
       return;
     }
-    // Who the batch acts as, for every line about it: one cached read.
+
     const agent = await agentAttrsFor(batch);
-    // Settled already (a duplicate message): make sure the run heard.
+    // why: settled already means a duplicate message; make sure the run heard.
     if (batch.status === 'completed' || batch.status === 'declined' || batch.status === 'expired') {
       if (batch.runStatus === 'waiting') await wakeRun(batch.runId, batch.agentId);
       return;
     }
     if (batch.status !== 'accepted' && batch.status !== 'executing') return;
 
-    // A run that ended (canceled while the batch waited in the queue) must
-    // not act after the fact.
+    // invariant: a run that ended (canceled while the batch waited in the
+    // queue) must not act after the fact.
     const runOver =
       batch.runCancelRequestedAt !== null ||
       ['succeeded', 'failed', 'canceled', 'stopped'].includes(batch.runStatus);
@@ -140,9 +144,9 @@ export function createActionsHandler(deps: ActionsDeps) {
     const results: ActionResult[] = parseStoredResults(batch.results);
 
     if (batch.status === 'executing') {
-      // Someone else's claim. Fresh: they are working on it — come back
-      // later. Stale: they died mid-batch, and the action they were on has
-      // an unknown outcome.
+      // why: someone else's claim. Fresh: they are working on it, so come back
+      // later. Stale: they died mid-batch, and the action they were on has an
+      // unknown outcome.
       if (now() - batch.updatedAt.getTime() < ABANDONED_AFTER_MS) {
         throw new TransientFailure('the batch is being executed elsewhere');
       }
@@ -179,8 +183,8 @@ export function createActionsHandler(deps: ActionsDeps) {
     const failedEarlier = () => results.some((result) => result.outcome !== 'succeeded');
     let canceledMidway = false;
     if (results.length < actions.length && !failedEarlier()) {
-      // The agent's servers and orgs as they are now: an action staged
-      // before its owner narrowed them is refused like any other call.
+      // security: the agent's servers and orgs as they are now: an action
+      // staged before its owner narrowed them is refused like any other call.
       const keptTo =
         (await store().agents.findRunSettings(batch.agentId))?.connectorInstances ?? [];
       const asked = {
@@ -193,7 +197,7 @@ export function createActionsHandler(deps: ActionsDeps) {
         ttlSeconds: TOKEN_TTL_SECONDS,
         tools: [...new Set([...actions.map((action) => action.tool), ...NOTIFIER_TOOLS])],
         ...(keptTo.length > 0 ? { connectorInstances: keptTo } : {}),
-        // Who the task was for: the gateway offers an organization's
+        // security: who the task was for: the gateway offers an organization's
         // account to this token only if that person may use it too.
         askedBy:
           personAskedFor(asked) ?? otherAsker({ ...asked, triggerKind: batch.runTriggerKind }),
@@ -213,8 +217,8 @@ export function createActionsHandler(deps: ActionsDeps) {
         });
         for (let index = results.length; index < actions.length; index += 1) {
           if (failedEarlier()) break;
-          // A cancel that lands mid-batch stops it before the next action:
-          // what was made stays made, the rest is never made.
+          // invariant: a cancel that lands mid-batch stops it before the next
+          // action: what was made stays made, the rest is never made.
           const live = await store().agentRuns.findCancelState(batch.runId);
           if (!live || live.cancelRequestedAt !== null || live.status === 'canceled') {
             canceledMidway = true;
@@ -241,8 +245,8 @@ export function createActionsHandler(deps: ActionsDeps) {
             await saveResults();
             break;
           }
-          // Recorded as started before the call: a crash from here on
-          // reads as "outcome unknown", never as "not yet made".
+          // invariant: recorded as started before the call: a crash from here
+          // on reads as "outcome unknown", never as "not yet made".
           await store().agentRuns.saveBatchProgress(batch.id);
           const startedAt = now();
           let result: McpToolResult;
@@ -291,7 +295,8 @@ export function createActionsHandler(deps: ActionsDeps) {
       }
     }
 
-    // Whatever was not reached is skipped: the batch was planned as a series.
+    // why: whatever was not reached is skipped: the batch was planned as a
+    // series.
     for (let index = results.length; index < actions.length; index += 1) {
       results.push({
         tool: actions[index].tool,

@@ -32,7 +32,8 @@ describe('a sealed box, as GitHub takes a secret', () => {
   });
 
   it('opens what libsodium itself sealed', () => {
-    // crypto_box_seal('renkei', pk) from libsodium-wrappers 0.7.15, for this key pair.
+    // why: the vector is crypto_box_seal('renkei', pk) from
+    // libsodium-wrappers 0.7.15, for this key pair.
     const pair = {
       publicKey: new Uint8Array(Buffer.from(LIBSODIUM.publicKey, 'base64')),
       secretKey: new Uint8Array(Buffer.from(LIBSODIUM.secretKey, 'base64')),

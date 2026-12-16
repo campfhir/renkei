@@ -1,10 +1,8 @@
 /**
- * `email_classification_log`, through the data store
- * (`getDataStore().mailReview`) — the ONE table in this
- * package that carries message content (a bounded excerpt), and therefore
- * the one with a hard rule: every read here is scoped by `owner_upn`. There
- * is no function in this file that lists or searches across owners — that
- * is what keeps mail private to its owner. Admin-facing code must never
+ * security: `email_classification_log` is the one table in this package that
+ * carries message content (a bounded excerpt), so every read here is scoped
+ * by `owner_upn`. No function in this file lists or searches across owners;
+ * that is what keeps mail private to its owner. Admin-facing code must never
  * import this module; it uses `persistence/templates.ts`'s content-free
  * health summary instead.
  */
@@ -19,11 +17,13 @@ export interface ClassificationLogEntry {
   provider: string;
   refId: string;
   ownerUpn: string;
-  /** The connector account/grant id for this owner — lets an override re-resolve access later. */
+  /** why: the connector account/grant id lets an override re-resolve access later. */
   accountId: string | null;
   result: SanitizeResult;
   contentHash: string | null;
-  /** Bounded, owner-visible-only excerpt (subject/from/snippet) — never the full body. */
+  /**
+   * security: a bounded excerpt (subject/from/snippet) only its owner sees, never the full body.
+   */
   excerpt: string;
 }
 
@@ -56,20 +56,17 @@ export async function recordClassification(
 }
 
 /**
- * Whether an equivalent message is CURRENTLY INDEXED for this mailbox —
- * exact-hash dedup.
+ * invariant: dedup means "a copy is in the index right now", not "we
+ * processed one of these once". The log outlives the index: a rebuild purges
+ * chunks but keeps every log row, so a hash match alone would answer "seen
+ * before" for content that is no longer indexed at all, and two
+ * byte-identical messages could suppress each other into a mailbox where
+ * neither exists.
  *
- * Scoped by owner and excluding the message itself. Tenant-wide it let one
- * person's mail suppress a colleague's identical copy of the same thread,
- * and — worse — a message re-processed by the re-index button matched its
- * OWN earlier log row and was dropped as a duplicate of itself.
- *
- * The EXISTS clause is the other half of that. The log outlives the index:
- * a rebuild purges chunks but keeps every log row, so a hash match alone
- * would answer "yes, seen before" for content that is no longer indexed at
- * all. Two byte-identical messages could then suppress each other into a
- * mailbox where neither exists. Dedup must mean "a copy is in the index
- * right now", not "we processed one of these once".
+ * why: scoped by owner and excluding the message itself. Tenant-wide, one
+ * person's mail suppressed a colleague's identical copy of the same thread,
+ * and a message re-processed by the re-index button matched its own earlier
+ * log row and was dropped as a duplicate of itself.
  */
 export async function hasRecentDuplicate(
   contentHash: string,
@@ -91,7 +88,9 @@ export async function hasRecentDuplicate(
 export interface OwnClassificationRow {
   refId: string;
   provider: string;
-  /** The connector account/grant id — needed to re-resolve access when applying an override. */
+  /**
+   * why: the connector account/grant id is needed to re-resolve access when applying an override.
+   */
   accountId: string | null;
   category: string;
   senderKey: string | null;
@@ -119,27 +118,27 @@ function toOwnRow(row: OwnClassificationRecord): OwnClassificationRow {
 
 export interface ListForOwnerOptions {
   category: EmailCategory;
-  /** Page size — default 20. */
+
   limit?: number;
-  /** Rows to skip — page 2 of size 20 is offset 20. */
+
   offset?: number;
 }
 
 export interface OwnClassificationPage {
   items: OwnClassificationRow[];
-  /** Total rows in this category for this owner — drives page count client-side. */
+  /** invariant: every row in this category for this owner, not only this page. */
   totalCount: number;
 }
 
 /**
- * One page of the caller's own messages, filtered to one category — the
- * only listing function in this module, and the only one that may ever back
- * a UI. `ownerUpn` must come from the caller's own resolved identity, never
- * from request input. Grouping by category server-side (rather than
- * fetching a flat recent-N and splitting client-side) matters here: an
- * owner with hundreds of excluded marketing messages and a handful of real
- * human ones must not have the marketing page crowd the human page out of a
- * shared limit.
+ * security: the only listing function in this module, and the only one that
+ * may ever back a UI. `ownerUpn` must come from the caller's own resolved
+ * identity, never from request input.
+ *
+ * why: filtered by category on the server rather than fetching a flat
+ * recent-N and splitting it on the client. An owner with hundreds of excluded
+ * marketing messages and a handful of real human ones must not have the
+ * marketing page crowd the human page out of a shared limit.
  */
 export async function listForOwner(
   ownerUpn: string,
@@ -151,8 +150,8 @@ export async function listForOwner(
 
   return wrapAsync(async () => {
     const store = getDataStore();
-    // Needs-review rows first — a spot check should surface the rare thing
-    // that actually needs attention before the common case that doesn't.
+    // why: needs-review rows come first, so a spot check surfaces the rare thing
+    // that needs attention before the common case that doesn't.
     const rows = await store.mailReview.listForOwner(owner, options.category, { limit, offset });
     const counts = await store.mailReview.countByCategory(owner);
     const totalCount = counts.find((row) => row.category === options.category)?.count ?? 0;
@@ -162,7 +161,6 @@ export async function listForOwner(
 
 export type CategoryCounts = Record<EmailCategory, number>;
 
-/** How many of the caller's own messages fall in each category — drives the group tabs' counts. */
 export async function countByCategoryForOwner(
   ownerUpn: string
 ): Promise<Result<CategoryCounts, 'DB_ERROR'>> {
@@ -186,12 +184,11 @@ export async function countByCategoryForOwner(
 }
 
 /**
- * One of the caller's own rows by refId — the server-side source of truth
- * for a message's provider/accountId when applying an override, so a route
- * handler never has to trust those fields from the client. Returns null for
- * a refId that does not belong to this owner, same as "not found" — that
- * ambiguity is deliberate, since confirming existence of another owner's
- * row would itself leak information.
+ * security: the server-side source of truth for a message's
+ * provider/accountId when applying an override, so a route handler never has
+ * to trust those fields from the client. A refId that belongs to another
+ * owner returns null, the same as "not found": confirming that another
+ * owner's row exists would itself leak information.
  */
 export async function getOwnRow(
   ownerUpn: string,
@@ -211,7 +208,10 @@ export interface SetOverrideInput {
   senderKey?: string;
 }
 
-/** Record the owner's correction. The caller (a worker event handler) applies it on reprocessing. */
+/**
+ * invariant: this only records the owner's correction. The caller (a worker event handler)
+ * applies it on reprocessing.
+ */
 export async function setOverride(
   ownerUpn: string,
   refId: string,

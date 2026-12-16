@@ -1,9 +1,11 @@
 /**
- * The sandbox scratch space a chat's tools stage in (migration 169). A
- * code space's chats share one — they work in one checkout, and the
- * space page shows them side by side — so a file staged in one is there
- * for the next; any other chat has its own. Nothing staged from one chat
- * or space is listed, read or brought back from another.
+ * invariant: a code space's chats share one sandbox scratch space
+ * (migration 169), because they work in one checkout and the space page
+ * shows them side by side, so a file staged in one is there for the next.
+ * Any other chat has its own.
+ *
+ * security: nothing staged from one chat or space is listed, read or
+ * brought back from another.
  */
 export function sandboxScopeOf(
   chat: { id: string },

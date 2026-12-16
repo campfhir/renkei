@@ -1,14 +1,13 @@
 /**
- * The read half of the markdown round trip.
+ * invariant: an exported document ends with a fenced block tagged `json
+ * renkei-agent` carrying the exact stored definition (export-markdown.ts).
+ * Everything else in the document is projection for people and models,
+ * deliberately lossy: onSuccess and exhausted never appear in a prompt, and
+ * trigger lines are summaries.
  *
- * An exported agent document ends with a fenced block tagged
- * `json renkei-agent` carrying the exact stored definition (see
- * export-markdown.ts). Import means extracting that block — everything
- * else in the document is projection for people and models, deliberately
- * lossy (onSuccess and exhausted never appear in a prompt; trigger lines
- * are summaries) — and feeding it through the SAME parse/validate/save
- * path every other create uses. Markdown WITHOUT the block is prose, and
- * prose is the drafting pipeline's job (agent_draft), not a parser's.
+ * why: the block goes through the same parse, validate and save path every
+ * other create uses. Markdown without the block is prose, and prose is the
+ * drafting pipeline's job (agent_draft), not a parser's.
  */
 
 import { AGENT_DEFINITION_FENCE } from '@/lib/agents/definition';
@@ -31,8 +30,8 @@ export function extractAgentDefinition(
         'bot from the description instead.',
     };
   }
-  // The LAST block wins: the exporter writes exactly one, at the end, and
-  // anything earlier matching the fence could only be quoted material.
+  // why: the last block wins: the exporter writes exactly one, at the end,
+  // and anything earlier matching the fence could only be quoted material.
   const raw = matches[matches.length - 1][1];
   let parsed: unknown;
   try {

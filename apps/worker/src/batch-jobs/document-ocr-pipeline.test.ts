@@ -1,17 +1,11 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * document-ocr-pipeline's own contract: whole-file grouping is one file
- * per document; filename-pattern grouping correlates files by documentKey
- * and orders them by page number, and a file the pattern can't parse
- * becomes its own group rather than being dropped; runItem OCRs each
- * source file in order and assembles their pages into one staged sandbox
- * document.
- *
- * And the two things a nightly batch needs: a file already processed is
+ * invariant: what a nightly batch needs. A file already processed is
  * skipped deterministically (by stat at discovery, by content hash at item
- * time, both BEFORE the billed OCR call), and a processed source file can
- * be deleted or moved — on the same share or across shares — with a
- * failure there failing the item rather than passing silently.
+ * time), both before the billed OCR call. A failed delete or move of a
+ * processed source file fails the item rather than passing silently. A
+ * file the filename pattern cannot parse becomes its own group rather than
+ * being dropped.
  */
 
 jest.mock('@renkei/fileshares-client', () => ({
@@ -408,7 +402,7 @@ describe('runItem', () => {
         documentKey: 'inv-7',
       }),
     ]);
-    // Nothing was asked for, so nothing happens to the source.
+
     expect(fsRemoveEntryMock).not.toHaveBeenCalled();
     expect(fsMoveEntryMock).not.toHaveBeenCalled();
   });
@@ -599,7 +593,7 @@ describe('runItem', () => {
       expect(outcome.error).toContain('sandbox file file-1');
       expect(outcome.error).toContain('already exists');
       expect(outcome.result?.sandboxFileId).toBe('file-1');
-      // The ledger still has the hash: a rerun skips the OCR, not the fix.
+      // why: the ledger still has the hash: a rerun skips the OCR, not the fix.
       expect(recordProcessedFilesMock).toHaveBeenCalledTimes(1);
     });
 

@@ -1,13 +1,10 @@
 /**
- * Page layouts: reading one as sections of fields, and merging a proposal's
- * changes into it. A layout deploys whole, so a proposal reads the live
- * layout (the Tooling API's `Layout.Metadata`), changes only what it says —
- * fields added to a section, moved, removed or made required or read only
- * there, sections added, renamed or removed, related lists added or
- * removed — and the result is deployed as the whole layout, with the review
- * page listing exactly what moved. Which profile sees a layout is not in the
- * layout: it deploys as a Profile file holding only that
- * (profileLayoutFile). Pure.
+ * vendor: a layout deploys whole, and which profile sees it is not in the
+ * layout: that deploys as a Profile file holding only that (profileLayoutFile).
+ *
+ * why: so a proposal reads the live layout (the Tooling API's
+ * `Layout.Metadata`), changes only what it names, and the result is deployed
+ * as the whole layout, with the review page listing exactly what moved.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -17,7 +14,7 @@ type Json = Record<string, unknown>;
 
 export type FieldBehavior = 'Edit' | 'Required' | 'Readonly';
 
-/** What an entry in the Lightning action bar is, as layout metadata names it. */
+/** vendor: the kinds of entry in the Lightning action bar, as layout metadata names them. */
 export const LAYOUT_ACTION_TYPES = [
   'QuickAction',
   'StandardButton',
@@ -28,53 +25,41 @@ export type LayoutActionType = (typeof LAYOUT_ACTION_TYPES)[number];
 
 export interface LayoutSectionView {
   label: string;
-  /** Each column's fields, top to bottom. */
+  /** invariant: one entry per column, its fields top to bottom. */
   columns: string[][];
 }
 
 export interface RelatedListView {
-  /** The list's name in the layout: `RelatedContactList`, or `Child__c.Lookup__c`. */
+  /** example: `RelatedContactList`, or `Child__c.Lookup__c`. */
   relatedList: string;
-  /** Its columns, as the layout names them. */
   fields: string[];
 }
 
 export interface LayoutChanges {
-  /** Fields to place; `section` by its label (default: the first section with fields). */
+  /** invariant: `section` is a section's label; without one, the first section with fields. */
   add?: { field: string; section?: string; behavior?: FieldBehavior }[];
-  /** Fields to take off the layout. */
   remove?: string[];
   /**
-   * Fields already on the layout, to move: to another section (the shorter
-   * column, at its end), or to a place — a column (1 is the left), and
-   * before or after a field that is in the target section.
+   * invariant: a move to another section lands at the end of its shorter
+   * column unless a place is given: `column` counts from 1 at the left, and
+   * `before` or `after` names a field that is in the target section.
    */
   move?: { field: string; section?: string; column?: number; before?: string; after?: string }[];
-  /** Fields already on the layout, to make editable, required or read only there. */
   setBehavior?: { field: string; behavior: FieldBehavior }[];
-  /** Sections to rename, by their label. */
   renameSections?: { section: string; label: string }[];
-  /** Sections to take off, by their label; the fields in one leave the layout with it. */
+  /** invariant: the fields in a removed section leave the layout with it. */
   removeSections?: string[];
-  /** Related lists to show, after those already there; `fields` are its columns. */
   addRelatedLists?: { relatedList: string; fields?: string[] }[];
-  /** Related lists to take off, by their name in the layout. */
   removeRelatedLists?: string[];
-  /** The columns of related lists already on the layout, replaced with these. */
   setRelatedListColumns?: { relatedList: string; fields: string[] }[];
-  /** Custom buttons and links to show in the layout's button bar, by API name. */
   addButtons?: string[];
-  /** Custom buttons to take off. */
   removeButtons?: string[];
   /**
-   * Actions for the Lightning and mobile action bar, after those there. A
-   * layout with no list of its own shows Salesforce's defaults; giving it
-   * one replaces them with exactly this list.
+   * vendor: a layout with no action list of its own shows Salesforce's
+   * defaults; giving it one replaces them with exactly this list.
    */
   addActions?: { name: string; type?: LayoutActionType }[];
-  /** Actions to take off the Lightning and mobile action bar. */
   removeActions?: string[];
-  /** New sections, after the last section that holds fields. */
   addSections?: {
     label: string;
     columns?: 1 | 2;
@@ -103,7 +88,6 @@ function fieldOf(item: Json): string {
   return typeof item.field === 'string' ? item.field : '';
 }
 
-/** The layout as a person reads it: each section's label and its fields by column. */
 export function layoutSections(layout: Json): LayoutSectionView[] {
   return sectionsOf(layout).map((section) => ({
     label: typeof section.label === 'string' ? section.label : '',
@@ -111,7 +95,7 @@ export function layoutSections(layout: Json): LayoutSectionView[] {
   }));
 }
 
-/** How each field on the layout behaves there, by the field's name lower-cased. */
+/** invariant: keyed by the field's name lower-cased. */
 export function layoutBehaviors(layout: Json): Map<string, FieldBehavior> {
   const behaviors = new Map<string, FieldBehavior>();
   for (const section of sectionsOf(layout)) {
@@ -129,7 +113,6 @@ export function layoutBehaviors(layout: Json): Map<string, FieldBehavior> {
   return behaviors;
 }
 
-/** The layout's related lists, in order. */
 export function layoutRelatedLists(layout: Json): RelatedListView[] {
   return list(layout.relatedLists).flatMap((entry) =>
     typeof entry.relatedList === 'string' && entry.relatedList
@@ -145,7 +128,7 @@ export function layoutRelatedLists(layout: Json): RelatedListView[] {
   );
 }
 
-/** The layout's custom buttons, and its Lightning action bar when it has its own. */
+/** invariant: `actions` is null when the layout has no action bar of its own. */
 export function layoutButtons(layout: Json): { buttons: string[]; actions: string[] | null } {
   const own = isRecord(layout.platformActionList) ? layout.platformActionList : null;
   return {
@@ -161,9 +144,11 @@ export function layoutButtons(layout: Json): { buttons: string[]; actions: strin
 }
 
 /**
- * The Profile file that gives a profile a layout — for one record type
- * (`Object.RecordType`), or for records with none. A Profile deploy
- * overlays the profile, so this changes those assignments and nothing else.
+ * invariant: an assignment with no `recordType` (`Object.RecordType`) is for
+ * records with none.
+ *
+ * vendor: a Profile deploy overlays the profile, so this changes those
+ * assignments and nothing else.
  */
 export function profileLayoutFile(
   assignments: readonly { layout: string; recordType?: string }[]
@@ -176,7 +161,7 @@ export function profileLayoutFile(
   });
 }
 
-/** Every field on the layout, lower-cased. */
+/** invariant: the names are lower-cased. */
 export function layoutFieldSet(layout: Json): Set<string> {
   const fields = new Set<string>();
   for (const section of layoutSections(layout)) {
@@ -189,11 +174,6 @@ export function layoutFieldSet(layout: Json): Set<string> {
 const behaviorWords = (behavior: FieldBehavior): string =>
   behavior === 'Required' ? 'required' : behavior === 'Readonly' ? 'read only' : 'editable';
 
-/**
- * The layout with the changes merged in, and what moved in words — or
- * every reason it cannot be done (a field already on the layout, a section
- * that does not exist, a field to remove that is not there).
- */
 export function mergeLayoutChanges(
   layout: Json,
   changes: LayoutChanges
@@ -230,7 +210,6 @@ export function mergeLayoutChanges(
       .join(', ');
   const noSection = (label: string) =>
     `This layout has no section “${label}”. Its sections: ${sectionNames()}.`;
-  /** The item for a field already on the layout, and the column holding it. */
   const placed = (field: string): { column: Json; item: Json } | null => {
     for (const section of sections) {
       for (const column of columnsOf(section)) {

@@ -1,21 +1,19 @@
 /**
- * Zoom meetings in the period: what was said, and what was written down.
+ * why: RAW TRANSCRIPTS ARE PREFERRED OVER ZOOM'S OWN MEETING SUMMARY,
+ * deliberately and at some cost. Zoom's summary is already a lossy reading
+ * of the meeting; feeding it to another model to summarize again compounds
+ * one model's choices about what mattered with another's, and the things
+ * that go missing first (a caveat, who objected, the sentence where the
+ * decision actually turned) are exactly what a person reads a summary to
+ * find. The raw transcript is longer and messier and it is the source.
  *
- * RAW TRANSCRIPTS ARE PREFERRED OVER ZOOM'S OWN MEETING SUMMARY, deliberately
- * and at some cost. Zoom's summary is already a lossy reading of the meeting;
- * feeding it to another model to summarize again compounds one model's
- * choices about what mattered with another's, and the things that go missing
- * first — a caveat, who objected, the sentence where the decision actually
- * turned — are exactly what a person reads a summary to find. The raw
- * transcript is longer and messier and it is the source.
+ * why: that costs size, so each transcript is capped and says it was
+ * capped. A short meeting arrives whole; a long one arrives as its opening
+ * plus an honest note, which is still better than a summary of a summary.
  *
- * That costs size, so each transcript is capped and says it was capped. A
- * short meeting arrives whole; a long one arrives as its opening plus an
- * honest note, which is still better than a summary of a summary.
- *
- * Manual notes are included alongside rather than instead: someone who typed
- * a note during a call was recording what they thought mattered, which is
- * signal the transcript does not contain.
+ * why: manual notes are included alongside rather than instead. Someone who
+ * typed a note during a call was recording what they thought mattered,
+ * which is signal the transcript does not contain.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -38,8 +36,9 @@ function str(value: unknown): string {
 }
 
 async function zoomGet(auth: AuthedFetch, path: string): Promise<Record<string, unknown> | null> {
-  // The grant's fetcher attaches the credential; a delegate refusal is a
-  // non-OK Response like any other, and reads as "nothing to report".
+  // invariant: the grant's fetcher attaches the credential; a delegate
+  // refusal is a non-OK Response like any other, and reads as "nothing to
+  // report".
   const response = await auth(`${ZOOM_API}${path}`, {
     headers: { Accept: 'application/json' },
   }).catch(() => null);
@@ -48,7 +47,7 @@ async function zoomGet(auth: AuthedFetch, path: string): Promise<Record<string, 
   return isRecord(body) ? body : null;
 }
 
-/** VTT down to plain speech: cues and timings are scaffolding, not content. */
+/** why: a VTT file's cues and timings are scaffolding, not content. */
 function vttToText(vtt: string): string {
   return vtt
     .split(/\r?\n/)
@@ -72,8 +71,9 @@ async function fetchTranscript(
     if (str(file.file_type).toUpperCase() !== 'TRANSCRIPT') continue;
     const url = str(file.download_url);
     if (!url) continue;
-    // The download URL (a zoom.us host) needs the same bearer; Zoom rejects
-    // it unauthenticated, and the grant's fetcher attaches it as a header.
+    // vendor: the download URL (a zoom.us host) needs the same bearer; Zoom
+    // rejects it unauthenticated, and the grant's fetcher attaches it as a
+    // header.
     const response = await auth(url).catch(() => null);
     if (!response || !response.ok) continue;
     const vtt = await response.text().catch(() => '');
@@ -106,7 +106,7 @@ export async function collectZoom(
   for (const raw of meetings) {
     const meeting = isRecord(raw) ? raw : {};
     const startedAt = str(meeting.start_time);
-    // The recordings API is day-granular; this is the real bound.
+    // vendor: the recordings API is day-granular; this is the real bound.
     if (startedAt && (startedAt < period.start || startedAt >= period.end)) continue;
 
     const topic = str(meeting.topic) || '(untitled meeting)';
@@ -125,7 +125,7 @@ export async function collectZoom(
     details.push(`- ${topic} (transcript):\n${piece.text}`);
   }
 
-  // Notes are a separate surface in Zoom, not part of a recording.
+  // vendor: notes are a separate surface in Zoom, not part of a recording.
   const notes = await zoomGet(access.auth, `/notes?from=${from}&to=${to}`);
   const noteList = Array.isArray(notes?.notes) ? notes.notes : [];
   for (const raw of noteList) {

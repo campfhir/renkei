@@ -1,13 +1,12 @@
 /**
- * Deep links into the Entra admin center, for the parts of provisioning
- * Renkei deliberately does not do through Graph: minting a client secret
- * (the value would have to travel back through a model's transcript) and
- * granting admin consent (a tenant-wide decision a person should make on
- * Microsoft's own screen). The tools show these beside their answers so
- * "where do I add a secret?" is one click, not a search.
+ * security: two parts of provisioning are deliberately not done through Graph.
+ * Minting a client secret would send the value back through a model's
+ * transcript, and granting admin consent is a tenant-wide decision a person
+ * should make on Microsoft's own screen. The tools show these links beside
+ * their answers so "where do I add a secret?" is one click, not a search.
  *
- * Blade ids are the portal's own (`ApplicationMenuBlade/~/<blade>`), the
- * same ones portal.azure.com uses; entra.microsoft.com serves them all.
+ * vendor: blade ids are the portal's own (`ApplicationMenuBlade/~/<blade>`),
+ * the same ones portal.azure.com uses; entra.microsoft.com serves them all.
  */
 
 const PORTAL = 'https://entra.microsoft.com/#view';
@@ -25,7 +24,7 @@ export interface PortalLink {
   url: string;
 }
 
-/** An app registration's blades, in the order the portal lists them. */
+/** invariant: in the order the portal lists them. */
 export function applicationLinks(appId: string): PortalLink[] {
   return [
     { label: 'Overview', url: appBlade(appId, 'Overview') },
@@ -41,7 +40,6 @@ export function applicationLinks(appId: string): PortalLink[] {
   ];
 }
 
-/** An enterprise application's blades. */
 export function enterpriseApplicationLinks(objectId: string, appId: string): PortalLink[] {
   return [
     { label: 'Overview', url: enterpriseBlade(objectId, appId, 'Overview') },

@@ -1,19 +1,19 @@
 /**
- * What models a credential can actually reach — the provider's own Models
- * API, spoken with the SAME conventions as the completion adapters (plain
- * fetch, the same base-URL tolerance, the same auth-header rules per host).
- * Diverging here would mean a key that runs completions fine but cannot
- * list models, which reads as a broken key to the admin staring at it.
+ * why: the provider's Models API is spoken with the same conventions as the
+ * completion adapters (plain fetch, the same base-URL tolerance, the same
+ * auth-header rules per host). Diverging here would mean a key that runs
+ * completions fine but cannot list models, which reads as a broken key to the
+ * admin staring at it.
  *
- * This exists so one credential can serve many model rows: the admin page
- * asks a connection "what do you offer?" and the person picks from the
- * answer, instead of retyping model ids from a provider's docs — or worse,
- * creating a connection per model to find out which ids work.
+ * why: this exists so one credential can serve many model rows. The admin page
+ * asks a connection what it offers and the person picks from the answer,
+ * instead of retyping model ids from a provider's docs or creating a connection
+ * per model to find out which ids work.
  *
- * The list is returned as the provider sent it, unfiltered: OpenAI's
+ * why: the list is returned as the provider sent it, unfiltered. OpenAI's
  * includes embeddings and image models, and pruning them here would need a
- * name-pattern list that goes stale the week after it ships. The picker is
- * an aid, not a gate — the model field stays free-text.
+ * name-pattern list that goes stale the week after it ships. The picker is an
+ * aid, not a gate: the model field stays free-text.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -24,15 +24,17 @@ import type { LlmErrorKind } from './contract';
 const ANTHROPIC_BASE_URL = 'https://api.anthropic.com';
 const OPENAI_BASE_URL = 'https://api.openai.com/v1';
 const ANTHROPIC_VERSION = '2023-06-01';
-/** Interactive: someone clicked a button and is watching a spinner. */
+/** why: interactive: someone clicked a button and is watching a spinner. */
 const REQUEST_TIMEOUT_MS = 15_000;
-/** Anthropic paginates; one page of 1000 is everything today, so a second
- *  page is already surprising and five is a runaway guard, not a limit. */
+/**
+ * vendor: Anthropic paginates; one page of 1000 is everything today, so a
+ * second page is already surprising and five is a runaway guard, not a limit.
+ */
 const MAX_PAGES = 5;
 
 export interface AvailableModel {
   id: string;
-  /** Anthropic sends one; the OpenAI dialect has no such field. */
+  /** vendor: Anthropic sends one; the OpenAI dialect has no such field. */
   displayName: string | null;
 }
 
@@ -40,14 +42,19 @@ export interface ListModelsConfig {
   provider: string;
   apiKey: string;
   baseUrl?: string | null;
-  /** Azure surfaces version routes with ?api-version=; null = omit. */
+  /**
+   * vendor: Azure surfaces version their routes with ?api-version=; null omits
+   * it.
+   */
   apiVersion?: string | null;
 }
 
 export type ListModelsError = LlmErrorKind | 'unsupported_provider';
 
-/** The same status→kind mapping the adapters use, body outranking status
- *  for credentials (the gateway-answers-503-for-a-bad-key case). */
+/**
+ * why: the same status-to-kind mapping the adapters use. The body outranks the
+ * status for credentials, because a gateway answers 503 for a bad key.
+ */
 function errorKindOf(status: number, body: string): LlmErrorKind {
   if (looksLikeCredentialFailure(body)) return 'auth';
   if (status === 401 || status === 403) return 'auth';
@@ -83,7 +90,7 @@ async function getJson(
   return ok(body);
 }
 
-/** data[] rows of either dialect → typed models, junk dropped not fatal. */
+/** invariant: a junk row is dropped, not fatal. */
 function modelsOf(body: unknown): AvailableModel[] {
   const payload: { data?: unknown } = typeof body === 'object' && body !== null ? body : {};
   if (!Array.isArray(payload.data)) return [];
@@ -108,14 +115,14 @@ function withQuery(base: string, params: Record<string, string>): string {
 async function listAnthropicModels(
   config: ListModelsConfig
 ): Promise<Result<AvailableModel[], LlmErrorKind>> {
-  // The same pasted-full-endpoint tolerance as the adapter, plus its own
+  // why: the same pasted-full-endpoint tolerance as the adapter, plus its own
   // endpoint: the stored base_url may end in /v1/messages (the adapter's
   // target) and must still answer here.
   const baseUrl = (config.baseUrl || ANTHROPIC_BASE_URL)
     .replace(/\/+$/, '')
     .replace(/\/v1\/(messages|models)$/, '');
 
-  // A base URL that does not parse is caught HERE: the adapter meets it
+  // why: a base URL that does not parse is caught here. The adapter meets it
   // inside its fetch try-block, but this function reads the hostname first.
   try {
     new URL(baseUrl);
@@ -123,8 +130,8 @@ async function listAnthropicModels(
     return err('invalid_request' as const, { message: `Not a valid base URL: ${baseUrl}` });
   }
 
-  // The adapter's auth-header rules, verbatim — see anthropic.ts for why
-  // Azure gets Bearer ALONE and Anthropic-direct x-api-key alone.
+  // why: the adapter's auth-header rules, verbatim. See anthropic.ts for why
+  // Azure gets Bearer alone and Anthropic-direct x-api-key alone.
   const authHeaders: Record<string, string> = isAzureHost(baseUrl)
     ? { authorization: `Bearer ${config.apiKey}` }
     : config.baseUrl
@@ -161,9 +168,9 @@ async function listOpenAiModels(
   const url = withQuery(`${baseUrl}/models`, {
     ...(config.apiVersion ? { 'api-version': config.apiVersion } : {}),
   });
-  // Same rule as the adapter (openai.ts): both headers everywhere except
-  // Azure, whose gateway fails a request carrying both with "credential
-  // validation failed" even though one of them is right.
+  // vendor: Azure's gateway fails a request carrying both headers with
+  // "credential validation failed" even though one of them is right. Every
+  // other host gets both, the same rule as the adapter (openai.ts).
   let isAzure: boolean;
   try {
     isAzure = /\.azure\.com$/i.test(new URL(baseUrl).hostname);
@@ -175,7 +182,7 @@ async function listOpenAiModels(
     ...(isAzure ? {} : { 'api-key': config.apiKey }),
   });
   if (!result.ok) return result;
-  // This dialect's list is one unpaginated jumble in no useful order;
+  // vendor: this dialect's list is one unpaginated jumble in no useful order;
   // alphabetical is the only order a person can scan it in.
   return ok(modelsOf(result.val).sort((a, b) => a.id.localeCompare(b.id)));
 }

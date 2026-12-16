@@ -1,10 +1,11 @@
 /**
- * The org's WebEx bot, for the worker — the twin of apps/web/lib/webex-bot.ts
- * (same connector row, same reason to exist: a note posted with a person's
- * own token is read the instant it lands, a direct message from the bot
- * arrives unread). Null means no bot; every caller then posts to the
- * person's solo note-to-self space instead. Never throws — notification
- * is reach, never the record.
+ * vendor: a note posted with a person's own token is read the instant it
+ * lands; a direct message from the bot arrives unread. That is why the bot
+ * exists, here as in its twin apps/web/lib/webex-bot.ts (same connector row).
+ *
+ * invariant: null means no bot; every caller then posts to the person's solo
+ * note-to-self space instead. Never throws: notification is reach, never the
+ * record.
  */
 
 import { loadKeyring } from '@renkei/crypto';

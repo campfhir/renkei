@@ -1,15 +1,14 @@
 /**
- * The migrated template every test database is copied from.
+ * why: the template's name carries a hash of the migration files, so a run
+ * builds it once and every later run on the same server reuses it until a
+ * migration is added or changed. Building is guarded by an advisory lock,
+ * because pnpm runs the packages' Jest suites side by side and each one's
+ * workers ask at once: the first builds, the rest wait and find it there.
  *
- * Its name carries a hash of the migration files, so a run builds it once
- * and every later run on the same server reuses it until a migration is
- * added or changed. Building is guarded by an advisory lock, because pnpm
- * runs the packages' Jest suites side by side and each one's workers ask
- * at once: the first builds, the rest wait and find it there.
- *
- * The migrations run in a child process (packages/db/scripts/migrate.ts
- * under tsx), as `pnpm migrate` runs them: they are ES modules loaded by
- * file URL, which Jest's CommonJS transform cannot import.
+ * vendor: the migrations run in a child process
+ * (packages/db/scripts/migrate.ts under tsx), as `pnpm migrate` runs them.
+ * They are ES modules loaded by file URL, which Jest's CommonJS transform
+ * cannot import.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -20,10 +19,9 @@ import { Client } from 'pg';
 import { isMigrationFile } from '../migrations/migration-files';
 
 /**
- * packages/db, found from the working directory up: Jest runs from a
- * package of the workspace and the browser suite from apps/web, under
- * CommonJS and ES modules alike, where neither __dirname nor
- * import.meta is there for both.
+ * why: found from the working directory up. Jest runs from a package of
+ * the workspace and the browser suite from apps/web, under CommonJS and ES
+ * modules alike, where neither __dirname nor import.meta is there for both.
  */
 function packageDir(): string {
   for (let dir = resolve(process.cwd()); ; dir = dirname(dir)) {
@@ -36,9 +34,8 @@ function packageDir(): string {
 
 const PACKAGE_DIR = packageDir();
 const MIGRATIONS_DIR = join(PACKAGE_DIR, 'src', 'migrations');
-const LOCK_KEY = 0x72656e6b; // "renk": one template build at a time on the server
+const LOCK_KEY = 0x72656e6b; // invariant: "renk"; one template build at a time on the server
 
-/** The server the tests use; `node scripts/test-db.mjs up` starts it. */
 export function testServerUrl(): string {
   return (
     process.env.TEST_DATABASE_URL ??
@@ -46,14 +43,12 @@ export function testServerUrl(): string {
   );
 }
 
-/** The URL of one database on the test server. */
 export function databaseUrl(name: string): string {
   const url = new URL(testServerUrl());
   url.pathname = `/${name}`;
   return url.toString();
 }
 
-/** The template's name for the migrations on disk now. */
 export function templateName(): string {
   const hash = createHash('sha256');
   for (const file of readdirSync(MIGRATIONS_DIR).filter(isMigrationFile).sort()) {
@@ -88,7 +83,6 @@ async function exists(admin: Client, name: string): Promise<boolean> {
 
 let ensured: Promise<string> | null = null;
 
-/** The template's name, built first if this server has none for these migrations. */
 export function ensureTemplate(): Promise<string> {
   ensured ??= build().catch((error: unknown) => {
     ensured = null;
@@ -107,7 +101,7 @@ async function build(): Promise<string> {
       if (await exists(admin, name)) return name;
       const building = `${name}_build`;
       await admin.query(`DROP DATABASE IF EXISTS ${building} WITH (FORCE)`);
-      // The collation the deployment's database uses.
+      // invariant: the collation the deployment's database uses.
       await admin.query(
         `CREATE DATABASE ${building} TEMPLATE template0 ` +
           `LOCALE_PROVIDER icu ICU_LOCALE 'en-US' LOCALE 'C.UTF-8'`
@@ -127,7 +121,7 @@ async function build(): Promise<string> {
 
 function migrate(url: string): void {
   const env: NodeJS.ProcessEnv = { ...process.env, DATABASE_URL: url };
-  // The deployment's roles are not the tests' business.
+  // why: the deployment's roles are not the tests' business.
   delete env.RENKEI_RUNTIME_DB_USER;
   delete env.RENKEI_SANDBOX_DB_USER;
   try {
@@ -147,7 +141,7 @@ function migrate(url: string): void {
   }
 }
 
-/** Templates for older migrations, which nothing will copy again. */
+/** why: templates for older migrations are ones nothing will copy again. */
 async function dropOldTemplates(admin: Client, keep: string): Promise<void> {
   const old = await admin.query<{ datname: string }>(
     "SELECT datname FROM pg_database WHERE datname LIKE 'renkei\\_tpl\\_%' AND datname <> $1",
@@ -160,10 +154,10 @@ async function dropOldTemplates(admin: Client, keep: string): Promise<void> {
 }
 
 /**
- * A database named `name`, made afresh from the template: dropped first if
- * it exists, connections and all. For a long-lived server's database (the
- * browser suite's, one per server: scripts/e2e-database.ts) rather than a
- * test's own, which createTestDatabase makes and drops.
+ * invariant: for a long-lived server's database (the browser suite's, one
+ * per server: scripts/e2e-database.ts) rather than a test's own, which
+ * createTestDatabase makes and drops. An existing one is dropped first,
+ * connections and all.
  */
 export async function recreateFromTemplate(name: string): Promise<string> {
   if (!/^[a-z0-9_]+$/.test(name)) throw new Error(`not a database name for a test: ${name}`);

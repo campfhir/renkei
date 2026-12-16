@@ -1,10 +1,3 @@
-/**
- * When an agent's staged batch waits for its owner: an action it is not
- * allowed to run without asking, a tool the organization locks, or the
- * org's policy. Which tools are allowed and locked is the caller's (the
- * agent's allowed actions, the org setting); this pins the decision.
- */
-
 import { actApprovalReason, isExternallyTriggered } from './act-approval';
 
 const isLocked = (tool: string) => tool === 'outlook_send_mail';

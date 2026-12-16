@@ -1,10 +1,10 @@
 /**
- * Which Confluence granular scope(s) each tool stands on — mirrors
- * outlookScopeFor in ../outlook/index.ts. Registration filters against the
- * grant via withScopeGate (AND semantics: every listed scope must be
- * present), so a bundle that always travels whole (see
- * apps/web/lib/atlassian-scopes.ts's ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS)
- * only needs one of its scopes named here to prove the whole bundle.
+ * invariant: registration filters against the grant via withScopeGate with AND
+ * semantics: every listed scope must be present.
+ *
+ * why: a bundle that always travels whole (see
+ * apps/web/lib/atlassian-scopes.ts's ATLASSIAN_CONFLUENCE_SCOPE_OPTIONS) needs
+ * only one of its scopes named here to prove the whole bundle.
  */
 export function confluenceScopeFor(toolName: string): string[] {
   switch (toolName) {
@@ -82,17 +82,18 @@ export function confluenceScopeFor(toolName: string): string[] {
     case 'confluence_get_space':
       return ['read:space:confluence'];
 
-    // A watch resolves the space now and polls its pages later, so both
+    // why: a watch resolves the space now and polls its pages later, so both
     // reads must be present for it to be worth offering.
     case 'confluence_watch_space':
     case 'confluence_unwatch_space':
       return ['read:space:confluence', 'read:page:confluence'];
-    // Listing watches touches only Renkei's own rows.
+    // why: listing watches touches only Renkei's own rows.
     case 'confluence_list_watches':
       return [];
 
     default:
-      // list/get page tools (list_pages, get_page, list_page_versions, list_drafts)
+      // invariant: what reaches here is the list/get page tools (list_pages,
+      // get_page, list_page_versions, list_drafts).
       return ['read:page:confluence'];
   }
 }

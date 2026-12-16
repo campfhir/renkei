@@ -1,18 +1,16 @@
 /**
- * Whether Outlook/WebEx are even worth offering as delivery channels on the
- * preferences page — read-only and best-effort, since this only gates a
- * checkbox's disabled state, never the send itself.
+ * security: this only gates a checkbox's disabled state on the preferences
+ * page, never the send itself, so it is read-only and best-effort. The send is
+ * re-checked independently, at the moment it happens: an agent run only has
+ * `outlook_send_mail` / `webex_note_to_self` in its own tool set when the
+ * owner's grant carries the scope that tool needs (capability-registry filters
+ * registration by granted scope). A stale "yes" here means the checkbox looked
+ * enabled and the send quietly no-ops, never a send with no authorization
+ * behind it.
  *
- * The send itself is re-checked independently, at the moment it happens: an
- * agent run only has `outlook_send_mail` / `webex_note_to_self` in its own
- * tool set when the owner's grant carries the scope that tool needs
- * (capability-registry filters registration by granted scope), so a stale
- * "yes" here just means the checkbox looked enabled and the send quietly
- * no-ops — never a send with no authorization behind it.
- *
- * Deliberately shallow: `granted_scopes` is a plaintext column, so this is
- * one query and no token decryption, unlike resolving actual Graph/WebEx
- * access (@/lib/mcp-tools/graph/client.ts, @/lib/webex-user-access.ts).
+ * why: deliberately shallow. `granted_scopes` is a plaintext column, so this is
+ * one query and no token decryption, unlike resolving actual Graph/WebEx access
+ * (@/lib/mcp-tools/graph/client.ts, @/lib/webex-user-access.ts).
  */
 
 import { getDataStore } from '@renkei/db';

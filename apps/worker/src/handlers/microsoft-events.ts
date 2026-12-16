@@ -1,19 +1,15 @@
 /**
- * The microsoft/* event handlers.
- *
- * grant.connected — the connect-time bootstrap: create the grant's Graph
- * subscriptions and run the initial delta backfill. Enqueued by the OAuth
- * callback because the subscription handshake calls our webhook route
+ * why: grant.connected, the connect-time bootstrap, is enqueued by the
+ * OAuth callback because the subscription handshake calls our webhook route
  * synchronously and the backfill is minutes of work, not callback work.
  *
- * change-notification — the delta workhorse: a notification names a
- * subscription; the handler runs a delta round from that row's cursor
- * (To Do rows index, the inbox row publishes `mail.received` and indexes
- * nothing — see microsoft-sync.ts). Notification ids are hints; delta is
- * the truth.
+ * invariant: a change notification names a subscription, and the handler
+ * runs a delta round from that row's cursor (the inbox row publishes
+ * `mail.received` and indexes nothing; see microsoft-sync.ts). Notification
+ * ids are hints; delta is the truth.
  *
- * lifecycle — Graph's own health channel: reauthorizationRequired renews
- * now; subscriptionRemoved clears the row so ensure recreates it.
+ * vendor: lifecycle is Graph's own health channel: reauthorizationRequired
+ * renews now; subscriptionRemoved clears the row so ensure recreates it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -85,7 +81,7 @@ export function createMicrosoftGrantConnectedHandler(): EventHandler {
 
     const baseUrl = getPublicBaseUrl();
     if (!baseUrl) {
-      // Retryable on purpose: once an operator sets the public base URL the
+      // why: retryable on purpose: once an operator sets the public base URL the
       // retry (or the sweep) completes the bootstrap.
       throw new Error('public base URL not set; cannot mint Graph notification URLs');
     }
@@ -93,8 +89,8 @@ export function createMicrosoftGrantConnectedHandler(): EventHandler {
     const access = await resolveMicrosoftAccess(accountId);
     const rows = await ensureMicrosoftSubscriptions(access, baseUrl);
 
-    // Initial backfill: one bounded delta round per resource. Idempotent —
-    // a retry after a partial pass re-runs into upserts.
+    // invariant: the initial backfill is one bounded delta round per resource,
+    // and idempotent: a retry after a partial pass re-runs it.
     let indexed = 0;
     for (const row of rows) {
       const synced = await runSubscriptionSync(access, row);
@@ -125,7 +121,7 @@ export function createMicrosoftChangeNotificationHandler(): EventHandler {
       subscriptionId
     );
     if (!found) {
-      // Disconnected between delivery and processing — nothing to sync.
+      // why: disconnected between delivery and processing, so nothing to sync.
       logger.info(
         'a Graph notification arrived for a subscription {actor} no longer has; it was dropped',
         {
@@ -180,7 +176,7 @@ export function createMicrosoftLifecycleHandler(): EventHandler {
         });
         return;
       }
-      // Renewal refused — fall through to the removed path so the sweep
+      // why: renewal refused; fall through to the removed path so the sweep
       // recreates from scratch.
       logger.warn(
         "Graph asked for {actor}'s subscription to be reauthorized, but renewing it failed; it is cleared so the next sweep recreates it",
@@ -193,9 +189,10 @@ export function createMicrosoftLifecycleHandler(): EventHandler {
       );
     }
 
-    // subscriptionRemoved / missed / failed renewal: clear the provider-side
-    // identity so the next ensure pass (sweep, or the next connect) creates
-    // a fresh subscription. The delta cursor survives — no re-backfill.
+    // why: subscriptionRemoved / missed / failed renewal: clear the
+    // provider-side identity so the next ensure pass (sweep, or the next
+    // connect) creates a fresh subscription. The delta cursor survives, so
+    // there is no re-backfill.
     await subscriptions.setProviderSubscriptionBySubscriptionId(MICROSOFT, subscriptionId, {
       subscriptionId: null,
       expiresAt: null,
@@ -214,15 +211,18 @@ export function createMicrosoftLifecycleHandler(): EventHandler {
 }
 
 /**
- * message-override — a mailbox owner's own correction from their private
- * mail-review page (never admin-initiated; see packages/email-sanitizer's
- * persistence/log.ts for why). Mail is no longer indexed by the sync, so
- * this only ever acts on the page's own re-ingests; the page is unlinked
- * and both go together when it is removed. Message bodies are never persisted at rest,
- * so applying an override means re-fetching the one message from Graph,
- * running it back through the pipeline with the override forced, and
- * re-indexing or removing accordingly. 'exclude' needs no re-fetch — there
- * is nothing left to sanitize, only a chunk to remove.
+ * security: a mailbox owner's own correction from their private mail-review
+ * page, never admin-initiated (see packages/email-sanitizer's
+ * persistence/log.ts for why).
+ *
+ * why: mail is no longer indexed by the sync, so this only ever acts on the
+ * page's own re-ingests; the page is unlinked and both go together when it
+ * is removed.
+ *
+ * invariant: message bodies are never persisted at rest, so applying an
+ * override means re-fetching the one message from Graph and running it back
+ * through the pipeline with the override forced. 'exclude' needs no
+ * re-fetch: there is nothing left to sanitize, only a chunk to remove.
  */
 export function createMicrosoftMessageOverrideHandler(): EventHandler {
   return async (event) => {
@@ -232,15 +232,15 @@ export function createMicrosoftMessageOverrideHandler(): EventHandler {
     const refId = requireString(payload, 'refId');
     const override = requireOverride(payload);
 
-    // The same mailbox-kind ordering key runSubscriptionSync uses — refIds
-    // are `${upn}/${kind}/${objectId}`, so the first two segments name the
-    // sequence this message's index writes must keep.
+    // invariant: the same mailbox-kind ordering key runSubscriptionSync uses.
+    // refIds are `${upn}/${kind}/${objectId}`, so the first two segments name
+    // the sequence this message's index writes must keep.
     const orderingKey = `microsoft/${refId.split('/').slice(0, 2).join('/')}`;
 
     if (override.action === 'exclude') {
-      // Through the embedding queue, not inline: if an ingest of this same
+      // why: through the embedding queue, not inline: if an ingest of this same
       // message is still queued there, the shared ordering key puts this
-      // delete after it — an inline delete could run first and lose the race.
+      // delete after it. An inline delete could run first and lose the race.
       await enqueueKnowledgeEvent('delete.object', { provider: MICROSOFT, refId }, orderingKey);
       return;
     }
@@ -265,15 +265,15 @@ export function createMicrosoftMessageOverrideHandler(): EventHandler {
       throw new Error(`could not re-fetch message ${objectId} for override`);
     }
 
-    // The sanitize-and-ingest runs in the embedding queue (Decision #20);
+    // why: the sanitize-and-ingest runs in the embedding queue (Decision #20);
     // the override rides the payload so the queue's handler forces it through
-    // the pipeline there. The re-fetch stays here — it is bounded Graph I/O
+    // the pipeline there. The re-fetch stays here: it is bounded Graph I/O
     // and the message body must not sit in the queue longer than needed.
     //
-    // Carry the same descriptive metadata the automatic sync path writes
+    // why: carry the same descriptive metadata the automatic sync path writes
     // (microsoft-sync.ts). Omitting `when`/`subject`/`webLink` here made an
     // overridden message invisible to any date filter and title-less in the
-    // UI — the correction the owner just made would quietly downgrade the
+    // UI: the correction the owner just made would quietly downgrade the
     // record instead of improving it.
     const received = str(fetched.val.receivedDateTime);
     await enqueueKnowledgeEvent(

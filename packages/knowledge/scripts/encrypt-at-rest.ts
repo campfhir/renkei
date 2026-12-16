@@ -1,15 +1,14 @@
 /**
- * One-off sweep: encrypt every pre-rollout plaintext
- * knowledge_chunks.content in place. Batched and resumable — killing it
- * mid-run loses nothing but progress.
+ * invariant: this one-off sweep must complete, and the embedding queue must
+ * drain any pre-encryption payloads, before the strict build serves
+ * traffic. Readers are strict: an unenveloped value renders as "[content
+ * unavailable…]" and a plaintext queue payload dead-letters.
  *
- * ORDER MATTERS: readers are strict (an unenveloped value renders as
- * "[content unavailable…]", a plaintext queue payload dead-letters), so
- * this sweep must complete — and the embedding queue must drain any
- * pre-encryption payloads — before the strict build serves traffic.
+ * invariant: batched and resumable. Killing it mid-run loses nothing but
+ * progress.
  *
- * Run from packages/knowledge with DATABASE_URL (and the content key —
- * CONTENT_ENCRYPTION_KEY or the TOKEN_ENCRYPTION_KEY fallback) set:
+ * example: run from packages/knowledge with DATABASE_URL and the content
+ * key (CONTENT_ENCRYPTION_KEY or the TOKEN_ENCRYPTION_KEY fallback) set:
  *
  *   DATABASE_URL=postgres://… pnpm encrypt-at-rest
  */

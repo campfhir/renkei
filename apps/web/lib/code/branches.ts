@@ -1,17 +1,17 @@
 /**
- * Which branch a code space's checkout is on, without a worker call:
- * the sandbox worker keeps `sandbox_workspaces.branch` current on every
- * git verb (workspace-endpoints.ts touches it after status, diff,
- * commit, push and pull), and the row lives in the same database. So
- * the app menu and a chat's title bar can name the branch from a read,
- * for every code space at once. Only a usable checkout answers; a
- * space not cloned yet, or whose clone failed, has no branch to name.
+ * why: the sandbox worker keeps `sandbox_workspaces.branch` current on every
+ * git verb (workspace-endpoints.ts touches it after status, diff, commit,
+ * push and pull), and the row lives in the same database. So the app menu and
+ * a chat's title bar can name the branch from a read, without a worker call,
+ * for every code space at once.
+ *
+ * invariant: only a usable checkout answers; a space not cloned yet, or whose
+ * clone failed, has no branch to name.
  */
 
 import { getDataStore } from '@renkei/db';
 import { isUuid } from '@/lib/uuid';
 
-/** The branch per workspace id, for the ready ones among those asked about. */
 export async function workspaceBranches(
   workspaceIds: (string | null)[]
 ): Promise<Map<string, string>> {

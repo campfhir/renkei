@@ -1,8 +1,3 @@
-/**
- * Which sandbox instance a caller's calls go to: the one they are
- * assigned to, chosen once and kept; another when theirs has stopped
- * saying it is up; the shared address when no instance has registered.
- */
 
 import { useTestDataStore } from '@renkei/db/testing';
 import {
@@ -32,7 +27,7 @@ async function up(id: string, address: string, at: number): Promise<void> {
 const urlFor = async (subject: string | null, now: number) =>
   (await sandboxEndpointFor(subject, now))?.url;
 
-/** Addresses that do not answer from here, as an instance's address on a network this process is not on. */
+/** why: stands for an instance whose address is on a network this process is not on. */
 let unreachable: string[] = [];
 
 beforeEach(() => {
@@ -101,7 +96,7 @@ describe('a caller’s instance', () => {
   });
 
   it('two processes deciding at once agree: the second finds the first’s choice', async () => {
-    // Another process assigned ann between this one's read and its write.
+    // why: the mock stands in for another process assigning ann between this one's read and its write.
     const assignment = db.store.sandboxInstances.assignment.bind(db.store.sandboxInstances);
     jest.spyOn(db.store.sandboxInstances, 'assignment').mockImplementationOnce(async (subject) => {
       const seen = await assignment(subject);
@@ -147,7 +142,6 @@ describe('an instance that stops saying it is up', () => {
   });
 
   it('keeps them when it comes back under the same name before anyone moved them', async () => {
-    // A restart: the same id, perhaps a new address.
     await up('sandbox-a', 'http://10.0.0.7:8092', later);
     expect(await urlFor('ann', later)).toBe('http://10.0.0.7:8092');
   });
@@ -200,11 +194,9 @@ describe('an instance on more networks than this process', () => {
       replacing: null,
       at: new Date(T0),
     });
-    // It is restarting: up by its own last word, not answering.
     unreachable = [A];
     expect(await urlFor('ann', T0 + 5_000)).toBe(A);
     expect((await db.store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-a');
-    // Back a few seconds later: the same instance, found again at once.
     unreachable = [];
     resetSandboxRoutingForTests();
     expect(await urlFor('ann', T0 + 12_000)).toBe(A);

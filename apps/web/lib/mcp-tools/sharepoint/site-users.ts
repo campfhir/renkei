@@ -1,26 +1,22 @@
 /**
- * People in SharePoint list columns.
- *
- * A person column does not hold a person. It holds a number: the person's
- * row in the site's hidden "User Information List", which is per SITE —
- * the same colleague is 14 on one site and 31 on the next, and neither is
- * their directory id. Graph returns a single-person column only as that
+ * vendor: a person column does not hold a person. It holds a number: the
+ * person's row in the site's hidden "User Information List", which is per
+ * SITE. The same colleague is 14 on one site and 31 on the next, and neither
+ * is their directory id. Graph returns a single-person column only as that
  * number (`ProjectManagerLookupId: "14"`), with no name beside it, and
  * writing one takes the number too.
  *
- * Shown bare, the number invited guessing: an agent read "14" off a row
- * and wrote it as the person's own id, filling 26 rows with someone else
- * as Project Manager. So:
+ * why: shown bare, the number invited guessing: an agent read "14" off a row
+ * and wrote it as the person's own id, filling 26 rows with someone else as
+ * Project Manager. So `sharepoint_find_site_user` turns an email, a name or
+ * "me" into the site's number, which is the only correct source for a
+ * write, and the item reads name the person beside each number they show
+ * (`labelPeople`), so a number is never read without its person.
  *
- *   - `sharepoint_find_site_user` turns an email, a name or "me" into the
- *     site's number, which is the only correct source for a write;
- *   - the item reads name the person beside each number they show
- *     (`labelPeople`), so a number is never read without its person.
- *
- * A person who has never been added to the site (no visit, no permission
- * granted to them directly) has no row yet. Graph cannot create one —
- * SharePoint's own ensureUser is outside Graph — so the tool says so
- * rather than offering a near match.
+ * vendor: a person who has never been added to the site (no visit, no
+ * permission granted to them directly) has no row yet. Graph cannot create
+ * one, since SharePoint's own ensureUser is outside Graph, so the tool says
+ * so rather than offering a near match.
  */
 
 import { z } from 'zod';
@@ -33,13 +29,13 @@ import { withPresentationHint } from '../common';
 import { graphGet, values, str, rec, textResult, errText } from '../graph/client';
 import { resolveSite } from '../graph/resolve';
 
-/** The hidden list every site keeps its people in; Graph accepts a list's title in its path. */
+/** vendor: every site keeps its people in this hidden list; Graph accepts a list's title in its path. */
 const USER_LIST = `lists/${encodeURIComponent('User Information List')}`;
 
-/** Its Title/EMail/UserName columns are not indexed. */
+/** vendor: the list's Title/EMail/UserName columns are not indexed. */
 const NON_INDEXED = { Prefer: 'HonorNonIndexedQueriesWarningMayFailRandomly' };
 
-/** More distinct people than this on one page are left as numbers, not looked up one by one. */
+/** invariant: more distinct people than this on one page are left as numbers, not looked up one by one. */
 const MAX_LOOKUPS = 25;
 
 export interface SiteUser {
@@ -59,16 +55,16 @@ function userOf(item: Record<string, unknown>): SiteUser {
 
 const odataString = (value: string): string => `'${value.replace(/'/g, "''")}'`;
 
-/** "Ada Lovelace <ada@example.com>", or whichever half is known. */
+/** example: "Ada Lovelace <ada@example.com>", or whichever half is known. */
 export function personLabel(user: SiteUser): string {
   if (user.name && user.email) return `${user.name} <${user.email}>`;
   return user.name || user.email;
 }
 
 /**
- * The site's people matching an email or user name exactly, else whose
- * display name starts with the query. Exact email first: a name prefix can
- * match several people, and a write must not pick one of them silently.
+ * why: an exact email or user name is tried before a display-name prefix. A
+ * name prefix can match several people, and a write must not pick one of
+ * them silently.
  */
 export async function findSiteUsers(
   context: GraphCallContext,
@@ -98,7 +94,7 @@ export async function findSiteUsers(
   return { ok: true, users: [] };
 }
 
-/** The site's people behind these numbers; a number that cannot be read is left out. */
+/** invariant: a number that cannot be read is left out. */
 export async function siteUsersById(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -122,7 +118,7 @@ export async function siteUsersById(
   return users;
 }
 
-/** The internal names of a list's person columns (Created By and Modified By among them). */
+/** invariant: Created By and Modified By are among the person columns. */
 export async function personColumnsOf(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -139,7 +135,6 @@ export async function personColumnsOf(
   );
 }
 
-/** The site numbers a set of items' person columns hold. */
 export function personIdsIn(
   itemsFields: Record<string, unknown>[],
   personColumns: Set<string>
@@ -158,8 +153,8 @@ export function personIdsIn(
 }
 
 /**
- * A field as an answer shows it, with the person named beside a person
- * column's number: `ProjectManagerLookupId: 14 (Bryan Smith <bryan@example.com>)`.
+ * example: `ProjectManagerLookupId: 14 (Bryan Smith <bryan@example.com>)`,
+ * the person named beside a person column's number.
  */
 export function labelPeople(
   key: string,

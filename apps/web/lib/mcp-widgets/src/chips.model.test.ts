@@ -1,11 +1,3 @@
-/**
- * The chips combo box's rules (chips.model.ts), which the JSM create card's
- * Components field and every other many-option pick list send from. These
- * used to be driven through the card's iframe in a browser
- * (jsm-create-request-card.spec.ts); the spec now only checks that what the
- * field holds reaches the confirm tool as ids.
- */
-
 import {
   chipLabel,
   chipsReducer,
@@ -67,7 +59,7 @@ describe('chipsReducer', () => {
     const removed = chipsReducer(both, { type: 'remove', value: '10042' });
     expect(labels(removed)).toEqual(['Platform']);
     expect(offered(removed)).toEqual(['Billing', 'Mobile app']);
-    // Picked again, it goes on the end: the card sends the order picked.
+    // invariant: picked again, it goes on the end: the card sends the order picked.
     const again = chipsReducer(removed, { type: 'typed', text: 'billing' });
     expect(again.chosen).toEqual(['10043', '10042']);
   });

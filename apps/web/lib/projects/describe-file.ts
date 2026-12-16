@@ -1,20 +1,13 @@
 /**
- * Describing a file in a project's SharePoint folder: its text is read
- * (by OCR for a scan or a picture, where the organization has OCR), the
- * organization's model says what it is — a title, a description, tags,
- * and a value for each of the library's columns the file answers — and
- * that is kept on the project and written to the file's fields in
- * SharePoint. What is asked and what of the answer is kept is
- * file-details.ts's.
- *
- * ADVISORY, NEVER BLOCKING, as a library file's digest is
+ * invariant: advisory, never blocking, as a library file's digest is
  * (lib/chat/artifact-digest.ts), and behind the same switch
  * (`artifactDigestEnabled`): while it is off no file's text goes to a
  * model on its own and files stay `pending`. A file is described after
  * the response that added it, or the next time someone who keeps the
- * project's files looks at them. Everything in SharePoint is read and
- * written as that person; the text goes to the model redacted as an
- * upload's is.
+ * project's files looks at them.
+ *
+ * security: everything in SharePoint is read and written as that person,
+ * and the text goes to the model redacted as an upload's is.
  */
 
 import { getDataStore, type ProjectSharePointFileRecord } from '@renkei/db';
@@ -47,17 +40,13 @@ import {
 import { sharePointFor } from './sharepoint-folder';
 
 const COMPONENT = 'projects/file-details';
-/** How many waiting files one look at a project's files describes. */
+/** invariant: how many waiting files one look at a project's files describes. */
 export const DESCRIBE_BATCH = 3;
-/** A file left `running` this long is taken for dropped and described again. */
+/** invariant: a file left `running` this long is taken for dropped and described again. */
 const RUNNING_STALE_MS = 10 * 60_000;
 
 type File = ProjectSharePointFileRecord;
 
-/**
- * A file's text: what is written in it, or what OCR reads off a scan or
- * a picture. Null when it has none that can be read here.
- */
 async function textOf(file: File, bytes: Uint8Array): Promise<string | null> {
   const extracted = await extractText(bytes, {
     fileName: file.filename,
@@ -83,7 +72,6 @@ async function textOf(file: File, bytes: Uint8Array): Promise<string | null> {
   return text.trim() ? text : null;
 }
 
-/** The library's columns the model may fill; none when they cannot be read. */
 async function columnsOf(auth: AuthedFetch, driveId: string): Promise<LibraryColumn[]> {
   const listed = await graphRequest(auth, columnsPath(driveId), { lane: 'background' });
   if (!listed.ok) return [];
@@ -91,7 +79,6 @@ async function columnsOf(auth: AuthedFetch, driveId: string): Promise<LibraryCol
   return writableColumns(Array.isArray(rows) ? rows : []);
 }
 
-/** Write a file's fields in its library; false when SharePoint did not take them. */
 export async function writeFields(
   auth: AuthedFetch,
   file: Pick<File, 'driveId' | 'itemId'>,
@@ -108,10 +95,10 @@ export async function writeFields(
 }
 
 /**
- * Describe one file as `subject`, who can write to the project's
- * folder. `bytes` are the file's when they are already in hand (it was
- * just uploaded); else it is read back from SharePoint. Answers where
- * the file ended; never throws.
+ * invariant: never throws; it answers where the file ended. `subject` can
+ * write to the project's folder. `bytes` are the file's when they are
+ * already in hand (it was just uploaded); else it is read back from
+ * SharePoint.
  */
 export async function describeFile(
   subject: string,
@@ -137,7 +124,7 @@ export async function describeFile(
     let content = bytes;
     if (!content) {
       const read = await graphDownload(auth, file.driveId, file.itemId, { lane: 'background' });
-      // Gone from SharePoint, or too large to read: asking again will not help.
+      // why: gone from SharePoint, or too large to read: asking again will not help.
       if (!read.ok)
         return end(
           read.err.cause === 404 || read.err.type === 'CONTENT_TOO_LARGE' ? 'failed' : 'pending'
@@ -223,7 +210,6 @@ export async function describeFile(
   }
 }
 
-/** The organization's default model; null when it has none to ask. */
 async function organizationModel(): Promise<ResolvedLlm | null> {
   try {
     const resolved = await resolveAgentLlm(null);
@@ -233,11 +219,7 @@ async function organizationModel(): Promise<ResolvedLlm | null> {
   }
 }
 
-/**
- * Describe the files of a project that still wait for it, a few at a
- * time, as `subject`. `inHand` are the bytes of a file just uploaded,
- * by its id.
- */
+/** invariant: `inHand` holds the bytes of a file just uploaded, by its id. */
 export async function describeWaitingFiles(
   subject: string,
   projectId: string,
@@ -252,7 +234,6 @@ export async function describeWaitingFiles(
         file.detailsStatus === 'pending' ||
         (file.detailsStatus === 'running' && (file.detailsAt?.getTime() ?? 0) < stale)
     )
-    // The one just added first.
     .sort((a, b) => Number(inHand.has(b.id)) - Number(inHand.has(a.id)))
     .slice(0, DESCRIBE_BATCH);
   if (waiting.length === 0) return;
@@ -265,8 +246,8 @@ export async function describeWaitingFiles(
 }
 
 /**
- * Ask for that after the response: Next's `after()` where a request is
- * being served. The caller never waits on a model.
+ * why: the caller never waits on a model. `defer` is Next's `after()`
+ * where a request is being served.
  */
 export function deferDescribe(
   subject: string,

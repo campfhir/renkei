@@ -1,27 +1,24 @@
 /**
- * Periodic webhook health for the all-spaces registrations: the worker
- * half of "connectors silently rot" (RENKEI.md). WebEx deletes webhooks
- * out from under us and flips persistently-failing ones to inactive —
- * after which deliveries silently stop, with nothing to notice.
- * This sweep notices: every interval it reconciles each OPTED-IN grant's
- * registration (made with that user's own token — there is no bot) toward
- * the required single webhook, and logs loudly on every repair, because a
- * repair means events were being lost until now.
+ * vendor: WebEx deletes webhooks out from under us and flips persistently
+ * failing ones to inactive, after which deliveries silently stop with nothing
+ * to notice. Each opted-in grant's registration is made with that user's own
+ * token; there is no bot.
  *
- * The sweep needs the stored public base URL — the worker serves no
- * requests, so there is no origin to fall back on. Until an operator sets
- * it, the sweep skips with a warning rather than registering webhooks
- * that point somewhere wrong.
+ * why: every repair is logged loudly, because a repair means events were being
+ * lost until now.
  *
- * Unlike content polling, this check is pure overhead when nothing has
- * rotted — one `/webhooks` call per opted-in grant, on that grant's own
- * token, purely to confirm what is usually already fine. Checking every
- * grant on every wake tripped WebEx's rate limit on tenants with many
- * opted-in users (repeated 429s from `/webhooks`), so due-time is tracked
- * per grant the same way the content-watch sweep does: the outer cadence
+ * The sweep needs the stored public base URL: the worker serves no requests, so
+ * there is no origin to fall back on. Until an operator sets it, the sweep
+ * skips with a warning rather than register webhooks that point somewhere
+ * wrong.
+ *
+ * Checking every grant on every wake tripped WebEx's rate limit on tenants with
+ * many opted-in users (repeated 429s from `/webhooks`), for a check that is
+ * pure overhead when nothing has rotted. So due-time is tracked per grant, as
+ * the content-watch sweep does: the outer cadence
  * (`WEBHOOK_HEALTH_INTERVAL_MS`) is a floor, and each tenant's
- * `webexWebhookHealthMinutes` decides how long a grant may go unchecked
- * beyond it.
+ * `webexWebhookHealthMinutes` decides how long a grant may go unchecked beyond
+ * it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -38,23 +35,25 @@ import type { WebexWebhooksClient } from '@renkei/connector-webex';
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { resolveWebexUserAccessByAccount } from '../handlers/webex-linked-user';
 
-/** How often the worker wakes to look for a due grant; per-grant due-time does the real pacing. */
+/**
+ * why: only how often the worker wakes to look for a due grant; per-grant
+ * due-time does the real pacing.
+ */
 export const WEBHOOK_HEALTH_INTERVAL_MS = 15 * 60_000;
 
-/** The floor of the per-org dial (`webexWebhookHealthMinutes`). */
+/** invariant: the floor of the per-org dial (`webexWebhookHealthMinutes`). */
 const MIN_CHECK_DUE_MS = 15 * 60_000;
 
 export interface WebhookSweepDeps {
-  /** Test hook: build the WebEx client for a user's grant fetcher. */
+  /** why: here so a test can hand in its own WebEx client. */
   makeClient?: (auth: AuthedFetch) => WebexWebhooksClient;
   resolveAccess?: typeof resolveWebexUserAccessByAccount;
   now?: () => Date;
 }
 
 /**
- * One reconciliation pass over every opted-in all-spaces grant. Per-grant
- * failures are logged and skipped — one user's dead token must not stop
- * the sweep for everyone else.
+ * invariant: per-grant failures are logged and skipped; one user's dead token
+ * must not stop the sweep for everyone else.
  */
 export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<void> {
   const makeClient = deps.makeClient ?? ((auth: AuthedFetch) => new WebexClient(auth));
@@ -84,8 +83,7 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
     return;
   }
 
-  // The org dial: webexWebhookHealthMinutes decides how long a grant may go
-  // unchecked. Read once per pass, not per grant.
+  // why: the org dial is read once per pass, not per grant.
   let dueMsCached: number | undefined;
   const dueMsFor = async (): Promise<number> => {
     if (dueMsCached !== undefined) return dueMsCached;
@@ -99,7 +97,7 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
     return ms;
   };
 
-  // Someone who has not used Renkei for a week is left alone: their grant
+  // why: someone who has not used Renkei for a week is left alone. Their grant
   // cannot be opened without them, and asking every pass only fills the log.
   const away = await awayCheck(now);
   for (const row of grantRows) {
@@ -121,7 +119,7 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
       !Number.isNaN(checkedAt.getTime()) &&
       now.getTime() - checkedAt.getTime() < dueMs
     ) {
-      continue; // checked recently enough; leave this grant's token quota alone
+      continue; // why: checked recently enough; leave this grant's token quota alone
     }
 
     const access = await resolveAccess(row.accountId);
@@ -141,10 +139,11 @@ export async function sweepWebexWebhooks(deps: WebhookSweepDeps = {}): Promise<v
       targetUrl: webexUserWebhookTargetUrl(baseUrl, row.accountId),
       secret,
     });
-    // Recorded regardless of outcome — including a 429 — so a failing check
-    // backs off to the same per-tenant interval instead of retrying (and
-    // likely failing again) on every future wake of the outer sweep.
-    // Bookkeeping, not use: updated_at stays put (touch: false).
+    // why: recorded whatever the outcome, a 429 included, so a failing check
+    // backs off to the same per-tenant interval instead of retrying (and likely
+    // failing again) on every future wake of the outer sweep.
+    //
+    // invariant: bookkeeping, not use: updated_at stays put (touch: false).
     await store.providerGrants.mergeMetadata(
       'webex',
       row.accountId,

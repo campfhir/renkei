@@ -1,9 +1,8 @@
 /**
- * What a form (an `ask_person` call's fields) accepts back — the rule set
- * the card, the web route and the MCP tool all run. What is pinned here is
- * the line between "the shape is wrong" (refused here) and "the value is
- * wrong" (the agent's problem): a number that is not a number never
- * reaches a step, and a wrong issue key always does.
+ * invariant: what is pinned here is the line between "the shape is wrong"
+ * (refused here) and "the value is wrong" (the agent's problem): a number
+ * that is not a number never reaches a step, and a wrong issue key always
+ * does.
  */
 
 import {
@@ -36,7 +35,7 @@ describe('checkQuestionAnswers', () => {
 
     const given = checkQuestionAnswers(fields, { a: '  CIO-12 ', b: '' });
     expect(given.ok).toBe(true);
-    // Trimmed, and an empty optional binds nothing rather than binding ''.
+    // invariant: an empty optional binds nothing rather than binding ''.
     expect(given.values).toEqual({ a: 'CIO-12' });
   });
 
@@ -51,7 +50,6 @@ describe('checkQuestionAnswers', () => {
       'Must be 13 or less.'
     );
 
-    // Whitespace and a numeric type both land on the same canonical string.
     expect(checkQuestionAnswers(fields, { n: ' 8 ' }).values).toEqual({ n: '8' });
     expect(checkQuestionAnswers(fields, { n: 8 }).values).toEqual({ n: '8' });
   });
@@ -64,7 +62,7 @@ describe('checkQuestionAnswers', () => {
     const many = [field('m', { type: 'multi', required: true, options: ['a', 'b', 'c'] })];
     expect(checkQuestionAnswers(many, { m: ['a', 'z'] }).ok).toBe(false);
     expect(checkQuestionAnswers(many, { m: [] }).issues[0]?.message).toBe('Pick at least one.');
-    // Duplicates collapse: two clicks of one checkbox is one pick.
+    // why: two clicks of one checkbox is one pick.
     expect(checkQuestionAnswers(many, { m: ['a', 'b', 'a'] }).values).toEqual({ m: ['a', 'b'] });
   });
 
@@ -85,7 +83,7 @@ describe('checkQuestionAnswers', () => {
     expect(checkQuestionAnswers(one, { c: 'Something else: ' }).issues[0]?.message).toBe(
       'Say what it is.'
     );
-    // Without `other`, free text is still refused.
+
     const closed = [field('c', { type: 'choice', required: false, options: ['a', 'b'] })];
     expect(checkQuestionAnswers(closed, { c: 'Something else: x' }).ok).toBe(false);
 
@@ -113,8 +111,8 @@ describe('checkQuestionAnswers', () => {
   });
 
   it('ignores keys the form does not know rather than refusing the lot', () => {
-    // A card rendered before its step was edited posts what it had. Losing
-    // someone's typing over an author's edit is the worse failure.
+    // why: a card rendered before its step was edited posts what it had.
+    // Losing someone's typing over an author's edit is the worse failure.
     const fields = [field('a', { type: 'text', required: true })];
     const result = checkQuestionAnswers(fields, { a: 'kept', 'deleted-field': 'dropped' });
     expect(result.ok).toBe(true);
@@ -122,8 +120,9 @@ describe('checkQuestionAnswers', () => {
   });
 
   it('describes an answer with the destination id beside it, where there is one', () => {
-    // The pair is the point: a step writing to Jira needs customfield_10016
-    // AND the 8, not a display name it would have to resolve at run time.
+    // why: the pair is the point. A step writing to Jira needs
+    // customfield_10016 AND the 8, not a display name it would have to resolve
+    // at run time.
     expect(
       describeQuestionAnswer(
         field('the points', { type: 'number', label: 'Story Points', key: 'customfield_10016' }),
@@ -131,7 +130,6 @@ describe('checkQuestionAnswers', () => {
       )
     ).toBe('Story Points [customfield_10016]: 8');
 
-    // No destination, no brackets — most fields are just an answer.
     expect(
       describeQuestionAnswer(field('the picks', { type: 'multi', label: 'Comments' }), ['a', 'b'])
     ).toBe('Comments: a, b');

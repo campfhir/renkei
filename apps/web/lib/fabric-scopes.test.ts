@@ -1,8 +1,9 @@
 /**
- * The Fabric scope catalog: every option names Fabric's own delegated
- * permissions qualified by its resource (a Fabric token cannot carry a
- * Graph scope), every building bundle carries the workspace read it
- * resolves names with, and the default ceiling holds no Graph scope at all.
+ * vendor: a Fabric token cannot carry a Graph scope, so every option is
+ * qualified by Fabric's own resource and the default ceiling holds no Graph
+ * scope at all.
+ *
+ * why: every building bundle carries the workspace read it resolves names with.
  */
 
 import {

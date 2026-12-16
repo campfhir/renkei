@@ -1,22 +1,15 @@
 /**
- * The salesforce_ report and dashboard tools: find, describe and run the
- * reports the person can see — synchronously, or in the background for a
- * heavy one — and read dashboards. Read-only: building and sharing reports
- * is the admin connector's (docs/salesforce-connectors-design.md).
- *
- * A run's answer is shaped for telling its story (shapeReportRun in
- * @renkei/connector-salesforce): what was run first — name, filters as
- * applied, date range, when — then the groupings with their subtotals, the
- * total, and whether Salesforce truncated anything. A comparison ("this
+ * invariant: read-only. Building and sharing reports is the admin
+ * connector's (docs/salesforce-connectors-design.md). A comparison ("this
  * quarter against last") is the same report run twice with a different
  * filter for that run only; nothing is saved.
  *
- * A report carries its own column names, outside any describe, so the
- * connector's data policy (policy.ts) is checked against the report's
- * definition before it is described or run: a report on a hidden object,
- * or with a hidden field among its columns, groupings or filters, is
- * refused whole rather than shown with holes. A dashboard component whose
- * report is refused shows no values.
+ * security: a report carries its own column names, outside any describe,
+ * so the connector's data policy (policy.ts) is checked against the
+ * report's definition before it is described or run. A report on a hidden
+ * object, or with a hidden field among its columns, groupings or filters,
+ * is refused whole rather than shown with holes. A dashboard component
+ * whose report is refused shows no values.
  */
 
 import { z } from 'zod';
@@ -146,10 +139,7 @@ async function resolveReport(
   return `No report named "${input}" is visible to you; salesforce_find_reports searches by part of the name.`;
 }
 
-/**
- * Why the connector's data policy keeps this report definition away from
- * the model, or null. `extra` is run-time filter columns.
- */
+/** invariant: `extra` is run-time filter columns. */
 async function policyRefusalForReport(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -175,8 +165,8 @@ async function policyRefusalForReport(
   ].filter(Boolean);
   const hidden = reportNamesHidden(policy, names);
   if (policy.hideRestricted) {
-    // Custom report columns are Object.Field API names; the Restricted
-    // switch's fields are found through the object they name.
+    // vendor: custom report columns are Object.Field API names, so the
+    // Restricted switch's fields are found through the object they name.
     const objects = await globalDescribe(context, access);
     if (typeof objects === 'string') return objects;
     const known = new Map(objects.map((o) => [o.name.toLowerCase(), o.name]));
@@ -196,7 +186,7 @@ async function policyRefusalForReport(
   return `Your organization keeps some of this report’s columns away from the assistant (${hidden.join(', ')}), so it cannot be used here.`;
 }
 
-/** The report's definition, checked against the data policy: null when it may be used. */
+/** invariant: null means the report may be used. */
 async function reportGate(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -213,7 +203,7 @@ async function reportGate(
   return policyRefusalForReport(context, access, rec(rec(described.body).reportMetadata), extra);
 }
 
-/** The report's metadata with this run's changes applied, or null when there are none. */
+/** invariant: null means this run changes nothing. */
 async function runMetadata(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -236,7 +226,8 @@ async function runMetadata(
     metadata.reportFilters = [...recs(metadata.reportFilters), ...changes.addFilters];
     const logic = str(metadata.reportBooleanFilter);
     if (logic) {
-      // Existing filter logic numbers the filters; the new ones are ANDed on.
+      // vendor: existing filter logic numbers the filters; the new ones are
+      // ANDed on.
       const before = recs(metadata.reportFilters).length - changes.addFilters.length;
       const added = changes.addFilters.map((_, index) => String(before + index + 1));
       metadata.reportBooleanFilter = `(${logic}) AND ${added.join(' AND ')}`;
@@ -264,7 +255,6 @@ async function runMetadata(
   return { metadata, variation };
 }
 
-/** A shaped run, as the lines a model tells a story from. */
 export function runLines(
   shaped: ShapedReportRun,
   extras: { variation?: string[]; ranAt?: string; url?: string }

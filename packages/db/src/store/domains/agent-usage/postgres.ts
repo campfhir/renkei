@@ -33,12 +33,11 @@ function bucketsOf<P extends string>(
 }
 
 /**
- * The six calendar filters plus all time, for one aggregate, as columns
- * `${prefix}_…`, cut on the UTC calendar at `now`; `where` narrows every
- * bucket further.
+ * invariant: the buckets are cut on the UTC calendar at `now`; `where` narrows
+ * every bucket further.
  */
 function bucketColumns(aggregate: string, prefix: string, now: Date, where?: string) {
-  // Both dates are UTC ones, the row's and the one `now` falls on, so the
+  // why: both dates are UTC ones, the row's and the one `now` falls on, so the
   // buckets do not move with the session's zone.
   const day = sql.raw("(created_at AT TIME ZONE 'UTC')::date");
   const utcNow = sql`(${now}::timestamptz AT TIME ZONE 'UTC')`;
@@ -65,7 +64,7 @@ function bucketColumns(aggregate: string, prefix: string, now: Date, where?: str
   );
 }
 
-// Built on use, not at import: the store barrel is imported everywhere,
+// why: built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
 const TOKEN_BUCKET_COLUMNS = (now: Date) =>
   sql.join(
@@ -78,7 +77,7 @@ const TOKEN_BUCKET_COLUMNS = (now: Date) =>
     sql`,\n`
   );
 
-// Built on use, not at import: the store barrel is imported everywhere,
+// why: built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
 const RUN_LOG_BUCKET_COLUMNS = (now: Date) =>
   sql.join(
@@ -230,8 +229,8 @@ export function postgresAgentUsage(db: () => Kysely<DB>): AgentUsageStore {
     },
     async tokenTrend(agentIds, days, timeZone, now) {
       if (agentIds.length === 0) return [];
-      // Grouped by the alias `day`, never a repeat of the expression: each
-      // `${timeZone}` is its own bound parameter, and a repeat is a
+      // vendor: grouped by the alias `day`, never a repeat of the expression:
+      // each `${timeZone}` is its own bound parameter, and a repeat is a
       // different expression to Postgres.
       const rows = await db()
         .selectFrom('llm_calls')

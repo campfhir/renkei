@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The jira_admin_ read tools against a fake Jira site: what each asks for,
- * and what it tells the model — above all the two things an admin needs
+ * invariant: the read tools tell the model the two things an admin needs
  * before changing anything: which spaces a field context or scheme reaches,
  * and whether the connected account may administer it at all.
  */
@@ -11,7 +10,6 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -30,8 +28,8 @@ jest.mock('../common', () => ({
   }),
   withPresentationHint: (body: string) => body,
 }));
-// client.ts imports these for resolveJiraAdminAccess, which the stub auth
-// below replaces — kept inert so the module loads without a database.
+// why: client.ts imports these for resolveJiraAdminAccess, which the stub
+// auth below replaces. Kept inert so the module loads without a database.
 jest.mock('@renkei/crypto', () => ({ parseEncryptionKey: () => ({ ok: false }) }));
 jest.mock('@renkei/provider-grants', () => ({}));
 jest.mock('@/lib/atlassian-app', () => ({ getAtlassianAdminApp: jest.fn() }));
@@ -47,7 +45,7 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
 const BASE = 'https://api.atlassian.com/ex/jira/cloud-1';
 
-/** path+query → [status, body]; anything unlisted answers 404. */
+/** invariant: path+query → [status, body]; anything unlisted answers 404. */
 let site: Record<string, [number, unknown]>;
 let requested: string[];
 
@@ -57,7 +55,7 @@ const stubAuth: JiraAdminAuth = {
     cloudId: 'cloud-1',
     siteUrl: 'https://acme.atlassian.net',
     accountId: 'acct-1',
-    // The delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
+    // why: the delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
     auth: authedFetch((url, init) => fetch(url, init), 'atlassian-admin:acct-1'),
   }),
 };
@@ -108,7 +106,7 @@ describe('registration', () => {
         'jira_admin_get_plan',
       ])
     );
-    // Contexts and schemes take manage:jira-configuration.
+    // vendor: contexts and schemes take manage:jira-configuration.
     expect(names).not.toContain('jira_admin_get_field');
     expect(names).not.toContain('jira_admin_get_space_configuration');
   });
@@ -122,7 +120,7 @@ describe('registration', () => {
     } as unknown as McpServer;
     await registerJiraAdminTools(server, { subject: 'subject-1' } as MCPToolContext, stubAuth);
     expect(configs.length).toBe(11);
-    // Templates are Renkei's own records — Act tools, so read-only mode hides them.
+    // why: templates are Renkei's own records: Act tools, so read-only mode hides them.
     expect(
       configs
         .filter((config) => config.readOnly !== true)
@@ -311,7 +309,7 @@ describe('jira_admin_get_field', () => {
     expect(result).toContain('Clinical Impact — customfield_10321 — cascading select');
     expect(result).toContain('• Default (id 10412) — every space · every work type');
     expect(result).toContain('Global: an option added here shows up in every space');
-    // Cascading children read as "parent › child"; disabled options say so.
+    // invariant: cascading children read as "parent › child"; disabled options say so.
     expect(result).toContain('Options (3): High · High › Patient safety · Legacy (disabled)');
     expect(result).toContain('• OPS only (id 10413) — spaces: OPS · work types: Bug');
     expect(result).toContain('Options: none');

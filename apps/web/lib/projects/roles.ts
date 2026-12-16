@@ -1,9 +1,8 @@
 /**
- * The four roles a person can have on a project, and what each may do.
- * One place for it: the routes refuse by these rules and the screens
- * hide by them, so the two cannot disagree.
+ * why: one place for what each role may do. The routes refuse by these
+ * rules and the screens hide by them, so the two cannot disagree.
  *
- * A project manager runs the plan and the people. A product owner
+ * invariant: a project manager runs the plan and the people. A product owner
  * decides what is in and out, so changes the plan too, but not who is on
  * the project. A contributor does the work: they move their own
  * deliverables along, and may take one that is nobody's. A stakeholder
@@ -23,7 +22,6 @@ export const ROLE_LABEL: Record<ProjectRole, string> = {
   stakeholder: 'Stakeholder',
 };
 
-/** What the role is for, in a line. */
 export const ROLE_PURPOSE: Record<ProjectRole, string> = {
   manager: 'Runs the plan: dates, who does what, and who is on the project.',
   product_owner: 'Decides what is in and out, and keeps the plan honest.',
@@ -46,29 +44,27 @@ export function isDeliverableStatus(value: unknown): value is DeliverableStatus 
   return DELIVERABLE_STATUSES.some((status) => status === value);
 }
 
-/** Milestones, dates, deliverables and who each belongs to; the project's own name and goal. */
+/** invariant: the plan is milestones, dates, deliverables and who each belongs to; the project's own name and goal. */
 export const canChangePlan = (role: ProjectRole): boolean =>
   role === 'manager' || role === 'product_owner';
 
-/** Adding people, changing their roles, taking them off; deleting the project. */
+/** invariant: covers adding people, changing their roles, taking them off; deleting the project. */
 export const canManagePeople = (role: ProjectRole): boolean => role === 'manager';
 
-/** Whether a deliverable can be this person's: everyone but a stakeholder does work. */
+/** why: everyone but a stakeholder does work. */
 export const canOwnWork = (role: ProjectRole): boolean => role !== 'stakeholder';
 
-/** What a person is asking to change about one deliverable. */
 export interface DeliverableChange {
   name?: string;
   ownerSubject?: string | null;
   status?: DeliverableStatus;
   dueDate?: string | null;
-  /** What done looks like: the whole list, as it should now read. */
+  /** invariant: the whole list, as it should now read. */
   doneWhen?: { text: string; met: boolean }[];
 }
 
 /**
- * Why this person may not make this change to a deliverable, or null when
- * they may. Done is a sign-off: only whoever signs work off (`signs`,
+ * invariant: done is a sign-off. Only whoever signs work off (`signs`,
  * sign-off.ts says who) makes a deliverable done or opens a done one
  * again. Otherwise whoever changes the plan may change anything. A
  * contributor may move their own deliverable along, up to handing it in,
@@ -108,9 +104,9 @@ interface Member {
 }
 
 /**
- * Why this person may not give `target` the role `role` (null takes them
- * off the project), or null when they may. The manager decides who is on
- * a project; anyone may leave; and a project keeps a manager.
+ * invariant: a `role` of null takes `target` off the project. The manager
+ * decides who is on a project; anyone may leave; and a project keeps a
+ * manager.
  */
 export function memberChangeRefusal(
   members: readonly Member[],

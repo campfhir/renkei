@@ -37,7 +37,7 @@ describe('adfToMarkdown', () => {
       )
     ).toBe('**bold** *italic* ~~gone~~');
 
-    // Emphasis inside a code span would be literal, so it is dropped.
+    // why: emphasis inside a code span would be literal, so it is dropped.
     expect(adfToMarkdown(doc(paragraph(text('x', [{ type: 'code' }, { type: 'strong' }]))))).toBe(
       '`x`'
     );
@@ -153,7 +153,8 @@ describe('adfToMarkdown', () => {
         { type: 'tableRow', content: [cell('only one')] },
       ],
     });
-    // No header row, so the header is left blank rather than stealing a data row.
+    // why: no header row, so the header is left blank rather than stealing a
+    // data row.
     expect(adfToMarkdown(node)).toBe('|  |  |\n| --- | --- |\n| a\\|b | two |\n| only one |  |');
   });
 

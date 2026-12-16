@@ -1,17 +1,15 @@
 /**
- * A signed-in user's Atlassian grant for a given app, as route handlers
- * that act as that user need it: a fetcher the delegate attaches the token
- * to, plus the site and account the grant stands for.
+ * why: the MCP layer resolves access from an MCPToolContext, which a route
+ * handler has no reason to fabricate: it has a session subject, not a tool
+ * call. This is the same sequence (grant by subject, site identity,
+ * fetcher) reachable from an ordinary request.
  *
- * The MCP layer resolves access from an MCPToolContext, which a route
- * handler has no reason to fabricate — it has a session subject, not a tool
- * call. This is the same sequence (grant by subject → site identity →
- * fetcher) reachable from an ordinary request. No token is read here:
- * the delegate worker holds it (docs/delegate-key-design.md), refreshes it
- * when due and retries a 401 behind the fetcher.
+ * security: no token is read here. The delegate worker holds it
+ * (docs/delegate-key-design.md), refreshes it when due and retries a 401
+ * behind the fetcher.
  *
- * Errors come back as a string the caller can show the user verbatim: on
- * the connectors page every failure here has a user action attached
+ * why: errors come back as a string the caller can show the user verbatim.
+ * On the connectors page every failure here has a user action attached
  * (connect it, reconnect it, ask an admin), so a generic 500 would waste
  * the one thing the page is for.
  */
@@ -25,7 +23,6 @@ export interface AtlassianUserAccess {
   accountId: string;
 }
 
-/** Which of the three Atlassian apps a caller wants to act through. */
 export type AtlassianUserProvider = typeof ATLASSIAN | typeof ATLASSIAN_CONFLUENCE;
 
 const LABELS: Record<string, string> = {

@@ -1,18 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * outlook_create_event: a recurrence rides to Graph as patternedRecurrence,
- * a bad one is refused before any request is made, and the reply says how
- * the series repeats.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');

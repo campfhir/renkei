@@ -1,12 +1,10 @@
 /**
- * The admin catalog must be able to reach every connector's configuration.
- *
- * Jest does not load the definitions module itself (it imports the client
- * forms), so this checks the two things a person forgets from the outside:
- * every admin API directory under /api/admin/connectors has a
- * catalog entry to hang its page on, and the definitions module binds a
- * form to it. A form with no binding is a page that 404s; a binding with no
- * route is a form whose save goes nowhere.
+ * why: Jest does not load the definitions module itself (it imports the client
+ * forms), so this checks from the outside the two things a person forgets:
+ * every admin API directory under /api/admin/connectors has a catalog entry to
+ * hang its page on, and the definitions module binds a form to it. A form with
+ * no binding is a page that 404s; a binding with no route is a form whose save
+ * goes nowhere.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -22,7 +20,6 @@ const apiConfigKeys = () =>
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name);
 
-/** The keys the FORMS map in definitions.tsx binds, read off its source. */
 function boundFormKeys(): string[] {
   const block = DEFINITIONS.slice(
     DEFINITIONS.indexOf('const FORMS'),

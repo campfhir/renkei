@@ -1,7 +1,4 @@
-/**
- * An access token as the transport resolves it. Only the digest is ever
- * stored (`tokenHash`), never the token.
- */
+/** security: only the digest is ever stored (`tokenHash`), never the token. */
 export interface OAuthAccessTokenRecord {
   tokenHash: string;
   subject: string;
@@ -11,11 +8,11 @@ export interface OAuthAccessTokenRecord {
   agentId: string | null;
   roles: string[];
   toolNames: string[] | null;
-  /** The sandbox scratch space a chat turn's run token stages in (migration 169); null otherwise. */
+  /** invariant: the sandbox scratch space a chat turn's run token stages in (migration 169); null otherwise. */
   sandboxScope: string | null;
-  /** The only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
+  /** invariant: the only servers and orgs the token may reach, by connector key (migration 215); null = every one. */
   connectorInstances: string[] | null;
-  /** Who a run token's task is for when not `subject` (migration 232); null otherwise. */
+  /** invariant: who a run token's task is for when not `subject` (migration 232); null otherwise. */
   askedBy: string | null;
   expiresAt: Date;
 }
@@ -24,7 +21,7 @@ export interface NewOAuthAccessToken {
   tokenHash: string;
   clientId: string;
   subject: string;
-  /** 'jira' (an MCP client), 'agent' or 'widget'. */
+  /** invariant: 'jira' (an MCP client), 'agent' or 'widget'. */
   application: string;
   scope: string | null;
   roles: string[];
@@ -41,7 +38,6 @@ export interface NewOAuthRefreshToken {
   expiresAt: Date;
 }
 
-/** What presenting a refresh token came to (see `rotateRefreshToken`). */
 export type OAuthRefreshRotation =
   | { outcome: 'not_found' }
   | { outcome: 'client_mismatch' }
@@ -49,24 +45,19 @@ export type OAuthRefreshRotation =
   | { outcome: 'reused'; subject: string; familyId: string }
   | { outcome: 'rotated'; subject: string; scope: string | null; roles: string[] };
 
-/**
- * The MCP OAuth server's bearer credentials: access tokens (`oauth_access_tokens`)
- * and the refresh-token families (`oauth_refresh_tokens`, migration 147).
- */
 export interface OAuthTokenStore {
   insertAccessToken(token: NewOAuthAccessToken): Promise<void>;
-  /** The token with this digest issued for `application`, expired or not. */
+  /** invariant: the token is returned expired or not. */
   findAccessToken(tokenHash: string, application: string): Promise<OAuthAccessTokenRecord | null>;
-  /** Returns how many rows went (0 or 1). */
+  /** invariant: the number is how many rows went (0 or 1). */
   deleteAccessToken(tokenHash: string): Promise<number>;
-  /** Delete every refresh and access token a client holds for a subject. */
+  /** invariant: both the refresh and the access tokens the client holds for the subject go. */
   revokeClientTokens(clientId: string, subject: string): Promise<void>;
-  /** A family's first refresh token (its family id is fresh). */
+  /** invariant: this is a family's first refresh token; its family id is fresh. */
   insertRefreshToken(token: NewOAuthRefreshToken): Promise<void>;
   /**
-   * Exchange a presented refresh token, in one transaction with the
-   * presented row locked (FOR UPDATE), so two concurrent refreshes with
-   * one token serialize:
+   * invariant: one transaction with the presented row locked (FOR UPDATE),
+   * so two concurrent refreshes with one token serialize:
    *
    *   - no token with this digest: `not_found`;
    *   - issued to another client: `client_mismatch`;
@@ -78,7 +69,8 @@ export interface OAuthTokenStore {
    *     token (`access`, application 'jira') is stored, and `rotated`.
    *
    * The roles carried forward are those of the subject's newest browser
-   * session live at `now`, else the presented token's own.
+   * session live at `now`, else the presented token's own without the
+   * operator role (`withoutOperator`).
    */
   rotateRefreshToken(request: {
     presentedHash: string;
@@ -90,11 +82,11 @@ export interface OAuthTokenStore {
 }
 
 /**
- * A refresh that finds no live browser session has only the roles frozen at
- * consent to go on, and a frozen operator role may long since have been
- * withdrawn at the identity provider. It is dropped then: the client keeps
- * working as an ordinary member and gets operator tools back by signing in
- * again.
+ * security: a refresh that finds no live browser session has only the roles
+ * frozen at consent to go on, and a frozen operator role may long since
+ * have been withdrawn at the identity provider. It is dropped then: the
+ * client keeps working as an ordinary member and gets operator tools back
+ * by signing in again.
  */
 export function withoutOperator(roles: readonly string[]): string[] {
   return roles.filter((role) => role !== 'renkei-operator');

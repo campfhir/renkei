@@ -1,9 +1,6 @@
 /**
- * What the Microsoft 365 preview lookups (onedrive/, sharepoint/, onenote/,
- * outlook/, teams/ each register their own) share: a read-only Graph reader
- * on the caller's grant, and the lookups for the document tools both file
- * namespaces carry. Each lookup only reads; a failure leaves the name out
- * and the card says "a folder", never the id.
+ * invariant: each lookup only reads; a failure leaves the name out and the
+ * card says "a folder", never the id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -15,15 +12,15 @@ import { folderPathOf } from './documents';
 import { resolveDriveItem, resolveMyDriveId, resolveSite } from './resolve';
 
 export interface GraphReader {
-  /** The JSON at a Graph path, or null on any failure. */
+  /** invariant: null on any failure. */
   get(path: string): Promise<Args | null>;
-  /** A site from its address or id: its id and display name; null when it can't be found. */
+  /** invariant: null when the site can't be found. */
   site(site: unknown): Promise<{ id: string; name: string } | null>;
-  /** The grant's own account address, when it recorded one. */
+  /** invariant: '' unless the grant recorded its account address. */
   upn(): Promise<string>;
-  /** The caller's own drive id. */
+
   myDriveId(): Promise<string>;
-  /** A drive item (name and drive) from a document tool's selector arguments. */
+
   item(
     args: Args,
     defaultDriveId?: string
@@ -32,7 +29,7 @@ export interface GraphReader {
 
 export const enc = (value: unknown): string => encodeURIComponent(text(value));
 
-/** One reader per lookup run: the grant is resolved once, on first use. */
+/** why: one reader per lookup run, so the grant is resolved once, on first use. */
 export function graphReader(context: MCPToolContext, auth: GraphAuth): GraphReader {
   let resolved: ReturnType<GraphAuth['resolve']> | undefined;
   const access = async () => {
@@ -106,7 +103,6 @@ export function graphReader(context: MCPToolContext, auth: GraphAuth): GraphRead
   return reader;
 }
 
-/** Run a lookup body with a fresh reader. */
 export const withReader =
   (
     context: MCPToolContext,
@@ -119,7 +115,7 @@ export const withReader =
 const only = (kind: string, id: unknown, label: string): Names =>
   label ? { [nameKey(kind, text(id))]: label } : {};
 
-/** A folder as a person would say it: where it sits, then its name. */
+/** invariant: where it sits, then its name, as a person would say it. */
 export function folderLabel(entry: Args): string {
   const name = text(entry.name);
   if (!name) return '';
@@ -127,7 +123,6 @@ export function folderLabel(entry: Args): string {
   return parent && parent !== '/' ? `${parent}/${name}` : name;
 }
 
-/** Who a permission is for: a person, a group or a sharing link. */
 export function permissionLabel(entry: Args): string {
   const granted = record(entry.grantedToV2);
   const link = record(entry.link);
@@ -142,10 +137,8 @@ export function permissionLabel(entry: Args): string {
 }
 
 /**
- * The names behind a OneDrive / SharePoint document act: the item when it was
- * named by id, the destination folder, the person behind a permission and the
- * site. `prefix` is the tool namespace; OneDrive defaults to the caller's own
- * drive.
+ * invariant: `prefix` is the tool namespace; OneDrive defaults to the
+ * caller's own drive.
  */
 export function registerDocumentPreviewLookups(
   context: MCPToolContext,

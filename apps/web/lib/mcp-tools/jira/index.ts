@@ -1,10 +1,3 @@
-/**
- * Jira work items MCP tools
- *
- * Tools for managing Jira issues, boards, sprints, and project structure.
- * Organized into Read-Only and Mutating operations.
- */
-
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 import type { JiraAuth } from './jira-auth';
@@ -33,7 +26,6 @@ export async function registerJiraTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // Read-Only Tools
   registerJiraPreviewLookups(context, auth);
   await registerReadTools(server, context, auth);
   await registerProjectTools(server, context, auth);
@@ -48,12 +40,11 @@ export async function registerJiraTools(
   await registerWatchTools(server, context, auth);
   await registerHistoryTools(server, context, auth);
 
-  // Mutating Operations
   await registerWriteTools(server, context, auth);
   await registerBulkTools(server, context, auth);
   await registerMoveTools(server, context, auth);
   await registerAttachmentTools(server, context, auth);
-  // No auth param: analyze_transcript makes no Jira API calls at all.
+  // why: no auth param: analyze_transcript makes no Jira API calls at all.
   await registerUtilityTools(server, context);
   await registerWorklogTools(server, context, auth);
 }

@@ -1,15 +1,8 @@
-/**
- * chat_show_mockup's promises: a mockup that builds is answered with a
- * line that tells the model what the person now sees and not to repeat the
- * code; one that does not is the error the model sees, compiler message and
- * all; it never asks permission (read-only) and stores nothing.
- */
-
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { mockupTools } from './mockup-tools';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),

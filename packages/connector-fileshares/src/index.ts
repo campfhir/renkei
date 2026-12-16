@@ -1,15 +1,11 @@
 /**
- * @renkei/connector-fileshares — org-registered SMB/SFTP shares where each
- * person connects with their OWN credentials and the file server is the
- * authorization authority, the same delegation every OAuth connector
- * practices. Renkei stores connection details (admin), a sealed per-user
- * credential, and the person's LLM-exposure choice — never an ACL.
+ * security: each person connects with their own credentials and the file
+ * server is the authorization authority, the same delegation every OAuth
+ * connector practices. Renkei stores connection details (admin), a sealed
+ * per-user credential, and the person's LLM-exposure choice, never an ACL.
  *
- * The export surface is deliberate: the pure path grammar and types (safe
- * anywhere, including client components), the credential envelope, the
- * protocol backends, the service operation layer the fileshare worker
- * runs, and the Kysely store. Consumers in apps/web and the workers share
- * exactly this code so an answer is the same answer on every surface.
+ * why: consumers in apps/web and the workers share exactly this code so an
+ * answer is the same answer on every surface.
  */
 
 export {

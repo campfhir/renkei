@@ -1,7 +1,7 @@
 /**
- * Directories this worker is pointed at through the environment. Each one
- * ends up inside commands the worker starts — a checkout's HOME on a
- * language server's argv, a run's directory on an interpreter's — so a
+ * security: each directory this worker is pointed at through the
+ * environment ends up inside commands the worker starts (a checkout's HOME
+ * on a language server's argv, a run's directory on an interpreter's), so a
  * value is held to a plain absolute path: letters, digits, `_ . + -` and
  * `/`, with no `..` segment. Anything else is an operator's typo, refused
  * at boot where it can be fixed, rather than a string a shell or `ps`

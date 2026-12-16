@@ -24,7 +24,7 @@ describe('handler cache', () => {
       expect(getHandler('a')).toBeDefined();
       jest.advanceTimersByTime(2);
       expect(getHandler('a')).toBeUndefined();
-      // The expired entry is dropped, not merely hidden — otherwise the map
+      // why: the expired entry is dropped, not merely hidden. Otherwise the map
       // still grows without bound, which is half of what this cache fixes.
       expect(handlerCacheSize()).toBe(0);
     } finally {
@@ -44,7 +44,7 @@ describe('handler cache', () => {
     setHandler('keepme', handler('keepme'));
     for (let i = 0; i < 400; i += 1) {
       setHandler(`k${i}`, handler(String(i)));
-      // Reading it re-inserts it, which is what makes eviction LRU rather
+      // why: reading it re-inserts it, which is what makes eviction LRU rather
       // than least-recently-created.
       expect(getHandler('keepme')).toBeDefined();
     }

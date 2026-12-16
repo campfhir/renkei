@@ -1,28 +1,20 @@
 /**
- * What the model may call on a turn: the person's own MCP tool surface,
- * narrowed to the chat's toolset, plus the chat's local tools.
+ * why: two sources are joined, and a tool must appear in both. The catalog
+ * (tool-catalog.ts, in-process) is authoritative for which connector a tool
+ * belongs to and whether it is app-only (a preview card's buttons, never for
+ * a model). The MCP `tools/list` of the app's own endpoint, called with a
+ * token minted for the person, is authoritative for the input schema and for
+ * "exists right now, past every gate".
  *
- * Two sources are joined. The catalog (tool-catalog.ts, in-process) is
- * authoritative for which connector a tool belongs to and whether it is
- * app-only (a preview card's buttons — never for a model); the MCP
- * `tools/list` answered by the app's own endpoint, called with a token
- * minted for the person, is authoritative for the input schema and for
- * "exists right now, past every gate". A tool must appear in both.
+ * why: nothing is minted when the toolset yields no MCP tools, so a chat
+ * about nothing in particular costs no token row.
  *
- * Nothing is minted when the toolset yields no MCP tools — a chat about
- * nothing in particular costs no token row.
- *
- * The result is split in two rather than handed over whole. `tools` (the
- * CORE connectors plus the always-on set — and, in a code space's chat,
- * the pull-request and pipeline tools named in CODE_SPACE_EAGER_TOOLS)
- * is small and offered up front on every turn. Everything else the person
- * turned on — a chat can have a dozen connectors enabled at once — becomes
- * `discoverable`: schemas the model never sees until it asks for them
- * (tool-discovery.ts's find_tools), because handing every enabled
- * connector's full tool list to the model on every turn both bloats the
- * prompt and, on providers with a hard cap on the tools array (OpenAI's
- * chat-completions dialect: 128), can overflow it outright once enough
- * connectors are on.
+ * why: only the core connectors, the always-on set and a code space's
+ * CODE_SPACE_EAGER_TOOLS are offered up front. The rest of what the person
+ * turned on is `discoverable`, unseen until the model asks for it
+ * (tool-discovery.ts's find_tools). Every enabled connector's full tool list
+ * on every turn bloats the prompt and, on providers with a hard cap on the
+ * tools array (OpenAI's chat-completions dialect: 128), can overflow it.
  */
 
 import type { LlmToolDef } from '@renkei/agent-llm';
@@ -44,46 +36,41 @@ import {
 } from './tool-config';
 
 /**
- * The suffix a preview tool's name carries. Chat used to exclude every
- * `_preview` tool outright — offering one meant the model's card payload
- * rendered as a folded block of raw JSON, worse than the plain write tool
- * it previews. Now that the thread can render the MCP Apps widget a
- * preview tool binds to (widget-card.tsx), they are offered like any
- * other tool; `listChatConnectors`'s per-connector counts still leave them
- * out; that's a display count, not a gate.
+ * why: `_preview` tools were once excluded from chat, when a card payload
+ * rendered as a folded block of raw JSON. The thread now renders the MCP Apps
+ * widget a preview binds to (widget-card.tsx), so they are offered like any
+ * other tool. `listChatConnectors` still leaves them out of its counts: a
+ * display count, not a gate.
  */
 const PREVIEW_SUFFIX = '_preview';
 
 /**
- * How chat reaches the tools that act: through their preview card, never
- * the plain tool. A card's confirm button is an app-only tool the model can
- * never call, so the person pressing it is the only way an act reaches
- * their systems — offering the plain tool next to its preview would let a
+ * security: chat reaches the tools that act through their preview card,
+ * never the plain tool. A card's confirm button is an app-only tool the model
+ * can never call, so the person pressing it is the only way an act reaches
+ * their systems. Offering the plain tool next to its preview would let a
  * model go around the card, whatever its prompt says.
  *
- * `directConnectors` are the exception: connectors whose plain tools stay
- * offered (and whose previews are not), because the chat is an unattended
- * code space in auto mode and those connectors are the work itself — the
+ * invariant: `directConnectors` are the exception. Their plain tools stay
+ * offered and their previews are not, because the chat is an unattended code
+ * space in auto mode and those connectors are the work itself: the
  * repository's host, the tracker, the wiki (auto-mode.ts). Every other
  * connector in the same chat is still previewed.
  *
- * - `hidden`: names not offered at all — the plain tool of every previewed
- *   act, and in a direct connector the preview that would only get in the
- *   way.
- * - `previewOnly`: the plain tools among them, each with the preview that
- *   replaces it, for the runner to refuse a call made from memory and say
- *   where to go instead.
- *
- * An act tool with no preview in the catalog (a platform-internal one —
- * act-preview.ts's PREVIEW_EXEMPT_CONNECTORS) is left as it is.
+ * invariant: `hidden` is the names not offered at all: the plain tool of
+ * every previewed act, and in a direct connector the preview. `previewOnly`
+ * is the plain tools among them, each with the preview that replaces it, for
+ * the runner to refuse a call made from memory and say where to go instead.
+ * An act tool with no preview in the catalog (act-preview.ts's
+ * PREVIEW_EXEMPT_CONNECTORS) is left as it is.
  */
 export interface PreviewRouting {
   hidden: ReadonlySet<string>;
   previewOnly: ReadonlyMap<string, string>;
   /**
-   * The previews of tools the person blocked: blocking `jira_delete_comment`
-   * in Preferences must close the card that would run it as well. Added to
-   * the tools the surface leaves out, and to the runner's refusals.
+   * security: blocking `jira_delete_comment` in Preferences must close the
+   * card that would run it as well, so the previews of blocked tools are left
+   * out of the surface and refused by the runner.
    */
   blockedPreviews: ReadonlySet<string>;
 }
@@ -116,42 +103,39 @@ export function previewRouting(
   return { hidden, previewOnly, blockedPreviews };
 }
 
-/** A tool not offered up front — find_tools searches these by name. */
 export interface DiscoverableTool {
   connector: string;
   def: LlmToolDef;
   /**
-   * What find_tools calls the group this tool belongs to, when the
-   * connector key is not the name for it: the platform's own deferred
-   * tools (platform-tools/), which belong to no connector.
+   * invariant: set when the connector key is not the name for the tool's
+   * group: the platform's own deferred tools (platform-tools/), which belong
+   * to no connector.
    */
   label?: string;
   /**
-   * For a remote MCP server's tool: the server's name and the context its
-   * admin wrote for it. Searched by find_tools beside the tool's own words,
-   * so "claims" finds a server the admin described as the claims system.
+   * invariant: set for a remote MCP server's tool: the server's name and
+   * the context its admin wrote for it.
+   *
+   * why: find_tools searches these beside the tool's own words, so "claims"
+   * finds a server the admin described as the claims system.
    */
   server?: { name: string; context: string };
 }
 
 /**
- * Whether a connector key is a remote MCP server's (`mcp-<slug>`). A server
- * is a connector like any other: the person added it, a chat switches it on
- * in its Tools dialog under the server's own name, and then its tools are
- * found with find_tools (never core, so never offered up front).
+ * invariant: a remote MCP server's key is `mcp-<slug>`. A server is never
+ * core, so its tools are never offered up front, only found with find_tools.
  */
 export function isMcpServerConnector(connector: string | null): boolean {
   return connector !== null && slugOfCapabilityKey(connector) !== null;
 }
 
 export interface PartitionedChatTools {
-  /** Offered on every turn: the always-on set plus the core connectors. */
   eager: LlmToolDef[];
-  /** Offered only once find_tools surfaces them for the rest of the turn. */
+
   discoverable: DiscoverableTool[];
 }
 
-/** What is offered up front beyond the core connectors: tools by name (a code chat's PR set). */
 export interface EagerExtras {
   tools?: readonly string[];
 }
@@ -164,7 +148,7 @@ export function partitionChatTools(
 ): PartitionedChatTools {
   const wanted = new Set(config.connectors);
   const core = new Set(CHAT_CORE_CONNECTORS);
-  // A previewed act's preview takes its place up front: the pull-request
+  // why: a previewed act's preview takes its place up front. The pull-request
   // tools a code chat is told to use by name are offered as their previews.
   const catalogNames = new Set(catalog.map((descriptor) => descriptor.name));
   const eagerByName = new Set(
@@ -194,29 +178,28 @@ export function partitionChatTools(
     ) {
       eager.push(def);
     } else if (descriptor.connector !== null) {
-      // Reached only when !always, which the filter above already requires
-      // a non-null connector for — this narrows the type, not the set.
+      // why: reached only when !always, which the filter above already requires
+      // a non-null connector for. This narrows the type, not the set.
       discoverable.push({ connector: descriptor.connector, def });
     }
   }
-  // Stable order: the tool list is part of the cached prompt prefix.
+  // why: stable order, because the tool list is part of the cached prompt prefix.
   eager.sort((a, b) => a.name.localeCompare(b.name));
   discoverable.sort((a, b) => a.def.name.localeCompare(b.def.name));
   return { eager, discoverable };
 }
 
 /**
- * Which of the offered tools only read, by the catalog's word for it
- * (`kind`, from the tool's readOnlyHint) — plus every preview tool. The
- * runner runs those side by side within a round and never asks the person
- * before calling them (turn-runner.ts's `needsPermission`); anything not
- * named here runs alone, in order, and behind an ask. A preview tool's
- * `readOnlyHint` is false (its catalog `kind` is 'act', same as the write
- * it previews — org read-only mode must remove it right alongside), but
- * calling it writes nothing: it renders a card, and only that card's own
- * confirm button — an app-only tool the model can never reach — commits
- * anything. Asking permission to show a card would just be a second,
- * redundant confirmation in front of the card's own.
+ * invariant: the runner runs the tools named here side by side within a
+ * round and never asks the person before calling them (turn-runner.ts's
+ * `needsPermission`). Anything else runs alone, in order, and behind an ask.
+ *
+ * why: a preview tool counts as a read although its catalog `kind` is 'act'
+ * (org read-only mode must remove it alongside the write it previews).
+ * Calling it writes nothing: it renders a card, and only the card's confirm
+ * button, an app-only tool the model can never reach, commits anything. An
+ * ask before showing a card would be a second confirmation in front of the
+ * card's own.
  */
 export function readOnlyToolNames(catalog: ToolDescriptor[], tools: LlmToolDef[]): Set<string> {
   const reads = new Set(
@@ -234,21 +217,21 @@ export interface ConnectorOption {
   count: number;
   core: boolean;
   /**
-   * What to call it where the catalog has no name for the key: a remote
-   * MCP server's own name, as its admin wrote it.
+   * invariant: set where the catalog has no name for the key: a remote MCP
+   * server's own name, as its admin wrote it.
    */
   label?: string;
   /**
-   * The servers or orgs of this connector the person is connected to,
-   * when there is more than one to choose among: a chat may be kept to
-   * some of them (instance-keys.ts withinInstances).
+   * invariant: set only when the person is connected to more than one server
+   * or org of this connector. A chat may be kept to some of them
+   * (instance-keys.ts withinInstances).
    */
   instances?: ConnectedInstance[];
 }
 
 /**
- * The picker's data: connectors the person can offer, with tool counts.
- * The built-ins (ALWAYS_ON_CONNECTORS) are on in every chat and left out.
+ * why: the built-ins (ALWAYS_ON_CONNECTORS) are on in every chat, so the
+ * picker leaves them out.
  */
 export async function listChatConnectors(subject: string): Promise<ConnectorOption[]> {
   const catalog = await listAvailableTools(subject);
@@ -259,7 +242,7 @@ export async function listChatConnectors(subject: string): Promise<ConnectorOpti
     if (CHAT_ALWAYS_TOOLS.includes(descriptor.name)) continue;
     counts.set(descriptor.connector, (counts.get(descriptor.connector) ?? 0) + 1);
   }
-  // A remote MCP server goes by its own name; an unreadable server list
+  // why: a remote MCP server goes by its own name. An unreadable server list
   // leaves its key, which still switches it on.
   const anyServer = [...counts.keys()].some(isMcpServerConnector);
   const servers = anyServer ? await listServers() : null;
@@ -283,39 +266,36 @@ export async function listChatConnectors(subject: string): Promise<ConnectorOpti
 }
 
 export interface ChatToolSurface {
-  /** Offered up front on every turn. */
   tools: LlmToolDef[];
-  /** Not offered up front; find_tools (tool-discovery.ts) searches these. */
+
   discoverable: DiscoverableTool[];
-  /** The subset of `tools` and `discoverable` that only read — see readOnlyToolNames. */
+
   readOnlyTools: ReadonlySet<string>;
-  /** Plain act tools chat does not offer, by the preview that stands in for each (previewRouting). */
+  /** invariant: plain act tool to the preview that stands in for it (previewRouting). */
   previewOnly: ReadonlyMap<string, string>;
-  /** Previews of blocked tools — refused like the tools themselves (previewRouting). */
+
   blockedPreviews: ReadonlySet<string>;
   /**
-   * The MCP Apps widget each tool's result renders as, by tool name —
-   * from `tools/list`'s `_meta.ui.resourceUri` (widgets.ts's
-   * `previewToolMeta`). The turn runner stamps this onto a matching
-   * call's tool_result block so the thread can render the card instead of
-   * the result's raw text.
+   * invariant: tool name to the MCP Apps widget its result renders as, from
+   * `tools/list`'s `_meta.ui.resourceUri` (widgets.ts's `previewToolMeta`).
+   * The turn runner stamps it onto a matching call's tool_result block so the
+   * thread renders the card instead of the result's raw text.
    */
   widgetResourceUris: ReadonlyMap<string, string>;
   mcp: McpClient | null;
   /**
-   * True when the tool endpoint did not answer: the turn runs with no
-   * connector tools at all, which is a fault to say so about, not a chat
-   * that simply has none enabled.
+   * invariant: true when the tool endpoint did not answer. The turn then
+   * runs with no connector tools, which is a fault to report, not a chat that
+   * has none enabled.
    */
   unavailable?: boolean;
-  /** Revokes the turn's token; safe to call more than once. */
+  /** invariant: safe to call more than once. */
   release(): Promise<void>;
 }
 
 /**
- * Names and admin context onto the remote MCP servers' discoverable tools.
- * Read once per turn that has any; a failed read leaves the tools
- * discoverable by their own words, which is the honest fallback.
+ * why: read once per turn that has any remote MCP server's tool. A failed
+ * read leaves the tools discoverable by their own words.
  */
 async function attachServerContext(discoverable: DiscoverableTool[]): Promise<void> {
   if (!discoverable.some((entry) => isMcpServerConnector(entry.connector))) return;
@@ -335,23 +315,23 @@ export async function resolveChatToolSurface(input: {
   config: ChatToolConfig;
   ttlSeconds: number;
   /**
-   * Tool names the person blocked (permission-prefs.ts): neither offered
-   * up front nor discoverable, so the model never sees a verb it may not
-   * use. The runner still refuses a call to one made from memory.
+   * invariant: tool names the person blocked (permission-prefs.ts) are
+   * neither offered up front nor discoverable, so the model never sees a verb
+   * it may not use. The runner still refuses a call to one made from memory.
    */
   excluded?: ReadonlySet<string>;
   /**
-   * The sandbox scratch space the turn's token stages in (sandbox-scope.ts),
-   * so the sandbox tools list and read this chat's files and no other's.
+   * security: the sandbox scratch space the turn's token stages in
+   * (sandbox-scope.ts), so the sandbox tools list and read this chat's files
+   * and no other's.
    */
   sandboxScope?: string;
   /**
-   * Connectors whose plain act tools are offered instead of their
-   * previews — see PreviewRouting. Empty unless the chat is a code
-   * space's in auto mode.
+   * invariant: empty unless the chat is a code space's in auto mode. See
+   * PreviewRouting.
    */
   directConnectors?: ReadonlySet<string>;
-  /** Offered up front beyond the core connectors — see partitionChatTools. */
+
   eager?: EagerExtras;
 }): Promise<ChatToolSurface> {
   const catalog = await listAvailableTools(input.subject, { roles: input.roles });
@@ -385,8 +365,8 @@ export async function resolveChatToolSurface(input: {
     ttlSeconds: input.ttlSeconds,
     roles: input.roles,
     ...(input.sandboxScope ? { sandboxScope: input.sandboxScope } : {}),
-    // The servers and orgs the chat is kept to, which the endpoint checks
-    // on every call; a connector with none named is left whole.
+    // invariant: the servers and orgs the chat is kept to, which the endpoint
+    // checks on every call. A connector with none named is left whole.
     connectorInstances: input.config.connectors.filter((key) => parseInstanceKey(key) !== null),
   });
   let released = false;
@@ -399,8 +379,8 @@ export async function resolveChatToolSurface(input: {
     clientName: 'renkei-chat',
   });
   try {
-    // One retry: the endpoint is this process's own, so a first-call failure
-    // is usually a cold route or a dropped connection, not an outage.
+    // why: one retry. The endpoint is this process's own, so a first-call
+    // failure is usually a cold route or a dropped connection, not an outage.
     const live = await mcp
       .initialize()
       .then(() => mcp.listTools())
@@ -435,8 +415,8 @@ export async function resolveChatToolSurface(input: {
       release,
     };
   } catch (error) {
-    // The endpoint being unreachable is a deployment fault, not the
-    // person's: the turn proceeds without tools and says so in the log.
+    // why: the endpoint being unreachable is a deployment fault, not the
+    // person's, so the turn proceeds without tools and says so in the log.
     logger.warn(
       "{actor}'s chat turn could not reach the tool endpoint; the turn proceeds with no tools: {error}",
       {

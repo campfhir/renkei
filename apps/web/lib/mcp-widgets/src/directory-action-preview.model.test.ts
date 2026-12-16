@@ -1,12 +1,3 @@
-/**
- * The directory action card's rules (directory-action-preview.model.ts):
- * what an ADManager preview shows, what Confirm sends, and what confirming
- * or cancelling leaves. The confirm call, its receipt and its note to the
- * model used to be checked through the card's iframe in a browser
- * (directory-action-preview.spec.ts); the spec now keeps the long group
- * list's bounded pane, the phone width and the one press end to end.
- */
-
 import {
   cancelOutcome,
   confirmCall,

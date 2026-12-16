@@ -1,11 +1,9 @@
 /**
- * The delegate against the dev database: the key ops answer a resource's
- * key exactly as @renkei/user-keys would, person-only values round-trip,
- * and the proxy attaches a stored grant's token to a request bound for
- * the provider's own host — and to nowhere else. The people in it enroll
- * the way a browser would (user-keys' test support), so every key op runs
- * through a delegation sealed to the test's own instance; no master is
- * involved. Needs DATABASE_URL and TOKEN_ENCRYPTION_KEY.
+ * why: the people in it enroll the way a browser would (user-keys' test
+ * support), so every key op runs through a delegation sealed to the test's
+ * own instance; no master is involved.
+ *
+ * invariant: runs only with DATABASE_URL and TOKEN_ENCRYPTION_KEY set.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -71,7 +69,7 @@ describeDb('worker-delegate', () => {
   }[] = [];
   const gitCalls: { url: string; method: string; headers: Record<string, string>; body: string }[] =
     [];
-  /** A test may script the next upstream answers; the default is a 200 with a small JSON body. */
+  /** invariant: a test may script the next upstream answers; the default is a 200 with a small JSON body. */
   const scriptedAnswers: ((url: string, init: RequestInit | undefined) => Response | null)[] = [];
 
   beforeAll(async () => {
@@ -141,7 +139,7 @@ describeDb('worker-delegate', () => {
         warn: () => undefined,
         error: () => undefined,
       }),
-      // The plain string is the web app's key (the shared-key form from before);
+      // invariant: the plain string is the web app's key (the shared-key form from before);
       // the named ones are the workers'.
       apiKeys: [API_KEY, { name: 'agents', key: AGENTS_KEY }, { name: 'worker', key: WORKER_KEY }],
       fetchImpl,
@@ -156,7 +154,7 @@ describeDb('worker-delegate', () => {
   afterAll(async () => {
     await new Promise<void>((resolve) => server.close(() => resolve()));
     setKeyVault(null);
-    // The people are this run's own (random subjects); what is cleared is
+    // why: the people are this run's own (random subjects); what is cleared is
     // what would otherwise stay usable: the instance, the grants, the keys.
     // Git tickets expire on their own and are swept like any other.
     const store = getDataStore();
@@ -209,7 +207,7 @@ describeDb('worker-delegate', () => {
     expect(shredded.json.shredded).toBe(true);
     expect((await op('keys/status', { subject: leaver })).json.enrolled).toBe(false);
 
-    // The shred left an access row naming the caller, not the key or the person.
+    // security: the shred left an access row naming the caller, not the key or the person.
     const events = (await getDataStore().delegateAccessEvents.recent(500)).filter(
       (event) => event.op === 'keys/shred' && event.createdAt.getTime() >= startedAt - 1_000
     );
@@ -224,7 +222,7 @@ describeDb('worker-delegate', () => {
   });
 
   it('gives an admin the organization key at the web app’s word, and takes it back', async () => {
-    // The database is shared with other suites, so another admin may hold the key already.
+    // why: the database is shared with other suites, so another admin may hold the key already.
     const joined = await op('org-key/join', { subject: owner });
     expect(joined.status).toBe(200);
     expect(['created', 'joined', 'waiting']).toContain(joined.json.outcome);
@@ -263,7 +261,7 @@ describeDb('worker-delegate', () => {
     const madeUp = await op('keys/status', { subject: owner, sessionId: randomUUID() });
     expect(madeUp.status).toBe(403);
     expect(errorType(madeUp.json)).toBe('SESSION_MISMATCH');
-    // A delegation for a session that is not the person's binds nothing.
+    // security: a delegation for a session that is not the person's binds nothing.
     const stolen = await op('keys/delegate', {
       subject: owner,
       sessionId: friendSessionId,
@@ -272,7 +270,7 @@ describeDb('worker-delegate', () => {
     });
     expect(stolen.status).toBe(403);
     expect(errorType(stolen.json)).toBe('SESSION_MISMATCH');
-    // The owner's other session, once it exists and is theirs, opens through its own delegation only.
+
     const secondSession = randomUUID();
     await getDataStore().sessions.create({
       id: secondSession,
@@ -285,7 +283,7 @@ describeDb('worker-delegate', () => {
       subject: owner,
       sessionId: secondSession,
     });
-    // Only the automation ring is reachable through that session: the owner's
+    // why: only the automation ring is reachable through that session: the owner's
     // own wrapping needs the person present, so the op says NEEDS_SESSION.
     expect(undelegated.status).toBe(423);
     expect(errorType(undelegated.json)).toBe('NEEDS_SESSION');
@@ -293,7 +291,7 @@ describeDb('worker-delegate', () => {
   });
 
   it('never opens a session ring for a worker, and makes the bots worker name its run', async () => {
-    // The queue worker mints a chat note's key: wrapped under the owner's
+    // why: the queue worker mints a chat note's key: wrapped under the owner's
     // automation key, since the session key is not the worker's to hold.
     const chatId = randomUUID();
     const ref = { kind: 'chat', resourceId: chatId };
@@ -305,12 +303,12 @@ describeDb('worker-delegate', () => {
         isRecord(holder) ? holder.holderKind : null
       )
     ).toEqual(['automation']);
-    // A value under the user key alone is out of a worker's reach, whatever op it tries.
+    // security: a value under the user key alone is out of a worker's reach, whatever op it tries.
     expect((await op('user-sealed/open', { subject: owner, stored: [] }, WORKER_KEY)).status).toBe(
       403
     );
 
-    // The agents worker asks about a run's owner: without the run, or with
+    // security: the agents worker asks about a run's owner: without the run, or with
     // somebody else's run, it is refused; with the owner's run it is answered.
     const agentId = randomUUID();
     const runId = randomUUID();
@@ -327,7 +325,7 @@ describeDb('worker-delegate', () => {
       allowedActions: [],
     });
     expect(createdAgent).toBe('CREATED');
-    // A run started by hand, as the run route queues it.
+    // why: a run started by hand, as the run route queues it.
     await getDataStore().agentRuns.createQueued({
       id: runId,
       agentId,
@@ -418,7 +416,7 @@ describeDb('worker-delegate', () => {
         }),
       ])
     );
-    // The list is signed by the deployment's key, over the canonical message
+    // security: the list is signed by the deployment's key, over the canonical message
     // a browser rebuilds; a list with one more instance is not.
     const listed = Array.isArray(instances.json.instances) ? instances.json.instances : [];
     const signed = listed.flatMap((item) =>
@@ -439,7 +437,7 @@ describeDb('worker-delegate', () => {
     expect(verifyEd25519(signingKey, Buffer.from(instanceListMessage(planted)), signature)).toBe(
       false
     );
-    // The same key on the next boot: one row per deployment.
+    // invariant: the same key on the next boot: one row per deployment.
     const again = await op('keys/instances', {});
     expect(again.json.signingKey).toBe(instances.json.signingKey);
     const status = await op('keys/status', { subject: owner, sessionId: ownerSessionId });
@@ -460,7 +458,7 @@ describeDb('worker-delegate', () => {
     expect(revoked.json.automationInstances).toEqual([]);
     expect(revoked.json.automationUntil).toBeNull();
 
-    // A delegation for an instance nobody runs is dropped; a malformed one is refused.
+    // invariant: a delegation for an instance nobody runs is dropped; a malformed one is refused.
     const stale = await op('keys/delegate', {
       subject: owner,
       sessionId: ownerSessionId,
@@ -476,7 +474,7 @@ describeDb('worker-delegate', () => {
     });
     expect(bad.status).toBe(400);
     expect(errorType(bad.json)).toBe('BAD_DELEGATION');
-    // The stale call replaced this session's delegations with none: nothing opens for the owner now.
+    // why: the stale call replaced this session's delegations with none: nothing opens for the owner now.
     const closed = await op('resource-key/ensure', {
       kind: 'chat',
       resourceId: randomUUID(),
@@ -484,18 +482,18 @@ describeDb('worker-delegate', () => {
     });
     expect(closed.status).toBe(423);
     expect(errorType(closed.json)).toBe('NEEDS_DELEGATION');
-    // The census is organization-wide, so other suites' people count too.
+    // why: the census is organization-wide, so other suites' people count too.
     const census = await op('keys/census', {});
     expect(census.json.held).toBeGreaterThanOrEqual(2);
     expect(census.json).toMatchObject({ managed: expect.any(Number), own: expect.any(Number) });
 
-    // The browser seals again, and the owner is back for the tests below.
+    // why: the browser seals again, and the owner is back for the tests below.
     if (!ownerKeys) throw new Error('owner not enrolled');
     const sealed = sealDelegations(ownerKeys, {
       instances: [{ id: instance.id, publicKey: instance.pair.publicKey }],
     });
 
-    // A session cookie alone cannot replace the automation rows: without the
+    // security: a session cookie alone cannot replace the automation rows: without the
     // session blob they are refused, and an automation blob of some other
     // key is refused even beside a valid session blob. Nothing changed.
     const cookieOnly = await op('keys/delegate', {
@@ -519,7 +517,7 @@ describeDb('worker-delegate', () => {
     expect(forged.status).toBe(400);
     expect(errorType(forged.json)).toBe('BAD_DELEGATION');
     expect((await op('keys/status', { subject: owner })).json.automationInstances).toEqual([]);
-    // An empty session list stores nothing and drops this session's rows only on request.
+    // invariant: an empty session list stores nothing and drops this session's rows only on request.
     const empty = await op('keys/delegate', {
       subject: owner,
       sessionId: ownerSessionId,
@@ -605,7 +603,7 @@ describeDb('worker-delegate', () => {
     expect(elsewhere.status).toBe(403);
     expect(elsewhere.headers.get('x-delegate-error')).toBe('host_not_allowed');
 
-    // A caller's cookie, host and framing headers never reach the provider;
+    // security: a caller's cookie, host and framing headers never reach the provider;
     // fetch is never allowed to follow a redirect on its own.
     const stripped = await fetch(`${base}/v1/api`, {
       method: 'POST',
@@ -631,7 +629,7 @@ describeDb('worker-delegate', () => {
       expect(strippedCall?.headers[name]).toBeUndefined();
     }
 
-    // A redirect to the provider's own host is followed with the token; one
+    // security: a redirect to the provider's own host is followed with the token; one
     // to anywhere else is handed back as the 3xx it is, and never dialed.
     scriptedAnswers.push(
       () =>
@@ -655,7 +653,7 @@ describeDb('worker-delegate', () => {
     const hop = upstreamCalls.at(-1);
     expect(hop?.url).toBe('https://github.com/elsewhere');
     expect(hop?.authorization).toBe('Bearer gho_secret');
-    // 302 on a POST becomes a GET without a body, the way fetch would.
+    // vendor: 302 on a POST becomes a GET without a body, the way fetch would.
     expect(hop?.method).toBe('GET');
     expect(hop?.body).toBe('');
 
@@ -684,7 +682,7 @@ describeDb('worker-delegate', () => {
       false
     );
 
-    // The chain stops after five hops, whichever host they stay on.
+    // invariant: the chain stops after five hops, whichever host they stay on.
     for (let i = 0; i < 7; i += 1) {
       scriptedAnswers.push(
         () =>
@@ -718,7 +716,7 @@ describeDb('worker-delegate', () => {
   });
 
   it('stores a typed-in Atlassian API token and sends it as Basic, to api.atlassian.com only', async () => {
-    // grant/store: the one way a credential nobody exchanged gets in. A
+    // security: grant/store: the one way a credential nobody exchanged gets in. A
     // provider without `credential` refuses it, so an OAuth token can never
     // be planted around the exchange.
     const accountId = `token-${randomUUID().slice(0, 8)}`;
@@ -762,7 +760,7 @@ describeDb('worker-delegate', () => {
       email: 'dana@example.com',
       cloudId: 'cloud-1',
     });
-    // Never the secret, and nothing to refresh.
+    // security: never the secret, and nothing to refresh.
     expect(JSON.stringify(description)).not.toContain('ATATT3x-secret');
 
     const proxied = await fetch(`${base}/v1/api`, {
@@ -799,13 +797,13 @@ describeDb('worker-delegate', () => {
     if (!key.ok) throw new Error('bad key');
     const PROD = 'acme-e2e.my.salesforce.com';
     const UAT = 'acme-e2e--uat.sandbox.my.salesforce.com';
-    // The organization's one Salesforce row, put back as it was afterwards.
+    // why: the organization's one Salesforce row, put back as it was afterwards.
     const before = await getDataStore().connectorConfigs.get(SALESFORCE);
     const configured = await setConnectorConfig(
       SALESFORCE,
       {
         enabled: true,
-        // Two Salesforce connectors, one per org, each its own app.
+
         settings: {
           orgs: [
             { key: 'production', name: 'Production', myDomain: PROD, clientId: 'prod-client' },
@@ -829,7 +827,7 @@ describeDb('worker-delegate', () => {
         },
       });
     try {
-      // The code is traded at the sandbox's own token endpoint, with the
+      // security: the code is traded at the sandbox's own token endpoint, with the
       // sandbox's own app; the answer's instance and identity URLs are
       // relayed — never the tokens.
       scriptedAnswers.push(
@@ -864,7 +862,7 @@ describeDb('worker-delegate', () => {
       expect(JSON.stringify(exchanged.json)).not.toContain('uat_access');
       const handle = String(exchanged.json.handle);
 
-      // The identity call rides the pending handle to the sandbox — and
+      // security: the identity call rides the pending handle to the sandbox, and
       // only the sandbox, though production is registered too.
       const identity = await proxy(
         { provider: SALESFORCE, pending: handle },
@@ -895,7 +893,7 @@ describeDb('worker-delegate', () => {
       });
       expect(committed.status).toBe(200);
 
-      // The same Salesforce user signed in as the organization's account
+      // security: the same Salesforce user signed in as the organization's account
       // would take Ada's own connection from her: refused, hers unchanged.
       const taken = await op('grant/commit', {
         provider: SALESFORCE,
@@ -917,7 +915,7 @@ describeDb('worker-delegate', () => {
       expect(proxied.status).toBe(200);
       expect(upstreamCalls.at(-1)?.authorization).toBe('Bearer 00D!uat_access');
 
-      // Another org — production included — never gets the sandbox's token.
+      // security: another org, production included, never gets the sandbox's token.
       for (const elsewhere of [
         `https://${PROD}/services/data/v68.0/sobjects`,
         'https://other-org.my.salesforce.com/services/data/v68.0/sobjects',
@@ -929,7 +927,6 @@ describeDb('worker-delegate', () => {
         expect(refused.headers.get('x-delegate-error')).toBe('host_not_allowed');
       }
 
-      // Disconnect revokes the refresh token at the sandbox, then deletes the grant.
       const revoked = await op('grant/revoke', { provider: SALESFORCE, accountId });
       expect(revoked.status).toBe(200);
       expect(revoked.json.revokedAtProvider).toBe(true);
@@ -947,7 +944,7 @@ describeDb('worker-delegate', () => {
           encryptedSecrets: before.encryptedSecrets,
         });
       } else {
-        // Nothing was configured: leave it switched off with nothing in it.
+        // why: nothing was configured: leave it switched off with nothing in it.
         await setConnectorConfig(
           SALESFORCE,
           { enabled: false, settings: {}, secrets: {} },
@@ -1036,7 +1033,7 @@ describeDb('worker-delegate', () => {
       expect(committed.status).toBe(200);
       const grant = { provider: SALESFORCE_ADMIN, accountId };
 
-      // The envelope is the delegate's: the session in its header, the
+      // security: the envelope is the delegate's: the session in its header, the
       // caller's readMetadata in its body, and no Authorization header.
       scriptedAnswers.push(
         () =>
@@ -1054,7 +1051,7 @@ describeDb('worker-delegate', () => {
       expect(sent?.body).toContain('<met:sessionId>00D!admin_access</met:sessionId>');
       expect(sent?.body).toContain('<met:fullNames>Referrals</met:fullNames>');
 
-      // An expired session is a SOAP fault, not a 401: it starts a refresh
+      // vendor: an expired session is a SOAP fault, not a 401: it starts a refresh
       // rather than coming back as the fault. (The refresh dials the org's
       // token endpoint itself, which this test does not stand in for, so it
       // ends there; a 401 on REST takes the same path.)
@@ -1064,7 +1061,7 @@ describeDb('worker-delegate', () => {
       const expired = await soap(grant, READ);
       expect(expired.headers.get('x-delegate-error')).toBe('REFRESH_FAILED');
 
-      // Anything else to SOAP is refused before the token is opened into a body.
+      // security: anything else to SOAP is refused before the token is opened into a body.
       const calls = upstreamCalls.length;
       for (const refused of [
         soap(grant, '<deployRequest/>'),
@@ -1112,7 +1109,7 @@ describeDb('worker-delegate', () => {
     });
     expect(saved.ok).toBe(true);
 
-    // Nobody but GitHub and Bitbucket; nobody without a grant.
+    // security: nobody but GitHub and Bitbucket; nobody without a grant.
     expect(
       errorType(
         (await op('grant/git-ticket', { provider: 'webex', subject: owner, repo: 'acme/demo' }))
@@ -1123,7 +1120,7 @@ describeDb('worker-delegate', () => {
       (await op('grant/git-ticket', { provider: GITHUB, subject: friend, repo: 'acme/demo' }))
         .status
     ).toBe(404);
-    // A ticket names its repository.
+    // invariant: a ticket names its repository.
     expect((await op('grant/git-ticket', { provider: GITHUB, subject: owner })).status).toBe(400);
     expect(
       (await op('grant/git-ticket', { provider: GITHUB, subject: owner, repo: '../etc' })).status
@@ -1141,7 +1138,7 @@ describeDb('worker-delegate', () => {
     expect(ticket).toMatch(/^[0-9a-f-]{36}\.[0-9a-f]{48}$/);
     expect(JSON.stringify(read.json)).not.toContain('gho_git_secret');
 
-    // The route takes no bearer key: the ticket is the credential.
+    // security: the route takes no bearer key: the ticket is the credential.
     const refs = await fetch(
       `${base}/git/${ticket}/github.com/acme/demo.git/info/refs?service=git-upload-pack`,
       { headers: { 'git-protocol': 'version=2', authorization: 'Basic forged' } }
@@ -1171,7 +1168,7 @@ describeDb('worker-delegate', () => {
     expect(fetchPack.status).toBe(200);
     expect(gitCalls.at(-1)?.body).toBe('0032want deadbeef');
 
-    // A read ticket stops at receive-pack, before anything is dialed.
+    // security: a read ticket stops at receive-pack, before anything is dialed.
     const dialed = gitCalls.length;
     const pushRefs = await fetch(
       `${base}/git/${ticket}/github.com/acme/demo.git/info/refs?service=git-receive-pack`
@@ -1185,7 +1182,7 @@ describeDb('worker-delegate', () => {
     expect(errorType(Object(await push.json()))).toBe('read_only_ticket');
     expect(gitCalls.length).toBe(dialed);
 
-    // The ticket is good for its host, nothing else, and not for a guessed secret.
+    // security: the ticket is good for its host, nothing else, and not for a guessed secret.
     expect(
       (
         await fetch(
@@ -1204,7 +1201,7 @@ describeDb('worker-delegate', () => {
     expect((await fetch(`${base}/git/${ticket}/github.com/acme/demo.git/HEAD`)).status).toBe(404);
     expect(gitCalls.length).toBe(dialed);
 
-    // ...and for its repository, nothing else the person's token reaches.
+    // security: the ticket is good for its repository, and nothing else the person's token reaches.
     expect(
       (
         await fetch(
@@ -1221,7 +1218,6 @@ describeDb('worker-delegate', () => {
     ).toBe(404);
     expect(gitCalls.length).toBe(dialed);
 
-    // A write ticket pushes.
     const write = await op('grant/git-ticket', {
       provider: GITHUB,
       subject: owner,
@@ -1267,7 +1263,7 @@ describeDb('worker-delegate', () => {
     });
     if (!stored.ok) throw new Error('connection not stored');
 
-    // The worker's stand-in reads the body it is handed as a stream and
+    // why: the worker's stand-in reads the body it is handed as a stream and
     // answers with how much arrived: the piece was never one buffer here.
     const MIB = 1_048_576;
     let streamed = false;
@@ -1314,7 +1310,7 @@ describeDb('worker-delegate', () => {
       password: 'pw-secret',
     });
 
-    // The worker's "starts elsewhere" answer reaches the caller as it is.
+    // invariant: the worker's "starts elsewhere" answer reaches the caller as it is.
     scriptedAnswers.push(
       () =>
         new Response(JSON.stringify({ error: { type: 'offset_mismatch' }, offset: 123 }), {
@@ -1330,7 +1326,7 @@ describeDb('worker-delegate', () => {
     expect(moved.status).toBe(409);
     expect(await moved.json()).toMatchObject({ offset: 123 });
 
-    // Somebody who has not connected the share sends nothing on.
+    // security: somebody who has not connected the share sends nothing on.
     const before = upstreamCalls.length;
     const stranger = new URLSearchParams(query);
     stranger.set('subject', friend);
@@ -1387,7 +1383,7 @@ describeDb('worker-delegate', () => {
     });
     expect(isRecord(sent) ? sent.subject : null).toBe(owner);
 
-    // Somebody else: the connection is not theirs.
+    // security: somebody else: the connection is not theirs.
     const stranger = await op('forward/mirth/api', {
       instanceId: instance.val,
       subject: friend,
@@ -1397,12 +1393,12 @@ describeDb('worker-delegate', () => {
     expect(stranger.status).toBe(403);
     expect(errorType(stranger.json)).toBe('not_connected');
 
-    // A pass-through op carries no credential and reaches the worker as sent.
+    // invariant: a pass-through op carries no credential and reaches the worker as sent.
     const probe = await op('forward/mirth/probe', { instanceId: instance.val });
     expect(probe.status).toBe(200);
     expect(upstreamCalls.at(-1)?.url).toBe('http://mirth.test/v1/probe');
 
-    // test-connection tries an UNSAVED credential: it must reach the worker.
+    // why: test-connection tries an UNSAVED credential: it must reach the worker.
     const tried = await op('forward/mirth/test-connection', {
       instanceId: instance.val,
       credentials: { username: 'bob', password: 'typed-pw' },

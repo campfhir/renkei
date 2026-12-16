@@ -15,10 +15,9 @@ import { PassThrough, Readable } from 'node:stream';
 import { buffer } from 'node:stream/consumers';
 import { readArchive, writeArchive } from './archive';
 
-/** An archive of `roots`, whole, in memory. */
 async function pack(roots: string[]): Promise<Buffer> {
   const sink = new PassThrough();
-  // Read to the stream's END, not merely until the writer is done: the
+  // why: read to the stream's end, not merely until the writer is done. The
   // last chunk is still on its way out of the stream when the write side finishes.
   const [archive] = await Promise.all([buffer(sink), writeArchive(roots, sink)]);
   return archive;
@@ -72,7 +71,7 @@ describe('a sandbox’s archive', () => {
     await writeFile(path.join(workspaces, 'caller', 'checkout', 'big.ts'), line.repeat(40_000));
     const archive = await pack([data, workspaces]);
     expect(archive.length).toBeLessThan((line.length * 40_000) / 20);
-    // Zstandard's frame magic.
+    // vendor: Zstandard's frame magic.
     expect(archive.subarray(0, 4)).toEqual(Buffer.from([0x28, 0xb5, 0x2f, 0xfd]));
   });
 
@@ -81,7 +80,7 @@ describe('a sandbox’s archive', () => {
     await mkdir(elsewhere);
     await writeFile(path.join(elsewhere, 'secret'), 'not the sandbox’s');
     await writeFile(path.join(data, 'kept'), 'the sandbox’s');
-    // An archive that holds another directory as well.
+
     const archive = await pack([data, elsewhere]);
     await rm(data, { recursive: true });
     await rm(elsewhere, { recursive: true });

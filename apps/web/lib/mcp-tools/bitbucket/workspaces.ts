@@ -1,18 +1,18 @@
 /**
- * The workspaces the connected person belongs to — one reader for the
- * bitbucket_list_workspaces tool and the Code pages' repository browser,
- * so the two cannot drift onto different endpoints again.
+ * why: one reader for the bitbucket_list_workspaces tool and the Code pages'
+ * repository browser, so the two cannot drift onto different endpoints again.
  *
- * /user/workspaces, not bare /workspaces: the latter is deprecated AND
- * refuses the newer JWT-shaped tokens with an anonymous-style 404
- * (observed in the field on a token every workspace-scoped endpoint
- * accepted — the new-project form read "Resource not found" off it while
- * the tool, already moved, listed the same workspace fine). Each row is a
+ * vendor: /user/workspaces, not bare /workspaces. The latter is deprecated
+ * and refuses the newer JWT-shaped tokens with an anonymous-style 404
+ * (observed in the field on a token every workspace-scoped endpoint accepted:
+ * the new-project form read "Resource not found" off it while the tool,
+ * already moved, listed the same workspace fine). Each row is a
  * workspace_access wrapper carrying an administrator flag alongside the
- * workspace itself. Belt and braces for token types the primary will not
- * take: the permissions listing answers the same question with the
- * caller's permission per row; only if both refuse does the primary's
- * error surface.
+ * workspace itself.
+ *
+ * why: for token types the primary will not take, the permissions listing
+ * answers the same question with the caller's permission per row. Only if
+ * both refuse does the primary's error surface.
  */
 
 import type { BitbucketAuth } from './bitbucket-auth';
@@ -23,9 +23,15 @@ const MAX_WORKSPACES = 50;
 export interface UserWorkspace {
   slug: string;
   name: string;
-  /** From the membership listing; absent when the fallback answered. */
+  /**
+   * invariant: from the membership listing; absent when the fallback
+   * answered.
+   */
   administrator?: boolean;
-  /** From the permissions listing; absent when the primary answered. */
+  /**
+   * invariant: from the permissions listing; absent when the primary
+   * answered.
+   */
   permission?: string;
 }
 

@@ -10,7 +10,7 @@ describe('relevanceOf', () => {
   });
 
   it('scales the bands to the configured cutoff', () => {
-    // With text-embedding-3 a good match sits around 0.6; a cutoff of 0.8
+    // vendor: with text-embedding-3 a good match sits around 0.6; a cutoff of 0.8
     // reads it as good rather than weak.
     expect(relevanceOf(0.3, 0.8)).toBe('strong');
     expect(relevanceOf(0.55, 0.8)).toBe('good');

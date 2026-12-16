@@ -20,7 +20,7 @@ describe('a theme’s colours for a language server’s tokens', () => {
       ])
     );
     expect(rule(rules, 'function')).toEqual({ token: 'function', foreground: '#dcdcaa' });
-    // A method is a function where the theme says nothing narrower.
+    // why: a method is a function where the theme says nothing narrower.
     expect(rule(rules, 'method')?.foreground).toBe('#dcdcaa');
   });
 
@@ -43,7 +43,8 @@ describe('a theme’s colours for a language server’s tokens', () => {
       theme([{ scope: 'comment, string.quoted', settings: { foreground: '#6a9955' } }])
     );
     expect(rule(rules, 'comment')?.foreground).toBe('#6a9955');
-    // `string.quoted` is narrower than a plain string: it does not colour one.
+    // why: `string.quoted` is narrower than a plain string, so it does not
+    // colour one.
     expect(rule(rules, 'string')).toBeUndefined();
   });
 

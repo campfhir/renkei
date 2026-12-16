@@ -1,10 +1,3 @@
-/**
- * The pass that ends a watch past its week, on a test database with the
- * host's read and the chat's key faked: a pull request that is over ends
- * its watch without a word; one still open, or unreadable, ends it with a
- * note in the chat and no turn; a watch with time left is not touched.
- */
-
 jest.mock('./pr-snapshot', () => ({ readPrSnapshot: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({
   chatCipherById: jest.fn(async () =>
@@ -38,7 +31,7 @@ useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   readPrSnapshot.mockResolvedValue({ ok: true, pr: { state: 'open' } });
-  // The code space the chats and the watches belong to.
+
   SPACE = await getDataStore().spaces.create({
     ownerSubject: ANN,
     name: 'Site',
@@ -80,7 +73,6 @@ async function watch(chatId: string | null, prNumber: number, expiresAt: Date, p
   });
 }
 
-/** The notes in the chat, opened. */
 async function notesIn(chatId: string): Promise<string[]> {
   const rows = await getDataStore().chatThreads.listMessages(chatId);
   return rows
@@ -103,7 +95,7 @@ describe('endExpiredPrWatches', () => {
     expect(await notesIn(chatId)).toEqual([
       'Stopped watching pull request #42 (acme/site): nothing arrived for it in a week. Ask here to watch it again.',
     ]);
-    // Ended once: a second pass finds nothing.
+    // why: ended once, so a second pass finds nothing.
     expect(await endExpiredPrWatches(NOW)).toBe(0);
     expect(await notesIn(chatId)).toHaveLength(1);
   });

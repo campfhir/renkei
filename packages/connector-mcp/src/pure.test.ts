@@ -27,7 +27,6 @@ import {
   tokenClientAuth,
 } from './pure';
 
-/** A server as readiness reads it: nothing in place unless said. */
 function setUp(overrides: Partial<McpReadiness> & Pick<McpReadiness, 'authMode'>): McpReadiness {
   return {
     orgAuthKind: null,
@@ -211,7 +210,7 @@ describe("the organization's credential", () => {
       hasClientSecret: true,
       oauth: { tokenEndpoint: 'https://auth.example/token' },
     });
-    // No token is kept ahead of time: it is asked for when first needed.
+    // why: no token is kept ahead of time. It is asked for when first needed.
     expect(readyWithoutSignIn(client)).toBe(true);
     expect(readyWithoutSignIn({ ...client, clientId: null })).toBe(false);
     expect(readyWithoutSignIn({ ...client, hasClientSecret: false })).toBe(false);

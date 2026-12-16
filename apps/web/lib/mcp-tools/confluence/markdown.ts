@@ -1,23 +1,16 @@
 /**
- * Markdown <-> Confluence page/blogpost/comment body.
+ * why: Confluence's v2 API takes and returns the same Atlassian Document
+ * Format Jira's REST v3 API uses, so this reuses ../jira/markdown and
+ * ../jira/adf instead of keeping a second converter. ADF was chosen over
+ * `storage`, Confluence's XHTML dialect with `ac:`/`ri:` macro namespaces,
+ * because its schema is better specified and a Markdown document renders
+ * without hand-written macro markup.
  *
- * Confluence's v2 API accepts (and returns) the SAME Atlassian Document
- * Format Jira's REST v3 API uses for descriptions and comments — so this
- * reuses ../jira/markdown and ../jira/adf directly rather than maintaining
- * a second converter. ADF was chosen over Confluence's other body
- * representation, `storage` (an XHTML dialect with `ac:`/`ri:` macro
- * namespaces), because it's the better-specified schema and doesn't
- * require hand-rolling macro markup to get a Markdown document to render
- * correctly.
- *
- * Two things are added here. Confluence's `body.atlas_doc_format.value`
- * wants the ADF document as a JSON *string*, where Jira embeds the object.
- * And images: `![alt](diagram.png)` shows the file attached to the page
- * under that name, `![alt](https://…)` an image by URL. ADF points at an
- * attachment by its media file id, which the model never sees, so the
- * tools look the names up (attachments.ts, listAttachmentFiles) and hand
- * the map in; reading turns the ids back into names, so a page read and
- * written back keeps its pictures.
+ * vendor: `body.atlas_doc_format.value` wants the ADF document as a JSON
+ * string, where Jira embeds the object. ADF points at an attachment by its
+ * media file id, which the model never sees, so the tools look the names up
+ * (attachments.ts, listAttachmentFiles) and hand the map in. Reading turns the
+ * ids back into names, so a page read and written back keeps its pictures.
  */
 
 import { markdownToAdf, imageSources, isBlankMarkdown, type AdfMediaAttrs } from '../jira/markdown';
@@ -31,40 +24,37 @@ export interface ConfluenceBody {
   value: string;
 }
 
-/** The files attached to one page or blog post, both ways round. */
 export interface AttachedFiles {
-  /** The page or blog post they hang off: their media collection. */
+  /**
+   * invariant: the page or blog post the files hang off, which names their
+   * media collection.
+   */
   contentId: string;
-  /** File name -> media file id. */
+  /** invariant: file name -> media file id. */
   byName: ReadonlyMap<string, string>;
 }
 
 const URL_IMAGE = /^https?:\/\//i;
 
 /**
- * Markdown -> the body payload Confluence's create/update page & comment
- * APIs expect. Without `files`, an image that is not a URL is written as a
- * link to its src; callers check imagesNotAttached first.
+ * invariant: without `files`, an image that is not a URL is written as a link
+ * to its src; callers check imagesNotAttached first.
  */
 export function markdownToConfluenceBody(markdown: string, files?: AttachedFiles): ConfluenceBody {
   const document = markdownToAdf(markdown, { image: (src) => mediaFor(src, files) });
   return { representation: 'atlas_doc_format', value: JSON.stringify(document) };
 }
 
-/**
- * The images in the Markdown that name an attachment rather than a URL —
- * what a tool must look up before writing. Empty means no lookup is needed.
- */
+/** invariant: empty means no lookup is needed before writing. */
 export function attachmentImages(markdown: string): string[] {
   return imageSources(markdown).filter((src) => !URL_IMAGE.test(src));
 }
 
-/** The attachment images `files` does not hold: each would be lost. */
+/** why: an attachment image `files` does not hold would be lost on write. */
 export function imagesNotAttached(markdown: string, files: AttachedFiles): string[] {
   return attachmentImages(markdown).filter((src) => fileIdOf(src, files) === null);
 }
 
-/** What a write refused for unattached images says, so the model can act. */
 export function notAttachedText(missing: readonly string[], where: string): string {
   const names = missing.map((name) => `"${name}"`).join(', ');
   return (
@@ -74,7 +64,7 @@ export function notAttachedText(missing: readonly string[], where: string): stri
   );
 }
 
-/** Refused on create: a page that does not exist yet has no attachments. */
+/** why: a page that does not exist yet has no attachments. */
 export function imagesOnCreateText(kind: 'page' | 'blog post'): string {
   return (
     `Nothing was created: a new ${kind} has no attachments yet, so its images cannot be ` +
@@ -90,29 +80,27 @@ function mediaFor(src: string, files: AttachedFiles | undefined): AdfMediaAttrs 
   return id === null ? null : { type: 'file', id, collection: `contentId-${files.contentId}` };
 }
 
-/** A src as written, or URL-encoded, or after a `./`, names a file. */
 function fileIdOf(src: string, files: AttachedFiles): string | null {
   const bare = src.replace(/^\.\//, '');
   let decoded = bare;
   try {
     decoded = decodeURIComponent(bare);
   } catch {
-    // not encoded; the name stands as written
+    // why: not encoded; the name stands as written.
   }
   return files.byName.get(bare) ?? files.byName.get(decoded) ?? null;
 }
 
 /**
- * A Confluence resource's `body` field (requested with
- * `body-format=atlas_doc_format`) -> Markdown. Confluence nests the ADF
- * document's JSON string under `body.atlas_doc_format.value`; anything
- * else (a different representation was returned, or the field is absent)
- * renders as empty rather than throwing — same fail-safe posture as
- * adfToMarkdown itself.
+ * vendor: Confluence nests the ADF document's JSON string under
+ * `body.atlas_doc_format.value` when asked with
+ * `body-format=atlas_doc_format`.
  *
- * `fileNames` (media file id -> file name) turns each attached image into
- * `![alt](name)`, the form the writer reads back; without it, or for a
- * file it does not hold, an image reads as `[attachment: …]`.
+ * invariant: anything else (another representation, or no field) renders as
+ * empty rather than throwing, as adfToMarkdown does. `fileNames` is media file
+ * id -> file name and turns each attached image into `![alt](name)`, the form
+ * the writer reads back; without it, or for a file it does not hold, an image
+ * reads as `[attachment: …]`.
  */
 export function confluenceBodyToMarkdown(
   body: unknown,
@@ -123,7 +111,7 @@ export function confluenceBodyToMarkdown(
   return adfToMarkdown(fileNames ? nameAttachments(parsed, fileNames) : parsed);
 }
 
-/** Whether the body shows any attached file: worth looking the names up. */
+/** why: a body that shows no attached file needs no lookup of names. */
 export function bodyHasAttachments(body: unknown): boolean {
   const parsed = parseBody(body);
   const walk = (node: unknown): boolean => {
@@ -145,8 +133,8 @@ function parseBody(body: unknown): unknown {
 }
 
 /**
- * Rewrites each attached file the map names as an image by URL whose url is
- * the file's name — the shape adfToMarkdown renders as `![alt](url)`.
+ * why: an image by URL whose url is the file's name is the shape adfToMarkdown
+ * renders as `![alt](url)`.
  */
 function nameAttachments(node: unknown, fileNames: ReadonlyMap<string, string>): AdfNode {
   const record: AdfNode = rec(node);

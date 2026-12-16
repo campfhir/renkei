@@ -1,9 +1,8 @@
 /**
- * Flattening a Confluence page.
- *
- * The behaviour this replaces joined every text node with a space, so a page
- * arrived as one unbroken line with no headings, paragraphs or bullets — bad
- * to read and worse to chunk, since the splitter had no boundary to cut on.
+ * why: the behaviour this replaces joined every text node with a space, so a
+ * page arrived as one unbroken line with no headings, paragraphs or bullets.
+ * That was bad to read and worse to chunk, since the splitter had no
+ * boundary to cut on.
  */
 
 import { confluenceDocument } from './confluence-document';
@@ -32,7 +31,7 @@ describe('confluenceDocument', () => {
     expect(document).toContain('# Runbook');
     expect(document).toContain('Restart the worker first.');
     expect(document).toContain('- Revert the image');
-    // The old output was a single line; this one has real paragraph breaks
+    // why: the old output was a single line. This one has real paragraph breaks
     // for the chunker to cut on.
     expect(document.split('\n\n').length).toBeGreaterThan(2);
   });
@@ -45,7 +44,7 @@ describe('confluenceDocument', () => {
     expect(document).toContain('# Runbook');
     expect(document).toContain('## Restarting');
     expect(document).toContain('### Rollback');
-    // Nothing else may sit level with the title.
+    // invariant: nothing else may sit level with the title.
     expect(document.split('\n').filter((line) => /^# /.test(line))).toHaveLength(1);
   });
 
@@ -55,7 +54,7 @@ describe('confluenceDocument', () => {
   });
 
   it('keeps the title when the body will not parse', () => {
-    // A broken body is not a reason to lose the page.
+    // why: a broken body is not a reason to lose the page.
     expect(confluenceDocument('Runbook', 'not json')).toBe('# Runbook');
   });
 

@@ -1,20 +1,16 @@
 /**
- * The window and bucketing every usage read shares.
- *
- * A window is a half-open range of instants — `since` inclusive, `until`
- * exclusive, or open-ended when `until` is null/absent (a row written a
+ * invariant: a window is a half-open range of instants: `since` inclusive,
+ * `until` exclusive, open-ended when `until` is null or absent (a row written a
  * second from now still counts). The caller works out the instants (the
  * viewer's local midnights) once; the store only compares.
  *
  * A bucket is a row's local calendar day (`YYYY-MM-DD`) or hour
- * (`YYYY-MM-DDTHH`) in the viewer's IANA zone — `to_char(ts AT TIME ZONE
- * tz, …)` in Postgres.
+ * (`YYYY-MM-DDTHH`) in the viewer's IANA zone.
  */
 
 import { sql, type RawBuilder } from 'kysely';
 import type { ToolUsageBucketing as Bucketing, ToolUsageWindow } from './types';
 
-/** `column` inside the window, for a Kysely `where(...)` or a raw template. */
 export function inWindowSql(column: string, window: ToolUsageWindow): RawBuilder<boolean> {
   const ref = sql.ref(column);
   return window.until
@@ -23,9 +19,9 @@ export function inWindowSql(column: string, window: ToolUsageWindow): RawBuilder
 }
 
 /**
- * The bucket key of `column`. Group by the output alias, never a repeat of
- * this expression: each `${timeZone}` is its own bound parameter, so a
- * repeat is a different expression to Postgres and the query is refused.
+ * vendor: group by the output alias, never a repeat of this expression. Each
+ * `${timeZone}` is its own bound parameter, so a repeat is a different
+ * expression to Postgres and the query is refused.
  */
 export function bucketSql(column: string, bucketing: Bucketing): RawBuilder<string> {
   const pattern = bucketing.granularity === 'hour' ? 'YYYY-MM-DD"T"HH24' : 'YYYY-MM-DD';
@@ -55,7 +51,7 @@ function formatterFor(timeZone: string): Intl.DateTimeFormat {
   return formatter;
 }
 
-/** The bucket key of an instant, as `bucketSql` renders it. */
+/** invariant: the same key `bucketSql` renders. */
 export function bucketOf(at: Date, bucketing: Bucketing): string {
   const parts: Record<string, string> = {};
   for (const part of formatterFor(bucketing.timeZone).formatToParts(at)) {
@@ -65,7 +61,10 @@ export function bucketOf(at: Date, bucketing: Bucketing): string {
   return bucketing.granularity === 'hour' ? `${day}T${parts.hour}` : day;
 }
 
-/** `percentile_disc(fraction) WITHIN GROUP (ORDER BY value)`: null over no rows. */
+/**
+ * invariant: matches `percentile_disc(fraction) WITHIN GROUP (ORDER BY value)`:
+ * null over no rows.
+ */
 export function percentileDisc(values: number[], fraction: number): number | null {
   if (values.length === 0) return null;
   const sorted = [...values].sort((a, b) => a - b);
@@ -73,7 +72,7 @@ export function percentileDisc(values: number[], fraction: number): number | nul
   return sorted[Math.min(position, sorted.length) - 1];
 }
 
-/** SUM over int columns as a number; 0 over no rows (COALESCE(SUM(…), 0)). */
+/** invariant: matches COALESCE(SUM(…), 0) over int columns: 0 over no rows. */
 export function sum<T>(rows: readonly T[], value: (row: T) => number | string | null): number {
   return rows.reduce((total, row) => total + Number(value(row) ?? 0), 0);
 }

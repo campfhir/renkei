@@ -1,5 +1,5 @@
 /**
- * What every route of a local chat's code pane does first (pane.ts):
+ * security: every route of a local chat's code pane (pane.ts) starts here:
  * the ids are ids, the person is signed in, and the call is theirs. The
  * chat's ownership is checked with the call itself.
  */
@@ -30,7 +30,6 @@ export async function paneRequest(
   return { ok: true, session, target: { subject: session.subject, spaceId, chatId } };
 }
 
-/** A refusal as the pane reads one: `{ error, code }` with its status. */
 export function paneError(err: FilesRefusal): NextResponse {
   return jsonError(err.status, err.code, err.message);
 }

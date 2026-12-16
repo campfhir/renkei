@@ -1,10 +1,7 @@
 /**
- * The batch-job handlers' own contract: discovery claims 'queued' →
- * 'discovering' and never re-runs a redelivered mid-discovery job; items
- * claim 'pending' → 'processing' and never re-run a redelivered mid-item
- * one (both would double an external, possibly-billed call); an unknown
- * kind fails cleanly; and a successful discovery creates + enqueues one
- * item per discovered payload, in order.
+ * invariant: discovery never re-runs a redelivered mid-discovery job, and an
+ * item never re-runs a redelivered mid-item one. Both would double an
+ * external, possibly-billed call.
  */
 
 jest.mock('../batch-jobs/store', () => ({
@@ -49,7 +46,6 @@ const store = jest.requireMock<{
 }>('../batch-jobs/store');
 const { getBatchJobKind } = jest.requireMock<{ getBatchJobKind: jest.Mock }>('../batch-jobs/kinds');
 const { enqueueItem } = jest.requireMock<{ enqueueItem: jest.Mock }>('../batch-jobs/enqueue');
-
 
 function event(type: string, payload: Record<string, string>): ClaimedEvent {
   return { id: 'evt-1', source: 'batch', type, payload, attempts: 1 };
@@ -254,8 +250,8 @@ describe('discover handler', () => {
     });
 
     it('does not announce when the store says the batch was already terminal', async () => {
-      // A redelivery of a mid-discovery crash whose failBatch lost to an
-      // earlier finalization: the store returns nothing, and so does this.
+      // why: a redelivery of a mid-discovery crash whose failBatch lost to an
+      // earlier finalization. The store returns nothing, and so does this.
       store.getBatch.mockResolvedValue(batch({ status: 'discovering' }));
       store.failBatch.mockResolvedValue(undefined);
 
@@ -345,12 +341,12 @@ describe('item handler', () => {
     store.claimItem.mockResolvedValue(item({ status: 'processing' }));
     getBatchJobKind.mockReturnValue({ runItem: jest.fn().mockResolvedValue({ ok: true }) });
 
-    // Not the last item: the store returns nothing, nothing is announced.
+    // why: not the last item, so the store returns nothing and nothing is announced.
     store.recordItemOutcome.mockResolvedValueOnce(undefined);
     await handler(event('item', { batchJobId: 'batch-1', itemId: 'item-1' }));
     expect(announceBatchFinished).not.toHaveBeenCalled();
 
-    // The last item: the store hands back the finalized row, announced once.
+    // why: the last item, so the store hands back the finalized row, announced once.
     const finished = batch({ status: 'succeeded', total: 2, succeeded: 2 });
     store.recordItemOutcome.mockResolvedValueOnce(finished);
     await handler(event('item', { batchJobId: 'batch-1', itemId: 'item-1' }));

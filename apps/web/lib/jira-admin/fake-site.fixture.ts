@@ -1,14 +1,13 @@
 /**
- * A fake Jira site for the jira-admin tests: OPS, a company-managed
- * software space with every scheme, two roles and two components — path and
- * query mapped to [status, body], the way the jira_admin_ tool tests stand
- * Jira in. Not a test file (Jest collects *.test.ts), so importing it
+ * why: not a test file (Jest collects *.test.ts), so importing it
  * registers no tests of its own.
+ *
+ * invariant: a site is path and query mapped to [status, body], the way
+ * the jira_admin_ tool tests stand Jira in.
  */
 
 export const FAKE_BASE = 'https://api.atlassian.com/ex/jira/cloud-1';
 
-/** A company-managed software space, OPS, with every scheme, two roles and two components. */
 export function opsSite(): Record<string, [number, unknown]> {
   return {
     '/rest/api/3/project/OPS?expand=lead': [
@@ -104,10 +103,10 @@ export function opsSite(): Record<string, [number, unknown]> {
 }
 
 /**
- * OPS's screens, for putting a field on them. Task falls to the default
- * screen scheme (30: "OPS: Create" to create, "OPS: Edit/View" to edit and
- * view); Bug has its own (31), whose one screen HR shows too. GET paths as
- * the client sends them, paging included.
+ * invariant: Task falls to the default screen scheme (30: "OPS: Create" to
+ * create, "OPS: Edit/View" to edit and view); Bug has its own (31), whose
+ * one screen HR shows too. The GET paths are as the client sends them,
+ * paging included.
  */
 export function opsScreensSite(): Record<string, [number, unknown]> {
   return {
@@ -188,7 +187,7 @@ export function opsScreensSite(): Record<string, [number, unknown]> {
     ],
     '/rest/api/3/screens/41/tabs': [200, [{ id: 410, name: 'Field Tab' }]],
     '/rest/api/3/screens/42/tabs': [200, [{ id: 420, name: 'Details' }]],
-    // Who else shows each screen: scheme 31 is used by HR's screens scheme too.
+    // invariant: scheme 31 is used by HR's screens scheme too.
     '/rest/api/3/screenscheme?expand=issueTypeScreenSchemes&startAt=0&maxResults=100': [
       200,
       {

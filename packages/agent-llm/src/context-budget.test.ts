@@ -76,19 +76,18 @@ describe('fitMessages', () => {
     expect(messagesChars(fitted.messages)).toBeLessThanOrEqual(20_000);
     const text = JSON.stringify(fitted.messages);
     expect(text).toContain('earlier result elided');
-    // The last three exchanges are untouched.
+
     expect(fitted.messages.slice(-6)).toEqual(messages.slice(-6));
-    // Nothing is dropped: same messages, same blocks, same tool pairing.
+
     expect(fitted.messages.map((m) => m.content.length)).toEqual(
       messages.map((m) => m.content.length)
     );
-    // The input was not modified.
+
     const original = messages[2].content[0];
     expect(original.type === 'tool_result' && original.content.length).toBeGreaterThan(30_000);
   });
 
   it('cuts a single oversized recent turn to fit, head and tail kept and the cut said', () => {
-    // One turn that is too big by itself: four 40 000-character reads in one reply.
     const turn: LlmMessage[] = [
       {
         role: 'assistant',

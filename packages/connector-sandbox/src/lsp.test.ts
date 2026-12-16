@@ -1,11 +1,3 @@
-/**
- * The language-server registry and the message check: every editor
- * language maps to at most one server, the protocol language id is finer
- * than Monaco's where it matters, and a message from the browser is
- * refused when it is not JSON-RPC, names a lifecycle method, or points
- * at a file outside the checkout.
- */
-
 import {
   LANGUAGE_SERVERS,
   fileUrisIn,
@@ -79,7 +71,7 @@ describe('file URIs', () => {
     expect(uriInsideRoot(`${ROOT}/../other/x.ts`, ROOT)).toBe(false);
     expect(uriInsideRoot(`${ROOT}/src/%2e%2e/x.ts`, ROOT)).toBe(false);
     expect(uriInsideRoot('file:///etc/passwd', ROOT)).toBe(false);
-    // A server's own scheme (a decompiled class, a library) is its own business.
+    // why: a server's own scheme (a decompiled class, a library) is its own business.
     expect(uriInsideRoot('jdt://contents/rt.jar/java.lang/String.class', ROOT)).toBe(true);
   });
 });

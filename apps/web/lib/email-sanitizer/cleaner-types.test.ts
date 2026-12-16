@@ -1,11 +1,8 @@
 /**
- * The editor's type declarations must match what the sandbox really passes.
- *
- * This is a drift test, not a formality. Autocomplete that offers a field
- * the guest never receives produces a script that reads `undefined` and
- * fails — and a failing script is a recorded no-op, so the message indexes
- * uncleaned and nobody finds out from the UI. The check runs against the
- * real marshalling code rather than a copy of it.
+ * why: autocomplete that offers a field the guest never receives produces a
+ * script that reads `undefined` and fails, and a failing script is a recorded
+ * no-op, so the message indexes uncleaned and nobody finds out from the UI. The
+ * check runs against the real marshalling code rather than a copy of it.
  */
 
 import { readFileSync } from 'node:fs';
@@ -22,8 +19,8 @@ const SCRIPT_FILE = '/renkei/cleaner-script.ts';
 const TYPES_FILE = '/renkei/cleaner-email.d.ts';
 
 /**
- * The errors the script editor underlines for `script`: TypeScript over the
- * script and `CLEANER_TYPES`, with the editor's options (script-editor.tsx).
+ * invariant: the compiler options are the editor's (script-editor.tsx), so
+ * these are the errors the script editor underlines.
  */
 function editorErrors(script: string): string[] {
   const options: ts.CompilerOptions = {
@@ -84,8 +81,8 @@ describe('what the script editor underlines', () => {
   });
 
   it('keeps the invite fields from a message script', () => {
-    // `attendees` on an email is always an empty array, so a script reading
-    // it would silently do nothing: narrowing makes that loud.
+    // why: `attendees` on an email is always an empty array, so a script
+    // reading it would silently do nothing: narrowing makes that loud.
     const errors = editorErrors(
       "function clean(email: CleanerMessage): string {\n  return email.attendees.join(', ');\n}"
     );
@@ -110,7 +107,6 @@ describe('what the script editor underlines', () => {
 
 const RUNNER = join(__dirname, '../../../../packages/email-sanitizer/src/scripts/run.ts');
 
-/** The object literal the runner JSON-encodes into the guest. */
 function marshalledFields(): string[] {
   const source = readFileSync(RUNNER, 'utf8');
   const start = source.indexOf('const email = ${JSON.stringify({');
@@ -149,10 +145,9 @@ describe('cleaner type declarations', () => {
   });
 
   it('puts the calendar-only fields on CleanerEvent and nowhere narrower', () => {
-    // The whole point of narrowing is that these are unreachable until a
-    // script has established it is holding an invite. If one leaked onto
-    // the base, every message script would autocomplete an attendee list
-    // that is always empty.
+    // why: these must be unreachable until a script has established it is
+    // holding an invite. If one leaked onto the base, every message script
+    // would autocomplete an attendee list that is always empty.
     const base = CLEANER_TYPES.slice(
       CLEANER_TYPES.indexOf('interface CleanerItemBase'),
       CLEANER_TYPES.indexOf('interface CleanerMessage')
@@ -172,18 +167,16 @@ describe('cleaner type declarations', () => {
 });
 
 /**
- * The third rendering of the same shape.
+ * why: the checked-in cleaner library is pasteable payloads with no imports, so
+ * `email: CleanerMessage` resolves against ambient declarations.
+ * `cleaner-globals.d.ts` is that ambient environment for `tsc`, as
+ * `CLEANER_TYPES` is for Monaco.
  *
- * The checked-in cleaner library is pasteable payloads — no imports, so
- * `email: CleanerMessage` resolves against ambient declarations rather than
- * anything they bring with them. `cleaner-globals.d.ts` is that ambient
- * environment for `tsc`, exactly as `CLEANER_TYPES` is for Monaco.
- *
- * `tsc` catches a payload that reads a field the DECLARATIONS lack. Nothing
- * but this catches declarations that drift from what the sandbox actually
- * marshals — and that direction is the dangerous one, because it typechecks
- * cleanly and then reads `undefined` in production, where a script error is
- * a recorded no-op that indexes the message uncleaned.
+ * why: `tsc` catches a payload that reads a field the declarations lack. Only
+ * this catches declarations that drift from what the sandbox marshals, and that
+ * direction is the dangerous one: it typechecks cleanly and then reads
+ * `undefined` in production, where a script error is a recorded no-op that
+ * indexes the message uncleaned.
  */
 describe('cleaner library ambient declarations', () => {
   const GLOBALS = join(
@@ -199,8 +192,8 @@ describe('cleaner library ambient declarations', () => {
   });
 
   it('declares no field the editor does not', () => {
-    // Property lines only — the doc comments above them mention plenty of
-    // names that are not fields.
+    // why: property lines only, because the doc comments above them mention
+    // plenty of names that are not fields.
     const declared = new Set(
       [...globals.matchAll(/^ {2}([a-zA-Z]+)[?]?:/gm)].map((match) => match[1])
     );
@@ -230,9 +223,9 @@ describe('cleaner library ambient declarations', () => {
   });
 
   it('stays ambient, with no import or export to make it a module', () => {
-    // One `export` turns the file into a module, its declarations stop
+    // why: one `export` turns the file into a module, its declarations stop
     // being global, and every payload goes back to "Cannot find name
-    // 'CleanerMessage'" — the failure this file was added to fix.
+    // 'CleanerMessage'", the failure this file was added to fix.
     expect(globals).not.toMatch(/^\s*(import|export)\b/m);
   });
 });

@@ -1,13 +1,12 @@
 /**
- * Firing batch-job schedules — apps/worker-agents/src/schedule-sweep.ts's
- * pattern (advance-then-fire under an optimistic lock, so N sweep replicas
- * fire a due schedule exactly once) applied to `batch_job_schedules`.
+ * why: advance-then-fire under an optimistic lock, so N sweep replicas fire a
+ * due schedule exactly once (the pattern of
+ * apps/worker-agents/src/schedule-sweep.ts).
  *
- * Firing is kind-generic: it just creates an ordinary `batch_jobs` row
- * (name/kind/config carried over from the schedule) tagged with
- * `schedule_id` and enqueues discovery — kind dispatch
- * (apps/worker/src/batch-jobs/kinds.ts) picks up from there exactly like a
- * one-off batch would, so a future batch kind needs no change here.
+ * why: firing is kind-generic. It creates an ordinary `batch_jobs` row tagged
+ * with `schedule_id` and enqueues discovery, and kind dispatch (kinds.ts)
+ * picks up from there as for a one-off batch, so a future batch kind needs
+ * no change here.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -28,7 +27,7 @@ import type { ActorFields } from '@renkei/db';
 const COMPONENT = 'worker/batch-jobs-schedule';
 const MAX_PER_PASS = 25;
 
-/** Same calendar overlay the agent schedule sweep applies — see its own comment. */
+/** why: the same calendar overlay the agent schedule sweep applies; its comment says why. */
 async function calendarDatesOf(
   calendarId: string,
   schedule: { owner: ActorFields; scheduleId: string; name: string }
@@ -91,7 +90,7 @@ export function createBatchScheduleSweep(producer: QueueProducer) {
         continue;
       }
 
-      // The optimistic lock: one replica advances the row, the rest lose.
+      // why: the optimistic lock. One replica advances the row, the rest lose.
       if (!(await schedules.advance(row.id, observed, next))) continue;
 
       try {

@@ -29,7 +29,7 @@ export function ciBlockVersionFromRow(row: Selectable<CiBlockVersions>): CiBlock
   };
 }
 
-/** A JSON column's value as pg is handed it: JSON text (an array would go as a Postgres array). */
+/** vendor: pg takes a JSON column's value as JSON text; an array would go as a Postgres array. */
 export function json(value: unknown): string {
   return JSON.stringify(value ?? null);
 }

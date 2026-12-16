@@ -1,17 +1,16 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * OneDrive, with no sandbox to test against. Mirrors
- * sharepoint/sharepoint.no-sandbox.test.ts — see that file, and
- * webex/zoom's equivalents, for the full reasoning.
+ * why: there is no OneDrive sandbox to test against. The full reasoning is
+ * in sharepoint/sharepoint.no-sandbox.test.ts.
  */
 
-// index.ts's own import of withPresentationHint from ../common transitively
-// reaches @renkei/db (via tenant-operations.ts) for exports this file never
-// touches, and @renkei/db imports kysely — ESM-only, unparseable here. Exists
-// purely to keep the module graph parseable; deniedGraphAuth() denies before
-// any handler would reach a real database call regardless.
+// why: index.ts's import of withPresentationHint from ../common reaches
+// @renkei/db (via tenant-operations.ts) for exports this file never touches,
+// and @renkei/db imports kysely, which is ESM-only and unparseable here. The
+// mock only keeps the module graph parseable; deniedGraphAuth() denies
+// before any handler would reach a database call.
 jest.mock('@renkei/db', () => ({
-  // Every data-store method rejects, as an unreachable database does.
+  // why: every data-store method rejects, as an unreachable database does.
   getDataStore: () =>
     new Proxy(
       {},
@@ -58,10 +57,9 @@ async function tools(): Promise<Map<string, Handler>> {
 const textOf = (result: { content: { text: string }[] }): string => result.content[0]?.text ?? '';
 
 const TOOLS = [
-  // index.ts
   'onedrive_list_recent',
   'onedrive_list_shared_with_me',
-  // graph/documents.ts, prefix='onedrive'
+
   'onedrive_list_folder',
   'onedrive_get_document',
   'onedrive_read_document',

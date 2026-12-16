@@ -1,8 +1,3 @@
-/**
- * An instance saying it is up: its row written at once and kept fresh,
- * under a name that outlives a restart, at an address of its own.
- */
-
 import { hostname } from 'node:os';
 import { useTestDataStore } from '@renkei/db/testing';
 import { advertisedAddress, instanceId, startInstanceHeartbeat } from './instance-registry';
@@ -30,7 +25,7 @@ describe('the heartbeat', () => {
     await heartbeat.beat();
     const [second] = await live();
     expect(second?.lastSeenAt.getTime()).toBeGreaterThan(first?.lastSeenAt.getTime() ?? 0);
-    // The same run: its start does not move.
+
     expect(second?.startedAt).toEqual(first?.startedAt);
     heartbeat.stop();
   });
@@ -98,7 +93,7 @@ describe('its name and address', () => {
 
   it('the address is the one configured, else each of this machine’s own on the listening port', () => {
     delete process.env.SANDBOX_WORKER_ADVERTISE_URL;
-    // Every address it has, for the caller to find the one on a network they share.
+
     expect(advertisedAddress(8092)).toMatch(
       /^http:\/\/\d+\.\d+\.\d+\.\d+:8092(,http:\/\/\d+\.\d+\.\d+\.\d+:8092)*$/
     );

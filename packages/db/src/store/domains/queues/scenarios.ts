@@ -177,7 +177,7 @@ export const queueScenarios: Scenario<DataStore>[] = [
         await store.queues.pruneSettled('agent_jobs', cut, 10),
         await remaining(),
         await store.queues.pruneSettled('agent_jobs', cut, 10),
-        // Another table's rows are not this call's.
+        // why: another table's rows are not this call's.
         (await store.queues.find('events', id(46)))?.status ?? null,
       ];
     },
@@ -340,7 +340,6 @@ export const queueScenarios: Scenario<DataStore>[] = [
   },
 ];
 
-/** A live row with every consumer-side column named. */
 function live(
   n: number,
   source: string,
@@ -381,7 +380,7 @@ function deadRow(n: number, minute: number, extra: { ordering_key?: string } = {
   };
 }
 
-/** A message's consumer-visible state, timestamps reduced to what a test can know. */
+/** why: timestamps are reduced to what a test can know. */
 async function state(store: DataStore, table: 'events' | 'agent_jobs', n: number) {
   const row = await store.queues.find(table, id(n));
   if (!row) return null;
@@ -399,17 +398,17 @@ function consumerScenarios(): Scenario<DataStore>[] {
   const claimFixture = {
     events: [
       live(41, 'webex', { minute: 1, ordering_key: 'k1' }),
-      // Behind 41 on its key.
+      // why: behind 41 on its key.
       live(42, 'webex', { minute: 2, ordering_key: 'k1' }),
-      // Backing off.
+      // why: backing off.
       live(43, 'github', { minute: 3, run_after: FUTURE }),
-      // A dead consumer's orphan: lease long expired.
+      // why: a dead consumer's orphan: lease long expired.
       live(44, 'github', { minute: 4, status: 'processing', locked_at: PAST, attempts: 2 }),
-      // Leased and live; its key-mate 46 waits behind it.
+      // why: leased and live; its key-mate 46 waits behind it.
       live(45, 'zoom', { minute: 0, status: 'processing', locked_at: FUTURE, ordering_key: 'k2' }),
       live(46, 'zoom', { minute: 6, ordering_key: 'k2' }),
       live(47, 'webex', { minute: 0, status: 'processed' }),
-      // Same created_at: the lower id first.
+      // why: same created_at: the lower id first.
       live(49, 'webex', { minute: 8 }),
       live(48, 'webex', { minute: 8 }),
     ],
@@ -460,7 +459,7 @@ function consumerScenarios(): Scenario<DataStore>[] {
       name: 'a lease that expired on its last allowed delivery is dead-lettered, freeing its key',
       fixture: {
         agent_jobs: [
-          // Its consumer died on delivery 3 of 3 and never failed it.
+          // why: its consumer died on delivery 3 of 3 and never failed it.
           live(141, 'agents:a', {
             minute: 1,
             status: 'processing',
@@ -468,11 +467,12 @@ function consumerScenarios(): Scenario<DataStore>[] {
             attempts: 3,
             ordering_key: 'agent:a',
           }),
-          // The agent's next run, held behind it by the key until now.
+          // why: the agent's next run, held behind it by the key until now.
           live(142, 'agents:a', { minute: 2, ordering_key: 'agent:a' }),
-          // Expired too, but with deliveries left: reclaimed as before.
+          // why: expired too, but with deliveries left: reclaimed as before.
           live(143, 'agents:b', { minute: 3, status: 'processing', locked_at: PAST, attempts: 2 }),
-          // Spent, but outside the claim's sources: left for its own consumer.
+          // why: spent, but outside the claim's sources: left for its own
+          // consumer.
           live(144, 'agents:c', { minute: 4, status: 'processing', locked_at: PAST, attempts: 3 }),
         ],
       },
@@ -489,7 +489,8 @@ function consumerScenarios(): Scenario<DataStore>[] {
             ({ deadAt: _deadAt, ...rest }) => rest
           ),
           outsideSources: await state(store, 'agent_jobs', 144),
-          // Without a budget, a stale lease is reclaimed however often it expired.
+          // why: without a budget, a stale lease is reclaimed however often it
+          // expired.
           unbudgeted: await store.queues.claim('agent_jobs', STALE),
         };
       },
@@ -500,7 +501,7 @@ function consumerScenarios(): Scenario<DataStore>[] {
       fixture: {
         events: [
           live(151, 'webex', { status: 'processing', locked_at: FUTURE, attempts: 2 }),
-          // Reclaimed by another consumer since the late ack's delivery.
+          // why: reclaimed by another consumer since the late ack's delivery.
           live(152, 'webex', { status: 'processing', locked_at: FUTURE, attempts: 3 }),
           live(153, 'webex', { attempts: 1 }),
         ],
@@ -531,7 +532,7 @@ function consumerScenarios(): Scenario<DataStore>[] {
         await store.queues.extendLease('events', id(163), 2),
         await store.queues.extendLease('events', id(199), 1),
         await state(store, 'events', 163),
-        // 161's lease is fresh again; 162's is still expired.
+        // why: 161's lease is fresh again; 162's is still expired.
         await store.queues.claim('events', STALE),
         await store.queues.claim('events', STALE),
       ],
@@ -634,7 +635,7 @@ function consumerScenarios(): Scenario<DataStore>[] {
         await store.queues.deadLetter('events', id(183), 'gave up', { attempts: 1 }),
         await state(store, 'events', 181),
         (await store.queues.listDeadLetters('events', 10)).map((d) => [d.id, d.lastError]),
-        // 181 still holds key k, so 182 waits.
+        // why: 181 still holds key k, so 182 waits.
         await store.queues.claim('events', STALE),
       ],
     },

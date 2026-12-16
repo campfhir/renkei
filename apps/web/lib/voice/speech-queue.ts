@@ -1,39 +1,35 @@
 /**
- * Plays pieces of a reply in order, as they are handed over, as one
- * continuous voice. Each piece is synthesised through the speech route
- * and decoded the moment it arrives; pieces are then placed back to back
- * on the audio clock — the next scheduled before the current has ended,
- * with a short fade at each cut and the vendor's padding trimmed to a
- * natural sentence break (gapless.ts) — so the sound never stops between
- * sentences. Only a piece the vendor has not yet delivered leaves a gap.
+ * why: pieces are placed back to back on the audio clock, the next scheduled
+ * before the current has ended, with a short fade at each cut and the
+ * vendor's padding trimmed to a natural sentence break (gapless.ts), so
+ * the sound never stops between sentences. Only a piece the vendor has
+ * not yet delivered leaves a gap.
  *
- * A piece with nothing ahead of it — the first of a reply, or the first
- * after a tool call's silence — is the one the person is waiting on, so
- * it is not waited for whole: it is asked for as raw samples
- * (`format: 'pcm'`, PCM_SAMPLE_RATE) and each segment goes on the clock
- * as it arrives, right behind the last (pcm-stream.ts). The context runs
- * at that rate so the segments need no resampling and join without a
+ * why: a piece with nothing ahead of it (the first of a reply, or the first
+ * after a tool call's silence) is the one the person is waiting on, so it
+ * is asked for as raw samples (`format: 'pcm'`, PCM_SAMPLE_RATE) and each
+ * segment goes on the clock as it arrives (pcm-stream.ts). The context
+ * runs at that rate so the segments need no resampling and join without a
  * seam. A piece behind another is fetched whole as MP3 (an eighth of the
  * bytes) while the one before it plays, which is early enough.
  *
- * Playback is Web Audio throughout: decoded buffers through one gain and
- * one analyser (the level behind the wave) to the output. One `<audio>`
- * element plays a loop of silence alongside for as long as a stream is
- * open, or a holder (voice mode) asks: it is the element that owns the
- * device's media session — the indicator in the status bar, the
- * Bluetooth link a headset drops the moment nothing plays, the audio
- * route on a phone — and with it looping the session never closes and
- * reopens in the vendor's latency on the next sentence. Browsers only let
- * a page start sound after a click; `prime()` is called from the click
- * that turns voice on (the toggle, the Listen button, entering voice
- * mode) and plays that element once, so later plays that follow a
- * network reply are allowed.
+ * vendor: an `<audio>` element owns the device's media session: the
+ * indicator in the status bar, the Bluetooth link a headset drops the
+ * moment nothing plays, the audio route on a phone. One plays a loop of
+ * silence while a stream is open or a holder (voice mode) asks, so the
+ * session never closes and reopens in the vendor's latency on the next
+ * sentence.
  *
- * `pause()` holds the clock — everything scheduled stays scheduled — and
- * `resume()` lets it run on from the same sample. `stop()` is immediate
- * and total: the current sound stops, queued pieces are dropped, in-flight
- * fetches are abandoned, because the person pressing it, or talking over
- * it, wants silence now.
+ * vendor: browsers only let a page start sound after a click. `prime()` is
+ * called from the click that turns voice on (the toggle, the Listen
+ * button, entering voice mode) and plays that element once, so later
+ * plays that follow a network reply are allowed.
+ *
+ * invariant: `pause()` holds the clock, everything scheduled stays
+ * scheduled, and `resume()` runs on from the same sample. `stop()` is
+ * immediate and total (the sound stops, queued pieces are dropped,
+ * in-flight fetches are abandoned) because the person pressing it, or
+ * talking over it, wants silence now.
  */
 
 import { PCM_SAMPLE_RATE } from '@renkei/voice';
@@ -49,14 +45,12 @@ export type SpeechQueueState = 'idle' | 'loading' | 'speaking' | 'paused';
 
 type Settings = Omit<SpeechRequest, 'text'>;
 
-/** A piece fetched whole, decoded and cut to its sound. */
 interface DecodedPiece {
   kind: 'whole';
   buffer: AudioBuffer;
   bounds: SoundBounds;
 }
 
-/** A piece arriving: the vendor has begun answering, the samples follow. */
 interface StreamedPiece {
   kind: 'streamed';
   stream: SpeechStream;
@@ -75,10 +69,10 @@ interface Playing {
   gain: GainNode;
 }
 
-/** How far ahead of the clock a piece is placed when it starts now. */
+/** invariant: how far ahead of the clock a piece is placed when it starts now. */
 const SCHEDULE_LEAD_S = 0.03;
 /**
- * A streamed piece's samples go on the clock in segments at least this
+ * why: a streamed piece's samples go on the clock in segments at least this
  * long: short enough that the first sounds as soon as the vendor's first
  * chunk lands, long enough not to make a source node of every packet.
  */
@@ -94,18 +88,18 @@ export class SpeechQueue {
   private listeners = new Set<(state: SpeechQueueState) => void>();
   private lastState: SpeechQueueState = 'idle';
   private settings: Settings = { voice: null, rate: 1, locale: null };
-  /** Which stream of text is playing — a Listen button, or the live reply. */
+  /** invariant: which stream of text is playing: a Listen button's, or the live reply's. */
   public owner: string | null = null;
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private samples: Float32Array<ArrayBuffer> | null = null;
-  /** The clock time the last scheduled piece ends. */
+  /** invariant: the clock time the last scheduled piece ends. */
   private lastEnd = 0;
   private levelListeners = new Set<(level: number) => void>();
   private levelFrame = 0;
-  // The session holder: a loop of silence, playing while a stream is
-  // open or voice mode asks.
+  // invariant: the session holder, a loop of silence that plays while a
+  // stream is open or voice mode asks.
   private session: HTMLAudioElement | null = null;
   private sessionUrl: string | null = null;
   private holders = 0;
@@ -135,11 +129,9 @@ export class SpeechQueue {
   }
 
   /**
-   * The state as the facts make it: paused holds; sound scheduled is
-   * speaking; pieces on the way are loading; nothing left and the stream
-   * closed is idle. Nothing left but the stream still open (a reply
-   * still being written) keeps whatever it was, so the wave does not
-   * flicker to idle between one sentence and the next.
+   * why: nothing left but the stream still open (a reply still being
+   * written) keeps whatever state it was, so the wave does not flicker to
+   * idle between one sentence and the next.
    */
   private refreshState(): void {
     if (this.paused) return this.setState('paused');
@@ -149,11 +141,10 @@ export class SpeechQueue {
   }
 
   /**
-   * The context, made on demand; it runs from prime(), which a click
-   * calls. Made at the vendor's sample rate, so a streamed piece's raw
-   * samples play as they are and a decoded MP3 (the same rate) needs no
-   * resampling either; a device that refuses the rate gets the default,
-   * and every piece is then fetched whole.
+   * why: made at the vendor's sample rate, so a streamed piece's raw samples
+   * play as they are and a decoded MP3 (the same rate) needs no resampling
+   * either. A device that refuses the rate gets the default, and every
+   * piece is then fetched whole.
    */
   private ensureContext(): AudioContext | null {
     if (this.context) return this.context;
@@ -187,8 +178,8 @@ export class SpeechQueue {
     const element = new Audio();
     element.loop = true;
     element.preload = 'auto';
-    // A quarter second of silence, looped; made here rather than shipped
-    // so there is nothing to fetch.
+    // why: a quarter second of silence, made here rather than shipped so
+    // there is nothing to fetch.
     this.sessionUrl = URL.createObjectURL(
       new Blob([encodeWav(new Float32Array(4_000))], { type: 'audio/wav' })
     );
@@ -198,7 +189,7 @@ export class SpeechQueue {
     return element;
   }
 
-  /** The silence loop plays while wanted; a play refused outside a gesture is retried by the next prime. */
+  /** why: a play refused outside a gesture is retried by the next prime. */
   private updateSession(): void {
     const wanted = this.holders > 0 || (this.lastState !== 'idle' && this.lastState !== 'paused');
     const element = this.ensureSession();
@@ -210,9 +201,8 @@ export class SpeechQueue {
   }
 
   /**
-   * Keep the session open while nothing plays. Returns the release.
-   * Voice mode holds for as long as it is open, so the first sentence of
-   * a reply lands on a headset that is already awake; the queue holds on
+   * why: voice mode holds for as long as it is open, so the first sentence
+   * of a reply lands on a headset that is already awake. The queue holds on
    * its own from `begin()` to idle.
    */
   hold(): () => void {
@@ -228,10 +218,10 @@ export class SpeechQueue {
   }
 
   /**
-   * Play through this output device (an `audiooutput` id from
-   * enumerateDevices), or the default with null. Where the browser cannot
-   * choose (Safari), the request is kept for a context that can and the
-   * default is used.
+   * invariant: an `audiooutput` id from enumerateDevices; null is the default.
+   *
+   * vendor: where the browser cannot choose (Safari), the request is kept for
+   * a context that can and the default is used.
    */
   setOutputDevice(deviceId: string | null): void {
     this.sinkId = deviceId;
@@ -245,7 +235,7 @@ export class SpeechQueue {
     const result: unknown = Reflect.apply(sink, context, [this.sinkId ?? '']);
     if (result instanceof Promise) {
       result.catch(() => {
-        // The device is gone, or refused: the default plays instead.
+        // why: the device is gone, or refused, and the default plays instead.
       });
     }
   }
@@ -256,29 +246,30 @@ export class SpeechQueue {
     try {
       await Reflect.apply(sink, element, [this.sinkId ?? '']);
     } catch {
-      // As above.
+      // why: the device is gone, or refused, and the default plays instead.
     }
   }
 
-  /** Whether this browser can route playback to a chosen output device. */
   static canChooseOutput(): boolean {
     return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
   }
 
-  /** From a click: takes the browser's permission to play sound later. */
+  /**
+   * vendor: called from a click, which is what gives the browser's permission to play sound later.
+   */
   prime(): void {
     playbackSession();
     const context = this.ensureContext();
     void context?.resume().catch(() => undefined);
-    // Played once from the gesture, then left as the state wants it.
+    // why: played once from the gesture, then left as the state wants it.
     const element = this.ensureSession();
     void element.play().catch(() => {
-      // Denied outside a gesture; nothing to do but try again later.
+      // why: denied outside a gesture; nothing to do but try again later.
     });
     this.updateSession();
   }
 
-  /** The speaker's loudness, 0–1, as often as the screen repaints while playing. */
+  /** invariant: loudness from 0 to 1, as often as the screen repaints while playing. */
   subscribeLevel(listener: (level: number) => void): () => void {
     this.levelListeners.add(listener);
     return () => this.levelListeners.delete(listener);
@@ -304,26 +295,23 @@ export class SpeechQueue {
     this.levelFrame = requestAnimationFrame(tick);
   }
 
-  /** Whether anything is queued, loading or sounding. */
   get busy(): boolean {
     return this.playing.size > 0 || this.queue.length > 0;
   }
 
-  /** Begin a fresh stream of pieces under `owner`, silencing whatever was playing. */
   begin(owner: string): void {
     this.stop();
     this.owner = owner;
     this.finished = false;
   }
 
-  /** Add a piece of Markdown to say; nothing is said for markup-only text. */
   enqueue(markdown: string): void {
     const text = speakableText(markdown);
     if (!text) return;
     const controller = new AbortController();
     const generation = this.generation;
-    // Nothing ahead of it: the person is waiting on this piece, so it
-    // plays as it arrives. Anything behind another piece is fetched whole
+    // why: with nothing ahead of it, the person is waiting on this piece, so
+    // it plays as it arrives. Anything behind another piece is fetched whole
     // while that one plays.
     const streamed = this.queue.length === 0 && this.playing.size === 0 && this.canStream();
     const audio: Promise<Piece | null> = (
@@ -349,14 +337,14 @@ export class SpeechQueue {
     void this.pump();
   }
 
-  /** Raw samples can be played as they come only at the rate they come at. */
+  /** why: raw samples can be played as they come only at the rate they come at. */
   private canStream(): boolean {
     if (typeof ReadableStream === 'undefined') return false;
     const context = this.ensureContext();
     return context !== null && context.sampleRate === PCM_SAMPLE_RATE;
   }
 
-  /** The piece as samples, cut to its sound. Decoding needs no gesture. */
+  /** vendor: decoding needs no gesture. */
   private async decode(blob: Blob): Promise<DecodedPiece | null> {
     const context = this.ensureContext();
     if (!context) {
@@ -378,13 +366,11 @@ export class SpeechQueue {
     }
   }
 
-  /** No more pieces are coming for this stream; idle follows the last one. */
   finish(): void {
     this.finished = true;
     this.refreshState();
   }
 
-  /** Hold the clock where it is; resume() carries on from the same sample. */
   pause(): void {
     if (this.paused || (this.lastState !== 'speaking' && this.lastState !== 'loading')) return;
     this.paused = true;
@@ -400,7 +386,6 @@ export class SpeechQueue {
     this.startLevelLoop();
   }
 
-  /** Silence, now. */
   stop(): void {
     this.generation += 1;
     for (const piece of this.queue) piece.controller.abort();
@@ -410,7 +395,7 @@ export class SpeechQueue {
       try {
         entry.source.stop();
       } catch {
-        // Not started yet, or already over.
+        // why: not started yet, or already over.
       }
       entry.source.disconnect();
       entry.gain.disconnect();
@@ -426,9 +411,8 @@ export class SpeechQueue {
   }
 
   /**
-   * Places each piece on the clock as soon as it is decoded, in order.
-   * Runs ahead of playback: the next piece is scheduled while the current
-   * one sounds, which is what makes the join seamless.
+   * why: runs ahead of playback. The next piece is scheduled while the
+   * current one sounds, which is what makes the join seamless.
    */
   private async pump(): Promise<void> {
     if (this.pumping) return;
@@ -440,7 +424,7 @@ export class SpeechQueue {
         const piece = await next.audio;
         if (generation !== this.generation) return;
         if (piece?.kind === 'streamed') {
-          // Kept at the head of the queue while it arrives: a piece
+          // why: kept at the head of the queue while it arrives, so a piece
           // enqueued meanwhile sees something ahead of it and is fetched
           // whole, and the state never reads as nothing left.
           await this.scheduleStreamed(piece.stream, generation);
@@ -475,15 +459,14 @@ export class SpeechQueue {
   }
 
   /**
-   * A streamed piece: each segment of samples goes on the clock as it
-   * lands, right behind the one before, under one gain that fades in at
-   * the piece's first sound and out at its last. Silent segments before
-   * the first sound are the vendor's padding, not played; the padding
-   * after the last is cut once the stream ends, where the next piece
-   * then follows (as gapless.ts does for a whole piece). A segment that
-   * arrives after its slot has passed — the network fell behind the
-   * voice — starts as soon as it can, the one gap streaming allows.
-   * Resolves when everything has been placed; a stop mid-way ends it.
+   * why: silent segments before the first sound are the vendor's padding,
+   * not played; the padding after the last is cut once the stream ends,
+   * where the next piece then follows (as gapless.ts does for a whole
+   * piece).
+   *
+   * invariant: a segment that arrives after its slot has passed, the network
+   * having fallen behind the voice, starts as soon as it can. That is the
+   * one gap streaming allows.
    */
   private async scheduleStreamed(stream: SpeechStream, generation: number): Promise<void> {
     const context = this.ensureContext();
@@ -498,8 +481,9 @@ export class SpeechQueue {
     const segmenter = new PcmSegmenter(Math.round(STREAM_SEGMENT_S * PCM_SAMPLE_RATE));
     const gain = context.createGain();
     gain.connect(this.master);
-    // Where the next segment goes, once the piece has started; and the
-    // last segment placed, whose padding is cut when the stream ends.
+    // invariant: `at` is where the next segment goes, null until the piece
+    // has started. `tail.last` is the last segment placed, whose padding is
+    // cut when the stream ends.
     let at: number | null = null;
     const tail: {
       last: { samples: Float32Array<ArrayBuffer>; start: number; entry: Playing } | null;
@@ -533,7 +517,7 @@ export class SpeechQueue {
         if (done) break;
       }
     } catch (error) {
-      // Aborted by stop(), or the connection dropped: what was placed
+      // why: aborted by stop(), or the connection dropped. What was placed
       // plays out, and the next piece follows it.
       if (generation === this.generation)
         clientLogger.warn('voice', 'speech stream ended early', error);
@@ -542,8 +526,8 @@ export class SpeechQueue {
     }
     const placed = tail.last;
     if (generation !== this.generation || at === null || placed === null) return;
-    // The end of the piece is the end of its sound, not of the vendor's
-    // trailing silence: the last source stops there, and so the next piece
+    // why: the end of the piece is the end of its sound, not of the vendor's
+    // trailing silence. The last source stops there, and so the next piece
     // starts there.
     const { samples, start, entry } = placed;
     const soundsUntil = soundEnd(samples, PCM_SAMPLE_RATE);
@@ -552,7 +536,7 @@ export class SpeechQueue {
       try {
         entry.source.stop(end);
       } catch {
-        // Already over.
+        // why: already over.
       }
     }
     this.lastEnd = end;
@@ -560,7 +544,6 @@ export class SpeechQueue {
     gain.gain.linearRampToValueAtTime(0, end);
   }
 
-  /** One buffer on the clock through `gain`, tracked until it ends. */
   private place(
     context: AudioContext,
     buffer: AudioBuffer,
@@ -587,7 +570,6 @@ export class SpeechQueue {
     return entry;
   }
 
-  /** Release everything; for unmount. */
   dispose(): void {
     this.stop();
     this.holders = 0;

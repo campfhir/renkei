@@ -1,9 +1,3 @@
-/**
- * Once a preview host is set, the app's own preview addresses stop serving:
- * a page load goes on to the preview host, anything else is told nothing is
- * here.
- */
-
 let host = '';
 jest.mock('@renkei/settings', () => ({
   getOrgSettings: async () => ({ ok: true, val: { codePreviewHost: host } }),

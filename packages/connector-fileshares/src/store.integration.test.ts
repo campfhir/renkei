@@ -104,7 +104,6 @@ describeLive('file-share store (live database)', () => {
     const ciphertext = await readConnectionCiphertext(shareId, SUBJECT);
     expect(ciphertext).toMatchObject({ ok: true, val: 'sealed-alice' });
 
-    // Re-upsert replaces the credential and choice in one statement.
     const replaced = await upsertConnection(shareId, SUBJECT, {
       ...connectionInput('alice2'),
       toolAccess: 'read_write',
@@ -163,7 +162,7 @@ describeLive('file-share store (live database)', () => {
     const exposure = await resolveToolExposure(SUBJECT);
     expect(exposure).toMatchObject({ ok: true, val: { read: true, write: true, del: true } });
 
-    // A disabled share's connection stops counting toward exposure.
+    // invariant: a disabled share's connection stops counting toward exposure.
     await updateShare(a.val, { ...shareInput('Alpha'), enabled: false });
     const afterDisable = await resolveToolExposure(SUBJECT);
     expect(afterDisable).toMatchObject({

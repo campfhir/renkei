@@ -1,40 +1,34 @@
 /**
- * The keys behind the chat's content, as ciphers — the bridge from the key
- * store (`@renkei/user-keys`) to the chat's content modules
- * (docs/user-encryption-keys-design.md).
+ * invariant: a CHAT's key and a SPACE's key are resource keys: minted
+ * with the resource, held wrapped by each person who may open it
+ * (docs/user-encryption-keys-design.md). The OWNER opens with their own
+ * wrapping, and a resource from before keys gets one on the owner's first
+ * act, wrapped for everyone it was already shared with. A NAMED VIEWER
+ * (`resource_access_grants`) opens with the wrapping the share made for
+ * them; a wrapping that is missing while the grant stands is healed on
+ * the spot, since the grant is the decision and the wrapping follows it.
+ * A SPACE MEMBER reading a fellow member's chat, a reader of a PUBLISHED
+ * space, and every process acting while nobody is signed in (a resumed
+ * turn, a worker's note, a sweep) open AS THE OWNER.
  *
- * Three kinds of key, one rule each:
+ * invariant: a PERSON's key is theirs alone. Their own memory is sealed
+ * directly under it, never wrapped for anyone else.
  *
- *   - A CHAT's key, and a SPACE's key, are resource keys: minted with
- *     the resource, held wrapped by each person who may open it. The
- *     OWNER opens with their own wrapping (and a resource from before keys
- *     gets one on the owner's first act, wrapped for everyone it was
- *     already shared with). A NAMED VIEWER (`resource_access_grants`)
- *     opens with the wrapping the share made for them; a wrapping that is
- *     missing while the grant stands is healed on the spot — the grant is
- *     the decision, the wrapping follows it. A SPACE MEMBER reading a
- *     fellow member's chat, a reader of a PUBLISHED space, and every
- *     process acting while nobody is signed in (a resumed turn, a
- *     worker's note, a sweep) open AS THE OWNER.
- *   - A PERSON's key is theirs alone: their own memory is sealed directly
- *     under it, never wrapped for anyone else.
- *
- * No key is derived here. Every key comes from the delegate
- * (docs/delegate-key-design.md), the one process that holds the master:
- * this module asks it for a resource's data key and builds the cipher
+ * security: no key is derived here. Every key comes from the delegate
+ * (docs/delegate-key-design.md), the one process that holds the master.
+ * This module asks it for a resource's data key and builds the cipher
  * around that, so the web app handles exactly the key of the thing the
  * request is about and never a person's.
  *
- * Nothing is derived, so "as the owner" works only while the owner's key
- * is DELEGATED to the delegate (docs/delegate-key-design.md): their
- * browser session's delegation while they are signed in, their automation
- * delegation for the chats their agents write into while they are away.
- * A viewer therefore opens a shared chat through their own wrapping first
- * (a sealed box to their public key, or the space key's wrapping of a
- * member's chat); only a reader with no wrapping of their own falls back
- * to the owner. When nothing opens, the cipher says why —
- * `unavailableCipher('delegation')` or `('not-enrolled')` — reads as a
- * marker and refuses to write.
+ * why: nothing is derived, so "as the owner" works only while the owner's
+ * key is DELEGATED to the delegate: their browser session's delegation
+ * while they are signed in, their automation delegation for the chats
+ * their agents write into while they are away. A viewer therefore opens a
+ * shared chat through their own wrapping first (a sealed box to their
+ * public key, or the space key's wrapping of a member's chat); only a
+ * reader with no wrapping of their own falls back to the owner. When
+ * nothing opens, the cipher says why (`unavailableCipher('delegation')`
+ * or `('not-enrolled')`), reads as a marker and refuses to write.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -49,7 +43,6 @@ import {
   type ContentCipher,
 } from './content-crypto';
 
-/** What a keyed resource is to this module: its id, tenant and owner. */
 export interface KeyedResource {
   id: string;
   ownerSubject: string;
@@ -62,7 +55,6 @@ const ref = (kind: KeyedKind, resourceId: string): ResourceRef => ({
   resourceId,
 });
 
-/** A key failure, about the resource's owner (and the other person, when one is involved). */
 async function warn(
   message: string,
   ownerSubject: string,
@@ -80,7 +72,6 @@ async function warn(
   });
 }
 
-/** Why content is unavailable, from the key op's verdict: not delegated, not enrolled, the delegate out of reach, or no key. */
 export function unavailableReasonOf(reason: KeyOpError): CipherUnavailable {
   if (reason === 'NEEDS_DELEGATION' || reason === 'NEEDS_SESSION') return 'delegation';
   if (reason === 'NOT_ENROLLED' || reason === 'NO_USER_KEY') return 'not-enrolled';
@@ -94,14 +85,12 @@ export function unavailableReasonOf(reason: KeyOpError): CipherUnavailable {
   return 'no-key';
 }
 
-/** The cipher for a key-store failure. */
 function failedCipher(reason: KeyOpError): ContentCipher {
   return unavailableCipher(unavailableReasonOf(reason));
 }
 
-/** Everyone the resource is currently shared with, for wrapping a newly minted key. */
 async function activeGrantees(kind: KeyedKind, resourceId: string): Promise<string[]> {
-  // A project is shared by being on it, not by a grant.
+  // invariant: a project is shared by being on it, not by a grant.
   if (kind === 'project') {
     const members = await getDataStore().projects.listMembers([resourceId]);
     return members.map((member) => member.subject);
@@ -109,10 +98,7 @@ async function activeGrantees(kind: KeyedKind, resourceId: string): Promise<stri
   return getDataStore().resourceGrants.activeGrantees(kind, resourceId);
 }
 
-/**
- * The resource's key for its owner, minted if it has none yet. A fresh key
- * is wrapped for every current grantee in the same breath.
- */
+/** invariant: a fresh key is wrapped for every current grantee in the same breath. */
 async function ensureKey(
   kind: KeyedKind,
   resource: KeyedResource
@@ -146,20 +132,23 @@ async function ensureKey(
 }
 
 /**
- * A chat's key under its space's (docs/delegate-key-design.md, phase 4):
- * whoever opens the space opens the chat, with no wrapping per member.
- * Done when a chat is created in or moved into a space, as its owner;
- * best effort — a member's first read heals a missing one (cipherFor).
+ * why: with a chat's key under its space's (docs/delegate-key-design.md,
+ * phase 4), whoever opens the space opens the chat, with no wrapping per
+ * member. It is done when a chat is created in or moved into a space, as
+ * its owner, and is best effort: a member's first read heals a missing
+ * one (cipherFor).
  */
 export async function wrapKeyUnderSpace(chat: KeyedResource, spaceId: string): Promise<boolean> {
   return wrapKeyUnder('chat', chat, ref('space', spaceId), chat.ownerSubject);
 }
 
 /**
- * One resource's key under another's — an artifact's under the space
- * (or the chat) that uses it, so whoever opens the parent opens it.
- * Both keys are opened as `bySubject`: the owner, or a person who holds
- * a wrapping of the child (a share) and may open the parent (a member).
+ * why: an artifact's key goes under the space (or the chat) that uses it,
+ * so whoever opens the parent opens it.
+ *
+ * invariant: both keys are opened as `bySubject`: the owner, or a person
+ * who holds a wrapping of the child (a share) and may open the parent (a
+ * member).
  */
 export async function wrapKeyUnder(
   kind: KeyedKind,
@@ -192,7 +181,7 @@ export async function wrapKeyUnder(
   return wrapped.ok;
 }
 
-/** A new resource's key, wrapped for its owner; null, with a warning, on a key-store failure. */
+/** invariant: wrapped for its owner; null, with a warning, on a key-store failure. */
 export async function createKey(
   kind: KeyedKind,
   resource: KeyedResource
@@ -211,20 +200,20 @@ export async function createKey(
 }
 
 /**
- * The cipher for one person opening one resource, given how access.ts let
- * them in. Owners mint. Everyone else opens through a wrapping of their
- * own first — the share's sealed box, or the space key's wrapping of a
- * member's chat — and a wrapping that is missing while the access stands
- * is healed on the spot when the owner's key is delegated: the grant is
- * the decision, the wrapping follows it. Only when nothing of the
- * viewer's own opens does the read fall back to the owner's key.
+ * invariant: `via` is how access.ts let the person in. Owners mint.
+ * Everyone else opens through a wrapping of their own first: the share's
+ * sealed box, or the space key's wrapping of a member's chat. A wrapping
+ * that is missing while the access stands is healed on the spot when the
+ * owner's key is delegated, since the grant is the decision and the
+ * wrapping follows it. Only when nothing of the viewer's own opens does
+ * the read fall back to the owner's key.
  */
 export async function cipherFor(
   kind: KeyedKind,
   resource: KeyedResource,
   viewerSubject: string,
   via: 'owner' | 'grant' | 'space' | 'chat' | 'project',
-  /** The space, chat or project (by `via`) whose key wraps this one. */
+  /** invariant: the space, chat or project (by `via`) whose key wraps this one. */
   parentId: string | null = null
 ): Promise<ContentCipher> {
   const target = ref(kind, resource.id);
@@ -239,7 +228,7 @@ export async function cipherFor(
     return unavailableCipher('delegation');
   }
   if (own.err.type === 'NO_ACCESS' || own.err.type === 'NO_KEY') {
-    // The access stands; the wrapping is missing. Heal it, as the owner.
+    // why: the access stands; the wrapping is missing. Heal it, as the owner.
     const minted = await ensureKey(kind, resource);
     if (typeof minted !== 'string') {
       const healed =
@@ -258,10 +247,10 @@ export async function cipherFor(
 }
 
 /**
- * The resource opened on its owner's behalf — every process acting while
- * nobody is signed in (a resumed turn, a worker's note, a sweep), which
- * works while the owner's key is delegated: their session's, or their
- * automation key for the chats their agents write into.
+ * invariant: for every process acting while nobody is signed in (a
+ * resumed turn, a worker's note, a sweep). It works only while the
+ * owner's key is delegated: their session's, or their automation key for
+ * the chats their agents write into.
  */
 export async function cipherAsOwner(
   kind: KeyedKind,
@@ -271,14 +260,12 @@ export async function cipherAsOwner(
   return typeof key === 'string' ? failedCipher(key) : resourceCipher(key);
 }
 
-/** `cipherAsOwner` for a chat, by id — for callers holding only the chat id. */
 export async function chatCipherById(chatId: string): Promise<ContentCipher> {
   const chat = await getDataStore().chats.get(chatId);
   if (!chat) return unavailableCipher('no-key');
   return cipherAsOwner('chat', { id: chatId, ownerSubject: chat.ownerSubject });
 }
 
-/** `cipherAsOwner` for a space, by id. */
 export async function spaceCipherById(spaceId: string): Promise<ContentCipher> {
   const space = await getDataStore().spaces.get(spaceId);
   if (!space) return unavailableCipher('no-key');
@@ -289,8 +276,7 @@ export async function spaceCipherById(spaceId: string): Promise<ContentCipher> {
 }
 
 /**
- * Ciphers for many chats one person may read — the sidebar's set, for
- * search. Each chat is first tried as the viewer (their own chats and
+ * invariant: each chat is first tried as the viewer (their own chats and
  * the ones shared with them), then as its owner (the space members'
  * chats). A chat that opens neither way gets an unavailable cipher.
  */
@@ -324,9 +310,8 @@ export async function chatCiphersFor(
 }
 
 /**
- * Sharing: the owner's unwrap and the grantee's wrap, in the key store's
- * terms. A resource with no key yet gets one first, so the share is a
- * share of a key and not only a row.
+ * why: a resource with no key yet gets one first, so the share is a share
+ * of a key and not only a row.
  */
 export async function shareKey(
   kind: KeyedKind,
@@ -351,7 +336,7 @@ export async function shareKey(
   return shared.ok;
 }
 
-/** Unsharing: the grantee's wrapping is forgotten; the key and the owner's stay. */
+/** invariant: only the grantee's wrapping is forgotten; the key and the owner's wrapping stay. */
 export async function revokeKey(
   kind: KeyedKind,
   resourceId: string,
@@ -360,7 +345,7 @@ export async function revokeKey(
   await delegateClient().revokeResourceKey(ref(kind, resourceId), granteeSubject);
 }
 
-/** The resource is gone: so is its key, with every wrapping. */
+/** invariant: the key goes with every wrapping of it. */
 export async function deleteKey(kind: KeyedKind, resourceId: string): Promise<void> {
   await delegateClient().deleteResourceKey(ref(kind, resourceId));
 }

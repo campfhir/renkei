@@ -1,7 +1,7 @@
 /**
- * Images: `![alt](src)` becomes a picture only where the caller's resolver
- * knows the src; anywhere else it is a link to the src, never an id the
- * model made up.
+ * invariant: `![alt](src)` becomes a picture only where the caller's resolver
+ * knows the src; anywhere else it is a link to the src, never an id the model
+ * made up.
  */
 
 import { markdownToAdf, imageSources, type AdfMediaAttrs } from './markdown';

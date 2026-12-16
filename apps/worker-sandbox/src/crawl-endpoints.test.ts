@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions, @typescript-eslint/no-explicit-any -- a test reads loose JSON answers */
-/**
- * The crawl verbs over HTTP, against a real Crawler on an in-memory store
- * and a scripted browser: start (from a plan, and from a saved recipe),
- * status (with waiting), pages, stop/resume, the per-subject scope, and
- * the gates.
- */
 
 jest.mock('./disk', () => ({
   newStorageKey: jest.fn(),
@@ -120,14 +114,13 @@ describe('crawl endpoints', () => {
     expect(pages.json.pages).toHaveLength(1);
     expect(pages.json.pages[0].content.tables[0].rows).toEqual([['AIL.1', '4']]);
 
-    // The status list, with the recipe saved by name.
     const listed = await post('status', ME);
     expect(listed.json.recipes.map((recipe: { name: string }) => recipe.name)).toEqual([
       'HL7 v2.3 segments',
     ]);
-    // By recipe name, the same crawl.
+
     expect((await post('status', { ...ME, recipe: 'HL7 v2.3 segments' })).json.crawl.id).toBe(id);
-    // Someone else sees nothing.
+
     expect((await post('status', { subject: 'auth0|bob', crawlId: id })).status).toBe(404);
     expect((await post('pages', { subject: 'auth0|bob', crawlId: id })).status).toBe(404);
   });

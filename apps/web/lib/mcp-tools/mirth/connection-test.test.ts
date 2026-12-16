@@ -1,9 +1,3 @@
-/**
- * Testing a connector's connection: which connector of a channel's XML
- * is meant, which Mirth connector service tests it with what body, and
- * how Mirth's verdict reads back.
- */
-
 import {
   channelConnectorsOf,
   connectionTestLine,
@@ -12,7 +6,10 @@ import {
   connectorLabel,
 } from './connection-test';
 
-/** A channel as GET /channels/{id} answers in XML, cut down to what matters. */
+/**
+ * vendor: a channel as GET /channels/{id} answers in XML, cut down to what
+ * matters.
+ */
 const CHANNEL_XML = `<channel version="4.5.2">
   <id>c1</id>
   <nextMetaDataId>5</nextMetaDataId>
@@ -178,7 +175,7 @@ describe('channelConnectorsOf', () => {
   });
 
   it('is not fooled by names and enabled flags inside the properties', () => {
-    // The source's transformer step is named and enabled too; the
+    // why: the source's transformer step is named and enabled too; the
     // connector's own name comes from outside its properties element.
     const source = channelConnectorsOf(CHANNEL_XML)!.connectors[0];
     expect(source.name).toBe('sourceConnector');

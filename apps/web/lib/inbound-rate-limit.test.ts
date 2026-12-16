@@ -1,9 +1,8 @@
 /**
- * The throttle guarding unauthenticated endpoints. What must hold: a burst
- * past the limit is REJECTED rather than delayed, the window really does
- * reopen, one client cannot spend another's budget, and — the point of
- * having two limits — forging the client address cannot buy more than the
- * global ceiling.
+ * security: a burst past the limit is rejected rather than delayed, the window
+ * really does reopen, one client cannot spend another's budget, and forging the
+ * client address cannot buy more than the global ceiling, which is the point of
+ * having two limits.
  */
 
 import { checkInboundLimit, clientKey, resetInboundLimits } from './inbound-rate-limit';
@@ -36,7 +35,7 @@ describe('checkInboundLimit', () => {
     const now = 1_000_000;
     for (let i = 0; i < 4; i += 1) checkInboundLimit('ep', requestFrom('1.2.3.4'), RULES, now);
     expect(checkInboundLimit('ep', requestFrom('1.2.3.4'), RULES, now).allowed).toBe(false);
-    // One millisecond past the window is a fresh budget.
+    // invariant: one millisecond past the window is a fresh budget.
     expect(checkInboundLimit('ep', requestFrom('1.2.3.4'), RULES, now + 60_001).allowed).toBe(true);
   });
 
@@ -44,17 +43,19 @@ describe('checkInboundLimit', () => {
     const now = 1_000_000;
     for (let i = 0; i < 3; i += 1) checkInboundLimit('ep', requestFrom('1.1.1.1'), RULES, now);
     expect(checkInboundLimit('ep', requestFrom('1.1.1.1'), RULES, now).allowed).toBe(false);
-    // A different caller is unaffected — until the global ceiling bites.
+    // invariant: a different caller is unaffected, until the global ceiling
+    // bites.
     expect(checkInboundLimit('ep', requestFrom('2.2.2.2'), RULES, now).allowed).toBe(true);
   });
 
   it('caps a spoofed-address flood at the global ceiling', () => {
     const now = 1_000_000;
-    // A fresh forged IP every time defeats the per-client limit entirely...
+    // security: a fresh forged IP every time defeats the per-client limit
+    // entirely.
     const verdicts = Array.from({ length: 8 }, (_, i) =>
       checkInboundLimit('ep', requestFrom(`10.0.0.${i}`), RULES, now)
     );
-    // ...and still stops dead at the global limit of 5.
+    // security: it still stops dead at the global limit of 5.
     expect(verdicts.filter((v) => v.allowed)).toHaveLength(5);
     expect(verdicts.slice(5).every((v) => !v.allowed)).toBe(true);
   });
@@ -78,7 +79,7 @@ describe('clientKey', () => {
     expect(clientKey(new Request('https://e.test/', { headers: { 'x-real-ip': '9.9.9.9' } }))).toBe(
       '9.9.9.9'
     );
-    // No headers at all: everyone shares one bucket rather than none.
+    // why: no headers at all: everyone shares one bucket rather than none.
     expect(clientKey(new Request('https://e.test/'))).toBe('unknown');
   });
 });

@@ -1,7 +1,7 @@
 /**
- * Reading a batch notification's meta back — including from rows a
- * different deploy wrote: the parser must degrade to "just the headline"
- * on anything it cannot use, never throw in the middle of the feed.
+ * why: a row may have been written by a different deploy, so the parser must
+ * degrade to "just the headline" on anything it cannot use, never throw in the
+ * middle of the feed.
  */
 
 import {

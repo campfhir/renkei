@@ -1,17 +1,14 @@
 /**
- * Projects, as tools: starting one, reading a project and its plan, and
- * doing on it what the caller may — changing its name, goal and target
- * date, moving a deliverable along, changing the plan, drafting the
- * charter, and proposing a sign-off or a yes to a charter. Every chat
- * has them, whatever its toolset (tool-config.ts's ALWAYS_ON_CONNECTORS).
+ * invariant: every chat has the project tools, whatever its toolset
+ * (lib/chat/tool-config.ts's ALWAYS_ON_CONNECTORS).
  *
- * The caller is a person on the project, or one of their bots that
- * they brought into it: a bot does there what its person may do, and
- * no more, and every change ends in the same code the project's
- * screens use (lib/projects/acting.ts). A bot that is not on a project
- * sees nothing of it, whoever owns the bot.
+ * security: the caller is a person on the project, or one of their bots
+ * that they brought into it. A bot does there what its person may do, and
+ * no more, and every change ends in the same code the project's screens
+ * use (lib/projects/acting.ts). A bot that is not on a project sees
+ * nothing of it, whoever owns the bot.
  *
- * What is a person's to decide (`project_deliverable_sign_off`,
+ * security: what is a person's to decide (`project_deliverable_sign_off`,
  * `project_charter_decide`) a bot's run can only stage for its owner:
  * the run engine never lets them through unasked
  * (@renkei/agents' project-work.ts, which also names these tools).
@@ -85,7 +82,6 @@ import {
 } from '@/lib/projects/requests';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 
-/** The connector key the project capabilities register under. */
 export const PROJECTS_CONNECTOR = 'projects';
 
 type ToolResult = { content: { type: 'text'; text: string }[]; isError?: true };
@@ -110,7 +106,6 @@ const day = z
   .describe('A calendar day, YYYY-MM-DD.');
 const lines = z.array(z.string().max(CHARTER_LINE_MAX_CHARS)).max(CHARTER_MAX_LINES);
 
-/** The caller as someone acting on the project, or the sentence that says why they cannot. */
 async function actorOn(context: MCPToolContext, id: unknown): Promise<ProjectActor | string> {
   if (!context.subject) return NO_SUBJECT;
   const access = typeof id === 'string' ? await projectAccess(context.subject, id) : null;
@@ -127,7 +122,7 @@ async function actorOn(context: MCPToolContext, id: unknown): Promise<ProjectAct
   return { ...actor, bot: { agentId, name: agent.name } };
 }
 
-/** The projects a bot may see: the ones it was brought into. */
+/** security: a bot sees only the projects its own person brought it into. */
 async function botProjects(context: MCPToolContext, projects: ProjectView[]) {
   if (!context.agent) return projects;
   const { agentId } = context.agent;
@@ -142,9 +137,9 @@ const nameIn = (project: ProjectView, subject: string | null): string | null =>
     : (project.members.find((member) => member.subject === subject)?.name ?? 'someone who left');
 
 /**
- * A person named by email or by subject, as their subject: null for an
- * email nobody in the organization signs in with. A subject is taken as
- * given; the step it goes to says whether that person can be there.
+ * invariant: null stands for an email nobody in the organization signs in
+ * with. A subject is taken as given; the step it goes to says whether that
+ * person can be there.
  */
 async function personNamed(who: string): Promise<string | null> {
   const wanted = who.trim();
@@ -155,11 +150,9 @@ async function personNamed(who: string): Promise<string | null> {
 const sameName = (left: string, right: string) =>
   left.trim().toLowerCase() === right.trim().toLowerCase();
 
-/** One of the project's files, by its id or its name. */
 const fileNamed = (project: ProjectView, file: string) =>
   project.files.find((item) => item.id === file || sameName(item.filename, file)) ?? null;
 
-/** A bot on the project, by its id or its name. */
 const botNamed = (project: ProjectView, bot: string) =>
   project.bots.find((item) => item.agentId === bot || sameName(item.name, bot)) ?? null;
 
@@ -172,7 +165,6 @@ const refusedWith = (error: string): Done<never> => ({
 });
 
 export function registerProjectTools(server: McpServer, context: MCPToolContext): void {
-  /** Take a step and say how it went; a change is a line in the log. */
   const act = async <T>(
     tool: string,
     args: Record<string, unknown>,
@@ -193,11 +185,10 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     return textResult(said(done));
   };
 
-  /** As `act`, for what only a person does on a project (PROJECT_PERSON_TOOLS): a bot is refused. */
+  /** invariant: the tools that go through here are the ones PROJECT_PERSON_TOOLS names. */
   const personAct: typeof act = (tool, args, step, said) =>
     context.agent ? Promise.resolve(errText(NOT_A_BOT)) : act(tool, args, step, said);
 
-  /** The project as the caller sees it, for a step that finds something on it by name. */
   const viewOf = (actor: ProjectActor) => loadProject(actor.subject, actor.project.id);
 
   server.registerTool(
@@ -723,8 +714,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
       )
   );
 
-  // ——— the project itself ———
-
   server.registerTool(
     'project_sponsors_set',
     {
@@ -778,8 +767,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         () => 'Project deleted.'
       )
   );
-
-  // ——— people and bots ———
 
   server.registerTool(
     'project_member_save',
@@ -906,8 +893,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
       )
   );
 
-  // ——— the plan ———
-
   server.registerTool(
     'project_milestone_remove',
     {
@@ -991,8 +976,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
       )
   );
 
-  // ——— the charter ———
-
   server.registerTool(
     'project_charter_withdraw',
     {
@@ -1015,8 +998,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         () => 'The draft is withdrawn.'
       )
   );
-
-  // ——— requests ———
 
   server.registerTool(
     'project_request_send',
@@ -1069,8 +1050,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
             : 'Answered; the asker has been told.'
       )
   );
-
-  // ——— updates ———
 
   server.registerTool(
     'project_update_post',

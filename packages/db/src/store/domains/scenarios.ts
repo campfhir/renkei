@@ -1,5 +1,3 @@
-/** Every domain's scenarios (run by ../scenarios/), in one list. */
-
 import type { Scenario } from '../domain';
 import type { DataStore } from '../types';
 import { batchJobScheduleScenarios } from './batch-job-schedules/scenarios';

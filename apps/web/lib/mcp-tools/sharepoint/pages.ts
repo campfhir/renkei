@@ -1,23 +1,21 @@
 /**
- * SharePoint pages.
+ * vendor: a created or updated page is a DRAFT, invisible to everyone else
+ * until it is published. Microsoft's own documented response carries
+ * `publishingState.level: "checkout"`. This is the single most likely "the
+ * tool said it worked but nobody can see it" failure, so publishing is the
+ * default and there is a standalone publish tool.
  *
- * Three things about this API are load-bearing and none of them are obvious:
+ * vendor: `@odata.type: "#microsoft.graph.sitePage"` must be in the request
+ * BODY. Without it Graph cannot tell which kind of page to create and
+ * rejects the call.
  *
- * 1. A created or updated page is a DRAFT, invisible to everyone else until
- *    it is published. Microsoft's own documented response carries
- *    `publishingState.level: "checkout"`. This is the single most likely
- *    "the tool said it worked but nobody can see it" failure, so publishing
- *    is the default and there is a standalone publish tool.
- * 2. `@odata.type: "#microsoft.graph.sitePage"` must be in the request BODY.
- *    Without it Graph cannot tell which kind of page to create and rejects
- *    the call.
- * 3. Only text web parts can be authored this way. Graph accepts a short
- *    list of standard web part types and nothing else, so `create_page`
- *    builds a single column of text rather than pretending to reproduce an
- *    arbitrary layout.
+ * vendor: only text web parts can be authored this way. Graph accepts a
+ * short list of standard web part types and nothing else, so `create_page`
+ * builds a single column of text rather than pretending to reproduce an
+ * arbitrary layout.
  *
- * There is no summarize tool. `sharepoint_read_page` returns clean text and
- * the calling model summarizes it — a server-side summarizer would be a
+ * why: there is no summarize tool. `sharepoint_read_page` returns clean text
+ * and the calling model summarizes it. A server-side summarizer would be a
  * worse copy of what the caller already does, with no idea what the user
  * actually asked.
  */
@@ -44,12 +42,11 @@ import {
 } from '../graph/client';
 import { resolveSite } from '../graph/resolve';
 
-/** The cast segment Graph needs to treat a page as a sitePage. */
+/** vendor: Graph needs this cast segment to treat a page as a sitePage. */
 const PAGE_CAST = 'microsoft.graph.sitePage';
 
 /**
- * Walk canvasLayout, pulling text out of text web parts and NAMING the ones
- * whose content cannot be extracted. Reporting what was skipped matters: a
+ * why: the web parts whose content cannot be extracted are NAMED, because a
  * model that silently summarizes half a page has no way to know it did.
  */
 function readCanvas(body: Record<string, unknown>): { text: string; skipped: string[] } {
@@ -88,7 +85,6 @@ function readCanvas(body: Record<string, unknown>): { text: string; skipped: str
   return { text: parts.filter(Boolean).join('\n\n'), skipped };
 }
 
-/** Build the canvas Graph accepts: one column of text web parts. */
 function textCanvas(html: string): Record<string, unknown> {
   return {
     horizontalSections: [
@@ -253,7 +249,7 @@ export function registerPageTools(
       const name = rawName.toLowerCase().endsWith('.aspx') ? rawName : `${rawName}.aspx`;
 
       const created = await graphPost(context, access.auth, `/sites/${resolved.siteId}/pages`, {
-        // Required in the body — Graph cannot infer the page kind without it.
+        // vendor: required in the body. Graph cannot infer the page kind without it.
         '@odata.type': '#microsoft.graph.sitePage',
         name,
         title: String(args.title),

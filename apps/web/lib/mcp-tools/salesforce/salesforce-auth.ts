@@ -1,7 +1,6 @@
 /**
- * How the salesforce_ tools reach Salesforce — injected, not resolved
- * inline, the EntraAuth shape: sfRequest takes an `access` separate from
- * resolving one, so resolving is the only thing that needs to be
+ * why: injected, not resolved inline. sfRequest takes an `access` separate
+ * from resolving one, so resolving is the only thing that needs to be
  * swappable. Capability enforcement stays at registration, via
  * salesforceScopeFor + withScopeGate in index.ts.
  */
@@ -13,13 +12,13 @@ import {
 } from './client';
 
 export interface SalesforceAuth {
-  /** For log/error context — which mechanism actually made the call. */
+  /** why: for log and error context, which mechanism actually made the call. */
   readonly kind: 'oauth' | 'denied';
-  /** The credential for one call, or a human-readable reason there is none. */
+  /** invariant: a string is a human-readable reason there is no credential. */
   resolve(): Promise<SalesforceAccess | string>;
 }
 
-/** Production's only implementation: the caller's own Salesforce grant. */
+/** invariant: production's only implementation. */
 export function oauthSalesforceAuth(context: SalesforceCallContext): SalesforceAuth {
   return {
     kind: 'oauth',
@@ -27,7 +26,7 @@ export function oauthSalesforceAuth(context: SalesforceCallContext): SalesforceA
   };
 }
 
-/** For suites that register the tools with no grant behind them. */
+/** why: for suites that register the tools with no grant behind them. */
 export function deniedSalesforceAuth(): SalesforceAuth {
   return {
     kind: 'denied',

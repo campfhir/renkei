@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Drafting a block with the organization's model: a usable answer comes
- * back as the form's contents; an answer with problems goes back once with
- * them; two unusable answers end in words the editor shows.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },

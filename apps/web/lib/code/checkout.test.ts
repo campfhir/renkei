@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * A code chat's checkout prepared ahead of its first turn: the clone
- * started and waited on and the worktree made when a chat is created or
- * opened; nothing done for a chat whose worktree is ready, or outside a
- * code space; one preparation per chat, joined; and a turn that gave
- * up waiting woken with a note once the checkout settles — ready or not
- * — retried while the chat is mid-turn.
- */
 
 jest.mock('@renkei/sandbox-client', () => ({
   sandboxWorkspacesEnabled: jest.fn(async () => true),
@@ -93,9 +85,9 @@ const tree = workspace('ready', { id: 'wt-1', parentId: 'ws-1', branch: 'renkei/
 beforeEach(() => {
   jest.clearAllMocks();
   resetCheckoutRegistryForTests();
-  // A clone is polled every two seconds. The clock is fake, and a
-  // preparation that waits on the clone is settled by moving it from poll
-  // to poll.
+  // why: a clone is polled every two seconds. The clock is fake, and a
+  // preparation that waits on the clone is settled by moving it from poll to
+  // poll.
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 });
 
@@ -117,7 +109,8 @@ describe('startCheckoutPreparation', () => {
   });
 
   it('clones again when the base reads ready and the worker no longer has its files', async () => {
-    // A sandbox restarted without the space's files: the base row still says ready.
+    // why: a sandbox restarted without the space's files: the base row still
+    // says ready.
     chatRow.mockResolvedValue(chat());
     row.mockResolvedValue(space('ws-1'));
     get
@@ -182,7 +175,7 @@ describe('startCheckoutPreparation', () => {
     expect(await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' })).toBeNull();
     expect(clone).not.toHaveBeenCalled();
     expect(worktree).not.toHaveBeenCalled();
-    // Remembered: a second open asks the worker nothing.
+    // why: remembered: a second open asks the worker nothing.
     get.mockClear();
     expect(await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' })).toBeNull();
     expect(get).not.toHaveBeenCalled();
@@ -217,7 +210,7 @@ describe('startCheckoutPreparation', () => {
       .fn<ReturnType<OpenWakeTurn>, Parameters<OpenWakeTurn>>()
       .mockResolvedValue({ ok: true });
     const prepared = startCheckoutPreparation({ chatId: 'c1', subject: 'alice', open });
-    // The turn arrives while the clone runs and leaves a wake.
+
     registerCheckoutWake({ chatId: 'c1', session: { subject: 'alice', roles: ['renkei-user'] } });
     expect(hasCheckoutWake('c1')).toBe(true);
     await settle(prepared);
@@ -234,13 +227,13 @@ describe('startCheckoutPreparation', () => {
     chatRow.mockResolvedValue(chat());
     row.mockResolvedValue(space('ws-1'));
     get.mockResolvedValueOnce({ ok: true, val: workspace('failed', { error: 'no such repo' }) });
-    // The clone is tried again from a failed one, and fails again.
+
     clone.mockResolvedValue({ ok: false, status: 409, message: 'no such repo' });
     const open = jest
       .fn<ReturnType<OpenWakeTurn>, Parameters<OpenWakeTurn>>()
       .mockResolvedValueOnce({ ok: false, running: true })
       .mockResolvedValueOnce({ ok: true });
-    // A wake left by a turn, with this preparation the one to deliver it.
+
     globalThis.__renkeiCheckoutRegistry = {
       preparations: new Map(),
       wakes: new Map([['c1', { subject: 'alice', roles: [] }]]),

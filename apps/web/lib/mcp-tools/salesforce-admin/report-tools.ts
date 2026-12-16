@@ -1,14 +1,8 @@
 /**
- * Report types and reports, built the way objects are: a proposal stores
- * the exact deployment — a custom report type (@renkei/connector-salesforce
- * report-metadata.ts buildReportTypePackage), or a report in a folder,
- * existing or new (buildReportPackage) — Salesforce validates it with a
- * check-only deploy, and the person applies it from the review page.
- *
- * The reads give what a proposal needs to name things right: the org's
- * report types and one type's columns (the Reports and Dashboards REST
- * API's `/analytics/reportTypes`), and its report folders. A report on a
- * new custom object needs its report type applied first.
+ * invariant: a proposal stores the exact deployment. Salesforce validates
+ * it with a check-only deploy, and the person applies it from the review
+ * page. A report on a new custom object needs its report type applied
+ * first.
  */
 
 import { z } from 'zod';
@@ -38,7 +32,6 @@ import { describeObject } from '../salesforce/schema';
 import { findReports, isMissingReportType, listReportFolders } from '@/lib/salesforce-admin/plan';
 import { readReport, readReportType } from '@/lib/salesforce-admin/whole-components';
 
-/** A report type's columns by section, from its describe: API name → label and type. */
 interface ReportTypeDescribe {
   type: string;
   label: string;
@@ -83,13 +76,11 @@ async function describeReportType(
 }
 
 /**
- * A custom report type's columns as a report file names them, keyed by the
- * describe's name. Read from the type's own layout when it can be
- * (reportFileColumnsFromLayout, through the delegate's readMetadata): that
- * is exact, a lookup offered as itself included. A column the layout does
- * not explain, or a type whose layout cannot be read, falls back to the
- * names themselves (reportFileColumn), describing the objects along each
- * one to tell a child relationship (part of the table) from a lookup.
+ * why: the type's own layout is exact, a lookup offered as itself
+ * included. A column the layout does not explain, or a type whose layout
+ * cannot be read, falls back to the names themselves, describing the
+ * objects along each one to tell a child relationship (part of the table)
+ * from a lookup.
  */
 async function reportFileColumns(
   context: MCPToolContext,
@@ -108,8 +99,8 @@ async function reportFileColumns(
         field: str(column.field),
       }))
     );
-    // Each table's object, down the join path, to find what a layout
-    // lookup points at and that object's name field.
+    // why: a layout lookup is named by what it points at and that object's
+    // name field, found from each table's object down the join path.
     const objects = new Map<string, DescribeSObject>();
     let parent: DescribeSObject | null = null;
     for (const table of reportTypeTables(live.metadata)) {
@@ -147,7 +138,7 @@ async function reportFileColumns(
       describeNames,
       layout,
       (table, field) => nameFields.get(`${table}.${field}`.toLowerCase()),
-      // A joined table's columns may be described by its object's name.
+      // vendor: a joined table's columns may be described by its object's name.
       (table) => objects.get(table.toLowerCase())?.name
     );
   }
@@ -181,10 +172,6 @@ async function reportFileColumns(
   return names;
 }
 
-/**
- * The one report a name and an optional folder name, read whole — or why
- * there is not exactly one.
- */
 async function liveReport(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -210,7 +197,6 @@ async function liveReport(
   return { ref, live };
 }
 
-/** The describe as a report type proposal needs it. */
 function objectInfo(describe: Awaited<ReturnType<typeof describeObject>>): ReportObjectInfo | null {
   if (typeof describe === 'string') return null;
   const { fields, nameField } = reportableFields(describe.fields);
@@ -264,7 +250,7 @@ export function registerAdminReportTools(
             `Records (scope): ${described.scopes.map((s) => `${s.value} — ${s.label}`).join('; ')}${described.defaultScope ? ` (default ${described.defaultScope})` : ''}`
           );
         }
-        // A custom type's columns, named the way a report on it names them.
+
         const fileNames = custom ? await reportFileColumns(context, access, described) : null;
         if (custom) {
           lines.push(

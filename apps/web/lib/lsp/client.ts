@@ -1,19 +1,16 @@
 /**
- * The editor's side of a language server session: JSON-RPC over two
- * routes. Messages to the server go by POST to `…/lsp/<session>`, one
- * at a time in the order they were made (a `didChange` must land before
- * the completion asked on it); the server's messages come back on one
- * `EventSource` from the same address, one message per event, which the
- * browser reconnects on its own — and the worker keeps what the server
- * said in the meantime, so a reconnect misses nothing.
+ * why: messages go to the server one POST at a time, in the order they were
+ * made: a `didChange` must land before the completion asked on it. A server's
+ * request with no handler is answered "method not found", so the server is
+ * never left waiting.
  *
- * Requests are correlated by id and can be cancelled (Monaco cancels a
- * completion the moment the next keystroke lands; the server is told
- * with `$/cancelRequest`). A server's own request to the editor is
- * answered by a registered handler, or with "method not found" so the
- * server is never left waiting. When the server exits, the worker says
- * so as a notification of its own (`$/renkei/exited`) and this client
- * settles everything pending and tells whoever asked to know.
+ * vendor: the browser reconnects an `EventSource` on its own, and the worker
+ * keeps what the server said in the meantime, so a reconnect misses nothing.
+ * Monaco cancels a completion the moment the next keystroke lands; the server
+ * is told with `$/cancelRequest`.
+ *
+ * invariant: when the server exits, the worker says so with a notification of
+ * its own (`$/renkei/exited`), and this client settles everything pending.
  */
 
 import type { LspServerCapabilities } from './protocol';
@@ -49,7 +46,7 @@ export type LspExitInfo = { code: number | null; signal: string | null; stderr: 
 type Pending = { resolve: (value: unknown) => void; reject: (error: Error) => void };
 
 export interface LspClientOptions {
-  /** `…/code/spaces/<id>/lsp/<session>`. */
+  /** example: `…/code/spaces/<id>/lsp/<session>`. */
   url: string;
   server: string;
   rootUri: string;
@@ -90,7 +87,8 @@ export class LspClient {
     source.onopen = () => this.setState('ready');
     source.onerror = () => {
       if (this.disposed) return;
-      // The browser reconnects on its own; the worker holds the backlog.
+      // vendor: the browser reconnects on its own; the worker holds the
+      // backlog.
       if (source.readyState === EventSource.CLOSED) {
         clientLogger.warn(
           'code/lsp',
@@ -131,7 +129,6 @@ export class LspClient {
     const { id, params, result } = message;
     const method = typeof message.method === 'string' ? message.method : undefined;
     if (method === undefined) {
-      // A response to one of ours.
       if (typeof id !== 'number') return;
       const pending = this.pending.get(id);
       if (!pending) return;
@@ -164,7 +161,6 @@ export class LspClient {
       return;
     }
     if (id !== undefined && id !== null) {
-      // The server asks the editor something.
       const handler = this.requestHandlers.get(method);
       if (!handler) {
         void this.post({
@@ -194,7 +190,6 @@ export class LspClient {
     if (handlers) for (const handler of handlers) handler(params);
   }
 
-  /** Everything in the queue and in flight, in order. */
   private post(message: Record<string, unknown>): Promise<void> {
     if (this.disposed) return Promise.resolve();
     const body = JSON.stringify(message);
@@ -207,8 +202,8 @@ export class LspClient {
           body,
         });
         if (response.ok) {
-          // A 202 has no body; reading it anyway closes the request cleanly
-          // rather than leaving the browser to abort an unread stream.
+          // vendor: a 202 has no body; reading it anyway closes the request
+          // cleanly rather than leaving the browser to abort an unread stream.
           await response.text().catch(() => '');
         } else if (response.status !== 404 && response.status !== 409) {
           reportFetchFailure(
@@ -219,7 +214,8 @@ export class LspClient {
           );
         }
         if (response.status === 404 || response.status === 409) {
-          // The session is gone from the worker: nothing else will land either.
+          // why: the session is gone from the worker: nothing else will land
+          // either.
           const said = await response.json().catch(() => null);
           const detail =
             typeof said?.error === 'string' ? said.error : 'The language server session is gone.';
@@ -231,7 +227,7 @@ export class LspClient {
         }
       } catch (error) {
         reportFetchFailure('POST', this.url, 0, 'Could not reach the server', error);
-        // A network blip: the next message tries again; a request left
+        // why: a network blip. The next message tries again; a request left
         // pending is settled when the server's exit is heard or on dispose.
       }
     };
@@ -262,7 +258,8 @@ export class LspClient {
       this.pending.set(id, {
         resolve: (value) => {
           subscription?.dispose();
-          // The one place the wire's answer takes the shape the caller asked for.
+          // why: the one place the wire's answer takes the shape the caller
+          // asked for.
           // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
           resolve(value as T);
         },
@@ -302,7 +299,6 @@ export class LspClient {
     this.pending.clear();
   }
 
-  /** Close the stream and the server; nothing pending survives. */
   dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
@@ -310,7 +306,7 @@ export class LspClient {
     this.source = null;
     this.settleAll(new LspRequestError(-32000, 'The editor closed the language server.'));
     this.setState('closed');
-    // Fire and forget, and allowed to outlive the page (a tab closing).
+    // why: fire and forget, and allowed to outlive the page (a tab closing).
     void fetch(this.url, { method: 'DELETE', keepalive: true }).catch(() => {});
   }
 }

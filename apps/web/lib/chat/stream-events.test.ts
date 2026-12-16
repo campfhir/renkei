@@ -81,8 +81,8 @@ describe('applyStreamEvent', () => {
   });
 
   it('gives a tool call its arguments wherever its opening block was streamed', () => {
-    // A dialect with no block positions streams the call at a slot of its
-    // own; the assembled reply then closes it at another.
+    // vendor: a dialect with no block positions streams the call at a slot of
+    // its own; the assembled reply then closes it at another.
     const final = { type: 'tool_use' as const, id: 't', name: 'x', input: { a: 1 } };
     const state = reduce([
       start('a', 2),
@@ -102,9 +102,9 @@ describe('applyStreamEvent', () => {
   });
 
   it('keeps the partial JSON, not a lying empty input, when the turn ends before block_stop', () => {
-    // A timeout/error/cancel ends the message while a tool call's
-    // arguments are still streaming — turn-runner.ts's finalize() emits
-    // message_end straight away, with no block_stop for that block. The
+    // why: a timeout, error or cancel ends the message while a tool call's
+    // arguments are still streaming. turn-runner.ts's finalize() emits
+    // message_end straight away, with no block_stop for that block, and the
     // reducer must not synthesize `input` from the block_start placeholder.
     const state = reduce([
       start('a', 1),

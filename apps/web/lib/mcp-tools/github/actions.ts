@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/**
- * GitHub Actions — Bitbucket Pipelines' counterpart: workflows, their
- * runs, jobs, and logs; dispatch (preview-gated) and cancel.
- */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { actMeta } from '@renkei/tool-outcomes';
@@ -16,14 +12,30 @@ import {
   previewToolMeta,
 } from '../widgets';
 import type { GitHubAuth } from './github-auth';
-import { arr, describeGitHubFailure, errText, ghJson, ghRawText, moreLine, num, rec, repoUrl, runUrl, str, textResult } from './client';
+import {
+  arr,
+  describeGitHubFailure,
+  errText,
+  ghJson,
+  ghRawText,
+  moreLine,
+  num,
+  rec,
+  repoUrl,
+  runUrl,
+  str,
+  textResult,
+} from './client';
 import { githubScopeFor } from './scopes';
 
 function repoPath(owner: string, repo: string): string {
   return `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 }
 
-const ownerArg = z.string().min(1).describe('Account (organization or user) login, from github_list_accounts');
+const ownerArg = z
+  .string()
+  .min(1)
+  .describe('Account (organization or user) login, from github_list_accounts');
 const repoArg = z.string().min(1).describe('Repository name, from github_list_repositories');
 
 function runLine(run: Record<string, unknown>): string {
@@ -57,7 +69,8 @@ export async function registerActionsTools(
       if (!result.ok) return errText(result.error);
       const workflows = arr(rec(result.body).workflows);
       const lines = workflows.map(
-        (workflow) => `${str(workflow.name)} — id: ${num(workflow.id)} — ${str(workflow.path)} — ${str(workflow.state)}`
+        (workflow) =>
+          `${str(workflow.name)} — id: ${num(workflow.id)} — ${str(workflow.path)} — ${str(workflow.state)}`
       );
       if (lines.length === 0) return textResult('No workflows.');
       return textResult(lines.join('\n'));
@@ -73,7 +86,10 @@ export async function registerActionsTools(
       inputSchema: z.object({
         owner: ownerArg,
         repo: repoArg,
-        workflowId: z.string().describe('Narrow to one workflow — id or filename, from github_list_workflows').optional(),
+        workflowId: z
+          .string()
+          .describe('Narrow to one workflow — id or filename, from github_list_workflows')
+          .optional(),
         branch: z.string().describe('Narrow to one branch').optional(),
         max: z.number().int().min(1).max(50).describe('How many (default 15)').optional(),
       }),
@@ -85,7 +101,11 @@ export async function registerActionsTools(
       const base = str(args.workflowId)
         ? `${repoPath(str(args.owner), str(args.repo))}/actions/workflows/${encodeURIComponent(str(args.workflowId))}/runs`
         : `${repoPath(str(args.owner), str(args.repo))}/actions/runs`;
-      const result = await ghJson(auth, githubScopeFor('github_list_workflow_runs'), `${base}?${parts.join('&')}`);
+      const result = await ghJson(
+        auth,
+        githubScopeFor('github_list_workflow_runs'),
+        `${base}?${parts.join('&')}`
+      );
       if (!result.ok) return errText(result.error);
       const runs = arr(rec(result.body).workflow_runs);
       const lines = runs.map(runLine);
@@ -103,9 +123,14 @@ export async function registerActionsTools(
     'github_get_workflow_run',
     {
       title: 'GitHub · Read — Get a workflow run',
-      description: 'One Actions run with its jobs and their states. Job ids feed github_get_workflow_job_log.',
+      description:
+        'One Actions run with its jobs and their states. Job ids feed github_get_workflow_job_log.',
       annotations: { readOnlyHint: true },
-      inputSchema: z.object({ owner: ownerArg, repo: repoArg, runId: z.string().min(1).describe('From github_list_workflow_runs') }),
+      inputSchema: z.object({
+        owner: ownerArg,
+        repo: repoArg,
+        runId: z.string().min(1).describe('From github_list_workflow_runs'),
+      }),
     },
     async (args: Record<string, any>) => {
       const owner = str(args.owner);
@@ -142,13 +167,20 @@ export async function registerActionsTools(
     'github_get_workflow_job_log',
     {
       title: 'GitHub · Read — Read a workflow job’s log',
-      description: 'The log of one Actions job — the tail by default, where the failure usually is.',
+      description:
+        'The log of one Actions job — the tail by default, where the failure usually is.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({
         owner: ownerArg,
         repo: repoArg,
         jobId: z.string().min(1).describe('From github_get_workflow_run'),
-        maxChars: z.number().int().min(500).max(100_000).describe('How much of the tail to return (default 20000)').optional(),
+        maxChars: z
+          .number()
+          .int()
+          .min(500)
+          .max(100_000)
+          .describe('How much of the tail to return (default 20000)')
+          .optional(),
       }),
     },
     async (args: Record<string, any>) => {
@@ -169,13 +201,18 @@ export async function registerActionsTools(
     }
   );
 
-
   const triggerSchema = z.object({
     owner: ownerArg,
     repo: repoArg,
-    workflowId: z.string().min(1).describe('Workflow id or filename (e.g. "ci.yml"), from github_list_workflows'),
+    workflowId: z
+      .string()
+      .min(1)
+      .describe('Workflow id or filename (e.g. "ci.yml"), from github_list_workflows'),
     ref: z.string().min(1).describe('Branch or tag to run on'),
-    inputs: z.record(z.string(), z.string()).describe('workflow_dispatch inputs, if the workflow declares any').optional(),
+    inputs: z
+      .record(z.string(), z.string())
+      .describe('workflow_dispatch inputs, if the workflow declares any')
+      .optional(),
   });
 
   const triggerHandler = async (args: Record<string, any>) => {
@@ -186,11 +223,14 @@ export async function registerActionsTools(
       auth,
       githubScopeFor('github_trigger_workflow'),
       `${repoPath(owner, repo)}/actions/workflows/${encodeURIComponent(workflowId)}/dispatches`,
-      { method: 'POST', json: { ref: str(args.ref), ...(args.inputs ? { inputs: args.inputs } : {}) } }
+      {
+        method: 'POST',
+        json: { ref: str(args.ref), ...(args.inputs ? { inputs: args.inputs } : {}) },
+      }
     );
     if (!result.ok) return errText(result.error);
-    // Dispatch answers 204 with no body — GitHub does not hand back the run
-    // it just created, so the newest run on this ref/workflow is the best
+    // vendor: dispatch answers 204 with no body. GitHub does not hand back the
+    // run it just created, so the newest run on this ref/workflow is the best
     // available pointer, best effort.
     const runsUrl = `${repoUrl(owner, repo)}/actions/workflows/${encodeURIComponent(workflowId)}?query=branch%3A${encodeURIComponent(str(args.ref))}`;
     return {
@@ -230,8 +270,8 @@ export async function registerActionsTools(
       inputSchema: triggerSchema,
     },
     async (args: Record<string, any>) => {
-      // A numeric workflow id is a handle for the dispatch call; the card names the workflow
-      // (a file name like ci.yml is already readable and is shown as given).
+      // why: a numeric workflow id is only a handle for the dispatch call, so the card names
+      // the workflow. A file name like ci.yml is already readable and is shown as given.
       let workflow = str(args.workflowId);
       if (/^\d+$/.test(workflow)) {
         const found = await ghJson(
@@ -331,7 +371,11 @@ export async function registerActionsTools(
       title: 'GitHub · Act — Cancel a running workflow',
       description: 'Cancel an Actions run that is still in progress.',
       annotations: { readOnlyHint: false },
-      inputSchema: z.object({ owner: ownerArg, repo: repoArg, runId: z.string().min(1).describe('From github_list_workflow_runs') }),
+      inputSchema: z.object({
+        owner: ownerArg,
+        repo: repoArg,
+        runId: z.string().min(1).describe('From github_list_workflow_runs'),
+      }),
     },
     async (args: Record<string, any>) => {
       const response = await auth.fetch(

@@ -1,8 +1,7 @@
 /**
- * The script-drafting pipeline's honesty checks, against the REAL sandbox:
- * a drafted script only reaches the admin if it compiles as a function AND
- * runs clean on the very sample it was written for. The model is mocked;
- * the sandbox is not — that boundary is the thing under test.
+ * why: a drafted script only reaches the admin if it compiles as a function and
+ * runs clean on the very sample it was written for. The model is mocked and the
+ * sandbox is real, because that boundary is the thing under test.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -49,7 +48,8 @@ describe('suggestCleanerScript', () => {
     const result = await suggestCleanerScript(SAMPLE, '');
     if ('error' in result) throw new Error(result.error);
     expect(result.name).toBe('Strip social row');
-    // The server already ran it — the admin sees the before/after instantly.
+    // why: the server already ran it, so the admin sees the before and after at
+    // once.
     expect(result.sampleOutput).toBe('Hi team, the deploy is done.\nSee you tomorrow.');
   });
 

@@ -14,8 +14,8 @@ import { sample } from './fixtures';
 const json = (name: string, value: unknown) => ({ name, text: JSON.stringify(value) });
 
 function chatGptConversation(title: string, createTime: number, turns: [string, string][]) {
-  // A tree: root (no message) → system → alternating user/assistant, plus a
-  // regenerated reply on a side branch the person did not keep.
+  // example: a tree of root (no message) → system → alternating user/assistant,
+  // plus a regenerated reply on a side branch the person did not keep.
   const mapping: Record<string, unknown> = {
     root: { id: 'root', message: null, parent: null, children: ['sys'] },
     sys: {
@@ -298,7 +298,8 @@ describe('importing a Renkei export', () => {
     expect(plan.memories).toEqual(['Prefers short answers', 'Lives in Denver']);
     expect(plan.chats).toHaveLength(1);
     expect(plan.chats[0]).toMatchObject({ title: 'Budget review', source: 'renkei' });
-    // Tool results are not conversation; the person's words and the replies are.
+    // invariant: tool results are not conversation; the person's words and the
+    // replies are.
     expect(plan.chats[0].messages.map((m) => [m.role, m.text])).toEqual([
       ['user', 'Review my budget'],
       ['assistant', 'Rent is 40% of income.'],

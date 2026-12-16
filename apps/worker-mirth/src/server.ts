@@ -1,36 +1,24 @@
 /**
- * The Mirth worker's HTTP surface — the only process that dials an
- * organization's Mirth Connect servers. Those usually live on a private
- * network the web app's SSRF guard rightly refuses; the guard stays
- * intact because the dialing happens here, behind an authenticated seam,
- * against URLs resolved from the STORED instance registry — a caller can
- * name a tenant and an instance, never a host. (`probe` deliberately
- * accepts an unsaved URL so the admin form can test before saving; it
- * passes the same parser.)
+ * security: this is the only process that dials an organization's Mirth
+ * Connect servers. Those usually live on a private network the web app's
+ * SSRF guard rightly refuses; the guard stays intact because the dialing
+ * happens here, behind an authenticated seam, against URLs resolved from
+ * the stored instance registry. A caller can name a tenant and an
+ * instance, never a host. `probe` deliberately accepts an unsaved URL so
+ * the admin form can test before saving; it passes the same parser.
  *
- * Plain node:http like the fileshare and OnBase workers: a handful of POST
- * ops and a health check. Two rules shape everything here:
+ * security: the bearer key is the trust boundary. Callers holding
+ * MIRTH_WORKER_API_KEY are the web app, which has already authenticated
+ * its user (`subject`); every API call runs on that person's own Mirth
+ * credential, and the Mirth server judges the account on every request.
+ * No key configured means no service: fail closed, never open.
  *
- *  - The bearer key is the trust boundary. Callers holding
- *    MIRTH_WORKER_API_KEY are the web app, which has already authenticated
- *    its user (`subject`) — every API call runs on that person's own
- *    stored Mirth credential, which only THIS process decrypts, and the
- *    Mirth server judges the account on every request. No key configured
- *    means no service — fail closed, never open.
- *  - The API call is a proxy, not an interpreter. `api` forwards one
- *    request and envelopes the upstream status and body back verbatim;
- *    what a route means, and whether a person may attempt it, is decided
- *    by the tools (the person's exposure choice) and by Mirth itself (the
- *    account's roles). The worker adds exactly one thing: the login/session
- *    dance, so the web side never touches a password after sealing it.
- *
- * Ops:
- *   api             — one Mirth REST request on the caller's own session.
- *   test-connection — log in with an UNSAVED credential against a stored
- *                     instance (the connect flow's validation).
- *   probe           — reachability of a stored or unsaved instance URL,
- *                     unauthenticated (the admin form's test).
- *   logout          — end the caller's session on disconnect, best effort.
+ * invariant: the API call is a proxy, not an interpreter. `api` forwards one
+ * request and envelopes the upstream status and body back verbatim; what a
+ * route means, and whether a person may attempt it, is decided by the
+ * tools (the person's exposure choice) and by Mirth itself (the account's
+ * roles). The worker adds exactly one thing: the login/session dance, so
+ * the web side never touches a password after sealing it.
  */
 
 import type { Server, ServerResponse } from 'node:http';
@@ -64,11 +52,11 @@ import {
 import { isRecord } from '@renkei/guards';
 
 export interface MirthServerDeps {
-  /** Accepted bearer keys; empty means every request is refused. */
+  /** security: empty means every request is refused. */
   apiKeys: string[];
-  /** Injected in tests; production dials the real server. */
+  /** why: injected in tests; production dials the real server. */
   dial?: UpstreamDialer;
-  /** Injected in tests; production reads the store. */
+  /** why: injected in tests; production reads the store. */
   resolveTarget?: (
     target: SubjectTarget,
     provided: MirthCredentials | null
@@ -76,20 +64,20 @@ export interface MirthServerDeps {
   resolveInstance?: (instanceId: string) => Promise<Result<InstanceRow, 'no_instance' | 'store'>>;
 }
 
-/** Operation requests are JSON; a channel definition can be large but not this large. */
+/** why: operation requests are JSON; a channel definition can be large but not this large. */
 const MAX_JSON_BYTES = 16 * 1_048_576;
-/** The most of a Mirth answer the worker will buffer. */
+
 const MAX_UPSTREAM_BYTES = 16 * 1_048_576;
 const LOGIN_TIMEOUT_MS = 20_000;
 const API_TIMEOUT_MS = 60_000;
 
-/** Mirth's own Swagger UI sends this; harmless everywhere, expected by some proxies. */
+/** vendor: Mirth's own Swagger UI sends this; harmless everywhere, expected by some proxies. */
 const REQUESTED_WITH = 'OpenAPI';
 
 type WorkerErrorType =
   | 'bad_request'
   | 'unauthorized'
-  // Named by @renkei/worker-kit when a key's caller may not run an op; this
+  // why: named by @renkei/worker-kit when a key's caller may not run an op; this
   // worker does not tell callers apart, so it never answers it itself.
   | 'forbidden'
   | 'no_instance'
@@ -136,7 +124,7 @@ export function statusForError(type: WorkerErrorType): number {
 
 const COMPONENT = 'worker-mirth/server';
 
-/** Refusals of the request itself are the caller's mistake, not a failure to log. */
+/** why: refusals of the request itself are the caller's mistake, not a failure to log. */
 const UNLOGGED_ERRORS: ReadonlySet<WorkerErrorType> = new Set([
   'bad_request',
   'unauthorized',
@@ -145,7 +133,7 @@ const UNLOGGED_ERRORS: ReadonlySet<WorkerErrorType> = new Set([
   'method_not_allowed',
   'not_connected',
   'no_instance',
-  // Answered by worker-kit only after onUnhandledError has logged it.
+  // why: answered by worker-kit only after onUnhandledError has logged it.
   'internal',
 ]);
 
@@ -157,7 +145,7 @@ function sendError(
 ): void {
   if (!UNLOGGED_ERRORS.has(type)) {
     const log = type === 'store' ? logger.error.bind(logger) : logger.warn.bind(logger);
-    // Synchronous on purpose (every handler returns through here); the
+    // why: synchronous on purpose (every handler returns through here); the
     // name lookup is cached and never throws, so the line follows at once.
     const subject = context?.subject;
     void actorAttrs(subject).then((who) => {
@@ -190,7 +178,6 @@ function tlsOf(instance: InstanceRow): TlsPolicy {
   return { verify: instance.summary.tlsVerify, caPem: instance.caPem };
 }
 
-/** Append query parameters exactly once, encoded by URLSearchParams. */
 function withQuery(url: string, query: unknown): string {
   if (!isRecord(query)) return url;
   const params = new URLSearchParams();
@@ -211,16 +198,15 @@ function withQuery(url: string, query: unknown): string {
 
 export function createMirthServer(deps: MirthServerDeps): Server {
   const dial = deps.dial ?? dialUpstream;
-  // The credential arrives WITH the request, opened by the delegate; this
-  // process holds no key and never reads a stored one.
+  // security: the credential arrives with the request, opened by the delegate;
+  // this process holds no key and never reads a stored one.
   const resolve =
     deps.resolveTarget ??
     ((target: SubjectTarget, provided: MirthCredentials | null) => resolveTarget(target, provided));
   const resolveOne = deps.resolveInstance ?? ((instanceId: string) => resolveInstance(instanceId));
 
   /**
-   * Log in as the credential's owner and return the session cookies Mirth
-   * set. A 401 is Mirth's verdict on the credential (`login_failed`);
+   * vendor: a 401 is Mirth's verdict on the credential (`login_failed`);
    * anything else that is not a 2xx is the server misbehaving.
    */
   async function login(
@@ -263,7 +249,6 @@ export function createMirthServer(deps: MirthServerDeps): Server {
     return { cookies: setCookiesOf(answer) };
   }
 
-  /** One forwarded request on a given cookie header. */
   function forward(
     instance: InstanceRow,
     body: Record<string, unknown>,
@@ -295,7 +280,7 @@ export function createMirthServer(deps: MirthServerDeps): Server {
   }
 
   function envelope(response: ServerResponse, upstream: UpstreamResponse): void {
-    // An envelope, not passthrough: the web side needs the upstream status
+    // why: an envelope, not passthrough. The web side needs the upstream status
     // (a 403 is Mirth's authorization verdict on the account, a 404 a
     // missing channel) without confusing it with this worker's own.
     sendJson(response, 200, {
@@ -325,8 +310,6 @@ export function createMirthServer(deps: MirthServerDeps): Server {
       if (!resolved.ok) return sendError(response, resolved.err.type, undefined, ctx);
       const { instance, credentials } = resolved.val;
 
-      // A held session first; a fresh login only when there is none or the
-      // server says the one presented is dead.
       let cookie = sessionCookie(target.instanceId, target.subject);
       if (!cookie) {
         const session = await login(instance, credentials);
@@ -337,7 +320,7 @@ export function createMirthServer(deps: MirthServerDeps): Server {
 
       let upstream = await forward(instance, body, method, path, cookie);
       if (!('failed' in upstream) && upstream.status === 401 && cookie) {
-        // The session lapsed between calls: log in once more and retry
+        // why: the session lapsed between calls, so log in once more and retry
         // once. A second 401 is then Mirth's answer, and is forwarded.
         forgetSession(target.instanceId, target.subject);
         const session = await login(instance, credentials);
@@ -366,9 +349,9 @@ export function createMirthServer(deps: MirthServerDeps): Server {
     },
 
     async 'test-connection'(body, response) {
-      // The connect flow's validation: a person's unsaved credential
+      // security: the connect flow's validation. A person's unsaved credential
       // crosses the authenticated seam once, is re-validated here at the
-      // trust boundary, and is tried against the STORED instance before the
+      // trust boundary, and is tried against the stored instance before the
       // web app seals and saves it. The session it creates is closed
       // again: nothing is remembered for a credential not yet stored.
       const instanceId = str(body.instanceId);
@@ -394,7 +377,7 @@ export function createMirthServer(deps: MirthServerDeps): Server {
         '/server/version',
         cookie || undefined
       );
-      // Best effort: the probe session is not kept, so end it server-side.
+      // why: best effort. The probe session is not kept, so end it server-side.
       void forward(instance.val, {}, 'POST', '/users/_logout', cookie || undefined);
       if ('failed' in version) {
         return sendError(
@@ -411,10 +394,10 @@ export function createMirthServer(deps: MirthServerDeps): Server {
     },
 
     async probe(body, response) {
-      // The admin form's reachability test. Unauthenticated on purpose: a
-      // 401 IS the healthy answer — it proves a Mirth REST API is listening
+      // why: the admin form's reachability test is unauthenticated on purpose. A
+      // 401 is the healthy answer: it proves a Mirth REST API is listening
       // and demanding a login. The unsaved form wins over the stored row,
-      // so an operator tests what they are ABOUT to save.
+      // so an operator tests what they are about to save.
       let instance: InstanceRow;
       const unsaved = isRecord(body.unsaved) ? body.unsaved : null;
       if (unsaved) {
@@ -461,7 +444,7 @@ export function createMirthServer(deps: MirthServerDeps): Server {
         undefined
       );
       if ('failed' in ping) {
-        // A failed probe is a successful request.
+        // why: a failed probe is a successful request.
         logger.warn(
           'the probe of the Mirth instance "{instance}" at {baseUrl} failed; the operator is told it is unreachable: {error}',
           {
@@ -496,8 +479,8 @@ export function createMirthServer(deps: MirthServerDeps): Server {
     },
 
     async logout(body, response) {
-      // Disconnect's courtesy: end the session Mirth holds for this person
-      // rather than leave it to idle out. Best-effort by contract.
+      // why: disconnect's courtesy. End the session Mirth holds for this person
+      // rather than leave it to idle out. Best effort by contract.
       const target = targetOf(body);
       if (!target) return sendError(response, 'bad_request', 'instanceId and subject are required');
       const cookie = sessionCookie(target.instanceId, target.subject);

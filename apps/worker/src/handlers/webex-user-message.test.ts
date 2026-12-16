@@ -1,14 +1,12 @@
 /**
- * The all-spaces ingest's one hard guard.
+ * invariant: a message the watcher typed reaches the pipeline, and a message
+ * Renkei sent as them does not. Those used to be the same case (the guard
+ * skipped by authorship), and collapsing them threw away every message the
+ * person actually wrote.
  *
- * What must hold: a message the WATCHER typed reaches the pipeline, and a
- * message RENKEI sent as them does not. Those used to be the same case —
- * the guard skipped by authorship — and collapsing them threw away every
- * message the person actually wrote.
- *
- * The negative direction is the one worth pinning. A guard that lets Renkei's
- * own posts through looks identical to a working pipeline right up until an
- * agent replies to itself in a loop.
+ * why: the negative direction is the one worth pinning. A guard that lets
+ * Renkei's own posts through looks identical to a working pipeline right up
+ * until an agent replies to itself in a loop.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -17,13 +15,13 @@ import type { ClaimedEvent } from '../queue';
 import type { WebexMessage } from '@renkei/connector-webex';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a stand-in, because the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'webex:tenant-1:watcher');
 
 const WATCHER_ACCOUNT = 'watcher-account-id';
 
 function event(messageId: string): ClaimedEvent {
-  // Only the fields the handler reads; the queue row carries more.
+  // why: only the fields the handler reads; the queue row carries more.
   const claimed: unknown = {
     id: 'queue-row-1',
     source: 'webex',
@@ -77,8 +75,8 @@ function handlerWith(options: {
 
 describe('webex all-spaces ingest', () => {
   it('publishes a message the watcher typed themselves', async () => {
-    // The regression this exists for: watcher-authored used to mean skipped,
-    // so an agent could never trigger on something its owner posted.
+    // why: the regression this exists for. Watcher-authored used to mean
+    // skipped, so an agent could never trigger on something its owner posted.
     const published: unknown[] = [];
     const handler = handlerWith({ personId: WATCHER_ACCOUNT, published });
 
@@ -98,7 +96,7 @@ describe('webex all-spaces ingest', () => {
   });
 
   it('skips a message Renkei sent as the watcher', async () => {
-    // The loop guard. Without it an agent that replies in a space answers
+    // why: the loop guard. Without it an agent that replies in a space answers
     // its own reply until the daily run cap intervenes.
     const published: unknown[] = [];
     const handler = handlerWith({
@@ -162,8 +160,8 @@ describe('webex all-spaces ingest', () => {
   });
 
   it('publishes an empty room type when the API omits it, never dropping the message', async () => {
-    // The filter side fails closed on ''; the ingest side must not add a
-    // second, silent drop of its own.
+    // invariant: the filter side fails closed on ''; the ingest side must not
+    // add a second, silent drop of its own.
     const published: unknown[] = [];
     const handler = handlerWith({ personId: 'somebody-else', roomType: null, published });
 
@@ -201,8 +199,8 @@ describe('webex all-spaces ingest', () => {
 
     await handler(event('msg-1'));
 
-    // The reply's thread marker rides along too — the same "in thread"
-    // shape webex_list_messages itself renders.
+    // invariant: the reply's thread marker rides along too, in the same "in
+    // thread" shape webex_list_messages itself renders.
     for (const expected of [
       'alice@example.com',
       'anyone seen the deploy fail?',
@@ -221,7 +219,7 @@ describe('webex all-spaces ingest', () => {
 
     await handler(event('msg-1'));
 
-    // The triggering message still gets published — a context-fetch miss
+    // why: the triggering message still gets published. A context-fetch miss
     // costs a step its shortcut, not the whole message its ingestion. The
     // step's own webex_list_messages tool call remains a fallback.
     expect(published).toHaveLength(1);

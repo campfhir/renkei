@@ -1,20 +1,14 @@
 /**
- * The GitHub App implementation of ProviderAdapter — a user-to-server
- * grant on Renkei's GitHub App.
+ * vendor: a GitHub App's permissions are fixed on the app's own registration
+ * (contents, pull_requests, actions, metadata, …), and the authorize URL has no
+ * `scope` parameter at all. The token always carries whatever the App was
+ * configured with, so any narrowing a person does in Renkei's own picker is
+ * enforced on our side and never sent to GitHub (apps/web/lib/github-scopes.ts
+ * and narrowedScopes).
  *
- * Unlike Bitbucket's OAuth consumer, a GitHub App's PERMISSIONS are fixed
- * on the app's own registration (contents, pull_requests, actions,
- * metadata, …) rather than requested as an OAuth scope string — there is
- * no `scope` parameter on the authorize URL at all. That makes this
- * adapter's shape closer to Bitbucket than to Atlassian's 3LO: the token
- * always carries whatever the App was configured with, and any narrowing
- * a person does in Renkei's own picker is enforced here, on our side,
- * never sent to GitHub (see github-scopes.ts and narrowedScopes).
- *
- * GitHub App user-to-server tokens expire (8h by default for every App
- * created since GitHub's 2022 rollout) and always come with a refresh
- * token (~6 months), so — unlike classic non-expiring OAuth Apps —
- * refreshing is not optional here.
+ * vendor: user-to-server tokens expire (8h by default for every App created
+ * since GitHub's 2022 rollout) and always come with a refresh token (about 6
+ * months). Unlike classic non-expiring OAuth Apps, refreshing is not optional.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -56,8 +50,8 @@ export class GitHubAdapter implements ProviderAdapter {
           client_id: clientId,
           client_secret: this.clientSecret,
         }),
-        // Bounded like every connector client: a stalled token endpoint must
-        // not hang the caller's whole request path.
+        // why: bounded like every connector client. A stalled token endpoint
+        // must not hang the caller's whole request path.
         signal: AbortSignal.timeout(15_000),
       });
     } catch (error) {
@@ -69,14 +63,14 @@ export class GitHubAdapter implements ProviderAdapter {
       });
     }
 
-    // GitHub answers a bad or expired refresh token with HTTP 200 and an
-    // {error: "bad_refresh_token"} body, not a 4xx status — checked before
-    // response.ok, which would otherwise read this as success.
+    // vendor: GitHub answers a bad or expired refresh token with HTTP 200 and
+    // an {error: "bad_refresh_token"} body, not a 4xx status. The body is
+    // checked before response.ok, which would read this as success.
     const data: unknown = await response.json().catch(() => null);
     const record = asRecord(data);
     if (typeof record.error === 'string' && record.error) {
-      // "bad_refresh_token" is the one signal the refresh token is
-      // genuinely dead; a client/app-level error (bad_verification_code,
+      // invariant: "bad_refresh_token" is the one signal the refresh token is
+      // dead. A client or app-level error (bad_verification_code,
       // incorrect_client_credentials, …) is ours to fix, not the grant's.
       if (record.error === 'bad_refresh_token') {
         return err('GRANT_REVOKED' as const);
@@ -99,8 +93,8 @@ export class GitHubAdapter implements ProviderAdapter {
 
     return ok({
       accessToken,
-      // A refresh mints a NEW refresh token too (GitHub rotates it); fall
-      // back to the one that was spent only if the response omitted it.
+      // vendor: GitHub rotates the refresh token on every refresh. The spent
+      // one stands in only if the response omitted the new one.
       refreshToken:
         typeof record.refresh_token === 'string' && record.refresh_token
           ? record.refresh_token
@@ -110,10 +104,7 @@ export class GitHubAdapter implements ProviderAdapter {
   }
 }
 
-/**
- * GitHub keeps identity in the grant's `metadata` jsonb: the login the
- * web UI shows and API paths accept.
- */
+/** invariant: `login` is the one the web UI shows and API paths accept. */
 export function readGitHubMetadata(metadata: Record<string, unknown>): {
   login: string;
 } {

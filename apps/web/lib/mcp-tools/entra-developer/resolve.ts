@@ -1,10 +1,8 @@
 /**
- * Turning what a person actually says — "the Payroll app", an appId pasted
- * from the portal, "jane@contoso.com", "Finance Readers" — into the
- * directory objects the Graph calls need. Every tool takes the same
- * references, resolved here: an object id, an application (client) id, or
- * a display name, with an exact-name match required and an ambiguous name
- * refused with what exists rather than guessed at.
+ * invariant: every tool takes the same references, resolved here: an object
+ * id, an application (client) id, or a display name ("the Payroll app",
+ * "jane@contoso.com", "Finance Readers"). An exact-name match is required, and
+ * an ambiguous name is refused with what exists rather than guessed at.
  */
 
 import {
@@ -31,7 +29,10 @@ export const SERVICE_PRINCIPAL_SELECT =
   '$select=id,appId,displayName,accountEnabled,servicePrincipalType,appOwnerOrganizationId,' +
   'appRoleAssignmentRequired,appRoles,tags,loginUrl,replyUrls,homepage';
 
-/** The app role Entra assigns when an application defines no roles at all. */
+/**
+ * vendor: the app role Entra assigns when an application defines no roles at
+ * all.
+ */
 export const DEFAULT_APP_ROLE_ID = '00000000-0000-0000-0000-000000000000';
 
 export interface AppRole {
@@ -54,7 +55,6 @@ export function appRolesOf(object: Record<string, unknown>): AppRole[] {
   }));
 }
 
-/** One line for a role in a listing. */
 export function describeRole(role: AppRole): string {
   const members = role.allowedMemberTypes.length > 0 ? role.allowedMemberTypes.join('/') : 'User';
   return (
@@ -71,9 +71,10 @@ function exactNameFilter(field: string, name: string): string {
 }
 
 /**
- * An app registration by object id, application (client) id, or exact
- * display name. Names are matched exactly, case-insensitively by Graph; two
- * registrations with one name is a refusal that names their ids.
+ * vendor: Graph matches names exactly, case-insensitively.
+ *
+ * invariant: two registrations with one name is a refusal that names their
+ * ids.
  */
 export async function findApplication(
   context: EntraCallContext,
@@ -109,10 +110,6 @@ export async function findApplication(
   return pickOne(values(listed.body), ref, 'app registration', 'entra_list_applications');
 }
 
-/**
- * An enterprise application (service principal) by object id, application
- * (client) id, or exact display name.
- */
 export async function findServicePrincipal(
   context: EntraCallContext,
   access: EntraAccess,
@@ -153,7 +150,7 @@ export async function findServicePrincipal(
   );
 }
 
-/** The service principal for an application (client) id, or null when none exists yet. */
+/** invariant: null when the application has no service principal yet. */
 export async function servicePrincipalForAppId(
   context: EntraCallContext,
   access: EntraAccess,
@@ -190,9 +187,8 @@ function pickOne(
 }
 
 /**
- * An app role on an application or enterprise application, by id, value
- * or display name (case-insensitive). With no reference and no roles
- * defined, the default role every assignment on such an app carries.
+ * invariant: with no reference and no roles defined, this is the default role
+ * every assignment on such an app carries.
  */
 export function findAppRole(roles: AppRole[], reference: string | undefined): Found<AppRole> {
   const ref = (reference ?? '').trim();
@@ -245,7 +241,7 @@ export interface Principal {
   id: string;
   type: 'User' | 'Group';
   displayName: string;
-  /** A user's address, a group's mail (may be empty). */
+  /** invariant: a user's address or a group's mail; may be empty. */
   detail: string;
 }
 
@@ -277,9 +273,8 @@ export const USER_SELECT = '$select=id,displayName,mail,userPrincipalName,jobTit
 export const GROUP_SELECT = '$select=id,displayName,mail,securityEnabled,groupTypes,description';
 
 /**
- * A user or group to assign: an object id (looked up as a user, then as a
- * group), an address (user principal name or mail), or an exact display
- * name across users and groups — one match required.
+ * invariant: an object id is looked up as a user, then as a group. An exact
+ * display name is searched across users and groups, and one match is required.
  */
 export async function findPrincipal(
   context: EntraCallContext,
@@ -348,7 +343,6 @@ export async function findPrincipal(
   };
 }
 
-/** Partial-name search over users, via Graph `$search`. */
 export async function searchUsers(
   context: EntraCallContext,
   access: EntraAccess,
@@ -374,7 +368,6 @@ export async function searchUsers(
   return { ok: true, value: values(result.body) };
 }
 
-/** Partial-name search over groups, via Graph `$search`. */
 export async function searchGroups(
   context: EntraCallContext,
   access: EntraAccess,
@@ -405,7 +398,6 @@ export interface Assignment {
   createdDateTime: string;
 }
 
-/** Every user, group and service principal assigned to an enterprise application's roles. */
 export async function listAssignments(
   context: EntraCallContext,
   access: EntraAccess,
@@ -433,7 +425,6 @@ export async function listAssignments(
   };
 }
 
-/** Which role an assignment names, for a listing — the default role reads as such. */
 export function roleLabel(roles: AppRole[], appRoleId: string): string {
   if (appRoleId === DEFAULT_APP_ROLE_ID) return 'Default Access';
   const role = roles.find((r) => r.id === appRoleId);

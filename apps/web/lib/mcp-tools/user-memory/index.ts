@@ -1,16 +1,17 @@
 /**
- * user_memory_list — reads the same `chat_user_memories` a chat's own
- * chat_memory_remember/forget/list write and read (apps/web/lib/chat/
- * user-memory-tools.ts), reachable from the general MCP surface so an
- * agent run can see what a person's chats remember about them too.
- * Deliberately READ-ONLY: an agent run may not remember or forget on the
- * person's behalf — only the chat itself (chat_memory_remember/forget)
- * and the person's own Memory page write these rows. Owner-scoped
- * exactly like cards (`../cards`): `context.subject` IS the key, no
- * agent-access-grant indirection, because there is no sharing concept
- * for a person's own memory — for an agent run, `context.subject`
- * already names the run's owner (common.ts), so this needs no extra
- * plumbing to reach the right rows.
+ * why: user_memory_list reads the same `chat_user_memories` a chat's own
+ * chat_memory_remember/forget/list use (apps/web/lib/chat/
+ * user-memory-tools.ts), on the general MCP surface so an agent run can see
+ * what a person's chats remember about them too.
+ *
+ * security: deliberately read-only. An agent run may not remember or forget
+ * on the person's behalf; only the chat itself and the person's own Memory
+ * page write these rows.
+ *
+ * invariant: owner-scoped like cards (`../cards`). `context.subject` is the
+ * key, with no agent-access-grant indirection, because a person's own
+ * memory has no sharing concept. For an agent run, `context.subject`
+ * already names the run's owner (common.ts).
  */
 
 import { z } from 'zod';
@@ -18,7 +19,6 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 import { readUserMemory } from '@/lib/chat/user-memory';
 
-/** The connector key the memory capabilities register under. */
 export const USER_MEMORY_CONNECTOR = 'user-memory';
 
 function textResult(text: string) {

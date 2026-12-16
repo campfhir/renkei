@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * A space's screens against a fake Jira site: which screens it shows for
- * the work types asked about, and which OTHER spaces show them too — found
- * from the screen up, since one screen can sit in many schemes.
+ * why: the other spaces that show a screen are found from the screen up,
+ * since one screen can sit in many schemes.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -22,7 +21,7 @@ const access: JiraAdminAccess = {
   cloudId: 'cloud-1',
   siteUrl: 'https://acme.atlassian.net',
   accountId: 'acct-1',
-  // The delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
+  // why: the delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
   auth: authedFetch((url, init) => fetch(url, init), 'atlassian-admin:acct-1'),
 };
 const scope = { subject: 'subject-1' };
@@ -47,7 +46,7 @@ describe('readSpaceScreens', () => {
     if (!read.ok) throw new Error(read.reason);
     expect(read.screens).toEqual([
       { id: '41', name: 'OPS: Create', uses: ['create'], tabs: [{ id: '410', name: 'Field Tab' }] },
-      // Bug's scheme names only a default, which covers all three.
+      // vendor: Bug's scheme names only a default, which covers all three uses.
       {
         id: '42',
         name: 'Shared bug screen',

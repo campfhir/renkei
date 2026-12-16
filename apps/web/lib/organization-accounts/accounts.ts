@@ -1,13 +1,9 @@
 /**
- * The organization's connector accounts, as an admin keeps them: add one,
- * say who may use it and what its ceiling is, and take it away
- * (./rules.ts says what those mean). The service account's sign-in itself
- * is the connect flow's (the authorize route beside the admin API, and
- * the OAuth callback), which records the grant on the row.
+ * invariant: what is checked here is what an admin can get wrong: a name,
+ * a ceiling, and people who exist (./rules.ts says what those mean).
  *
- * What is checked here is what an admin can get wrong: a name, a ceiling,
- * and people who exist. A group is taken as typed — it takes effect when
- * somebody signs in carrying it, as a connector's audience does.
+ * why: a group is taken as typed, because it takes effect when somebody
+ * signs in carrying it, as a connector's audience does.
  */
 
 import { listSalesforceConnectors } from '@/lib/salesforce-app';
@@ -35,7 +31,6 @@ import {
   type OrganizationAccountProduct,
 } from './rules';
 
-/** The grant provider each product's service account signs in to. */
 export const PROVIDER_OF_PRODUCT: Record<OrganizationAccountProduct, string> = {
   jira: ATLASSIAN,
   jsm: ATLASSIAN_JSM,
@@ -44,14 +39,14 @@ export const PROVIDER_OF_PRODUCT: Record<OrganizationAccountProduct, string> = {
   sharepoint: MICROSOFT,
 };
 
-/** What the pending row of a service account's sign-in carries in `connectorKey`. */
+/** invariant: what the pending row of a service account's sign-in carries in `connectorKey`. */
 const PENDING_PREFIX = 'org-account:';
 
 export function pendingKeyOf(accountId: string): string {
   return `${PENDING_PREFIX}${accountId}`;
 }
 
-/** The account a pending sign-in is for, or null when it is a person's own connect. */
+/** invariant: null when the pending sign-in is a person's own connect. */
 export function accountIdOfPending(connectorKey: string | null): string | null {
   return connectorKey?.startsWith(PENDING_PREFIX)
     ? connectorKey.slice(PENDING_PREFIX.length) || null
@@ -60,9 +55,8 @@ export function accountIdOfPending(connectorKey: string | null): string | null {
 
 export const MAX_NAME_LENGTH = 80;
 
-/** An account as the admin page shows it: the row, and who the service account signed in as. */
 export interface OrganizationAccountView extends OrganizationAccountRecord {
-  /** The service account's own name at the product, once signed in. */
+  /** invariant: the service account's own name at the product; null until signed in. */
   connectedAs: string | null;
 }
 
@@ -73,7 +67,6 @@ export async function listOrganizationAccounts(): Promise<OrganizationAccountVie
   return views;
 }
 
-/** An account with who its service account signed in as, for the page. */
 async function viewOf(account: OrganizationAccountRecord): Promise<OrganizationAccountView> {
   const grant =
     account.provider && account.providerAccountId
@@ -94,7 +87,7 @@ function nameOf(value: unknown): string | null {
   return name.length > 0 && name.length <= MAX_NAME_LENGTH ? name : null;
 }
 
-/** People the admin named who have never signed in here: a typo, most likely. */
+/** why: a person the admin named who has never signed in here is a typo, most likely. */
 async function unknownPeople(subjects: string[]): Promise<string[]> {
   if (subjects.length === 0) return [];
   const known = await getDataStore().identities.listBySubjects(subjects);
@@ -112,7 +105,7 @@ function isUniqueViolation(error: unknown): boolean {
   return isRecord(error) && error.code === '23505';
 }
 
-/** Add an account, not yet signed in. */
+/** invariant: a new account is not yet signed in. */
 export async function createOrganizationAccount(
   body: unknown,
   createdBy: string
@@ -164,7 +157,7 @@ export async function createOrganizationAccount(
   }
 }
 
-/** Change an account's name, ceiling, people or groups; what the body leaves out stays. */
+/** invariant: what the body leaves out stays. */
 export async function updateOrganizationAccount(
   id: string,
   body: unknown
@@ -214,9 +207,10 @@ export async function updateOrganizationAccount(
 }
 
 /**
- * Take the service account's sign-in off an account: the row first, then
- * the grant itself unless another account of ours is the same service
- * account. Whether the grant was revoked.
+ * why: the row first, then the grant itself, unless another account of
+ * ours is the same service account and still needs it.
+ *
+ * invariant: the answer is whether the grant was revoked.
  */
 async function signOut(account: OrganizationAccountRecord): Promise<boolean> {
   if (!account.provider || !account.providerAccountId) return false;
@@ -238,9 +232,9 @@ async function signOut(account: OrganizationAccountRecord): Promise<boolean> {
 }
 
 /**
- * Take an account away. Its service account's sign-in goes with it —
- * unless another account of ours is the same service account (the same
- * sign-in under a different ceiling), which keeps it.
+ * why: the service account's sign-in goes with the account, unless another
+ * account of ours is the same service account (the same sign-in under a
+ * different ceiling), which keeps it.
  */
 export async function removeOrganizationAccount(
   id: string

@@ -1,23 +1,11 @@
 /**
- * The HTTP verbs for code space services and the organization's image
- * allow-list — dispatched from server.ts under `/v1/services/*`, the same
- * bearer-keyed JSON POST shape as every other sandbox operation.
+ * invariant: the service verbs are scoped by (tenantId, subject) like a
+ * checkout; the rule verbs by tenant alone: they are the organization's, and
+ * the web app lets only an operator reach them.
  *
- *   services/start   { subject, name, image, env?, exports? }
- *   services/list    { subject }
- *   services/logs    { subject, name, lines?, since?, match? }
- *   services/tail    { subject, lines?, since?, match? }   every service, one stream
- *   services/stop    { subject, name }
- *   services/rules/list     { tenantId }
- *   services/rules/set      { id?, pattern, note?, registryUsername?, registrySecret?, clearCredential? }
- *   services/rules/delete   { id }
- *   services/rules/restore  { tenantId }
- *
- * The service verbs are scoped by (tenantId, subject) like a checkout;
- * the rule verbs by tenant alone — they are the organization's, and the
- * web app lets only an operator reach them. A registry secret arrives in
- * a `set` body, is sealed here under this worker's key, and is never
- * returned: a listing carries the username only.
+ * security: a registry secret arrives in a `set` body, is sealed here under
+ * this worker's key, and is never returned: a listing carries the username
+ * only.
  */
 
 import type { ServerResponse } from 'node:http';
@@ -46,9 +34,15 @@ import type { ServiceTarget } from './service-store';
 import { logErrorResponse } from './request-log';
 
 export interface ServiceHandlerDeps {
-  /** The manager, when the engine answered at boot; null answers every verb 503. */
+  /**
+   * invariant: null when the engine did not answer at boot, which answers
+   * every verb 503.
+   */
   manager: ServiceManager | null;
-  /** Whether the organization has services on (its settings, with workspaces), asked per request. */
+  /**
+   * invariant: asked per request: the organization's own setting (services on,
+   * with workspaces).
+   */
   enabledFor: () => Promise<boolean>;
 }
 

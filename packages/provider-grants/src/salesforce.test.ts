@@ -1,8 +1,9 @@
 /**
- * The adapter's contract with the orchestrator: GRANT_REVOKED exactly when
- * Salesforce says invalid_grant, REFRESH_FAILED for everything else — plus
- * Salesforce's shapes: the org's own token endpoint, no expires_in, and a
- * refresh token that rotates only when the org turns rotation on.
+ * invariant: GRANT_REVOKED exactly when Salesforce says invalid_grant,
+ * REFRESH_FAILED for everything else.
+ *
+ * vendor: the token endpoint is the org's own, the answer has no expires_in,
+ * and the refresh token rotates only when the org turns rotation on.
  */
 
 import {
@@ -50,7 +51,7 @@ describe('SalesforceAdapter.refreshTokens', () => {
     if (result.ok) {
       expect(result.val.accessToken).toBe('new-access');
       expect(result.val.refreshToken).toBe('refresh-1');
-      // No expires_in: the conservative session length.
+      // why: no expires_in, so the conservative session length applies.
       expect(result.val.expiresAt.getTime()).toBeGreaterThanOrEqual(
         before + SALESFORCE_SESSION_SECONDS * 1000
       );
@@ -104,7 +105,7 @@ describe('endpoints and metadata', () => {
 
   it('trims any run of trailing slashes in linear time', () => {
     expect(salesforceTokenEndpoint('https://acme.my.salesforce.com///')).toBe(ENDPOINT);
-    // A long run of slashes not at the end is where /\/+$/ backtracked.
+    // why: a long run of slashes not at the end is where /\/+$/ backtracked.
     const started = Date.now();
     salesforceTokenEndpoint(`https://acme.my.salesforce.com${'/'.repeat(50_000)}x`);
     expect(Date.now() - started).toBeLessThan(200);

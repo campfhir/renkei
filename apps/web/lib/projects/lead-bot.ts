@@ -1,7 +1,5 @@
 /**
- * Which of a person's bots takes a deliverable when their rule is that
- * their bots take the lead. One bot is that bot. Among several, the
- * organization's model is shown the work and what each bot is for and
+ * invariant: one bot is that bot. Among several, the organization's model
  * names one, or none when the work suits none of them; with no model to
  * ask, nobody is chosen and the work stays with the person. The bot
  * chosen still decides for itself whether the work is its to do.

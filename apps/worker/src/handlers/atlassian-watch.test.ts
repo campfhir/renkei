@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Polling correctness, where the failure mode is silence: a watermark that
- * advances past unprocessed items loses that content permanently, and
- * nothing errors. These assert the two things that prevent it — the overlap
- * window on the query, and the cursor being derived from what was actually
- * ingested rather than from "now".
+ * why: the failure mode of polling is silence. A watermark that advances past
+ * unprocessed items loses that content permanently, and nothing errors. Two
+ * things prevent it: the overlap window on the query, and the cursor being
+ * derived from what was actually ingested rather than from "now".
  *
- * The Atlassian client is left real and `fetch` is stubbed instead, so the
- * JQL and the v2 query string are asserted exactly as they go on the wire.
+ * why: the Atlassian client is left real and `fetch` is stubbed instead, so
+ * the JQL and the v2 query string are asserted exactly as they go on the
+ * wire.
  */
 
 jest.mock('@renkei/knowledge', () => ({
@@ -24,10 +24,8 @@ import { authedFetch } from '@renkei/delegate-client';
 const JIRA_WATCH = '00000000-0000-4000-8000-000000000001';
 const CONFLUENCE_WATCH = '00000000-0000-4000-8000-000000000002';
 
-/** The test's database, which the round writes its cursor and counters back to. */
 const db = useTestDataStore();
 
-/** The watch row's poller state after the round. */
 async function written(id: string) {
   return db.store.contentWatches.getSyncState(id);
 }
@@ -97,7 +95,7 @@ beforeEach(() => {
 
 function access(): AtlassianAccess {
   return {
-    // Reads the global fetch stub lazily, at call time.
+    // why: reads the global fetch stub lazily, at call time.
     auth: authedFetch((url, init) => fetch(url, init), 'atlassian:tenant-1:acct-1'),
     accountId: 'acct-1',
     cloudId: 'cloud-1',
@@ -139,21 +137,20 @@ describe('runWatchSync — jira', () => {
   });
 
   it('asks Jira for field display names in the shape this endpoint requires', async () => {
-    // `expand` on /search/jql is a COMMA-DELIMITED STRING, unlike almost
-    // everywhere else in the API — the spec calls the exception out. Sent as
-    // an array it silently does not expand, the response carries no `names`
-    // map, and every custom field in the indexed document degrades to its
-    // raw id. It shipped that way once.
+    // vendor: `expand` on /search/jql is a comma-delimited string, unlike almost
+    // everywhere else in the API; the spec calls the exception out. Sent as an
+    // array it silently does not expand, the response carries no `names` map,
+    // and every custom field in the indexed document degrades to its raw id. It
+    // shipped that way once.
     responses = [{ issues: [] }];
     await runWatchSync(access(), jiraRow(null));
     const body = calls[0]?.body ?? {};
     expect(typeof body.expand).toBe('string');
     expect(body.expand).toBe('names');
-    // And the fields that carry the document: everything navigable, plus
-    // comments, which are not navigable and must be named.
+
     expect(body.fields).toContain('*navigable');
-    // Neither of these is navigable; asking for `*navigable` alone returns
-    // no comments and no logged time.
+    // vendor: neither of these is navigable. Asking for `*navigable` alone
+    // returns no comments and no logged time.
     expect(body.fields).toContain('comment');
     expect(body.fields).toContain('timetracking');
   });
@@ -184,9 +181,9 @@ describe('runWatchSync — jira', () => {
     responses = [{ issues: [] }];
     await runWatchSync(access(), jiraRow('2026-08-10T12:00:00.000Z'));
     const jql = String((calls[0]?.body ?? {}).jql);
-    // Two minutes before the cursor, in Jira's own JQL timestamp format.
+    // vendor: two minutes before the cursor, in Jira's own JQL timestamp format.
     expect(jql).toContain('updated >= "2026/08/10 11:58"');
-    // And `updated` must lead, matching the ORDER BY.
+    // invariant: `updated` must lead, matching the ORDER BY.
     expect(jql.indexOf('updated >=')).toBeLessThan(jql.indexOf('project ='));
   });
 
@@ -238,7 +235,7 @@ describe('runWatchSync — jira', () => {
     const result = await runWatchSync(access(), jiraRow('2026-08-10T12:00:00.000Z'));
     expect(calls).toHaveLength(0);
     expect(result.items).toBe(0);
-    // The cursor is handed back untouched, not reset.
+    // invariant: the cursor is handed back untouched, not reset.
     expect(result.cursor).toBe('2026-08-10T12:00:00.000Z');
   });
 });
@@ -274,8 +271,8 @@ describe('runWatchSync — confluence', () => {
     ];
     const result = await runWatchSync(access(), confluenceRow('2026-08-09T00:00:00Z'));
     expect(result.items).toBe(1);
-    // The `next` link is never followed — everything past the watermark is
-    // older by construction of the sort.
+    // invariant: the `next` link is never followed. Everything past the watermark
+    // is older by construction of the sort.
     expect(calls).toHaveLength(1);
     expect(result.cursor).toBe('2026-08-10T12:00:00.000Z');
   });
@@ -313,8 +310,8 @@ describe('runWatchSync — confluence', () => {
     expect(type).toBe('ingest.object');
     expect(input.provider).toBe('confluence');
     expect(input.refId).toBe('9');
-    // The title heads the document and the page's own headings nest beneath
-    // it, rather than everything collapsing onto one line as it used to.
+    // why: the title heads the document and the page's own headings nest beneath
+    // it. Everything used to collapse onto one line.
     expect(input.content).toBe('# Runbook\n\nrestart the pod\n\n## Rollback');
     expect(input.sourceAt).toBe('2026-08-10T12:00:00.000Z');
   });

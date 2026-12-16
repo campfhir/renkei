@@ -1,9 +1,9 @@
 /**
- * Preview cards for the two git hosts. Bitbucket and GitHub name the same
- * things differently (workspace/repoSlug/id against owner/repo/number), so
- * each builder reads either shape and says which host it is in the card —
- * the cards themselves are the same for both. (Opening, merging and
- * triggering have hand-written cards next to their tools.)
+ * why: Bitbucket and GitHub name the same things differently
+ * (workspace/repoSlug/id against owner/repo/number), so each builder reads
+ * either shape and says which host it is in the card. The cards themselves
+ * are the same for both. Opening, merging and triggering are not here: they
+ * have hand-written cards next to their tools.
  */
 
 import type { FileChange } from '@/lib/mcp-widgets/src/act-card';
@@ -26,20 +26,19 @@ function hostOf(args: Args): Host {
   return { name: github ? 'GitHub' : 'Bitbucket', repo, pr: text(args.number ?? args.id) };
 }
 
-/** "#12", or "#12 Fix the login" when the title was looked up. */
+/** example: "#12", or "#12 Fix the login" when the title was looked up. */
 const prName = (host: Host, names: Names) =>
   [`#${host.pr}`, named(names, 'pr', host.pr)].filter(Boolean).join(' ');
 
 const prRef = (host: Host, names: Names) =>
   ref(`#${host.pr}`, named(names, 'pr', host.pr) || 'Pull request', host.repo);
 
-/** Bitbucket's person ids (uuid, Atlassian id) are handles; a username or login reads as it is. */
+/** vendor: Bitbucket's person ids (uuid, Atlassian id) are handles; a username or login reads as it is. */
 const isHandle = (value: string) =>
   /^\{?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\}?$/i.test(value) ||
   /^\d+:[0-9a-f-]{8,}$/i.test(value) ||
   /^[0-9a-f]{24}$/i.test(value);
 
-/** Who a grant or revoke is about: the looked-up name, the typed login, or a generic phrase. */
 function whoOf(args: Args, names: Names): string {
   const userId = text(args.userId);
   if (userId) {

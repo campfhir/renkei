@@ -1,32 +1,28 @@
 /**
- * A report's definition as a reader takes it in: its pages, the visuals
- * on each with the fields they show, and the filters at every level
- * (report, page, visual, and what a slicer has selected).
+ * vendor: the REST API names a report's pages and nothing else about what is on
+ * them; the rest is only in the report's own file. So the report is exported as
+ * a .pbix with a live connection (`Export?downloadType=LiveConnect`, the layout
+ * without the model's data) and the layout is read out of that zip.
  *
- * The REST API names a report's pages and nothing else about what is on
- * them; the rest is only in the report's own file. So the report is
- * exported as a .pbix with a live connection (`Export?downloadType=LiveConnect`
- * — the layout without the model's data), and the layout is read out of
- * that zip. A report is saved in one of two formats and both are read:
+ * vendor: a report is saved in one of two formats and both are read. Legacy is
+ * one `Report/Layout` file, UTF-16, with pages as `sections` and each visual's
+ * settings and filters as JSON held in a string. PBIR (the enhanced format) is
+ * a file per page and per visual under `Report/definition/`. Fields and
+ * conditions are Power BI's query expressions in both.
  *
- * - **Legacy**: one `Report/Layout` file, UTF-16, with pages as `sections`
- *   and each visual's settings and filters as JSON held in a string.
- * - **PBIR** (the enhanced format): a file per page and per visual under
- *   `Report/definition/`.
- *
- * Fields and conditions are Power BI's query expressions in both. What
- * this reader does not recognise it says so, in place, rather than guess.
+ * invariant: what this reader does not recognise it says so, in place, and does
+ * not guess.
  */
 
 import JSZip from 'jszip';
 import { asRecord, isRecord } from '@renkei/guards';
 
 export interface ReportFilter {
-  /** What is filtered: `Sales[Region]`, or a measure or aggregation. */
+  /** example: `Sales[Region]`, or a measure or aggregation. */
   field: string;
-  /** Categorical, Advanced, TopN, RelativeDate, …, as Power BI names it. */
+  /** vendor: Categorical, Advanced, TopN, RelativeDate, …, as Power BI names it. */
   kind: string;
-  /** What it keeps, in words; null when nothing is selected (it shows all). */
+  /** invariant: what it keeps, in words; null when nothing is selected (it shows all). */
   condition: string | null;
   hidden: boolean;
   locked: boolean;
@@ -36,7 +32,7 @@ export interface ReportVisual {
   name: string;
   type: string;
   title: string;
-  /** The fields it shows, by role: `Category: Sales[Region]`. */
+  /** example: by role, `Category: Sales[Region]`. */
   fields: { role: string; field: string }[];
   filters: ReportFilter[];
 }
@@ -55,14 +51,12 @@ export interface ReportLayout {
   pages: ReportPage[];
 }
 
-/** The most a .pbix may weigh, zipped, before it is refused. */
+/** invariant: zipped bytes. */
 export const MAX_PBIX_BYTES = 25 * 1024 * 1024;
-/** The most its layout may weigh once unzipped. */
+/** invariant: bytes once unzipped. */
 const MAX_LAYOUT_BYTES = 16 * 1024 * 1024;
 
-// ——— query expressions ———
-
-/** Alias → table, from a query's `From`. */
+/** invariant: alias → table, from a query's `From`. */
 type Sources = Map<string, string>;
 
 function sourcesOf(from: unknown): Sources {
@@ -96,7 +90,7 @@ const AGGREGATIONS = [
   'Variance',
 ];
 
-/** A field expression as `Table[Field]`; '' when it is not one this reads. */
+/** invariant: `Table[Field]`; '' when the expression is not one this reads. */
 export function fieldText(expression: unknown, sources: Sources = new Map()): string {
   const node = asRecord(expression);
   for (const key of ['Column', 'Measure'] as const) {
@@ -118,7 +112,7 @@ export function fieldText(expression: unknown, sources: Sources = new Map()): st
   return '';
 }
 
-/** A literal as Power BI writes it ('North', 10L, 1.5D, datetime'…') as plain text. */
+/** example: Power BI writes literals as 'North', 10L, 1.5D, datetime'…'. */
 export function literalText(raw: unknown): string {
   if (typeof raw !== 'string') return String(raw ?? '');
   const value = raw.trim();
@@ -152,7 +146,6 @@ function valueText(expression: unknown, sources: Sources): string {
 const COMPARISONS = ['=', '>', '>=', '<', '<='];
 const UNREAD = '(a condition Renkei does not read)';
 
-/** One condition of a filter's `Where`, in words. */
 export function conditionText(condition: unknown, sources: Sources = new Map()): string {
   const node = asRecord(condition);
   if (isRecord(node.In)) {
@@ -169,7 +162,7 @@ export function conditionText(condition: unknown, sources: Sources = new Map()):
   }
   if (isRecord(node.Not)) {
     const inner = conditionText(node.Not.Expression, sources);
-    // "x is a, b" negated reads better as "x is not a, b".
+    // why: "x is a, b" negated reads better as "x is not a, b".
     return isRecord(asRecord(node.Not.Expression).In)
       ? inner.replace(' is ', ' is not ')
       : `not (${inner})`;
@@ -204,7 +197,7 @@ export function conditionText(condition: unknown, sources: Sources = new Map()):
   return UNREAD;
 }
 
-/** A filter's query (`{ From, Where }`) in words; null when it keeps everything. */
+/** invariant: null when the filter keeps everything. */
 function whereText(filter: unknown): string | null {
   const query = asRecord(filter);
   if (!Array.isArray(query.Where) || query.Where.length === 0) return null;
@@ -214,7 +207,7 @@ function whereText(filter: unknown): string | null {
   );
 }
 
-/** One entry of a filters list, either format: legacy names the field `expression`, PBIR `field`. */
+/** vendor: legacy names the field `expression`, PBIR `field`. */
 function filterOf(raw: unknown): ReportFilter | null {
   const entry = asRecord(raw);
   const query = asRecord(entry.filter);
@@ -222,7 +215,8 @@ function filterOf(raw: unknown): ReportFilter | null {
   if (!field) return null;
   const kind = typeof entry.type === 'string' ? entry.type : 'Categorical';
   let condition = whereText(entry.filter);
-  // A Top N filter's rule is a subquery, not a Where the words above cover.
+  // vendor: a Top N filter's rule is a subquery, not a Where the words above
+  // cover.
   if (condition === null && kind === 'TopN' && isRecord(entry.filter)) condition = UNREAD;
   return {
     field,
@@ -239,7 +233,10 @@ function filtersOf(list: unknown): ReportFilter[] {
     : [];
 }
 
-/** JSON held in a string (the legacy layout nests it that way); {} or [] when it is not. */
+/**
+ * vendor: the legacy layout nests JSON in a string. The fallback ({} or []) is
+ * returned when the value is not one.
+ */
 function parseNested(value: unknown, fallback: unknown): unknown {
   if (typeof value !== 'string') return value ?? fallback;
   try {
@@ -249,7 +246,6 @@ function parseNested(value: unknown, fallback: unknown): unknown {
   }
 }
 
-/** A visual's title, when its author typed one. */
 function titleOf(objects: unknown): string {
   const title = asRecord(objects).title;
   const properties = Array.isArray(title) ? asRecord(asRecord(title[0]).properties) : {};
@@ -257,7 +253,7 @@ function titleOf(objects: unknown): string {
   return typeof literal === 'string' ? literalText(literal).replace(/^"|"$/g, '') : '';
 }
 
-/** The field a condition is about: the first one it names. */
+/** invariant: the first field the condition names. */
 function conditionField(condition: unknown, sources: Sources): string {
   const node = asRecord(condition);
   if (isRecord(node.In) && Array.isArray(node.In.Expressions)) {
@@ -274,7 +270,6 @@ function conditionField(condition: unknown, sources: Sources): string {
   return '';
 }
 
-/** What a slicer has selected, as a filter on its own field. */
 function slicerSelection(objects: unknown): ReportFilter[] {
   const general = asRecord(objects).general;
   const properties = Array.isArray(general) ? asRecord(asRecord(general[0]).properties) : {};
@@ -287,13 +282,11 @@ function slicerSelection(objects: unknown): ReportFilter[] {
   ];
 }
 
-// ——— legacy: Report/Layout ———
-
 function legacyVisual(raw: unknown): ReportVisual | null {
   const container = asRecord(raw);
   const config = asRecord(parseNested(container.config, {}));
   const single = asRecord(config.singleVisual);
-  if (!single.visualType) return null; // a group or an empty container
+  if (!single.visualType) return null; // why: a group or an empty container
   const query = asRecord(single.prototypeQuery);
   const sources = sourcesOf(query.From);
   const selected = new Map<string, string>();
@@ -331,7 +324,7 @@ function readLegacy(layout: Record<string, unknown>): ReportLayout {
       return {
         name: String(section.name ?? ''),
         displayName: String(section.displayName ?? section.name ?? ''),
-        // visibility 1 is "hidden in view mode".
+        // vendor: visibility 1 is "hidden in view mode".
         hidden: config.visibility === 1,
         filters: filtersOf(parseNested(section.filters, [])),
         visuals: containers
@@ -342,11 +335,9 @@ function readLegacy(layout: Record<string, unknown>): ReportLayout {
   return { format: 'legacy', filters: filtersOf(parseNested(layout.filters, [])), pages };
 }
 
-// ——— PBIR: Report/definition/… ———
-
 function pbirVisual(raw: Record<string, unknown>): ReportVisual | null {
   const visual = asRecord(raw.visual);
-  if (!visual.visualType) return null; // a visual group
+  if (!visual.visualType) return null; // why: a visual group
   const fields: { role: string; field: string }[] = [];
   for (const [role, state] of Object.entries(asRecord(asRecord(visual.query).queryState))) {
     const projections = asRecord(state).projections;
@@ -399,8 +390,6 @@ function readPbir(files: Map<string, Record<string, unknown>>): ReportLayout {
   return { format: 'pbir', filters: filtersOf(asRecord(report.filterConfig).filters), pages };
 }
 
-// ——— the file ———
-
 function parseJson(text: string): Record<string, unknown> | null {
   try {
     const parsed: unknown = JSON.parse(text.charCodeAt(0) === 0xfeff ? text.slice(1) : text);
@@ -410,20 +399,20 @@ function parseJson(text: string): Record<string, unknown> | null {
   }
 }
 
-/** The legacy layout's bytes as text: UTF-16LE, with or without a mark. */
+/** vendor: the legacy layout is UTF-16LE, with or without a byte order mark. */
 function utf16(bytes: Uint8Array): string {
   return new TextDecoder('utf-16le').decode(bytes);
 }
 
 /**
- * A report's layout out of its .pbix; a string says why it could not be
- * read (not a zip, no layout in it, a paginated report's .rdl).
+ * invariant: a string says why the layout could not be read (not a zip, no
+ * layout in it, a paginated report's .rdl).
  */
 export async function readPbixLayout(bytes: Uint8Array): Promise<ReportLayout | string> {
   if (bytes.length > MAX_PBIX_BYTES) {
     return `The report's file is larger than ${MAX_PBIX_BYTES / 1024 / 1024} MB; open it in Power BI instead.`;
   }
-  // A paginated report exports as .rdl (XML), not a zip.
+  // vendor: a paginated report exports as .rdl (XML), not a zip.
   if (bytes[0] !== 0x50 || bytes[1] !== 0x4b) {
     return 'Power BI exported something other than a .pbix file — a paginated report (.rdl) has no pages and filters to read this way.';
   }
@@ -472,7 +461,7 @@ function filterLine(filter: ReportFilter): string {
   );
 }
 
-/** The layout as text a model reads; `page` keeps one page (by name or display name). */
+/** invariant: `page` keeps one page, by name or display name. */
 export function layoutText(layout: ReportLayout, page?: string): string {
   const wanted = page?.trim().toLowerCase();
   const pages = wanted

@@ -1,10 +1,3 @@
-/**
- * MCP Tools Registry
- *
- * Central registry for all available MCP tools.
- * Tools are organized by product/service for modularity.
- */
-
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from './common';
 import { registerJiraTools } from './jira';
@@ -17,8 +10,8 @@ export type { MCPToolContext };
 export { ok, okWithLink, toolError, cacheUserDisplayName } from './common';
 
 /**
- * Register the Jira tools on `server` and the Jira Service Management
- * tools on `jsmServer`: two connectors, each behind its own gate.
+ * invariant: two connectors, each behind its own gate: the Jira tools on
+ * `server`, the Jira Service Management tools on `jsmServer`.
  */
 export async function registerAllTools(
   server: McpServer,
@@ -30,8 +23,8 @@ export async function registerAllTools(
     context,
     oauthJiraAuth(context)
   );
-  // JSM/Ops tools run on the second Atlassian app's grant when the caller
-  // has connected it — its own grant, cloud id, and scope gates. Without
+  // why: JSM/Ops tools run on the second Atlassian app's grant when the caller
+  // has connected it, with its own grant, cloud id and scope gates. Without
   // one, they fall back to the main grant (the pre-split single-app shape).
   const jsmContext: MCPToolContext = context.jsmGrant
     ? {
@@ -39,7 +32,7 @@ export async function registerAllTools(
         jiraAuth: context.jsmGrant.auth,
         accountId: context.jsmGrant.accountId,
         cloudId: context.jsmGrant.cloudId,
-        // The gateway may be pointed at a stand-in (JIRA_ADMIN_API_BASE_URL),
+        // why: the gateway may be pointed at a stand-in (JIRA_ADMIN_API_BASE_URL),
         // as jira-admin/client.ts does, for the browser suite.
         apiBaseUrl: `${JIRA_ADMIN_API_BASE}/${context.jsmGrant.cloudId}`,
         grantedScopes: context.jsmGrant.scopes,

@@ -1,13 +1,3 @@
-/**
- * A chat's key through the chat's own doors, against a real database
- * (skipped without DATABASE_URL): a new chat is born with a key, its
- * owner's rows go under it, sharing lets the grantee open exactly those
- * rows, revoking shuts them out again, a chat without a key mints one on
- * its owner's first access (wrapped for its existing viewers) and reads as
- * "no key" to a viewer until then, and deleting the chat takes the key
- * with it. The same for a space's instructions and memory.
- */
-
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { isResourceEncrypted } from '@renkei/crypto';
@@ -26,7 +16,7 @@ import { appendSpaceMemory, readSpaceMemory } from './memory';
 import { appendUserMemory, readUserMemory } from './user-memory';
 import { searchChatMessages } from './search';
 
-// The delegate is the one process that holds keys; the web app reaches it
+// why: the delegate is the one process that holds keys; the web app reaches it
 // over HTTP, so these tests run it in-process on a loopback port, one per
 // describe block (each block opens and closes its own database pool).
 import { useTestDelegate } from '@/lib/test-support/delegate';
@@ -45,15 +35,13 @@ maybe('chat and space keys through the chat', () => {
     kind,
     resourceId: id,
   });
-  /** The chat's rows as stored, sealed, in order. */
+
   const rawContent = async (id: string) =>
     (await getDataStore().chatThreads.listMessages(id)).map((row) => row.content);
   const texts = (rows: Awaited<ReturnType<typeof listMessages>>) =>
     rows.map((row) => row.blocks.map((b) => (b.type === 'text' ? b.text : `[${b.type}]`)).join(''));
 
   beforeAll(async () => {
-    // The owner and the friend hold keys, as their browsers would have
-    // enrolled them; the stranger never enrolled and holds nothing.
     await delegate.enroll(owner);
     await delegate.enroll(friend);
   });
@@ -112,13 +100,13 @@ maybe('chat and space keys through the chat', () => {
     expect(access?.via).toBe('grant');
     if (!access) return;
     expect(texts(await listMessages(chatId, access.cipher))).toEqual(['the quarterly numbers']);
-    // The content itself did not move: still one row, under the one key.
+
     const [stored] = await rawContent(chatId);
     expect(stored).toContain(`renc2:${access.cipher.keyId}:`);
   });
 
   it('a grant whose rewrap never landed is healed on the grantee’s first read', async () => {
-    // Healing seals the key to the grantee's public key, so the grantee
+    // why: healing seals the key to the grantee's public key, so the grantee
     // must hold one: the stranger enrolls now, the way their browser would.
     await delegate.enroll(stranger);
     await grantResourceAccess(owner, 'chat', chatId, {
@@ -126,7 +114,7 @@ maybe('chat and space keys through the chat', () => {
       role: 'viewer',
       expiresAt: null,
     });
-    // No shareKey: the access row exists, the wrapping does not.
+    // why: no shareKey: the access row exists, the wrapping does not.
     expect((await openResourceKey(ref(chatId), stranger)).ok).toBe(false);
     const access = await resolveChatAccess(stranger, chatId);
     expect(access?.via).toBe('grant');
@@ -136,7 +124,6 @@ maybe('chat and space keys through the chat', () => {
   });
 
   it('revoking the share forgets the wrapping; the owner is untouched', async () => {
-    // The grant as the owner's "who has access" list shows it.
     const grant = (await getDataStore().resourceGrants.listForOwner(owner, 'chat', chatId)).find(
       (row) => row.granteeSubject === friend
     );
@@ -150,7 +137,7 @@ maybe('chat and space keys through the chat', () => {
   });
 
   it('a chat without a key reads as "no key" to a viewer until its owner mints one', async () => {
-    // A chat inserted outside the app (the sweep's starting point).
+    // why: a chat inserted outside the app is the sweep's starting point.
     const bareId = await getDataStore().chats.create({
       ownerSubject: owner,
       spaceId: null,
@@ -167,7 +154,7 @@ maybe('chat and space keys through the chat', () => {
     const asViewer = await resolveChatAccess(friend, bareId);
     expect(asViewer?.cipher.keyId).not.toBeNull();
     if (!asViewer) return;
-    // Opening as the owner minted the key (and wrapped it for the viewer).
+
     expect((await listResourceKeyHolders(ref(bareId))).map((h) => h.holder).sort()).toEqual(
       [friend, owner].sort()
     );
@@ -185,15 +172,15 @@ maybe('chat and space keys through the chat', () => {
     });
     expect(texts(await listMessages(bareId, asViewer.cipher))).toEqual(['after keys']);
 
-    // Search opens each chat with the viewer's own cipher.
+    // why: search opens each chat with the viewer's own cipher.
     const chats = [await getChatRow(chatId), await getChatRow(bareId)].flatMap((chat) =>
       chat ? [chat] : []
     );
     const ciphers = await chatCiphersFor(friend, chats);
     const hits = await searchChatMessages([chatId, bareId], 'after keys', ciphers);
     expect(hits.map((hit) => hit.chatId)).toEqual([bareId]);
-    // The chat the friend was unshared from matches nothing for them.
-    expect(ciphers.get(chatId)?.keyId).not.toBeNull(); // opened as its owner (no grant) — see chatCiphersFor
+
+    expect(ciphers.get(chatId)?.keyId).not.toBeNull(); // why: opened as its owner (no grant), see chatCiphersFor
   });
 
   it('a space’s instructions and memory are under the space’s key, shared with it', async () => {
@@ -223,7 +210,6 @@ maybe('chat and space keys through the chat', () => {
       cipher: asOwner.cipher,
     });
 
-    // A grantee opens both through the share's wrapping.
     await grantResourceAccess(owner, 'space', spaceId, {
       granteeSubject: friend,
       role: 'viewer',
@@ -237,7 +223,7 @@ maybe('chat and space keys through the chat', () => {
     expect(openSpaceInstructions(after, asFriend.cipher)).toBe('Cite twice.');
     const memory = await readSpaceMemory(spaceId, asFriend.cipher);
     expect(memory.entries.map((entry) => entry.content)).toEqual(['The ledger closes on the 5th.']);
-    // Nobody else resolves.
+
     expect(await resolveSpaceAccess(stranger, spaceId)).toBeNull();
   });
 
@@ -248,7 +234,7 @@ maybe('chat and space keys through the chat', () => {
       chatId: null,
     });
     const stored = await getDataStore().userMemory.list(owner, 10);
-    // Under the person's user key alone (`upriv1:`), never the automation key.
+    // security: under the person's user key alone (`upriv1:`), never the automation key.
     expect(stored.map((row) => row.content.startsWith('upriv1:'))).toEqual([true]);
     expect((await readUserMemory(owner)).entries.map((e) => e.content)).toEqual(['prefers tables']);
     expect((await readUserMemory(friend)).entries).toEqual([]);

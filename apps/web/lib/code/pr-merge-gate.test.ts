@@ -1,5 +1,3 @@
-/** When a chat may merge a pull request, from what the host reports about it. */
-
 import { mergeRefusal, pipelineVerdict, type PrSnapshot } from './pr-merge-gate';
 
 const green: PrSnapshot = {

@@ -1,7 +1,6 @@
 /**
- * The chat's client-side calls, typed once. Every function returns the
- * fetch helpers' `{ data, error }` values — a form shows a message, it
- * never throws.
+ * invariant: every function returns the fetch helpers' `{ data, error }`
+ * values. A form shows a message, it never throws.
  */
 
 import type { McpToolResult } from '@renkei/mcp-client';
@@ -33,9 +32,9 @@ import type { AgentAskView, AskableAgent, ChatMember, SpaceTeamMember } from './
 const base = () => `/api/chat`;
 
 /**
- * The browser's IANA zone, sent with every prompt so the model knows the
- * person's local day and time instead of guessing it (from an office
- * address, say). Undefined where Intl cannot say.
+ * why: the browser's IANA zone is sent with every prompt so the model knows the
+ * person's local day and time instead of guessing it (from an office address,
+ * say).
  */
 function browserTimeZone(): string | undefined {
   try {
@@ -48,7 +47,6 @@ function browserTimeZone(): string | undefined {
 export const chatClient = {
   sidebar: () => getJson<ChatSidebarData>(`${base()}/chats`),
 
-  /** The composer's inputs — models, uploads, voice — for a box that opens on any page. */
   composerSetup: () =>
     getJson<{
       models: ModelOption[];
@@ -57,22 +55,16 @@ export const chatClient = {
       voice: VoiceAvailability | null;
     }>(`${base()}/composer-setup`),
 
-  /** The next page of the viewer's own chats older than `before` — the sidebar's "Load more". */
   moreChats: (before: string) =>
     getJson<{ chats: ChatSidebarData['chats']; nextBefore: string | null }>(
       `${base()}/chats/more?${new URLSearchParams({ before }).toString()}`
     ),
 
-  /** The listed chats whose messages contain `query`, with a snippet each. */
   searchChats: (query: string) =>
     getJson<{ query: string; hits: ChatSearchHit[] }>(
       `${base()}/chats/search?${new URLSearchParams({ q: query }).toString()}`
     ),
 
-  /**
-   * The chat's task list, what it is suspended on, the turn running now
-   * (tasks dialog) and when the chat was last touched.
-   */
   getTasks: (chatId: string) =>
     getJson<{
       tasks: ChatTaskView[];
@@ -81,10 +73,8 @@ export const chatClient = {
       updatedAt: string;
     }>(`${base()}/chats/${chatId}/tasks`),
 
-  /** The task list as a Markdown file, for a download link. */
   tasksMarkdownUrl: (chatId: string) => `${base()}/chats/${chatId}/tasks?format=markdown`,
 
-  /** The person completes or cancels one task; the list as it now stands. */
   actOnTask: (chatId: string, taskId: string, action: 'complete' | 'cancel') =>
     sendJsonFull<{ tasks: ChatTaskView[] }>(
       `${base()}/chats/${chatId}/tasks/${encodeURIComponent(taskId)}`,
@@ -92,35 +82,36 @@ export const chatClient = {
       { action }
     ),
 
-  /** The person deletes one task with its subtasks. */
+  /** invariant: a task's subtasks are deleted with it. */
   deleteTask: (chatId: string, taskId: string) =>
     sendJsonFull<{ tasks: ChatTaskView[] }>(
       `${base()}/chats/${chatId}/tasks/${encodeURIComponent(taskId)}`,
       'DELETE'
     ),
 
-  /** A sub-agent's run — its task, progress, report and full transcript — by the delegating call. */
   getSubagentRun: (chatId: string, toolUseId: string) =>
     getJson<{ run: SubagentRunView }>(
       `${base()}/chats/${chatId}/subagents/${encodeURIComponent(toolUseId)}`
     ),
 
-  /** What the chat has going on in the background: its sub-agents, its sleep and the pull requests it watches. */
   getBackground: (chatId: string) =>
     getJson<ChatBackgroundView>(`${base()}/chats/${chatId}/background`),
 
-  /** End the chat's sleep now; `woken` false when it was not asleep. */
+  /** invariant: `woken` is false when the chat was not asleep. */
   wakeSleep: (chatId: string) =>
     sendJsonFull<{ woken: boolean }>(`${base()}/chats/${chatId}/background/wake`, 'POST'),
 
-  /** Stop watching a pull request: nothing more arriving on it wakes the chat. Owner only. */
+  /**
+   * invariant: owner only. Once stopped, nothing more arriving on the pull
+   * request wakes the chat.
+   */
   stopWatch: (chatId: string, watchId: string) =>
     sendJsonFull(
       `${base()}/chats/${chatId}/background/watches/${encodeURIComponent(watchId)}/stop`,
       'POST'
     ),
 
-  /** Stop one sub-agent that is still working; the rest of the turn carries on. Owner only. */
+  /** invariant: owner only. The rest of the turn carries on. */
   stopSubagentRun: (chatId: string, toolUseId: string) =>
     sendJsonFull(
       `${base()}/chats/${chatId}/subagents/${encodeURIComponent(toolUseId)}/stop`,
@@ -128,8 +119,8 @@ export const chatClient = {
     ),
 
   /**
-   * A new chat, in a space or not. In a code space each chat works
-   * in a worktree of its own, so any number may be open at once.
+   * invariant: in a code space each chat works in a worktree of its own, so any
+   * number may be open at once.
    */
   createChat: (input: { spaceId?: string | null }) =>
     sendJsonFull<{ chatId: string; llmModelId?: string | null; code?: string }>(
@@ -149,7 +140,7 @@ export const chatClient = {
       toolConfig?: { connectors: string[] } | null;
       thinkingEnabled?: boolean;
       autoMode?: boolean;
-      /** Only while the chat is empty (lib/chat/temporary.ts). */
+      /** invariant: settable only while the chat is empty (lib/chat/temporary.ts). */
       temporary?: boolean;
       archived?: boolean;
     }
@@ -157,8 +148,7 @@ export const chatClient = {
 
   deleteChat: (chatId: string) => sendJsonFull(`${base()}/chats/${chatId}`, 'DELETE'),
 
-  /** The chat spaces a chat can be moved into. */
-  /** The agents this person may ask from a chat; `spaceId` puts its team first. */
+  /** invariant: `spaceId` puts that space's team first. */
   askableAgents: (spaceId: string | null, chatId: string | null = null) => {
     const query = new URLSearchParams();
     if (spaceId) query.set('spaceId', spaceId);
@@ -167,7 +157,6 @@ export const chatClient = {
     return getJson<{ agents: AskableAgent[] }>(`${base()}/agents${search ? `?${search}` : ''}`);
   },
 
-  /** The bots in a chat. */
   chatMembers: (chatId: string) =>
     getJson<{ members: ChatMember[] }>(`${base()}/chats/${chatId}/members`),
 
@@ -182,13 +171,11 @@ export const chatClient = {
       'DELETE'
     ),
 
-  /** What the agent a chat_ask_agent call asked is doing, and its reply once it has one. */
   agentAsk: (chatId: string, toolUseId: string) =>
     getJson<{ ask: AgentAskView }>(
       `${base()}/chats/${chatId}/agent-asks/${encodeURIComponent(toolUseId)}`
     ),
 
-  /** A chat space's team. */
   spaceTeam: (spaceId: string) =>
     getJson<{ team: SpaceTeamMember[] }>(`/api/spaces/${spaceId}/agents`),
 
@@ -222,9 +209,9 @@ export const chatClient = {
       attachmentIds: string[];
       llmModelId?: string | null;
       voice?: boolean;
-      /** The agent the message is addressed to (the composer's @-mention). */
+      /** invariant: the agent the message is addressed to (the composer's @-mention). */
       agentId?: string | null;
-      /** The send's id, the same on every try of it (chat_turns.send_id). */
+      /** invariant: the same on every try of one send (chat_turns.send_id). */
       sendId?: string;
     }
   ) =>
@@ -233,15 +220,19 @@ export const chatClient = {
       timeZone: browserTimeZone(),
     }),
 
-  /** Save the composer's unsent text; empty clears it. `keepalive` lets a save finish while the page unloads. */
+  /**
+   * invariant: empty text clears the draft.
+   *
+   * why: `keepalive` lets a save finish while the page unloads.
+   */
   saveDraft: (chatId: string, text: string, keepalive = false) =>
     sendJsonFull(`${base()}/chats/${chatId}/draft`, 'PUT', { text }, keepalive),
 
-  /** Replace the chat's held sends with `queue` — the whole list, so a stale write cannot resurrect a sent one. */
+  /** why: the whole list replaces the held sends, so a stale write cannot resurrect a sent one. */
   saveQueue: (chatId: string, queue: QueuedSend[]) =>
     sendJsonFull(`${base()}/chats/${chatId}/queue`, 'PUT', { queue }),
 
-  /** Resend a prompt (text null = as it was), removing the replies after it. */
+  /** invariant: `text` null resends the prompt as it was. The replies after it are removed. */
   resend: (
     chatId: string,
     messageId: string,
@@ -259,7 +250,6 @@ export const chatClient = {
       { ...input, timeZone: browserTimeZone() }
     ),
 
-  /** The person's connected network shares, for copying a file out. */
   shares: () =>
     getJson<{
       shares: {
@@ -285,7 +275,6 @@ export const chatClient = {
   cancelTurn: (chatId: string, turnId: string) =>
     sendJsonFull(`${base()}/chats/${chatId}/turns/${turnId}/cancel`, 'POST'),
 
-  /** Answer the tool call a turn is waiting on: allow once, always, or deny. */
   decideToolPermission: (
     chatId: string,
     turnId: string,
@@ -298,10 +287,12 @@ export const chatClient = {
       { toolUseId, decision }
     ),
 
-  /** Every decision that applies to tools in this chat: its own, the person's always-lists, and the locks. */
   toolAnswers: (chatId: string) => getJson<unknown>(`${base()}/chats/${chatId}/tool-answers`),
 
-  /** Block a tool, a reading one included: on this chat's lists, or on the person's own (every chat). */
+  /**
+   * invariant: scope `chat` writes this chat's lists, `always` the person's
+   * own, which hold in every chat. A reading tool can be blocked too.
+   */
   setTool: (
     chatId: string,
     tool: string,
@@ -310,7 +301,10 @@ export const chatClient = {
   ) =>
     sendJsonFull<unknown>(`${base()}/chats/${chatId}/tool-answers`, 'PUT', { tool, rule, scope }),
 
-  /** Take one decision back: off this chat's lists, or off the person's own for this kind of chat. */
+  /**
+   * invariant: scope `always` takes the decision off the person's own list for
+   * this kind of chat only.
+   */
   resetToolAnswer: (chatId: string, tool: string, scope: 'chat' | 'always') =>
     sendJsonFull<unknown>(`${base()}/chats/${chatId}/tool-answers`, 'PUT', {
       tool,
@@ -318,7 +312,6 @@ export const chatClient = {
       scope,
     }),
 
-  /** What this person decided ahead of time about the chat's act tools (permission-prefs.ts). */
   toolPermissions: () =>
     getJson<{ alwaysAllow: string[]; alwaysDeny: string[] }>(`${base()}/tool-permissions`),
 
@@ -332,8 +325,7 @@ export const chatClient = {
       { ...prefs, kind }
     ),
 
-  /** Force a compaction pass now — /compact, or "compact this chat" picked from the prompt picker. */
-  /** Start a compaction pass; `sendId` is the same on every try of it. */
+  /** invariant: `sendId` is the same on every try of one compaction. */
   compact: (chatId: string, sendId?: string) =>
     sendJsonFull<{ turnId: string; code?: string }>(
       `${base()}/chats/${chatId}/compact`,
@@ -342,32 +334,32 @@ export const chatClient = {
     ),
 
   streamUrl: (chatId: string, turnId: string) => `${base()}/chats/${chatId}/turns/${turnId}/stream`,
-  /** The chat's watch (`…/watch`, lib/chat/watch.ts): a local chat hears of its machine there. */
+
   watchUrl: (chatId: string) => `${base()}/chats/${chatId}/watch`,
 
-  /** The models to pick from, each marked when this person is at a token limit for it. */
   models: () => getJson<{ models: ModelOption[] }>(`${base()}/models`),
 
   connectors: () =>
     getJson<{
       connectors: ConnectorOption[];
       core: string[];
-      /** Where a code space starts when the person has no code default of their own. */
+      /** invariant: where a code space starts when the person has no code default of their own. */
       codeDefault?: string[];
-      /** The person's saved default for new code spaces, if any. */
+
       userCodeDefault?: { connectors: string[] } | null;
       userDefault: { connectors: string[] } | null;
     }>(`${base()}/tools`),
 
-  /** Save (or, with null, clear) this person's default chat toolset. */
-  /** Save or clear one of the person's defaults: for new chats, or for new code spaces. */
+  /**
+   * invariant: null clears the default. `kind` says which one: for new chats,
+   * or for new code spaces.
+   */
   setDefaultTools: (connectors: string[] | null, kind: 'chat' | 'code' = 'chat') =>
     sendJsonFull<{ userDefault: { connectors: string[] } | null }>(`${base()}/tools`, 'PUT', {
       userDefault: connectors ? { connectors } : null,
       kind,
     }),
 
-  /** A chat's own file, or a space's: sent in parts (lib/uploads/send-upload.ts). */
   uploadAttachment: async (
     home: { chatId: string } | { spaceId: string },
     file: File
@@ -376,7 +368,6 @@ export const chatClient = {
     return { data: sent.data?.attachment ?? null, error: sent.error };
   },
 
-  /** OCRs unsent files that came up needs_ocr; returns each one's new status. */
   ocrAttachments: async (
     chatId: string,
     attachmentIds: string[]
@@ -412,21 +403,23 @@ export const chatClient = {
   deleteAttachment: (attachmentId: string) =>
     sendJsonFull(`${base()}/attachments/${attachmentId}`, 'DELETE'),
 
-  /** A space editor lets go of a file someone else owns: detached, not deleted. */
+  /**
+   * invariant: a space editor letting go of a file someone else owns detaches
+   * it and does not delete it.
+   */
   detachAttachment: (attachmentId: string, spaceId: string) =>
     sendJsonFull(
       `${base()}/attachments/${attachmentId}?${new URLSearchParams({ spaceId }).toString()}`,
       'DELETE'
     ),
 
-  // ---- Artifacts (lib/chat/artifact-routes.ts) ----
-
-  /** The viewer's library: what they own and what was shared with them. */
-  /** The whole library at once — the attach picker's; the Artifacts page reads pages through its own URL. */
+  /**
+   * why: the whole library at once is what the attach picker needs. The
+   * Artifacts page reads pages through its own URL.
+   */
   artifacts: () =>
     getJson<{ artifacts: LibraryItem[]; uploads: boolean }>(`${base()}/artifacts?all=1`),
 
-  /** The artifacts whose name or contents say `query`: the library's own search, for the top bar. */
   findArtifacts: (query: string) =>
     getJson<{ artifacts: LibraryItem[] }>(
       `${base()}/artifacts?${new URLSearchParams({ q: query }).toString()}`
@@ -440,7 +433,7 @@ export const chatClient = {
       grants: GrantView[];
     }>(`${base()}/artifacts/${artifactId}`),
 
-  /** Upload into the library (no home), a space, or a chat; `keep` makes a chat upload an artifact too. */
+  /** invariant: no home uploads into the library. `keep` makes a chat upload an artifact too. */
   uploadArtifact: async (
     home: { spaceId?: string; chatId?: string; keep?: boolean; mode?: 'always' | 'on_demand' },
     file: File,
@@ -456,14 +449,14 @@ export const chatClient = {
     };
   },
 
-  /** Starts OCR on a file the owner holds; the read goes on in the background. */
+  /** invariant: this only starts the OCR; the read goes on in the background. */
   startArtifactOcr: (artifactId: string) =>
     sendJsonFull(`${base()}/artifacts/${artifactId}/ocr`, 'POST', {}),
 
   renameArtifact: (artifactId: string, filename: string) =>
     sendJsonFull(`${base()}/artifacts/${artifactId}`, 'PATCH', { filename }),
 
-  /** The owner replaces the bytes; attachments and shares stay. */
+  /** invariant: owner only. Attachments and shares stay. */
   replaceArtifact: async (artifactId: string, file: File): Promise<{ error: string | null }> => {
     const query = new URLSearchParams({
       filename: file.name,
@@ -492,11 +485,14 @@ export const chatClient = {
     }
   },
 
-  /** Owner: deletes for everyone. Shared with: takes it off their list. */
+  /**
+   * invariant: for the owner this deletes the artifact for everyone. For
+   * someone it was shared with, it only takes it off their list.
+   */
   deleteArtifact: (artifactId: string) =>
     sendJsonFull<{ outcome: 'deleted' | 'left' }>(`${base()}/artifacts/${artifactId}`, 'DELETE'),
 
-  /** Many files at once: taken as a job the server works through after answering. */
+  /** invariant: taken as a job the server works through after answering. */
   startArtifactBulk: (
     request:
       | { action: 'delete' | 'ocr'; artifactIds: string[] }
@@ -508,7 +504,6 @@ export const chatClient = {
         }
   ) => sendJsonFull<{ jobId: string }>(`${base()}/artifacts/bulk`, 'POST', request),
 
-  /** Closes a finished bulk job's line on the library page. */
   dismissArtifactBulk: (jobId: string) =>
     sendJsonFull(`${base()}/artifacts/bulk/${jobId}`, 'DELETE'),
 
@@ -522,7 +517,8 @@ export const chatClient = {
     artifactId: string,
     input: { filename?: string; attachSpaceId?: string | null; mode?: 'always' | 'on_demand' }
   ) =>
-    // A file over the direct limit answers with the transfer making the copy.
+    // invariant: a file over the direct limit answers with the transfer making
+    // the copy, not an artifact id.
     sendJsonFull<{ artifactId?: string; transfer?: { id: string } }>(
       `${base()}/artifacts/${artifactId}/copy`,
       'POST',
@@ -553,7 +549,7 @@ export const chatClient = {
     sendJsonFull(`/api/spaces/${spaceId}/artifacts/${artifactId}`, 'DELETE'),
 
   attachmentUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}`,
-  /** The text the file holds (its OCR read, or the text it had), as a download. */
+
   attachmentTextUrl: (attachmentId: string) => `${base()}/attachments/${attachmentId}/text`,
 
   grants: (kind: ResourceKind, resourceId: string) =>
@@ -574,22 +570,19 @@ export const chatClient = {
     ),
 
   /**
-   * The HTML document of one chat_show_mockup call (mockup-card.tsx's iframe
-   * src), drawn for `theme` when the mockup follows one.
+   * invariant: `theme` matters only when the mockup follows one.
    */
   mockupUrl: (chatId: string, toolUseId: string, theme: 'light' | 'dark' = 'light') =>
     `${base()}/chats/${chatId}/mockups/${encodeURIComponent(toolUseId)}` +
     (theme === 'dark' ? '?theme=dark' : ''),
 
-  /** Where a widget card's `ui://` resource HTML is served (widget-card.tsx's iframe src). */
   widgetResourceUrl: (resourceUri: string) =>
     `${base()}/widgets?${new URLSearchParams({ uri: resourceUri }).toString()}`,
 
   /**
-   * A card's confirm button, run for real (widget-card.tsx's `tools/call`
-   * proxy). `stateKey` — the card's own persistence key — lets the server
-   * refuse the call when another device already decided this exact card,
-   * rather than running a non-idempotent confirm tool a second time.
+   * why: `stateKey`, the card's own persistence key, lets the server refuse the
+   * call when another device already decided this exact card, rather than
+   * running a non-idempotent confirm tool a second time.
    */
   confirmWidgetTool: (
     chatId: string,
@@ -604,8 +597,7 @@ export const chatClient = {
     }),
 
   /**
-   * A card's decision, once it finishes (bridge.ts's `reportDecision`) —
-   * recorded so the same card, opened on another device or after a reload,
+   * why: recorded so the same card, opened on another device or after a reload,
    * shows this receipt instead of live Confirm/Cancel buttons.
    */
   reportWidgetDecision: (
@@ -621,12 +613,10 @@ export const chatClient = {
     }),
 
   /**
-   * A card's `ui/update-model-context` — recorded as a note and, when the
-   * chat can take one, the user row of a new turn the model answers at
-   * once (`turn` carries the ids to stream from; null when only the note
-   * was written, including when `stateKey` names a card whose reply still
-   * has an undecided sibling — the model answers once every card in that
-   * reply has one, not once per card).
+   * invariant: `turn` is null when only the note was written. That includes a
+   * `stateKey` naming a card whose reply still has an undecided sibling: the
+   * model answers once every card in that reply has a decision, not once per
+   * card.
    */
   appendWidgetModelContext: (chatId: string, text: string, stateKey?: string) =>
     sendJsonFull<WidgetModelContextOutcome>(
@@ -636,10 +626,8 @@ export const chatClient = {
     ),
 
   /**
-   * A card that failed (lib/chat/card-errors.ts): its call, the error and,
-   * for a preview card, the confirm tool that failed. Answered as
-   * `appendWidgetModelContext` is, with `message: null` when the same
-   * error was already noted.
+   * invariant: `message` is null when the same error was already noted
+   * (lib/chat/card-errors.ts).
    */
   reportCardError: (chatId: string, toolUseId: string, error: string, action?: string) =>
     sendJsonFull<{

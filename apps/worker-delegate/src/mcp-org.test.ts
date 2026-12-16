@@ -1,9 +1,3 @@
-/**
- * The organization's credential on a remote MCP server, on a test
- * database: what a request carries for each kind, when an OAuth sign-in is
- * refreshed, and what a withdrawn sign-in leaves behind.
- */
-
 import { randomBytes } from 'node:crypto';
 import { useTestDataStore } from '@renkei/db/testing';
 import { decrypt, encrypt } from '@renkei/crypto';
@@ -43,7 +37,6 @@ async function server(kind: McpOrgAuthKind, secret: string | null, header: strin
   return created.val;
 }
 
-/** An adapter that answers each refresh from a script and remembers what it was asked. */
 function adapter(
   answers: Array<'revoked' | 'failed' | { accessToken: string; refreshToken: string }>
 ): ProviderAdapter & { asked: string[] } {
@@ -96,7 +89,7 @@ describe("the organization's credential on an MCP server", () => {
       ok: false,
       error: 'NOT_CONFIGURED',
     });
-    // A key left from before the server was switched to a sign-in is not a sign-in.
+    // why: a key left from before the server was switched to a sign-in is not a sign-in.
     const switched = await server('oauth', 'an old key');
     expect(await credentials.open(switched, noRefresh)).toEqual({
       ok: false,
@@ -178,7 +171,6 @@ describe("the organization's credential on an MCP server", () => {
   });
 
   describe('client credentials: a token for Renkei itself, nobody signing in', () => {
-    /** A token endpoint that answers each ask from a script and counts them. */
     function endpoint(answers: Array<'refused' | string>) {
       const asked = { count: 0 };
       const mint = async () => {

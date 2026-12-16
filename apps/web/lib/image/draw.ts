@@ -1,20 +1,14 @@
 /**
- * One picture, drawn — the core the two image tools share: the chat's
- * chat_generate_image (lib/chat/image-tools.ts) and the org agents'
- * sandbox_generate_image (lib/mcp-tools/sandbox/images.ts). Given a
- * resolved image model, the prompt, the shape asked for and the format
- * the caller named, it asks the model — down the size ladder when the
- * model will not draw that shape — rebuilds what comes back from its
- * pixels (untrusted bytes from a remote service are never kept as given;
- * @renkei/document-render's validators), and answers the bytes with what
- * to tell the model about them, or the reason it failed in words the
- * model can act on.
+ * why: the core the two image tools share: the chat's chat_generate_image
+ * (lib/chat/image-tools.ts) and the org agents' sandbox_generate_image
+ * (lib/mcp-tools/sandbox/images.ts). Where the picture is kept (attached to the
+ * chat, staged in the scratch space) and that it is counted in the image ledger
+ * stay with the caller. So does the choice of prompt, the one thing the two
+ * tools differ on (the chat sends the person's own words; an agent has none and
+ * writes its own).
  *
- * Where the picture is kept (attached to the chat, staged in the scratch
- * space) and that it is counted in the image ledger stay with the
- * caller; so does the choice of prompt, which is the one thing the two
- * tools differ on (the chat sends the person's own words; an agent has
- * none and writes its own).
+ * security: untrusted bytes from a remote service are never kept as given. What
+ * comes back is rebuilt from its pixels (@renkei/document-render's validators).
  */
 
 import {
@@ -27,51 +21,57 @@ import {
 import { sanitizeBytes } from '@renkei/document-render';
 import { formatSize, sizeLadder, type Dimensions } from '@/lib/chat/image-size';
 
-/** A picture to build on, already rebuilt by the caller. */
+/** invariant: already rebuilt by the caller. */
 export type SourcePicture = NonNullable<ImageRequest['image']>;
 
 export const IMAGE_QUALITIES = ['low', 'medium', 'high'] as const;
 export const IMAGE_BACKGROUNDS = ['auto', 'transparent'] as const;
-/** A model draws PNG or JPEG; an extension names which. */
+/** vendor: a model draws PNG or JPEG; an extension names which. */
 export const STILL_EXTENSIONS = ['png', 'jpg', 'jpeg'] as const;
 export type StillExtension = (typeof STILL_EXTENSIONS)[number];
 
 export interface DrawInput {
   config: ImageModelConfig;
-  /** The caller's name for the input that carries `source`, for the message when an edit is refused. */
+  /**
+   * invariant: the caller's name for the input that carries `source`, for the
+   * message when an edit is refused.
+   */
   sourceInputName?: string;
   prompt: string;
-  /** The shape asked for; null leaves it to the model. */
+  /** invariant: null leaves the shape to the model. */
   size: Dimensions | null;
-  /** What the caller named the file: decides the format asked for. */
+  /** invariant: what the caller named the file; it decides the format asked for. */
   extension: StillExtension;
   quality?: (typeof IMAGE_QUALITIES)[number];
   background?: (typeof IMAGE_BACKGROUNDS)[number];
-  /** A picture to start from, which makes the call an edit. */
+  /** invariant: a picture to start from, which makes the call an edit. */
   source?: SourcePicture | null;
   signal?: AbortSignal;
 }
 
 export interface DrawnPicture {
-  /** Rebuilt from the pixels; safe to keep. */
+  /** security: rebuilt from the pixels; safe to keep. */
   bytes: Buffer;
   mediaType: 'image/png' | 'image/jpeg';
-  /** What actually came back — FLUX answers PNG whatever is asked — so the file is named truthfully. */
+  /**
+   * vendor: FLUX answers PNG whatever is asked, so this is what actually came
+   * back and the file is named truthfully.
+   */
   extension: 'png' | 'jpg';
   width: number | null;
   height: number | null;
-  /** Tokens the provider billed, when it said. */
+  /** invariant: tokens the provider billed, when it said. */
   usage: ImageUsage | null;
-  /** What to tell the model beside the picture: a size the model would not draw, say. */
+  /** invariant: what to tell the model beside the picture: a size the model would not draw, say. */
   notes: string[];
 }
 
 export type DrawOutcome = { ok: true; picture: DrawnPicture } | { ok: false; message: string };
 
 /**
- * The failure, in words the model can act on. `edited` names the input
- * that carried the source picture (sourceImage, sourceFileId) when the
- * call was an edit, so a model that cannot edit is told what to leave out.
+ * why: `edited` names the input that carried the source picture (sourceImage,
+ * sourceFileId) when the call was an edit, so a model that cannot edit is told
+ * what to leave out.
  */
 export function failureMessage(
   kind: ImageErrorKind,
@@ -103,7 +103,6 @@ export function failureMessage(
   }
 }
 
-/** The name a picture is kept under, given what the model actually drew. */
 export function nameForFormat(
   filename: string,
   extension: 'png' | 'jpg'
@@ -120,10 +119,11 @@ export function nameForFormat(
 }
 
 /**
- * Asks the model for one picture. Only a rejected request (the shape,
- * most often) is worth another size down the ladder; anything else would
- * fail the same way. A model that can choose for itself ('images') has
- * `auto` as a last resort; FLUX has none.
+ * why: only a rejected request (the shape, most often) is worth another size
+ * down the ladder; anything else would fail the same way.
+ *
+ * vendor: a model that can choose for itself ('images') has `auto` as a last
+ * resort; FLUX has none.
  */
 export async function drawPicture(
   generate: typeof generateImage,
@@ -160,9 +160,9 @@ export async function drawPicture(
     };
   }
 
-  // The bytes decide the format, not the request.
+  // why: the bytes decide the format, not the request.
   const extension = made.val.mediaType === 'image/jpeg' ? 'jpg' : 'png';
-  // Untrusted bytes: rebuilt from the pixels, or refused.
+  // security: untrusted bytes: rebuilt from the pixels, or refused.
   const checked = sanitizeBytes(extension, made.val.bytes);
   if (!checked.ok) {
     return {

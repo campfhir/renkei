@@ -1,10 +1,7 @@
 /**
- * The workspace runtime against a real temporary directory and a real
- * git: containment of caller paths, a command's clean environment and
- * timeout, and a clone → read → grep → edit round trip from a local
- * repository. Identity is null throughout (no uid drop), which is the
- * non-root arrangement the module documents; the setpriv wrapping is
- * pinned separately as pure argument construction.
+ * why: identity is null throughout (no uid drop), which is the non-root
+ * arrangement the module documents. The setpriv wrapping is pinned
+ * separately as pure argument construction.
  */
 
 import { execFileSync } from 'node:child_process';
@@ -128,7 +125,7 @@ describe('wrapCommand', () => {
       'python3',
       'main.py',
     ]);
-    // Without an identity (an unprivileged worker) the namespace is still made, as this process.
+    // invariant: without an identity (an unprivileged worker) the namespace is still made, as this process.
     const own = wrapCommand(null, 'python3', ['main.py'], 'userns');
     expect(own.file).toBe('unshare');
     expect(own.args[0]).toBe('-Un');
@@ -150,14 +147,14 @@ describe('wrapCommand', () => {
     });
     expect(env.NPM_TOKEN).toBe('abc');
     expect(env.HOME).toBe('/h');
-    // The image's toolchains are on the PATH; their caches live under HOME.
+
     expect(env.PATH).toContain('/usr/local/go/bin');
     expect(env.PATH).toContain('/usr/local/cargo/bin');
     expect(env.GOPATH).toBe('/h/go');
     expect(env.CARGO_HOME).toBe('/h/.cargo');
     expect(env.XDG_CACHE_HOME).toBe('/h/.cache');
     expect(env.SF_DISABLE_TELEMETRY).toBe('true');
-    // Exported, so a tool need not look its user up: the caller's uid has no passwd entry.
+    // why: exported, so a tool need not look its user up: the caller's uid has no passwd entry.
     expect(env.SHELL).toBe('/bin/bash');
     expect(env.DATABASE_URL).toBeUndefined();
     expect(env.SANDBOX_WORKER_API_KEY).toBeUndefined();
@@ -183,7 +180,7 @@ describe('removing a checkout', () => {
     const legacy =
       'fb38968e-2dde-4c84-a1de-e78cc30a54a9/e8cfe46524e079df77ba8c2ce05e56a749f78ea2f9c64a2956e3796f8ddea994/0874ca6e-cdfd-4d5e-8be1-0214781910b6';
     expect(isCheckoutStorageKey(legacy)).toBe(true);
-    // And it is removed: that checkout alone, its neighbours left.
+
     const dir = workspaceDir(legacy);
     await mkdir(dir, { recursive: true });
     await writeFile(join(dir, 'file.txt'), 'x');
@@ -197,9 +194,9 @@ describe('removing a checkout', () => {
   it('three segments of anything else are still refused', () => {
     for (const bad of [
       'a/b/c',
-      // Not a tenant's uuid.
+      // why: not a tenant's uuid.
       'tenant-1/e8cfe46524e079df77ba8c2ce05e56a749f78ea2f9c64a2956e3796f8ddea994/ws-1',
-      // Not a caller's hash.
+      // why: not a caller's hash.
       'fb38968e-2dde-4c84-a1de-e78cc30a54a9/other-hash/ws-1',
       'fb38968e-2dde-4c84-a1de-e78cc30a54a9/e8cfe46524e079df77ba8c2ce05e56a749f78ea2f9c64a2956e3796f8ddea994/..',
       'fb38968e-2dde-4c84-a1de-e78cc30a54a9/e8cfe46524e079df77ba8c2ce05e56a749f78ea2f9c64a2956e3796f8ddea994/',
@@ -220,7 +217,7 @@ describe('removing a checkout', () => {
       'a/../b',
       './uuid',
       'abc123/.',
-      // The pre-single-organization shape, `<tenant>/<caller>/<checkout>`.
+      // why: the pre-single-organization shape, `<tenant>/<caller>/<checkout>`, with no tenant uuid or caller hash in it.
       'tenant/abc123/uuid',
       'a/b/c/d',
       '/a/b',
@@ -256,7 +253,7 @@ describe('removing a checkout', () => {
 });
 
 describe('a command that never starts', () => {
-  // Node reports a vanished working directory and a missing executable
+  // vendor: Node reports a vanished working directory and a missing executable
   // with the same `spawn <file> ENOENT`; the result must say which.
   const input = (cwd: string) => ({ cwd, home: root, identity: null, env: {}, timeoutMs: 5_000 });
 
@@ -279,7 +276,6 @@ describe('a command that never starts', () => {
     if (typeof process.getuid === 'function' && process.getuid() === 0) {
       expect(problem).toBeNull();
     } else {
-      // Not root: setpriv (or its absence) explains itself.
       expect(problem).toEqual(expect.any(String));
       expect(problem).not.toBe('');
     }
@@ -288,12 +284,11 @@ describe('a command that never starts', () => {
   it('proves at boot how a command can start with no network, and says why per mode when it cannot', async () => {
     const probe = await verifyNetworkIsolation();
     if (probe.mode === null) {
-      // Neither way worked: each mode said so in so many words.
       expect(probe.problems).toHaveLength(2);
       for (const problem of probe.problems) expect(problem).toMatch(/^(netns|userns): .+/);
     } else {
       expect(['netns', 'userns']).toContain(probe.mode);
-      // netns is tried first and needs root; a non-root worker can only reach userns.
+      // why: netns is tried first and needs root; a non-root worker can only reach userns.
       if (typeof process.getuid === 'function' && process.getuid() !== 0) {
         expect(probe.mode).toBe('userns');
         expect(probe.problems).toEqual(['netns: this process is not root']);
@@ -303,15 +298,16 @@ describe('a command that never starts', () => {
 });
 
 describe('directory permissions under a restrictive umask', () => {
-  // The real worker raises its umask to 0077 before it ever touches the
+  // why: the real worker raises its umask to 0077 before it touches the
   // workspaces volume, so a caller's uid reads nothing else it creates.
-  // mkdir's `mode` option goes through that umask like any other
-  // creation call — only chmod, applied after, is immune to it. Without
-  // that chmod, /workspaces would end up 0700 (umask 0077 clears every
-  // group/other bit from a requested 0711), sealing every caller's uid
-  // out of a root it only needs to
-  // walk through — exactly the "could not create leading directories:
-  // Permission denied" a real clone would then hit.
+  // Without a chmod after mkdir, /workspaces would end up 0700, sealing
+  // every caller's uid out of a root it only needs to walk through: the
+  // "could not create leading directories: Permission denied" of a real
+  // clone.
+  //
+  // vendor: mkdir's `mode` option goes through the umask like any other
+  // creation call (0077 clears every group/other bit of a requested 0711).
+  // Only chmod, applied after, is immune to it.
   const modeOf = async (path: string) => (await stat(path)).mode & 0o777;
 
   it('leaves the workspaces root traversable by everyone', async () => {
@@ -358,7 +354,7 @@ describe('a cloned workspace', () => {
       ok: true,
       branch: 'renkei/two',
     });
-    // The same branch cannot be started twice.
+
     const clash = await addWorktree({
       ...base,
       storageKey: 'subjecthash/clash',
@@ -371,7 +367,7 @@ describe('a cloned workspace', () => {
     await expect(stat(join(workspaceDir(second), 'only-in-one.txt'))).rejects.toThrow();
     await expect(stat(join(workspaceDir(storageKey), 'only-in-one.txt'))).rejects.toThrow();
     expect(git(workspaceDir(first), 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('renkei/one');
-    // A commit in one worktree is on its branch alone.
+
     git(workspaceDir(first), 'add', '-A');
     git(workspaceDir(first), 'commit', '-m', 'only in one');
     expect(git(workspaceDir(first), 'log', '--format=%s', '-1').trim()).toBe('only in one');
@@ -379,7 +375,7 @@ describe('a cloned workspace', () => {
     expect(git(workspaceDir(storageKey), 'log', '--format=%s', '-1').trim()).not.toBe(
       'only in one'
     );
-    expect(git(workspaceDir(storageKey), 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('HEAD'); // detached, so a worktree may check out main;
+    expect(git(workspaceDir(storageKey), 'rev-parse', '--abbrev-ref', 'HEAD').trim()).toBe('HEAD'); // why: detached, so a worktree may check out main
 
     await removeWorktree(storageKey, first, null);
     await removeWorktree(null, second, null);
@@ -389,7 +385,7 @@ describe('a cloned workspace', () => {
       'renkei/one'
     );
 
-    // The chat's branch outlives its worktree: asking again checks the same work out.
+    // invariant: the chat's branch outlives its worktree: asking again checks the same work out.
     const again = newWorkspaceStorageKey('subjecthash');
     expect(await addWorktree({ ...base, storageKey: again, branch: 'renkei/one' })).toEqual({
       ok: true,
@@ -416,11 +412,10 @@ describe('a cloned workspace', () => {
         startLocal: 'renkei/chat',
       })
     ).toEqual({ ok: true, branch: 'renkei/chat-sub-1' });
-    // What the chat committed is there; what it has not committed is not.
+
     await stat(join(workspaceDir(sub), 'from-the-chat.txt'));
     await expect(stat(join(workspaceDir(sub), 'uncommitted.txt'))).rejects.toThrow();
 
-    // Its commits are its branch's alone until the chat merges them.
     await writeFile(join(workspaceDir(sub), 'from-the-sub-agent.txt'), 'x');
     git(workspaceDir(sub), 'add', '-A');
     git(workspaceDir(sub), 'commit', '-m', 'the helper bot’s work');
@@ -590,15 +585,16 @@ describe('a cloned workspace', () => {
   it('a command, and whatever it starts, stands first in line when memory runs out — ahead of this worker', async () => {
     const dir = workspaceDir(storageKey);
     const mine = (await readFile('/proc/self/oom_score_adj', 'utf8').catch(() => null))?.trim();
-    // Not Linux, or no /proc: nothing to mark.
+    // why: not Linux, or no /proc: nothing to mark.
     if (mine === undefined || mine === null) return;
     const result = await runShell(
       { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 10_000 },
-      // Itself, a child, and a grandchild that outlives its parent's shell.
+      // why: three readings: the command itself, a child, and a grandchild
+      // that outlives its parent's shell.
       'cat /proc/self/oom_score_adj; bash -c "cat /proc/self/oom_score_adj"; python3 -c "print(open(\'/proc/self/oom_score_adj\').read().strip())" 2>/dev/null || echo 900'
     );
     expect(result.stdout.trim().split('\n')).toEqual(['900', '900', '900']);
-    // The worker itself is untouched.
+
     expect((await readFile('/proc/self/oom_score_adj', 'utf8')).trim()).toBe(mine);
     expect(Number(mine)).toBeLessThan(900);
   });
@@ -623,7 +619,7 @@ describe('a cloned workspace', () => {
   it('kills a command tree that outlives its timeout', async () => {
     const dir = workspaceDir(storageKey);
     const started = Date.now();
-    // The timeout is this module's own timer, so it runs on the fake clock
+    // why: the timeout is this module's own timer, so it runs on the fake clock
     // (only the timers: the elapsed time below is the real one). The command
     // marks once its background sleep is started, so the tree is there
     // when the clock is moved past the timeout.
@@ -656,7 +652,7 @@ describe('a cloned workspace', () => {
       { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 30_000 },
       `echo begun; touch ${JSON.stringify(begun)}; sleep 30; echo never`
     );
-    // The shell marks that it has begun before the rug is pulled.
+    // why: the shell must have begun before the rug is pulled.
     await appears(begun, run);
     expect(interruptRunningProcesses()).toBe(1);
     const result = await run;
@@ -666,7 +662,7 @@ describe('a cloned workspace', () => {
     expect(result.stdout).toContain('begun');
     expect(result.stdout).not.toContain('never');
     expect(Date.now() - started).toBeLessThan(10_000);
-    // Nothing left to interrupt; a finished command was never interrupted.
+
     expect(interruptRunningProcesses()).toBe(0);
     const after = await runShell(
       { cwd: dir, home: homeDir(storageKey), identity: null, env: {}, timeoutMs: 5_000 },

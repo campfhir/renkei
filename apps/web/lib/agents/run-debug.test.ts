@@ -1,7 +1,6 @@
 /**
- * The debug-copy renderer: what lands on the clipboard must carry the whole
- * story (error, instructions, turns, reads, staged changes and their
- * outcomes) and must NOT resurrect content the projection redacted.
+ * security: what lands on the clipboard must not resurrect content the
+ * projection redacted.
  */
 
 import { renderRunDebugMarkdown } from './run-debug';
@@ -123,7 +122,7 @@ describe('renderRunDebugMarkdown', () => {
     expect(markdown).toContain('Finished: failed');
     expect(markdown).toContain('1. jsm_create_request — failed — New');
     expect(markdown).toContain('result: Project HW is closed.');
-    // The activity list separates what it read from what it changed.
+
     expect(markdown).toContain('read jsm_search_requests — turn 1');
     expect(markdown).toContain('CHANGE jsm_create_request — FAILED — turn 1');
     expect(markdown).toContain('CHANGE webex_send_message — not made — turn 1');

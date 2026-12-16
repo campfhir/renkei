@@ -1,13 +1,11 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jiraFetch over the grant's fetcher.
- *
- * The delegate worker holds the token (docs/delegate-key-design.md): the
+ * why: the delegate worker holds the token (docs/delegate-key-design.md): the
  * `AuthedFetch` it hands out attaches the Authorization header, refreshes
  * when due and retries once on a 401. What is left to pin here is the part
- * this process still owns — the headers it sets (and the one it must NOT
- * set), the timeout and reachability errors, and how a refusal the delegate
- * issued itself is told apart from Atlassian's own answer.
+ * this process still owns: the headers it sets (and the one it must NOT set),
+ * the timeout and reachability errors, and how a refusal the delegate issued
+ * itself is told apart from Atlassian's own answer.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -34,7 +32,6 @@ function headersOf(call: unknown[]): Record<string, string> {
 
 const GRANT_KEY = 'atlassian:acct-1';
 
-/** A grant fetcher whose answers the test scripts; `send` records every call. */
 function fakeAuth(answer: () => Promise<Response>) {
   const send = jest.fn((_url: string, _init?: RequestInit) => answer());
   return { auth: authedFetch(send, GRANT_KEY), send };
@@ -52,7 +49,8 @@ describe('jiraFetch through the grant fetcher', () => {
     expect(send).toHaveBeenCalledTimes(1);
     expect(send.mock.calls[0][0]).toBe('https://example.test/rest/api/3/myself');
     const headers = headersOf(send.mock.calls[0]);
-    // The delegate attaches the credential; one set here would be dropped anyway.
+    // why: the delegate attaches the credential; one set here would be
+    // dropped anyway.
     expect(headers.Authorization).toBeUndefined();
     expect(headers.Accept).toBe('application/json');
   });

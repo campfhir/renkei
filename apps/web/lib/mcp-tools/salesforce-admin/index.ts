@@ -1,12 +1,12 @@
 /**
- * Salesforce admin MCP tools (salesforce_admin_*), over the caller's own
- * grant on the organization's admin connector for the org a call acts in
+ * invariant: the salesforce_admin_* tools run over the caller's own grant
+ * on the organization's admin connector for the org a call acts in
  * (docs/salesforce-connectors-design.md, "The admin connector").
  *
- * Reads describe how the org is built. Nothing here changes an org: changes
- * go through a code space and its CI pipeline (docs/salesforce-ci-design.md).
- * Every tool takes `org` (salesforce_admin_list_orgs names them), and with
- * several orgs connected it must be given.
+ * invariant: nothing here changes an org. Changes go through a code space
+ * and its CI pipeline (docs/salesforce-ci-design.md). Every tool takes
+ * `org` (salesforce_admin_list_orgs names them), and with several orgs
+ * connected it must be given.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -32,7 +32,7 @@ export function registerSalesforceAdminTools(
   context: MCPToolContext,
   auth: SalesforceAuth
 ): void {
-  // Fail closed: no recorded capabilities means no tools, never every tool.
+  // security: fail closed: no recorded capabilities means no tools, never every tool.
   const server = withOrgSelection(
     withScopeGate(rawServer, context.salesforceAdminScopes ?? [], (name) =>
       salesforceAdminScopeFor(name)

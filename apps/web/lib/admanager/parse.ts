@@ -1,8 +1,7 @@
 /**
- * Body parsers for the ADManager Plus routes — validation lives here, not
- * in the UI, so the API is safe whatever client speaks to it. The base
- * URL is normalized server-side for the same reason: the UI's hint is a
- * convenience, never the check.
+ * security: validation lives here, not in the UI, so the API is safe whatever
+ * client speaks to it. The base URL is normalized server-side for the same
+ * reason: the UI's hint is a convenience, never the check.
  */
 
 import {
@@ -25,12 +24,18 @@ function cleanString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** A PEM bundle is one or more CERTIFICATE blocks; anything else is refused. */
+/**
+ * invariant: a PEM bundle is one or more CERTIFICATE blocks; anything else is
+ * refused.
+ */
 function isPemBundle(value: string): boolean {
   return /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.test(value);
 }
 
-/** The admin instance form: connection details only — never a credential. */
+/**
+ * security: the admin instance form carries connection details only, never a
+ * credential.
+ */
 export function parseInstancePayload(body: unknown): { input: InstanceInput } | { error: string } {
   if (!isRecord(body)) return { error: 'A JSON object is required' };
 
@@ -54,7 +59,8 @@ export function parseInstancePayload(body: unknown): { input: InstanceInput } | 
 
   const tlsVerify = body.tlsVerify !== false;
 
-  // Absent keeps the stored CA; an empty string clears it; text must be PEM.
+  // invariant: absent keeps the stored CA; an empty string clears it; text must
+  // be PEM.
   let caPem: string | null | undefined;
   if (body.caPem === undefined) caPem = undefined;
   else if (body.caPem === null || cleanString(body.caPem) === '') caPem = null;
@@ -66,9 +72,11 @@ export function parseInstancePayload(body: unknown): { input: InstanceInput } | 
     caPem = pem;
   }
 
-  // Absent, null or blank all mean "no template": the reset tool can then
-  // reset a password but never force a change at next logon. Text must be
-  // a plain one-line name — it is sent to ADManager Plus verbatim.
+  // invariant: absent, null or blank all mean "no template": the reset tool can
+  // then reset a password but never force a change at next logon.
+  //
+  // security: text must be a plain one-line name, since it is sent to ADManager
+  // Plus verbatim.
   const templateText = cleanString(body.resetPasswordTemplateName);
   if (templateText && !isTemplateName(templateText)) {
     return {
@@ -98,10 +106,9 @@ export interface ParsedExposure {
 }
 
 /**
- * The LLM-exposure half of a connect or update body: the permission ids
- * the person ticked. An unknown id is an error rather than silently
- * dropped (a typo must not become "less than I asked for"); an absent
- * list on connect means the read-only default.
+ * invariant: an unknown permission id is an error rather than silently dropped
+ * (a typo must not become "less than I asked for"); an absent list on connect
+ * means the read-only default.
  */
 export function parseExposurePayload(
   body: unknown,
@@ -124,11 +131,11 @@ export interface ParsedConnect extends ParsedExposure {
 }
 
 /**
- * The connect form: the person's own ADManager Plus authtoken for one
- * instance, a self-reported technician name (ADManager Plus's REST API
- * has no "who am I" endpoint to echo one back — see
- * docs/admanager-connector-design.md), plus their exposure choice. A
- * missing token or name is an error, never a guess.
+ * vendor: ADManager Plus's REST API has no "who am I" endpoint to echo a
+ * technician name back (docs/admanager-connector-design.md), so the name is
+ * self-reported.
+ *
+ * invariant: a missing token or name is an error, never a guess.
  */
 export function parseConnectPayload(body: unknown): ParsedConnect | { error: string } {
   if (!isRecord(body)) return { error: 'A JSON object is required' };

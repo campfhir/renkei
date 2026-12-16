@@ -1,8 +1,6 @@
 /**
- * The grant store against a real database (skipped without DATABASE_URL):
- * a grant is sealed under its OWNER's key and under nothing else — a row
- * under the old deployment key, or one with no owner at all, does not
- * open.
+ * invariant: a grant is sealed under its owner's key and under nothing else. A
+ * row under the old deployment key, or one with no owner at all, does not open.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -32,8 +30,8 @@ maybe('provider grant store under per-user keys', () => {
   let instanceId = '';
 
   beforeAll(async () => {
-    // The owner holds a key, as their browser would have enrolled them, with
-    // a session delegation to this test's own delegate instance.
+    // why: the owner holds a key, as their browser would have enrolled them,
+    // with a session delegation to this test's own delegate instance.
     const instance = await registerTestInstance();
     instanceId = instance.id;
     await enrollTestPerson({
@@ -61,7 +59,7 @@ maybe('provider grant store under per-user keys', () => {
     if (!row) throw new Error('grant not stored');
     expect(isUserSealed(row.encryptedAccessToken)).toBe(true);
     expect(isUserSealed(row.encryptedRefreshToken)).toBe(true);
-    // Not the deployment key: that key opens nothing here.
+    // invariant: the deployment key opens nothing here.
     expect(decrypt(row.encryptedAccessToken.slice('uenc1:'.length), legacyKey).ok).toBe(false);
 
     const got = await getGrant('atlassian', accountId);
@@ -84,8 +82,9 @@ maybe('provider grant store under per-user keys', () => {
   });
 
   it('a row written under the old deployment key does not open', async () => {
-    // The tokens a pre-per-user-key deployment wrote: sealed under the
-    // deployment key, stored the way a refresh stores its new tokens.
+    // why: these are the tokens a deployment from before per-user keys wrote:
+    // sealed under the deployment key, stored the way a refresh stores its new
+    // tokens.
     await getDataStore().providerGrants.updateSealedTokens('atlassian', accountId, {
       encryptedAccessToken: encrypt('legacy-access', legacyKey),
       encryptedRefreshToken: encrypt('legacy-refresh', legacyKey),
@@ -97,9 +96,9 @@ maybe('provider grant store under per-user keys', () => {
 });
 
 /**
- * A grant with no owner. No write the application makes leaves one (every
- * connect names its subject); such a row is a pre-ownership leftover, so it
- * is seeded as a stored row into a test database rather than produced.
+ * why: no write the application makes leaves a grant with no owner (every
+ * connect names its subject). Such a row is a leftover from before ownership,
+ * so it is seeded as a stored row into a test database rather than produced.
  */
 describe('a provider grant with no owner', () => {
   const db = useTestDataStore();
@@ -125,8 +124,8 @@ describe('a provider grant with no owner', () => {
 });
 
 /**
- * A service account's grant: the organization's, not a person's. Its
- * tokens go under the organization's key, which opens through any admin
+ * invariant: a service account's grant is the organization's, not a person's.
+ * Its tokens go under the organization's key, which opens through any admin
  * whose key the delegate holds, and for nobody when it holds none.
  */
 describe('a provider grant the organization holds', () => {
@@ -167,7 +166,7 @@ describe('a provider grant the organization holds', () => {
     const got = await getGrant('atlassian', 'svc-1');
     expect(got.ok && got.val?.accessToken).toBe('svc-access');
 
-    // The admin is gone from the app and their background window is over.
+    // why: the admin is gone from the app and their background window is over.
     await getDataStore().sessions.delete(enrolled.sessionId);
     await revokeAutomation(admin);
     const paused = await getGrant('atlassian', 'svc-1');

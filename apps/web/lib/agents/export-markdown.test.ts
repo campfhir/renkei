@@ -1,8 +1,7 @@
 /**
- * The export's contract: its system prompt section is byte-identical to
- * what the engine sends the model — proven by rendering through the shared
- * builder and comparing against the fenced block, not by matching
- * hand-copied phrases.
+ * invariant: the export's system prompt section is byte-identical to what the
+ * engine sends the model. Proven by rendering through the shared builder and
+ * comparing against the fenced block, not by matching hand-copied phrases.
  */
 
 import { runSystemPrompt } from '@renkei/agents/run-prompts';

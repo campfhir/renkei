@@ -1,58 +1,35 @@
 /**
- * chat_generate_image — the model's way to have a picture drawn. A chat
- * model does not produce image bytes; an image generation model does (the
- * org's rows whose API surface is Images or FLUX — gpt-image-1,
- * FLUX.2-flex and the like, never chat). This tool sends the person's
- * message to one of them and keeps what comes back as a PNG or JPEG under
- * the chat's Artifacts, through the same door chat_write_file uses.
+ * why: a chat model does not produce image bytes; an image generation model
+ * does (the org's rows whose API surface is Images or FLUX, never chat).
  *
- * The prompt is the person's own message, word for word: the chat model
- * does not write or rewrite it, so what is drawn is what was asked for.
- * The chat model chooses only the shape (`size` or `aspectRatio`) and the
- * file's name. A shape the image model will not draw is retried at the
- * nearest size every model takes, then left to the model to choose.
+ * invariant: the prompt is the person's own message, word for word, so what is
+ * drawn is what was asked for. The chat model chooses only the shape and the
+ * file's name; a `prompt` it passes is ignored. The one exception is
+ * `illustration`, a picture for a document the model is making, where the
+ * person asked for the document and their message would make no sense as a
+ * prompt; the result then says the picture was drawn from the model's words.
  *
- * The one picture the chat model may describe itself is an ILLUSTRATION
- * for a document it is making — a cover, a figure, a picture for a slide
- * — where the person asked for the document, not the picture, and their
- * message would make no sense as a prompt. `illustration` carries that
- * description; the result says the picture was drawn from the model's
- * words, not the person's. A `prompt` the chat model passes is ignored,
- * as it always was: the person's words are not the model's to rewrite.
- * From the chat, the picture goes into the document by way of the
- * sandbox (chat_attach_to_sandbox by its filename, then
- * sandbox_run_python places it — sandbox-file-tools.ts).
+ * invariant: the tool never decides for itself that a message refers to an
+ * earlier picture. Only `sourceImage`, named by the chat model, which can see
+ * the conversation, makes a call an edit.
  *
- * A follow-up that builds on an earlier picture ("make it bluer") is an
- * EDIT: the chat model, which can see the conversation, names that picture
- * with `sourceImage` (a file in this chat, or "last"), and the tool sends it
- * to the image model together with the person's unchanged message. The tool
- * never decides for itself that a message refers to an earlier picture;
- * without `sourceImage` it draws a new one.
+ * invariant: the image model is the person's saved preference when the org
+ * still offers it. The chat model cannot override it.
  *
- * Which image model: the person's saved preference when the org still
- * offers it, else the org's first by name. The chat model cannot override
- * the person's choice.
+ * security: what comes back is untrusted bytes from a remote service, so it is
+ * not kept as given: @renkei/document-render rebuilds the image from its pixels
+ * (metadata, trailing data and polyglot payloads do not survive). A file that
+ * is not the image it claims to be is refused.
  *
- * What comes back is untrusted bytes from a remote service, so it is not
- * kept as given: @renkei/document-render parses it and REBUILDS the image
- * from its pixels (metadata, trailing data and polyglot payloads do not
- * survive). A file that is not the image it claims to be is refused.
+ * why: an animation's frames are small (at most GIF_MAX_SIDE on a side) so each
+ * costs few tokens. Each frame's prompt is the person's message followed by one
+ * line of fixed wording from this tool, never the chat model's. Every frame
+ * drawn is counted in the ledger as it is drawn, since each was paid for.
  *
- * A .gif filename asks for an ANIMATION: a few small frames (at most
- * GIF_MAX_SIDE on a side, so each costs few tokens), the first drawn from
- * the person's message (or built on `sourceImage`), each later one an edit
- * of the frame before it, then encoded here as one looping GIF from the
- * frames' pixels. Each frame's prompt is the person's message followed by
- * one line this tool writes — which frame it is, and to change only what
- * moves — fixed wording, never the chat model's. Every frame drawn is
- * counted in the ledger as it is drawn, since each was paid for.
- *
- * Offered only where the org has somewhere to keep files AND an enabled
- * image generation model (chat-local-tools.ts), so the model is never
- * given a verb that can only fail. Spending money is an act, so the turn
- * asks the person first like any other act tool. Every picture kept is
- * counted in the image ledger (migration 132).
+ * why: offered only where the org has somewhere to keep files and an enabled
+ * image generation model, so the model is never given a verb that can only
+ * fail. Spending money is an act, so the turn asks the person first like any
+ * other act tool.
  */
 
 import {
@@ -98,33 +75,36 @@ import type { ImageModelChoice } from './models';
 
 export { IMAGE_TOOL };
 
-/** Several attempts at several sizes — or several frames — each up to the API call's own timeout. */
+/**
+ * why: several attempts at several sizes, or several frames, each up to the API
+ * call's own timeout.
+ */
 export const IMAGE_TOOL_TIMEOUT_MS = 600_000;
-/** gpt-image's own limit; a longer message is refused rather than clipped, because the prompt is theirs. */
+/**
+ * vendor: gpt-image's own limit.
+ *
+ * why: a longer message is refused rather than clipped, because the prompt is
+ * the person's.
+ */
 export const IMAGE_PROMPT_MAX_CHARS = 32_000;
 
 const QUALITIES = IMAGE_QUALITIES;
 const BACKGROUNDS = IMAGE_BACKGROUNDS;
-/** A model draws PNG or JPEG; an extension names which. A .gif is an animation of PNG frames. */
+/** invariant: a model draws PNG or JPEG. A .gif is an animation of PNG frames. */
 const EXTENSIONS = [...STILL_EXTENSIONS, 'gif'] as const;
 const DEFAULT_FILENAME = 'image.png';
 
-/** An animation's frame count: enough to move, few enough to stay cheap and inside the quota. */
+/** why: enough frames to move, few enough to stay cheap and inside the quota. */
 export const GIF_MIN_FRAMES = 2;
 export const GIF_MAX_FRAMES = 6;
 const GIF_DEFAULT_FRAMES = 4;
-/** How long each frame shows; the drawn frames are far apart, so slower than video. */
+/** why: the drawn frames are far apart, so each shows for longer than a video frame would. */
 const GIF_MIN_DELAY_MS = 50;
 const GIF_MAX_DELAY_MS = 2_000;
 const GIF_DEFAULT_DELAY_MS = 300;
-/** Room left in the prompt for the line this tool adds to each frame. */
+/** why: room left in the prompt for the line this tool adds to each frame. */
 const FRAME_LINE_RESERVE = 400;
 
-/**
- * The one line this tool adds to the person's message for an animation's
- * frame: which frame it is, and — for every frame after the first, which
- * is drawn from the one before — to change only what moves.
- */
 export function frameLine(index: number, count: number): string {
   if (index === 1) {
     return `\n\n(Frame 1 of ${count} of a short looping animation of the above: draw its opening moment, simply composed so the motion reads at a small size.)`;
@@ -134,7 +114,6 @@ export function frameLine(index: number, count: number): string {
   return `\n\n(Frame ${index} of ${count} of a short looping animation of the above. Redraw the given image as the next moment of that motion: change only what moves, and keep the scene, framing, style, colours and characters the same.${last})`;
 }
 
-/** A whole number from the model's input within [min, max], or the default when it gave none. */
 function wholeWithin(value: unknown, min: number, max: number, fallback: number): number | null {
   if (value === undefined || value === null || value === '') return fallback;
   const number = typeof value === 'string' ? Number(value) : value;
@@ -149,19 +128,18 @@ function oneOf<T extends string>(allowed: readonly T[], value: unknown): T | und
 }
 
 export interface ImageToolOptions {
-  /** The org's enabled image generation models, in the order the first is the default. */
+  /** invariant: the first is the default. */
   models: ImageModelChoice[];
-  /** The person's saved choice, if any; used only while the org still offers it. */
+  /** invariant: used only while the org still offers it. */
   preferredModelId?: string | null;
-  /** The Images API call — real by default, a fake in tests. */
+  /** why: a seam for tests; the real Images API call by default. */
   generate?: typeof callImagesApi;
-  /** How a chosen row becomes a config with its key — real by default. */
+  /** why: a seam for tests; real by default. */
   resolve?: (modelConfigId: string) => ReturnType<typeof resolveImageModel>;
-  /** Finds and reads back an earlier picture of the chat — real by default. */
+  /** why: a seam for tests; real by default. */
   loadSource?: (scope: SourceScope, wanted: string) => Promise<SourceLoad>;
 }
 
-/** The model a picture is drawn with: the person's own pick if still offered, else the first. */
 export function pickImageModel(
   models: ImageModelChoice[],
   preferredModelId: string | null | undefined
@@ -169,7 +147,7 @@ export function pickImageModel(
   return models.find((entry) => entry.id === preferredModelId) ?? models[0] ?? null;
 }
 
-/** The image tool, or null when the org has no image generation model. */
+/** invariant: null when the org has no image generation model. */
 export function imageGenerationTool(options: ImageToolOptions): LocalTool | null {
   const { models } = options;
   if (models.length === 0) return null;
@@ -178,11 +156,9 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
   const loadSource = options.loadSource ?? loadSourceImage;
 
   /**
-   * An animated GIF: frame 1 from the person's message (or the source
-   * picture), each later frame an edit of the one before, all cut down to
-   * `size`, then encoded as one GIF. The size that worked for frame 1 is
-   * the only one asked for after it, so a model that will not draw small
-   * is not retried down the ladder on every frame.
+   * why: the size that worked for frame 1 is the only one asked for after it,
+   * so a model that will not draw small is not retried down the ladder on every
+   * frame.
    */
   async function animate(job: {
     prompt: string;
@@ -209,7 +185,8 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
           prompt: job.prompt + frameLine(index, job.frames),
           ...(size ? { size } : {}),
           quality: job.quality,
-          // Frames are decoded to pixels here, and PNG is the format that can be.
+          // why: frames are decoded to pixels here, and PNG is the format that
+          // can be.
           outputFormat: 'png',
           ...(previous ? { image: previous } : {}),
           ...(context.signal ? { signal: context.signal } : {}),
@@ -244,7 +221,8 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
           `The image model returned a frame that could not be used, so no GIF was kept: ${pixels.reason}`
         );
       }
-      // Each frame was paid for, so it is counted whether or not the GIF is finished.
+      // why: each frame was paid for, so it is counted whether or not the GIF
+      // is finished.
       if (context.recordImageUsage) {
         await context.recordImageUsage({
           surface: config.surface ?? 'images',
@@ -257,10 +235,12 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
           outputTokens: made.val.usage?.outputTokens ?? 0,
         });
       }
-      // A frame drawn in another shape (a size fallback) is trimmed to the one asked for, not stretched.
+      // why: a frame drawn in another shape (a size fallback) is trimmed to the
+      // one asked for, not stretched.
       const frame = coverRgba(pixels.image, job.size.width, job.size.height);
       kept.push(frame);
-      // The next frame starts from this one, small: fewer input tokens, the same picture.
+      // why: the next frame starts from this one, small: fewer input tokens,
+      // the same picture.
       previous = {
         bytes: encodePng(frame),
         mediaType: 'image/png',
@@ -365,9 +345,9 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
     },
     timeoutMs: IMAGE_TOOL_TIMEOUT_MS,
     async execute(input, context) {
-      // The person's words, untouched: this is the whole point of not taking
-      // a prompt. The one exception is an illustration for a document the
-      // model is making, which it describes itself — and the result says so.
+      // invariant: the person's words, untouched; that is the point of not
+      // taking a prompt. The one exception is an illustration for a document
+      // the model is making, which it describes itself, and the result says so.
       const illustration = typeof input.illustration === 'string' ? input.illustration.trim() : '';
       const prompt = illustration || (context.userPrompt ?? '').trim();
       if (!prompt) {
@@ -431,7 +411,7 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
       }
       const config = resolved.val.config;
 
-      // A follow-up starts from the picture it names; found before anything is spent.
+      // why: the source picture is found before anything is spent.
       const wantedSource = typeof input.sourceImage === 'string' ? input.sourceImage.trim() : null;
       let source: Extract<SourceLoad, { ok: true }>['image'] | null = null;
       if (wantedSource !== null && wantedSource !== '') {
@@ -476,9 +456,10 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
       });
       if (!drawn.ok) return errorResult(drawn.message);
       const { picture } = drawn;
-      // Named by what came back: FLUX answers PNG whatever is asked.
+      // vendor: FLUX answers PNG whatever is asked, so the file is named by
+      // what came back.
       const kept = nameForFormat(name.filename, picture.extension);
-      // Counted once it is kept: a refused or failed call drew nothing.
+      // why: counted once it is kept; a refused or failed call drew nothing.
       if (context.recordImageUsage) {
         await context.recordImageUsage({
           surface: config.surface ?? 'images',
@@ -506,7 +487,8 @@ export function imageGenerationTool(options: ImageToolOptions): LocalTool | null
               title: kept.filename,
             },
           ],
-          // The model asked for it by shape; it does not need the pixels back.
+          // why: the model asked for it by shape; it does not need the pixels
+          // back.
           renkeiDocumentsShown: false,
         }
       );

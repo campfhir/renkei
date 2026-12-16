@@ -1,13 +1,10 @@
 /**
- * The Renkei MCP gateway's knowledge surface (RENKEI.md Phase 2):
- * `search_knowledge` exposes the gated retrieval path to LLM callers.
- *
- * The gate is the entire point. The index only proposes candidates; every
- * one is verified live against the source provider for the CALLING USER's
- * access before disclosure (Decisions #14/#18) — a WebEx chunk is returned
- * only if that user is in the room right now. Withheld candidates are
- * reported as a count, never silently dropped. No recorded email for the
- * caller means nothing can be verified, so nothing is disclosed.
+ * security: the index only proposes candidates. Each one is verified live
+ * against the source provider for the calling user's access before it is
+ * disclosed (Decisions #14/#18): a WebEx chunk is returned only if that
+ * user is in the room right now. Withheld candidates are reported as a
+ * count, never silently dropped. No recorded email for the caller means
+ * nothing can be verified, so nothing is disclosed.
  */
 
 import { memberScopesFor } from '@/lib/knowledge-sources';
@@ -58,51 +55,49 @@ import { registerKnowledgeNoteTools } from './notes';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
-/** The connector key knowledge capabilities register under. */
 export const KNOWLEDGE_CONNECTOR = 'knowledge';
 
 /**
- * The verifiers for every provider whose chunks might be proposed. A
- * provider without a configured connector contributes no verifier, and the
- * gate denies its chunks by default — never a silent pass.
+ * security: a provider without a verifier here has its chunks denied by
+ * the gate, never passed.
  *
- * Exported so every caller of searchKnowledge — the MCP tool here, and the
- * self-service search page — wires the exact same ACL gate. Two verifier
- * sets built separately would drift the moment a connector is added.
+ * why: exported so the MCP tool and the self-service search page wire the
+ * same ACL gate. Two verifier sets built separately would drift the moment
+ * a connector is added.
  */
 export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, AccessVerifier>> {
   const verifiers = new Map<string, AccessVerifier>();
 
-  // WebEx verifies with the CALLING user's own grant — there is no bot.
-  // No grant on file → webex chunks stay default-denied, the gate's
-  // contract; the resolver is imported lazily to keep this module's load
-  // graph unchanged for callers that never search webex content.
+  // security: WebEx verifies with the calling user's own grant; there is no
+  // bot. No grant on file leaves webex chunks denied.
+  //
+  // why: the resolver is imported lazily to keep this module's load graph
+  // unchanged for callers that never search webex content.
   verifiers.set(
     WEBEX_CONNECTOR,
     createWebexUserAccessVerifier(async (userEmail) => {
       const { resolveWebexUserAccessByEmail } = await import('@/lib/webex-user-access');
       const access = await resolveWebexUserAccessByEmail(userEmail);
-      // Interactive: this client exists to answer a live search.
+      // why: interactive lane, because this client exists to answer a live search.
       return access ? new WebexClient(access.auth, { lane: 'interactive' }) : null;
     })
   );
 
-  // Microsoft and Zoom chunks embed their owner in the refId, so their
-  // verifiers are pure ownership checks — no client, no config needed. They
+  // why: Microsoft and Zoom chunks embed their owner in the refId, so their
+  // verifiers are pure ownership checks and need no client or config. They
   // are registered unconditionally: with no chunks they never fire, and
-  // without them every microsoft/zoom chunk would be default-denied.
+  // without them every microsoft/zoom chunk would be denied.
   verifiers.set(MICROSOFT_CONNECTOR, createMicrosoftAccessVerifier());
   verifiers.set(ZOOM_CONNECTOR, createZoomAccessVerifier());
-  // Authored notes are the same shape: the author's email IS the ref
-  // prefix, so verification is a pure ownership check — only the author
+  // security: the author's email is the note's ref prefix, so only the author
   // (and, acting as them, their agents) ever reads a note.
   verifiers.set(NOTE_KNOWLEDGE_PROVIDER, createNoteAccessVerifier());
 
-  // Atlassian content has no owner encoded in its ref — a page is visible to
-  // whoever the site says it is — so these verifiers ask Atlassian live,
-  // with the CALLING user's own grant. Registered unconditionally for the
-  // same reason as above: absent them, every jira/confluence chunk is
-  // silently withheld, which looks identical to "nothing is indexed".
+  // why: Atlassian content has no owner in its ref; a page is visible to
+  // whoever the site says it is. So these verifiers ask Atlassian live, with
+  // the calling user's own grant. Registered unconditionally: absent them,
+  // every jira/confluence chunk is silently withheld, which looks identical
+  // to "nothing is indexed".
   verifiers.set(
     JIRA_KNOWLEDGE_PROVIDER,
     createJiraAccessVerifier((userEmail) => atlassianCredentialFor(userEmail, ATLASSIAN))
@@ -114,10 +109,10 @@ export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, Acc
     )
   );
 
-  // Drive documents are the one Microsoft surface where ownership is NOT the
-  // ACL — a file is shared — so this asks Graph live on the caller's own
-  // grant rather than reading an owner out of the ref. Registered
-  // unconditionally for the same reason as the pair above.
+  // why: Drive documents are the one Microsoft surface where ownership is not
+  // the ACL, since a file is shared. So this asks Graph live on the caller's
+  // own grant. Registered unconditionally for the same reason as the pair
+  // above.
   verifiers.set(
     SHAREPOINT_KNOWLEDGE_PROVIDER,
     createSharepointAccessVerifier((userEmail) => microsoftCredentialFor(userEmail))
@@ -127,21 +122,19 @@ export async function buildKnowledgeVerifiers(): Promise<ReadonlyMap<string, Acc
 }
 
 /**
- * The OIDC subject behind an email, or null. The gate hands verifiers an
- * EMAIL (the identity spine's key), while grants are keyed by subject — so
- * every credential lookup below hops identities → the delegate's grant.
+ * why: the gate hands verifiers an email (the identity spine's key), while
+ * grants are keyed by subject, so every credential lookup below goes
+ * through the subject.
  */
 async function subjectOf(userEmail: string): Promise<string | null> {
   return (await getDataStore().identities.findByEmail(userEmail))?.subject ?? null;
 }
 
 /**
- * The caller's own Atlassian credential, found from their email: a fetcher
- * on their grant and the site it was minted for. Anything missing returns
- * null, which denies: a user who has not connected the product cannot be
- * shown its content on the index's word alone. No token is read here — the
- * delegate describes the grant (for the cloud id) and authenticates the
- * fetcher itself.
+ * security: anything missing returns null, which denies. A user who has not
+ * connected the product cannot be shown its content on the index's word
+ * alone. No token is read here: the delegate describes the grant (for the
+ * cloud id) and authenticates the fetcher itself.
  */
 async function atlassianCredentialFor(
   userEmail: string,
@@ -161,14 +154,11 @@ async function atlassianCredentialFor(
 }
 
 /**
- * The caller's own Microsoft credential, found from their email.
- *
- * Freshness is the delegate's job now: the fetcher it hands back refreshes
- * the hour-long Graph token before a call and retries once on a 401, so a
- * stale token no longer presents as "SharePoint search returns nothing".
- * What stays here is the scope check — returning null on a missing
- * Files.Read.All denies immediately, which is cheaper than 20 sub-request
- * 403s and gives one place to see why a user's SharePoint results are empty.
+ * why: the delegate's fetcher refreshes the hour-long Graph token before a
+ * call and retries once on a 401, so freshness is not checked here. The
+ * scope check stays: returning null on a missing Files.Read.All denies at
+ * once, which is cheaper than 20 sub-request 403s and gives one place to
+ * see why a user's SharePoint results are empty.
  */
 async function microsoftCredentialFor(userEmail: string): Promise<{ auth: AuthedFetch } | null> {
   const subject = await subjectOf(userEmail);
@@ -199,38 +189,36 @@ function formatDistance(distance: number): string {
 }
 
 /**
- * Caller-facing source names → the storage vocabulary. The stored
- * `provider` is the connector ('microsoft'), not the product a person
- * would name ('outlook'), and the finer split lives in `metadata.kind`
- * with a per-connector vocabulary. Mapping here means a caller never has
- * to know either, and the storage names stay free to change.
+ * why: the stored `provider` is a connector's name and the finer split is
+ * `metadata.kind`, each connector with its own vocabulary. Mapping here
+ * means a caller never has to know either, and the storage names stay free
+ * to change.
  *
- * Nothing from Outlook is here on purpose: mail, calendar and To Do are
- * personal and are never indexed (migrations 135 and 137 dropped what had
- * been); the outlook_* tools read them live.
+ * invariant: nothing from Outlook is here. Mail, calendar and To Do are
+ * personal and are never indexed; the outlook_* tools read them live.
  */
 const SOURCE_FILTERS: Record<string, { provider: string; kind?: string }> = {
   zoom: { provider: 'zoom' },
   webex: { provider: 'webex' },
   confluence: { provider: 'confluence' },
   jira: { provider: 'jira' },
-  // Drive documents live under their own provider key rather than
-  // 'microsoft', because the provider column is what selects the ACL
-  // verifier and these need the live one, not mail's ownership check. No
-  // `kind` pin: 'doc' is the only kind stored there.
+  // why: Drive documents have their own provider key rather than 'microsoft',
+  // because the provider column selects the ACL verifier and these need the
+  // live one, not the ownership check. No `kind` pin: 'doc' is the only kind
+  // stored there.
   sharepoint: { provider: 'sharepoint' },
-  // Authored notes (knowledge_create_note) — private to their author.
+  // invariant: authored notes (knowledge_create_note) are private to their
+  // author.
   notes: { provider: 'note' },
 };
 
 export const KNOWLEDGE_SOURCE_NAMES = Object.keys(SOURCE_FILTERS);
 
 /**
- * The source name a hit would have been filtered under — the inverse of
- * SOURCE_FILTERS. Results are labelled in the same vocabulary the `sources`
- * argument accepts, so a caller can narrow a follow-up query by copying the
- * token back; the storage provider alone can't do that, since `microsoft`
- * is a connector name, not a source a person would type.
+ * why: results are labelled in the vocabulary the `sources` argument
+ * accepts, so a caller can narrow a follow-up query by copying the token
+ * back. The storage provider alone cannot do that where it is a connector
+ * name, not a source a person would type.
  */
 function sourceNameOf(hit: KnowledgeHit): string {
   const kind = typeof hit.metadata.kind === 'string' ? hit.metadata.kind : undefined;
@@ -242,13 +230,11 @@ function sourceNameOf(hit: KnowledgeHit): string {
 }
 
 /**
- * Turn selected source names into the provider/kind pairs the knowledge
- * layer ORs together.
- *
- * Each name keeps its own kind. An earlier version handed back separate
- * provider and kind lists, which the SQL then AND-ed: selecting a kinded
- * source plus Jira had to drop the kind to keep Jira, and silently widened
- * the kinded source to every kind its provider stored.
+ * why: each name keeps its own kind and the pairs are OR-ed. An earlier
+ * version handed back separate provider and kind lists, which the SQL then
+ * AND-ed: selecting a kinded source plus Jira had to drop the kind to keep
+ * Jira, and silently widened the kinded source to every kind its provider
+ * stored.
  */
 export function sourceFiltersFor(sources: readonly string[]): SourceFilter[] {
   return sources
@@ -260,12 +246,11 @@ export function sourceFiltersFor(sources: readonly string[]): SourceFilter[] {
 }
 
 /**
- * How a hit was found and how well, for the model reading the list. The
- * relevance word is graded against the org's cutoff when one is set (see
- * relevanceOf), so it means the same thing whichever embedding model the
- * org runs; the raw distance stays for anyone comparing within one list.
- * "keyword match" flags a hit the lexical arm found — worth saying, since
- * its distance may look poor while the match is exact.
+ * why: the relevance word is graded against the org's cutoff when one is
+ * set (see relevanceOf), so it means the same whichever embedding model the
+ * org runs; the raw distance stays for comparing within one list. "keyword
+ * match" is said because a hit the lexical arm found may show a poor
+ * distance while the match is exact.
  */
 function matchNote(hit: KnowledgeHit, maxDistance: number | null): string {
   const grade = RELEVANCE_LABELS[relevanceOf(hit.distance, maxDistance)].toLowerCase();
@@ -274,9 +259,9 @@ function matchNote(hit: KnowledgeHit, maxDistance: number | null): string {
 }
 
 /**
- * One renderer for both paths so search and browse can't drift in shape.
- * `browsing` only changes the wording — ordering is by recency there, and
- * a distance of 0 would be a lie if it were labelled as a match score.
+ * why: one renderer for both paths so search and browse cannot drift in
+ * shape. `browsing` changes only the wording: ordering is by recency there,
+ * and a distance of 0 labelled as a match score would be a lie.
  */
 function renderHits(
   result: { hits: KnowledgeHit[]; elided: number; unverified: number; weak?: number },
@@ -307,10 +292,10 @@ function renderHits(
       );
     }
   }
-  // Said even when nothing came back: "no results" and "only weak results,
-  // hidden" call for different next moves (rephrase vs. give up). But the
-  // advice to rephrase is for the empty case only — beside a list of good
-  // hits it reads as "search again", and a model that obeys it searches
+  // why: said even when nothing came back, because "no results" and "only
+  // weak results, hidden" call for different next moves (rephrase or give
+  // up). The advice to rephrase is for the empty case only: beside a list of
+  // good hits it reads as "search again", and a model that obeys it searches
   // again on every call, since some candidate is always past the cutoff.
   if (weak > 0) {
     lines.push(
@@ -321,8 +306,8 @@ function renderHits(
           : '')
     );
   }
-  // Refusal and timeout are different facts and are worded differently; the
-  // gate owns that phrasing so every surface says the same thing.
+  // why: refusal and timeout are different facts and are worded differently.
+  // The gate owns that phrasing so every surface says the same thing.
   const withheld = withheldNote(elided, unverified);
   if (withheld) lines.push('', withheld.trim());
   return lines.join('\n');
@@ -390,7 +375,8 @@ export async function registerKnowledgeTools(
       const query = typeof args.query === 'string' ? args.query : '';
       const k = typeof args.k === 'number' ? Math.min(Math.max(Math.trunc(args.k), 1), 10) : 5;
 
-      // No recorded email = nothing can be verified = nothing is disclosed.
+      // security: no recorded email means nothing can be verified, so nothing is
+      // disclosed.
       const userEmail = context.userEmail;
       if (!userEmail) {
         return {
@@ -411,13 +397,13 @@ export async function registerKnowledgeTools(
         : [];
       const sourceFilters = sourceFiltersFor(sources);
       const verifiers = await buildKnowledgeVerifiers();
-      // Jira, Confluence and SharePoint are found source by source: only
-      // the ones this person added. Nobody on record has none.
+      // invariant: Jira, Confluence and SharePoint are searched only in the
+      // sources this person added. A caller with no subject on record has none.
       const memberScopes = await memberScopesFor(context.subject ?? '');
 
-      // No query: answer with the newest indexed items rather than an
-      // error. Needs no embedder, so "what's in here?" works even before an
-      // org configures one.
+      // why: no query answers with the newest indexed items rather than an error.
+      // It needs no embedder, so "what's in here?" works even before an org
+      // configures one.
       if (!query.trim()) {
         const recent = await listRecentKnowledge({
           log: logger,
@@ -458,8 +444,8 @@ export async function registerKnowledgeTools(
         k,
         embedder: knowledge.embedder,
         maxDistance: knowledge.maxDistance,
-        // A model asked for k results wants k documents, not k pieces of
-        // the longest one.
+        // why: a model asked for k results wants k documents, not k pieces of the
+        // longest one.
         perDocument: true,
         verifiers,
         memberScopes,
@@ -474,10 +460,10 @@ export async function registerKnowledgeTools(
             : 'The knowledge store could not be searched.';
         return { content: [{ type: 'text' as const, text: reason }], isError: true };
       }
-      // Where the time went, per search. A slow search is one of three
-      // things — the embedding endpoint, the query (an exact scan, until
-      // the corpus earns an ANN index) or a provider's access check — and
-      // only the split says which; the tool_calls row keeps the total.
+      // why: a slow search is one of three things: the embedding endpoint, the
+      // query (an exact scan, until the corpus earns an ANN index) or a
+      // provider's access check. Only the split says which; the tool_calls row
+      // keeps the total.
       logger.info(
         "{caller}'s knowledge search returned {hits} hit(s) for k={k} ({elided} elided, {weak} weak)",
         {

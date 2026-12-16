@@ -1,12 +1,3 @@
-/**
- * chat_widget_list / chat_widget_resolve without a database: which
- * tool_result blocks count as a decidable card and how one is addressed
- * (widgetCardsOf, findWidgetCard — the same key chat-view.ts and
- * widget-tools.ts use), and the refusals the resolve tool answers before
- * it ever reads a row. Everything that touches chat_widget_decisions is in
- * widget-state-tools.db.test.ts.
- */
-
 import type { StoredMessage } from './messages';
 import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import {
@@ -18,7 +9,7 @@ import {
 } from './widget-state-tools';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -93,7 +84,7 @@ const messages: StoredMessage[] = [
         subtitle: 'OPS · Task',
       },
     },
-    // A display-only card: a widget with nothing to decide, so no key.
+
     {
       type: 'tool_result',
       toolUseId: 'tu_list',
@@ -101,7 +92,7 @@ const messages: StoredMessage[] = [
       uiResourceUri: 'ui://widget/results-list.abc.html',
       structuredContent: { kind: 'issues', rows: [] },
     },
-    // A plain result: no widget at all.
+
     { type: 'tool_result', toolUseId: 'tu_plain', content: 'You are u1.' },
   ]),
 ];

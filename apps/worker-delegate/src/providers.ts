@@ -1,11 +1,7 @@
 /**
- * What the delegate knows about each OAuth provider: which connector
- * config holds the app registration (client id, client secret, directory
- * tenant), how to build the refresh adapter, where its token endpoint is,
- * and which hosts a proxied request may be sent to with that provider's
- * token attached. The host list is the whole point of a proxy that
- * injects credentials: a caller names a URL, and the token goes only to
- * the provider it belongs to.
+ * security: the host list is the whole point of a proxy that injects
+ * credentials: a caller names a URL, and the token goes only to the
+ * provider it belongs to.
  */
 
 import { e2eDatabaseActive, getDataStore } from '@renkei/db';
@@ -65,66 +61,72 @@ import {
 import { onbaseWorkerRefresh } from './onbase-worker';
 
 export interface ProviderSpec {
-  /** The connector_configs row the app registration lives in. */
+  /** invariant: the connector_configs row the app registration lives in. */
   connector: string;
-  /** The OAuth token endpoint an `exchange` may post to; null when a worker does it (OnBase). */
+  /** invariant: null when a worker does the exchange (OnBase), or the endpoint varies (`tokenEndpointFor`). */
   tokenEndpoint: string | null;
-  /** Hostnames a request may carry this provider's token to. A leading dot allows subdomains. */
+  /** security: the hostnames a request may carry this provider's token to. A leading dot allows subdomains. */
   hosts: readonly string[];
   /**
-   * More hosts, for a provider whose API lives on the customer's own host
-   * (Salesforce's My Domain, one per org): for a stored grant, the host of
-   * the org it was minted in; for a pending exchange, the host the token
-   * answer named — each only when the app registration lists that org.
-   * Exact hosts only, never a suffix (for Salesforce, every org on earth).
+   * invariant: more hosts, for a provider whose API lives on the customer's
+   * own host (Salesforce's My Domain, one per org): for a stored grant, the
+   * host of the org it was minted in; for a pending exchange, the host the
+   * token answer named. Each only when the app registration lists that org.
+   *
+   * security: exact hosts only, never a suffix (for Salesforce, every org
+   * on earth).
    */
   hostsFor?(
     config: ConnectorConfig | null,
     grant: ProviderGrant | null,
     pendingInstanceUrl: string | null
   ): string[];
-  /** The token endpoint, when it is the customer's own host too; `org` names which. */
+  /** invariant: set when the token endpoint is the customer's own host too; `org` names which. */
   tokenEndpointFrom?(config: ConnectorConfig | null, org?: string): string | null;
-  /** The client credentials an exchange presents, when they vary by org. */
+  /** invariant: set when the client credentials an exchange presents vary by org. */
   credentialsFor?(
     config: ConnectorConfig | null,
     org?: string
   ): { clientId: string; clientSecret: string };
-  /** How the token endpoint wants the client authenticated at exchange time. */
+
   clientAuth: 'body' | 'basic' | 'none';
   /**
-   * Exact origins a request may go to, in addition to `hosts`. A dynamic
-   * provider (a remote MCP server) knows its one origin from its row, and
-   * may be a loopback http origin in development.
+   * invariant: exact origins a request may go to, in addition to `hosts`. A
+   * dynamic provider (a remote MCP server) knows its one origin from its
+   * row, and may be a loopback http origin in development.
    */
   origins?: readonly string[];
-  /** The app registration, when it is not a `connector_configs` row (an MCP server's own). */
+  /** invariant: the app registration, when it is not a `connector_configs` row (an MCP server's own). */
   staticConfig?: ConnectorConfig;
-  /** An open server (no authorization): requests go out with no credential at all. */
+  /** invariant: an open server (no authorization): requests go out with no credential at all. */
   anonymous?: boolean;
   /**
-   * A remote MCP server on the organization's credential: requests carry
-   * that one credential for whoever asks (mcp-org.ts), never a person's
-   * grant.
+   * invariant: a remote MCP server on the organization's credential:
+   * requests carry that one credential for whoever asks (mcp-org.ts), never
+   * a person's grant.
    */
   shared?: {
     serverId: string;
     serverName: string;
     clientId: string;
     kind: McpOrgAuthKind | null;
-    /** With client credentials: asks for a token for the client itself; null when it cannot. */
+    /** invariant: with client credentials, asks for a token for the client itself; null when it cannot. */
     mint: (() => Promise<Result<RefreshedTokens, RefreshError>>) | null;
   };
   /**
-   * A credential the person typed in rather than one an OAuth exchange
-   * minted: stored by `grant/store` (never `oauth/exchange` + `grant/commit`),
-   * never refreshed, and sent as HTTP Basic with the grant's `metadata.email`
-   * as the user name — an Atlassian API token, for the Automation API that
-   * refuses OAuth apps. The web app validates it by making a call through
-   * the delegate, not by holding it.
+   * invariant: a credential the person typed in rather than one an OAuth
+   * exchange minted: stored by `grant/store` (never `oauth/exchange` +
+   * `grant/commit`), never refreshed, and sent as HTTP Basic with the
+   * grant's `metadata.email` as the user name.
+   *
+   * vendor: Atlassian's Automation API refuses OAuth apps and takes an API
+   * token.
+   *
+   * security: the web app validates it by making a call through the
+   * delegate, not by holding it.
    */
   credential?: 'basic';
-  /** Where a disconnect may revoke the token, when the provider offers one. */
+
   revocationEndpoint?: string;
   adapter(config: ConnectorConfig | null, grant: ProviderGrant | null): ProviderAdapter | null;
 }
@@ -152,16 +154,16 @@ function atlassian(provider: string): ProviderSpec {
 }
 
 /**
- * An Entra app registration. Every one refreshes at the directory's own
- * token endpoint; the resource API differs — Graph for Microsoft 365 and
- * Entra Developer, Fabric's own API for Fabric and Power BI's for Power BI
- * (Entra mints one token per resource, so a Fabric token is never sent to
- * Graph, nor a Graph one to Fabric).
+ * vendor: every Entra app registration refreshes at the directory's own
+ * token endpoint, but the resource API differs: Graph for Microsoft 365 and
+ * Entra Developer, Fabric's own API for Fabric and Power BI's for Power BI.
+ * Entra mints one token per resource, so a Fabric token is never sent to
+ * Graph, nor a Graph one to Fabric.
  */
 function microsoft(provider: string, apiHosts: string[] = ['graph.microsoft.com']): ProviderSpec {
   return {
     connector: provider,
-    tokenEndpoint: null, // per directory tenant; resolved by `tokenEndpointFor`
+    tokenEndpoint: null, // why: per directory tenant; resolved by `tokenEndpointFor`
     hosts: [...apiHosts, 'login.microsoftonline.com'],
     clientAuth: 'body',
     adapter: (config, grant) => {
@@ -174,12 +176,10 @@ function microsoft(provider: string, apiHosts: string[] = ['graph.microsoft.com'
   };
 }
 
-/** The orgs a Salesforce app registration lists (production and sandboxes). */
 export function salesforceOrgs(config: ConnectorConfig | null): SalesforceOrg[] {
   return orgsFromSettings(config?.settings);
 }
 
-/** The registered org a Salesforce grant was minted in, or null. */
 export function salesforceOrgOfGrant(
   config: ConnectorConfig | null,
   grant: ProviderGrant | null
@@ -188,7 +188,7 @@ export function salesforceOrgOfGrant(
   return orgForInstance(salesforceOrgs(config), readSalesforceMetadata(grant.metadata).instanceUrl);
 }
 
-/** A connector's own consumer key and secret (each org is its own External Client App). */
+/** vendor: each Salesforce org is its own External Client App, with its own consumer key and secret. */
 function salesforceCredentials(
   config: ConnectorConfig | null,
   org: SalesforceOrg | null
@@ -197,7 +197,6 @@ function salesforceCredentials(
   return { clientId: org.clientId, clientSecret: config?.secrets[orgSecretName(org.key)] ?? '' };
 }
 
-/** A connector the admin has switched on, by key. */
 function enabledOrg(config: ConnectorConfig | null, key: string | undefined): SalesforceOrg | null {
   const org = key ? findOrg(salesforceOrgs(config), key) : null;
   return org?.enabled ? org : null;
@@ -206,7 +205,7 @@ function enabledOrg(config: ConnectorConfig | null, key: string | undefined): Sa
 function salesforce(provider: string): ProviderSpec {
   return {
     connector: provider,
-    tokenEndpoint: null, // the org's own; resolved by `tokenEndpointFor`
+    tokenEndpoint: null, // why: the org's own; resolved by `tokenEndpointFor`
     hosts: [],
     hostsFor: (config, grant, pendingInstanceUrl) => {
       const orgs = salesforceOrgs(config);
@@ -215,7 +214,7 @@ function salesforce(provider: string): ProviderSpec {
         : pendingInstanceUrl
           ? orgForInstance(orgs, pendingInstanceUrl)
           : null;
-      // A connector switched off carries nothing, even for an existing grant.
+      // invariant: a connector switched off carries nothing, even for an existing grant.
       return org?.enabled ? [org.host] : [];
     },
     tokenEndpointFrom: (config, key) => {
@@ -240,9 +239,11 @@ export const PROVIDERS: Readonly<Record<string, ProviderSpec>> = {
   [ATLASSIAN_JSM]: atlassian(ATLASSIAN_JSM),
   [ATLASSIAN_CONFLUENCE]: atlassian(ATLASSIAN_CONFLUENCE),
   [ATLASSIAN_ADMIN]: atlassian(ATLASSIAN_ADMIN),
-  // The person's own Atlassian API token, beside their Jira Administration
-  // grant and switched off with it (the same connector row): Basic auth to
-  // api.atlassian.com, for the Automation API, which refuses OAuth apps.
+  // invariant: the person's own Atlassian API token sits beside their Jira
+  // Administration grant and is switched off with it (the same connector row).
+  //
+  // vendor: the Automation API refuses OAuth apps, so it takes Basic auth to
+  // api.atlassian.com.
   [ATLASSIAN_ADMIN_TOKEN]: {
     connector: ATLASSIAN_ADMIN,
     tokenEndpoint: null,
@@ -284,7 +285,7 @@ export const PROVIDERS: Readonly<Record<string, ProviderSpec>> = {
     adapter: (config) => (secretOf(config) ? new ZoomAdapter(secretOf(config)) : null),
   },
   [SALESFORCE]: salesforce(SALESFORCE),
-  // The admin connector: its own config row and External Client Apps, the same host rules.
+  // invariant: the admin connector has its own config row and External Client Apps, and the same host rules.
   [SALESFORCE_ADMIN]: salesforce(SALESFORCE_ADMIN),
   [ONBASE]: {
     connector: ONBASE,
@@ -303,11 +304,11 @@ export const PROVIDERS: Readonly<Record<string, ProviderSpec>> = {
 };
 
 /**
- * The spec for any provider, including the dynamic ones: `mcp:<server id>`
- * is built from that server's row — its origin is the only host its token
- * may reach, and the token endpoint and client came out of its own
- * authorization discovery (docs/mcp-connector-design.md). A disabled or
- * unknown server has no spec, so nothing of it is dialed.
+ * security: a dynamic provider, `mcp:<server id>`, is built from that
+ * server's row: its origin is the only host its token may reach, and the
+ * token endpoint and client came out of its own authorization discovery
+ * (docs/mcp-connector-design.md). A disabled or unknown server has no spec,
+ * so nothing of it is dialed.
  */
 export async function resolveProviderSpec(
   encryptionKey: Buffer,
@@ -324,7 +325,7 @@ export async function resolveProviderSpec(
   const sealed = await getSealedClientSecret(serverId);
   if (sealed.ok && sealed.val) {
     const opened = decrypt(sealed.val, encryptionKey);
-    // A stored secret no key of the ring opens is a key dropped too early
+    // why: a stored secret no key of the ring opens is a key dropped too early
     // (DEPLOYMENT.md, "Rotating TOKEN_ENCRYPTION_KEY"). Refuse the server
     // rather than carry on as a public client with an empty secret, which
     // would fail at the vendor with a misleading error.
@@ -338,7 +339,7 @@ export async function resolveProviderSpec(
   const adapter = oauth
     ? new GenericOAuthAdapter(provider, oauth.tokenEndpoint, secret, clientAuth)
     : null;
-  // Client credentials need all three: the client, its secret, and where to ask.
+  // invariant: client credentials need all three: the client, its secret, and where to ask.
   const mint =
     server.orgAuthKind === 'client' && adapter && oauth && clientId && secret
       ? () =>
@@ -380,28 +381,25 @@ export function providerSpec(provider: string): ProviderSpec | null {
 }
 
 /**
- * A stand-in for a provider's API, for the e2e and dev environments that
- * point the web app's clients at a local stub (`ATLASSIAN_API_BASE_URL`,
- * `MICROSOFT_GRAPH_BASE_URL`, `GITHUB_API_BASE_URL`,
- * `BITBUCKET_API_BASE_URL`, `JIRA_ADMIN_API_BASE_URL`,
- * `JIRA_AUTOMATION_API_BASE_URL`, `ENTRA_DEVELOPER_API_BASE_URL`,
- * `FABRIC_API_BASE_URL`, `POWERBI_API_BASE_URL`): the
- * delegate honors the same variables,
- * so a request to that origin may carry the provider's token too. Unset
- * in production, where only the provider's own hosts are allowed.
+ * why: the e2e and dev environments point the web app's clients at a local
+ * stub with these variables. The delegate honors the same ones, so a
+ * request to that origin may carry the provider's token too.
+ *
+ * security: unset in production, where only the provider's own hosts are
+ * allowed.
  */
 export const STAND_IN_ENV: Readonly<Record<string, readonly string[]>> = {
   [GITHUB]: ['GITHUB_API_BASE_URL'],
   [ATLASSIAN_BITBUCKET]: ['BITBUCKET_API_BASE_URL'],
-  // Every Atlassian cloud app's calls go through the one gateway
+  // why: every Atlassian cloud app's calls go through the one gateway
   // (@renkei/connector-atlassian's ATLASSIAN_API_BASE_URL).
   [ATLASSIAN]: ['ATLASSIAN_API_BASE_URL'],
   [ATLASSIAN_CONFLUENCE]: ['ATLASSIAN_API_BASE_URL'],
   [ATLASSIAN_ADMIN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
   [ATLASSIAN_JSM]: ['ATLASSIAN_API_BASE_URL'],
-  // The Automation API's stand-in (apps/web/lib/mcp-tools/jira-admin/automation-client.ts).
+  // why: the Automation API's stand-in (apps/web/lib/mcp-tools/jira-admin/automation-client.ts).
   [ATLASSIAN_ADMIN_TOKEN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_AUTOMATION_API_BASE_URL'],
-  // Graph (@renkei/connector-microsoft's GRAPH_BASE_URL), which Entra
+  // why: Graph (@renkei/connector-microsoft's GRAPH_BASE_URL), which Entra
   // Developer reads too unless it has a stand-in of its own.
   [MICROSOFT]: ['MICROSOFT_GRAPH_BASE_URL'],
   [ENTRA_DEVELOPER]: ['MICROSOFT_GRAPH_BASE_URL', 'ENTRA_DEVELOPER_API_BASE_URL'],
@@ -410,11 +408,10 @@ export const STAND_IN_ENV: Readonly<Record<string, readonly string[]>> = {
 };
 
 /**
- * The stand-in variables that are set although NODE_ENV is production. A
- * stand-in lets a provider's token travel to an arbitrary origin over plain
- * HTTP, which is a development convenience and a production hole: the
- * delegate refuses to boot with any of them (index.ts), and `hostAllowed`
- * ignores them regardless.
+ * security: a stand-in lets a provider's token travel to an arbitrary
+ * origin over plain HTTP, which is a development convenience and a
+ * production hole: the delegate refuses to boot with any of them set under
+ * NODE_ENV=production (index.ts).
  */
 export function standInViolations(env: NodeJS.ProcessEnv = process.env): string[] {
   if (env.NODE_ENV !== 'production') return [];
@@ -424,11 +421,12 @@ export function standInViolations(env: NodeJS.ProcessEnv = process.env): string[
 }
 
 /**
- * The origins of a provider's stand-ins, honoured outside production — and
- * on the browser suite's own database (@renkei/db's e2eDatabaseActive),
- * which is never a deployment's: the suite runs a production build in CI,
- * its delegate in the web app's own process
- * (apps/web/lib/embedded-delegate.ts).
+ * security: stand-ins are honoured outside production, and on the browser
+ * suite's own database (@renkei/db's e2eDatabaseActive), which is never a
+ * deployment's.
+ *
+ * why: the suite runs a production build in CI, its delegate in the web
+ * app's own process (apps/web/lib/embedded-delegate.ts).
  */
 function standInOrigins(provider: string): string[] {
   if (process.env.NODE_ENV === 'production' && !e2eDatabaseActive()) return [];
@@ -447,9 +445,9 @@ function standInOrigins(provider: string): string[] {
 }
 
 /**
- * Whether `url` may carry this provider's token: exact host, or a subdomain
- * of a dotted entry. `extraHosts` are the spec's `hostsFor` for this grant
- * or pending exchange — exact matches only.
+ * security: `url` may carry this provider's token only to an exact host, or
+ * a subdomain of a dotted entry. `extraHosts` are the spec's `hostsFor` for
+ * this grant or pending exchange, and match exactly only.
  */
 export function hostAllowed(
   spec: ProviderSpec,
@@ -467,7 +465,7 @@ export function hostAllowed(
   );
 }
 
-/** The app registration for a provider, from connector config; null when none is saved. */
+/** invariant: null when no app registration is saved for the provider. */
 export async function providerConfig(
   spec: ProviderSpec,
   encryptionKey: Buffer
@@ -478,9 +476,10 @@ export async function providerConfig(
 }
 
 /**
- * Microsoft's token endpoint is per directory, Salesforce's per org;
- * everyone else's is fixed. `which` is the directory tenant id, or the
- * Salesforce org's key.
+ * vendor: Microsoft's token endpoint is per directory, Salesforce's per
+ * org; everyone else's is fixed.
+ *
+ * invariant: `which` is the directory tenant id, or the Salesforce org's key.
  */
 export function tokenEndpointFor(
   spec: ProviderSpec,
@@ -507,7 +506,6 @@ export function clientSecretOf(config: ConnectorConfig | null): string {
   return secretOf(config);
 }
 
-/** The grant row for a person on a provider, or by account id when the caller already knows it. */
 export async function grantRow(
   provider: string,
   by: { subject?: string; accountId?: string }
@@ -515,7 +513,7 @@ export async function grantRow(
   const grants = getDataStore().providerGrants;
   let row: { accountId: string; subject: string | null } | null | undefined;
   if (by.accountId) row = await grants.find(provider, by.accountId);
-  // A person has one grant per provider in practice; with several, the
+  // why: a person has one grant per provider in practice; with several, the
   // first by account id answers, so the choice is stable.
   else if (by.subject) row = (await grants.listForSubject(by.subject, { provider }))[0];
   else return null;

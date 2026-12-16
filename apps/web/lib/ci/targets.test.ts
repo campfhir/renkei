@@ -1,10 +1,3 @@
-/**
- * The Targets page's data: targets with the runners that fit them on each
- * host, runners in no target, what each host could be read for; saving a
- * target, its problems named; and the service accounts' secrets kept
- * write-only.
- */
-
 jest.mock('./runners', () => ({ readBitbucketRunners: jest.fn(), readGithubRunners: jest.fn() }));
 
 import { randomBytes } from 'node:crypto';
@@ -127,7 +120,9 @@ describe('a Bitbucket account read as an OAuth consumer', () => {
     invalidateConnectorConfigCache();
   }
 
-  /** An account as it was stored when there was one, signing in with the connector's consumer. */
+  /**
+   * why: an account as it was stored when there was one, signing in with the connector's consumer.
+   */
   async function storeTheOldAccount(settings: Record<string, unknown>, token?: string) {
     const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
     if (!key.ok) throw new Error('no keyring');
@@ -194,7 +189,7 @@ describe('a Bitbucket account read as an OAuth consumer', () => {
         token: 'own-secret',
       })
     ).toEqual({ ok: true, value: true });
-    // A blank secret keeps the stored one.
+
     expect(
       await saveBitbucketAccount({ workspace: 'acme', auth: 'oauth', clientId: 'OtherKey456' })
     ).toEqual({ ok: true, value: true });
@@ -278,7 +273,7 @@ describe('a Bitbucket account for each workspace', () => {
       { workspace: 'labs', token: 'labs-secret' },
     ]);
     expect(await bitbucketWebhookSecretFor('acme')).toEqual({ ok: true, value: null });
-    // Added again, it starts with nothing kept from before.
+
     await own('acme', 'AcmeKey', 'again');
     expect(await bitbucketWebhookSecretFor('acme')).toEqual({ ok: true, value: null });
   });

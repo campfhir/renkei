@@ -1,22 +1,23 @@
 /**
- * The client-side fetch helpers every CRUD form re-implemented — hoisted
- * on their third copy (email-sanitizer rule-forms and connector-forms each
- * carry a private one; the agents builder is the third caller).
+ * invariant: errors come back as values, never throws: forms render a message,
+ * they do not crash.
  *
- * Errors come back as values, never throws: forms render a message, they
- * do not crash. `sendJsonFull` exists for callers that need the response
- * body on success (the agents builder reads generated descriptions and
- * one-time API keys out of save responses).
+ * why: `sendJsonFull` exists for callers that need the response body on success
+ * (the agents builder reads generated descriptions and one-time API keys out of
+ * save responses).
  *
- * Every failure is also reported through the client logger (`client/fetch`
- * in Activity) with the method, path, status and the server's error text,
- * so a form that says "failed" leaves a line saying why. A 401 is the
- * session ending, not a failure, and is not reported.
+ * invariant: every failure is also reported through the client logger
+ * (`client/fetch` in Activity) with the method, path, status and the server's
+ * error text, so a form that says "failed" leaves a line saying why. A 401 is
+ * the session ending, not a failure, and is not reported.
  */
 
 import { clientLogger } from './client-logger';
 
-/** For a caller that fetches by hand (a file upload): reports a failure the way the helpers do. */
+/**
+ * why: for a caller that fetches by hand (a file upload), so its failure is
+ * reported the way the helpers report theirs.
+ */
 export function reportFetchFailure(
   method: string,
   url: string,
@@ -27,8 +28,10 @@ export function reportFetchFailure(
   if (status === 401) return;
   const path = url.split('?')[0];
   const attrs = { method, path, status, detail: error };
-  if (status === 0) clientLogger.error('fetch', `${method} ${path} could not reach the server`, cause, attrs);
-  else if (status >= 500) clientLogger.error('fetch', `${method} ${path} failed (${status})`, undefined, attrs);
+  if (status === 0)
+    clientLogger.error('fetch', `${method} ${path} could not reach the server`, cause, attrs);
+  else if (status >= 500)
+    clientLogger.error('fetch', `${method} ${path} failed (${status})`, undefined, attrs);
   else clientLogger.warn('fetch', `${method} ${path} refused (${status})`, undefined, attrs);
 }
 
@@ -62,7 +65,7 @@ export async function sendJsonFull<T = unknown>(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
-  /** Let the request outlive the page (an unload-time save). */
+  /** why: lets the request outlive the page (an unload-time save). */
   keepalive = false
 ): Promise<{ data: T | null; status: number; error: string | null }> {
   try {

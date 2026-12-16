@@ -1,10 +1,7 @@
 /**
- * The names behind the ids a OneNote act's preview card carries (see
- * ../lookup.ts): the notebook, section, page, and the site or group whose
- * notebooks they are. Reads only; a failure leaves the name out and the card
- * says "the notebook".
+ * invariant: the lookups only read; a failure leaves the name out and the
+ * card says "the notebook".
  */
-
 import type { MCPToolContext } from '../common';
 import type { GraphAuth } from '../graph/graph-auth';
 import { enc, withReader } from '../graph/preview-lookups';
@@ -17,7 +14,7 @@ export function registerOneNotePreviewLookups(context: MCPToolContext, auth: Gra
     const site = text(args.site);
     const groupId = text(args.groupId);
 
-    // Whose notebooks: the same root the tools themselves resolve.
+    // invariant: the same root the tools themselves resolve.
     let root = '/me/onenote';
     if (site) {
       const found = await read.site(site);

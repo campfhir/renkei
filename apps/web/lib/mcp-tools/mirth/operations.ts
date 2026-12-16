@@ -1,24 +1,20 @@
 /**
- * The generated half of the mirth_* surface: one named tool per entry of
- * `MIRTH_OPERATIONS` (packages/connector-mirth/src/operations.ts), each
- * with an input schema built from the operation's own path, query and
- * body specification — so `mirth_get_user` takes `userIdOrName`,
- * `mirth_delete_message` takes `channelId`, `messageId`, `metaDataId`,
- * and a wrong type is a validation error before anything is sent. This
- * is what covers the whole REST API without a generic "issue a request"
- * tool: every route is a tool of its own, with native-looking arguments.
+ * why: every route of `MIRTH_OPERATIONS`
+ * (packages/connector-mirth/src/operations.ts) is a tool of its own, with a
+ * schema built from the operation's own fields, so a wrong type is a
+ * validation error before anything is sent, and the whole REST API is covered
+ * without a generic "issue a request" tool.
  *
- * What the generated tools share with the curated ones in index.ts is the
- * runtime handed in here — the same `call` (worker client + phrased
- * refusals), the same per-instance exposure gate, the same cards — so a
+ * invariant: the generated tools run on the runtime index.ts hands in (the
+ * same `call`, the same per-instance exposure gate, the same cards), so a
  * generated tool is gated and reported exactly like a hand-written one.
- * Destructive operations become a `_preview` / `_confirm` pair on the
- * shared issue-preview card, the fileshare-delete discipline.
+ * Destructive operations become a `_preview` / `_confirm` pair on the shared
+ * issue-preview card.
  *
- * An XML document never travels as an argument or an answer (staged-xml.ts):
- * a body Mirth reads as XML is `<name>FileId`, the id of a staged file, and
- * a read answers XML by staging it — always where the route only speaks
- * XML, on `format: "xml"` where it also speaks JSON.
+ * invariant: an XML document never travels as an argument or an answer
+ * (staged-xml.ts). A body Mirth reads as XML is `<name>FileId`, the id of a
+ * staged file, and a read answers XML by staging it: always where the route
+ * only speaks XML, on `format: "xml"` where it also speaks JSON.
  */
 
 import { z } from 'zod';
@@ -48,7 +44,6 @@ import {
 import { REF_ARGS } from './resolve';
 import { stagedLine, xmlArg, type XmlFiles } from './staged-xml';
 
-/** What index.ts lends the generated tools. */
 export interface OperationRuntime {
   call(
     instanceId: string,
@@ -57,10 +52,7 @@ export interface OperationRuntime {
   ): Promise<{ ok: true; response: WireApiResponse } | { ok: false; message: string }>;
   exposureRefusal(instanceId: string, permission: MirthPermission): Promise<string | null>;
   instanceName(instanceId: string): Promise<string>;
-  /**
-   * The name of what a reference argument (REF_ARGS) points at, for a card;
-   * null when it cannot be told. A card never shows the id.
-   */
+  /** invariant: null when the name cannot be told. A card never shows the id. */
   refName?(
     instanceId: string,
     argName: string,
@@ -68,12 +60,14 @@ export interface OperationRuntime {
     args: Record<string, unknown>
   ): Promise<string | null>;
   /**
-   * Called after a successful call with the operation's `tool` name and
-   * the validated arguments — index.ts records the PHI access trail for
-   * the message operations and ignores the rest. Must not throw.
+   * invariant: called only after a successful call, with the validated
+   * arguments, and must not throw.
+   *
+   * why: index.ts records the PHI access trail for the message operations
+   * through it and ignores the rest.
    */
   recordAccess?(tool: string, args: Record<string, unknown>): Promise<void>;
-  /** Where XML documents are read from and staged to. */
+
   xmlFiles: XmlFiles;
   maxChars: number;
 }
@@ -95,7 +89,6 @@ function clip(value: string, maxChars: number): string {
   return `${value.slice(0, maxChars)}\n…[truncated at ${maxChars} of ${value.length} characters]`;
 }
 
-/** The zod schema for one parameter type. */
 function schemaFor(type: ParamType): z.ZodTypeAny {
   if (typeof type === 'object') {
     return type.multiple ? z.array(z.enum(type.enum)) : z.enum(type.enum);
@@ -120,9 +113,9 @@ function schemaFor(type: ParamType): z.ZodTypeAny {
 }
 
 /**
- * A reference argument (see resolve.ts) also accepts a name: an integer
- * id becomes int-or-string, a list of them a list of either. The wrapper
- * in index.ts resolves the name before the handler runs.
+ * why: a reference argument (see resolve.ts) also accepts a name, so an
+ * integer id becomes int-or-string and a list of them a list of either. The
+ * wrapper in index.ts resolves the name before the handler runs.
  */
 function fieldFor(param: ParamSpec): z.ZodTypeAny {
   const ref = REF_ARGS[param.name];
@@ -138,7 +131,6 @@ function fieldFor(param: ParamSpec): z.ZodTypeAny {
   return param.required ? base : base.optional();
 }
 
-/** The XML documents an operation sends: the spec's name for each, and whether it must be given. */
 export function xmlDocumentsOf(operation: OperationSpec): { name: string; required: boolean }[] {
   const body = operation.body;
   if (!body) return [];
@@ -149,11 +141,9 @@ export function xmlDocumentsOf(operation: OperationSpec): { name: string; requir
   return [];
 }
 
-/** A read that speaks JSON by default can be asked for XML instead. */
 const choosesFormat = (operation: OperationSpec): boolean =>
   operation.kind === 'read' && operation.accept === undefined;
 
-/** Whether this call's answer is an XML document, to be staged rather than returned. */
 export function answersXml(operation: OperationSpec, args: Record<string, unknown>): boolean {
   if (operation.accept === 'application/xml') return true;
   return choosesFormat(operation) && args.format === 'xml';
@@ -168,7 +158,6 @@ const xmlField = (description: string): z.ZodTypeAny =>
         'the current one (format "xml"), sandbox_run_python edits it.'
     );
 
-/** The input schema of one generated tool: instanceId, then the operation's own fields. */
 export function inputSchemaFor(
   operation: OperationSpec
 ): z.ZodObject<Record<string, z.ZodTypeAny>> {
@@ -210,7 +199,6 @@ export function inputSchemaFor(
   return z.object(shape);
 }
 
-/** A query value the worker forwards, from a validated argument. */
 function queryValue(value: unknown): string | number | boolean | string[] | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
@@ -227,9 +215,11 @@ const escapeXml = (text: string): string =>
   text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 /**
- * A plain value as the XStream XML Mirth's XML body reader turns back into
- * a Java String or Map<String,String>. Undefined when nothing was given
- * (an empty string, an empty map, or not a value of the shape at all).
+ * vendor: Mirth's XML body reader turns XStream XML back into a Java String
+ * or Map<String,String>.
+ *
+ * invariant: undefined when nothing was given (an empty string, an empty map,
+ * or not a value of the shape at all).
  */
 export function xstreamValue(shape: 'string' | 'string-map', value: unknown): string | undefined {
   if (shape === 'string') {
@@ -248,7 +238,7 @@ export function xstreamValue(shape: 'string' | 'string-map', value: unknown): st
     .join('')}</map>`;
 }
 
-/** A multipart/form-data body of XML parts, built by hand — no dependency needed. */
+/** why: built by hand, so multipart needs no dependency. */
 export function multipartBody(
   parts: { name: string; value: string }[],
   boundary: string
@@ -266,10 +256,6 @@ export function multipartBody(
   return { body: lines.join('\r\n'), contentType: `multipart/form-data; boundary=${boundary}` };
 }
 
-/**
- * Everything the worker needs for one operation, from validated arguments
- * and the XML documents their staged files held (by the spec's name).
- */
 export function requestFor(
   operation: OperationSpec,
   args: Record<string, unknown>,
@@ -370,7 +356,6 @@ export function requestFor(
   return { ok: true, request };
 }
 
-/** The staged documents a call names, read and checked: their XML and their filenames. */
 async function documentsFor(
   operation: OperationSpec,
   args: Record<string, unknown>,
@@ -401,7 +386,6 @@ function parseJson(body: string): unknown {
   }
 }
 
-/** Phrase a successful answer: pretty JSON when Mirth spoke JSON, else the text. */
 function phrase(response: WireApiResponse, maxChars: number): string {
   if (!response.body.trim()) return `Done (Mirth answered ${response.status}).`;
   const json = response.contentType?.includes('json') ? parseJson(response.body) : null;
@@ -426,15 +410,17 @@ function descriptionFor(operation: OperationSpec): string {
 
 const BODY_PREVIEW_CHARS = 800;
 
-/** One row of a destructive card; `link` opens a document the row only names. */
+/** invariant: `link` opens a document the row only names. */
 interface CardField {
   label: string;
   value: string;
   link?: { href: string; label: string };
 }
 
-/** What a destructive card shows: the request, every argument given, the body. */
-/** Arguments that point at one record Mirth never names (a message, an event…): said, not shown. */
+/**
+ * invariant: arguments that point at one record Mirth never names (a message,
+ * an event…) are said, not shown.
+ */
 const UNNAMED_RECORDS: Record<string, string> = {
   messageId: 'One message',
   eventId: 'One event',
@@ -494,8 +480,9 @@ async function cardFields(
           ? body.parts.map((part) => part.name)
           : [body.name];
   for (const name of bodyNames) {
-    // A document is named by its file and opened from a link: its XML is not something a
-    // person reads on a card, and the file's id is not for a person either.
+    // why: a document's XML is not something a person reads on a card, and
+    // the file's id is not for a person either, so it is named by its file
+    // and opened from a link.
     const document = documents.xml[name];
     if (document !== undefined) {
       const filename = documents.filenames[name];
@@ -523,7 +510,7 @@ async function cardFields(
 }
 
 /**
- * Register the generated tools whose permission the caller holds on some
+ * security: registration only means the caller holds the permission on some
  * connected instance. The per-instance check runs again on every call.
  */
 export function registerOperationTools(
@@ -628,10 +615,9 @@ export function registerOperationTools(
   }
 }
 
-/** The staged file the sample arguments name. */
 export const SAMPLE_FILE_ID = 'ffffffff-2222-4333-8444-555555555555';
 
-/** Sample arguments satisfying an operation's required fields — for tests. */
+/** why: exported for the tests only. */
 export function sampleArgsFor(operation: OperationSpec): Record<string, unknown> {
   const args: Record<string, unknown> = { instanceId: '11111111-2222-4333-8444-555555555555' };
   const sample = (param: ParamSpec): unknown => {

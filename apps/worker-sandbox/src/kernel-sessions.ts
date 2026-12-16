@@ -1,24 +1,23 @@
 /**
- * Notebook kernels — one long-lived Python per (caller, checkout,
- * notebook), so the code pane can run a notebook a cell at a time and
- * each cell sees what the ones before it defined. Started the way every
- * other process in a checkout is (the caller's own uid, an environment
- * built from nothing plus the caller's own variables, behind the shell
- * prelude's limits), in the notebook's own folder; what it runs and how
- * it is spoken to is kernel-host.ts.
+ * why: one long-lived Python per (caller, checkout, notebook), so the code
+ * pane can run a notebook a cell at a time and each cell sees what the
+ * ones before it defined. What it runs and how it is spoken to is
+ * kernel-host.ts.
  *
- * A kernel is found by its notebook's path, not by an id the page must
- * keep: `execute` starts one when there is none (a first run, a worker
- * restarted, an idle kernel reaped) and says so (`started`), which is
- * how the page learns that earlier cells' state is gone. Cells run one
+ * security: a kernel is started the way every other process in a checkout
+ * is: the caller's own uid, an environment built from nothing plus the
+ * caller's own variables, behind the shell prelude's limits. It belongs to
+ * the caller who started it; another caller's notebook of the same path in
+ * the same checkout is another kernel.
+ *
+ * invariant: a kernel is found by its notebook's path, not by an id the
+ * page must keep. `execute` starts one when there is none (a first run, a
+ * worker restarted, an idle kernel reaped) and says so (`started`), which
+ * is how the page learns that earlier cells' state is gone. Cells run one
  * at a time in the order asked. A cell that outlives its time limit is
- * interrupted, not killed — the kernel and its state stay; a kernel
- * that will not come back from an interrupt is ended. Kernels with
- * nothing run for KERNEL_IDLE_MS are ended, as are all of them when
- * this process exits.
- *
- * A kernel belongs to the caller who started it: another caller's
- * notebook of the same path in the same checkout is another kernel.
+ * interrupted, not killed, so the kernel and its state stay; a kernel that
+ * will not come back from an interrupt is ended. Kernels with nothing run
+ * for KERNEL_IDLE_MS are ended, as are all of them when this process exits.
  */
 
 import { spawn, type ChildProcess } from 'node:child_process';
@@ -38,16 +37,16 @@ import {
 
 const COMPONENT = 'worker-sandbox/kernels';
 const REAP_INTERVAL_MS = 60_000;
-/** How long a kernel may take to say it is ready: a first start makes its environment. */
+/** why: a first start makes its environment, which takes this long. */
 export const KERNEL_START_TIMEOUT_MS = 120_000;
-/** A kernel nothing has run in for this long is ended. */
+
 export const KERNEL_IDLE_MS = 30 * 60_000;
 export const KERNEL_MAX_PER_WORKSPACE = 4;
 export const KERNEL_MAX = 32;
-/** How long one cell may run before it is interrupted. */
+/** invariant: past this a cell is interrupted, not the kernel ended. */
 export const KERNEL_EXECUTE_DEFAULT_MS = 10 * 60_000;
 export const KERNEL_EXECUTE_MAX_MS = 30 * 60_000;
-/** After an interrupt, how long the cell has to stop before the kernel is ended. */
+/** invariant: after an interrupt, how long the cell has to stop before the kernel is ended. */
 const INTERRUPT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 3_000;
 
@@ -58,21 +57,21 @@ export interface KernelOwner {
 export interface KernelInput {
   owner: KernelOwner;
   workspaceId: string;
-  /** The checkout's directory on disk. */
+
   rootDir: string;
   home: string;
   identity: ExecIdentity | null;
-  /** The notebook, relative to the checkout (already validated). */
+  /** invariant: relative to the checkout, already validated. */
   path: string;
-  /** The caller's own variables, as a command in the checkout gets them. */
+
   env: Record<string, string>;
-  /** The worker's packaged Python, offered to a new notebook environment. */
+  /** invariant: the worker's packaged Python, offered to a new notebook environment. */
   sandboxPython?: string | null;
 }
 
 export interface KernelView {
   engine: 'kernel' | 'builtin';
-  /** The Python's version ("3.11.2"). */
+  /** example: "3.11.2" */
   python: string;
 }
 
@@ -82,23 +81,24 @@ export type ExecuteOutcome =
   | {
       ok: true;
       kernel: KernelView;
-      /** This call started the kernel: nothing earlier cells defined is there. */
+      /** invariant: true means this call started the kernel, so nothing earlier cells defined is there. */
       started: boolean;
       /**
-       * When this call started the kernel: what this worker knows became of
-       * the notebook's last one — reaped for idleness, or ended (it exited,
-       * crashed or was closed). Null when this worker never had one, which
-       * with `workerUptimeMs` tells a restart from another replica.
+       * invariant: set when this call started the kernel. It is what this
+       * worker knows became of the notebook's last one: reaped for idleness,
+       * or ended (it exited, crashed or was closed). Null when this worker
+       * never had one, which with `workerUptimeMs` tells a restart from
+       * another replica.
        */
       previous: 'idle' | 'ended' | null;
-      /** How long this worker process has been up. */
+
       workerUptimeMs: number;
-      /** nbformat outputs, as the notebook stores them. */
+      /** invariant: nbformat outputs, as the notebook stores them. */
       outputs: unknown[];
       executionCount: number | null;
-      /** The cell ran without raising. */
+      /** invariant: the cell ran without raising. */
       succeeded: boolean;
-      /** The cell was interrupted by its time limit. */
+      /** invariant: the cell was interrupted by its time limit. */
       timedOut: boolean;
     }
   | KernelFailure;
@@ -113,9 +113,9 @@ interface Kernel {
   view: KernelView;
   ready: Promise<KernelFailure | null>;
   lastActivity: number;
-  /** The cell in flight, by request id. */
+  /** invariant: keyed by request id. */
   pending: Map<string, (answer: Record<string, unknown> | null) => void>;
-  /** Cells wait their turn on this. */
+  /** invariant: cells wait their turn on this, so they run one at a time in the order asked. */
   tail: Promise<unknown>;
   busy: number;
   nextId: number;
@@ -123,9 +123,9 @@ interface Kernel {
 }
 
 export interface KernelSessionsDeps {
-  /** Test-only: a different spawn (a scripted host). */
+  /** why: test-only, a scripted host. */
   spawnKernel?: (input: KernelInput) => ChildProcess;
-  /** Test-only: shorter waits. */
+  /** why: test-only, shorter waits. */
   startTimeoutMs?: number;
   interruptGraceMs?: number;
 }
@@ -134,12 +134,12 @@ function keyOf(input: { owner: KernelOwner; workspaceId: string; path: string })
   return `${input.owner.subject}\n${input.workspaceId}\n${input.path}`;
 }
 
-/** How many ended kernels are remembered, to say why a notebook's last one is gone. */
+/** why: ended kernels are remembered to say why a notebook's last one is gone. */
 const ENDED_MEMORY = 1_000;
 
 export class KernelSessions {
   private readonly kernels = new Map<string, Kernel>();
-  /** What became of each notebook's last kernel here, until its next one starts. */
+  /** invariant: what became of each notebook's last kernel here, until its next one starts. */
   private readonly ended = new Map<string, 'idle' | 'ended'>();
   private readonly bootedAt = Date.now();
   private readonly reaper: NodeJS.Timeout;
@@ -153,13 +153,12 @@ export class KernelSessions {
     return this.kernels.size;
   }
 
-  /** The notebook's kernel, when it has a live one. */
+  /** invariant: null while the kernel is starting, as when there is none. */
   status(input: { owner: KernelOwner; workspaceId: string; path: string }): KernelView | null {
     const kernel = this.kernels.get(keyOf(input));
     return kernel && kernel.state === 'ready' ? kernel.view : null;
   }
 
-  /** The notebook's kernel, started if it has none. */
   private async ensure(
     input: KernelInput
   ): Promise<
@@ -242,9 +241,9 @@ export class KernelSessions {
       kernel.stderrTail = (kernel.stderrTail + chunk.toString('utf8')).slice(-2_000);
     });
     child.stdin?.on('error', () => {
-      // The process went away mid-write; its exit says the rest.
+      // why: the process went away mid-write; its exit says the rest.
     });
-    // A pipe that errors with nobody listening is an uncaught exception,
+    // why: a pipe that errors with nobody listening is an uncaught exception,
     // and an uncaught exception ends this worker and every kernel in it.
     child.stdout?.on('error', () => undefined);
     child.stderr?.on('error', () => undefined);
@@ -291,7 +290,7 @@ export class KernelSessions {
       kernel.state = 'exited';
       clearTimeout(startTimer);
       if (this.kernels.get(key) === kernel) this.kernels.delete(key);
-      // A kernel that had run is remembered as gone, unless the reaper said why already.
+      // invariant: a kernel that had run is remembered as gone, unless the reaper said why already.
       if (!starting && !this.ended.has(key)) this.remember(key, 'ended');
       if (starting) {
         settle({
@@ -314,7 +313,7 @@ export class KernelSessions {
       });
     };
     child.on('exit', (code, signal) => {
-      // A host that says why it cannot start and exits at once can be seen
+      // why: a host that says why it cannot start and exits at once can be seen
       // gone before its last words are read. While it is starting, wait for
       // its pipes to close ('close' comes after everything it wrote), so a
       // "no Python" is not reported as a kernel that did not start. Pipes a
@@ -338,7 +337,7 @@ export class KernelSessions {
   private remember(key: string, how: 'idle' | 'ended'): void {
     this.ended.delete(key);
     this.ended.set(key, how);
-    // Oldest first out: this is a courtesy to the next run, not a record.
+    // why: oldest first out. This is a courtesy to the next run, not a record.
     while (this.ended.size > ENDED_MEMORY) {
       const oldest = this.ended.keys().next();
       if (oldest.done) break;
@@ -346,7 +345,6 @@ export class KernelSessions {
     }
   }
 
-  /** Run one cell in the notebook's kernel, starting the kernel when it has none. */
   async execute(input: KernelInput, code: string, timeoutMs: number): Promise<ExecuteOutcome> {
     const ensured = await this.ensure(input);
     if (!ensured.ok) return ensured;
@@ -392,8 +390,8 @@ export class KernelSessions {
       kernel.pending.set(id, resolve);
     });
     const limit = setTimeout(() => {
-      // Past its time: stop the cell and keep the kernel — unless the
-      // cell ignores the interrupt, in which case the kernel goes.
+      // invariant: past its time the cell is stopped and the kernel kept, unless
+      // the cell ignores the interrupt, in which case the kernel goes.
       timedOut = true;
       this.signal(kernel, 'SIGINT');
       setTimeout(() => {
@@ -403,7 +401,7 @@ export class KernelSessions {
     try {
       kernel.child.stdin?.write(`${JSON.stringify({ id, code })}\n`);
     } catch {
-      // Gone already; the exit handler answers `null`.
+      // why: gone already; the exit handler answers `null`.
     }
     const message = await answered;
     clearTimeout(limit);
@@ -417,7 +415,7 @@ export class KernelSessions {
     };
   }
 
-  /** Interrupt the running cell; the kernel and what it holds stay. False when there is no kernel. */
+  /** invariant: the kernel and what it holds stay. False when there is no kernel. */
   interrupt(input: { owner: KernelOwner; workspaceId: string; path: string }): boolean {
     const kernel = this.kernels.get(keyOf(input));
     if (!kernel || kernel.state !== 'ready') return false;
@@ -425,7 +423,7 @@ export class KernelSessions {
     return true;
   }
 
-  /** End the notebook's kernel and everything it holds. False when there was none. */
+  /** invariant: false when there was none. */
   close(input: { owner: KernelOwner; workspaceId: string; path: string }): boolean {
     const kernel = this.kernels.get(keyOf(input));
     if (!kernel) return false;
@@ -433,7 +431,6 @@ export class KernelSessions {
     return true;
   }
 
-  /** Every kernel of a checkout that is going away. */
   closeWorkspace(workspaceId: string): void {
     for (const kernel of [...this.kernels.values()]) {
       if (kernel.workspaceId === workspaceId) this.end(kernel);
@@ -444,13 +441,13 @@ export class KernelSessions {
     const pid = kernel.child.pid;
     if (pid === undefined) return;
     try {
-      // The group: a cell's own child processes (a `!command`) with it.
+      // why: the group, so a cell's own child processes (a `!command`) get it too.
       process.kill(-pid, signal);
     } catch {
       try {
         kernel.child.kill(signal);
       } catch {
-        // Already gone.
+        // why: already gone.
       }
     }
   }
@@ -461,7 +458,7 @@ export class KernelSessions {
     try {
       kernel.child.stdin?.end();
     } catch {
-      // Closed already.
+      // why: closed already.
     }
     this.signal(kernel, 'SIGTERM');
     setTimeout(() => {
@@ -469,7 +466,6 @@ export class KernelSessions {
     }, SHUTDOWN_GRACE_MS).unref();
   }
 
-  /** Kernels nothing has run in for KERNEL_IDLE_MS are ended. */
   reapIdle(now = Date.now()): number {
     let reaped = 0;
     for (const kernel of [...this.kernels.values()]) {
@@ -482,7 +478,6 @@ export class KernelSessions {
     return reaped;
   }
 
-  /** Every kernel, on the way out. */
   closeAll(): void {
     clearInterval(this.reaper);
     for (const kernel of [...this.kernels.values()]) this.end(kernel);
@@ -499,7 +494,7 @@ function died(kernel: Kernel): KernelFailure {
   };
 }
 
-/** Start the host the way the checkout's commands start: its uid, an environment from nothing, the prelude's limits. */
+/** security: the host starts the way the checkout's commands start: its uid, an environment from nothing, the prelude's limits. */
 function spawnKernel(input: KernelInput): ChildProcess {
   const runInput: RunInput = {
     cwd: input.rootDir,
@@ -523,7 +518,7 @@ function spawnKernel(input: KernelInput): ChildProcess {
     cwd: input.rootDir,
     env: childEnvironment(runInput),
     stdio: ['pipe', 'pipe', 'pipe'],
-    // Its own group, so an interrupt reaches what a cell started too.
+    // why: its own group, so an interrupt reaches what a cell started too.
     detached: true,
   });
 }

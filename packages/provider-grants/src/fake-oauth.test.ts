@@ -11,7 +11,10 @@ import {
 } from './fake-oauth';
 import { scopesFromAccessToken } from './token-claims';
 
-/** `database`: undefined for a deployment's; 'suite' for the browser suite's own. */
+/**
+ * invariant: `database` is undefined for a deployment's and 'suite' for the
+ * browser suite's own.
+ */
 function withStore<T>(database: 'suite' | 'deployment' | undefined, run: () => T): T {
   const before = { flag: process.env.RENKEI_E2E, url: process.env.DATABASE_URL };
   if (database === undefined) {

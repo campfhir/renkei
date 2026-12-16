@@ -1,10 +1,4 @@
-/**
- * The subscription lifecycle's golden request shapes: create POSTs the full
- * registration with a computed expiration, renew PATCHes only the
- * expiration, and delete treats "already gone" (404) as success — Graph
- * reaps expired subscriptions itself.
- */
-
+/** vendor: Graph reaps expired subscriptions itself, so a delete answered 404 is a success. */
 import {
   GRAPH_SUBSCRIPTION_MINUTES,
   createGraphSubscription,
@@ -70,7 +64,7 @@ describe('createGraphSubscription', () => {
       'https://renkei.example.com/hooks/graph-lifecycle'
     );
     expect(payload.clientState).toBe('state-1');
-    // Default lifetime lands within a minute of GRAPH_SUBSCRIPTION_MINUTES out.
+
     const expiration = new Date(payload.expirationDateTime).getTime();
     const expected = Date.now() + GRAPH_SUBSCRIPTION_MINUTES * 60 * 1000;
     expect(Math.abs(expiration - expected)).toBeLessThan(60 * 1000);

@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Comment tools for Jira MCP.
- * Manage issue comments and bulk comment operations.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -17,32 +13,29 @@ function errText(value: string) {
   return { content: [{ type: 'text' as const, text: value }], isError: true };
 }
 
-/** How many comments one jira_list_comments call asks Jira for when the caller names no page size. */
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 
 /**
- * One comment as the model reads it: a header line carrying the author, the
- * created timestamp exactly as Jira reports it (ISO 8601 with the UTC offset,
- * so no reader has to guess the zone), the portal/internal marker and the id
- * the edit and delete tools need — then the WHOLE body.
+ * invariant: the created timestamp is printed exactly as Jira reports it (ISO
+ * 8601 with the UTC offset), so no reader has to guess the zone.
  *
- * The body is deliberately not clipped. These two tools are the ones the
- * preview card's description points at "when you need the comment bodies to
- * reason over", and a 300-character cut-off left every timeline, runbook and
- * pasted log unreadable past its first paragraph, with no tool left that
- * could fetch the rest.
+ * why: the body is not clipped. These tools are the ones the preview card's
+ * description points at "when you need the comment bodies to reason over",
+ * and a 300-character cut-off left every timeline, runbook and pasted log
+ * unreadable past its first paragraph, with no tool left that could fetch the
+ * rest.
  */
 export function renderComment(c: any): string {
   const author = c.author?.displayName || 'Unknown';
   const created = typeof c.created === 'string' ? c.created : String(c.created ?? '');
   const edited =
     typeof c.updated === 'string' && c.updated !== c.created ? `, edited ${c.updated}` : '';
-  // JSM projects stamp comments with jsdPublic — surfacing it makes
+  // vendor: JSM projects stamp comments with jsdPublic — surfacing it makes
   // portal visibility verifiable without eyeballing the portal.
   const visibility =
     c.jsdPublic === false ? ' [internal]' : c.jsdPublic === true ? ' [portal]' : '';
-  // Comment bodies are ADF documents, not strings — .toString()
+  // vendor: comment bodies are ADF documents, not strings — .toString()
   // rendered every one as [object Object].
   const body = c.body ? adfToMarkdown(c.body) : '';
   return `— ${author} (${created}${edited})${visibility} (ID: ${c.id})\n${body}`;
@@ -53,7 +46,6 @@ export async function registerCommentTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_comments
   server.registerTool(
     'jira_list_comments',
     {
@@ -158,9 +150,6 @@ export async function registerCommentTools(
     }
   );
 
-  // The same comment list, rendered as a thread card instead of flat text —
-  // author and timestamp per row, portal/internal visibility in the meta
-  // line, and the issue itself one click away.
   server.registerTool(
     'jira_list_comments_preview',
     {
@@ -225,7 +214,6 @@ export async function registerCommentTools(
     }
   );
 
-  // jira_bulk_get_comments
   server.registerTool(
     'jira_bulk_get_comments',
     {

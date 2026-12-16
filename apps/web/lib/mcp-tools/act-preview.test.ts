@@ -15,7 +15,6 @@ import { PREVIEW_BUILDERS } from './previews';
 type Config = Parameters<McpServer['registerTool']>[1];
 type Handler = (...args: unknown[]) => Promise<unknown>;
 
-/** A server that remembers what was registered, with the handler to call it. */
 function fakeServer() {
   const tools = new Map<string, { config: Config; handler: Handler }>();
   const server = {
@@ -52,10 +51,10 @@ const builderFor = (name: string) => {
 describe('needsPreview', () => {
   it('previews external acts, and only those', () => {
     expect(needsPreview('confluence_create_page', ACT)).toBe(true);
-    // An absent hint means mutating, the rule every gate reads it by.
+    // invariant: an absent hint means mutating, the rule every gate reads it by.
     expect(needsPreview('jira_add_comment', {})).toBe(true);
     expect(needsPreview('jira_search_issues', READ)).toBe(false);
-    // A card's own halves are not acts to put a card in front of.
+    // why: a card's own halves are not acts to put a card in front of.
     expect(needsPreview('jira_create_issue_preview', ACT)).toBe(false);
     expect(needsPreview('jira_create_issue_confirm', { ...ACT, _meta: APP_ONLY_META })).toBe(false);
     expect(needsPreview('x_confirm', ACT)).toBe(false);
@@ -70,9 +69,9 @@ describe('needsPreview', () => {
     ]) {
       expect(needsPreview(name, ACT)).toBe(false);
     }
-    // Jira Administration only writes change requests and templates in Renkei.
+    // why: Jira Administration only writes change requests and templates in Renkei.
     expect(needsPreview('jira_admin_propose_space', ACT)).toBe(false);
-    // Capturing a Webex message adds a card to the feed and posts nothing.
+    // why: capturing a Webex message adds a card to the feed and posts nothing.
     expect(needsPreview('webex_capture_message', ACT)).toBe(false);
     expect(needsPreview('jira_request_attachment_upload', ACT)).toBe(false);
     expect(needsPreview('outlook_request_draft_attachment_upload', ACT)).toBe(false);
@@ -92,7 +91,7 @@ describe('previewTwinOf', () => {
     ]);
     expect(previewTwinOf('jira_add_comment', names)).toBe('jira_add_comment_preview');
     expect(previewTwinOf('outlook_reply_message', names)).toBe('outlook_reply_preview');
-    // An override that is not registered is no twin, even if the regular name is.
+    // invariant: an override that is not registered is no twin, even if the regular name is.
     expect(previewTwinOf('outlook_forward_message', names)).toBeNull();
     expect(previewTwinOf('jira_delete_comment', names)).toBeNull();
   });
@@ -116,7 +115,7 @@ describe('the card a builder draws', () => {
       confirmTool: 'jira_add_comment_confirm',
       confirmArgs: { issueKey: 'PROJ-12', comment: 'Looks good to me.' },
     });
-    // A fresh id per card, so a second preview never recalls the first's receipt.
+    // invariant: a fresh id per card, so a second preview never recalls the first's receipt.
     const again = buildPreviewCard(builderFor('jira_add_comment'), 'jira_add_comment', {
       issueKey: 'PROJ-12',
       comment: 'x',
@@ -227,10 +226,10 @@ describe('the card a builder draws', () => {
           contentHtml,
         }).body as { body?: string }
       ).body;
-    // An unclosed or doubled tag leaves nothing of itself behind.
+    // security: an unclosed or doubled tag leaves nothing of itself behind.
     expect(card('a<scr<script>ipt>b')).toBe('aipt>b');
     expect(card('x <b onclick="1">y</b> z <br/>w')).toBe('x y z \nw');
-    // `&amp;lt;` is the text "&lt;", not "<".
+    // example: `&amp;lt;` is the text "&lt;", not "<".
     expect(card('&amp;lt;b&amp;gt; &lt;i&gt;')).toBe('&lt;b&gt; <i>');
   });
 
@@ -300,7 +299,6 @@ describe('withActPreviews', () => {
   });
 
   it('says so, rather than throwing, when a card cannot be drawn', async () => {
-    // A builder that throws on an argument the schema let through.
     const original = PREVIEW_BUILDERS['jira_delete_comment'];
     Object.defineProperty(PREVIEW_BUILDERS, 'jira_delete_comment', {
       value: () => {
@@ -363,7 +361,7 @@ describe('withActPreviews', () => {
     register(wrapped.server, 'jira_get_issue', READ);
     register(wrapped.server, 'sandbox_delete_file', ACT);
     register(wrapped.server, 'jira_request_attachment_upload', ACT);
-    // Eligible, but no builder: it stays plain, with no argument-printing card.
+    // invariant: eligible, but no builder: it stays plain, with no argument-printing card.
     register(wrapped.server, 'zoom_invent_a_new_act', ACT);
     wrapped.flush();
     wrapped.flush();

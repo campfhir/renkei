@@ -1,16 +1,13 @@
 /**
- * Markdown → a small block model every renderer shares. The model writes
- * Markdown far more reliably than it writes any document format, so a
- * Word document, a PDF and a slide deck all start here: headings,
- * paragraphs, lists (nested), fenced code, tables, quotes and rules, with
- * bold / italic / code / strikethrough / link runs inside them. Raw HTML
- * is kept as its text — the model has no business hand-writing tags into
- * a document — and images are reduced to their alt text, since no
- * renderer here fetches anything.
+ * why: the model writes Markdown far more reliably than it writes any
+ * document format, so a Word document, a PDF and a slide deck all start
+ * from this one block model. Raw HTML is kept as its text, because the
+ * model has no business hand-writing tags into a document, and images are
+ * reduced to their alt text, since no renderer here fetches anything.
  *
- * marked's lexer HTML-escapes text and code spans (its renderer is what
- * would emit them into HTML); every renderer here writes plain text, so
- * the entities are undone once, on the way into the model.
+ * vendor: marked's lexer HTML-escapes text and code spans (its renderer is
+ * what would emit them into HTML). Every renderer here writes plain text,
+ * so the entities are undone once, on the way into the model.
  */
 
 import { Marked, type MarkedToken, type Token, type Tokens } from 'marked';
@@ -21,7 +18,7 @@ export interface Inline {
   italic?: boolean;
   code?: boolean;
   strike?: boolean;
-  /** An http(s) or mailto target; anything else stays plain text. */
+  /** invariant: an http(s) or mailto target; anything else stays plain text. */
   href?: string;
 }
 
@@ -29,7 +26,7 @@ export type Align = 'left' | 'center' | 'right' | null;
 
 export interface ListItem {
   inlines: Inline[];
-  /** Nested lists and any other blocks under the item. */
+  /** invariant: nested lists and any other blocks under the item. */
   children: Block[];
 }
 
@@ -43,7 +40,7 @@ export type Block =
       header: Inline[][];
       rows: Inline[][][];
       align: Align[];
-      /** Each cell as written, before inline Markdown is read. */
+      /** invariant: each cell as written, before inline Markdown is read. */
       headerRaw: string[];
       rowsRaw: string[][];
     }
@@ -54,7 +51,7 @@ const SAFE_HREF = /^(https?:|mailto:)/i;
 
 const lexer = new Marked({ gfm: true, async: false });
 
-/** Narrows marked's loose `Token` (which admits its Generic shape) to one kind. */
+/** vendor: marked's `Token` is loose (it admits its Generic shape), so it is narrowed to one kind here. */
 function is<K extends MarkedToken['type']>(
   token: Token,
   type: K
@@ -203,7 +200,7 @@ function blocksOf(tokens: Token[]): Block[] {
     } else if (is(token, 'paragraph')) {
       out.push({ type: 'paragraph', inlines: inlines(token.tokens) });
     } else if (is(token, 'text')) {
-      // Top-level loose text (marked's fallback outside a paragraph).
+      // vendor: top-level loose text is marked's fallback outside a paragraph.
       paragraphOf(token.tokens ? inlines(token.tokens) : [{ text: unescapeHtml(token.text) }], out);
     } else if (is(token, 'list')) {
       out.push({
@@ -240,7 +237,6 @@ function blocksOf(tokens: Token[]): Block[] {
   return out;
 }
 
-/** The blocks of a Markdown document, line endings normalized. */
 export function parseMarkdown(markdown: string): Block[] {
   return blocksOf(lexer.lexer(markdown.replace(/\r\n?/g, '\n')));
 }
@@ -249,7 +245,6 @@ export function plainText(runs: Inline[]): string {
   return runs.map((run) => run.text).join('');
 }
 
-/** The text of the first heading, for a title when the caller has none. */
 export function firstHeading(blocks: Block[]): string | null {
   for (const block of blocks) {
     if (block.type === 'heading') {

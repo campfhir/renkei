@@ -1,69 +1,57 @@
 /**
- * The agents-over-MCP tools — your agents as things chat and integrations
- * can read, inspect, and (with confirmation) change.
+ * why: reads render through the same renderers the web UI uses (the agent's
+ * instructions verbatim, the run-debug markdown, the bounded knowledge and
+ * memory blocks runs themselves receive), so there is no third description of
+ * an agent to drift.
  *
- * The use cases that forced these: chaining ("what does my triage agent
- * save, so mine can use it?"), improvement ("show me the failed run, then
- * update the agent"), and curation (an agent writing reference notes onto
- * another agent it feeds). Reads render through the SAME renderers the web
- * UI uses — the agent's instructions verbatim, the run-debug markdown, the
- * bounded knowledge/memory blocks runs themselves receive — so there is no
- * third description of an agent to drift.
+ * security: access is structural, matching the web routes. An agent resolves
+ * for its owner, or for someone holding an unexpired access grant
+ * (access-grants.ts, the sharing modal's "share with a person"), through the
+ * same resolveAgentAccess every agent route uses. A grantee sees the agent
+ * exactly as the owner does, run details unredacted and edits allowed, because
+ * that is the point of sharing it. Someone with neither reads the agentId as
+ * not-found, never as forbidden. Sharing does not extend to the owner's
+ * approval and question card feed (agent_approvals_list, agent_approval_decide
+ * and their question siblings) or to agent deletion: both stay owner-only,
+ * matching every web route that touches them.
  *
- * Ground rules, each load-bearing:
+ * security: the definition-editing tools (agent_create, agent_update,
+ * agent_patch) refuse agent-run callers (`context.agent` set). A run must not
+ * rewrite its own instructions or strip its guardrails. Knowledge and memory
+ * tools stay available to runs: knowledge is reference data an agent
+ * legitimately curates, while instructions and guardrails are behavior
+ * definition. The one memory exception is agent_memory_forget's blanket `all`
+ * wipe, which refuses runs too, because that record is what the next run and
+ * the owner both read. Forgetting named entries stays open to runs.
  *
- *  - Access is STRUCTURAL, matching the web routes: an agent resolves for
- *    its owner, or for someone holding an unexpired access grant
- *    (access-grants.ts — the sharing modal's "share with a person"), through
- *    the SAME resolveAgentAccess every agent route uses. A grantee sees the
- *    agent exactly as the owner does — run details unredacted, edits
- *    allowed — because that is the point of sharing it. Someone with
- *    neither reads the agentId as not-found, never as forbidden. The one
- *    thing sharing does NOT extend is the owner's approval/question card
- *    feed (agent_approvals_list/agent_approval_decide and their question
- *    siblings) and agent deletion — both stay owner-only, matching every
- *    web route that touches them.
- *  - The DEFINITION-EDITING tools (agent_create, agent_update, agent_patch)
- *    REFUSE agent-run callers (`context.agent` set): a run must not rewrite
- *    its own instructions or strip its guardrails — the cards ground rule, applied
- *    to behavior. Knowledge and memory tools stay available to runs:
- *    knowledge is reference data an agent legitimately curates
- *    (knowledge_create_note already exists); instructions and guardrails
- *    are behavior definition, and that line is the point. The one memory
- *    exception: agent_memory_forget's blanket `all` wipe refuses runs too,
- *    because that record is what the NEXT run and the owner both read —
- *    forgetting named entries stays open to runs.
- *  - Writes are CONFIRM-GATED: without `confirm: true`, every
- *    definition-editing tool validates and reports what WOULD be saved,
- *    persisting nothing. `enabled: true` is refused outright — the builder's review
- *    panel is the consent surface for arming an agent; disabling is
- *    always allowed. agent_memory_forget shares the gate for its
- *    `all` wipe (a dry run reports what would go), while forgetting named
- *    entries is immediate — the caller listed them from agent_memory_list
- *    first.
- *  - There is NO drafting tool here. Prose-to-instructions drafting is the web
- *    builder's own REST path (/agents/draft + the worker job); model
- *    callers work at the definition level instead — agent_get hands them
- *    the exact JSON, agent_update validates their edit deterministically.
- *  - STARTING a run is narrow on purpose: agent_run_now brings a SCHEDULED
- *    agent's next run forward and does nothing else — an agent that is off,
- *    or that fires from an event, a chain, or an API key, comes back with
- *    that reason. It refuses agent-run callers too: an agent starting
- *    agents outside the chain would bypass the cycle and depth guards,
- *    which read a lineage only a real trigger carries.
- *  - USAGE is read from the token and tool ledgers (agent-usage.ts), the
- *    same rows the usage dashboards show: agent_usage_get per agent (or
- *    a line per reachable agent), a tokens line per run in
- *    agent_runs_list, and a per-model split under agent_run_get.
- *    Content-free by construction, so a grantee reads the owner's numbers
- *    and an agent run may read its own.
- *  - EDITS ARE PARTIAL BY DEFAULT: agent_update replaces the whole
- *    definition, which makes every untouched trigger a transcription risk,
- *    and an omitted trigger an outright delete. agent_patch (name,
- *    instructions, tools added/removed, one trigger by id, guardrails, the
- *    question and auto-accept switches, model) changes what it names and
- *    nothing else, through the same parse-and-save path — so a patch can
- *    never reach a state a full update could not.
+ * invariant: writes are confirm-gated. Without `confirm: true`, every
+ * definition-editing tool validates and reports what would be saved, persisting
+ * nothing. `enabled: true` is refused outright, because the builder's review
+ * panel is the consent surface for arming an agent; disabling is always
+ * allowed. agent_memory_forget shares the gate for its `all` wipe (a dry run
+ * reports what would go), while forgetting named entries is immediate: the
+ * caller listed them from agent_memory_list first.
+ *
+ * why: there is no drafting tool here. Prose-to-instructions drafting is the
+ * web builder's own REST path (/agents/draft and the worker job). Model callers
+ * work at the definition level instead: agent_get hands them the exact JSON,
+ * agent_update validates their edit deterministically.
+ *
+ * security: starting a run is narrow on purpose. In agent_run_now an agent that
+ * is off, or that fires from an event or a chain, comes back with that reason.
+ * It refuses agent-run callers too: an agent starting agents outside the chain
+ * would bypass the cycle and depth guards, which read a lineage only a real
+ * trigger carries.
+ *
+ * security: usage is read from the token and tool ledgers (agent-usage.ts), the
+ * same rows the usage dashboards show. It is content-free by construction, so a
+ * grantee reads the owner's numbers and an agent run may read its own.
+ *
+ * why: edits are partial by default. agent_update replaces the whole
+ * definition, which makes every untouched trigger a transcription risk, and an
+ * omitted trigger an outright delete. agent_patch changes what it names and
+ * nothing else, through the same parse-and-save path, so a patch can never
+ * reach a state a full update could not.
  */
 
 import { connectedInstances } from '@/lib/connectors/connected-instances';
@@ -154,7 +142,6 @@ import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { whichAgentOf } from '@/lib/log-actor';
 
-/** The connector key the agents capabilities register under. */
 export const AGENTS_CONNECTOR = 'agents';
 
 function textResult(text: string) {
@@ -165,10 +152,13 @@ function errText(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true as const };
 }
 
-/** One API input's value, as a chat run may pass it — the same ceiling a call's state gets, far below it. */
+/**
+ * invariant: the cap on one API input's value as a chat run may pass it, far
+ * below the ceiling a call's state gets.
+ */
 const MAX_RUN_INPUT_CHARS = 8_000;
 
-/** `{ name: text }` from a tool argument, or null when it is anything else. */
+/** invariant: null when the argument is anything but `{ name: text }`. */
 function textRecordOf(raw: unknown): Record<string, string> | null {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
   const entries = Object.entries(raw);
@@ -178,10 +168,11 @@ function textRecordOf(raw: unknown): Record<string, string> | null {
 }
 
 /**
- * What is wrong with the inputs a chat run was given, or null when they fit
- * the agent's API trigger: every declared input given, none unknown, each
- * under the length cap. A missing input is named with its label, so the
- * agent's owner can see what to ask the person for.
+ * invariant: null when the inputs fit the agent's API trigger: every declared
+ * input given, none unknown, each under the length cap.
+ *
+ * why: a missing input is named with its label, so the agent's owner can see
+ * what to ask the person for.
  */
 function apiRunInputsIssue(
   declared: ApiTriggerInput[],
@@ -208,13 +199,13 @@ function apiRunInputsIssue(
     : `The ${long} input is longer than ${MAX_RUN_INPUT_CHARS} characters.`;
 }
 
-/** "1 entry" / "3 entries" — memory counts appear in three sentences. */
+/** why: memory counts appear in three sentences. */
 function entryCount(count: number): string {
   return `${count} ${count === 1 ? 'entry' : 'entries'}`;
 }
 
 const NO_SUBJECT = 'This caller has no recorded identity, so it has no bots.';
-/** The trailing window the agent page's "Tools used" card reads. */
+/** invariant: the trailing window the agent page's "Tools used" card reads. */
 const TOOL_USAGE_WINDOW_DAYS = 30;
 const NOT_FOUND = 'No bot of yours, and none shared with you, has that id.';
 const RUN_REFUSAL =
@@ -230,9 +221,9 @@ const noteErrorText: Record<AgentNoteError, string> = {
 };
 
 /**
- * The caller's access to one agent — owner or grantee, through the same
- * resolver every agent web route uses. Someone with neither resolves to
- * null, which every caller here reports as not-found.
+ * security: owner or grantee, through the same resolver every agent web route
+ * uses. Someone with neither resolves to null, which every caller here reports
+ * as not-found.
  */
 async function agentAccessFor(
   context: MCPToolContext,
@@ -244,24 +235,21 @@ async function agentAccessFor(
 }
 
 /**
- * Said when a note is to be written onto an organization's bot from here.
- * These tools are a model's hand, the bot's own among them, and what an
- * organization's bot learns working for one person is not kept for the
- * next: its notes are an admin's, written on its page.
+ * why: these tools are a model's hand, the bot's own among them, and what an
+ * organization's bot learns working for one person is not kept for the next.
+ * Its notes are an admin's, written on its page.
  */
 const ORGANIZATION_NOTES =
   "This bot is the organization's: it keeps no notes of its own, and none can be written onto it from a chat or a task. An admin adds what it should know on the bot's page, under Knowledge. Nothing was saved.";
 
-/** The instructions, verbatim, or a note that there are none yet. */
 function instructionsOf(instructions: string): string {
   return instructions.trim() ? instructions : '(no instructions yet)';
 }
 
 /**
- * The servers and orgs of a connector the agent has a tool of, where its
- * owner is connected to more than one: which it may reach, by name and key
- * (the key is what agent_patch's removeServers takes). Nothing when there
- * is no choice to speak of.
+ * invariant: lines appear only where the agent's owner is connected to more
+ * than one server or org of a connector the agent has a tool of. The key is
+ * what agent_patch's removeServers takes.
  */
 async function serverLines(
   ownerSubject: string,
@@ -284,15 +272,13 @@ async function serverLines(
   return lines.length > 0 ? ['', 'Servers and orgs:', ...lines] : [];
 }
 
-/** The tool selection, one per line, or a note that there is none. */
 function toolListLines(tools: string[]): string[] {
   return tools.length > 0 ? tools.map((tool) => `- ${tool}`) : ['- none (reasoning only)'];
 }
 
 /**
- * What every run of this agent is handed: the builtins, and what its
- * triggers deliver. Listed because an author working over MCP has no
- * builder sidebar to discover them from — instructions that never name the
+ * why: an author working over MCP has no builder sidebar to discover the
+ * builtins and what the triggers deliver. Instructions that never name the
  * message the run reacts to are instructions the agent has to guess at.
  */
 function valueLines(triggers: TriggerDraft[]): string[] {
@@ -304,7 +290,6 @@ function valueLines(triggers: TriggerDraft[]): string[] {
   ];
 }
 
-/** How long is left before a wait runs out, as a trailing clause. */
 function remainingClause(waitingUntil: string | null, now: number): string {
   const deadline = waitingUntil ? new Date(waitingUntil).getTime() : null;
   const hoursLeft = deadline === null ? null : Math.round((deadline - now) / 3_600_000);
@@ -314,12 +299,6 @@ function remainingClause(waitingUntil: string | null, now: number): string {
     : ` — ${hoursLeft}h left before it times out`;
 }
 
-/**
- * One waiting batch, with everything a decision needs in the lines that
- * announce it: what the agent says it is for, every action in the order it
- * would run (tool, reason, arguments), which run it holds up, and how long
- * is left.
- */
 function approvalLines(approval: PendingApproval, now: number): string[] {
   return [
     `- ${approval.title}`,
@@ -333,11 +312,6 @@ function approvalLines(approval: PendingApproval, now: number): string[] {
   ];
 }
 
-/**
- * One waiting question, with everything an answer needs in the lines that
- * announce it: what is being asked, which run it holds up, the form (if
- * any), and how long is left.
- */
 function questionLines(question: PendingQuestion, now: number): string[] {
   const fields = flattenFormFields(question.form);
   return [
@@ -349,14 +323,12 @@ function questionLines(question: PendingQuestion, now: number): string[] {
         : 'Wants an open answer'
     }` + ` · raised ${question.raisedAt}${remainingClause(question.waitingUntil, now)}`,
     ...(question.message ? [`  ${question.message.replace(/\n/g, '\n  ')}`] : []),
-    // The form itself, because a caller cannot see the card: without the
-    // types and the option lists, answering it is guesswork the checker
-    // then rejects.
+    // why: a caller cannot see the card. Without the types and the option
+    // lists, answering it is guesswork the checker then rejects.
     ...fields.map((field) => `  · ${describeQuestionField(field)}`),
   ];
 }
 
-/** One field as one line: what it wants, and what it will accept. */
 function describeQuestionField(field: QuestionField): string {
   const shape =
     field.type === 'choice' || field.type === 'multi'
@@ -376,12 +348,12 @@ function describeQuestionField(field: QuestionField): string {
 }
 
 /**
- * How an agent works, which no skill in the catalog accounts for.
+ * why: no skill in the catalog accounts for how an agent works. A model reading
+ * the catalog as "everything this agent could do" would conclude an agent calls
+ * a send tool the moment it decides to, and write instructions that assume so.
+ * It cannot: every change is staged and accepted first.
  *
- * A model reading the catalog as "everything this agent could do" would
- * conclude an agent calls a send tool the moment it decides to — and write
- * instructions that assume so. It cannot: every change is staged and
- * accepted first. The limits are the org's LIVE values, read by the caller.
+ * invariant: the limits are the org's live values, read by the caller.
  */
 function nativeCapabilities(limits: { minutes: number; toolCalls: number }): string {
   return [
@@ -422,7 +394,7 @@ function nativeCapabilities(limits: { minutes: number; toolCalls: number }): str
   ].join('\n');
 }
 
-/** The org's live per-run limits, or the defaults when settings cannot be read. */
+/** invariant: the defaults when settings cannot be read. */
 async function runLimits(): Promise<{ minutes: number; toolCalls: number }> {
   const settings = await getOrgSettings();
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
@@ -430,21 +402,21 @@ async function runLimits(): Promise<{ minutes: number; toolCalls: number }> {
 }
 
 /**
- * How many tools one call spells out in full before it stops and says how
- * many more matched. A cap, not a page: the answer to "there are 90 of
- * these" is a narrower filter, not a second call.
+ * invariant: how many tools one call spells out in full before it stops and
+ * says how many more matched.
+ *
+ * why: a cap, not a page. The answer to "there are 90 of these" is a narrower
+ * filter, not a second call.
  */
 const TOOLS_DETAILED = 60;
 
 /**
- * One tool, as an author choosing between them needs to read it.
- *
- * The FULL description, deliberately — the same thing the web builder's
+ * why: the full description, deliberately, the same thing the web builder's
  * drafting prompt puts in front of the model that writes instructions. A
  * clipped description is how instructions get written against a tool whose
- * requirements (an input it needs, a bulk variant to prefer) lived in the
- * part nobody read. Whether it reads or changes is the one fact that
- * decides how the agent uses it: called directly, or staged for acceptance.
+ * requirements (an input it needs, a bulk variant to prefer) lived in the part
+ * nobody read. Whether it reads or changes is the one fact that decides how the
+ * agent uses it: called directly, or staged for acceptance.
  */
 function toolLine(tool: ToolDescriptor): string {
   const description = (tool.description ?? '').replace(/\s+/g, ' ').trim();
@@ -540,17 +512,17 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
 
-      // Get owner info for shared agents so callers know whose agent they're working with
+      // why: for a shared agent, so the caller knows whose agent they are
+      // working with.
       let ownerEmail: string | null = null;
       if (!access.viewerIsOwner) {
         const ownerEmailResult = await getIdentityEmail(access.ownerSubject);
         ownerEmail = ownerEmailResult.ok ? ownerEmailResult.val : null;
       }
 
-      // Raw JSON, nothing else: agentId/enabled are read-only context (the
-      // save path ignores them); every other key is exactly what
-      // agent_update takes. ownerEmail appears for shared agents so a caller
-      // knows whose agent they are working with.
+      // invariant: raw JSON, nothing else. agentId and enabled are read-only
+      // context (the save path ignores them); every other key is exactly what
+      // agent_update takes. ownerEmail appears for shared agents only.
       return textResult(
         JSON.stringify(
           {
@@ -599,8 +571,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
 
-      // Agents chained AFTER this one — the same owner's, matching the
-      // finalize query that actually fires them.
+      // invariant: the same owner's, matching the finalize query that actually
+      // fires them.
       const chained = await getDataStore().agents.listChainedAfter(agent.id, access.ownerSubject);
 
       const servers = await serverLines(access.ownerSubject, agent);
@@ -678,11 +650,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
 
-      // Same projection the save path validates against, so this cannot
-      // offer a tool the save would then refuse.
+      // why: the same projection the save path validates against, so this
+      // cannot offer a tool the save would then refuse.
       const all = (await listAvailableTools(context.subject, { roles: context.roles })).filter(
-        // Preview-card buttons: the model never sees them, so an author must
-        // not be told to give an agent one. Nor a generated preview (chat's
+        // why: the model never sees preview-card buttons, so an author must not
+        // be told to give an agent one. Nor a generated preview (chat's
         // stand-in for an act): an agent keeps the act itself.
         (tool) => !tool.appOnly && !tool.previewOf
       );
@@ -738,10 +710,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           : '',
       ];
 
-      // No filter at all: the whole vocabulary by name. Names are what a
-      // tool selection has to get exactly right, and the full descriptions for 300
-      // skills are a wall nobody reads — so the overview is complete, and
-      // reading what one DOES is a filtered call away.
+      // why: with no filter at all, the whole vocabulary by name. Names are
+      // what a tool selection has to get exactly right, and the full
+      // descriptions for 300 skills are a wall nobody reads. So the overview is
+      // complete, and reading what one does is a filtered call away.
       if (!connector && !kind && queries.length === 0) {
         const byConnector = new Map<string, ToolDescriptor[]>();
         for (const tool of scoped) {
@@ -790,8 +762,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         );
       }
 
-      // Several filters: a section each, so a caller reading the answer can
-      // tell which skill came from which question.
+      // why: a section per filter, so a caller reading the answer can tell
+      // which skill came from which question.
       const sections = queries.map((query) => {
         const found = matches(query);
         if (found.length === 0) return `"${query}" — no match`;
@@ -888,9 +860,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     },
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
-      // The cards ground rule, at its sharpest: the pause exists so a PERSON
-      // decides. A run that could answer its own approval — or another
-      // agent's — would make every gate decorative.
+      // security: the pause exists so a person decides. A run that could answer
+      // its own approval, or another agent's, would make every gate decorative.
       if (context.agent) {
         return errText(
           'Bot runs cannot decide staged changes — that is the one thing staging exists to ' +
@@ -921,8 +892,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
               'card_dismiss; a question card is answered with agent_question_answer.'
           );
         case 'already-decided':
-          // Someone (or the timeout sweep) got there first. Saying so beats
-          // overwriting a decision that already stands.
+          // why: someone (or the timeout sweep) got there first. Saying so
+          // beats overwriting a decision that already stands.
           return errText(
             `That batch is already ${result.status} — it was decided elsewhere, or the ` +
               'wait ran out and it was treated as declined.'
@@ -938,8 +909,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           return textResult(
             [
               `${result.decision === 'approve' ? 'Accepted — the batch will be carried out, in order, and the bot told how each action went.' : 'Declined — none of it happens; the bot is told.'} Run ${result.runId}.`,
-              // The claim is durable either way; only the wake is in doubt,
-              // and the sweep covers it. Never report this as a failure.
+              // invariant: the claim is durable either way; only the wake is in
+              // doubt, and the sweep covers it. Never report this as a failure.
               result.resumed
                 ? 'It has been queued to resume — agent_run_get will show where it went.'
                 : 'The decision is saved; the run will resume automatically within a few minutes.',
@@ -1125,8 +1096,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       });
       if (runs.length === 0) return textResult('No runs match.');
 
-      // "waiting" on its own says a run is stuck without saying on WHAT, and
-      // the answer is a decision this caller can make right here.
+      // why: "waiting" on its own says a run is stuck without saying on what,
+      // and the answer is a decision this caller can make right here.
       const waiting = runs.some((run) => run.status === 'waiting')
         ? await listPendingApprovals(context.subject, {
             agentId: agent.id,
@@ -1134,9 +1105,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           })
         : [];
       const byRun = new Map(waiting.map((approval) => [approval.runId, approval]));
-      // What each run cost, from the token ledger — the figure the usage
-      // dashboards show per agent, here per run. A run with no ledger rows
-      // (queued, never reached the model) simply has no tokens line.
+      // invariant: from the token ledger, the figure the usage dashboards show
+      // per agent, here per run. A run with no ledger rows (queued, never
+      // reached the model) has no tokens line.
       const tokensByRun = await getTokenUsageByRun(runs.map((run) => run.id));
       const now = Date.now();
 
@@ -1182,11 +1153,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const runId = typeof args.runId === 'string' ? args.runId.trim() : '';
       if (!isUuid(runId)) return errText('No run of yours has that id.');
 
-      // Resolve the agent from the run row FIRST (no owner filter — the
-      // caller may be a grantee, not the owner), then check access to that
-      // agentId the same way every other read here does. A run id whose
-      // agent the caller cannot reach reads as not-found, same as a bad
-      // runId — never "found but not yours".
+      // security: the agent is resolved from the run row first, with no owner
+      // filter because the caller may be a grantee, then access to that agentId
+      // is checked the same way every other read here does. A run id whose
+      // agent the caller cannot reach reads as not-found, same as a bad runId,
+      // never "found but not yours".
       const runRow = await getDataStore().agentRuns.findRunAgent(runId);
       if (!runRow) return errText('No run of yours has that id.');
       const access = await resolveAgentAccess(context.subject, runRow.agentId);
@@ -1195,11 +1166,12 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const run = await getRunForOwner(access.ownerSubject, agent.id, runId);
       if (!run) return errText('No run of yours has that id.');
 
-      // A parked run's timeline ends mid-air without this: the last thing it
-      // did was raise a card, and the card is what happens next. The card
-      // is the OWNER's decision to make — approving spends their grants —
-      // so a grantee reads the timeline without this section, same as the
-      // run page.
+      // why: a parked run's timeline ends mid-air without this. The last thing
+      // it did was raise a card, and the card is what happens next.
+      //
+      // security: the card is the owner's decision to make, because approving
+      // spends their grants. A grantee reads the timeline without this section,
+      // same as the run page.
       const approval =
         access.viewerIsOwner && run.status === 'waiting'
           ? (
@@ -1210,7 +1182,6 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             ).find((pending) => pending.runId === runId)
           : undefined;
 
-      // The run's own tokens from the ledger, by model.
       const usageRows = await getRunTokenUsage(runId);
 
       return textResult(
@@ -1265,10 +1236,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
 
       const agentId = typeof args.agentId === 'string' ? args.agentId.trim() : '';
       if (!agentId) {
-        // Every agent the caller can reach — their own plus the shared
-        // ones — against the org-wide per-agent buckets, filtered down
-        // to those ids. The caller's reach decides what is listed; the
-        // ledger only ever fills in numbers for ids already resolved.
+        // security: the caller's reach decides what is listed: their own agents
+        // plus the shared ones. The ledger's org-wide per-agent buckets only
+        // ever fill in numbers for ids already resolved.
         const [own, shared, byAgent] = await Promise.all([
           listAgents(context.subject),
           listAgentsManagedBy(context.subject),
@@ -1341,9 +1311,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const runId = typeof args.runId === 'string' ? args.runId.trim() : '';
       if (!isUuid(runId)) return errText('No run of yours has that id.');
 
-      // Resolve the agent from the run row first (no owner filter — the
-      // caller may be a grantee), then check access the same way every
-      // other read here does.
+      // security: the agent is resolved from the run row first, with no owner
+      // filter because the caller may be a grantee, then access is checked the
+      // same way every other read here does.
       const runRow = await getDataStore().agentRuns.findRunAgent(runId);
       if (!runRow) return errText('No run of yours has that id.');
       const access = await resolveAgentAccess(context.subject, runRow.agentId);
@@ -1367,9 +1337,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         case 'canceled':
           return textResult('Canceled. It had not started yet, so nothing of it ran.');
         case 'canceling': {
-          // A cancel only asks, and a stuck run is never reached to be asked:
-          // say so, and name what does clear it, rather than promise a cancel
-          // that will never land.
+          // why: a cancel only asks, and a stuck run is never reached to be
+          // asked. Say so, and name what does clear it, rather than promise a
+          // cancel that will never land.
           const candidate = await findHaltCandidate(access.agent.id, access.ownerSubject, runId);
           const stuck = candidate !== null && isStuckRun(candidate, Date.now());
           return textResult(
@@ -1421,7 +1391,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       let agentId = agentIdArg;
       if (runId) {
         if (!isUuid(runId)) return errText('No run of yours has that id.');
-        // The run says which agent it belongs to; access is checked on that.
+        // security: the run says which agent it belongs to; access is checked
+        // on that.
         const runRow = await getDataStore().agentRuns.findRunAgent(runId);
         if (!runRow) return errText('No run of yours has that id.');
         agentId = runRow.agentId;
@@ -1600,9 +1571,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     },
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
-      // An agent starting agents outside the chain would bypass the cycle and
-      // depth guards, which are computed from a lineage only a real trigger
-      // carries. The sanctioned path stays the `agent` trigger kind.
+      // security: an agent starting agents outside the chain would bypass the
+      // cycle and depth guards, which are computed from a lineage only a real
+      // trigger carries. The sanctioned path stays the `agent` trigger kind.
       if (context.agent) {
         return errText(
           'Bot runs cannot start other bots from here — chain them instead, by giving ' +
@@ -1627,7 +1598,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         return errText('inputs must be an object of text values, keyed by input name.');
       }
 
-      // An API trigger is started the way its own Run button starts it: a
+      // why: an API trigger is started the way its own Run button starts it: a
       // manual run carrying the inputs as trigger.* values, the same state a
       // system call through the API would hand it. Taken before the schedule,
       // so an agent with both still runs with the inputs it was given.
@@ -1642,8 +1613,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         apiInputs.push(...trigger.draft.inputs);
       }
 
-      // Schedule rows only: the timezone comes from the same config the sweep
-      // reads, so a manual run binds trigger.* exactly as a scheduled one does.
+      // why: schedule rows only, because the timezone comes from the same
+      // config the sweep reads, so a manual run binds trigger.* exactly as a
+      // scheduled one does.
       const schedules: Array<{ timezone: string; enabled: boolean; nextRunAt: string | null }> = [];
       for (const trigger of agent.triggers) {
         if (trigger.draft.kind !== 'schedule') continue;
@@ -1693,8 +1665,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
               'scheduled run to bring forward. Turn the schedule back on in the builder.'
           );
         }
-        // The state matches what the sweep hands a scheduled run, so an agent
-        // reading trigger.scheduledFor behaves the same way it will tonight.
+        // why: the state matches what the sweep hands a scheduled run, so an
+        // agent reading trigger.scheduledFor behaves the same way it will
+        // tonight.
         initialState = { scheduledFor: new Date().toISOString(), timezone: armed.timezone };
         closing = [
           armed.nextRunAt
@@ -1703,11 +1676,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         ];
       }
 
-      // Same sanity check the "Run now" button's confirm modal makes a
-      // person answer: a run already queued or running for this agent is
-      // not a reason to refuse forever, just a reason to ask first — an
-      // agent-run caller is already refused above, so this is always a
-      // human or API-key caller deciding for themselves.
+      // why: the same sanity check the "Run now" button's confirm modal makes a
+      // person answer. A run already queued or running for this agent is not a
+      // reason to refuse forever, only a reason to ask first. An agent-run
+      // caller is already refused above, so this is always a human or API-key
+      // caller deciding for themselves.
       if (args.confirm !== true) {
         const inProgress = await findInProgressRun(agent.id);
         if (inProgress) {
@@ -1719,8 +1692,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         }
       }
 
-      // Recorded as the manual run it is (trigger_id stays null) — the owner
-      // started it, so it is not an externally triggered run for approvals.
+      // invariant: recorded as the manual run it is (trigger_id stays null).
+      // The owner started it, so it is not an externally triggered run for
+      // approvals.
       const result = await createAgentRun(
         agentJobsQueue().producer,
         {
@@ -1799,8 +1773,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (memory.entries.length > 0) {
         lines.push('', `Entries (${memory.entries.length}, newest first):`);
         for (const entry of memory.entries) {
-          // The entryId rides along because forgetting is SELECTIVE here:
-          // without an id per line the only reachable verb is "clear it all".
+          // why: the entryId rides along because forgetting is selective here.
+          // Without an id per line the only reachable verb is "clear it all".
           lines.push(
             `- [${entry.createdAt.toISOString()}] (entryId: ${entry.id}) ${entry.content}`
           );
@@ -1844,9 +1818,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     async (args: Record<string, unknown>) => {
       if (!context.subject) return errText(NO_SUBJECT);
       const all = args.all === true;
-      // A run curating its own notes is fine — wiping the record of what it
-      // has already done is not: the next run reads that memory, and the
-      // owner reads it to see what the agent has been doing. Selective
+      // security: a run curating its own notes is fine; wiping the record of
+      // what it has already done is not. The next run reads that memory, and
+      // the owner reads it to see what the agent has been doing. Selective
       // forgetting stays open to runs; the blanket wipe is the owner's.
       if (all && context.agent) {
         return errText(
@@ -1896,7 +1870,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           );
         }
         const result = await forgetAgentMemory(agent.id, { kind: 'all' });
-        // Memory does not come back, so the wipe leaves a trace somewhere.
+        // why: memory does not come back, so the wipe leaves a trace somewhere.
         logger.info(
           '{caller} cleared all of agent "{agent}" of {owner}\'s memory: {entriesDeleted} entries{andSummary} forgotten',
           {
@@ -1944,7 +1918,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
             : 'No rolling summary to clear — the bot had none.'
         );
       }
-      // Entries the summary already folded in survive inside it; say so
+      // why: entries the summary already folded in survive inside it. Say so
       // rather than let "forgotten" read as more than it is.
       if (entriesDeleted > 0 && !clearSummary) {
         lines.push(
@@ -1953,8 +1927,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         );
       }
       const body = [`Memory of "${agent.name}":`, ...lines].join('\n');
-      // Every named id missing and nothing else asked for is a failed call,
-      // not a quiet no-op.
+      // why: every named id missing and nothing else asked for is a failed
+      // call, not a quiet no-op.
       return entryIds.length > 0 && entriesDeleted === 0 && !clearSummary
         ? errText(body)
         : textResult(body);
@@ -1995,7 +1969,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     }
   );
 
-  /** The caller's keyword list as strings; validation of shape is zod's, this only narrows. */
+  /** why: validation of shape is zod's; this only narrows. */
   function keywordList(value: readonly unknown[]): string[] {
     return value.filter((entry): entry is string => typeof entry === 'string');
   }
@@ -2035,8 +2009,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       const access = await agentAccessFor(context, args.agentId);
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
-      // Notes are keyed under the OWNER's email regardless of who writes
-      // them — the owner's runs read the notes, whoever authored them.
+      // invariant: notes are keyed under the owner's email regardless of who
+      // writes them. The owner's runs read the notes, whoever authored them.
       if (!keepsItsOwnNotes(access.ownerSubject)) return errText(ORGANIZATION_NOTES);
       const ownerEmail = await noteOwnerOf(access.ownerSubject);
       if (!ownerEmail) {
@@ -2052,7 +2026,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
           typeof entry === 'object' && entry !== null ? entry : {};
         const title = typeof note.title === 'string' ? note.title.trim() : '';
         const content = typeof note.content === 'string' ? note.content : '';
-        // The caller is a model: its own keywords or none, never a second
+        // why: the caller is a model: its own keywords or none, never a second
         // model call. Omitted stores none, which a reindex may fill later.
         const keywords = Array.isArray(note.keywords) ? keywordList(note.keywords) : null;
         if (
@@ -2124,7 +2098,7 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         return errText("No email is on record for the bot owner's identity.");
       }
 
-      // Full-replacement semantics underneath (same as the web panel): an
+      // invariant: full replacement underneath (same as the web panel). An
       // omitted half is carried over from the stored note.
       const current = (await listAgentNotes(agent.id)).find((note) => note.noteId === noteId);
       if (!current) return errText(noteErrorText.NOT_FOUND);
@@ -2135,7 +2109,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         noteId,
         title: title ?? current.title,
         content: content ?? current.content,
-        // The caller's list, else the stored one — never the org's model.
+        // invariant: the caller's list, else the stored one, never the org's
+        // model.
         keywords: keywords ?? current.keywords,
       });
       if (result !== 'OK') return errText(noteErrorText[result]);
@@ -2194,10 +2169,10 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   );
 
   /**
-   * The trigger grammar, written out because a caller here has nowhere else
-   * to read it: drafts are `unknown` to zod (the shapes are a discriminated
-   * union zod's JSON Schema projection would flatten into noise), and the
-   * builder — the only other place the vocabulary appears — is a UI. The
+   * why: the trigger grammar is written out because a caller here has nowhere
+   * else to read it. Drafts are `unknown` to zod (the shapes are a
+   * discriminated union zod's JSON Schema projection would flatten into noise),
+   * and the builder, the only other place the vocabulary appears, is a UI. The
    * event ids come from the catalog so this cannot name a stale set.
    */
   const TRIGGER_DRAFT_GRAMMAR = [
@@ -2239,9 +2214,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   ].join(' ');
 
   /**
-   * What `instructions` should look like, from the same section list the
-   * builder's editor and the drafting prompt use — so an instruction
-   * written over MCP reads like one written anywhere else.
+   * why: from the same section list the builder's editor and the drafting
+   * prompt use, so an instruction written over MCP reads like one written
+   * anywhere else.
    */
   const INSTRUCTIONS_DESCRIPTION = [
     "The bot's instructions, as Markdown — what it should achieve and how; it works out the",
@@ -2297,10 +2272,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       .describe('Without true: validate and report only, persist nothing'),
   };
 
-  /** The wire body agent_create/agent_update/agent_patch share, via the routes' parser. */
+  /**
+   * why: through the routes' parser, so agent_create, agent_update and
+   * agent_patch share one wire body with them.
+   */
   function parseDefinition(args: Record<string, unknown>, enabled: boolean) {
-    // Bare TriggerDraft entries are wrapped to the routes' {draft, enabled}
-    // shape; entries already in that shape pass through.
     const triggers = Array.isArray(args.triggers)
       ? args.triggers.map((entry) =>
           typeof entry === 'object' && entry !== null && 'draft' in entry
@@ -2318,15 +2294,14 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       guardrails: typeof args.guardrails === 'string' ? args.guardrails : null,
       canAskQuestions: args.canAskQuestions === true,
       allowedActions: Array.isArray(args.allowedActions) ? args.allowedActions : [],
-      // Chosen in the builder, never by a model: an edit here carries the
-      // agent's own through (the callers below hand it in).
+      // invariant: chosen in the builder, never by a model. An edit here
+      // carries the agent's own through (the callers below hand it in).
       connectorInstances: Array.isArray(args.connectorInstances) ? args.connectorInstances : [],
-      // The same for the bots it works with: its owner names them.
+      // invariant: the same for the bots it works with: its owner names them.
       teammates: Array.isArray(args.teammates) ? args.teammates : [],
     });
   }
 
-  /** The trigger list as a caller can act on it next: id, what it does, on/off. */
   function triggerLines(triggers: TriggerPayload[]): string[] {
     if (triggers.length === 0) {
       return ['Triggers: none — this bot works when asked in a chat or started by hand.'];
@@ -2347,7 +2322,6 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
     ].join('\n');
   }
 
-  /** What a save would leave: the instructions, the tools, the guardrails. */
   function definitionLines(normalized: {
     instructions: string;
     tools: string[];
@@ -2364,10 +2338,11 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
   }
 
   /**
-   * Where the agent's changes will wait for a person — so the reply to a
-   * save says it before the first run does. Best effort: the catalog's
-   * read-or-act kind and the org setting are read here, and a failure to
-   * read either says nothing rather than refusing the save.
+   * why: so the reply to a save says where the agent's changes will wait for a
+   * person before the first run does.
+   *
+   * invariant: best effort. A failure to read the catalog's read-or-act kind or
+   * the org setting says nothing rather than refusing the save.
    */
   async function hintLines(draft: {
     tools: string[];
@@ -2622,9 +2597,9 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
 
-      // Present means change it, absent means keep it: the whole point of
-      // this tool is that what a caller does not mention is not touched.
-      // `null` is a value here, not an omission — it clears the field.
+      // invariant: present means change it, absent means keep it. What a caller
+      // does not mention is not touched. `null` is a value here, not an
+      // omission: it clears the field.
       const given = (key: string) => key in args && args[key] !== undefined;
       const fields = [
         'name',
@@ -2697,12 +2672,12 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
         connectorInstances = narrowed.named;
       }
 
-      // enabled is never RAISED here, exactly as in agent_update.
+      // security: enabled is never raised here, exactly as in agent_update.
       const enabled = agent.enabled && args.keepEnabled !== false;
-      // Everything the caller left out is the agent as stored, and the whole
-      // thing goes through the SAME parse and save path as a full update, so
-      // validation is identical — a patch cannot reach a state agent_update
-      // could not.
+      // invariant: everything the caller left out is the agent as stored, and
+      // the whole thing goes through the same parse and save path as a full
+      // update, so validation is identical. A patch cannot reach a state
+      // agent_update could not.
       const parsed = parseDefinition(
         {
           name: given('name') ? args.name : agent.name,
@@ -2827,8 +2802,8 @@ export function registerAgentTools(server: McpServer, context: MCPToolContext): 
       if (!access) return errText(NOT_FOUND);
       const agent = access.agent;
 
-      // enabled is never RAISED here: an off agent stays off; an on agent
-      // stays on (the owner armed it knowingly) unless keepEnabled:false.
+      // security: enabled is never raised here. An off agent stays off; an on
+      // agent stays on (the owner armed it knowingly) unless keepEnabled:false.
       const enabled = agent.enabled && args.keepEnabled !== false;
       const parsed = parseDefinition(
         { ...args, connectorInstances: agent.connectorInstances, teammates: agent.teammates },

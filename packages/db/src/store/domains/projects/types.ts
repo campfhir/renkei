@@ -1,22 +1,18 @@
 /**
- * Projects (migrations 239, 240): a piece of work with a plan —
- * milestones in order, deliverables under them — the people on it, each
- * in one role, and its charter's versions. Roles and statuses come back
- * as stored; what a role may do, that a project keeps a manager, and who
- * signs what off is apps/web/lib/projects' decision. Days are
- * `YYYY-MM-DD`. A charter's body, summary and note, and a deliverable's
- * `doneWhen` and `reviewNote`, are sealed by the caller under the
- * project's key: here they are text, kept as given.
+ * invariant: roles and statuses come back as stored; what a role may do, that
+ * a project keeps a manager, and who signs what off is apps/web/lib/projects'
+ * decision. Days are `YYYY-MM-DD`. A charter's body, summary and note, and a
+ * deliverable's `doneWhen` and `reviewNote`, are sealed by the caller under
+ * the project's key: here they are text, kept as given.
  */
 
 export interface ProjectRecord {
   id: string;
-  /** Who started it. */
   ownerSubject: string;
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** How many sponsors a charter needs: `any`, `majority` or `all`, as stored. */
+  /** invariant: how many sponsors a charter needs: `any`, `majority` or `all`, as stored. */
   charterApproval: string;
   createdAt: Date;
   updatedAt: Date;
@@ -25,13 +21,15 @@ export interface ProjectRecord {
 export interface ProjectMemberRecord {
   projectId: string;
   subject: string;
-  /** `manager`, `product_owner`, `contributor` or `stakeholder`, as stored. */
+  /** invariant: `manager`, `product_owner`, `contributor` or `stakeholder`, as stored. */
   role: string;
-  /** A few words on what the person is there for. */
   note: string | null;
-  /** Whether they are one of the people who say yes to its charter. */
+  /** invariant: a sponsor is one of the people who say yes to the project's charter. */
   sponsor: boolean;
-  /** Their own rule here: work that lands with them goes straight to one of their bots. */
+  /**
+   * invariant: the person's own rule here: work that lands with them goes
+   * straight to one of their bots.
+   */
   botsLead: boolean;
   addedBy: string;
   createdAt: Date;
@@ -51,44 +49,36 @@ export interface ProjectDeliverableRecord {
   projectId: string;
   milestoneId: string;
   name: string;
-  /** Whose it is; null while it is nobody's. */
   ownerSubject: string | null;
-  /** `not_started`, `in_progress`, `in_review` or `done`, as stored. */
+  /** invariant: `not_started`, `in_progress`, `in_review` or `done`, as stored. */
   status: string;
   dueDate: string | null;
   position: number;
-  /** What done looks like, as the caller sealed it. */
   doneWhen: string | null;
-  /** When it was last handed in for a look. */
   handedInAt: Date | null;
-  /** Who last signed it off or sent it back, and when. */
   reviewedBy: string | null;
   reviewedAt: Date | null;
-  /** The note it was sent back with, as the caller sealed it. */
   reviewNote: string | null;
-  /** The bot helping with it, if one is. */
   helperAgentId: string | null;
   updatedAt: Date;
 }
 
-/** A bot a person brought onto a project. */
 export interface ProjectBotRecord {
   projectId: string;
   agentId: string;
   broughtBy: string;
-  /** What it is on the project for, in its person's words; null when they said nothing. */
   focus: string | null;
   createdAt: Date;
 }
 
-/** What a bot was asked for on a deliverable: one agent run. */
+/** invariant: one ask is one agent run. */
 export interface ProjectBotAskRecord {
   runId: string;
   projectId: string;
   deliverableId: string;
   agentId: string;
   askedBy: string;
-  /** What was asked, as the caller sealed it. */
+  /** invariant: sealed by the caller. */
   task: string;
   createdAt: Date;
 }
@@ -98,43 +88,40 @@ export type NewProjectBotAsk = Omit<ProjectBotAskRecord, 'createdAt'>;
 export interface ProjectCharterRecord {
   id: string;
   projectId: string;
-  /** 1 for a project's first charter, one more for each after. */
+  /** invariant: 1 for a project's first charter, one more for each after. */
   version: number;
-  /** `draft`, `waiting` (for the sponsor) or `approved`, as stored. */
+  /** invariant: `draft`, `waiting` (for the sponsor) or `approved`, as stored. */
   status: string;
   body: string;
-  /** What this version changes, in a line. */
   summary: string | null;
   authorSubject: string;
-  /** When it was last sent to the sponsor. */
   sentAt: Date | null;
-  /** Who last approved it or sent it back, and when. */
   decidedBy: string | null;
   decidedAt: Date | null;
-  /** The note it was sent back with. */
   note: string | null;
-  /** The sponsors who have said yes to it while it waits, first first (ties by subject). */
+  /**
+   * invariant: the sponsors who have said yes to it while it waits, first
+   * first (ties by subject).
+   */
   approvedBy: string[];
-  /** Approved by the project manager on the sponsors' behalf. */
+  /** invariant: true when the project manager approved it on the sponsors' behalf. */
   override: boolean;
   createdAt: Date;
   updatedAt: Date;
 }
 
-/** Something a person on a project asked for, for whoever runs the plan to answer. */
 export interface ProjectRequestRecord {
   id: string;
   projectId: string;
   askedBy: string;
-  /** What was asked, as stored (the application seals it). */
+  /** invariant: sealed by the application. */
   body: string;
-  /** open, accepted, answered or declined. */
+  /** invariant: open, accepted, answered or declined. */
   status: string;
   answeredBy: string | null;
   answeredAt: Date | null;
-  /** What was said back, as stored. */
   note: string | null;
-  /** The deliverable it became, when it was accepted and that still exists. */
+  /** invariant: null unless the request was accepted and the deliverable it became still exists. */
   deliverableId: string | null;
   createdAt: Date;
 }
@@ -147,19 +134,16 @@ export interface ProjectRequestAnswer {
   deliverableId: string | null;
 }
 
-/** A note on how a project stands: a draft, or posted for everyone on it. */
 export interface ProjectUpdateRecord {
   id: string;
   projectId: string;
-  /** draft or posted. */
+  /** invariant: draft or posted. */
   status: string;
-  /** The note, as stored (the application seals it). */
+  /** invariant: sealed by the application. */
   body: string;
-  /** The days it covers, first and last. */
   periodStart: string;
   periodEnd: string;
   draftedBy: string;
-  /** The bot that drafted it for that person, when one did. */
   draftedByAgentId: string | null;
   postedBy: string | null;
   postedAt: Date | null;
@@ -175,25 +159,26 @@ export interface ProjectUpdateDraft {
   draftedByAgentId: string | null;
 }
 
-/** A file a project holds. */
 export interface ProjectFileRecord {
   projectId: string;
   artifactId: string;
   addedBy: string;
   createdAt: Date;
-  /** The transfer copying it to the project's SharePoint folder; null when none has been started. */
+  /**
+   * invariant: the transfer copying it to the project's SharePoint folder;
+   * null when none has been started.
+   */
   moveTransferId: string | null;
 }
 
-/** Where in SharePoint a project keeps its documents. */
 export interface ProjectFolder {
-  /** The document library, as Graph names it. */
+  /** vendor: the document library, as Graph names it. */
   driveId: string;
-  /** The folder's item in that library. */
+  /** vendor: the folder's item in that library. */
   folderId: string;
   siteName: string;
   libraryName: string;
-  /** The folder's path inside the library; empty for the library's top. */
+  /** invariant: the path inside the library; empty for the library's top. */
   folderPath: string;
   webUrl: string;
 }
@@ -204,7 +189,7 @@ export interface ProjectFolderRecord extends ProjectFolder {
   setAt: Date;
 }
 
-/** A file a project put in SharePoint, as it was when it was added. */
+/** invariant: the file as it was when it was added. */
 export interface NewProjectSharePointFile {
   driveId: string;
   itemId: string;
@@ -215,7 +200,7 @@ export interface NewProjectSharePointFile {
   addedBy: string;
 }
 
-/** What a file is about: written by the organization's model, or by a person after it. */
+/** invariant: written by the organization's model, or by a person after it. */
 export interface ProjectFileDetails {
   title: string | null;
   description: string | null;
@@ -226,17 +211,16 @@ export interface ProjectSharePointFileRecord extends NewProjectSharePointFile, P
   id: string;
   projectId: string;
   createdAt: Date;
-  /** Where describing it stands: `pending`, `running`, `done`, `failed` or `none`. */
+  /** invariant: where describing it stands: `pending`, `running`, `done`, `failed` or `none`. */
   detailsStatus: string;
-  /** When describing it last started or ended; null while it has not been tried. */
+  /** invariant: when describing it last started or ended; null while it has not been tried. */
   detailsAt: Date | null;
 }
 
-/** A Jira or Service Management ticket a deliverable is tied to. */
 export interface ProjectTicketRecord {
   projectId: string;
   deliverableId: string;
-  /** The ticket's key, as Jira writes it: `ENG-789`. */
+  /** example: `ENG-789`, the ticket's key as Jira writes it. */
   key: string;
   addedBy: string;
   createdAt: Date;
@@ -248,7 +232,7 @@ export interface NewCharter {
   summary: string | null;
 }
 
-/** Absent fields stay. */
+/** invariant: absent fields stay. */
 export interface CharterPatch {
   status?: string;
   body?: string;
@@ -277,36 +261,39 @@ export interface NewMilestone {
   dueDate: string | null;
 }
 
-/** A project with its first plan: milestones in the order given, each with its deliverables. */
+/** invariant: milestones are kept in the order given. */
 export interface NewProject {
   ownerSubject: string;
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** Everyone on it, the person starting it included; each is recorded as added by them. */
+  /**
+   * invariant: everyone on it, the person starting it included; each is
+   * recorded as added by them.
+   */
   members: NewProjectMember[];
   milestones: (NewMilestone & { deliverables: NewDeliverable[] })[];
 }
 
-/** Absent fields stay. */
+/** invariant: absent fields stay. */
 export interface ProjectPatch {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
   charterApproval?: string;
-  /** Whose the project is: who its key is opened as when nobody is looking. */
+  /** invariant: the owner is who the project's key is opened as when nobody is looking. */
   ownerSubject?: string;
 }
 
-/** Absent fields stay. */
+/** invariant: absent fields stay. */
 export interface MilestonePatch {
   name?: string;
   dueDate?: string | null;
-  /** When it was marked done, or null to open it again. */
+  /** invariant: null opens it again. */
   doneAt?: Date | null;
 }
 
-/** Absent fields stay. */
+/** invariant: absent fields stay. */
 export interface DeliverablePatch {
   name?: string;
   ownerSubject?: string | null;
@@ -320,129 +307,123 @@ export interface DeliverablePatch {
   helperAgentId?: string | null;
 }
 
-/** Every change to a project's people or plan also bumps the project's `updatedAt`. */
+/** invariant: every change to a project's people or plan also bumps the project's `updatedAt`. */
 export interface ProjectStore {
   get(projectId: string): Promise<ProjectRecord | null>;
-  /** The projects a person is on, most recently updated first (ties by id). */
+  /** invariant: most recently updated first (ties by id). */
   listForMember(subject: string): Promise<ProjectRecord[]>;
-  /** A new project with its people and first plan, all or nothing; its id. */
+  /** invariant: the project, its people and its first plan are written all or nothing. */
   create(project: NewProject): Promise<string>;
-  /** Change a project by id; false when there is none. */
+  /** invariant: false when there is none. */
   update(projectId: string, patch: ProjectPatch): Promise<boolean>;
-  /** Delete a project with its people and plan; false when there is none. */
+  /** invariant: its people and plan go with it; false when there is none. */
   delete(projectId: string): Promise<boolean>;
 
-  /** One person's membership of a project, or null. */
   member(projectId: string, subject: string): Promise<ProjectMemberRecord | null>;
-  /** The people on these projects, by project, then oldest first (ties by subject). */
+  /** invariant: by project, then oldest first (ties by subject). */
   listMembers(projectIds: string[]): Promise<ProjectMemberRecord[]>;
   /**
-   * Add a person, or change the role and note of one already on it (who
-   * added them, and whether they are a sponsor, stays).
+   * invariant: for a person already on it only the role and note change; who
+   * added them, and whether they are a sponsor, stays.
    */
   putMember(projectId: string, member: NewProjectMember & { addedBy: string }): Promise<void>;
-  /** Make exactly these people on the project its sponsors; anyone not on it is ignored. */
+  /** invariant: exactly these people become the sponsors; anyone not on the project is ignored. */
   setSponsors(projectId: string, subjects: string[]): Promise<void>;
-  /** Turn a person's "my bots take the lead" rule on or off; false when they are not on it. */
+  /** invariant: false when they are not on it. */
   setBotsLead(projectId: string, subject: string, on: boolean): Promise<boolean>;
   /**
-   * Take a person off; their deliverables become nobody's, their yes to
-   * a charter that is waiting is forgotten, and the bots they brought
-   * leave with them. False when they were not on it.
+   * invariant: their deliverables become nobody's, their yes to a charter that
+   * is waiting is forgotten, and the bots they brought leave with them. False
+   * when they were not on it.
    */
   removeMember(projectId: string, subject: string): Promise<boolean>;
 
-  /** These projects' milestones, by project, then in plan order (ties by id). */
+  /** invariant: by project, then in plan order (ties by id). */
   listMilestones(projectIds: string[]): Promise<ProjectMilestoneRecord[]>;
-  /** A milestone at the end of the plan; its id. */
+  /** invariant: goes at the end of the plan. */
   addMilestone(projectId: string, milestone: NewMilestone): Promise<string>;
-  /** Change one of a project's milestones; false when it has no such milestone. */
+  /** invariant: false when the project has no such milestone. */
   updateMilestone(projectId: string, milestoneId: string, patch: MilestonePatch): Promise<boolean>;
-  /** Delete one of a project's milestones with its deliverables; false when it has none such. */
+  /** invariant: its deliverables go with it; false when the project has no such milestone. */
   deleteMilestone(projectId: string, milestoneId: string): Promise<boolean>;
 
-  /** These projects' deliverables, by project and milestone, then in order (ties by id). */
+  /** invariant: by project and milestone, then in order (ties by id). */
   listDeliverables(projectIds: string[]): Promise<ProjectDeliverableRecord[]>;
-  /** A deliverable at the end of one of a project's milestones; its id, or null when the project has no such milestone. */
+  /** invariant: goes at the end of its milestone; null when the project has no such milestone. */
   addDeliverable(
     projectId: string,
     milestoneId: string,
     deliverable: NewDeliverable
   ): Promise<string | null>;
-  /** Change one of a project's deliverables; false when it has none such. */
+  /** invariant: false when the project has no such deliverable. */
   updateDeliverable(
     projectId: string,
     deliverableId: string,
     patch: DeliverablePatch
   ): Promise<boolean>;
-  /** Delete one of a project's deliverables; false when it has none such. */
+  /** invariant: false when the project has no such deliverable. */
   deleteDeliverable(projectId: string, deliverableId: string): Promise<boolean>;
 
-  /** These projects' charter versions, by project, then oldest version first. */
+  /** invariant: by project, then oldest version first. */
   listCharters(projectIds: string[]): Promise<ProjectCharterRecord[]>;
   /**
-   * A project's next charter version, as a draft; its id. Null when the
-   * project already has a version that is not approved: one is written
-   * at a time.
+   * invariant: the next version starts as a draft. Null when the project
+   * already has a version that is not approved: one is written at a time.
    */
   addCharter(projectId: string, charter: NewCharter): Promise<string | null>;
-  /**
-   * Record a person's yes to one of a project's charter versions; saying
-   * it twice changes nothing. False when the project has no such version.
-   */
+  /** invariant: saying yes twice changes nothing. False when the project has no such version. */
   approveCharter(projectId: string, charterId: string, subject: string): Promise<boolean>;
   /**
-   * Change one of a project's charter versions; false when it has none
-   * such. A version made a `draft` again loses the yeses it had.
+   * invariant: false when the project has no such version. A version made a
+   * `draft` again loses the yeses it had.
    */
   updateCharter(projectId: string, charterId: string, patch: CharterPatch): Promise<boolean>;
-  /** Delete one of a project's charter versions; false when it has none such. */
+  /** invariant: false when the project has no such version. */
   deleteCharter(projectId: string, charterId: string): Promise<boolean>;
 
-  /** The bots on these projects, by project, then in the order they came (ties by agent id). */
+  /** invariant: by project, then in the order they came (ties by agent id). */
   listBots(projectIds: string[]): Promise<ProjectBotRecord[]>;
-  /** Bring a bot onto a project, with what it is there for; false when it is already on it. */
+  /** invariant: false when it is already on it. */
   addBot(
     projectId: string,
     agentId: string,
     broughtBy: string,
     focus?: string | null
   ): Promise<boolean>;
-  /** Say again what a bot is on the project for (null for nothing); false when it is not on it. */
+  /** invariant: null for no focus; false when it is not on it. */
   setBotFocus(projectId: string, agentId: string, focus: string | null): Promise<boolean>;
-  /** Take a bot off a project, and off the deliverables it helped with; false when it was not on it. */
+  /** invariant: it also comes off the deliverables it helped with; false when it was not on it. */
   removeBot(projectId: string, agentId: string): Promise<boolean>;
-  /** Record what a bot was asked for on a deliverable (its run already exists). */
+  /** invariant: its run already exists. */
   recordBotAsk(ask: NewProjectBotAsk): Promise<void>;
-  /** What bots were asked for on one of a project's deliverables, oldest first (ties by run id). */
+  /** invariant: oldest first (ties by run id). */
   listBotAsks(projectId: string, deliverableId: string): Promise<ProjectBotAskRecord[]>;
 
-  /** Record a request on a project; its id. */
   addRequest(projectId: string, request: { askedBy: string; body: string }): Promise<string>;
-  /** A project's requests, newest first (ties by id). */
+  /** invariant: newest first (ties by id). */
   listRequests(projectId: string): Promise<ProjectRequestRecord[]>;
-  /** Answer one of a project's open requests; false when it has none such still open. */
+  /** invariant: false when the project has no such request still open. */
   answerRequest(
     projectId: string,
     requestId: string,
     answer: ProjectRequestAnswer
   ): Promise<boolean>;
 
-  /** The files these projects hold, by project, then oldest first (ties by artifact id). */
+  /** invariant: by project, then oldest first (ties by artifact id). */
   listFiles(projectIds: string[]): Promise<ProjectFileRecord[]>;
-  /** Put a file on a project; false when it is already there. */
+  /** invariant: false when it is already there. */
   addFile(projectId: string, artifactId: string, addedBy: string): Promise<boolean>;
-  /** Take a file off a project; false when it was not there. */
+  /** invariant: false when it was not there. */
   removeFile(projectId: string, artifactId: string): Promise<boolean>;
-  /** The projects that hold a file, by id. */
+  /** invariant: ordered by id. */
   listFileProjects(artifactId: string): Promise<string[]>;
-  /** Note the transfer that is copying a project's file to SharePoint; false when the file is not on the project. */
+  /** invariant: false when the file is not on the project. */
   setFileMove(projectId: string, artifactId: string, transferId: string): Promise<boolean>;
   /**
-   * A project's file has arrived in SharePoint: the project now points
-   * at it there, under who added it and when, and no longer holds the
-   * library file. Null, changing nothing, when the project does not
-   * hold the file any more; else the new pointer's id.
+   * invariant: the project now points at the file in SharePoint, under who
+   * added it and when, and no longer holds the library file. Null, changing
+   * nothing, when the project does not hold the file any more; else the new
+   * pointer's id.
    */
   fileMoved(
     projectId: string,
@@ -450,63 +431,53 @@ export interface ProjectStore {
     file: Omit<NewProjectSharePointFile, 'addedBy'>
   ): Promise<string | null>;
 
-  /** The SharePoint folders these projects keep their documents in, by project. */
+  /** invariant: by project. */
   listFolders(projectIds: string[]): Promise<ProjectFolderRecord[]>;
-  /** Say where a project keeps its documents, replacing where it did. */
+  /** invariant: replaces where it kept them before. */
   setFolder(projectId: string, folder: ProjectFolder & { setBy: string }): Promise<void>;
-  /** Stop keeping a project's documents in SharePoint; false when it had no folder. */
+  /** invariant: false when it had no folder. */
   clearFolder(projectId: string): Promise<boolean>;
-  /** The files these projects put in SharePoint, by project, then oldest first (ties by id). */
+  /** invariant: by project, then oldest first (ties by id). */
   listSharePointFiles(projectIds: string[]): Promise<ProjectSharePointFileRecord[]>;
-  /** Record a file a project put in SharePoint; its id, or null when the project already has that item. */
+  /** invariant: null when the project already has that item. */
   addSharePointFile(projectId: string, file: NewProjectSharePointFile): Promise<string | null>;
   /**
-   * Take a `pending` file to describe, or one left `running` since
-   * before `staleBefore`: it is `running` as of `now`. False when
-   * someone else has it or it needs no describing; one caller wins.
+   * invariant: takes a `pending` file, or one left `running` since before
+   * `staleBefore`: it is `running` as of `now`. False when someone else has it
+   * or it needs no describing; one caller wins.
    */
   claimFileDetails(fileId: string, now: Date, staleBefore: Date): Promise<boolean>;
-  /**
-   * Say where describing a file ended, as of `now`, with what it is
-   * about when there is something to keep (absent details stay as they
-   * were). False when the project has no such file.
-   */
+  /** invariant: absent details stay as they were. False when the project has no such file. */
   setFileDetails(
     projectId: string,
     fileId: string,
     outcome: { status: string; details?: ProjectFileDetails; now: Date }
   ): Promise<boolean>;
-  /** Forget one of a project's SharePoint files (SharePoint keeps it); false when it had none such. */
+  /** invariant: SharePoint keeps the file; false when the project had no such file. */
   removeSharePointFile(projectId: string, fileId: string): Promise<boolean>;
 
-  /** The tickets these projects' deliverables are tied to, by project and deliverable, then oldest first (ties by key). */
+  /** invariant: by project and deliverable, then oldest first (ties by key). */
   listTickets(projectIds: string[]): Promise<ProjectTicketRecord[]>;
-  /**
-   * Tie one of a project's deliverables to a ticket; false when it
-   * already is, or the project has no such deliverable.
-   */
+  /** invariant: false when it already is tied, or the project has no such deliverable. */
   addTicket(
     projectId: string,
     deliverableId: string,
     key: string,
     addedBy: string
   ): Promise<boolean>;
-  /** Untie a ticket from one of a project's deliverables; false when it was not tied. */
+  /** invariant: false when it was not tied. */
   removeTicket(projectId: string, deliverableId: string, key: string): Promise<boolean>;
 
-  /** A project's updates, newest first (ties by id). */
+  /** invariant: newest first (ties by id). */
   listUpdates(projectId: string): Promise<ProjectUpdateRecord[]>;
-  /** Write the project's one draft update, replacing the draft it had; its id. */
+  /** invariant: a project has one draft update; this replaces the draft it had. */
   saveUpdateDraft(projectId: string, draft: ProjectUpdateDraft): Promise<string>;
-  /**
-   * Post one of a project's draft updates, with its text as it is posted;
-   * false when the project has no such draft.
-   */
+  /** invariant: false when the project has no such draft. */
   postUpdate(
     projectId: string,
     updateId: string,
     posted: { body: string; postedBy: string; postedAt: Date }
   ): Promise<boolean>;
-  /** Throw a draft update away; false when the project has no such draft. */
+  /** invariant: false when the project has no such draft. */
   discardUpdateDraft(projectId: string, updateId: string): Promise<boolean>;
 }

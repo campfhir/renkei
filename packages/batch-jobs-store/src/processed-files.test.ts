@@ -1,7 +1,6 @@
 /**
- * The one pure rule in the ledger: when a listing entry counts as "the file
- * we already hashed". Everything that can be unsure falls through to the
- * hash — the fast path may only ever skip on a full match.
+ * invariant: everything that can be unsure falls through to the hash. The fast
+ * path may only ever skip on a full match.
  */
 
 import { matchesProcessedStat, type ProcessedFileRow } from './processed-files';

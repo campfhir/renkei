@@ -1,37 +1,39 @@
 /**
- * Parsing/validating document-ocr-pipeline's two optional behaviours from
- * an untrusted JSON body — the sibling of grouping.ts, shared by the
- * one-off start route, the schedule CRUD routes and the MCP tool so none
- * of them can drift on what's accepted:
+ * why: the sibling of grouping.ts, shared by the one-off start route, the
+ * schedule CRUD routes and the MCP tool, so none of them can drift on what
+ * an untrusted JSON body may carry.
  *
- *  - `skipProcessed` (default TRUE, opt-out): consult and maintain the
- *    processed-files ledger so a file is never OCR'd twice.
- *  - `afterProcessing` (default keep, opt-in): what to do with a source
- *    file once its document is staged — delete it, or move it to a folder
- *    on the same or another share.
+ * invariant: `skipProcessed` defaults to true (opt-out): consult and
+ * maintain the processed-files ledger so a file is never OCR'd twice.
+ * `afterProcessing` defaults to keep (opt-in): what to do with a source
+ * file once its document is staged, delete it or move it to a folder on
+ * the same or another share.
  *
- * `afterProcessingRefusal` is the consent gate for the second: moving or
- * deleting on a share is exactly what the connection's own "write tools"
- * and "delete tools" choices on the Connectors page cover, so a batch may
- * only do to a share what its owner has already allowed the tools to do
- * there. Checked once, when the batch or schedule is created — the file
- * server still judges every operation with the owner's own credentials.
+ * security: `afterProcessingRefusal` is the consent gate for the second.
+ * Moving or deleting on a share is exactly what the connection's own
+ * "write tools" and "delete tools" choices on the Connectors page cover,
+ * so a batch may only do to a share what its owner has already allowed the
+ * tools to do there. It is checked once, when the batch or schedule is
+ * created; the file server still judges every operation with the owner's
+ * own credentials.
  */
 
 import type { ConnectedShare } from '@renkei/connector-fileshares';
 import type { AfterProcessing } from './start-document-ocr-pipeline';
 import { isRecord } from '@renkei/guards';
 
-/** Absent means on. Anything but a boolean is refused rather than guessed. */
+/** invariant: absent means on. Anything but a boolean is refused rather than guessed. */
 export function parseSkipProcessed(value: unknown): boolean | null {
   if (value === undefined || value === null) return true;
   return typeof value === 'boolean' ? value : null;
 }
 
 /**
- * A destination folder: Unix style, rooted, no `..` — the same spelling
- * rule every fileshare boundary enforces, applied before a batch stores
- * it, so a bad path is a 400 now rather than a failed item at 2am.
+ * invariant: a destination folder is Unix style, rooted, with no `..`: the
+ * same spelling rule every fileshare boundary enforces.
+ *
+ * why: applied before a batch stores it, so a bad path is a 400 now rather
+ * than a failed item at 2am.
  */
 export function normalizeFolderPath(raw: string): string | null {
   const folded = raw.replace(/\\/g, '/').trim();
@@ -61,9 +63,10 @@ export function parseAfterProcessing(value: unknown): AfterProcessing | null {
 export const SOURCE_NOT_CONNECTED = 'Unknown file share, or you have not connected it yet';
 
 /**
- * Null when the caller may do this to these shares; otherwise the sentence
- * to refuse with. Also the one place the source share's own connection is
- * required to exist, so every start path shares that check too.
+ * invariant: null when the caller may do this to these shares; otherwise
+ * the sentence to refuse with. This is also the one place the source
+ * share's own connection is required to exist, so every start path shares
+ * that check too.
  */
 export function afterProcessingRefusal(
   connected: ConnectedShare[],
@@ -74,8 +77,8 @@ export function afterProcessingRefusal(
   if (!source) return SOURCE_NOT_CONNECTED;
   if (afterProcessing.action === 'keep') return null;
 
-  // Both delete and move remove the source file: that is the "delete
-  // tools" consent, which itself presumes "write tools".
+  // security: both delete and move remove the source file. That is the
+  // "delete tools" consent, which itself presumes "write tools".
   const verb = afterProcessing.action === 'delete' ? 'Deleting' : 'Moving';
   if (source.connection.toolAccess !== 'read_write') {
     return `${verb} source files needs write tools enabled for "${source.share.name}" on the Connectors page`;

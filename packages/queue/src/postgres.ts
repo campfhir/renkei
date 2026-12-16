@@ -1,25 +1,22 @@
 /**
- * The Postgres adapter: one queue = one table plus one dead-letter table
- * (migrations 013/030). Claims take row locks with FOR UPDATE SKIP LOCKED,
- * so any number of consumer instances compete safely without coordination —
- * horizontal scale is a `docker compose up --scale`, not a schema change.
+ * why: claims take row locks with FOR UPDATE SKIP LOCKED, so any number
+ * of consumer instances compete safely without coordination: horizontal
+ * scale is a `docker compose up --scale`, not a schema change. The SQL
+ * lives in @renkei/db's `queues` domain; this file is the contract's
+ * policy over it.
  *
- * Ordering keys are enforced in the claim query: a message is deliverable
- * only when no older live message shares its key. Combined with SKIP
- * LOCKED, N workers drain distinct keys in parallel while each key's
- * messages stay strictly serial — the row-lock rendition of Kafka's
- * partition ordering.
+ * invariant: a message is deliverable only when no older live message
+ * shares its ordering key. With SKIP LOCKED, N workers drain distinct keys
+ * in parallel while each key's messages stay strictly serial, as Kafka's
+ * partitions do.
  *
- * The SQL itself lives in @renkei/db's `queues` domain (one store call per
- * former query); this file is the contract's policy over it: retry versus
- * dead-letter, defaults, and the queue configurations. On the memory data
- * store the same calls run in-process.
+ * invariant: a `processing` row whose `locked_at` is stale is a dead
+ * worker's orphan and is claimable again (the delivery lease of the
+ * contract), so the claim doubles as crash recovery.
  *
- * The claim query doubles as crash recovery: a `processing` row whose
- * `locked_at` is stale is a dead worker's orphan and is claimable again
- * (the delivery lease of the contract). Dead messages MOVE to the
- * dead-letter table in one CTE, so the live table's claim scan never pays
- * for history, and `requeue` moves them back with a fresh attempt budget.
+ * why: dead messages move to the dead-letter table, so the live table's
+ * claim scan never pays for history; `requeue` moves them back with a
+ * fresh attempt budget.
  */
 
 import { getDataStore, type QueueTable } from '@renkei/db';
@@ -37,39 +34,42 @@ import type {
 } from './contract';
 import { failureDisposition, DEFAULT_RETRY_POLICY, type RetryPolicy } from './policy';
 
-/** How long a claim may be held before it counts as abandoned. */
+/** invariant: minutes a claim may be held before it counts as abandoned. */
 const DEFAULT_STALE_CLAIM_MINUTES = 10;
 
 export interface PostgresQueueConfig {
-  /** Live table name: one of the data store's queue tables. */
+  /** invariant: one of the data store's queue tables. */
   table: string;
-  /** Dead-letter table name: always the live table's `<table>_dead_letters` twin. */
+  /** invariant: always the live table's `<table>_dead_letters` twin. */
   deadLetterTable: string;
   policy?: RetryPolicy;
   staleClaimMinutes?: number;
   /**
-   * Restrict this consumer to messages from these sources. Lets a worker
-   * instance be fixated on the traffic it exists to serve (e.g. an
-   * interactive worker on 'webex' only) while other instances drain the
-   * rest. Consumer-side only; producers are unaffected.
+   * why: lets a worker instance be fixed on the traffic it exists to serve
+   * (an interactive worker on 'webex' only) while other instances drain the
+   * rest.
+   *
+   * invariant: consumer-side only; producers are unaffected.
    */
   sources?: readonly string[];
   /**
-   * Claim evenly across sources instead of strictly oldest-first: each
-   * claim picks a source uniformly at random among those with due work,
-   * then takes that source's oldest deliverable message. With three
-   * backlogged sources each gets ~a third of the consumer, so one chatty
-   * source (a mailbox delta storm) cannot starve an interactive one (a
-   * chat message awaiting a reply). Falls back to the plain oldest-first
-   * claim when the picked source has nothing deliverable, so fairness
-   * never idles a consumer while work exists.
+   * invariant: each claim picks a source uniformly at random among those
+   * with due work, then takes that source's oldest deliverable message. It
+   * falls back to the plain oldest-first claim when the picked source has
+   * nothing deliverable, so fairness never idles a consumer while work
+   * exists.
+   *
+   * why: with three backlogged sources each gets about a third of the
+   * consumer, so one chatty source (a mailbox delta storm) cannot starve an
+   * interactive one (a chat message awaiting a reply).
    */
   fairAcrossSources?: boolean;
   /**
-   * Blank payloads on completion. For queues whose messages carry full
-   * document content (embedding jobs: a transcript can be tens of KB),
-   * keeping payloads on every processed row would grow the table without
-   * bound. Dead letters always keep their payload — they exist to be
+   * why: for queues whose messages carry full document content (embedding
+   * jobs: a transcript can be tens of KB), keeping payloads on every
+   * processed row would grow the table without bound.
+   *
+   * invariant: dead letters always keep their payload; they exist to be
    * inspected and requeued.
    */
   clearPayloadOnComplete?: boolean;
@@ -82,7 +82,7 @@ const QUEUE_TABLES: readonly QueueTable[] = [
   'batch_job_messages',
 ];
 
-/** The data store's name for this queue's live table, when the pair is one it carries. */
+/** invariant: null when the table pair is not one the data store carries. */
 function queueTable(config: PostgresQueueConfig): QueueTable | null {
   const table = QUEUE_TABLES.find((known) => known === config.table) ?? null;
   return table && config.deadLetterTable === `${table}_dead_letters` ? table : null;
@@ -95,13 +95,13 @@ function queueError(error: unknown) {
 }
 
 /**
- * A queue on the data store's queue tables. Named for Postgres, which
- * carries it (the store's claim is FOR UPDATE SKIP LOCKED).
+ * why: named for Postgres, which carries it (the store's claim is FOR
+ * UPDATE SKIP LOCKED).
  */
 export function createPostgresQueue(config: PostgresQueueConfig): Queue {
-  // The store is resolved per call, never at construction: building a queue
-  // stays side-effect free, so importing a module that wires one up touches
-  // nothing.
+  // why: the store is resolved per call, never at construction: building a
+  // queue stays side-effect free, so importing a module that wires one up
+  // touches nothing.
   const policy = config.policy ?? DEFAULT_RETRY_POLICY;
   const unknownQueue = () =>
     err('QUEUE_ERROR' as const, { message: `unknown queue ${config.table}` });
@@ -134,8 +134,8 @@ export function createPostgresQueue(config: PostgresQueueConfig): Queue {
     async claim() {
       return getDataStore().queues.claim(requireTable(), {
         staleClaimMinutes: config.staleClaimMinutes ?? DEFAULT_STALE_CLAIM_MINUTES,
-        // The contract's promise that a poison message cannot loop forever,
-        // kept for consumers that die instead of failing it too.
+        // invariant: the contract's promise that a poison message cannot loop
+        // forever, kept for consumers that die instead of failing it too.
         maxAttempts: policy.maxAttempts,
         sources: config.sources,
         fairAcrossSources: config.fairAcrossSources,
@@ -207,9 +207,9 @@ export function createPostgresQueue(config: PostgresQueueConfig): Queue {
   const purger: QueuePurger = {
     async discardPending(type, match) {
       if (match.length === 0) {
-        // Refused rather than treated as "match everything": a predicate that
-        // silently widened to the whole queue would be a catastrophe wearing
-        // the clothes of a no-op.
+        // why: refused, not treated as "match everything": a predicate that
+        // silently widened to the whole queue would discard all of it while
+        // looking like a no-op.
         return err('QUEUE_ERROR' as const, { message: 'discardPending needs a predicate' });
       }
       const table = queueTable(config);
@@ -226,17 +226,16 @@ export function createPostgresQueue(config: PostgresQueueConfig): Queue {
 }
 
 /**
- * The queues Renkei runs today, table pairs from migrations 013/030/036/077.
- * Constructed here — and only here — so worker and web can never disagree
- * about a queue's configuration.
+ * invariant: the queues are constructed here and only here, so worker and
+ * web can never disagree about a queue's configuration.
  */
 export function webhookEventsQueue(options?: { sources?: readonly string[] }): Queue {
   return createPostgresQueue({
     table: 'events',
     deadLetterTable: 'events_dead_letters',
-    // Interactive traffic from several connectors shares this queue; fair
-    // claiming keeps one connector's storm from starving the others'
-    // replies. `sources` additionally fixates a consumer instance.
+    // why: interactive traffic from several connectors shares this queue;
+    // fair claiming keeps one connector's storm from starving the others'
+    // replies.
     fairAcrossSources: true,
     sources: options?.sources,
   });
@@ -247,8 +246,8 @@ export function embeddingJobsQueue(): Queue {
     table: 'embedding_jobs',
     deadLetterTable: 'embedding_jobs_dead_letters',
     clearPayloadOnComplete: true,
-    // Producers tag the source with a provider lane (`knowledge:jira`), so
-    // one connector re-indexing a large space cannot put every other
+    // why: producers tag the source with a provider lane (`knowledge:jira`),
+    // so one connector re-indexing a large space cannot put every other
     // connector's work behind it. Without this the queue is strictly
     // oldest-first, and a 1,000-page space is 1,000 places in the line.
     fairAcrossSources: true,
@@ -259,13 +258,13 @@ export function batchJobsQueue(): Queue {
   return createPostgresQueue({
     table: 'batch_job_messages',
     deadLetterTable: 'batch_job_messages_dead_letters',
-    // An OCR call (or whatever a future batch kind's item work is) is slow,
-    // external, per-item I/O — closer to a Graph batch call than an LLM
-    // loop, so the default 10-minute lease is plenty; no override needed.
-    // Producers tag the source `batch:{batchJobId}` (see the migration's
-    // own comment), so one huge batch cannot starve a smaller concurrent
-    // one — the embedding_jobs provider-lane precedent applied per batch
-    // instead of per connector.
+    // why: an OCR call (or a future batch kind's item work) is slow,
+    // external, per-item I/O, closer to a Graph batch call than an LLM loop,
+    // so the default 10-minute lease is enough and there is no override.
+    //
+    // why: producers tag the source `batch:{batchJobId}`, so one huge batch
+    // cannot starve a smaller concurrent one: the embedding_jobs provider
+    // lane applied per batch instead of per connector.
     fairAcrossSources: true,
   });
 }
@@ -274,18 +273,18 @@ export function agentJobsQueue(): Queue {
   return createPostgresQueue({
     table: 'agent_jobs',
     deadLetterTable: 'agent_jobs_dead_letters',
-    // A legitimate agent run — an LLM loop with tool calls — can hold its
+    // why: a legitimate agent run, an LLM loop with tool calls, can hold its
     // claim far past the default 10 minutes. The engine checkpoints every
-    // attempt in agent_runs/agent_run_steps, so a reclaim after a real
-    // crash RESUMES rather than re-executes; the longer lease just keeps
-    // reclaims from racing runs that are merely slow.
+    // attempt in agent_runs/agent_run_steps, so a reclaim after a real crash
+    // resumes instead of re-executing; the longer lease keeps reclaims from
+    // racing runs that are merely slow.
     staleClaimMinutes: 30,
-    // Queue-level retries mean "the engine died", not "a step failed" —
-    // step retries are the engine's own, counted in agent_run_steps against
-    // the user's attempt budget. Three redeliveries is plenty for crashes.
+    // why: queue-level retries mean "the engine died", not "a step failed".
+    // Step retries are the engine's own, counted in agent_run_steps against
+    // the user's attempt budget. Three redeliveries is enough for crashes.
     policy: { maxAttempts: 3, baseDelaySeconds: 60, maxDelaySeconds: 3600 },
-    // Producers tag the source with the agent (`agents:{agentId}`), making
-    // each agent its own fairness lane: ordering keys already keep ONE
+    // why: producers tag the source with the agent (`agents:{agentId}`),
+    // making each agent its own fairness lane. Ordering keys already keep one
     // agent's runs serial, but without lane fairness a 50-run backlog on one
     // agent put every other agent's next run 50 places down the line.
     fairAcrossSources: true,

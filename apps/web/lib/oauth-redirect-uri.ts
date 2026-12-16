@@ -1,22 +1,19 @@
 /**
- * Where an MCP client may have its authorization code sent.
+ * security: a redirect URI is the one place the authorization server hands a
+ * code to a party it cannot see, so what counts as acceptable is decided here,
+ * once, for both registration endpoints and the authorize endpoint:
  *
- * A redirect URI is the one place the authorization server hands a code to
- * a party it cannot see, so what counts as acceptable is decided here, once,
- * for both registration endpoints and the authorize endpoint:
- *
- * - `https:` anywhere — a hosted client (claude.ai's connector callback).
- * - `http:` only to the loopback interface — a native app listening on a
- *   port it opened (Claude Code, an editor), per RFC 8252 section 7.3. Any
- *   port matches a registered loopback URI, since such a client picks its
- *   port at run time.
- * - A private-use scheme (`cursor:`, `vscode:`) — a native app's own
- *   handler, which an attacker on the web has no way to receive.
+ * - `https:` anywhere: a hosted client (claude.ai's connector callback).
+ * - `http:` only to the loopback interface: a native app listening on a port it
+ *   opened (Claude Code, an editor), per RFC 8252 section 7.3. Any port matches
+ *   a registered loopback URI, since such a client picks its port at run time.
+ * - A private-use scheme (`cursor:`, `vscode:`): a native app's own handler,
+ *   which an attacker on the web has no way to receive.
  *
  * What is refused: plain `http:` to any other host (a code sent there is
- * readable by whoever runs that host and by anything on the path), schemes
- * the browser would execute or read locally, a fragment (RFC 6749 section
- * 3.1.2), and credentials in the URL.
+ * readable by whoever runs that host and by anything on the path), schemes the
+ * browser would execute or read locally, a fragment (RFC 6749 section 3.1.2),
+ * and credentials in the URL.
  */
 
 const EXECUTABLE_SCHEMES = new Set([
@@ -31,7 +28,7 @@ const EXECUTABLE_SCHEMES = new Set([
   'wss:',
 ]);
 
-/** Loopback hostnames as `URL.hostname` reports them (IPv6 keeps its brackets). */
+/** vendor: loopback hostnames as `URL.hostname` reports them (IPv6 keeps its brackets). */
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]']);
 
 export function isLoopbackHost(hostname: string): boolean {
@@ -39,9 +36,10 @@ export function isLoopbackHost(hostname: string): boolean {
 }
 
 /**
- * Why `uri` cannot be a redirect URI, or null when it can. The reason is
- * written for the registering client's developer, and never repeats the
- * value itself.
+ * invariant: null when `uri` can be a redirect URI.
+ *
+ * security: the reason is written for the registering client's developer, and
+ * never repeats the value itself.
  */
 export function redirectUriProblem(uri: unknown): string | null {
   if (typeof uri !== 'string' || uri.length === 0) return 'must be a string';
@@ -63,10 +61,9 @@ export function redirectUriProblem(uri: unknown): string | null {
 }
 
 /**
- * Whether `presented` is one of the client's registered redirect URIs:
- * byte-for-byte equal, or equal apart from the port when both are loopback
- * `http:` URIs (RFC 8252 section 7.3 — the client could not know its port
- * when it registered).
+ * invariant: a match is byte-for-byte equal, or equal apart from the port when
+ * both are loopback `http:` URIs (RFC 8252 section 7.3: the client could not
+ * know its port when it registered).
  */
 export function redirectUriMatches(registered: readonly string[], presented: string): boolean {
   if (registered.includes(presented)) return true;
@@ -94,7 +91,7 @@ export function redirectUriMatches(registered: readonly string[], presented: str
   });
 }
 
-/** The part of a redirect URI a person can judge on the consent page. */
+/** invariant: the part of a redirect URI a person can judge on the consent page. */
 export function describeRedirectTarget(uri: string): string {
   try {
     const url = new URL(uri);

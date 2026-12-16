@@ -1,20 +1,12 @@
 /**
- * Provider tokens, which exist only here (docs/delegate-key-design.md).
+ * security: provider tokens exist only in this process
+ * (docs/delegate-key-design.md). A caller never asks for a token. It asks
+ * for an operation (`api`, `oauth/exchange`, `grant/commit`, ...) and the
+ * delegate attaches the token itself, to the provider's own hosts only.
  *
- * A caller never asks for a token. It asks for one of:
- *
- *   api            — "send this request to this URL on this person's grant":
- *                    the delegate opens the token, refreshes it when it is
- *                    about to expire (and once more on a 401), checks the URL
- *                    is the provider's own host, attaches the Authorization
- *                    header, and streams the answer back verbatim.
- *   oauth/exchange — trade an authorization code for tokens, which stay here
- *                    behind a short-lived handle; `api` accepts the handle
- *                    for the identity calls a connect flow makes next;
- *   grant/commit   — seal the handle's tokens as the person's grant;
- *   grant/describe — everything about a grant except its tokens;
- *   grant/revoke   — revoke at the provider where one can, then delete;
- *   grant/delete   — delete without revoking.
+ * invariant: tokens from `oauth/exchange` stay here behind a short-lived
+ * handle, which `api` accepts for the identity calls a connect flow makes
+ * next, until `grant/commit` seals them as the person's grant.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -63,17 +55,16 @@ import { isOrganizationSubject } from '@renkei/user-keys';
 import { getServer, serverIdOfProvider } from '@renkei/connector-mcp';
 import { OrgCredentials, type OrgCredential } from './mcp-org';
 
-/** Refresh ahead of expiry by this much, as every resolver did before. */
 const COMPONENT = 'worker-delegate/grants';
-const REFRESH_MARGIN_MS = 2 * 60_000;
-/** The most of a caller's request body the proxy will hold (so a 401 can be retried). */
+const REFRESH_MARGIN_MS = 2 * 60_000; // why: the margin ahead of expiry every resolver refreshed by before
+/** why: the proxy holds a caller's whole request body so that a 401 can be retried. */
 const MAX_REQUEST_BYTES = 64 * 1_048_576;
 const DEFAULT_TIMEOUT_MS = 60_000;
 const MAX_TIMEOUT_MS = 10 * 60_000;
-/** Tokens from an exchange wait this long for their `grant/commit`. */
+/** invariant: tokens from an exchange wait this long for their `grant/commit`. */
 const PENDING_TTL_MS = 10 * 60_000;
 
-/** Headers that are about the connection, not the answer; never forwarded. */
+/** why: these headers are about the connection, not the answer, so they are never forwarded. */
 const HOP_BY_HOP = new Set([
   'connection',
   'keep-alive',
@@ -83,17 +74,18 @@ const HOP_BY_HOP = new Set([
   'upgrade',
   'proxy-authenticate',
   'proxy-authorization',
-  // fetch has already decoded the body; the lengths and codings describe the wire, not the bytes.
+  // why: fetch has already decoded the body; the lengths and codings describe the wire, not the bytes.
   'content-encoding',
   'content-length',
   'set-cookie',
 ]);
 
 /**
- * Request headers a caller may not put on a proxied request: the credential
- * is this process's to supply (`authorization`, `cookie`), the target is the
- * URL's (`host`), the framing is this process's (`content-length` and the
- * hop-by-hop set). A caller that sets one has it dropped, not refused — the
+ * security: the credential is this process's to supply (`authorization`,
+ * `cookie`), the target is the URL's (`host`), the framing is this
+ * process's (`content-length` and the hop-by-hop set).
+ *
+ * why: a caller that sets one has it dropped, not refused, because the
  * clients stage a Request and forward whatever the platform put on it.
  */
 const FORBIDDEN_REQUEST_HEADERS = new Set([
@@ -112,25 +104,19 @@ const FORBIDDEN_REQUEST_HEADERS = new Set([
   'proxy-connection',
 ]);
 
-/** How many redirects the proxy follows on a caller's behalf, each one re-checked against the host list. */
+/** security: each redirect the proxy follows is re-checked against the host list. */
 export const MAX_REDIRECT_HOPS = 5;
 
 function isRedirect(status: number): boolean {
   return status === 301 || status === 302 || status === 303 || status === 307 || status === 308;
 }
 
-/** What this module reports through; the worker's logger in production, silence in tests. */
 export type DelegateLogger = GrantLogger;
 
 /**
- * The person a grant belongs to, as log attributes (docs/logging.md): by
- * subject when the request names one, else through the provider account
- * the grant row carries. Cached and total; never a token.
- */
-/**
- * The person a grant line is about, as the delegate names people: by
- * subject hash (access-log.ts), or as "the account holder" when only the
- * provider's account id is in hand — it is in the bag beside this.
+ * invariant: the delegate names the person a grant line is about by
+ * subject hash (access-log.ts), or as the holder of the account when only
+ * the provider's account id is in hand.
  */
 function grantOwner(by: { subject?: string | null; accountId?: string | null }): {
   subjectHash: string | null;
@@ -149,11 +135,11 @@ export type GrantError =
   | 'host_not_allowed'
   | 'NO_GRANT'
   | 'GRANT_UNREADABLE'
-  /** The owner's key is not delegated to this instance: nothing of theirs opens until they sign in. */
+  /** invariant: the owner's key is not delegated to this instance: nothing of theirs opens until they sign in. */
   | 'NEEDS_DELEGATION'
-  /** An organization's account, and no admin's key is delegated to open the organization's key with. */
+  /** invariant: an organization's account, and no admin's key is delegated to open the organization's key with. */
   | 'NEEDS_ADMIN'
-  /** The provider account is already connected as somebody else's, or as the organization's. */
+  /** invariant: the provider account is already connected as somebody else's, or as the organization's. */
   | 'ACCOUNT_TAKEN'
   | 'GRANT_REVOKED'
   | 'REFRESH_FAILED'
@@ -197,7 +183,7 @@ export function statusForGrantError(type: GrantError): number {
 
 interface Pending {
   provider: string;
-  /** The API host the token answer named (Salesforce's instance_url); null elsewhere. */
+  /** invariant: the API host the token answer named (Salesforce's instance_url); null elsewhere. */
   instanceUrl: string | null;
   accessToken: string;
   refreshToken: string;
@@ -205,11 +191,11 @@ interface Pending {
   idToken: string | null;
   scope: string | null;
   createdAt: number;
-  /** The consent behind a fake code (the in-memory app's fake OAuth); null for a real one. */
+  /** invariant: the consent behind a fake code (the in-memory app's fake OAuth); null for a real one. */
   fake: FakeConsent | null;
 }
 
-/** What a caller may know about a grant: everything but the tokens. */
+/** security: a caller may know everything about a grant but its tokens. */
 export function describe(grant: ProviderGrant): Record<string, unknown> {
   return {
     provider: grant.provider,
@@ -224,7 +210,7 @@ export function describe(grant: ProviderGrant): Record<string, unknown> {
   };
 }
 
-/** A typed-in credential never expires on its own; a century keeps the refresh margin quiet. */
+/** why: a typed-in credential never expires on its own; a century keeps the refresh margin quiet. */
 const CREDENTIAL_LIFETIME_MS = 100 * 365 * 24 * 3_600_000;
 
 export class Grants {
@@ -234,16 +220,16 @@ export class Grants {
   constructor(
     private readonly encryptionKey: Buffer,
     private readonly logger: DelegateLogger,
-    /** Injected in tests; production dials the provider. */
+    /** why: injected in tests; production dials the provider. */
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init)
   ) {
     this.orgCredentials = new OrgCredentials(encryptionKey, logger);
   }
 
   /**
-   * The organization's credential for a remote MCP server on one
-   * (`spec.shared`): the same for whoever asks, so no person's key is
-   * involved and nobody has to be signed in.
+   * why: the organization's credential (`spec.shared`) is the same for
+   * whoever asks, so no person's key is involved and nobody has to be
+   * signed in.
    */
   private async sharedAccess(
     spec: ProviderSpec,
@@ -259,9 +245,10 @@ export class Grants {
   }
 
   /**
-   * The grant with a usable access token: read, and refreshed when inside
-   * the margin or when `force` says the provider just refused the one we
-   * had. Internal — tokens do not leave this module.
+   * invariant: `force` says the provider just refused the token we had, so
+   * it is refreshed whatever its expiry says.
+   *
+   * security: the tokens it returns do not leave this module.
    */
   private async access(
     provider: string,
@@ -276,7 +263,7 @@ export class Grants {
     if (!row) return { ok: false, error: 'NO_GRANT' };
     const read = await getGrant(provider, row.accountId);
     if (!read.ok) {
-      // The store names the key verdict in its message; the one a caller
+      // why: the store names the key verdict in its message; the one a caller
       // can act on is "the owner must sign in", which travels as its own tag.
       const reason = read.err.message ?? '';
       if (/NEEDS_ADMIN|NO_KEY/.test(reason) && isOrganizationSubject(row.subject ?? '')) {
@@ -313,7 +300,7 @@ export class Grants {
     const due = new Date(grant.expiresAt).getTime() - Date.now() < REFRESH_MARGIN_MS;
     if ((due || force) && grant.refreshToken) {
       const config = await providerConfig(spec, this.encryptionKey);
-      // The in-memory app's fake grants refresh without a vendor.
+      // why: the in-memory app's fake grants refresh without a vendor.
       const adapter =
         fakeOAuthFor(provider) && grant.subject
           ? new FakeOAuthAdapter(provider, grant.subject)
@@ -348,9 +335,9 @@ export class Grants {
   }
 
   /**
-   * The access token for a connector worker request the delegate forwards
-   * (forward.ts): same resolution as `api`, for a caller inside this
-   * process only. Never answered over the wire.
+   * security: for a caller inside this process only, the connector worker
+   * requests the delegate forwards (forward.ts). Never answered over the
+   * wire.
    */
   async accessFor(
     provider: string,
@@ -372,7 +359,7 @@ export class Grants {
     const target = str(request.headers['x-delegate-url']);
     const method = str(request.headers['x-delegate-method']).toUpperCase() || 'GET';
     const forwardHeaders = parseJsonHeader(request.headers['x-delegate-headers']) ?? {};
-    // Redirects are never left to fetch: every hop is dialed here with the
+    // security: redirects are never left to fetch: every hop is dialed here with the
     // host list re-checked, so the token travels only to the provider's own
     // hosts. A hop elsewhere is handed back to the caller as the 3xx it is.
     const follow = request.headers['x-delegate-redirect'] !== 'manual';
@@ -400,7 +387,7 @@ export class Grants {
     } catch {
       return fail('bad_request', 'x-delegate-url is not a URL');
     }
-    // A provider on the customer's own hosts (Salesforce: one My Domain per
+    // why: a provider on the customer's own hosts (Salesforce: one My Domain per
     // org) can only say which host is allowed once it knows whose token
     // this is, so its check waits for the grant below; everyone else's is
     // here, before anything is opened.
@@ -409,21 +396,20 @@ export class Grants {
 
     const body = await readBody(request, MAX_REQUEST_BYTES);
     if (body === null) return fail('too_large');
-    // The admin connector's SOAP calls — the Metadata API's reads — carry the
-    // session in their envelope, which only this process can write
+    // security: the admin connector's SOAP calls (the Metadata API's reads)
+    // carry the session in their envelope, which only this process can write
     // (salesforce-soap.ts); anything else sent to a SOAP endpoint is refused here.
     const soap = salesforceSoapRequest(provider === SALESFORCE_ADMIN, url, method, body);
     if (soap && !soap.ok) return fail('bad_request', soap.message);
 
-    // The token: a pending exchange's, or the stored grant's (refreshed if due).
     let token: string;
     let retryWithRefresh = false;
     let extraHosts: string[] = [];
-    // For a typed-in credential (spec.credential): the Basic user name.
+    // invariant: for a typed-in credential (spec.credential), the Basic user name.
     let credentialUser = '';
-    // A fake pending token (the in-memory app's fake OAuth): its identity reads are answered here.
+    // invariant: set for a fake pending token (the in-memory app's fake OAuth), whose identity reads are answered here.
     let fakeConsent: FakeConsent | null = null;
-    // The organization's credential (spec.shared): the header it travels in.
+
     let sharedCredential: OrgCredential | null = null;
     if (spec.anonymous) {
       token = '';
@@ -452,8 +438,8 @@ export class Grants {
       retryWithRefresh = Boolean(access.grant.refreshToken);
       credentialUser = str(access.grant.metadata.email);
       if (spec.hostsFor) {
-        // The org the grant was minted in, read fresh (behind the config
-        // cache) so a removed org stops at once.
+        // why: the org the grant was minted in is read fresh (behind the
+        // config cache) so a removed org stops at once.
         extraHosts = spec.hostsFor(
           await providerConfig(spec, this.encryptionKey),
           access.grant,
@@ -520,7 +506,7 @@ export class Grants {
       let hopBody = body;
       for (let hop = 0; ; hop += 1) {
         upstream = await send(token, current, hopMethod, hopBody);
-        // SOAP says an expired session with a fault, not a 401.
+        // vendor: SOAP says an expired session with a fault, not a 401.
         const expired =
           upstream.status === 401 ||
           (soap !== null &&
@@ -551,8 +537,8 @@ export class Grants {
         } catch {
           break;
         }
-        // Not the provider's host: the caller gets the redirect and decides;
-        // the token goes nowhere near it.
+        // security: not the provider's host, so the caller gets the redirect
+        // and decides; the token goes nowhere near it.
         if (!hostAllowed(spec, next, provider, extraHosts)) break;
         if (
           upstream.status === 303 ||
@@ -593,7 +579,7 @@ export class Grants {
       response.end();
       return;
     }
-    // Streamed through, chunk by chunk, with the response's own backpressure.
+
     const reader = upstream.body.getReader();
     try {
       for (;;) {
@@ -642,8 +628,8 @@ export class Grants {
       if (typeof value === 'string') form.set(key, value);
     }
 
-    // The in-memory app's fake OAuth: the code came from its own fake
-    // consent, and the token set is made up here instead of at a vendor.
+    // why: under the in-memory app's fake OAuth the code came from its own
+    // fake consent, and the token set is made up here instead of at a vendor.
     const fake = fakeOAuthFor(provider) ? readFakeAuthorizationCode(form.get('code') ?? '') : null;
     if (fakeOAuthFor(provider) && fake?.provider !== provider) {
       return fail('EXCHANGE_FAILED', "that code is not one the in-memory app's consent issued");
@@ -670,8 +656,8 @@ export class Grants {
       tokens = answer.val;
     } else {
       const config = await providerConfig(spec, this.encryptionKey);
-      // Salesforce names which of its connectors (orgs) the code is for; that
-      // connector's own token endpoint and credentials follow.
+      // why: a Salesforce sign-in names which of its connectors (orgs) the
+      // code is for; that connector's own token endpoint and credentials follow.
       const org = str(body.org) || undefined;
       const credentials = spec.credentialsFor?.(config, org) ?? {
         clientId: clientIdOf(config),
@@ -699,7 +685,7 @@ export class Grants {
       if (fake) {
         tokens = fakeTokenAnswer(provider, fake, {
           directoryTenantId: str(body.directoryTenantId) || str(config?.settings.directoryTenantId),
-          // Salesforce's answer names the org it was minted in: the one whose endpoint this is.
+          // vendor: Salesforce's answer names the org it was minted in: the one whose endpoint this is.
           instanceUrl: spec.tokenEndpointFrom ? new URL(endpoint).origin : undefined,
           scope: form.get('scope'),
         });
@@ -746,8 +732,10 @@ export class Grants {
       createdAt: Date.now(),
       fake,
     });
-    // Bitbucket echoes `scopes`, everyone else `scope`; relayed as given so the
-    // caller can record what was actually granted for an opaque token.
+    // vendor: Bitbucket echoes `scopes`, everyone else `scope`.
+    //
+    // why: relayed as given so the caller can record what was actually
+    // granted for an opaque token.
     const scopeEcho =
       typeof tokens.scope === 'string'
         ? tokens.scope
@@ -763,9 +751,11 @@ export class Grants {
         ? scopesFromAccessToken(refreshed.accessToken)
         : null,
       hasRefreshToken: refreshed.refreshToken !== '',
-      // Salesforce names the org's API host and the user's identity URL in
-      // the token answer; neither is secret, and the callback needs both to
-      // check the org and say who connected.
+      // vendor: Salesforce names the org's API host and the user's identity
+      // URL in the token answer.
+      //
+      // why: neither is secret, and the callback needs both to check the org
+      // and say who connected.
       instanceUrl: typeof tokens.instance_url === 'string' ? tokens.instance_url : null,
       identityUrl: typeof tokens.id === 'string' ? tokens.id : null,
     });
@@ -782,7 +772,7 @@ export class Grants {
     if (!provider || !handle || !subject || !accountId) return fail('bad_request');
     const spec = await resolveProviderSpec(this.encryptionKey, provider);
     if (!spec) return fail('unknown_provider');
-    // A grant is one row per provider account, so a sign-in replaces the
+    // why: a grant is one row per provider account, so a sign-in replaces the
     // row's owner. Between a person and the organization that would hand
     // one's connection to the other: an admin who signs in as themself
     // where the service account was meant would lose their own Jira to
@@ -822,10 +812,12 @@ export class Grants {
       refreshToken: pending.refreshToken,
       expiresAt: pending.expiresAt.toISOString(),
       requestedScopes,
-      // Decoded from the token when it is a JWT; for an opaque token the
-      // caller may pass what the provider's exchange answer said was granted.
-      // None for Atlassian, whose tokens no longer name their scopes
-      // (tokenNamesScopes): its tools go by what was asked for.
+      // invariant: decoded from the token when it is a JWT; for an opaque
+      // token the caller may pass what the provider's exchange answer said
+      // was granted.
+      //
+      // vendor: Atlassian's tokens no longer name their scopes
+      // (tokenNamesScopes), so it gets none: its tools go by what was asked for.
       grantedScopes: !tokenNamesScopes(provider)
         ? null
         : (scopesFromAccessToken(pending.accessToken) ??
@@ -852,11 +844,10 @@ export class Grants {
   }
 
   /**
-   * mcp/commit-org: an admin completed the OAuth sign-in of a remote MCP
-   * server that runs on the organization's credential. The handle's tokens
-   * are sealed with the deployment key onto the server's row (mcp-org.ts),
-   * where `grant/commit` would seal them under the person's own key: they
-   * are everybody's from here on, and whoever signed in is only recorded.
+   * why: mcp/commit-org seals the handle's tokens with the deployment key
+   * onto the server's row (mcp-org.ts), where `grant/commit` would seal them
+   * under the person's own key: they are everybody's from here on, and
+   * whoever signed in is only recorded.
    */
   async commitShared(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const fail = (type: GrantError, message?: string): void =>
@@ -888,12 +879,13 @@ export class Grants {
   }
 
   /**
-   * grant/store: a credential the person typed in (an Atlassian API token),
-   * for a provider whose spec says `credential`. It is sealed the way an
-   * exchanged token is and leaves this process only as an Authorization
-   * header on a forwarded request; there is nothing to refresh, so it
-   * expires a century on. A provider without `credential` is refused: its
-   * tokens come from `oauth/exchange` and `grant/commit` only.
+   * security: a credential the person typed in (an Atlassian API token) is
+   * sealed the way an exchanged token is and leaves this process only as an
+   * Authorization header on a forwarded request. A provider without
+   * `credential` is refused: its tokens come from `oauth/exchange` and
+   * `grant/commit` only.
+   *
+   * why: there is nothing to refresh, so it expires a century on.
    */
   async store(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const fail = (type: GrantError, message?: string): void =>
@@ -939,8 +931,6 @@ export class Grants {
     sendJson(response, 200, { ok: true, accountId });
   }
 
-  // ── grant/describe, grant/revoke, grant/delete ─────────────────────────
-
   async describeOp(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const provider = str(body.provider);
     const subject = str(body.subject) || undefined;
@@ -974,11 +964,11 @@ export class Grants {
     const spec = await resolveProviderSpec(this.encryptionKey, provider);
     if (!spec) return sendJson(response, 404, { error: { type: 'unknown_provider' } });
 
-    // Best effort at the provider while we still hold the token; deleting
+    // why: best effort at the provider while we still hold the token; deleting
     // our copy is what matters.
     let revokedAtProvider = false;
     const read = await getGrant(provider, accountId);
-    // A fake grant (the in-memory app's fake OAuth) has no vendor to revoke at.
+    // why: a fake grant (the in-memory app's fake OAuth) has no vendor to revoke at.
     if (fakeOAuthFor(provider)) {
       revokedAtProvider = true;
     } else if (read.ok && read.val) {
@@ -1004,7 +994,7 @@ export class Grants {
           const org = salesforceOrgOfGrant(await providerConfig(spec, this.encryptionKey), grant);
           const origin = org?.myDomain;
           if (origin) {
-            // Revoking the refresh token ends every access token minted from it.
+            // vendor: revoking the refresh token ends every access token minted from it.
             const answer = await this.fetchImpl(salesforceRevokeEndpoint(origin), {
               method: 'POST',
               headers: { 'content-type': 'application/x-www-form-urlencoded' },

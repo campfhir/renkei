@@ -1,21 +1,21 @@
 /**
- * The record of files the code pane opens without a language server
- * behind them — the `code_language_gaps` table (migration 123): one row
- * per (tenant, extension, language, reason), counted up on every open,
- * so which language to add a server for next is a query away. Nothing
- * reads it in the app; it is for the operator's SQL.
+ * why: the `code_language_gaps` table (migration 123) counts every file the
+ * code pane opens without a language server behind it, one row per (tenant,
+ * extension, language, reason), so which language to add a server for next is
+ * a query away. Nothing reads it in the app; it is for the operator's SQL.
  *
- * Two reasons. `no_server`: the registry (packages/connector-sandbox/
- * src/lsp.ts) names no server for the file's language — the pane will
- * never have one until the registry grows. `not_installed`: the registry
- * names one, but this deployment's worker does not have it on its PATH
- * — the image, or a trimmed one, is what to look at. A file whose server
- * is there and running is not a gap and leaves no row.
+ * invariant: two reasons. `no_server`: the registry
+ * (packages/connector-sandbox/src/lsp.ts) names no server for the file's
+ * language, and the pane will never have one until the registry grows.
+ * `not_installed`: the registry names one, but this deployment's worker does
+ * not have it on its PATH, so the image, or a trimmed one, is what to look
+ * at. A file whose server is there and running is not a gap and leaves no
+ * row.
  *
- * The write is fire-and-forget, after the file has been answered: a
- * slow or failed insert never costs the person their file. Which servers
- * the worker has is asked of it once a minute per process rather than
- * on every open.
+ * why: the write is fire-and-forget, after the file has been answered, so a
+ * slow or failed insert never costs the person their file. Which servers the
+ * worker has is asked of it once a minute per process rather than on every
+ * open.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -33,9 +33,9 @@ export type LanguageGapReason = 'no_server' | 'not_installed';
 const AVAILABILITY_TTL_MS = 60_000;
 
 /**
- * The file's extension, lower-cased, or its whole name when it has none
- * (`Makefile`, `Dockerfile`) or is all extension (`.bashrc`) — the key
- * an operator groups by.
+ * invariant: the key an operator groups by. It is the whole name when the
+ * file has no extension (`Makefile`, `Dockerfile`) or is all extension
+ * (`.bashrc`).
  */
 export function extensionOf(path: string): string {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();
@@ -44,7 +44,7 @@ export function extensionOf(path: string): string {
   return extension.slice(0, 64);
 }
 
-/** Why a file of this language has no server, given what the worker has; null when it has one. */
+/** invariant: null when the language has a server the worker can start. */
 export function gapReason(
   language: string,
   available: readonly string[]
@@ -56,19 +56,19 @@ export function gapReason(
 
 let availability: { at: number; languages: string[] } | null = null;
 
-/** Which servers the worker can start, remembered for a minute; none when workspaces are off. */
+/** invariant: none when workspaces are off. */
 async function availableServers(target: SandboxTarget): Promise<string[]> {
   if (!(await sandboxWorkspacesEnabled())) return [];
   const now = Date.now();
   if (availability && now - availability.at < AVAILABILITY_TTL_MS) return availability.languages;
   const listed = await sbLspLanguages(target);
   const languages = listed.ok ? listed.val : [];
-  // A worker that could not be asked is not remembered as having nothing.
+  // why: a worker that could not be asked is not remembered as having
+  // nothing.
   if (listed.ok) availability = { at: now, languages };
   return languages;
 }
 
-/** Test-only: forget what the worker was last said to have. */
 export function resetLanguageAvailabilityForTests(): void {
   availability = null;
 }

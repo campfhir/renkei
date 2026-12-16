@@ -1,8 +1,6 @@
 /**
- * A definition as a reader takes it in: a notebook's cells in order with
- * their language, a pipeline's activities with what each waits on. For a
- * model reading a definition through a tool and for the web page's
- * summary line; the raw part stays available beside it.
+ * why: for a model reading a definition through a tool and for the web page's
+ * summary line. The raw part stays available beside it.
  */
 
 import { asRecord, isRecord } from '@renkei/guards';
@@ -17,7 +15,7 @@ function sourceOf(value: unknown): string {
   return Array.isArray(value) ? value.filter((line) => typeof line === 'string').join('') : '';
 }
 
-/** The cells of a Jupyter notebook's JSON; null when it is not one. */
+/** invariant: null when the text is not a Jupyter notebook. */
 export function notebookCells(ipynb: string): NotebookCell[] | null {
   let parsed: unknown;
   try {
@@ -33,7 +31,7 @@ export function notebookCells(ipynb: string): NotebookCell[] | null {
   }));
 }
 
-/** Why a notebook a person gave cannot be sent, or null when it can. */
+/** invariant: null when the notebook can be sent. */
 export function notebookProblem(ipynb: string): string | null {
   const cells = notebookCells(ipynb);
   if (!cells) return 'The notebook is not Jupyter JSON with a "cells" list.';
@@ -44,7 +42,6 @@ export function notebookProblem(ipynb: string): string | null {
   return null;
 }
 
-/** A notebook's language from its metadata, when it says. */
 export function notebookLanguage(ipynb: string): string | null {
   try {
     const metadata = asRecord(asRecord(JSON.parse(ipynb)).metadata);
@@ -56,7 +53,6 @@ export function notebookLanguage(ipynb: string): string | null {
   }
 }
 
-/** The cells as plain text, numbered, cut at `maxChars` with a note saying so. */
 export function notebookAsText(ipynb: string, maxChars = 60_000): string {
   const cells = notebookCells(ipynb);
   if (!cells) return ipynb.length > maxChars ? `${ipynb.slice(0, maxChars)}\n… (cut)` : ipynb;
@@ -79,7 +75,7 @@ export interface PipelineActivity {
   dependsOn: string[];
 }
 
-/** A pipeline's activities from its pipeline-content.json; null when it is not one. */
+/** invariant: null when the text is not a pipeline-content.json. */
 export function pipelineActivities(json: string): PipelineActivity[] | null {
   let parsed: unknown;
   try {
@@ -101,14 +97,13 @@ export function pipelineActivities(json: string): PipelineActivity[] | null {
   }));
 }
 
-/** Why a pipeline definition a person gave cannot be sent, or null when it can. */
+/** invariant: null when the pipeline definition can be sent. */
 export function pipelineProblem(json: string): string | null {
   return pipelineActivities(json)
     ? null
     : 'The pipeline is not JSON with "properties": { "activities": [...] } (pipeline-content.json).';
 }
 
-/** One line per activity, then the JSON itself, cut at `maxChars`. */
 export function pipelineAsText(json: string, maxChars = 60_000): string {
   const activities = pipelineActivities(json) ?? [];
   const lines = activities.map(

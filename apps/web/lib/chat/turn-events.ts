@@ -1,15 +1,16 @@
 /**
- * The in-process channel between a running turn and the SSE route(s)
- * watching it: the fast path, for the common one-replica deployment.
+ * why: the in-process channel between a running turn and the SSE routes
+ * watching it is the fast path, for the common one-replica deployment.
  *
- * Every event gets a sequence number and is kept in a bounded ring, so a
- * browser that reconnects with `Last-Event-ID` inside the ring replays
- * exactly what it missed; one that reconnects after the ring moved on
- * (or on another replica, where no channel exists) is told so and falls
- * back to the database snapshot path in the stream route. Registry lives
- * on globalThis for the same reason the database client does — Next's
- * separate module graphs — and entries linger briefly after close so a
- * late subscriber still sees the ending.
+ * invariant: every event gets a sequence number and is kept in a bounded
+ * ring. A browser that reconnects with `Last-Event-ID` inside the ring
+ * replays exactly what it missed. One that reconnects after the ring moved
+ * on (or on another replica, where no channel exists) is told so and falls
+ * back to the database snapshot path in the stream route.
+ *
+ * why: the registry lives on globalThis for the same reason the database
+ * client does, Next's separate module graphs. Entries linger briefly after
+ * close so a late subscriber still sees the ending.
  */
 
 import type { ChatStreamEvent } from './stream-events';
@@ -24,24 +25,25 @@ export interface TurnChannel {
   readonly turnId: string;
   readonly closed: boolean;
   readonly cancelRequested: boolean;
-  /** The newest sequence number handed out. */
+
   readonly lastSeq: number;
   emit(event: ChatStreamEvent): void;
   /**
-   * Replay everything after `fromSeq` and follow live. Returns an
-   * unsubscribe, or null when `fromSeq` fell out of the ring — the caller
+   * invariant: null means `fromSeq` fell out of the ring, and the caller
    * must take the snapshot path instead.
    */
   subscribe(fromSeq: number, listener: (event: SequencedEvent) => void): (() => void) | null;
   requestCancel(): void;
   onCancel(listener: () => void): void;
   /**
-   * The fast path for a permission answer, the way requestCancel is for
-   * Stop: the decision route calls this when the turn runs in this
-   * process, and the runner's wait ends at once instead of on its next
-   * poll of the row. The row is still written first — a decision only
-   * ever reaches the runner through the channel OR the database, never
-   * only the channel, so a replica switch mid-wait loses nothing.
+   * why: the fast path for a permission answer, the way requestCancel is
+   * for Stop. The decision route calls this when the turn runs in this
+   * process, so the runner's wait ends at once instead of on its next poll of
+   * the row.
+   *
+   * invariant: the row is still written first. A decision reaches the runner
+   * through the channel or the database, never only the channel, so a replica
+   * switch mid-wait loses nothing.
    */
   resolveToolPermission(toolUseId: string, decision: ToolPermissionDecision): void;
   onToolPermission(
@@ -97,14 +99,14 @@ export function openTurnChannel(turnId: string): TurnChannel {
         try {
           listener(entry);
         } catch {
-          // A broken subscriber must not take the turn down with it.
+          // why: a broken subscriber must not take the turn down with it.
         }
       }
     },
     subscribe(fromSeq, listener) {
       const oldest = ring.length > 0 ? ring[0].seq : seq + 1;
-      // Replay is possible when every event after fromSeq is still held:
-      // either nothing was evicted (oldest is 1) or fromSeq is at least
+      // invariant: replay is possible when every event after fromSeq is still
+      // held: either nothing was evicted (oldest is 1) or fromSeq is at least
       // the last evicted one.
       if (fromSeq + 1 < oldest) return null;
       for (const entry of ring) {
@@ -123,7 +125,7 @@ export function openTurnChannel(turnId: string): TurnChannel {
         try {
           listener();
         } catch {
-          // Same reasoning as emit.
+          // why: a broken listener must not take the turn down with it.
         }
       }
     },
@@ -140,7 +142,7 @@ export function openTurnChannel(turnId: string): TurnChannel {
         try {
           listener({ toolUseId, decision });
         } catch {
-          // Same reasoning as emit.
+          // why: a broken listener must not take the turn down with it.
         }
       }
     },
@@ -160,7 +162,7 @@ export function openTurnChannel(turnId: string): TurnChannel {
         const current = registry().channels.get(turnId);
         if (current === channel) registry().channels.delete(turnId);
       }, LINGER_MS);
-      // Never keep a process alive for a bookkeeping timer.
+      // why: never keep a process alive for a bookkeeping timer.
       if (typeof timer === 'object' && 'unref' in timer) timer.unref();
     },
   };
@@ -172,7 +174,7 @@ export function getTurnChannel(turnId: string): TurnChannel | undefined {
   return registry().channels.get(turnId);
 }
 
-/** Test hook. */
+/** why: only tests call this. */
 export function resetTurnChannels(): void {
   registry().channels.clear();
 }

@@ -1,35 +1,29 @@
 /**
- * Language servers for the code pane — the pure half. Which servers the
- * sandbox image is expected to carry and how each is started, which
- * editor languages each one takes, the bounds a session lives under, and
- * the check every message the browser sends a server goes through.
+ * invariant: the worker runs one server process per (checkout, server,
+ * editor) as the checkout's own uid and relays its JSON-RPC to the
+ * browser, whose Monaco is the language client.
  *
- * The shape: the worker runs one server process per (checkout, server,
- * editor) as the checkout's own uid, speaks JSON-RPC to it over stdio,
- * and relays the messages to the browser — the browser's Monaco is the
- * language client. The worker owns the lifecycle (`initialize`,
- * `shutdown`, `exit`) so a client can neither re-initialise a server
- * against another root nor leave one hanging; everything else is the
- * protocol as the server and the editor understand it.
+ * security: the worker owns the lifecycle (`initialize`, `shutdown`,
+ * `exit`), so a client can neither re-initialise a server against another
+ * root nor leave one hanging.
  *
- * Nothing here touches disk or a process (apps/worker-sandbox's
- * lsp-sessions.ts does); the web app and the worker share this so a
+ * why: nothing here touches disk or a process (apps/worker-sandbox's
+ * lsp-sessions.ts does). The web app and the worker share this so a
  * refused message is refused the same way on both sides.
  */
 
 import { isRecord } from '@renkei/guards';
 
-/** A server the image may carry; `lsp/languages` says which ones this worker actually has. */
+/** invariant: a server the image may carry; `lsp/languages` says which ones this worker actually has. */
 export interface LanguageServerSpec {
-  /** The id the wire and the pane use. */
   id: LanguageServerId;
-  /** What the status line calls it. */
+
   label: string;
-  /** The Monaco language ids this server takes (the pane's `languageForPath`). */
+  /** invariant: Monaco language ids, as the pane's `languageForPath` gives them. */
   languages: readonly string[];
-  /** The executable, looked up on the caller's PATH; absent means the language has no server here. */
+  /** invariant: looked up on the caller's PATH; absent there means the language has no server here. */
   command: string;
-  /** Its arguments; `${HOME}` and `${SESSION}` are filled per session (`serverArgs`). */
+  /** invariant: `${HOME}` and `${SESSION}` are filled per session (`serverArgs`). */
   args: readonly string[];
 }
 
@@ -67,7 +61,7 @@ export const LANGUAGE_SERVERS: readonly LanguageServerSpec[] = [
     label: 'Eclipse JDT',
     languages: ['java'],
     command: 'jdtls',
-    // Its index and metadata live under the caller's own cache, one
+    // why: its index and metadata live under the caller's own cache, one
     // directory per session, never in the checkout.
     args: ['-data', '${HOME}/.cache/jdtls/${SESSION}'],
   },
@@ -111,15 +105,14 @@ export function languageServerSpec(id: LanguageServerId): LanguageServerSpec {
   return LANGUAGE_SERVERS.find((spec) => spec.id === id)!;
 }
 
-/** The server that takes a Monaco language, or null when none is defined for it. */
 export function languageServerFor(monacoLanguage: string): LanguageServerSpec | null {
   return LANGUAGE_SERVERS.find((spec) => spec.languages.includes(monacoLanguage)) ?? null;
 }
 
 /**
- * The protocol's own language id for a file, which is finer than
- * Monaco's: a `.tsx` is `typescriptreact` to a TypeScript server, and a
- * server told `typescript` for it parses the JSX as type assertions.
+ * vendor: the protocol's own language id is finer than Monaco's: a `.tsx`
+ * is `typescriptreact` to a TypeScript server, and a server told
+ * `typescript` for it parses the JSX as type assertions.
  */
 export function lspLanguageIdFor(path: string, monacoLanguage: string): string {
   const lower = path.toLowerCase();
@@ -129,7 +122,6 @@ export function lspLanguageIdFor(path: string, monacoLanguage: string): string {
   return monacoLanguage;
 }
 
-/** A server's arguments with the per-session values filled in. */
 export function serverArgs(
   spec: LanguageServerSpec,
   values: { home: string; session: string }
@@ -139,22 +131,22 @@ export function serverArgs(
   );
 }
 
-/** Servers one checkout may have running at once (across its editors and languages). */
+/** invariant: per checkout, across its editors and languages. */
 export const LSP_MAX_SESSIONS_PER_WORKSPACE = 6;
-/** Servers one worker may have running at once, all checkouts together. */
+/** invariant: per worker, all checkouts together. */
 export const LSP_MAX_SESSIONS = 48;
-/** A session nobody has spoken to or listened on for this long is shut down. */
+/** invariant: idle means nobody has spoken to the session or listened on it. */
 export const LSP_IDLE_MS = 10 * 60_000;
-/** How long `initialize` may take: a Java server indexing a large tree needs most of this. */
+/** why: a Java server indexing a large tree needs most of this for `initialize`. */
 export const LSP_INIT_TIMEOUT_MS = 90_000;
-/** One message either way; a whole-file `didChange` of the largest editable file fits with room. */
+/** why: one message either way; a whole-file `didChange` of the largest editable file fits with room. */
 export const LSP_MESSAGE_MAX_BYTES = 4 * 1_048_576;
-/** Messages a server produced while no editor was listening; beyond this the oldest go. */
+/** invariant: messages a server produced while no editor was listening; beyond this the oldest go. */
 export const LSP_BUFFER_MAX_MESSAGES = 2_000;
-/** An editor's own id for its sessions, so a second tab of the same chat gets servers of its own. */
+/** why: an editor's own id for its sessions, so a second tab of the same chat gets servers of its own. */
 export const LSP_CLIENT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
 
-/** Methods the worker alone sends: a client that could send them could re-root or orphan a server. */
+/** security: the worker alone sends these: a client that could send them could re-root or orphan a server. */
 const LIFECYCLE_METHODS = new Set([
   'initialize',
   'initialized',
@@ -173,8 +165,8 @@ export interface JsonRpcMessage {
 }
 
 /**
- * Every file URI a message names, however the method nests it: the
- * document of a request, the target of a rename, a related location.
+ * why: a method may nest a file URI anywhere: the document of a request,
+ * the target of a rename, a related location.
  */
 export function fileUrisIn(value: unknown, found: string[] = [], depth = 0): string[] {
   if (depth > 12) return found;
@@ -195,9 +187,8 @@ export function fileUrisIn(value: unknown, found: string[] = [], depth = 0): str
   return found;
 }
 
-/** Whether a `file:` URI names something inside the checkout at `rootUri` (no `..`, no other root). */
 export function uriInsideRoot(uri: string, rootUri: string): boolean {
-  if (!uri.startsWith('file://')) return true; // Not a file at all: a server's own scheme, left to it.
+  if (!uri.startsWith('file://')) return true; // why: not a file at all: a server's own scheme, left to it.
   const root = rootUri.endsWith('/') ? rootUri : `${rootUri}/`;
   if (uri !== rootUri && !uri.startsWith(root)) return false;
   const path = uri.slice(root.length);
@@ -207,10 +198,8 @@ export function uriInsideRoot(uri: string, rootUri: string): boolean {
 }
 
 /**
- * A message the browser wants sent to a server: a JSON-RPC 2.0 request,
- * notification or response, not a lifecycle method, naming no file
- * outside the checkout. The message is the client's business otherwise;
- * a method the server does not know earns the server's own error back.
+ * why: beyond the checks here the message is the client's business; a
+ * method the server does not know earns the server's own error back.
  */
 export function validateClientMessage(
   value: unknown,
@@ -245,7 +234,7 @@ export function validateClientMessage(
   if (outside) {
     return { ok: false, message: `${outside} is outside the checkout.` };
   }
-  // Rebuilt field by field, typed, rather than the wire object trusted whole.
+  // security: rebuilt field by field, typed, rather than the wire object trusted whole.
   const message: JsonRpcMessage = { jsonrpc: '2.0' };
   if (id !== undefined) message.id = id;
   if (typeof method === 'string') message.method = method;

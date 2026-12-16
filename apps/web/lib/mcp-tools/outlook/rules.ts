@@ -1,19 +1,19 @@
 /**
- * Inbox rules (Graph's messageRules on the inbox): what a rule may say, the
- * body sent to Graph, and a rule read back as a line a person can follow.
+ * vendor: a rule acts on mail as it arrives, on Exchange's side, so a bot
+ * that sets one up no longer has to read that mail. It does nothing to mail
+ * already in the mailbox: the tools say so and point at
+ * outlook_start_bulk_mail_job.
  *
- * A rule acts on mail as it ARRIVES, on Exchange's side, so a bot that sets
- * one up no longer has to read that mail. It does nothing to mail already
- * in the mailbox: the tools say so and point at outlook_start_bulk_mail_job.
- *
- * What a rule may DO here is on purpose a short list: file, mark read,
- * categorise, set importance, stop later rules. Forwarding, redirecting
+ * security: what a rule may do here is a short list on purpose: file, mark
+ * read, categorise, set importance, stop later rules. Forwarding, redirecting
  * and deleting are left out. A forwarding rule keeps sending mail away long
- * after the bot that made it is gone, and is how a taken-over mailbox
- * usually hides; a delete does what archive does, without a way back. A
- * rule the person made in Outlook with one of those keeps it: an update
- * here carries over every part of a rule it cannot set (see mergeRulePart),
- * and the listing names a forward so it is never out of sight.
+ * after the bot that made it is gone, and is how a taken-over mailbox usually
+ * hides; a delete does what archive does, without a way back.
+ *
+ * invariant: a rule the person made in Outlook with one of those keeps it. An
+ * update here carries over every part of a rule it cannot set (see
+ * mergeRulePart), and the listing names a forward so it is never out of
+ * sight.
  */
 
 import { z } from 'zod';
@@ -72,9 +72,9 @@ export const ruleActionsSchema = z
   })
   .describe('What the rule does. Forwarding, redirecting and deleting are not offered.');
 
-/** The condition fields this module sets; any other a rule carries is Outlook's own. */
+/** invariant: any other condition field a rule carries is Outlook's own. */
 const PREDICATE_KEYS = Object.keys(predicatesSchema.shape);
-/** The action fields this module sets. */
+
 const ACTION_KEYS = Object.keys(ruleActionsSchema.shape);
 
 function strings(value: unknown): string[] {
@@ -88,8 +88,7 @@ function text(value: unknown): string {
 }
 
 /**
- * One set of conditions or exceptions as Graph takes it, from what a call
- * gave. Only the fields above are read: anything else a call sends (a
+ * security: only the fields above are read. Anything else a call sends (a
  * forwardTo smuggled into conditions) goes nowhere.
  */
 export function predicatesBody(input: unknown): Record<string, unknown> {
@@ -120,8 +119,8 @@ export function predicatesBody(input: unknown): Record<string, unknown> {
 }
 
 /**
- * The actions as Graph takes them. `folderId` is the folder moveToFolder
- * named, already resolved to an id: Graph files by id only.
+ * vendor: Graph files by id only, so `folderId` is the folder moveToFolder
+ * named, already resolved to an id.
  */
 export function actionsBody(input: unknown, folderId: string | null): Record<string, unknown> {
   const given = isRecord(input) ? input : {};
@@ -139,7 +138,6 @@ export function actionsBody(input: unknown, folderId: string | null): Record<str
   return body;
 }
 
-/** Whether a set of actions does anything at all. */
 export function doesSomething(actions: Record<string, unknown>): boolean {
   return Object.entries(actions).some(
     ([key, value]) => key !== 'stopProcessingRules' && value !== false
@@ -147,12 +145,13 @@ export function doesSomething(actions: Record<string, unknown>): boolean {
 }
 
 /**
- * A part of a rule as an update sends it. Graph replaces a rule's
- * conditions, exceptions or actions whole, so a PATCH of what the call gave
- * would drop every field this module does not set: a forward the person
- * made in Outlook, a size range, a header test. Those are carried over from
- * the rule as it stands; the fields this module does set take what the
- * call gave, and are cleared where it gave nothing.
+ * vendor: Graph replaces a rule's conditions, exceptions or actions whole, so
+ * a PATCH of what the call gave would drop every field this module does not
+ * set: a forward the person made in Outlook, a size range, a header test.
+ *
+ * invariant: those are carried over from the rule as it stands. The fields
+ * this module does set take what the call gave, and are cleared where it gave
+ * nothing.
  */
 export function mergeRulePart(
   existing: unknown,
@@ -190,7 +189,6 @@ function addressList(value: unknown): string {
     .join(', ');
 }
 
-/** A rule's conditions or exceptions, one phrase each; fields only Outlook sets are counted. */
 export function describePredicates(value: unknown): string[] {
   const given = isRecord(value) ? value : {};
   const phrases: string[] = [];
@@ -226,9 +224,9 @@ export function describePredicates(value: unknown): string[] {
 }
 
 /**
- * A rule's actions, one phrase each. Forwarding, redirecting and deleting
- * are named even though these tools never set them: a person reading
- * their rules should see where their mail goes.
+ * why: forwarding, redirecting and deleting are named even though these tools
+ * never set them: a person reading their rules should see where their mail
+ * goes.
  */
 export function describeActions(value: unknown, folderName: (id: string) => string): string[] {
   const given = isRecord(value) ? value : {};
@@ -251,7 +249,6 @@ export function describeActions(value: unknown, folderName: (id: string) => stri
   return phrases;
 }
 
-/** Whether a rule sends mail away or deletes it — set in Outlook, not here. */
 export function hasOutlookOnlyActions(value: unknown): boolean {
   const given = isRecord(value) ? value : {};
   return Boolean(
@@ -263,7 +260,6 @@ export function hasOutlookOnlyActions(value: unknown): boolean {
   );
 }
 
-/** One rule as the listing shows it. */
 export function describeRule(
   rule: Record<string, unknown>,
   folderName: (id: string) => string

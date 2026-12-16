@@ -1,25 +1,22 @@
 /**
- * A code space's environments and the branches assigned to them — the
- * rules, with nothing of the server in them, so the Environments page's
- * model and the route that saves the list decide alike. Tested in
- * environment-rules.test.ts.
+ * why: the rules have nothing of the server in them, so the Environments page's
+ * model and the route that saves the list decide alike.
  *
- * A space names its environments as it likes (dev, staging, test, …) and
- * assigns branches of its repository to them: a pipeline file lives on a
- * branch, so the branch is what an environment's pipeline, runs and
- * variables hang from. Exactly one environment is the production one. It
- * holds at most one branch — assigning another replaces it — where any
- * other environment holds as many as it likes. A branch sits in one
- * environment.
+ * invariant: a space names its environments as it likes (dev, staging, test, …)
+ * and assigns branches of its repository to them. A pipeline file lives on a
+ * branch, so the branch is what an environment's pipeline, runs and variables
+ * hang from. Exactly one environment is the production one. It holds at most
+ * one branch (assigning another replaces it), where any other environment holds
+ * as many as it likes. A branch sits in one environment.
  */
 
 import { isRecord } from '@renkei/guards';
 
 export interface SpaceEnvironment {
   name: string;
-  /** True for the space's one production environment. */
+
   production: boolean;
-  /** The branches assigned, in the order they were. */
+  /** invariant: in the order they were assigned. */
   branches: string[];
 }
 
@@ -28,7 +25,6 @@ export const MAX_ENVIRONMENT_BRANCHES = 20;
 const ENVIRONMENT_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 const BRANCH_NAME = /^(?!\/|.*\/\/|.*\.\.|.*\/$)[A-Za-z0-9._/-]{1,200}$/;
 
-/** What a space starts with: its production environment, no branch assigned yet. */
 export function defaultEnvironments(): SpaceEnvironment[] {
   return [{ name: 'production', production: true, branches: [] }];
 }
@@ -36,10 +32,9 @@ export function defaultEnvironments(): SpaceEnvironment[] {
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 /**
- * A stored list made one the rules hold for: exactly one production
- * environment (the first marked so; else the one named production; else a
- * new one in front), at most one branch on it, and each branch in the
- * first environment that names it.
+ * invariant: the result has exactly one production environment (the first
+ * marked so; else the one named production; else a new one in front), at most
+ * one branch on it, and each branch in the first environment that names it.
  */
 export function normalizeEnvironments(list: readonly SpaceEnvironment[]): SpaceEnvironment[] {
   if (list.length === 0) return defaultEnvironments();
@@ -57,7 +52,10 @@ export function normalizeEnvironments(list: readonly SpaceEnvironment[]): SpaceE
   return production >= 0 ? out : [...defaultEnvironments(), ...out];
 }
 
-/** Why a name cannot be an environment's; null when it can. `except` is the one being renamed. */
+/**
+ * invariant: null when the name can be used. `except` is the environment being
+ * renamed.
+ */
 export function environmentNameProblem(
   list: readonly SpaceEnvironment[],
   name: string,
@@ -74,13 +72,22 @@ export function environmentNameProblem(
   return null;
 }
 
-/** Every problem with a whole list, in a person's words; none when it can be saved. */
+/**
+ * invariant: the problems are in a person's words; none means the list can be
+ * saved.
+ */
 export function environmentProblems(
   list: readonly SpaceEnvironment[],
   options: {
-    /** The repository's branches as its host lists them; null when it could not say. */
+    /**
+     * invariant: the repository's branches as its host lists them; null when it
+     * could not say.
+     */
     remoteBranches?: readonly string[] | null;
-    /** Branches already assigned before this save: kept even when the host no longer lists them. */
+    /**
+     * invariant: branches already assigned before this save, kept even when the
+     * host no longer lists them.
+     */
     assignedBefore?: readonly string[];
   } = {}
 ): string[] {
@@ -151,7 +158,6 @@ export function environmentProblems(
   return problems;
 }
 
-/** The environment a branch is assigned to, or null. */
 export function environmentOfBranch(
   list: readonly SpaceEnvironment[],
   branch: string
@@ -162,8 +168,6 @@ export function environmentOfBranch(
 export function assignedBranches(list: readonly SpaceEnvironment[]): string[] {
   return list.flatMap((e) => e.branches);
 }
-
-// ——— the edits the page makes; each answers the new list ———
 
 export function withEnvironment(
   list: readonly SpaceEnvironment[],
@@ -188,9 +192,8 @@ export function renamed(
 }
 
 /**
- * The list with the branch assigned to the environment: taken from the
- * environment that had it, and — on the production environment — in place
- * of the branch that was there.
+ * invariant: the branch is taken from the environment that had it and, on the
+ * production environment, put in place of the branch that was there.
  */
 export function withBranch(
   list: readonly SpaceEnvironment[],
@@ -214,7 +217,7 @@ export function withoutBranch(
   );
 }
 
-/** A sent list read for shape; the rules are environmentProblems'. */
+/** invariant: read for shape only; the rules are environmentProblems'. */
 export function readEnvironmentList(value: unknown): SpaceEnvironment[] | null {
   if (!Array.isArray(value)) return null;
   const out: SpaceEnvironment[] = [];

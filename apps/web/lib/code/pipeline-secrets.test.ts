@@ -1,10 +1,3 @@
-/**
- * Saving the secrets a person typed on a chat's secrets card: only an
- * editor, outside read-only mode, with the host scope; every value goes to
- * the host as a secret; the audit entry and the answer to the card name
- * the secrets and hold no value.
- */
-
 jest.mock('@/lib/chat/access', () => ({ resolveResourceAccess: jest.fn() }));
 jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));

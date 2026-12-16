@@ -1,13 +1,12 @@
 /**
- * Building OOXML archives in-test.
+ * why: the repo commits no binaries outside node_modules, and this package
+ * should not be the one to change that. Generated fixtures are also better
+ * evidence than real files: a test that declares the exact XML construct it
+ * is about ("a w:del subtree") is reviewable in the diff, where a 40KB Word
+ * document is opaque and proves whatever it happens to contain.
  *
- * The repo commits no binaries outside node_modules, and this package should
- * not be the one to change that. Generated fixtures are also better evidence
- * than real files: a test that declares the exact XML construct it is about
- * ("a w:del subtree") is reviewable in the diff, where a 40KB Word document
- * is opaque and proves whatever it happens to contain.
- *
- * Not exported from index.ts — test scaffolding, not package surface.
+ * invariant: not exported from index.ts. This is test scaffolding, not
+ * package surface.
  */
 
 import { deflateRawSync } from 'node:zlib';
@@ -30,7 +29,7 @@ function crc32(data: Buffer): number {
   return ~crc >>> 0;
 }
 
-/** A minimal, spec-shaped ZIP — deflate for every entry, no extra fields. */
+/** invariant: a minimal, spec-shaped ZIP: deflate for every entry, no extra fields. */
 export function buildZip(files: Record<string, string>): Uint8Array {
   const entries: PendingEntry[] = [];
   const chunks: Buffer[] = [];
@@ -43,14 +42,14 @@ export function buildZip(files: Record<string, string>): Uint8Array {
 
     const local = Buffer.alloc(30);
     local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4); // version needed
-    local.writeUInt16LE(0, 6); // flags
-    local.writeUInt16LE(8, 8); // deflate
+    local.writeUInt16LE(20, 4); // vendor: version needed
+    local.writeUInt16LE(0, 6); // vendor: flags
+    local.writeUInt16LE(8, 8); // vendor: method 8 is deflate
     local.writeUInt32LE(crc32(data), 14);
     local.writeUInt32LE(compressed.length, 18);
     local.writeUInt32LE(data.length, 22);
     local.writeUInt16LE(nameBytes.length, 26);
-    local.writeUInt16LE(0, 28); // extra length
+    local.writeUInt16LE(0, 28); // vendor: extra length
 
     entries.push({ name, data, compressed, offset });
     chunks.push(local, nameBytes, compressed);
@@ -62,10 +61,10 @@ export function buildZip(files: Record<string, string>): Uint8Array {
     const nameBytes = Buffer.from(entry.name, 'utf8');
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4); // version made by
-    central.writeUInt16LE(20, 6); // version needed
-    central.writeUInt16LE(0, 8); // flags
-    central.writeUInt16LE(8, 10); // deflate
+    central.writeUInt16LE(20, 4); // vendor: version made by
+    central.writeUInt16LE(20, 6); // vendor: version needed
+    central.writeUInt16LE(0, 8); // vendor: flags
+    central.writeUInt16LE(8, 10); // vendor: method 8 is deflate
     central.writeUInt32LE(crc32(entry.data), 16);
     central.writeUInt32LE(entry.compressed.length, 20);
     central.writeUInt32LE(entry.data.length, 24);
@@ -86,7 +85,6 @@ export function buildZip(files: Record<string, string>): Uint8Array {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-/** A .docx whose document.xml body is `body`. */
 export function buildDocx(body: string, extra: Record<string, string> = {}): Uint8Array {
   return buildZip({
     'word/document.xml': `<?xml version="1.0"?><w:document xmlns:w="w"><w:body>${body}</w:body></w:document>`,
@@ -94,7 +92,6 @@ export function buildDocx(body: string, extra: Record<string, string> = {}): Uin
   });
 }
 
-/** A paragraph of one run. */
 export function paragraph(text: string, attributes = ''): string {
   return `<w:p><w:r><w:t${attributes ? ` ${attributes}` : ''}>${text}</w:t></w:r></w:p>`;
 }

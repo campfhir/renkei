@@ -2,11 +2,10 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
-// `../common` reaches the Kysely client, which is ESM and cannot be required
-// here — the same fake the sibling suites use.
+// why: `../common` reaches the Kysely client, which is ESM and cannot be
+// required here.
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -56,8 +55,8 @@ async function registerTools(payload: unknown): Promise<Map<string, ToolHandler>
 
 describe('jira_list_groups', () => {
   it('carries the groupId the picker returned', async () => {
-    // The hint promised an id column, and Jira's newer group APIs take the
-    // groupId rather than the name — which is not unique across directories.
+    // vendor: Jira's newer group APIs take the groupId rather than the name,
+    // which is not unique across directories.
     const tools = await registerTools({
       groups: [
         { name: 'jira-administrators', groupId: '276f955c-6b0f' },

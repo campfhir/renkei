@@ -1,17 +1,3 @@
-/**
- * Record types: reading an object's (with each one's business process,
- * what it offers of each picklist, and the layout each profile sees), and
- * proposing a new one or a change to one — its label, whether it is
- * active, its process, which values of each picklist it offers — with the
- * profiles that may use it and the layout they get. A record type deploys
- * as a child of its object, an existing one read whole and written back
- * with only the change (guarded by a hash of what was read); profile access
- * deploys as a Profile file holding only that, which Salesforce overlays
- * on the profile. Record type access in an existing permission set is not
- * offered: a permission set deploys whole (a new one can carry it —
- * salesforce_admin_propose_permission_set).
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { PROCESS_OBJECTS, recordTypePicklists, soqlString } from '@renkei/connector-salesforce';

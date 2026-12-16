@@ -1,35 +1,34 @@
 /**
- * What `sandbox_browser_crawl` keeps of one page — run INSIDE the browser
- * via `page.evaluate`, so (like browser-page-script.ts) it is one
- * self-contained function with every helper nested, shipped by source.
+ * why: run inside the browser via `page.evaluate`, so (like
+ * browser-page-script.ts) it is one self-contained function with every
+ * helper nested, shipped by source.
  *
- * Three things, each bounded:
- *  - `text`: the page as a person reads it, from its `<main>` landmark
- *    when the region says so (or, on 'auto', when there is exactly one
- *    with real text in it) — the header, nav, footer and cookie banner a
- *    snapshot repeats on every page are left out. Tables are taken out of
- *    the text, because…
- *  - `tables`: every visible table as rows of cell text under its header
- *    cells. Rows a person cannot see (a collapsed "expand" detail row) are
- *    skipped, and so is icon-font text ("expand_more") and anything
- *    aria-hidden, so a field table reads as its fields.
- *  - `links`: every link's absolute URL, for the crawler to follow the
- *    ones its recipe allows (the scope check happens in the worker, never
- *    here).
+ * invariant: `text` is the page as a person reads it, from its `<main>`
+ * landmark when the region says so (or, on 'auto', when there is exactly
+ * one with real text in it), so the header, nav, footer and cookie banner
+ * a snapshot repeats on every page are left out. Tables are taken out of
+ * the text and kept in `tables`, as rows of cell text under their header
+ * cells. Rows a person cannot see (a collapsed "expand" detail row),
+ * icon-font text ("expand_more") and anything aria-hidden are skipped, so
+ * a field table reads as its fields.
+ *
+ * security: `links` is every link's absolute URL. Which of them the
+ * recipe allows is checked in the worker, never here.
  */
 
 import type { Page } from 'playwright-core';
 
 /**
- * Call a function given as source in the page, with `arg`: the source is
- * evaluated to a handle on the function, and that is called with the
- * argument Playwright serializes — so nothing a caller passes ever becomes
- * code. (`page.evaluate(string, arg)` would ignore the argument.)
+ * security: the source is evaluated to a handle on the function, and that
+ * is called with the argument Playwright serializes, so nothing a caller
+ * passes ever becomes code.
+ *
+ * vendor: `page.evaluate(string, arg)` would ignore the argument.
  */
 export async function callInPage<T>(page: Page, source: string, arg: unknown): Promise<T> {
   const fn = await page.evaluateHandle(source);
   try {
-    // The handle is the function the source evaluated to; Playwright types it as unknown.
+    // why: the handle is the function the source evaluated to; Playwright types it as unknown.
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
     return (await fn.evaluate((f, a) => (f as (input: unknown) => unknown)(a), arg)) as T;
   } finally {
@@ -44,7 +43,7 @@ export interface CrawledTable {
 
 export interface CrawlPageExtract {
   title: string;
-  /** 'main' when the text came from the page's <main> landmark. */
+  /** invariant: 'main' when the text came from the page's <main> landmark. */
   region: 'main' | 'page';
   text: string;
   textTruncated: boolean;
@@ -60,10 +59,9 @@ export interface CrawlExtractLimits {
 }
 
 /**
- * The extract as an expression that evaluates to the function
- * (callInPage below calls it with the limits — passed as data, never
- * written into the source; see pageScriptSource for why a string at all:
- * the `__name` shim).
+ * why: an expression that evaluates to the function, so callInPage passes
+ * the limits as data, never written into the source. See pageScriptSource
+ * for why a string at all: the `__name` shim.
  */
 export const CRAWL_EXTRACT_SOURCE = `(() => { const __name = (fn) => fn; return ${extractCrawlPageInPage.toString()}; })()`;
 
@@ -75,15 +73,15 @@ export function extractCrawlPageInPage(limits: CrawlExtractLimits): CrawlPageExt
     if (element.closest('[aria-hidden="true"], script, style, noscript, template')) return true;
     if (/(^|\s)material-(icons|symbols)/.test(element.getAttribute('class') ?? '')) return true;
     if (element instanceof HTMLElement && element.offsetParent === null) {
-      // display:none (or a detached-looking subtree); a fixed element has no
-      // offsetParent either, so fall back to its computed style.
+      // vendor: display:none (or a detached-looking subtree) has no
+      // offsetParent; a fixed element has none either, so fall back to its
+      // computed style.
       const style = getComputedStyle(element);
       if (style.position !== 'fixed' || style.display === 'none') return true;
     }
     return false;
   }
 
-  /** Visible text of an element, skipping icon fonts and hidden parts. */
   function textOf(element: Element): string {
     const parts: string[] = [];
     const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
@@ -129,7 +127,7 @@ export function extractCrawlPageInPage(limits: CrawlExtractLimits): CrawlPageExt
       if (isHeader) headers = values;
       else if (body.length < limits.maxRows) body.push(values);
     }
-    // Trailing empty columns (an icon-only "expand" column) carry nothing.
+    // why: trailing empty columns (an icon-only "expand" column) carry nothing.
     let width = Math.max(headers.length, ...body.map((row) => row.length), 0);
     while (
       width > 0 &&
@@ -144,8 +142,6 @@ export function extractCrawlPageInPage(limits: CrawlExtractLimits): CrawlPageExt
     });
   }
 
-  // The text without the tables (they are kept as rows) or icon-font and
-  // aria-hidden parts, read as laid out.
   const restore: [HTMLElement, string][] = [];
   const quiet = [
     ...tableEls,
@@ -186,26 +182,23 @@ export function extractCrawlPageInPage(limits: CrawlExtractLimits): CrawlPageExt
 }
 
 export interface LinkHarvestLimits {
-  /** Scroll steps across all scrollers, in total. */
+  /** invariant: scroll steps across all scrollers, in total. */
   maxSteps: number;
-  /** The pause after each step, for a lazy list to render. */
+  /** why: the pause after each step lets a lazy list render. */
   stepWaitMs: number;
-  /** Wall-clock bound on the whole harvest. */
+  /** invariant: wall-clock bound on the whole harvest. */
   maxMs: number;
   maxLinks: number;
 }
 
-/** The harvest, as CRAWL_EXTRACT_SOURCE is; called with its limits, it resolves to the links found. */
 export const LINK_HARVEST_SOURCE = `(() => { const __name = (fn) => fn; return ${harvestLinksInPage.toString()}; })()`;
 
 /**
- * Every link a page shows while it is scrolled through, a screen at a
- * time — for a page whose links the crawler follows. A virtual list (an
- * index of hundreds of entries) renders only the rows in view and drops
- * the rest, so its links exist only as it scrolls: each step collects
- * what is rendered, then moves every scrollable area (the page itself
- * and any overflow container) on by most of its height, until all are
- * at their end or a bound is reached.
+ * vendor: a virtual list (an index of hundreds of entries) renders only
+ * the rows in view and drops the rest, so its links exist only as it
+ * scrolls. Each step collects what is rendered, then moves every
+ * scrollable area (the page itself and any overflow container) on by most
+ * of its height, until all are at their end or a bound is reached.
  */
 export async function harvestLinksInPage(limits: LinkHarvestLimits): Promise<string[]> {
   const found = new Set<string>();

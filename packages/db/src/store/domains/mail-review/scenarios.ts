@@ -4,7 +4,10 @@ import { DAY_MS } from './record';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute));
-/** Relative to when the suite loads: the lookback windows are relative to now() on both sides. */
+/**
+ * why: relative to when the suite loads, because the lookback windows are
+ * relative to now() on both sides.
+ */
 const daysAgo = (days: number) => new Date(Date.now() - days * DAY_MS);
 
 function log(
@@ -147,17 +150,18 @@ export const mailReviewScenarios: Scenario<DataStore>[] = [
       const ask = (contentHash: string, ownerUpn: string, refId: string, lookbackDays = 30) =>
         store.mailReview.hasIndexedDuplicate({ contentHash, ownerUpn, refId, lookbackDays });
       return [
-        // msg/1 is indexed as a chunk of itself.
+        // example: msg/1 is indexed as a chunk of itself.
         await ask('h1', 'ann@x.test', 'ann@x.test/msg/new'),
-        // ...but not a duplicate of itself; msg/% matches msg/xyz#2 as a LIKE pattern.
+        // example: msg/1 is not a duplicate of itself; msg/% matches msg/xyz#2
+        // as a LIKE pattern.
         await ask('h1', 'ann@x.test', 'ann@x.test/msg/1'),
         await ask('h1', 'bob@x.test', 'x'),
-        // Too old.
+        // example: too old.
         await ask('h2', 'ann@x.test', 'x'),
         await ask('h2', 'ann@x.test', 'x', 60),
-        // Indexed under another provider only.
+        // example: indexed under another provider only.
         await ask('h3', 'bob@x.test', 'x'),
-        // Logged but not indexed.
+        // example: logged but not indexed.
         await ask('h4', 'ann@x.test', 'x'),
       ];
     },

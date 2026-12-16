@@ -1,11 +1,9 @@
 /**
- * The notifier against a real database (skipped without DATABASE_URL).
- *
- * The case that carries the weight is the NEGATIVE one: preferences are
- * applied at write time, so a category somebody switched off must produce
- * no row at all. Getting that backwards does not hide a notification — it
- * writes one that should never have existed, into a table whose whole
- * argument for being separate is that it stays small.
+ * why: the case that carries the weight is the negative one. Preferences
+ * are applied at write time, so a category somebody switched off must
+ * produce no row at all. Getting that backwards does not hide a
+ * notification: it writes one that should never have existed, into a
+ * table whose whole argument for being separate is that it stays small.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -15,7 +13,6 @@ import { DEFAULT_NOTIFICATION_PREFS, type NotificationPrefs } from '@renkei/user
 import { createNotifier } from './notifications';
 import type { McpClient, McpToolInfo, McpToolResult } from './mcp-client';
 
-/** A tool set that always succeeds, recording every call it saw. */
 function fakeMcp(toolNames: string[]): {
   mcp: McpClient;
   toolsByName: Map<string, McpToolInfo>;
@@ -41,7 +38,7 @@ const maybe = process.env.DATABASE_URL ? describe : describe.skip;
 maybe('bot notifications', () => {
   jest.setTimeout(20_000);
 
-  // Each test notifies a fresh person, so every one starts from an empty
+  // why: each test notifies a fresh person, so every one starts from an empty
   // feed with nothing to delete, and a shared database never collides.
   let subject: string;
   let agentId: string;
@@ -51,12 +48,12 @@ maybe('bot notifications', () => {
     subject = `owner-${randomUUID().slice(0, 8)}`;
     agentId = randomUUID();
     runId = randomUUID();
-    // The agent and the run have to exist: a notification points at both by
-    // foreign key, so that a deleted agent nulls the reference and a pruned
-    // run takes its notifications with it.
+    // invariant: the agent and the run have to exist. A notification points at
+    // both by foreign key, so that a deleted agent nulls the reference and a
+    // pruned run takes its notifications with it.
     const store = getDataStore();
-    // Agent names are unique org-wide; the notifier's own copy of the name
-    // (agentName below) is what the rows carry.
+    // invariant: agent names are unique org-wide; the notifier's own copy of the
+    // name (agentName below) is what the rows carry.
     await store.agents.create({
       id: agentId,
       ownerSubject: subject,
@@ -92,16 +89,19 @@ maybe('bot notifications', () => {
     createNotifier({
       subject,
       agentId,
-      // Denormalized: the row keeps the name even after the agent is gone.
+      // invariant: denormalized; the row keeps the name even after the agent is
+      // gone.
       agentName: 'Triage bot',
       runId,
       prefs: { ...DEFAULT_NOTIFICATION_PREFS, ...prefs },
-      // No MCP session in these tests — every case here exercises the App
+      // why: no MCP session in these tests. Every case here exercises the App
       // (agent_notifications row) channel only, which needs none.
       ownerEmail: undefined,
     });
 
-  /** The person's feed, oldest first. */
+  /**
+   * invariant: oldest first.
+   */
   const rows = async () =>
     (await getDataStore().notifications.list(subject, { limit: 100 })).reverse();
 
@@ -127,21 +127,21 @@ maybe('bot notifications', () => {
     expect(row?.entity).toBe('issue');
     expect(row?.refUrl).toBe('https://example.atlassian.net/browse/PROJ-42');
     expect(row?.agentName).toBe('Triage bot');
-    // Unread is the arrival state; the badge counts on it.
+    // invariant: unread is the arrival state; the badge counts on it.
     expect(row?.readAt).toBeNull();
-    // The row is keyed to the identifier it is about: marking by that ref
-    // reaches it.
+    // invariant: the row is keyed to the identifier it is about, so marking by
+    // that ref reaches it.
     expect(await getDataStore().notifications.markReadByRef(subject, 'act', 'PROJ-42')).toBe(1);
   });
 
   it('folds a run’s repeated batch acts into one tallied row', async () => {
     const meta = { [ACT_META_KEY]: { label: 'Started archiving a batch of email' } };
     const one = notifier();
-    // Fired the way the engine fires them: without awaiting, all at once.
+    // why: fired the way the engine fires them, without awaiting, all at once.
     await Promise.all(
       ['s1', 's2', 's3'].map((step) => one.act('outlook_start_bulk_mail_job', 'act', meta, step))
     );
-    // A different sentence from the same tool is its own row.
+    // invariant: a different sentence from the same tool is its own row.
     await one.act(
       'outlook_start_bulk_mail_job',
       'act',
@@ -156,7 +156,7 @@ maybe('bot notifications', () => {
     ]);
     expect(found.every((row) => row.category === 'updated')).toBe(true);
 
-    // A fresh run starts its own count.
+    // invariant: a fresh run starts its own count.
     await notifier().act('outlook_start_bulk_mail_job', 'act', meta, 's5');
     expect((await rows()).map((row) => row.headline)).toContain(
       'Started archiving a batch of email'
@@ -182,7 +182,7 @@ maybe('bot notifications', () => {
     for (const step of ['s1', 's2', 's3']) {
       await notifierWithMcp.act('outlook_start_bulk_mail_job', 'act', meta, step);
     }
-    expect(await rows()).toHaveLength(0); // App off.
+    expect(await rows()).toHaveLength(0);
     expect(calls.map((c) => c.tool)).toEqual(['outlook_send_mail']);
   });
 
@@ -199,10 +199,10 @@ maybe('bot notifications', () => {
   });
 
   it('writes NOTHING for an uncurated act by default', async () => {
-    // 'other' is off out of the box, which is what keeps the ~110 uncurated
-    // act tools from burying the ones that say something. (The upload
-    // handshake tool is deliberately uncurated — see ACT_OUTCOMES' header;
-    // jira_add_attachment, which this test once used, got curated.)
+    // why: 'other' is off out of the box, which is what keeps the ~110
+    // uncurated act tools from burying the ones that say something. The
+    // upload handshake tool is deliberately uncurated (see ACT_OUTCOMES'
+    // header); jira_add_attachment, which this test once used, got curated.
     await notifier().act('jira_request_attachment_upload', 'act', {}, null);
     expect(await rows()).toHaveLength(0);
   });
@@ -225,7 +225,7 @@ maybe('bot notifications', () => {
       runId,
       prefs: {
         ...DEFAULT_NOTIFICATION_PREFS,
-        // App off, email/WebEx on: the three channels are independent.
+        // invariant: the three channels are independent.
         acts: { jira: { created: { app: false, email: true, webex: true } } },
       },
       mcp,
@@ -235,7 +235,6 @@ maybe('bot notifications', () => {
 
     await notifierWithMcp.act('jira_create_issue', 'act', {}, null);
 
-    // No App row — that channel was off.
     expect(await rows()).toHaveLength(0);
     expect(calls.map((c) => c.tool).sort()).toEqual(['outlook_send_mail', 'webex_note_to_self']);
     const mail = calls.find((c) => c.tool === 'outlook_send_mail');
@@ -243,7 +242,7 @@ maybe('bot notifications', () => {
   });
 
   it('skips email silently when the tool is not connected, and does not throw', async () => {
-    const { mcp, toolsByName, calls } = fakeMcp([]); // Neither tool registered.
+    const { mcp, toolsByName, calls } = fakeMcp([]);
     const notifierWithMcp = createNotifier({
       subject,
       agentId,
@@ -273,7 +272,7 @@ maybe('bot notifications', () => {
       runId,
       prefs: {
         ...DEFAULT_NOTIFICATION_PREFS,
-        // App on (so something DOES happen) — email/WebEx explicitly off.
+        // why: App is on so that something does happen.
         acts: { jira: { created: { app: true, email: false, webex: false } } },
       },
       mcp,
@@ -283,8 +282,8 @@ maybe('bot notifications', () => {
 
     await notifierWithMcp.act('jira_create_issue', 'act', {}, null);
 
-    expect(await rows()).toHaveLength(1); // The App row still writes.
-    expect(calls).toHaveLength(0); // But nothing goes out by either channel.
+    expect(await rows()).toHaveLength(1);
+    expect(calls).toHaveLength(0);
   });
 
   it('stays quiet about a run starting unless asked', async () => {
@@ -325,7 +324,6 @@ maybe('bot notifications', () => {
     await notifierWithMcp.runStarted();
     await notifierWithMcp.runFinished('succeeded', null);
 
-    // App was off for both, so no rows — only the two channels fired.
     expect(await rows()).toHaveLength(0);
     expect(calls.map((c) => c.tool).sort()).toEqual([
       'outlook_send_mail',
@@ -353,8 +351,8 @@ maybe('bot notifications', () => {
 
     await notifierWithMcp.runFinished('failed', 'boom');
 
-    expect(await rows()).toHaveLength(1); // The App row still writes.
-    expect(calls).toHaveLength(0); // But nothing goes out by either channel here.
+    expect(await rows()).toHaveLength(1);
+    expect(calls).toHaveLength(0);
   });
 
   it('lets a bot override reach email/WebEx even when the general preference is off', async () => {
@@ -383,9 +381,9 @@ maybe('bot notifications', () => {
   });
 
   it('never throws when the write fails', async () => {
-    // A tenant that does not exist violates the FK. The act already
-    // happened, so this must be a warning and not an exception climbing
-    // back into the run loop.
+    // why: a tenant that does not exist violates the FK. The act already
+    // happened, so this must be a warning and not an exception climbing back
+    // into the run loop.
     const orphan = createNotifier({
       subject,
       agentId,

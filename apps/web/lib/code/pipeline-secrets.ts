@@ -1,19 +1,12 @@
 /**
- * Pipeline secrets a chat asks the person for, without ever holding one.
+ * security: the values travel browser → this module → host: no transcript row,
+ * no model context, no log line or audit entry holds one; the chat is told the
+ * names that were set. They are written to the host as secrets with the
+ * person's own grant.
  *
- * The chat names the secrets a pipeline it drafted needs
- * (code_pipeline_request_secrets, pipeline-tools.ts); the answer is a card
- * (lib/mcp-widgets/src/secrets-request.ts) where the person types the
- * values; the card's Save runs the app-only code_pipeline_secrets_confirm
- * (lib/mcp-tools/pipeline-secrets/), which lands here and writes them to
- * the host as secrets with the person's own grant, as the Variables tab of
- * the space's Environments page does (host-variables.ts). The values
- * travel browser → this module → host: no transcript row, no model
- * context, no log line or audit entry holds one; the chat is told the
- * names that were set.
- *
- * Who may: the space's editors, outside read-only mode, with the scope
- * the host's variables need — the same rule as that page's Save.
+ * invariant: who may: the space's editors, outside read-only mode, with the
+ * scope the host's variables need, the same rule as the Save of the Variables
+ * tab of the space's Environments page (host-variables.ts).
  */
 
 import { getOrgSettings } from '@renkei/settings';
@@ -35,13 +28,15 @@ import {
   readVariableChanges,
 } from './host-variables';
 
-/** The most secrets one card asks for. */
 export const MAX_REQUESTED_SECRETS = 20;
 
-/** A name a secret can be kept under on either host. */
+/** invariant: a name a secret can be kept under on either host. */
 export const SECRET_KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
 
-/** The space's environment a name means, as the space spells it; null when it has none of that name. */
+/**
+ * invariant: answers the name as the space spells it; null when it has none of
+ * that name.
+ */
 export async function spaceEnvironmentNamed(
   spaceId: string,
   name: string
@@ -58,9 +53,9 @@ export interface SecretsSave {
   subject: string;
   origin: string;
   spaceId: string;
-  /** A space environment's name; absent for the repository's own set. */
+  /** invariant: a space environment's name; absent for the repository's own set. */
   environment?: string;
-  /** Names to the values typed. */
+
   secrets: Record<string, string>;
 }
 
@@ -155,7 +150,7 @@ export async function saveSecretsFromCard(input: SecretsSave): Promise<SecretsSa
   if (result.applied.errors.length > 0) {
     logger.warn(
       '{actor} entered secrets for the {which} pipeline of the space "{space}" ({repository}) on a chat card, but the host refused some; those were not saved: {refused}',
-      // Names and the host's reasons; a value is never in an error.
+      // security: names and the host's reasons; a value is never in an error.
       { ...about, refused: result.applied.errors.join('; ') }
     );
   }

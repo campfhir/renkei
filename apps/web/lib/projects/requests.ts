@@ -1,9 +1,6 @@
 /**
- * What the project routes accept, read out of a request body: a new
- * project with its people and first plan, a member, a milestone, a
- * deliverable. Each reader answers the thing it read or the sentence the
- * route sends back; nothing here touches the store, so who the people
- * are, and whether the caller may ask at all, is still the route's.
+ * invariant: nothing here touches the store, so who the people are, and
+ * whether the caller may ask at all, is still the route's.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -37,13 +34,12 @@ export type Read<T> = { ok: true; value: T } | { ok: false; error: string };
 
 const refuse = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
-/** Trimmed text of at most `max` characters; null for anything else, or nothing. */
 function text(value: unknown, max: number): string | null {
   if (typeof value !== 'string') return null;
   return value.trim().slice(0, max) || null;
 }
 
-/** A day field: absent stays undefined, null or empty clears, anything else must be a day. */
+/** invariant: absent stays undefined, null or empty clears, anything else must be a day. */
 function dayField(value: unknown): Read<string | null | undefined> {
   if (value === undefined) return { ok: true, value: undefined };
   if (value === null || value === '') return { ok: true, value: null };
@@ -134,38 +130,35 @@ export function readDeliverable(body: unknown): Read<DeliverableRequest> {
   };
 }
 
-/** A deliverable sent back: `{ sendBack: note }`, the note saying what is missing. */
+/** example: `{ sendBack: note }`, the note saying what is missing. */
 export function readSendBack(body: unknown): Read<string> | null {
   if (!isRecord(body) || body.sendBack === undefined) return null;
   const note = text(body.sendBack, REVIEW_NOTE_MAX_CHARS);
   return note ? { ok: true, value: note } : refuse('Say what is missing, so they know what to do.');
 }
 
-/** `{ helper }`: the bot to put on a deliverable, or null to take it off. Null when the body is not that. */
+/** invariant: a `helper` of null takes the bot off the deliverable; a null answer means the body is not that. */
 export function readHelper(body: unknown): { agentId: string | null } | null {
   if (!isRecord(body) || body.helper === undefined) return null;
   return { agentId: typeof body.helper === 'string' && body.helper ? body.helper : null };
 }
 
-/** `{ agentId }`: a bot named by id; null for anything else. */
 export function readBot(body: unknown): string | null {
   return isRecord(body) && typeof body.agentId === 'string' && isUuid(body.agentId)
     ? body.agentId
     : null;
 }
 
-/** `{ focus }`: what a bot is on the project for; undefined when the body does not say. */
+/** invariant: undefined when the body does not say. */
 export function readBotFocus(body: unknown): string | null | undefined {
   if (!isRecord(body) || body.focus === undefined) return undefined;
   return text(body.focus, BOT_FOCUS_MAX_CHARS);
 }
 
-/** `{ lead }`: a person's "my bots take the lead" rule, on or off; null for anything else. */
 export function readBotsLead(body: unknown): boolean | null {
   return isRecord(body) && typeof body.lead === 'boolean' ? body.lead : null;
 }
 
-/** `{ task }`: what a bot is asked for, trimmed; refused when empty or too long. */
 export function readBotTask(body: unknown): Read<string> {
   const task = isRecord(body) && typeof body.task === 'string' ? body.task.trim() : '';
   if (!task) return refuse('Say what you want the bot to do.');
@@ -206,9 +199,8 @@ export interface ProjectChange {
   name?: string;
   goal?: string | null;
   targetDate?: string | null;
-  /** Who says yes to the charter: all of them, as the list should now read. */
+  /** invariant: all the sponsors, as the list should now read. */
   sponsors?: string[];
-  /** How many of them a charter needs. */
   charterApproval?: ApprovalRule;
 }
 
@@ -242,14 +234,14 @@ export interface NewProjectRequest {
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** The other people on it; whoever starts it is its project manager without being listed. */
+  /** invariant: the other people on it; whoever starts it is its project manager without being listed. */
   members: MemberRequest[];
   milestones: (MilestoneRequest & { deliverables: string[] })[];
 }
 
 /**
- * A new project. A person listed twice is on it once, in the role given
- * last; a milestone or a deliverable with no name is left out.
+ * invariant: a person listed twice is on it once, in the role given last;
+ * a milestone or a deliverable with no name is left out.
  */
 export function readNewProject(body: unknown): Read<NewProjectRequest> {
   if (!isRecord(body)) return refuse('Give the project a name.');
@@ -293,7 +285,7 @@ export function readNewProject(body: unknown): Read<NewProjectRequest> {
   };
 }
 
-/** A charter version as written: its text and, for a change to one in force, what it changes. */
+/** invariant: `summary` says what a change to a charter in force changes. */
 export interface CharterDraft {
   text: CharterText;
   summary: string | null;
@@ -308,7 +300,6 @@ export function readCharterDraft(body: unknown): Read<CharterDraft> {
   };
 }
 
-/** What is done with a charter version: sent to the sponsor, approved, or sent back with a note. */
 export type CharterDecision =
   | { step: 'send' }
   | { step: 'approve' }

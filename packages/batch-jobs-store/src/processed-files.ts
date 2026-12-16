@@ -1,24 +1,20 @@
 /**
- * The ledger of files a batch has already processed — `batch_processed_files`
- * (migration 089). What makes "don't do the same file twice" deterministic:
- * a file's identity is the SHA-256 of its bytes, scoped to (tenant, share),
- * and whether it was processed is a row lookup, never a judgement.
+ * invariant: in `batch_processed_files` (migration 089) a file's identity is
+ * the SHA-256 of its bytes, scoped to (tenant, share), and whether it was
+ * processed is a row lookup, never a judgement.
  *
- * Two lookups, one ledger:
+ * why: two lookups on one ledger. `findProcessedByPath` is discovery's fast
+ * path: a listing already carries path, size and modified time, so a file whose
+ * triple matches what was recorded when it was hashed is skipped without being
+ * read. `findProcessedHashes` is the item-time check, after the bytes were read
+ * (they had to be, for OCR) and hashed, and before anything billed happens. A
+ * re-copied or renamed file misses the fast path and lands there.
  *
- *  - `findProcessedByPath` is discovery's fast path. A listing already
- *    carries path, size and modified time, so a file whose triple matches
- *    what was recorded when it was hashed is skipped without being read.
- *    `matchesProcessedStat` is that comparison, kept pure and exported so
- *    the rule is testable on its own.
- *  - `findProcessedHashes` is the item-time check, after the bytes were
- *    read (they had to be, for OCR) and hashed, and BEFORE anything billed
- *    happens. A re-copied or renamed file misses the fast path and lands
- *    here.
+ * why: `recordProcessedFiles` upserts on the hash and rewrites the path, size
+ * and modified time, so the fast path follows a file that moved.
  *
- * `recordProcessedFiles` upserts on the hash, rewriting the path/size/
- * modified triple, so the fast path follows a file that moved. Callers
- * that opted out of the ledger (`skipProcessed: false`) call none of these.
+ * invariant: callers that opted out of the ledger (`skipProcessed: false`) call
+ * none of these.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -38,7 +34,10 @@ export interface ProcessedFileInput {
   documentKey?: string;
 }
 
-/** Postgres `IN` lists are fine at thousands; chunk so a giant folder still is. */
+/**
+ * why: Postgres `IN` lists are fine at thousands; chunked so a giant folder
+ * still is.
+ */
 const CHUNK = 1_000;
 
 function chunks<T>(values: T[]): T[][] {
@@ -47,7 +46,6 @@ function chunks<T>(values: T[]): T[][] {
   return out;
 }
 
-/** The ledger rows recorded at any of these paths, on this share. */
 export async function findProcessedByPath(
   shareId: string,
   paths: string[]
@@ -61,7 +59,6 @@ export async function findProcessedByPath(
   return found;
 }
 
-/** Which of these content hashes the ledger already holds for this share. */
 export async function findProcessedHashes(shareId: string, hashes: string[]): Promise<Set<string>> {
   const known = new Set<string>();
   for (const chunk of chunks([...new Set(hashes)])) {
@@ -74,11 +71,9 @@ export async function findProcessedHashes(shareId: string, hashes: string[]): Pr
 }
 
 /**
- * Does a listed file look like the one the ledger recorded at this path?
- * Both size and modified time must match — and a listing with no modified
- * time cannot be matched at all, so it goes on to be read and hashed. The
- * failure direction is deliberate: an unsure fast path must fall through
- * to the hash, never skip on a guess.
+ * invariant: both size and modified time must match, and a listing with no
+ * modified time cannot be matched at all, so it goes on to be read and hashed.
+ * An unsure fast path must fall through to the hash, never skip on a guess.
  */
 export function matchesProcessedStat(
   recorded: ProcessedFileRow,
@@ -93,7 +88,6 @@ export function matchesProcessedStat(
   return listedAt.getTime() === recorded.modifiedAt.getTime();
 }
 
-/** Record files as processed — one row per file, upserted on the hash. */
 export async function recordProcessedFiles(
   shareId: string,
   batchId: string,

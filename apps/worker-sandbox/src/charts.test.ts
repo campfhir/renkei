@@ -1,14 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The chart renderer's promises, against a scripted browser: each format
- * is produced the way it says (a standalone SVG, an element screenshot at
- * the asked scale, a PDF page the chart's own size), Mermaid's parse
- * message comes back typed as an invalid diagram, an oversized drawing
- * is refused rather than rasterized, one browser serves every render and
- * exits when idle, concurrency and time are bounded, and shutdown
- * refuses what follows. Then, where a Chromium is on the box, one real
- * render each way — the same headless shell the image bakes in.
- */
 
 import { existsSync } from 'node:fs';
 import type { Browser } from 'playwright-core';
@@ -146,7 +136,7 @@ describe('ChartRenderer', () => {
     expect(out.width).toBe(100 + 32);
     expect(out.height).toBe(50 + 32);
     expect(out.diagramType).toBe('pie');
-    // The page never goes anywhere: authored, script injected from disk, offline, routes aborted.
+    // invariant: the page never goes anywhere: authored, script injected from disk, offline, routes aborted.
     const context = browser.contexts[0];
     expect(browser.newContext).toHaveBeenCalledWith(
       expect.objectContaining({ offline: true, deviceScaleFactor: 1 })
@@ -256,7 +246,7 @@ describe('ChartRenderer', () => {
     expect(browser.contexts).toHaveLength(2);
     await new Promise((resolve) => setTimeout(resolve, 60));
     expect(browser.close).toHaveBeenCalledTimes(1);
-    // The next chart launches afresh.
+
     await r.render(REQUEST);
     expect(launch).toHaveBeenCalledTimes(2);
     await r.shutdown();
@@ -331,9 +321,9 @@ describe('resolveMermaidBundle', () => {
   });
 });
 
-// A real render, where a Chromium is on the box: the pinned executable
+// why: a real render needs a Chromium on the box: the pinned executable
 // (SANDBOX_BROWSER_EXECUTABLE), else the headless shell Playwright installs
-// under its default browsers path — the very binary the sandbox image
+// under its default browsers path, the very binary the sandbox image
 // bakes in. Skipped, not failed, where neither is present.
 const CHROMIUM_CANDIDATES = [
   process.env.SANDBOX_BROWSER_EXECUTABLE ?? '',
@@ -364,7 +354,7 @@ withChromium('with a real Chromium', () => {
       'xychart-beta\n  title "Tickets by week"\n  x-axis [W1, W2, W3]\n  y-axis "Count" 0 --> 50\n  bar [12, 30, 45]';
     const png = await real.render({ ...REQUEST, source });
     expect(png.diagramType).toBe('xychart');
-    // PNG signature, and a 700×500 chart at scale 2 plus padding.
+    // why: the PNG signature, and a 700×500 chart at scale 2 plus padding.
     expect(png.bytes.subarray(0, 8)).toEqual(
       Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
     );

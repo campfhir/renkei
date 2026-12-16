@@ -1,14 +1,11 @@
 /**
- * The names behind the ids a Salesforce write's preview card carries (see
- * ../lookup.ts): a record named by id, an owner or assignee, a record id
- * typed into a lookup field, a record type, a staged file, and the record an
- * external id points at. A record the person named in words needs no lookup.
- * Each lookup only reads, and a failure just leaves the name out — the card
- * then says "the record", never an id.
+ * invariant: each lookup only reads, and a failure just leaves the name
+ * out; the card then says "the record", never an id (see ../lookup.ts). A
+ * record the person named in words needs no lookup.
  *
- * The preview runs outside the tool's own handler, so each lookup enters the
- * org the call names (`orgCall`) before it resolves access, the way the org
- * selection wrapper does for the tool itself.
+ * why: the preview runs outside the tool's own handler, so each lookup
+ * enters the org the call names (`orgCall`) before it resolves access, the
+ * way the org selection wrapper does for the tool itself.
  */
 
 import { isSalesforceId, nameFieldOf, soqlString, to18 } from '@renkei/connector-salesforce';
@@ -23,7 +20,7 @@ import { fieldOf, resolveRef } from './records';
 import { resolveObject, resolveOwner } from './schema';
 import type { SalesforceAuth } from './salesforce-auth';
 
-/** Lookup fields shown on a card; the rest stay as typed. */
+/** invariant: lookup fields named on a card; the rest stay as typed. */
 const MAX_FIELD_IDS = 5;
 
 type Ref = { object?: string; record: string };
@@ -32,7 +29,6 @@ export function registerSalesforcePreviewLookups(
   context: MCPToolContext,
   auth: SalesforceAuth
 ): void {
-  /** Runs `work` against the org the call names, or {} when there is no access. */
   const inOrg = (tool: string, args: Args, work: (access: SalesforceAccess) => Promise<Names>) =>
     orgCall.run({ org: text(args.org) || undefined, tool }, async () => {
       const access = await auth.resolve();
@@ -46,7 +42,7 @@ export function registerSalesforcePreviewLookups(
     return [{ object: text(entry.object ?? object) || undefined, record: id }];
   };
 
-  /** record:<id> → the record's name, for each id-like reference. */
+  /** example: `record:<id>` maps to the record's name. */
   const recordNames = async (access: SalesforceAccess, refs: Ref[]): Promise<Names> => {
     const out: Record<string, string> = {};
     await Promise.all(
@@ -57,7 +53,7 @@ export function registerSalesforcePreviewLookups(
             out[nameKey('record', ref.record)] = found.name;
           }
         } catch {
-          // The card says "the record".
+          // why: without a name the card says "the record".
         }
       })
     );
@@ -75,7 +71,6 @@ export function registerSalesforcePreviewLookups(
     }
   };
 
-  /** Ids typed as the value of a field — a lookup — shown by the name they point at. */
   const fieldIdNames = (access: SalesforceAccess, fields: unknown): Promise<Names> => {
     const ids = Object.values(record(fields))
       .filter((value): value is string => typeof value === 'string' && isSalesforceId(value.trim()))
@@ -126,7 +121,7 @@ export function registerSalesforcePreviewLookups(
     salesforce_upsert_record: async (args) =>
       inOrg('salesforce_upsert_record', args, async (access) => {
         const names = await fieldIdNames(access, args.fields);
-        // The record an external id points at, by its own name, when it already exists.
+
         try {
           const describe = await resolveObject(context, access, text(args.object));
           if (typeof describe === 'string') return names;

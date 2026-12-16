@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Confluence's "whiteboard" content type — confirmed metadata-only via
- * research: title, space, parent, version. There is no API for the
- * actual canvas/drawing content, so these three tools are the entire
- * surface; every description says so rather than implying more.
+ * vendor: a Confluence whiteboard is metadata only: title, space, parent,
+ * version. There is no API for the canvas content, so these three tools are
+ * the whole surface, and every description says so rather than implying more.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';

@@ -1,14 +1,13 @@
 /**
- * Making a code space: a chat space with a repository on it. The row
- * is written and the `.env` (if pasted) goes to the sandbox worker under
- * the space's scope. Nothing is cloned yet — the first chat in the
- * space clones the repository with the chatting person's own grant on
- * the chosen git host (Bitbucket or GitHub).
+ * invariant: making a space clones nothing. The row is written and the `.env`
+ * (if pasted) goes to the sandbox worker under the space's scope; the first
+ * chat in the space clones the repository with the chatting person's own
+ * grant on the chosen git host (Bitbucket or GitHub).
  *
- * One function behind both doors: the Code page's form
+ * why: one function behind both doors, the Code page's form
  * (app/api/code/spaces/route.ts) and the chat's own tool
- * (lib/chat/platform-tools/spaces.ts), so a space the model makes on
- * the person's word clears the same bar as one made by hand.
+ * (lib/chat/platform-tools/spaces.ts), so a space the model makes on the
+ * person's word clears the same bar as one made by hand.
  */
 
 import type { ActorFields } from '@renkei/db';
@@ -37,7 +36,6 @@ import { replaceSpaceEnv } from './spaces';
 
 const DOTENV_MAX_CHARS = 200_000;
 
-/** The git hosts a code space can live on, by provider key. */
 export const CODE_HOSTS: readonly { provider: string; label: string }[] = [
   { provider: ATLASSIAN_BITBUCKET, label: 'Bitbucket' },
   { provider: GITHUB, label: 'GitHub' },
@@ -48,10 +46,10 @@ export type CreateCodeSpaceOutcome =
   | { ok: false; status: number; code: string; message: string };
 
 /**
- * `body` is the request as the form sends it: `provider`, `repository`,
- * and optionally `name`, `branch`, `description`, `instructions`,
- * `toolConfig` and `env`. `actor` is who a log line names
- * (docs/logging.md) — `who(session)` in a route.
+ * invariant: `body` is the request as the form sends it: `provider`,
+ * `repository`, and optionally `name`, `branch`, `description`,
+ * `instructions`, `toolConfig` and `env`. `actor` is who a log line names
+ * (docs/logging.md), `who(session)` in a route.
  */
 export async function createCodeSpace(
   subject: string,
@@ -63,12 +61,12 @@ export async function createCodeSpace(
   if (!(await sandboxWorkspacesEnabled())) {
     return refuse(503, 'unavailable', 'Code workspaces are not enabled on this deployment.');
   }
-  // The host this repository lives on — Bitbucket unless the form said
-  // otherwise, so an older client that never sent `provider` keeps working.
+  // why: Bitbucket unless the form said otherwise, so an older client that
+  // never sent `provider` keeps working.
   const provider =
     typeof body.provider === 'string' && body.provider === GITHUB ? GITHUB : ATLASSIAN_BITBUCKET;
-  // The same bar the Code page shows: a connection on that host that can
-  // clone, push and open pull requests, or no space.
+  // invariant: the same bar the Code page shows: a connection on that host
+  // that can clone, push and open pull requests, or no space.
   const access = await codeSpaceAccess(subject, provider);
   if (!access.ok) {
     return refuse(
@@ -80,7 +78,7 @@ export async function createCodeSpace(
   }
   const repo = validateRepoFullName(body.repository);
   if (!repo.ok) return refuse(400, 'invalid', repo.message);
-  // The repository names the space unless the person renamed it; the
+  // why: the repository names the space unless the person renamed it; the
   // slug alone (not `workspace/repo`) reads like a space name.
   const name =
     optionalString(body.name, SPACE_NAME_MAX_CHARS) ||
@@ -93,18 +91,17 @@ export async function createCodeSpace(
     branch = ref.ref;
   }
   const description = optionalString(body.description, 2_000) ?? null;
-  // Instructions left out of the request get the standing developer's
+  // why: instructions left out of the request get the standing developer's
   // brief; instructions sent blank were cleared on purpose and stay so.
   const instructions =
     body.instructions === undefined
       ? DEFAULT_CODE_INSTRUCTIONS
       : (optionalString(body.instructions, SPACE_INSTRUCTIONS_MAX_CHARS) ?? null);
-  // The toolset the space's chats start with: what the form chose, else
-  // the person's own default for code spaces, else the code default —
-  // copied onto the space now (tool-config.ts), so a later change to the
-  // preference leaves this space as it was made. The git host connectors
-  // ride along whatever was chosen; both are locked on in every code chat
-  // anyway (CODE_SPACE_CONNECTORS).
+  // why: the toolset is what the form chose, else the person's own default
+  // for code spaces, else the code default, copied onto the space now
+  // (tool-config.ts) so a later change to the preference leaves this space as
+  // it was made. The git host connectors ride along whatever was chosen; both
+  // are locked on in every code chat anyway (CODE_SPACE_CONNECTORS).
   const chosen = body.toolConfig === undefined ? null : parseToolConfig(body.toolConfig);
   const toolConfig = withRequiredConnectors(
     chosen ??

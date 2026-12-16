@@ -1,32 +1,30 @@
 /**
- * The Microsoft Fabric delegated scopes Renkei's Fabric connector uses to
- * READ — changes to Fabric go through a code space's pipeline (pull
- * requests the tools open, deployed by the "Fabric: deploy items" block as
- * its own identity), so no option here writes —
- * grouped checkboxes via ScopePicker, the entra-developer-scopes.ts shape.
- * Pure data, importable from client components; the server config reader
- * re-exports the default.
+ * why: these scopes only read. Changes to Fabric go through a code space's
+ * pipeline (pull requests the tools open, deployed by the "Fabric: deploy
+ * items" block as its own identity), so no option here writes.
  *
- * Fabric is its own resource in Entra (api.fabric.microsoft.com), so its
- * scopes are named with the resource in front — `https://api.fabric.microsoft.com/Workspace.Read.All`
- * — and a token minted for them carries no Graph scope at all. That is why
- * the required set below has no User.Read: asking for a Graph scope in the
- * same consent would make Entra refuse the request ("scopes from more than
- * one resource"). Who connected is read from the id_token instead.
+ * invariant: pure data, importable from client components; the server config
+ * reader re-exports the default.
  *
- * Fabric's tokens name their scopes without the resource prefix (scp:
- * "Workspace.Read.All Notebook.ReadWrite.All"); `shortFabricScope` makes
- * the two spellings comparable wherever a grant is checked.
+ * vendor: Fabric is its own resource in Entra (api.fabric.microsoft.com), so
+ * its scopes are named with the resource in front
+ * (`https://api.fabric.microsoft.com/Workspace.Read.All`) and a token minted
+ * for them carries no Graph scope at all. That is why the required set below
+ * has no User.Read: asking for a Graph scope in the same consent would make
+ * Entra refuse the request ("scopes from more than one resource"). Who
+ * connected is read from the id_token instead.
+ *
+ * vendor: Fabric's tokens name their scopes without the resource prefix (scp:
+ * "Workspace.Read.All Notebook.ReadWrite.All"); `shortFabricScope` makes the
+ * two spellings comparable wherever a grant is checked.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
 export const FABRIC_RESOURCE = 'https://api.fabric.microsoft.com/';
 
-/** A Fabric scope as the API names it, with the resource in front. */
 export const fabricScope = (name: string): string => `${FABRIC_RESOURCE}${name}`;
 
-/** A scope as Fabric's tokens name it: the resource prefix dropped. */
 export function shortFabricScope(scope: string): string {
   return scope.startsWith(FABRIC_RESOURCE) ? scope.slice(FABRIC_RESOURCE.length) : scope;
 }
@@ -105,8 +103,9 @@ export const FABRIC_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice: identity claims for the callback and
- * offline_access for a refresh token. No User.Read — see the header.
+ * why: always requested, never a choice: identity claims for the callback and
+ * offline_access for a refresh token. No User.Read, for the reason in the
+ * header.
  */
 export const FABRIC_REQUIRED_SCOPES = ['openid', 'profile', 'email', 'offline_access'];
 

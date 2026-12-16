@@ -1,13 +1,3 @@
-/**
- * code_salesforce_pull against a scripted Salesforce and sandbox: the
- * person's admin connection is asked for the named components, the zip
- * Salesforce answers with goes into the checkout and is converted there,
- * and the answer says what came back and that nothing is committed. A
- * selection that is not one, an org the person cannot reach, a retrieve
- * Salesforce fails and a conversion that fails each stop it in words —
- * and nothing is uploaded unless there is a zip.
- */
-
 jest.mock('@renkei/sandbox-client', () => ({
   sbWorkspaceUpload: jest.fn(),
   sbWorkspaceExec: jest.fn(),
@@ -56,7 +46,6 @@ const DONE = envelope(
     `<success>true</success><zipFile>${ZIP.toString('base64')}</zipFile></result></checkRetrieveStatusResponse>`
 );
 
-/** A Salesforce that answers each SOAP call with the next scripted answer, and keeps what it was sent. */
 function org(answers: string[]) {
   const sent: { url: string; body: string }[] = [];
   const auth = jest.fn(async (url: string, init: { body: string }) => {
@@ -108,13 +97,11 @@ describe('code_salesforce_pull', () => {
     const sent = org([STARTED, RUNNING, DONE]);
     const result = await tool().execute({ org: 'uat', components: COMPONENTS }, context);
 
-    // The org asked for, on the admin connector, for reading.
     expect(seenCall).toEqual({ org: 'uat', tool: 'code_salesforce_pull' });
     const [, kind, scopeFor] = salesforce.resolveSalesforceAccess.mock.calls[0];
     expect(kind.key).toBe('salesforce-admin');
     expect(scopeFor('code_salesforce_pull')).toEqual(['sfa-read']);
 
-    // Three calls to the Metadata SOAP endpoint: the manifest, then the retrieve's id twice.
     expect(sent.map((call) => call.url)).toEqual(
       Array(3).fill('https://acme--uat.sandbox.my.salesforce.com/services/Soap/m/68.0')
     );
@@ -123,22 +110,23 @@ describe('code_salesforce_pull', () => {
     );
     expect(sent[1].body).toContain('<asyncProcessId>09S5e000001AbCdEAK</asyncProcessId>');
 
-    // The zip as Salesforce sent it goes into this chat's checkout, and one command converts and removes it.
     const [, upload] = sandbox.sbWorkspaceUpload.mock.calls[0];
     expect(upload.id).toBe('ws-1');
     expect(Buffer.from(upload.bytes).equals(ZIP)).toBe(true);
     const [, exec] = sandbox.sbWorkspaceExec.mock.calls[0];
     expect(exec.id).toBe('ws-1');
     expect(exec.command).toContain(`zip=${upload.path}`);
-    // SHELL is exported before the CLI runs: a sandbox on an earlier build does not set it.
+    // why: SHELL is exported before the CLI runs because a sandbox on an
+    // earlier build does not set it.
     expect(exec.command.indexOf('export SHELL=/bin/sh')).toBeGreaterThan(-1);
     expect(exec.command.indexOf('export SHELL=/bin/sh')).toBeLessThan(
       exec.command.indexOf('sf project convert mdapi')
     );
     expect(exec.command).toContain('sf project convert mdapi');
     expect(exec.command).toContain('trap \'rm -rf "$zip" "$dir"\' EXIT');
-    // Unpacked outside the checkout (a space's .forceignore hides a dot directory in it),
-    // and the space's package directories are made before the CLI looks for them.
+    // why: unpacked outside the checkout because a space's .forceignore hides
+    // a dot directory in it, and the space's package directories are made
+    // before the CLI looks for them.
     expect(exec.command).toContain('dir=$(mktemp -d)');
     expect(exec.command.indexOf('mkdir -p -- "$package_dir"')).toBeLessThan(
       exec.command.indexOf('sf project convert mdapi')

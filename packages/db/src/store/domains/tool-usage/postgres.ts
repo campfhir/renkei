@@ -16,7 +16,7 @@ const numberOrNull = (value: string | number | null | undefined) =>
   value === null || value === undefined ? null : Number(value);
 
 export function postgresToolUsage(db: () => Kysely<DB>): ToolUsageStore {
-  /** tool_calls narrowed by the filter; an empty agent list reaches nothing. */
+  /** invariant: an empty agent list reaches nothing. */
   const calls = (filter: ToolCallFilter) => {
     let query = db()
       .selectFrom('tool_calls')
@@ -152,7 +152,6 @@ export function postgresToolUsage(db: () => Kysely<DB>): ToolUsageStore {
   };
 }
 
-/** A ledger entry as the `tool_calls` row it becomes. */
 export function toolCallValues(call: ToolCallEntry) {
   return {
     id: call.id,

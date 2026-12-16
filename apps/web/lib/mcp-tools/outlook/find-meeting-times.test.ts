@@ -1,18 +1,16 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * outlook_find_meeting_times: durationMinutes must accept a numeric string
- * ("30") as readily as a number, since models frequently send JSON-numeric
- * fields as strings.
+ * why: durationMinutes must accept a numeric string ("30") as readily as a
+ * number, since models frequently send JSON-numeric fields as strings.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');

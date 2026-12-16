@@ -1,10 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The summary orchestrator.
- *
- * Two properties carry the feature and both are failure-shaped: one broken
- * connector must not take the brief with it, and a truncated list must never
- * be presentable as the whole. The rest is plumbing.
+ * invariant: two properties carry the feature and both are failure-shaped:
+ * one broken connector must not take the brief with it, and a truncated list
+ * must never be presentable as the whole. The rest is plumbing.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -41,7 +39,6 @@ const provider = (
   collect: async () => result,
 });
 
-/** A provider whose source is down, to prove one failure stays contained. */
 const failingProvider = (connector: string, label: string): SummaryProvider => ({
   connector,
   label,
@@ -79,8 +76,8 @@ describe('daily_summary', () => {
   });
 
   it('keeps going when one connector throws', async () => {
-    // A brief that returns nothing because Confluence is down is worse than
-    // one that returns everything else and says so.
+    // why: a brief that returns nothing because Confluence is down is worse
+    // than one that returns everything else and says so.
     const tools = toolsOf([
       provider('jira', 'Sprint', section()),
       failingProvider('atlassian-confluence', 'Confluence'),
@@ -89,13 +86,13 @@ describe('daily_summary', () => {
     const text = textOf(await tools.get('daily_summary')!({}));
     expect(text).toContain('ENG-1');
     expect(text).toContain('could not be read');
-    // The failure is reported, not leaked.
+    // invariant: the failure is reported, not leaked.
     expect(text).not.toContain('exploded');
   });
 
   it('carries a truncation note through to the output', async () => {
-    // A model shown 5 of 90 unread will describe those 5 as the inbox unless
-    // it is told otherwise.
+    // why: a model shown 5 of 90 unread will describe those 5 as the inbox
+    // unless it is told otherwise.
     const tools = toolsOf([
       provider(
         'microsoft',
@@ -121,8 +118,8 @@ describe('daily_summary', () => {
     ]);
 
     const text = textOf(await tools.get('daily_summary')!({}));
-    // "Nothing happened in Zoom" and "Zoom was not consulted" are different
-    // facts, and a reader deserves to know which.
+    // why: "Nothing happened in Zoom" and "Zoom was not consulted" are
+    // different facts, and a reader deserves to know which.
     expect(text).toContain('Nothing to report from: Zoom notes');
   });
 

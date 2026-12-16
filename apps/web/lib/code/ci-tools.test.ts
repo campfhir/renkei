@@ -1,10 +1,3 @@
-/**
- * The code_ci_* tools on a test database: the published blocks read as a
- * list with their secrets marked; a proposed pipeline saved to the
- * builder for its branch, or sent back with what to fix; and a block
- * drafted for the catalogue by an operator only, never published.
- */
-
 jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
 jest.mock('@/lib/ci/environments', () => ({ spaceEnvironments: jest.fn() }));
 jest.mock('@/lib/ci/pipeline-builder', () => ({
@@ -36,7 +29,7 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   ...extra,
 });
 
-/** What code_pipeline_write put in the checkout, by path. */
+/** invariant: what code_pipeline_write put in the checkout, by path. */
 const checkout = new Map<string, string>();
 type WriteFile = NonNullable<CiToolDeps['writeFile']>;
 const writeFile = jest.fn<ReturnType<WriteFile>, Parameters<WriteFile>>(async (path, content) => {
@@ -77,7 +70,7 @@ useTestDataStore();
 beforeEach(async () => {
   jest.clearAllMocks();
   checkout.clear();
-  // The code space a pipeline is saved under.
+
   SPACE = await getDataStore().spaces.create({
     ownerSubject: 'ann',
     name: 'Site',
@@ -94,8 +87,8 @@ beforeEach(async () => {
   environments.spaceEnvironments.mockResolvedValue([
     { name: 'production', production: true, branches: ['main'] },
   ]);
-  // Keys of their own: the starter blocks the migrations publish (node-test and
-  // the rest) are in the catalogue too.
+  // why: keys of their own: the starter blocks the migrations publish
+  // (node-test and the rest) are in the catalogue too.
   await publish('unit-test', 'check', { ...hosted, variables: [], commands: 'npm test' });
   await publish('npm-publish', 'deploy', {
     ...hosted,
@@ -163,10 +156,12 @@ describe('code_pipeline_propose', () => {
       ciTools({ repoProvider, repoFullName: 'acme/site', origin: 'https://r.example' }).find(
         (entry) => entry.def.name === 'code_pipeline_propose'
       )?.def.description ?? '';
-    // Bitbucket: one stage, which the builder writes; never a deploy block made a plain step.
+    // why: Bitbucket: one stage, which the builder writes; never a deploy
+    // block made a plain step.
     expect(described(ATLASSIAN_BITBUCKET)).toContain('in one stage that names it');
     expect(described(ATLASSIAN_BITBUCKET)).toContain('Never make a deploy block a plain step');
-    // GitHub has no stages: each deploy is a job naming the environment.
+    // vendor: GitHub has no stages: each deploy is a job naming the
+    // environment.
     expect(described(GITHUB)).toContain('each is a job of its own that names the environment');
     expect(described(GITHUB)).not.toContain('stage');
   });
@@ -200,7 +195,8 @@ describe('code_pipeline_write', () => {
     const file = checkout.get('.github/workflows/pipeline.yml') ?? '';
     expect(file).toMatch(/^# Built in Renkei/);
     expect(file).toContain('npm publish');
-    // The deploy step reports to this Renkei, as the page's pull request has it.
+    // why: the deploy step reports to this Renkei, as the page's pull request
+    // has it.
     expect(file).toContain('https://r.example/api/deployments/report');
     const saved = await getDataStore().ciPipelines.get(SPACE, 'main');
     expect(saved?.writtenText).toBe(file);

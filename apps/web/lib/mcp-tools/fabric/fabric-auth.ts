@@ -1,7 +1,9 @@
 /**
- * How the fabric_ tools reach Fabric — injected, not resolved inline, the
- * EntraAuth shape: resolving is the only thing a suite needs to swap.
- * Scope enforcement stays at registration (fabricScopeFor + withScopeGate).
+ * why: injected, not resolved inline, the EntraAuth shape: resolving is the
+ * only thing a suite needs to swap.
+ *
+ * invariant: scope enforcement stays at registration (fabricScopeFor +
+ * withScopeGate).
  */
 
 import { resolveFabricAccess, type FabricAccess, type FabricCallContext } from './client';
@@ -11,7 +13,7 @@ export interface FabricAuth {
   resolve(): Promise<FabricAccess | string>;
 }
 
-/** Production's only implementation: the caller's own Fabric grant. */
+/** invariant: production's only implementation. */
 export function oauthFabricAuth(context: FabricCallContext): FabricAuth {
   return { kind: 'oauth', resolve: () => resolveFabricAccess(context) };
 }

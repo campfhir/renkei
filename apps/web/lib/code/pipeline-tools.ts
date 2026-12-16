@@ -1,21 +1,15 @@
 /**
- * The code_pipeline_* tools: how a chat in a code space reads and sets
- * the variables its pipelines get — the repository's and each deployment
- * environment's — so a pipeline it drafts (a `bitbucket-pipelines.yml`, a
- * GitHub Actions workflow) arrives with the variables it needs. Local
- * tools bound to ONE space's repository, like the rest of the code_*
- * set (tools.ts); they ask the chatting person's own grant on the
- * space's host, never anything wider.
+ * security: the tools ask the chatting person's own grant on the space's host,
+ * never anything wider. A chat gets the plain half: a secured variable (a
+ * Bitbucket secured variable; a GitHub secret, which is listed by name only)
+ * comes back by name with its value omitted, and a chat can neither replace nor
+ * remove one, nor write a value for a name that reads as a secret
+ * (pipeline-variable-plan.ts decides all of that). The person adds those on the
+ * Variables tab of the space's Environments page. The audit log records the
+ * keys, never a value.
  *
- * What a chat gets is the plain half. A secured variable (a Bitbucket
- * secured variable; a GitHub secret, which is listed by name only) comes
- * back by name with its value omitted, as the Variables tab of the space’s Environments page shows it,
- * and a chat can neither replace nor remove one, nor write a value for a
- * name that reads as a secret (pipeline-variable-plan.ts decides all of
- * that). The person adds those on that Variables tab. A write only adds,
- * changes and removes the names it gives — it never prunes a set the way
- * the page's Save does — and the audit log records the keys, never a
- * value.
+ * invariant: a write only adds, changes and removes the names it gives; it
+ * never prunes a set the way the page's Save does.
  */
 
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
@@ -57,10 +51,10 @@ import { SECRETS_REQUEST_URI, newPreviewId } from '@/lib/mcp-tools/widgets';
 import { MAX_REQUESTED_SECRETS, SECRET_KEY, spaceEnvironmentNamed } from './pipeline-secrets';
 
 export interface PipelineToolDeps {
-  /** ATLASSIAN_BITBUCKET or GITHUB — the project's host. */
+  /** invariant: ATLASSIAN_BITBUCKET or GITHUB, the project's host. */
   repoProvider: string;
   repoFullName: string;
-  /** The deployment's origin, for the host's app reader. */
+  /** invariant: the deployment's origin, for the host's app reader. */
   origin: string;
 }
 
@@ -85,7 +79,7 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** `{ KEY: "value" }` from a tool input; anything that is not a name to a string is dropped. */
+/** invariant: anything that is not a name to a string is dropped. */
 function variablesOf(value: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, raw] of Object.entries(rec(value))) {
@@ -97,7 +91,10 @@ function variablesOf(value: unknown): Record<string, string> {
 interface EnvironmentSet {
   name: string;
   variables: PipelineVariable[];
-  /** GitHub secret names; Bitbucket's secured ones are among `variables`. */
+  /**
+   * vendor: GitHub secret names; Bitbucket's secured ones are among
+   * `variables`.
+   */
   secrets: PipelineVariable[];
   error: string | null;
 }
@@ -108,7 +105,6 @@ interface PipelineSets {
   environments: EnvironmentSet[];
 }
 
-/** The host's variable sets, read through the person's grant. */
 async function readSets(
   deps: PipelineToolDeps,
   subject: string
@@ -391,7 +387,8 @@ export function pipelineVariableTools(deps: PipelineToolDeps): LocalTool[] {
         }
         const needs = missingScope(await grantScopes(context.subject, host), writeScope, host);
         if (needs) return errorResult(needs);
-        // Which names the host already keeps, so the card says a value replaces one.
+        // why: which names the host already keeps, so the card says a value
+        // replaces one.
         const read = await readSets(deps, context.subject);
         const existing = new Set<string>();
         if (read.ok) {
@@ -455,7 +452,8 @@ async function apply(
     return applied;
   }
   const auth = bitbucketAuthOf({ subject, origin: deps.origin });
-  // Bitbucket's environment is addressed by uuid; the person and the model say its name.
+  // vendor: Bitbucket's environment is addressed by uuid; the person and the
+  // model say its name.
   const base = repoBase(deps.repoFullName);
   let environmentUuid: string | undefined;
   if (environmentName && base) {

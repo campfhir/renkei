@@ -1,17 +1,13 @@
 /**
- * The issue-preview widget's `structuredContent` for an agent approval
- * card — the one place that turns a `jira_create_issue`/`jira_update_issue`
- * call's raw arguments into the SAME rich card chat's own preview tools
- * render (write.ts), typed fields included: a resolved picklist becomes a
- * dropdown, a resolved multi-select becomes checkboxes, a number field
- * becomes a number input. Everything else about the call (project, type,
- * which issue) is read-only — see issue-preview.ts's own header comment
- * for why.
+ * why: the one place that turns a `jira_create_issue`/`jira_update_issue`
+ * call's raw arguments into the same rich card chat's own preview tools render
+ * (write.ts), typed fields included.
  *
- * Field TYPES come from a live, best-effort fetch (approval-field-schema.ts)
- * — this module never fails the render if that fetch fails or Jira is not
- * connected; every field just falls back to a plain text box instead of a
- * typed control, same as before this existed.
+ * invariant: everything else about the call (project, type, which issue) is
+ * read-only; see lib/mcp-widgets/src/issue-preview.ts. Field types come from a
+ * live, best-effort fetch (approval-field-schema.ts). This module never fails
+ * the render if that fetch fails or Jira is not connected: every field falls
+ * back to a plain text box.
  */
 
 import { renderFieldValue } from './fields';
@@ -44,10 +40,11 @@ function resolveField(schema: JiraField[] | null, reference: string): JiraField 
   return found.ok ? found.field : undefined;
 }
 
-/** What control a field's schema calls for, given whether the value it
- * already holds is itself array-shaped (labels, an unresolved multi-value
- * custom field): unresolved or non-option-bearing still needs SOME control,
- * and an array value can't go in a plain text-array box. */
+/**
+ * why: an unresolved or non-option-bearing field still needs some control.
+ * `isArrayValue` says the value the field already holds is itself array-shaped
+ * (labels, an unresolved multi-value custom field).
+ */
 function controlKindFor(
   field: JiraField | undefined,
   isArrayValue: boolean
@@ -103,10 +100,8 @@ function editableRow(
 }
 
 /**
- * Display+edit rows for a `jira_create_issue`/`jira_update_issue` call,
- * out of its own arguments plus (when resolved) each field's live schema.
- * A field this resolves nothing for still gets a row — just editable as
- * plain text, the same as every field was before this existed.
+ * invariant: a field this resolves nothing for still gets a row, editable as
+ * plain text.
  */
 export function approvalFieldRows(
   args: Record<string, unknown>,
@@ -139,7 +134,7 @@ export function approvalFieldRows(
     );
   }
   if (typeof args.storyPoints === 'number') {
-    // Always a number by definition — no schema lookup needed to know that.
+    // why: always a number by definition, so no schema lookup is needed.
     rows.push({
       label: 'Story points',
       value: String(args.storyPoints),
@@ -152,7 +147,7 @@ export function approvalFieldRows(
     });
   }
   if (asString(args.originalEstimate)) {
-    // A duration string ("3d 4h"), not a schema-typed field.
+    // invariant: a duration string ("3d 4h"), not a schema-typed field.
     const originalEstimate = asString(args.originalEstimate);
     rows.push({
       label: 'Original estimate',
@@ -168,32 +163,30 @@ export function approvalFieldRows(
   return rows;
 }
 
-/** `jira_create_issue`/`jira_update_issue` — the only two a `needsApproval`
- * gate ever proposes directly (their `_preview`/`_confirm` twins are for
- * chat's own in-turn card, never a step's `tool`). */
+/**
+ * invariant: the only two tools a `needsApproval` gate ever proposes directly.
+ * Their `_preview`/`_confirm` twins are for chat's own in-turn card, never a
+ * step's `tool`.
+ */
 const APPROVAL_WIDGET_TOOLS = new Set(['jira_create_issue', 'jira_update_issue']);
 
 /**
- * Never a real MCP tool — just what the card's Cancel button calls instead
+ * invariant: never a real MCP tool. The card's Cancel button calls it instead
  * of finishing locally (issue-preview.ts's `cancelTool`), so the host
- * (ApprovalWidgetCard) sees a `tools/call` it can tell apart from Confirm's
- * by name. What actually decides `decision: 'approve' | 'decline'` there is
+ * (ApprovalWidgetCard) sees a `tools/call` it can tell apart from Confirm's by
+ * name. What decides `decision: 'approve' | 'decline'` there is
  * `confirmOutcome`/`cancelOutcome` below, not this string.
  */
 const DECLINE_TOOL = 'renkei.approval.decline';
 
 /**
- * The issue-preview widget's `structuredContent`, built from a
- * `jira_create_issue`/`jira_update_issue` call's own arguments, enriched
- * with a live (but best-effort — never fatal) field-schema fetch so a
- * picklist/multi-select/number field renders and edits as one instead of
- * plain text. `confirmTool` names the gated tool itself — whichever card
- * renders this never actually calls it as an MCP tool; hosting it outside
- * chat means routing that confirm somewhere else entirely (an approval
- * decision, not a live tool call).
+ * invariant: the field-schema fetch is best-effort, never fatal. `confirmTool`
+ * names the gated tool itself, but whichever card renders this never calls it
+ * as an MCP tool: hosted outside chat, that confirm is routed to an approval
+ * decision, not a live tool call.
  *
- * Returns null for any tool this shape does not cover — the caller's
- * signal to fall back to a plainer rendering instead of a widget.
+ * invariant: null means a tool this shape does not cover, the caller's signal
+ * to fall back to a plainer rendering instead of a widget.
  */
 export async function jiraIssueApprovalPreview(
   tool: string,
@@ -222,16 +215,16 @@ export async function jiraIssueApprovalPreview(
       confirmTool: tool,
       confirmLabel: tool === 'jira_create_issue' ? 'Create' : 'Update',
       confirmOutcome: 'approved',
-      // Cancel IS the decline here — one button, not a second "no" control
+      // why: Cancel is the decline here. One button, not a second "no" control
       // duplicating it outside the card.
       cancelTool: DECLINE_TOOL,
       cancelLabel: 'Decline',
       cancelOutcome: 'declined',
       confirmArgs: args,
-      // Create always shows both — summary is required, and description is
+      // why: create always shows both. Summary is required, and description is
       // worth offering even when the call did not propose one. Update only
-      // offers editing a field the call is already touching, same as the
-      // real jira_update_issue_preview.
+      // offers editing a field the call is already touching, same as the real
+      // jira_update_issue_preview.
       editable:
         tool === 'jira_create_issue'
           ? { summaryKey: 'summary', descriptionKey: 'description' }

@@ -1,9 +1,3 @@
-/**
- * The accumulator's promise: any interleaving of events reassembles into
- * the response a request/response call would have returned — blocks in
- * index order, tool input parsed once complete, broken input tolerated.
- */
-
 import { createAccumulator } from './stream-accumulator';
 
 describe('createAccumulator', () => {
@@ -52,7 +46,7 @@ describe('createAccumulator', () => {
       block: { type: 'tool_use', id: 'tu_1', name: 'x', input: {} },
     });
     acc.apply({ type: 'input_json_delta', index: 0, partialJson: '{"cut' });
-    // No block_stop: the stream was interrupted.
+    // why: no block_stop: the stream was interrupted.
     expect(acc.blocks()).toEqual([{ type: 'tool_use', id: 'tu_1', name: 'x', input: {} }]);
   });
 

@@ -11,20 +11,23 @@ import {
   type QueueTable,
 } from './types';
 
-/** A queue table name: a code constant from QueueTable, never input, so it is interpolated raw. */
+/**
+ * security: a queue table name is a code constant from QueueTable, never
+ * input, so it is interpolated raw.
+ */
 const live = (table: QueueTable) => sql.raw(table);
-/** Its dead-letter twin, the same trust rule. */
+/** security: the same trust rule as `live`. */
 const dead = (table: QueueTable) => sql.raw(`${table}_dead_letters`);
-/** A count of minutes or seconds for an INTERVAL literal; Number() keeps it a numeral. */
+/** security: interpolated raw into an INTERVAL literal; Number() keeps it a numeral. */
 const whole = (n: number) => sql.raw(String(Number(n)));
 
-// WHERE fragments shared by the claim and the fair source pick. `due` is
-// the lease/backoff eligibility; the ordering-key gate lives only in the
-// claim itself (the pick tolerates the approximation — see claim()).
+// invariant: `due` is the lease and backoff eligibility only. The ordering-key
+// gate lives in the claim itself; the fair source pick tolerates the
+// approximation (see claim()).
 const staleLease = (options: QueueClaimOptions) =>
   sql`c.status = 'processing' AND c.locked_at < NOW() - INTERVAL '${whole(options.staleClaimMinutes)} minutes'`;
-// A stale lease still inside the delivery budget; one past it is never
-// handed out (the claim dead-letters it first — see expireSpentLeases).
+// invariant: a stale lease past the delivery budget is never handed out: the
+// claim dead-letters it first (see expireSpentLeases).
 const withinBudget = (options: QueueClaimOptions) =>
   options.maxAttempts === undefined ? sql`` : sql` AND c.attempts < ${options.maxAttempts}`;
 const due = (options: QueueClaimOptions) => sql`
@@ -34,16 +37,15 @@ const sourceRestriction = (options: QueueClaimOptions) =>
   options.sources && options.sources.length > 0
     ? sql` AND c.source IN (${sql.join(options.sources.map((s) => sql`${s}`))})`
     : sql``;
-// The settle guard: only the delivery that still holds the lease.
+// invariant: only the delivery that still holds the lease may settle.
 const heldAt = (guard: QueueLeaseGuard | undefined) =>
   guard?.attempts === undefined
     ? sql``
     : sql` AND status = 'processing' AND attempts = ${guard.attempts}`;
 
 /**
- * Move every expired lease that has spent its delivery budget to the dead
- * letters, in one statement. A row two consumers race for is deleted once:
- * the second DELETE finds it gone.
+ * invariant: the move is one statement, so a row two consumers race for is
+ * deleted once: the second DELETE finds it gone.
  */
 async function expireSpentLeases(
   db: Kysely<DB>,
@@ -96,9 +98,9 @@ async function claimOne(
 }
 
 /**
- * The queue on Postgres. What makes a row claimable — an enqueue, a
- * release, a requeue from the dead letters — also wakes a consumer waiting
- * in this process (../../signals.ts); one in another process polls.
+ * invariant: what makes a row claimable (an enqueue, a release, a requeue from
+ * the dead letters) also wakes a consumer waiting in this process
+ * (../../signals.ts); one in another process polls.
  */
 export function postgresQueues(db: () => Kysely<DB>): QueueStore {
   const statements = postgresQueueStatements(db);
@@ -125,9 +127,9 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
     async enqueue(table, message) {
       const key = message.orderingKey ?? null;
       if (message.coalesce && key !== null) {
-        // INSERT ... SELECT ... WHERE NOT EXISTS keeps the check and the
-        // insert in one statement; two producers racing can still both
-        // insert, which costs one redundant round, never a lost one.
+        // why: INSERT ... SELECT ... WHERE NOT EXISTS keeps the check and the
+        // insert in one statement; two producers racing can still both insert,
+        // which costs one redundant round, never a lost one.
         await sql`
           INSERT INTO ${live(table)} (id, source, type, payload, ordering_key)
           SELECT gen_random_uuid(), ${message.source}, ${message.type},
@@ -150,8 +152,10 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
     },
     async discardPending(table, type, match) {
       if (match.length === 0) throw new Error('discardPending needs a predicate');
-      // `#>>` walks a path and compares as text, so one form covers both a
-      // top-level key and a nested one. Values are bound, never interpolated.
+      // vendor: `#>>` walks a path and compares as text, so one form covers
+      // both a top-level key and a nested one.
+      //
+      // security: values are bound, never interpolated.
       const predicates = match.map(
         (entry) => sql`payload #>> ${sql.val([...entry.path])} = ${entry.value}`
       );
@@ -207,11 +211,11 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
       const conn = db();
       await expireSpentLeases(conn, table, options);
       if (options.fairAcrossSources) {
-        // Uniform pick among sources with due work. Due, not deliverable:
-        // the ordering-key gate is skipped here on purpose — it would make
-        // the pick as expensive as the claim. The cost of the approximation
-        // is a pick that lands on a source whose head is key-blocked; the
-        // oldest-first fallback below covers exactly that.
+        // why: the pick is among sources with due work, not deliverable work.
+        // The ordering-key gate is skipped here on purpose: it would make the
+        // pick as expensive as the claim. The cost is a pick that lands on a
+        // source whose head is key-blocked; the oldest-first fallback below
+        // covers exactly that.
         const picked = await sql<{ source: string }>`
           SELECT source FROM (
             SELECT DISTINCT c.source FROM ${live(table)} c
@@ -222,7 +226,8 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
           LIMIT 1
         `.execute(conn);
         const source = picked.rows[0]?.source;
-        // No due rows at all — deliverable is a subset of due, so done.
+        // why: no due rows at all, and deliverable is a subset of due, so
+        // done.
         if (source === undefined) return null;
         const claimed = await claimOne(conn, table, options, source);
         if (claimed) return claimed;
@@ -231,9 +236,9 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
     },
 
     async complete(table, id, outcome, options = {}) {
-      // 'skipped' is terminal exactly like 'processed' — the claim query
-      // only ever looks at pending/processing — it differs only in what the
-      // row tells an operator afterwards.
+      // invariant: 'skipped' is terminal exactly like 'processed': the claim
+      // query only ever looks at pending/processing. It differs only in what
+      // the row tells an operator afterwards.
       const blank = options.clearPayload ? sql`, payload = '{}'::jsonb` : sql``;
       const result = await sql`
         UPDATE ${live(table)}
@@ -253,9 +258,9 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
     },
 
     async release(table, id, attempts) {
-      // `attempts = …` guards the release the same way the lease does: a
-      // row another consumer has since reclaimed carries a higher count and
-      // is not ours to give back.
+      // why: `attempts = …` guards the release the same way the lease does: a
+      // row another consumer has since reclaimed carries a higher count and is
+      // not ours to give back.
       await sql`
         UPDATE ${live(table)}
         SET status = 'pending', locked_at = NULL, attempts = GREATEST(attempts - 1, 0),
@@ -276,8 +281,9 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
     },
 
     async deadLetter(table, id, error, guard) {
-      // MOVE to the dead-letter table atomically; the live table keeps no
-      // trace, so its claim path stays lean and its ordering keys unblock.
+      // why: the move to the dead-letter table is atomic and the live table
+      // keeps no trace, so its claim path stays lean and its ordering keys
+      // unblock.
       const result = await sql`
         WITH moved AS (
           DELETE FROM ${live(table)} WHERE id = ${id}${heldAt(guard)}
@@ -381,8 +387,8 @@ function postgresQueueStatements(db: () => Kysely<DB>): QueueStore {
 
     async requeueDeadLetters(table, ids) {
       if (ids.length === 0) return 0;
-      // Fresh attempt budget, original enqueue order restored via the
-      // preserved created_at, so requeued messages slot back into their
+      // why: a fresh attempt budget, and the preserved created_at restores the
+      // original enqueue order, so requeued messages slot back into their
       // ordering keys where they left off.
       const result = await sql`
         WITH moved AS (

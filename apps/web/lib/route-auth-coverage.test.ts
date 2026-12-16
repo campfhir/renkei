@@ -1,28 +1,26 @@
 /**
- * DENY BY DEFAULT for the whole HTTP surface.
+ * security: deny by default for the whole HTTP surface. The App Router has
+ * no framework hook that forces a route to be authenticated, and Next's own
+ * guidance rules out the two places one reaches for: a layout check does
+ * not re-run on client-side navigation (partial rendering), and the proxy
+ * runs before the database the session cookie resolves against. So the
+ * guard lives per route, and this test is the only thing between us and a
+ * forgotten check.
  *
- * The App Router gives us no framework hook that forces a route to be
- * authenticated, and Next's own guidance rules out the two places one
- * instinctively reaches for: a layout check does not re-run on client-side
- * navigation (partial rendering), and the proxy runs before the database the
- * session cookie resolves against. So the guard lives per route — which means the only thing standing between us and a
- * forgotten check is this test.
- *
- * The tenant layout (app/(app)/layout.tsx) ALSO redirects a signed-out
+ * why: the tenant layout (app/(app)/layout.tsx) also redirects a signed-out
  * visitor, but that is for the first byte, not for security: it stops the
  * shell streaming before a page's guard fires. It never sees a client-side
  * navigation, so it excuses no page from the rule below.
  *
- * The rule: every `page.tsx` and every `route.ts` must either reference a
- * SESSION guard, or be named below with the mechanism that protects it
- * instead. A new file that does neither fails this test. Adding an entry is
- * deliberately a code review event: you are writing down, in one line, why
- * this path may be reached without a session.
+ * invariant: every `page.tsx` and every `route.ts` either references a
+ * session guard or is named below with the mechanism that protects it
+ * instead. Adding an entry is deliberately a code review event: one line
+ * on why this path may be reached without a session.
  *
- * What this test does NOT do is verify the mechanism works — `verifyZoomSignature`
+ * why: this does not verify the mechanism works. `verifyZoomSignature`
  * being imported is not proof it is called correctly. It proves only that
- * someone made a decision here, and that nobody added a route without making
- * one. The mechanisms themselves are tested by their own suites.
+ * someone made a decision here, and that nobody added a route without
+ * making one. The mechanisms are tested by their own suites.
  */
 
 import { readdirSync, readFileSync, statSync } from 'node:fs';
@@ -31,33 +29,34 @@ import { dirname, join, relative, resolve, sep } from 'node:path';
 const APP_DIR = join(__dirname, '..', 'app');
 
 /**
- * Symbols that resolve a signed-in user's session. The default expectation.
- * `chatRequestContext` (lib/chat/route-support.ts) is the chat routes' one
- * wrapper around getSessionFromRequest — the same decision, made once.
+ * invariant: `chatRequestContext` (lib/chat/route-support.ts) is the chat
+ * routes' one wrapper around getSessionFromRequest: the same decision,
+ * made once.
  */
 const SESSION_GUARDS = [
   'checkAccess',
   'getSessionFromCookies',
   'getSessionFromRequest',
   'chatRequestContext',
-  // lib/code/route-access.ts: chatRequestContext plus the space's access, for the code pane's routes.
+  // why: lib/code/route-access.ts: chatRequestContext plus the space's access, for the code pane's routes.
   'codeSpaceContext',
-  // lib/code/pipelines-access.ts: codeProjectContext plus the Bitbucket grant, for a project's Pipelines routes.
+  // why: lib/code/pipelines-access.ts: codeProjectContext plus the Bitbucket grant, for a project's Pipelines routes.
   'pipelinesSpaceContext',
-  // lib/ci/pipeline-builder-access.ts: codeSpaceContext plus the host and, for a write, the editor role.
+  // why: lib/ci/pipeline-builder-access.ts: codeSpaceContext plus the host and, for a write, the editor role.
   'builderContext',
-  // lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the branch assigned to an environment.
+  // why: lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the branch assigned to an environment.
   'branchContext',
-  // lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
+  // why: lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
   'projectRequest',
-  // lib/code/local/pane-route.ts: chatRequestContext for a local chat's code pane; the chat's
+  // why: lib/code/local/pane-route.ts: chatRequestContext for a local chat's code pane; the chat's
   // ownership is checked with each call (lib/code/local/pane.ts).
   'paneRequest',
 ];
 
 /**
- * Reachable without a session, but NOT unauthenticated: each carries its own
- * credential. The note names the mechanism a reviewer should go verify.
+ * security: reachable without a session, but not unauthenticated: each
+ * carries its own credential. The note names the mechanism a reviewer
+ * should go verify.
  */
 const NON_SESSION_AUTH: Record<string, string> = {
   'api/auth/oidc/callback/route.ts': 'single-use OIDC state row; mints the session itself',
@@ -123,11 +122,12 @@ const NON_SESSION_AUTH: Record<string, string> = {
 };
 
 /**
- * Deliberately reachable by anyone. Every entry is a decision to expose
- * something to the open internet — keep the list short and the reasons real.
+ * security: deliberately reachable by anyone. Every entry is a decision to
+ * expose something to the open internet: keep the list short and the
+ * reasons real.
  */
 const PUBLIC: Record<string, string> = {
-  // Sign-in entry points: there is by definition no session yet.
+  // why: sign-in entry points: there is by definition no session yet.
   'setup/page.tsx':
     'first-run setup — the identity provider does not exist yet, so no session can; the form ' +
     "posts with the SETUP_SECRET from the app's environment (lib/setup-secret.ts), " +
@@ -142,12 +142,11 @@ const PUBLIC: Record<string, string> = {
   'api/cli/version/route.ts':
     'which version the renkei command’s builds here are, and their checksums: the same for ' +
     'everybody, asked by the command before it is signed in too (lib/cli/downloads.ts)',
-  // Protocol discovery documents. Public by specification.
+  // why: protocol discovery documents, public by specification.
   'api/mcp/.well-known/oauth-authorization-server/route.ts': 'RFC 8414 metadata, public by spec',
   'api/mcp/.well-known/oauth-protected-resource/route.ts': 'RFC 9728 metadata, public by spec',
   'api/mcp/oauth/register/route.ts': 'RFC 7591 dynamic client registration',
   'api/oauth/register/route.ts': 'RFC 7591 dynamic client registration',
-  // Operational.
   'api/health/route.ts': 'liveness probe — content-free',
   'api/csp-report/route.ts':
     'browser CSP violation reports, sent with no credentials: bounded body, origins and directive ' +
@@ -155,8 +154,8 @@ const PUBLIC: Record<string, string> = {
 };
 
 /**
- * Pages that hold no data of their own: they only redirect. Nothing to leak,
- * and the destination guards itself.
+ * security: these pages hold no data of their own: they only redirect.
+ * Nothing to leak, and the destination guards itself.
  */
 const REDIRECT_ONLY: Record<string, string> = {
   '(app)/home/page.tsx': 'redirects to /',
@@ -172,16 +171,16 @@ const REDIRECT_ONLY: Record<string, string> = {
 };
 
 /**
- * Pages whose data comes from a server action that resolves the session and
- * reports `signedOut`; the page redirects to sign-in on that verdict. The
- * check is real, it just lives one call deeper (the Data Access Layer shape
- * Next recommends).
+ * why: the page's data comes from a server action that resolves the session
+ * and reports `signedOut`; the page redirects to sign-in on that verdict.
+ * The check is real, it just lives one call deeper (the Data Access Layer
+ * shape Next recommends).
  */
 const GUARDED_BY_ACTION: Record<string, string> = {
   '(app)/logs/page.tsx': 'searchLogs resolves the session and scope',
   '(app)/utilization/page.tsx':
     "getUtilizationReport resolves the session; subject is the session's own",
-  // The Salesforce connector types share their handlers (lib/salesforce-kinds.ts):
+  // why: the Salesforce connector types share their handlers (lib/salesforce-kinds.ts):
   // each route file names its type and calls one that guards itself.
   'api/admin/connectors/salesforce/route.ts':
     'salesforceConnectorsRoute (lib/salesforce-connectors-admin.ts) calls checkAccess([ROLE_OPERATOR])',
@@ -206,13 +205,13 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-/** Posix-style path relative to app/, so the tables read the same on Windows. */
+/** why: posix-style, so the tables read the same on Windows. */
 function keyOf(file: string): string {
   return relative(APP_DIR, file).split(sep).join('/');
 }
 
 /**
- * A route file that only re-exports another route's handlers
+ * why: a route file that only re-exports another route's handlers
  * (`export { GET } from '../files/route'`, the chat-scoped addresses of a
  * code space's pane routes) answers for them: the guard it carries is
  * the target's, which is read here too.
@@ -232,7 +231,7 @@ describe('every HTTP entry point makes an auth decision', () => {
   const files = walk(APP_DIR).sort();
 
   it('finds the routes to check (guards against a broken walk)', () => {
-    // A refactor that moves the app directory must fail loudly here rather
+    // why: a refactor that moves the app directory must fail loudly here rather
     // than silently declaring an empty surface fully covered.
     expect(files.length).toBeGreaterThan(50);
   });
@@ -261,7 +260,7 @@ describe('every HTTP entry point makes an auth decision', () => {
       ...Object.keys(REDIRECT_ONLY),
       ...Object.keys(GUARDED_BY_ACTION),
     ];
-    // An exception outliving its route is how an allowlist rots into a
+    // why: an exception outliving its route is how an allowlist rots into a
     // rubber stamp: the next file to take that path inherits the exemption.
     expect(listed.filter((key) => !present.has(key))).toEqual([]);
   });

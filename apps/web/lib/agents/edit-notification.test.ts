@@ -1,8 +1,7 @@
 /**
- * notifyAgentEdited's contract, same posture as agent-run-failed.test.ts:
- * NEVER fire a channel the owner's own effective preference (agent override,
- * else the general `agentEditedByOthers`) didn't ask for — App, Outlook, and
- * WebEx are each independently gated.
+ * invariant: never fire a channel the owner's own effective preference (the
+ * agent's override, else the general `agentEditedByOthers`) did not ask for.
+ * App, Outlook and WebEx are each gated independently.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -18,7 +17,8 @@ jest.mock('@renkei/connector-webex', () => ({
   ...jest.requireActual('@renkei/connector-webex'),
   WebexClient: jest.fn().mockImplementation(() => ({ sendNoteToSelf: jest.fn() })),
 }));
-// No org bot here: the note goes to the solo space with the user's token.
+// why: no org bot here, so the note goes to the solo space with the user's
+// token.
 jest.mock('@/lib/webex-bot', () => ({ webexBotClient: jest.fn(async () => null) }));
 jest.mock('@/lib/mcp-tools/graph/client', () => ({
   resolveGraphAccess: jest.fn(),
@@ -35,11 +35,13 @@ import { fakeDataStore } from '@renkei/db/testing';
 
 type Inserted = Parameters<DataStore['notifications']['insert']>[0];
 
-/** The App notifications written, in order. */
 let written: Inserted[] = [];
 const inserted = () => written;
 
-/** The owner's grants as the delegate hands them out: fetchers, never tokens. */
+/**
+ * invariant: the owner's grants as the delegate hands them out: fetchers,
+ * never tokens.
+ */
 const graphAuth = authedFetch(
   async () => new Response('{}', { status: 202 }),
   'microsoft:ms-account-1'
@@ -96,8 +98,8 @@ function edit(): void {
 beforeEach(() => {
   jest.clearAllMocks();
   written = [];
-  // The store is read for the log line's names and written for the App row,
-  // and nothing else: the channels are what this file is about.
+  // why: the store is read for the log line's names and written for the App
+  // row, and nothing else: the channels are what this file is about.
   registerDataStore(
     fakeDataStore({
       identities: { get: async () => null },

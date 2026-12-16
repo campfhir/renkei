@@ -1,18 +1,16 @@
 /**
- * The injected resolver for the fileshare_* tools — the GraphAuth shape,
- * with the caller's own stored share connections standing where a
- * provider's OAuth would. Resolution happens FRESH ON EVERY CALL (a tool
- * registered at connect time may run an hour later, and the person may
- * have disconnected or narrowed their exposure in between); nothing here
- * is captured at registration, which also keeps registration free of I/O
- * for the tool-catalog collector.
+ * invariant: resolution happens fresh on every call. A tool registered at
+ * connect time may run an hour later, and the person may have disconnected
+ * or narrowed their exposure in between. Nothing is captured at
+ * registration, which also keeps registration free of I/O for the
+ * tool-catalog collector.
  *
- * This resolver is CONTEXT-ONLY: it never touches credentials — the
- * fileshare worker is the only process that decrypts them. What it answers
- * is discovery (which shares the caller connected) and the caller's own
- * LLM-exposure choice, which the tools enforce per call: exposure can hide
- * access the person holds, and can never mint any — the file server has
- * the final word on every operation.
+ * security: this resolver is context-only and never touches credentials; the
+ * fileshare worker is the only process that decrypts them. It answers
+ * discovery (which shares the caller connected) and the caller's own
+ * LLM-exposure choice, which the tools enforce per call. Exposure can hide
+ * access the person holds and can never mint any; the file server has the
+ * final word on every operation.
  */
 
 import { getConnection, listConnectedShares } from '@renkei/connector-fileshares';
@@ -27,11 +25,11 @@ const NOT_AVAILABLE = 'File shares are not available for this caller.';
 
 export interface FileshareAuth {
   readonly kind: 'user' | 'denied';
-  /** The tenant/subject the tools act as; a string is a user-visible refusal. */
+  /** invariant: a string is a user-visible refusal. */
   target(): { subject: string } | string;
-  /** The shares this caller has connected. A string is a user-visible refusal. */
+  /** invariant: a string is a user-visible refusal. */
   listConnected(): Promise<ConnectedShare[] | string>;
-  /** The caller's connection (exposure choice) on one share, or a refusal. */
+  /** invariant: a string is a user-visible refusal. */
   connection(shareId: string): Promise<ShareConnection | string>;
 }
 
@@ -63,7 +61,7 @@ export function userFileshareAuth(context: MCPToolContext): FileshareAuth {
   };
 }
 
-/** For test suites that register the tools with no live store behind them. */
+/** why: for test suites that register the tools with no live store behind them. */
 export function deniedFileshareAuth(): FileshareAuth {
   return {
     kind: 'denied',

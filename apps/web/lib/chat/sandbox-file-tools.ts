@@ -1,28 +1,17 @@
 /**
- * chat_attach_to_sandbox / chat_attach_from_sandbox — the two doors between
- * a chat's files and the person's sandbox scratch space, one each way.
+ * why: a file a tool made moments ago has no id the model has seen, so a
+ * file going to the sandbox is named by attachment id, by its filename, or
+ * "last" for the newest file a tool made.
  *
- * TO the sandbox: a file of this chat or its space — a person's upload,
- * or a file a tool handed back (a picture chat_generate_image drew, a
- * chart, a document chat_write_file wrote) — copied in so every sandbox_*
- * tool can act on its bytes: read or OCR it, send it to an upload slot,
- * and above all hand it to sandbox_run_python, which is how a picture
- * ends up inside a Word document or a slide deck. Named by attachment id,
- * or — since a file a tool made moments ago has no id the model has seen
- * — by its filename, or "last" for the newest file a tool made.
+ * why: the MCP sandbox tools answer only ids and sizes, and only a local
+ * tool can attach a file to the chat (`_meta.renkeiDocuments`, the door
+ * chat_write_file uses), so chat_attach_from_sandbox reads the staged bytes
+ * back and hands them over the same way.
  *
- * FROM the sandbox: a staged file brought back under this chat's
- * Artifacts — the way what sandbox_run_python wrote under out/ (a
- * document richer than chat_write_file can render, an existing file
- * updated in place) reaches the person. The MCP sandbox tools answer only
- * ids and sizes, and only a local tool can attach a file to the chat
- * (`_meta.renkeiDocuments`, the door chat_write_file uses), so this one
- * reads the staged bytes back and hands them over the same way.
- *
- * Offered only where the chat has the sandbox in its toolset, the
+ * why: offered only where the chat has the sandbox in its toolset, the
  * deployment runs a sandbox worker, and the organization has a store to
- * keep files in (chat-local-tools.ts) — so the model is never given a
- * verb that can only fail.
+ * keep files in (chat-local-tools.ts), so the model is never given a verb
+ * that can only fail.
  */
 
 import { sbReadFile, sbWriteFile, type SandboxTarget } from '@renkei/sandbox-client';
@@ -47,25 +36,18 @@ import { chatFileMaxBytes } from './turn-store';
 export const ATTACH_TO_SANDBOX_TOOL = 'chat_attach_to_sandbox';
 export const ATTACH_FROM_SANDBOX_TOOL = 'chat_attach_from_sandbox';
 
-/** How many names an "it is not there" message lists. */
 const NAMES_LISTED = 12;
 const LAST = new Set(['last', 'previous', 'latest']);
 
-/** What the name picker needs of a stored file. */
 export interface NamedFile {
   filename: string;
-  /** 'model' for a file a tool made; anything else is the person's own upload. */
+  /** invariant: 'model' for a file a tool made; anything else is the person's own upload. */
   origin: string;
 }
 
 export type NamePick<T extends NamedFile> = { ok: true; file: T } | { ok: false; reason: string };
 
-/**
- * Which of the chat's files `wanted` names. `files` is oldest first, as
- * listAttachments returns them. "last" is the newest file a tool made,
- * else the newest file of any kind; a name is matched exactly (ignoring
- * case), then as a part of a name, newest first.
- */
+/** invariant: `files` is oldest first, as listAttachments returns them. */
 export function pickByName<T extends NamedFile>(files: readonly T[], wanted: string): NamePick<T> {
   const newestFirst = [...files].reverse();
   if (newestFirst.length === 0) {
@@ -92,14 +74,13 @@ export function pickByName<T extends NamedFile>(files: readonly T[], wanted: str
   };
 }
 
-/** The chat's sandbox scratch space: its own, or its code space's (sandbox-scope.ts). */
 function sandboxTargetOf(context: LocalToolContext): SandboxTarget {
   return context.sandboxScope
     ? { subject: context.subject, scope: context.sandboxScope }
     : { subject: context.subject };
 }
 
-/** The chat's own files, then its space's, oldest first within each. */
+/** invariant: the chat's own files, then its space's, oldest first within each. */
 async function filesOf(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
   if (!context.spaceId) return own;
@@ -251,9 +232,9 @@ export function sandboxFileTools(): LocalTool[] {
             `${name.filename} is ${bytes.byteLength} bytes; a chat keeps files up to ${formatByteSize(maxBytes)}. Send it to a network share with sandbox_send_to_upload instead.`
           );
         }
-        // The worker's type when it knows one; else by the extension, as a
-        // script's output is typed on its way in (application/octet-stream
-        // is the worker not knowing either).
+        // why: application/octet-stream is the worker not knowing the type,
+        // so the extension decides then, as a script's output is typed on
+        // its way in.
         const declared = (read.val.contentType || '').split(';')[0]!.trim().toLowerCase();
         const mediaType =
           declared && declared !== 'application/octet-stream'
@@ -270,7 +251,7 @@ export function sandboxFileTools(): LocalTool[] {
                 ...digestFieldsOf(input),
               },
             ],
-            // The model made it (or asked for it); it does not need to read it back.
+            // why: the model made it (or asked for it); it does not need to read it back.
             renkeiDocumentsShown: false,
           }
         );

@@ -1,14 +1,12 @@
 /**
- * Preview cards for the Salesforce CRM writes: one record created, updated
- * or upserted, two records related, an activity logged, a task assigned, a
- * note added, a staged file attached. The bulk writes, deletes and owner
- * changes have hand-written preview/confirm pairs next to their tools
- * (salesforce/bulk.ts), which resolve the records first.
+ * invariant: builders do no I/O, so a card shows the record as the person
+ * named it and the values as they were given. Names, labels and lookups are
+ * resolved, and every value checked against the org's describe, when the
+ * tool runs on confirm. Which org the write lands in is on every card.
  *
- * Builders do no I/O, so a card shows the record as the person named it and
- * the values as they were given — names, labels and lookups are resolved,
- * and every value checked against the org's describe, when the tool runs on
- * confirm. Which org the write lands in is on every card.
+ * why: the bulk writes, deletes and owner changes are not here. They have
+ * hand-written preview/confirm pairs next to their tools
+ * (salesforce/bulk.ts), which resolve the records first.
  */
 
 import type { Row } from '@/lib/mcp-widgets/src/act-card';
@@ -17,22 +15,19 @@ import { clip, named, record, records, ref, show, text } from './card';
 
 type Args = Record<string, unknown>;
 
-/** "Salesforce · UAT" — the org asked for, or the person's default org. */
+/** example: "Salesforce · UAT" for the org asked for; with none, the person's default org. */
 const where = (args: Args) => `Salesforce · ${text(args.org) || 'your org'}`;
 
-/** Salesforce's own test for "this is an id, not a name" (15 or 18 characters). */
+/** vendor: Salesforce's own test for "this is an id, not a name" (15 or 18 characters). */
 const isId = (value: string) => /^[a-zA-Z0-9]{15}(?:[a-zA-Z0-9]{3})?$/.test(value);
 
-/**
- * What a person calls a record: the name as they typed it, the name looked
- * up for an id, or "the record" — an id is a handle for the confirm call.
- */
+/** why: an id is a handle for the confirm call, not what a person calls a record, so it is never shown. */
 function recordLabel(ref: string, names: Names): string {
   if (!isId(ref)) return ref;
   return named(names, 'record', ref) || 'the record';
 }
 
-/** A { object?, record } reference in words: "Account Acme", never "Account 001…". */
+/** example: { object: 'Account', record: 'Acme' } reads "Account Acme", never "Account 001…". */
 function recordName(value: Args, names: Names, object?: unknown): string {
   const of = text(value.object ?? object);
   const label = recordLabel(text(value.record), names);
@@ -40,7 +35,6 @@ function recordName(value: Args, names: Names, object?: unknown): string {
   return label === 'the record' ? `${of} record` : `${of} ${label}`;
 }
 
-/** The record's own name where there is one, else a generic phrase. */
 const recordTitle = (value: Args, names: Names, object?: unknown) =>
   recordLabel(text(value.record), names) === 'the record'
     ? text(value.object ?? object) || 'Record'
@@ -48,7 +42,6 @@ const recordTitle = (value: Args, names: Names, object?: unknown) =>
 
 function fieldRows(value: unknown, names: Names = {}): Row[] {
   return Object.entries(record(value)).map(([label, v]) => {
-    // A lookup typed as an id reads as the record it points at.
     const shown =
       v === null
         ? '(cleared)'
@@ -67,7 +60,6 @@ const related = (args: Args, names: Names) =>
     .map((entry) => recordName(entry, names))
     .filter(Boolean);
 
-/** A person given as an id (or a name): the looked-up name, the typed name, or a generic phrase. */
 function personLabel(value: string, names: Names): string {
   if (!isId(value)) return value;
   return named(names, 'user', value) || 'a Salesforce user';

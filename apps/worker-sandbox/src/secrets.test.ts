@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The resolver's refusals, each by name: unknown secret, unknown field,
- * page on a host the secret is not scoped to, locked; and the one path
- * that yields a value, which also records the use.
- */
 
 jest.mock('./secrets-store', () => ({
   getSecretByName: jest.fn(),

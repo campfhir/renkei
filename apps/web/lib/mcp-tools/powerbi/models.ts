@@ -1,14 +1,12 @@
 /**
- * The powerbi_ reads of semantic models: which a workspace holds, what one
- * is made of (tables, columns, measures, relationships), a DAX query
- * against it, and a query shown to the person as a live chart
- * (powerbi_show_visual: the rows ride in the result's structuredContent and
- * the thread draws them, lib/mockups/chart.ts). Queries run as the person, so Power BI's row-level security
- * and their Build permission decide what comes back.
+ * security: these are the tools that return a model's data, to whatever AI
+ * model the person is talking to. They stand on a scope an org admin has to
+ * tick (lib/powerbi-scopes.ts).
  *
- * These are the tools that return a model's DATA, to whatever AI model the
- * person is talking to; they stand on a scope an org admin has to tick
- * (lib/powerbi-scopes.ts).
+ * invariant: queries run as the person, so Power BI's row-level security and
+ * their Build permission decide what comes back. The rows of
+ * powerbi_show_visual ride in the result's structuredContent and the thread
+ * draws them (lib/mockups/chart.ts).
  */
 
 import { z } from 'zod';
@@ -52,10 +50,9 @@ const modelField = z
     'The semantic model: its id (a report names it as its semantic model) or its exact name.'
   );
 
-/** Rows a query returns unless asked otherwise, and the most it may be asked for. */
 const DEFAULT_ROWS = 100;
 const MAX_ROWS = 1000;
-/** The most text one answer carries; rows past it are cut and said to be. */
+
 const MAX_ANSWER_CHARS = 60_000;
 
 const QUERY_HELP =
@@ -77,14 +74,15 @@ async function query(
     dax,
     maxRows
   );
-  // A query's own mistake is the asker's to fix, not a refusal worth a log line.
+  // why: a query's own mistake is the asker's to fix, not a refusal worth a
+  // log line.
   if (!outcome.ok && outcome.code !== 'QueryError') {
     await logRefusal(context, `query of semantic model "${model.name}"`, outcome);
   }
   return outcome;
 }
 
-/** A table's rows as records keyed by bare, lower-case column name: `[Name]` → `name`. */
+/** example: a column `[Name]` is keyed `name`, bare and lower-case. */
 function records(table: DaxTable | undefined): Record<string, string>[] {
   if (!table) return [];
   const keys = table.columns.map((column) =>
@@ -104,10 +102,6 @@ const oneLine = (text: string, max: number) => {
 
 const hidden = (row: Record<string, string>) => (row.ishidden === 'true' ? ' (hidden)' : '');
 
-/**
- * What a model is made of, from the INFO.VIEW functions: its tables, each
- * with its columns and measures, then its relationships.
- */
 function schemaText(tables: DaxTable[]): string {
   const [tableRows, columnRows, measureRows, relationshipRows] = tables.map(records);
   const lines: string[] = [];
@@ -144,12 +138,12 @@ function schemaText(tables: DaxTable[]): string {
   return lines.join('\n');
 }
 
-/** The lesser description, when the INFO functions are not to be had: tables and columns. */
+/** why: the lesser description, for when the INFO functions are not to be had. */
 function statisticsText(table: DaxTable | undefined): string {
   const byTable = new Map<string, string[]>();
   for (const row of records(table)) {
     const name = row['table name'];
-    // Power BI's own row-number columns are not something to query.
+    // vendor: Power BI's own row-number columns are not something to query.
     if (!name || row['column name'].startsWith('RowNumber-')) continue;
     byTable.set(name, [
       ...(byTable.get(name) ?? []),
@@ -224,8 +218,8 @@ export async function registerModelTools(
       if (typeof model === 'string') return errText(model);
 
       const path = `${scopePath(workspace)}/datasets/${model.id}`;
-      // Neither is served for every model (refresh history wants write
-      // permission, parameters a model Power BI can read them from).
+      // vendor: neither is served for every model (refresh history wants
+      // write permission, parameters a model Power BI can read them from).
       const [refreshes, parameters] = await Promise.all([
         powerbiListing(context, access, `${path}/refreshes?$top=1`),
         powerbiListing(context, access, `${path}/parameters`),
@@ -253,7 +247,8 @@ export async function registerModelTools(
         );
       }
 
-      // One table per EVALUATE, in this order; only the Arrow call takes INFO functions.
+      // vendor: one table per EVALUATE, in this order; only the Arrow call
+      // takes INFO functions.
       const schema = await query(
         context,
         access,
@@ -338,7 +333,8 @@ export async function registerModelTools(
       let cut = outcome.truncated;
       let room = MAX_ANSWER_CHARS;
       for (const table of outcome.tables) {
-        // Whole rows only: drop from the end until the table fits what is left.
+        // invariant: whole rows only. They are dropped from the end until the
+        // table fits what is left.
         let rows = table.rows;
         let text = daxTableText({ columns: table.columns, rows });
         while (text.length > room && rows.length > 0) {
@@ -428,7 +424,8 @@ export async function registerModelTools(
         );
       }
       const columns = daxColumnLabels(table.columns);
-      // The same check the page that draws it makes, so what is shown can be drawn.
+      // why: the same check the page that draws it makes, so what is shown
+      // can be drawn.
       const shown = chartToolResult(
         {
           kind,

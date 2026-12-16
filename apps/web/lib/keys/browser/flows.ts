@@ -1,23 +1,8 @@
 /**
- * The browser's side of the key design (docs/delegate-key-design.md), as
- * the flows a page runs:
- *
- *   enroll     — generate the user key, the keypair and the automation
- *                key; wrap the latter two under the user key; seal the
- *                user key (session) and the automation key (automation) to
- *                every live delegate instance; post it all; keep the user
- *                key on this device. The key is returned once for showing.
- *   delegate   — with the user key on this device: open the automation key
- *                from its wrapping, seal both to the live instances, post.
- *   rotate     — a new user key: re-wrap the private and automation keys
- *                under it, seal it, post; keep the new key on this device.
- *   adopt      — a key typed in, or received from another device: check it
- *                opens the wrappings, keep it on this device, delegate.
- *   devices    — ask another device for the key, or answer an ask.
- *
- * Every secret here lives in this tab's memory for the length of a call
- * and on this device under the device key; what goes over the wire is
- * wrappings and sealed boxes.
+ * security: every secret here lives in this tab's memory for the length of
+ * a call and on this device under the device key
+ * (docs/delegate-key-design.md). What goes over the wire is wrappings and
+ * sealed boxes.
  */
 
 import {
@@ -48,29 +33,29 @@ export interface SealedDelegation {
   sealedKey: string;
 }
 
-/** A delegate instance this browser has not sealed to before, as the person is shown it. */
 export interface UnknownInstance {
   id: string;
   publicKey: string;
-  /** The key's fingerprint: ten base32 characters of its SHA-256, as the delegate logs it at boot. */
+  /** invariant: ten base32 characters of the key's SHA-256, as the delegate logs it at boot. */
   fingerprint: string;
 }
 
 export interface FlowFailure {
   code: string;
   error: string;
-  /** For `untrusted_instances`: what the person is asked to confirm. */
+  /** invariant: set for `untrusted_instances`: what the person is asked to confirm. */
   unknown?: UnknownInstance[];
 }
 
 /**
- * Which delegate am I sealing to? (docs/delegate-key-design.md.) The web app
- * hands this browser a list of instance public keys, and a compromised web
- * app would hand it one of its own. So the browser remembers the instance
- * keys it has sealed to (trust on first use) and takes a NEW key without
- * asking only when the list is signed by a deployment signing key it already
- * trusts. Anything else is handed back as `untrusted_instances` with the
- * fingerprints, and the page asks the person before a single byte is sealed.
+ * security: the web app hands this browser a list of instance public keys,
+ * and a compromised web app would hand it one of its own
+ * (docs/delegate-key-design.md, "Which delegate am I sealing to?"). So the
+ * browser remembers the instance keys it has sealed to (trust on first
+ * use) and takes a new key without asking only when the list is signed by
+ * a deployment signing key it already trusts. Anything else is handed back
+ * as `untrusted_instances` with the fingerprints, and the page asks the
+ * person before a single byte is sealed.
  */
 export async function checkInstanceTrust(
   status: KeyStatusView
@@ -78,7 +63,7 @@ export async function checkInstanceTrust(
   const trust = await loadInstanceTrust();
   const keys = status.instances.map((instance) => instance.publicKey);
   if (!trust) {
-    // First use on this browser: whatever is here is what it will hold to.
+    // security: first use on this browser: whatever is here is what it will hold to.
     await trustInstances(keys, status.instanceSigningKey);
     return { ok: true };
   }
@@ -125,7 +110,6 @@ export async function checkInstanceTrust(
   };
 }
 
-/** The person confirmed the unknown instances: remember them (and the signing key that came with them). */
 export async function confirmInstanceTrust(
   status: KeyStatusView,
   unknown: UnknownInstance[]
@@ -136,7 +120,6 @@ export async function confirmInstanceTrust(
   );
 }
 
-/** A flow refused in the browser, before any request: logged, then handed back to show. */
 function refused(code: string, error: string): FlowFailure {
   clientLogger.warn('keys', error, undefined, { code });
   return { code, error };
@@ -187,7 +170,7 @@ async function sealToInstances(
   return out;
 }
 
-/** The automation key, from its wrapping under the user key; null when the key is not theirs. */
+/** invariant: null when the user key does not open the wrapping, so is not this account's. */
 export async function automationKeyOf(
   status: KeyStatusView,
   userKey: Uint8Array
@@ -198,12 +181,11 @@ export async function automationKeyOf(
 }
 
 export interface EnrollOutcome {
-  /** The key as the person writes it down. */
+  /** invariant: the key as the person writes it down. */
   shown: string;
   userKey: Uint8Array;
 }
 
-/** First sign-in: see the module comment. */
 export async function enrollInBrowser(
   status: KeyStatusView,
   options: { passphrase?: string; automationDays?: number } = {}
@@ -234,7 +216,6 @@ export async function enrollInBrowser(
   return { ok: true, outcome: { shown: formatUserKey(userKey), userKey } };
 }
 
-/** A later sign-in or a re-seal: fresh delegations from the key this device holds. */
 export async function delegateInBrowser(
   status: KeyStatusView,
   userKey: Uint8Array,
@@ -252,8 +233,8 @@ export async function delegateInBrowser(
   }
   const session = await sealToInstances(status.instances, userKey);
   if (session.length === 0) {
-    // Nothing to seal to: the delegate refuses an empty list rather than
-    // drop this session's rows, so say why here instead of asking.
+    // why: the delegate refuses an empty list rather than drop this
+    // session's rows, so say why here instead of asking.
     return {
       ok: false,
       failure: refused('no_instances', 'No key service is running to hold your key.'),
@@ -267,7 +248,6 @@ export async function delegateInBrowser(
   return answer.ok ? { ok: true } : answer;
 }
 
-/** A new user key for this person; the old one is read from this device. */
 export async function rotateInBrowser(
   status: KeyStatusView,
   options: { automationDays?: number } = {}
@@ -304,7 +284,7 @@ export async function rotateInBrowser(
   return { ok: true, outcome: { shown: formatUserKey(next), userKey: next } };
 }
 
-/** A key typed in (or received): it must open the account's wrappings before this device keeps it. */
+/** security: a key typed in or received must open the account's wrappings before this device keeps it. */
 export async function adoptKeyInBrowser(
   status: KeyStatusView,
   candidate: Uint8Array
@@ -338,14 +318,14 @@ export function parseTypedKey(
 export interface DeviceAsk {
   id: string;
   code: string;
-  /** This device's ephemeral private half, kept in memory until the answer arrives. */
+  /** security: this device's ephemeral private half, kept in memory only, until the answer arrives. */
   privateKey: Uint8Array<ArrayBuffer>;
   publicKey: Uint8Array<ArrayBuffer>;
 }
 
-/** This device asks the person's other devices for the key. */
-export async function askOtherDevices(
-): Promise<{ ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }> {
+export async function askOtherDevices(): Promise<
+  { ok: true; ask: DeviceAsk } | { ok: false; failure: FlowFailure }
+> {
   const pair = await generateKeyPair();
   const answer = await post(`/api/keys/devices`, {
     publicKey: bytesToBase64(pair.publicKey),
@@ -358,7 +338,7 @@ export async function askOtherDevices(
   return { ok: true, ask: { id, code, privateKey: pair.privateKey, publicKey: pair.publicKey } };
 }
 
-/** Poll an ask: the key once another device sealed it to us, 'expired', or null while waiting. */
+/** invariant: null means still waiting. */
 export async function pollDeviceAsk(
   ask: DeviceAsk
 ): Promise<Uint8Array | 'expired' | 'gone' | null> {
@@ -382,10 +362,10 @@ export async function pollDeviceAsk(
 }
 
 /**
- * An enrolled device answers an ask: the person types the code the asking
- * device shows, this device reads the ask's public key against it and
- * posts the user key sealed to that public key, with the code again. A
- * wrong code is refused by the server, which counts it.
+ * security: the person types the code the asking device shows. This
+ * device reads the ask's public key against it and posts the user key
+ * sealed to that public key, with the code again. A wrong code is refused
+ * by the server, which counts it.
  */
 export async function approveDeviceAsk(
   requestId: string,
@@ -449,8 +429,9 @@ export async function denyDeviceAsk(requestId: string): Promise<void> {
   await post(`/api/keys/devices/${requestId}`, {}, 'DELETE');
 }
 
-export async function revokeAutomationInBrowser(
-): Promise<{ ok: true } | { ok: false; failure: FlowFailure }> {
+export async function revokeAutomationInBrowser(): Promise<
+  { ok: true } | { ok: false; failure: FlowFailure }
+> {
   const answer = await post(`/api/keys/automation`, {}, 'DELETE');
   return answer.ok ? { ok: true } : answer;
 }
@@ -465,7 +446,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-/** The status route's JSON, read field by field. */
 export function parseKeyStatus(json: unknown): KeyStatusView | null {
   if (typeof json !== 'object' || json === null) return null;
   const record: Record<string, unknown> = Object.fromEntries(Object.entries(json));

@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Worklog (time tracking) tools for Jira MCP.
- * List, create, and manage time tracking entries on issues.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -22,7 +18,6 @@ export async function registerWorklogTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_worklogs
   server.registerTool(
     'jira_list_worklogs',
     {
@@ -66,7 +61,8 @@ export async function registerWorklogTools(
             const author = w.author?.displayName || 'Unknown';
             const duration = w.timeSpent || 'N/A';
             const started = w.started ? new Date(w.started).toLocaleDateString() : 'N/A';
-            // Worklog comments are ADF documents — flattened, not stringified.
+            // vendor: worklog comments are ADF documents, so they are
+            // flattened, not stringified.
             return `• ${author}: ${duration} (${started}) (ID: ${w.id})${w.comment ? ` - ${adfToMarkdown(w.comment)}` : ''}`;
           }),
         ];
@@ -97,9 +93,9 @@ export async function registerWorklogTools(
     }
   );
 
-  // jira_bulk_get_worklogs — the "worklogs for a whole sprint" answer in one
-  // HTTP call: search/jql returns each issue's embedded worklog list (first
-  // 20 entries, with a total marker) plus its aggregate timetracking.
+  // vendor: search/jql returns each issue's embedded worklog list (first 20
+  // entries, with a total marker) plus its aggregate timetracking, which
+  // answers "worklogs for a whole sprint" in one HTTP call.
   server.registerTool(
     'jira_bulk_get_worklogs',
     {
@@ -215,7 +211,6 @@ export async function registerWorklogTools(
     }
   );
 
-  // jira_create_worklog
   server.registerTool(
     'jira_create_worklog',
     {
@@ -260,7 +255,7 @@ export async function registerWorklogTools(
         };
 
         if (comment) {
-          // The v3 worklog API takes ADF here, not a plain string.
+          // vendor: the v3 worklog API takes ADF here, not a plain string.
           body.comment = markdownToAdf(comment as string);
         }
         if (started) {
@@ -298,7 +293,6 @@ export async function registerWorklogTools(
     }
   );
 
-  // jira_delete_worklog
   server.registerTool(
     'jira_delete_worklog',
     {

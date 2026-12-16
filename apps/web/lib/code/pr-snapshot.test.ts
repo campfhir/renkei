@@ -1,5 +1,3 @@
-/** How the host's check and review vocabularies read as one. */
-
 import { commitStatusState, githubCheckRunState, latestReviews } from './pr-snapshot';
 
 describe('githubCheckRunState', () => {

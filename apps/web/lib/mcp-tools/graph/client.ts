@@ -1,22 +1,19 @@
 /**
- * Microsoft Graph access for the SharePoint, OneDrive, Teams and OneNote tool
- * namespaces.
+ * why: the shape follows outlook/index.ts's private helpers rather than
+ * @renkei/connector-microsoft's graphRequest: MCP tools return
+ * human-readable error strings to an LLM, not Result types, and they log
+ * with the request context attached. Outlook is not migrated onto this in
+ * the same change: it is 3000 lines with three test files pinned to its
+ * internals, and that is a separate, test-covered move.
  *
- * The shape follows outlook/index.ts's private helpers rather than
- * @renkei/connector-microsoft's graphRequest: MCP tools return human-readable
- * error strings to an LLM, not Result types, and they log with the request
- * context attached. Outlook is NOT migrated onto this in the same change —
- * it is 3000 lines with three test files pinned to its internals, and that is
- * a separate, test-covered move.
+ * invariant: access is resolved fresh on every call, never captured in a
+ * handler closure. A tool registered at connect time may be invoked an hour
+ * later, by which point the grant may have been revoked or reconnected.
  *
- * Access is resolved fresh on every call, never captured in a handler
- * closure: a tool registered at connect time may be invoked an hour later,
- * by which point the grant may have been revoked or reconnected.
- *
- * No token is read here (docs/delegate-key-design.md, "Phase 1 as built"):
- * the delegate worker holds the Microsoft grant, and what a caller gets is
- * an `AuthedFetch` that the delegate authenticates, refreshes and retries
- * once on a 401. The web process never sees an access token.
+ * security: no token is read here (docs/delegate-key-design.md, "Phase 1 as
+ * built"). The delegate worker holds the Microsoft grant, and what a caller
+ * gets is an `AuthedFetch` that the delegate authenticates, refreshes and
+ * retries once on a 401. The web process never sees an access token.
  */
 
 import {
@@ -35,34 +32,31 @@ import { REQUEST_TIMEOUT_MS, UPLOAD_TIMEOUT_MS, isTimeoutError } from '../fetch-
 
 const LABEL = 'Microsoft';
 /**
- * All these calls need of their caller.
- *
- * Narrower than MCPToolContext, which an MCPToolContext satisfies
- * structurally, so the tools pass themselves unchanged — and a plain web
- * route can call Graph without inventing an Atlassian access token, a cloud
- * id and a JQL limit it has no use for. The connectors page manages the same
- * watches the MCP tools do, so it needs the same client, not a second one.
+ * why: narrower than MCPToolContext, which satisfies it structurally, so the
+ * tools pass themselves unchanged and a plain web route can call Graph
+ * without inventing an Atlassian access token, a cloud id and a JQL limit
+ * it has no use for. The connectors page manages the same watches the MCP
+ * tools do, so it needs the same client, not a second one.
  */
 export interface GraphCallContext extends CallerContext {
-  /** The caller's OIDC subject — whose grant is used. */
+  /** invariant: the caller's OIDC subject, whose grant is used. */
   subject?: string;
   /**
-   * Public origin. No longer needed to reach Graph (the delegate refreshes
-   * the grant itself), but an MCPToolContext carries it and callers still
-   * pass it, so it stays accepted.
+   * why: no longer needed to reach Graph (the delegate refreshes the grant
+   * itself), but an MCPToolContext carries it and callers still pass it, so
+   * it stays accepted.
    */
   origin?: string;
 }
 
 export interface GraphAccess {
-  /** `fetch` on the caller's own Microsoft grant; the delegate supplies the credential. */
   auth: AuthedFetch;
   upn: string | null;
   /**
-   * The Microsoft account whose grant `auth` rides on. A content watch
-   * records it so the worker knows which grant to poll with, and getting it
-   * from the same lookup that produced the fetcher is what keeps the two
-   * from disagreeing.
+   * invariant: the Microsoft account whose grant `auth` rides on. A content
+   * watch records it so the worker knows which grant to poll with, and
+   * getting it from the same lookup that produced the fetcher is what keeps
+   * the two from disagreeing.
    */
   accountId: string;
 }
@@ -86,7 +80,6 @@ export function describeStatus(status: number, retryAfter: number | null = null)
   return `Microsoft Graph answered ${status}`;
 }
 
-/** The sentence for a request that never got an answer. */
 function describeFetchFailure(error: unknown, timeoutMs: number): string {
   if (isTimeoutError(error)) return `graph.microsoft.com timed out after ${timeoutMs}ms`;
   if (error instanceof GateTimeoutError) {
@@ -100,9 +93,8 @@ function truncateForLog(text: string): string {
 }
 
 /**
- * The calling user's Graph access: a fetcher on their Microsoft grant plus
- * what the grant recorded about them. Returns a human-readable string on
- * failure so a handler can hand it straight back to the model.
+ * invariant: a string is the failure, readable enough for a handler to hand
+ * straight back to the model.
  */
 export async function resolveGraphAccess(context: GraphCallContext): Promise<GraphAccess | string> {
   if (!context.subject) return 'No signed-in identity on this request.';
@@ -110,10 +102,9 @@ export async function resolveGraphAccess(context: GraphCallContext): Promise<Gra
 }
 
 /**
- * Graph access on one of the organization's Microsoft sign-ins (a
- * SharePoint organization account), by the service account's id: for a
- * caller who has no SharePoint of their own and was let through to it
- * (lib/organization-accounts/connection.ts decides that, never this).
+ * security: for a caller who has no SharePoint of their own and was let
+ * through to one of the organization's Microsoft sign-ins.
+ * lib/organization-accounts/connection.ts decides that, never this.
  */
 export async function resolveOrganizationGraphAccess(
   context: GraphCallContext,
@@ -179,7 +170,7 @@ async function graphCall(
     return { ok: false, error: describeFetchFailure(error, REQUEST_TIMEOUT_MS) };
   }
 
-  // The delegate answering for itself (no grant, revoked, refresh failed)
+  // why: the delegate answering for itself (no grant, revoked, refresh failed)
   // is not a Graph status, and the status words would mislead.
   const refused = refusalTextOf(response, LABEL);
   if (refused) return { ok: false, error: refused };
@@ -201,7 +192,7 @@ async function graphCall(
     };
   }
 
-  // 202 (accepted, e.g. copy) and 204 (deleted) carry no body.
+  // vendor: 202 (accepted, e.g. copy) and 204 (deleted) carry no body.
   if (!responseBody) return { ok: true, body: {} };
   let parsed: unknown;
   try {
@@ -250,7 +241,7 @@ export const graphDelete = (
   path: string
 ): Promise<GraphResult> => graphCall(context, auth, 'DELETE', path);
 
-/** Upload raw bytes; Graph wants the body unwrapped, not JSON. */
+/** vendor: Graph wants the uploaded body unwrapped, not JSON. */
 export async function graphPutContent(
   context: GraphCallContext,
   auth: AuthedFetch,
@@ -258,10 +249,10 @@ export async function graphPutContent(
   bytes: Uint8Array,
   contentType: string
 ): Promise<GraphResult> {
-  // Copy into a view with a plain ArrayBuffer behind it. Passing `bytes`
+  // why: copy into a view with a plain ArrayBuffer behind it. Passing `bytes`
   // straight through fails to typecheck (a Uint8Array may be backed by a
   // SharedArrayBuffer), and passing `bytes.buffer` would upload the whole
-  // backing buffer — trailing garbage included — whenever the array is a
+  // backing buffer, trailing garbage included, whenever the array is a
   // view into something larger. Uploads are size-capped, so the copy is cheap.
   const body = new Uint8Array(bytes.byteLength);
   body.set(bytes);
@@ -304,14 +295,13 @@ export async function graphPutContent(
       return { ok: true, body: { ...parsed } };
     }
   } catch {
-    // An empty or non-JSON 200 is still a successful upload.
+    // why: an empty or non-JSON 200 is still a successful upload.
   }
   return { ok: true, body: {} };
 }
 
 /**
- * A Graph resource whose body is not JSON — a OneNote page's HTML, say.
- * Same error handling as the JSON verbs; the body comes back as text.
+ * vendor: some Graph resources answer a body that is not JSON, a OneNote page's HTML, say.
  */
 export async function graphGetText(
   context: GraphCallContext,
@@ -347,9 +337,9 @@ export async function graphGetText(
 }
 
 /**
- * POST a body that is not JSON — a OneNote page is created from HTML — and
- * read the JSON Graph answers with. The JSON verbs above always serialize
- * their body, which is right for everything else.
+ * vendor: a OneNote page is created from HTML, a body that is not JSON. The
+ * JSON verbs above always serialize their body, which is right for
+ * everything else.
  */
 export async function graphPostText(
   context: GraphCallContext,
@@ -396,18 +386,17 @@ export async function graphPostText(
       return { ok: true, body: { ...parsed } };
     }
   } catch {
-    // A non-JSON 2xx is still a success; the caller sees an empty body.
+    // why: a non-JSON 2xx is still a success; the caller sees an empty body.
   }
   return { ok: true, body: {} };
 }
 
 /**
- * The pre-authenticated download URL for a file, via `GET …/content` with the
- * 302 caught by hand instead of followed. Graph sometimes omits the
- * `@microsoft.graph.downloadUrl` annotation from item metadata — seen on
- * items shared from another drive — while /content still redirects fine, so
- * this is the fallback when the annotation is missing (the same dual path
- * @renkei/connector-microsoft's graphDownload takes to fetch bytes).
+ * vendor: Graph sometimes omits the `@microsoft.graph.downloadUrl`
+ * annotation from item metadata (seen on items shared from another drive)
+ * while `GET …/content` still redirects fine. So this catches that 302 by
+ * hand as the fallback when the annotation is missing, the same dual path
+ * @renkei/connector-microsoft's graphDownload takes to fetch bytes.
  */
 export async function graphContentDownloadUrl(
   context: GraphCallContext,
@@ -418,7 +407,7 @@ export async function graphContentDownloadUrl(
   const path = `/drives/${driveId}/items/${itemId}/content`;
   let response: Response;
   try {
-    // `redirect: 'manual'` reaches the delegate, which hands the 302 back
+    // why: `redirect: 'manual'` reaches the delegate, which hands the 302 back
     // untouched instead of following it.
     response = await graphFetch(auth, path, {
       redirect: 'manual',
@@ -452,8 +441,6 @@ export async function graphContentDownloadUrl(
   };
 }
 
-// ——— shared shaping helpers ———
-
 export function values(body: Record<string, unknown>): Record<string, unknown>[] {
   const list = body.value;
   if (!Array.isArray(list)) return [];
@@ -486,7 +473,6 @@ export function errText(text: string): {
   return { content: [{ type: 'text', text }], isError: true };
 }
 
-/** Human byte size for listings. */
 export function byteSize(bytes: number | null): string {
   if (bytes === null) return '';
   if (bytes < 1024) return `${bytes} B`;

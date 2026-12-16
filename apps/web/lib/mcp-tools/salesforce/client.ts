@@ -1,26 +1,23 @@
 /**
- * Salesforce REST client, over the caller's own grant on the organization's
- * Salesforce app. Each call resolves its access fresh (the GitHub/Entra
- * shape); the token itself lives in the delegate, which attaches it,
- * refreshes it, retries a 401 once, and lets it travel to the org's own My
- * Domain alone (docs/delegate-key-design.md, apps/worker-delegate).
+ * security: the token lives in the delegate, which attaches it, refreshes
+ * it, retries a 401 once, and lets it travel to the org's own My Domain
+ * alone (docs/delegate-key-design.md, apps/worker-delegate). Every path is
+ * built with `dataPath`, the pinned API version, and goes to the instance
+ * the grant recorded, which the callback checked is the configured org.
  *
- * Every path is built with `dataPath` — the pinned API version, v68.0 — and
- * goes to the instance the grant recorded, which the callback checked is
- * the configured org.
+ * why: Salesforce's error answer, an array of `{message, errorCode,
+ * fields}`, is returned to the model verbatim, because the admin who wrote
+ * a validation rule wrote that message for exactly this person.
  *
- * Salesforce's error answer is an array of `{message, errorCode, fields}`;
- * it is returned to the model verbatim (the message, the code, and the
- * fields a validation rule is attached to), because the admin who wrote a
- * validation rule wrote that message for exactly this person.
- *
- * The org's API calls are a shared daily pool (every integration the
+ * why: the org's API calls are a shared daily pool (every integration the
  * customer runs draws on it), so each answer's `Sforce-Limit-Info` header
- * is kept per org, and read TOOLS refuse once the org has used
- * API_BUDGET_FRACTION of its allowance. Writes still go through, including
- * the reads a write makes (the record before, the record after): the
- * budget is a property of the tool being run — read tools resolve their
- * access through `readAccess`, which refuses — not of the HTTP method.
+ * is kept per org, and read tools refuse once the org has used
+ * API_BUDGET_FRACTION of its allowance.
+ *
+ * invariant: the budget is a property of the tool being run, not of the
+ * HTTP method. Read tools resolve their access through `readAccess`, which
+ * refuses; writes still go through, including the reads a write makes (the
+ * record before, the record after).
  */
 
 import { dataPath, type DataPolicy } from '@renkei/connector-salesforce';
@@ -39,41 +36,39 @@ import { REQUEST_TIMEOUT_MS, isTimeoutError, timeoutSignal } from '../fetch-guar
 
 const LABEL = 'Salesforce';
 
-/** Read tools stop once the org has used this much of its daily API allowance. */
+/** invariant: the share of the org's daily API allowance past which read tools stop. */
 export const API_BUDGET_FRACTION = 0.8;
 
 export interface SalesforceAccess {
-  /** `fetch` on the caller's own grant; the delegate supplies the credential. */
+  /** security: `fetch` on the caller's own grant; the delegate supplies the credential. */
   auth: AuthedFetch;
-  /** `<orgId>/<userId>`. */
+  /** example: `<orgId>/<userId>`. */
   accountId: string;
   orgId: string;
   userId: string;
-  /** The org's My Domain origin — the one host this grant's token goes to. */
+  /** security: the org's My Domain origin, the one host this grant's token goes to. */
   instanceUrl: string;
   username: string;
-  /** The Salesforce connector (org) this call acts in. */
+  /** invariant: the Salesforce connector (org) this call acts in. */
   connector: string;
   connectorName: string;
   sandbox: boolean;
-  /** What this connector keeps away from the model (policy.ts). */
+  /** invariant: what this connector keeps away from the model (policy.ts). */
   policy: DataPolicy;
 }
 
-/** What the request wrapper needs of its caller — an MCPToolContext satisfies it. */
 export interface SalesforceCallContext extends CallerContext {
   subject?: string;
-  /** The only orgs the caller's token may reach (MCPToolContext); absent = every one. */
+  /** security: the only orgs the caller's token may reach; absent means every one. */
   connectorInstances?: readonly string[];
-  /** Who a shared bot's task is for, when not `subject` (MCPToolContext). */
+  /** invariant: who a shared bot's task is for, when not `subject`. */
   askedBy?: string | null;
 }
 
 /**
- * The caller's connection to the org this call acts in (org-choice.ts):
- * the org asked for in `orgCall`, checked against the tool's capability.
- * The admin connector resolves the same way, on its own connectors, grants
- * and capability map.
+ * invariant: the org asked for in `orgCall` is checked against the tool's
+ * capability (org-choice.ts). The admin connector resolves the same way,
+ * on its own connectors, grants and capability map.
  */
 export async function resolveSalesforceAccess(
   context: SalesforceCallContext,
@@ -82,14 +77,14 @@ export async function resolveSalesforceAccess(
 ): Promise<SalesforceAccess | string> {
   if (!context.subject) return 'No signed-in identity on this request.';
   const call = orgCall.getStore();
-  // Only the orgs open to this person: one kept to an audience they are
-  // not in is refused as an org that is not set up (open-orgs.ts).
+  // security: an org kept to an audience this person is not in is refused
+  // as an org that is not set up (open-orgs.ts).
   const connectors = await orgsOpenTo(
     { subject: context.subject, connectorInstances: context.connectorInstances },
     kind
   );
   const own = await listSalesforceConnections(context.subject, connectors, kind.provider);
-  // The organization's account stands in for an org the person has not
+  // why: the organization's account stands in for an org the person has not
   // connected themselves (lib/organization-accounts/salesforce.ts).
   const connections =
     kind.key === SALESFORCE_CRM_KIND.key
@@ -122,7 +117,8 @@ export async function resolveSalesforceAccess(
     accountId: described.val.accountId,
     orgId: metadata.orgId,
     userId: metadata.userId,
-    // The connector's My Domain, which the callback checked the grant's org is.
+    // security: the connector's My Domain, which the callback checked the
+    // grant's org is.
     instanceUrl: choice.org.myDomain,
     username: metadata.username,
     connector: choice.org.key,
@@ -142,37 +138,33 @@ export type SalesforceResult =
   | { ok: true; status: number; body: unknown }
   | {
       ok: false;
-      /** The whole story for the model: Salesforce's own words where it gave them. */
+      /** invariant: the whole story for the model, in Salesforce's own words where it gave them. */
       error: string;
       status?: number;
       errors: SalesforceError[];
     };
 
-// ——— the org's API budget ———
-
 const usageByOrg = new Map<string, { used: number; max: number; at: number }>();
 const USAGE_TTL_MS = 15 * 60_000;
 
-/** `api-usage=25/15000` from an answer's Sforce-Limit-Info header. */
+/** example: `api-usage=25/15000` in an answer's Sforce-Limit-Info header. */
 export function parseLimitInfo(header: string | null): { used: number; max: number } | null {
   const match = header ? /api-usage=(\d+)\/(\d+)/.exec(header) : null;
   return match ? { used: Number(match[1]), max: Number(match[2]) } : null;
 }
 
-/** The org's last-seen API usage, when recent. */
 export function apiUsage(orgId: string): { used: number; max: number } | null {
   const seen = usageByOrg.get(orgId);
   return seen && Date.now() - seen.at < USAGE_TTL_MS ? { used: seen.used, max: seen.max } : null;
 }
 
-/** Test hook: forget what the client has seen. */
 export function resetApiUsage(): void {
   usageByOrg.clear();
 }
 
 /**
- * The access a READ tool runs on, or why not: the grant's own refusal, or
- * the org's API budget being mostly spent. Write tools resolve plainly.
+ * invariant: only a read tool resolves its access here, and is refused
+ * once the org's API budget is mostly spent. Write tools resolve plainly.
  */
 export async function readAccess(auth: {
   resolve(): Promise<SalesforceAccess | string>;
@@ -192,8 +184,6 @@ function budgetRefusal(orgId: string): string | null {
   );
 }
 
-// ——— the request ———
-
 function errorsOf(body: unknown): SalesforceError[] {
   const list = Array.isArray(body) ? body : [body];
   return list
@@ -206,7 +196,7 @@ function errorsOf(body: unknown): SalesforceError[] {
     }));
 }
 
-/** Salesforce's own errors, one per line: `CODE: message (field: X, Y)`. */
+/** example: `CODE: message (field: X, Y)`, one error per line. */
 export function describeErrors(errors: SalesforceError[]): string {
   return errors
     .map(
@@ -244,10 +234,10 @@ function truncateForLog(text: string): string {
 }
 
 /**
- * One Salesforce call. `path` is either a data path under the pinned
- * version (`/sobjects/Account`, `/query?q=…`) or an absolute path the API
- * handed back (`/services/data/v68.0/query/01g…` from nextRecordsUrl).
- * Empty answers (204) come back as `null`.
+ * invariant: `path` is either a data path under the pinned version
+ * (`/sobjects/Account`, `/query?q=…`) or an absolute path the API handed
+ * back (`/services/data/v68.0/query/01g…` from nextRecordsUrl). An empty
+ * answer (204) comes back as `null`.
  */
 export async function sfRequest(
   context: SalesforceCallContext,
@@ -308,7 +298,7 @@ export async function sfRequest(
   try {
     parsed = text ? JSON.parse(text) : null;
   } catch {
-    // Not JSON — the status decides what the caller hears.
+    // why: not JSON, so the status decides what the caller hears.
   }
   if (!response.ok) {
     const errors = errorsOf(parsed);
@@ -331,9 +321,9 @@ export async function sfRequest(
 }
 
 /**
- * A binary resource (a file version's VersionData) as bytes, refused past
- * `maxBytes` — on the declared length first, so an oversized file is never
- * held in memory, then on the bytes, since Content-Length is optional.
+ * why: refused past `maxBytes` on the declared length first, so an
+ * oversized file is never held in memory, then on the bytes, since
+ * Content-Length is optional.
  */
 export async function sfDownload(
   context: SalesforceCallContext,
@@ -367,7 +357,7 @@ export async function sfDownload(
     try {
       parsed = text ? JSON.parse(text) : null;
     } catch {
-      // The status decides.
+      // why: not JSON, so the status decides.
     }
     logger.warn(
       "Salesforce answered {status} to {caller}'s download of {path}; no bytes were read",
@@ -409,10 +399,9 @@ export const sfGet = (
 ): Promise<SalesforceResult> => sfRequest(context, access, 'GET', path);
 
 /**
- * One SOQL page: the records with their `attributes` dropped, and the
- * cursor to the next. Not filtered by the connector's data policy — for
- * queries the tools build themselves from a describe (already filtered);
- * a model-written query goes through policy.ts's sfQueryPolicy.
+ * security: not filtered by the connector's data policy. It is for queries
+ * the tools build themselves from a describe (already filtered); a
+ * model-written query goes through policy.ts's sfQueryPolicy.
  */
 export async function sfQuery(
   context: SalesforceCallContext,
@@ -426,7 +415,6 @@ export async function sfQuery(
   return page.ok ? { ...page, records: page.records.map(stripAttributes) } : page;
 }
 
-/** sfQuery with each record's `attributes` (its type) kept. */
 export async function sfQueryRaw(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -450,7 +438,6 @@ export async function sfQueryRaw(
   };
 }
 
-/** A record without Salesforce's `attributes` envelope, nested relationships included. */
 export function stripAttributes(record: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(record)) {
@@ -467,12 +454,10 @@ export function stripAttributes(record: Record<string, unknown>): Record<string,
   return out;
 }
 
-/** A link that opens the record in Salesforce (the org redirects `/<id>` to its record page). */
+/** vendor: the org redirects `/<id>` to the record's page. */
 export function recordUrl(access: SalesforceAccess, id: string): string {
   return `${access.instanceUrl}/${id}`;
 }
-
-// ——— shared shaping helpers ———
 
 export function textResult(text: string) {
   return { content: [{ type: 'text' as const, text }] };
@@ -504,7 +489,6 @@ export function strings(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
 }
 
-/** Compact JSON for the model: one level of indentation, no `attributes`. */
 export function json(value: unknown): string {
   return JSON.stringify(value, null, 1);
 }

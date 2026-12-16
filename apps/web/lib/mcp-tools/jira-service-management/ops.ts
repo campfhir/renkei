@@ -1,22 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * JSM Operations tools — alerts, maintenance windows, schedules, rotations,
- * on-call.
+ * why: how each call authenticates is an injected `JsmOpsAuth` (see
+ * ops-auth.ts), not something this file decides. Production passes
+ * `oauthJsmOpsAuth`; `ops.integration.test.ts` passes `patJsmOpsAuth` against a
+ * real sandbox. This file's code is identical either way.
  *
- * How each call authenticates is an injected `JsmOpsAuth` (see ops-auth.ts),
- * not something this file decides. Production always passes
- * `oauthJsmOpsAuth`, running every call through the same /ex/jira/{cloudId}
- * gateway as every other 3LO call in this codebase — spec vendored at
- * docs/jira-service-management-ops-rest-api-open-api-spec.json.
- * `ops.integration.test.ts` passes `patJsmOpsAuth` instead, against a real
- * sandbox. This file's own code is identical either way.
- *
- * The Ops API takes GRANULAR scopes only (read:ops-alert:… etc.), which ship
- * default-off in the connector's scope checkboxes — a 401/403 here means the
- * grant predates them or the Atlassian app lacks them, and the error says so
- * rather than leaving a bare status. Teams here are the OPS teams (GET
- * /v1/teams, read:ops-config scope) — the ones schedules, escalations and
- * routing rules hang off — not the separate Atlassian platform Teams API.
+ * vendor: the spec is vendored at
+ * docs/jira-service-management-ops-rest-api-open-api-spec.json. The Ops API
+ * takes granular scopes only (read:ops-alert:… etc.), which ship default-off in
+ * the connector's scope checkboxes, so a 401/403 here can mean the grant
+ * predates them or the Atlassian app lacks them. Teams here are the Ops teams
+ * (GET /v1/teams, read:ops-config scope), the ones schedules, escalations and
+ * routing rules hang off, not the separate Atlassian platform Teams API.
  */
 
 import { z } from 'zod';
@@ -51,9 +46,9 @@ function items(body: unknown): Record<string, unknown>[] {
 }
 
 async function describeOpsFailure(response: Response): Promise<string> {
-  // Always surface what Atlassian actually said — an earlier version replaced
-  // the body with a scope lecture on every 401/403, which sent a healthy
-  // token's owner off chasing scopes while the real reason sat in the
+  // why: always surface what Atlassian actually said. An earlier version
+  // replaced the body with a scope lecture on every 401/403, which sent a
+  // healthy token's owner off chasing scopes while the real reason sat in the
   // discarded body.
   const body = await response.text().catch(() => '');
   let detail = '';
@@ -83,11 +78,9 @@ async function describeOpsFailure(response: Response): Promise<string> {
 }
 
 /**
- * A maintenance's rules, folded into one readable clause: which
- * integrations and policies it switches off (or on) for the window. Rule
- * entities carry an id and a type ('integration' | 'policy' | 'sync') and
- * nothing else — the name was never in this response — so this prints the
- * ids, which is what every downstream tool takes anyway.
+ * vendor: rule entities carry an id and a type ('integration' | 'policy' |
+ * 'sync') and nothing else. The name was never in this response, so this prints
+ * the ids, which is what every downstream tool takes anyway.
  */
 function maintenanceRules(maintenance: Record<string, unknown>): string {
   const rules = Array.isArray(maintenance.rules) ? maintenance.rules.filter(isRecord) : [];
@@ -115,10 +108,12 @@ function maintenanceLine(maintenance: Record<string, unknown>): string {
 }
 
 /**
- * Maintenances come in two flavours with identical bodies: global ones
+ * vendor: maintenances come in two flavours with identical bodies: global ones
  * under /maintenances (site-wide, admin territory) and a team's own under
- * /teams/{teamId}/maintenances. Every maintenance tool takes an optional
- * teamId and lets this pick the base, so the two never drift apart.
+ * /teams/{teamId}/maintenances.
+ *
+ * why: every maintenance tool takes an optional teamId and lets this pick the
+ * base, so the two never drift apart.
  */
 function maintenancePath(teamId: string, suffix = ''): string {
   return teamId
@@ -307,14 +302,13 @@ export async function registerJsmOpsTools(
                 .map((p) => str(p.id) || str(p.type))
                 .filter(Boolean)
             : [];
-          // The rotation ID IS THE POINT of this line, not a detail of it.
-          // Two Act tools name this tool as where to get it —
-          // jsm_ops_update_rotation requires it, jsm_ops_create_override
-          // takes it — and it was never printed. Following that documented
-          // handoff left the caller with a rotation NAME and one plausible
-          // move: pass the name as the id, and read a 404 saying no rotation
-          // exists with id "Business%20Hours". Nothing about that failure
-          // points at the tool that omitted the field.
+          // why: the rotation id is the point of this line.
+          // jsm_ops_update_rotation requires it and jsm_ops_create_override
+          // takes it, both naming this tool as where to get it, and it was
+          // never printed. The caller was left with a rotation name, passed it
+          // as the id, and read a 404 saying no rotation exists with id
+          // "Business%20Hours". Nothing about that failure points at the tool
+          // that omitted the field.
           return (
             `  rotation: ${str(rotation.name) || '(unnamed)'} — ${str(rotation.type)}` +
             `${typeof rotation.length === 'number' ? ` ×${rotation.length}` : ''}` +
@@ -362,11 +356,13 @@ export async function registerJsmOpsTools(
       );
       if (!response.ok) return errText(await describeOpsFailure(response));
       const body: unknown = await response.json().catch(() => null);
-      // The response is a oneOf keyed by the flat param: flat=true answers
-      // { onCallUsers: string[] } (user ids), flat absent answers
-      // { onCallParticipants: [{id, type, ...}] }. This read both keys wrong
-      // once — flat=true was sent while onCallParticipants was read, so the
-      // tool said "nobody is on call" against every schedule, always.
+      // vendor: the response is a oneOf keyed by the flat param: flat=true
+      // answers { onCallUsers: string[] } (user ids), flat absent answers {
+      // onCallParticipants: [{id, type, ...}] }.
+      //
+      // why: this read both keys wrong once. flat=true was sent while
+      // onCallParticipants was read, so the tool said "nobody is on call"
+      // against every schedule, always.
       const record = isRecord(body) ? body : {};
       const flatUsers = Array.isArray(record.onCallUsers)
         ? record.onCallUsers.filter((u): u is string => typeof u === 'string')
@@ -466,8 +462,8 @@ export async function registerJsmOpsTools(
       const scheduleId = str(args.scheduleId);
       const scopes = opsScopes('jsm_ops_create_override', false);
 
-      // Context for the wizard: the schedule must exist, and its name and
-      // timezone anchor every question the assistant asks the user.
+      // why: the schedule must exist, and its name and timezone anchor every
+      // question the assistant asks the user.
       const scheduleResponse = await auth.fetch(
         scopes,
         `/schedules/${encodeURIComponent(scheduleId)}`
@@ -571,8 +567,8 @@ export async function registerJsmOpsTools(
       const alias = encodeURIComponent(str(args.alias));
       const scopes = opsScopes('jsm_ops_delete_override', false);
 
-      // Fetch the override first — the preview must describe the real thing,
-      // and a delete of a mistyped alias should fail loudly here, not there.
+      // why: the preview must describe the real thing, and a delete of a
+      // mistyped alias should fail loudly here, not there.
       const currentResponse = await auth.fetch(
         scopes,
         `/schedules/${scheduleId}/overrides/${alias}`
@@ -977,11 +973,11 @@ export async function registerJsmOpsTools(
         );
       }
 
-      // Names for the preview: a user approving "silence 51e9e162-…" has not
-      // really approved anything. Each id is looked up; one that does not
+      // why: a user approving "silence 51e9e162-…" has not really approved
+      // anything, so each id is looked up for its name. One that does not
       // resolve is reported as such rather than silently previewed as-is,
-      // because a mistyped id would otherwise sail through to a 400 (or
-      // worse, silence the wrong integration).
+      // because a mistyped id would otherwise sail through to a 400, or worse,
+      // silence the wrong integration.
       const integrationNames = await Promise.all(
         integrationIds.map(async (id) => {
           const lookup = await auth.fetch(scopes, `/integrations/${encodeURIComponent(id)}`);
@@ -1073,8 +1069,8 @@ export async function registerJsmOpsTools(
       const teamId = str(args.teamId);
       const idPath = `/${encodeURIComponent(str(args.maintenanceId))}`;
 
-      // Fetch it first — the preview must describe the real window, and a
-      // cancel of a mistyped id should fail loudly here, not there.
+      // why: the preview must describe the real window, and a cancel of a
+      // mistyped id should fail loudly here, not there.
       const currentResponse = await auth.fetch(scopes, maintenancePath(teamId, idPath));
       if (!currentResponse.ok) return errText(await describeOpsFailure(currentResponse));
       const currentBody: unknown = await currentResponse.json().catch(() => null);

@@ -1,7 +1,6 @@
 /**
- * The names behind the ids a Jira act's preview card carries (see
- * ../lookup.ts). Each lookup only reads, and a failure just leaves the name
- * out — the card then says "the sprint" rather than an id.
+ * invariant: each lookup only reads, and a failure just leaves the name out:
+ * the card then says "the sprint" rather than an id. See ../lookup.ts.
  */
 
 import type { MCPToolContext } from '../common';
@@ -68,7 +67,8 @@ export function registerJiraPreviewLookups(context: MCPToolContext, auth: JiraAu
         : {};
     },
 
-    // A comment has no name: who wrote it and how it starts is what a person recognises.
+    // why: a comment has no name: who wrote it and how it starts is what a
+    // person recognises.
     jira_update_comment: async (args) => commentName(args),
     jira_delete_comment: async (args) => commentName(args),
 
@@ -110,7 +110,6 @@ export function registerJiraPreviewLookups(context: MCPToolContext, auth: JiraAu
   }
 }
 
-/** The plain text of an Atlassian document (or a string body), depth-first. */
 function adfText(node: unknown): string {
   if (typeof node === 'string') return node;
   const value = record(node);

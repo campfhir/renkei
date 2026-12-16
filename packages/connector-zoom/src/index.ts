@@ -1,7 +1,5 @@
 /**
- * @renkei/connector-zoom — the Zoom connector's ingress surface.
- *
- * Data contract (RENKEI.md, connector contract):
+ * invariant: the data contract (RENKEI.md, connector contract):
  * 1. Content stored: meeting transcripts (VTT flattened to text) and AI
  *    Companion summaries, fetched on webhook events; nothing else is
  *    persisted by this package.
@@ -13,13 +11,13 @@
  *    (see verifier.ts); participant-based ACL is declared future work.
  * 5. verifyAccess: createZoomAccessVerifier, pure host-of-ref check.
  *
- * Unlike WebEx (bot credential), Zoom ingestion rides per-user OAuth grants
- * plus the webhook's own download_token for transcript fetches — both
- * handed to ZoomClient as an `AuthedFetch` (@renkei/delegate-client), so no
- * token is ever in this process.
+ * security: Zoom ingestion rides per-user OAuth grants plus the webhook's
+ * own download_token for transcript fetches. Both are handed to ZoomClient
+ * as an `AuthedFetch` (@renkei/delegate-client), so no token is ever in
+ * this process.
  */
 
-/** The connector key used in connector_configs, capability descriptors, and event rows. */
+/** invariant: the one key used in connector_configs, capability descriptors, and event rows. */
 export const ZOOM_CONNECTOR = 'zoom';
 
 export {

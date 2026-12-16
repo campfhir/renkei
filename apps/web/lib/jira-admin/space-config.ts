@@ -1,19 +1,15 @@
 /**
- * One Jira space's configuration as data: the facts a new space copies
- * (type, default assignee, category), the seven schemes it runs on, which
- * groups and people hold each role, and its components.
+ * why: the three callers (saving a space as a template, proposing a space
+ * "like X", comparing a space against a template) need the whole picture
+ * or nothing, so any scheme that cannot be read fails the read. A template
+ * that silently lost its permission scheme would stamp out spaces on the
+ * default one, an access change nobody reviewed. Two absences are answers
+ * rather than failures: no field configuration scheme (the space uses the
+ * system default) and no issue security scheme.
  *
- * Three callers: saving a space as a template, proposing a space "like
- * X", and comparing a space against a template. All three need the whole
- * picture or nothing — a template that silently lost its permission scheme
- * would stamp out spaces on the default one, which is an access change
- * nobody reviewed — so any scheme that cannot be read fails the read. Two
- * absences are answers rather than failures: no field configuration scheme
- * (the space uses the system default) and no issue security scheme.
- *
- * Company-managed spaces only. A team-managed space keeps its work types,
- * fields and workflow inside itself; there is nothing on the site to copy,
- * and this says so.
+ * vendor: company-managed spaces only. A team-managed space keeps its work
+ * types, fields and workflow inside itself; there is nothing on the site
+ * to copy.
  */
 
 import {
@@ -34,12 +30,12 @@ export interface SchemeRef {
   name: string;
 }
 
-/** The schemes a company-managed space runs on; null where the space has none. */
+/** invariant: null where the space has none. */
 export interface SpaceSchemes {
   issueTypeScheme: SchemeRef;
   issueTypeScreenScheme: SchemeRef;
   workflowScheme: SchemeRef;
-  /** Null: the system default field configuration. */
+  /** invariant: null is the system default field configuration. */
   fieldConfigurationScheme: SchemeRef | null;
   permissionScheme: SchemeRef;
   notificationScheme: SchemeRef;
@@ -77,7 +73,7 @@ export interface SpaceComponent {
   id: string;
   name: string;
   description: string | null;
-  /** Who a new issue with this component goes to: 'PROJECT_DEFAULT' | 'COMPONENT_LEAD' | 'PROJECT_LEAD' | 'UNASSIGNED'. */
+  /** invariant: who a new issue with this component goes to: 'PROJECT_DEFAULT' | 'COMPONENT_LEAD' | 'PROJECT_LEAD' | 'UNASSIGNED'. */
   assigneeType: string;
   lead: { accountId: string; displayName: string } | null;
 }
@@ -86,9 +82,9 @@ export interface SpaceConfiguration {
   id: string;
   key: string;
   name: string;
-  /** 'software' | 'business' | 'service_desk' | … */
+  /** vendor: 'software' | 'business' | 'service_desk' | … */
   projectTypeKey: string;
-  /** 'PROJECT_LEAD' | 'UNASSIGNED', when Jira says. */
+  /** vendor: 'PROJECT_LEAD' | 'UNASSIGNED', when Jira says. */
   assigneeType: string | null;
   category: { id: string; name: string } | null;
   lead: { accountId: string; displayName: string } | null;
@@ -99,7 +95,7 @@ export interface SpaceConfiguration {
 
 export type SpaceRead = { ok: true; space: SpaceConfiguration } | { ok: false; reason: string };
 
-/** The project types a space can be created as from a copy of its schemes. */
+/** invariant: the project types a space can be created as from a copy of its schemes. */
 export const COPYABLE_TYPES = new Set(['software', 'business']);
 
 function ref(value: unknown): SchemeRef | null {
@@ -108,14 +104,12 @@ function ref(value: unknown): SchemeRef | null {
   return id ? { id, name: str(record.name) || `id ${id}` } : null;
 }
 
-/** The scheme a per-project association lookup names for this space. */
 function associated(result: JiraAdminResult, key: string): SchemeRef | null {
   if (!result.ok) return null;
   const first = records(result.body)[0];
   return first ? ref(first[key]) : null;
 }
 
-/** Every role on the space, with its group and user actors. */
 async function readRoles(
   scope: LogScope,
   access: JiraAdminAccess,
@@ -127,7 +121,7 @@ async function readRoles(
     `/rest/api/3/project/${encodeURIComponent(spaceKey)}/role`
   );
   if (!listing.ok) return { ok: false, reason: `Roles: ${listing.error}` };
-  // { "Administrators": "https://…/role/10002", … } — the id is the URL's tail.
+  // example: { "Administrators": "https://…/role/10002", … }, the id being the URL's tail.
   const entries = Object.entries(rec(listing.body))
     .map(([name, url]) => ({ name, id: /\/role\/(\d+)$/.exec(str(url))?.[1] ?? '' }))
     .filter((role) => role.id);
@@ -167,10 +161,7 @@ async function readRoles(
   return { ok: true, roles };
 }
 
-/**
- * Read a company-managed space in full, or say why not. `reference` is a
- * space key or numeric id.
- */
+/** invariant: `reference` is a space key or numeric id. */
 export async function readSpaceConfiguration(
   scope: LogScope,
   access: JiraAdminAccess,
@@ -250,9 +241,9 @@ export async function readSpaceConfiguration(
   ) {
     return { ok: false, reason: `The schemes of ${key} could not all be read.` };
   }
-  // A space on the system default field configuration has no scheme row.
+  // vendor: a space on the system default field configuration has no scheme row.
   if (!fields.ok) return { ok: false, reason: `The field configuration scheme: ${fields.error}` };
-  // No issue security scheme answers 404 — an answer, not a failure.
+  // vendor: no issue security scheme answers 404, an answer and not a failure.
   if (!security.ok && security.status !== 404) {
     return { ok: false, reason: `The issue security scheme: ${security.error}` };
   }

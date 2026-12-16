@@ -1,21 +1,19 @@
 /**
- * @renkei/document-text — plain text out of the documents a drive holds, for
- * the knowledge index.
+ * why: read-only by design, and that is why it has no third-party parsers.
+ * The off-the-shelf options are halves of libraries built to WRITE these
+ * formats; extracting text needs a small fraction of that and none of the
+ * dependency trees, which for a component parsing bytes any employee can
+ * upload is the whole argument. OOXML is a zip of XML, and Node's zlib does
+ * the only hard part, so docx/xlsx/pptx are handled here with zero runtime
+ * dependencies.
  *
- * Read-only by design, and that is why it has no third-party parsers. The
- * off-the-shelf options are halves of libraries built to WRITE these formats;
- * extracting text needs a small fraction of that and none of the dependency
- * trees, which for a component parsing bytes any employee can upload is the
- * whole argument. OOXML is a zip of XML, and Node's zlib does the only hard
- * part, so docx/xlsx/pptx are handled here with zero runtime dependencies.
- *
- * PDF is the deliberate exception: extracting its text is not a subset of a
- * PDF library but most of one — xref tables and streams, object parsing,
+ * why: PDF is the deliberate exception. Extracting its text is not a subset
+ * of a PDF library but most of one: xref tables and streams, object parsing,
  * content-stream tokenizing, and font encodings with ToUnicode CMaps to map
  * glyph codes back to characters. That is delegated (see pdf.ts).
  *
- * There is no OCR. A scanned document reports itself as such rather than
- * silently indexing nothing.
+ * invariant: there is no OCR. A scanned document reports itself as such
+ * rather than silently indexing nothing.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -54,12 +52,11 @@ const OOXML: Record<'docx' | 'xlsx' | 'pptx', RegExp> = {
 };
 
 function decodeText(bytes: Uint8Array): string {
-  // A BOM would otherwise survive into the first chunk of every text file.
+  // why: a BOM would otherwise survive into the first chunk of every text file.
   const text = new TextDecoder('utf-8').decode(bytes);
   return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
 }
 
-/** Linearize HTML without a DOM: block tags become breaks, the rest drops. */
 export function htmlToDocumentText(html: string, maxChars = DEFAULT_MAX_CHARS): string {
   const budget = new TextBudget(maxChars);
   const withoutInert = html
@@ -84,9 +81,9 @@ export function htmlToDocumentText(html: string, maxChars = DEFAULT_MAX_CHARS): 
 }
 
 /**
- * Extract a document's text. Never throws — every failure is a tagged Err, so
- * the caller can decide what is permanent (skip it) and what is transient
- * (retry it) without parsing messages.
+ * invariant: never throws. Every failure is a tagged Err, so the caller can
+ * decide what is permanent (skip it) and what is transient (retry it) without
+ * parsing messages.
  */
 export async function extractText(
   bytes: Uint8Array,
@@ -142,8 +139,9 @@ export async function extractText(
         break;
       }
       default:
-        // text, markdown and csv are already text; markdown structure helps
-        // the chunker rather than hurting it, so none of it is stripped.
+        // why: text, markdown and csv are already text. Markdown structure
+        // helps the chunker rather than hurting it, so none of it is
+        // stripped.
         budget.push(decodeText(bytes));
         break;
     }
@@ -157,9 +155,9 @@ export async function extractText(
   const text = tidyText(budget.toString());
   if (budget.truncated) notes.push('output-truncated');
 
-  // A scanned PDF is a valid document we simply cannot read — reporting it as
-  // ok-with-a-note lets the caller index the filename and record why, which
-  // is more useful than an error and more honest than empty text.
+  // why: a scanned PDF is a valid document we simply cannot read. Reporting
+  // it as ok-with-a-note lets the caller index the filename and record why,
+  // which is more useful than an error and more honest than empty text.
   if (!text && !notes.includes('scanned-pdf')) {
     return err('EMPTY' as const, { message: 'no extractable text' });
   }

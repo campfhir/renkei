@@ -33,7 +33,7 @@ export function postgresSandboxServices(db: () => Kysely<DB>): SandboxServiceSto
     },
     async update(id, change) {
       const patch = sandboxServicePatch(change);
-      // An UPDATE with nothing to SET is not valid SQL; nothing to change is a no-op.
+      // vendor: an UPDATE with nothing to SET is not valid SQL; nothing to change is a no-op.
       if (Object.keys(patch).length === 0) return;
       await db().updateTable('sandbox_services').set(patch).where('id', '=', id).execute();
     },

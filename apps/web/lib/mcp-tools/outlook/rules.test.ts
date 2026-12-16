@@ -1,20 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Inbox rules, as the tools send them to Graph: a rule files by folder id
- * whatever name the call used, goes after the existing rules unless told
- * otherwise, never carries a forward or a delete, and an update keeps what
- * only Outlook can set on the rule. The four tools stand on the mailbox
- * settings scope and are absent without it.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the stand-in fetcher sends through global fetch (the Graph stub each
+// test installs) with no Authorization of its own; the real delegate attaches
+// that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -74,7 +66,10 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 const ARCHIVE_ID = 'AAMkArchive==';
 const RULES = '/me/mailFolders/inbox/messageRules';
 
-/** A rule the person made in Outlook: it forwards, and tests a header these tools do not set. */
+/**
+ * why: stands for a rule the person made in Outlook: it forwards, and tests a
+ * header these tools do not set.
+ */
 const OUTLOOK_RULE = {
   id: 'rule-1',
   displayName: 'Boss to phone',
@@ -92,7 +87,6 @@ const OUTLOOK_RULE = {
   },
 };
 
-/** Every Graph request the tools made, in order. */
 let requests: { method: string; url: string; body: unknown }[] = [];
 
 beforeEach(() => {

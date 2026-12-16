@@ -1,11 +1,3 @@
-/**
- * The client against a scripted fetch: the wire it speaks (one POST per
- * op under /v1, bearer key, JSON body), how a status answer is read into
- * dates and lists, and how a failure comes back as the delegate's own
- * error tag — or a transport verdict when the delegate is not configured
- * or not reachable.
- */
-
 import {
   DelegateClient,
   DelegateGrants,
@@ -200,7 +192,7 @@ describe('DelegateClient', () => {
   });
 });
 
-/** undici's shape for a socket that died under a request: a TypeError whose cause names the code. */
+/** vendor: undici's shape for a socket that died under a request: a TypeError whose cause names the code. */
 function droppedConnection(code = 'ECONNRESET'): TypeError {
   return new TypeError('fetch failed', {
     cause: Object.assign(new Error('read ECONNRESET'), { code }),

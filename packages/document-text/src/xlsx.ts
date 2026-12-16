@@ -1,26 +1,24 @@
 /**
- * Excel (.xlsx) text.
- *
- * The design question here is not parsing, it is SERIALIZATION, and getting it
- * wrong makes the output worthless without looking wrong. A pipe-delimited
- * table chunked at 2000 characters gives chunk 2 onward rows like
- * `EMEA | Widget A | 1200 | 48000` with no idea what the columns mean — the
- * header lives in chunk 1 and nowhere else, so every later chunk is
+ * why: the design question here is not parsing, it is SERIALIZATION, and
+ * getting it wrong makes the output worthless without looking wrong. A
+ * pipe-delimited table chunked at 2000 characters gives chunk 2 onward rows
+ * like `EMEA | Widget A | 1200 | 48000` with no idea what the columns mean.
+ * The header lives in chunk 1 and nowhere else, so every later chunk is
  * semantically dead weight in the index.
  *
- * So a sheet that looks tabular (a string-typed first row, at least two data
- * rows) is emitted as key-value rows instead:
+ * example: a sheet that looks tabular (a string-typed first row, at least two
+ * data rows) is emitted as key-value rows instead:
  *
  *     ## Sheet: Q4 Forecast
  *     Region: EMEA · Product: Widget A · Units: 1200 · Revenue: 48000
  *
- * Every row now stands alone regardless of where the chunker cuts. It costs
- * roughly 2-3x the characters, which the budget bounds, and a chunk that
- * cannot be interpreted is worth zero at any size.
+ * why: every row now stands alone regardless of where the chunker cuts. It
+ * costs roughly 2-3x the characters, which the budget bounds, and a chunk
+ * that cannot be interpreted is worth zero at any size.
  *
- * Known limitation, stated rather than hidden: dates are stored as serial
- * numbers, so a date column extracts as `46246`. Fixing it means reading
- * styles.xml and mapping numFmtIds — worth doing, deliberately not in v1.
+ * todo: dates are stored as serial numbers, so a date column extracts as
+ * `46246`. Fixing it means reading styles.xml and mapping numFmtIds: worth
+ * doing, deliberately not in v1.
  */
 
 import { scanXml, attribute } from './xml';
@@ -31,19 +29,19 @@ export const XLSX_PARTS =
 
 interface SheetRef {
   name: string;
-  /** relationship id → resolved through workbook.xml.rels to a part name. */
+  /** invariant: a relationship id, resolved through workbook.xml.rels to a part name. */
   relationId: string;
   hidden: boolean;
 }
 
-/** Shared strings are an index; `si` may hold one `t` or many rich-text runs. */
+/** vendor: shared strings are an index; `si` may hold one `t` or many rich-text runs. */
 function readSharedStrings(xml: string | undefined): string[] {
   if (!xml) return [];
   const strings: string[] = [];
   let current = '';
   let depth = 0;
   let inText = false;
-  // Phonetic (furigana) runs duplicate the text they annotate.
+  // vendor: phonetic (furigana) runs duplicate the text they annotate.
   let inPhonetic = false;
 
   scanXml(xml, {
@@ -78,8 +76,8 @@ function readSheetRefs(xml: string | undefined): SheetRef[] {
       sheets.push({
         name: attribute(tag.attributes, 'name') ?? '',
         relationId: attribute(tag.attributes, 'r:id') ?? '',
-        // Hidden sheets are lookup tables and scratch space, near-universally
-        // noise rather than content.
+        // why: hidden sheets are lookup tables and scratch space,
+        // near-universally noise rather than content.
         hidden: state === 'hidden' || state === 'veryHidden',
       });
     },
@@ -87,7 +85,7 @@ function readSheetRefs(xml: string | undefined): SheetRef[] {
   return sheets;
 }
 
-/** relationship id → part name, so sheet order follows the workbook, not filenames. */
+/** why: relationship id → part name, so sheet order follows the workbook, not filenames. */
 function readRelationships(xml: string | undefined): Map<string, string> {
   const map = new Map<string, string>();
   if (!xml) return map;
@@ -104,7 +102,7 @@ function readRelationships(xml: string | undefined): Map<string, string> {
   return map;
 }
 
-/** `D` → 3, `AA` → 26: the column part of a cell address such as `D5`. */
+/** example: `D` → 3, `AA` → 26: the column part of a cell address such as `D5`. */
 function columnIndex(reference: string | null): number | null {
   if (!reference) return null;
   const match = /^([A-Z]+)\d*$/i.exec(reference.trim());
@@ -117,19 +115,20 @@ function columnIndex(reference: string | null): number | null {
 }
 
 /**
- * Rows of cell values, in column order, with a blank cell held as `''`.
+ * invariant: the rows come back in column order, with a blank cell held as
+ * `''`.
  *
- * Excel does not write blank cells at all — a row whose C is empty goes
- * `<c r="B2">…</c><c r="D2">…</c>` — and a styled-but-empty cell is written
- * with no `<v>`. Counting `<c>` elements therefore slides every value after a
- * gap one column left, and in the tabular output that puts the mobile number
- * under "Home Phone" without anything looking wrong. The position of a cell
- * is its `r` address; the element order is only a fallback for writers that
- * omit `r`, where consecutive layout is the only information there is.
+ * vendor: Excel does not write blank cells at all (a row whose C is empty
+ * goes `<c r="B2">…</c><c r="D2">…</c>`), and a styled-but-empty cell is
+ * written with no `<v>`. Counting `<c>` elements therefore slides every value
+ * after a gap one column left, and in the tabular output that puts the mobile
+ * number under "Home Phone" without anything looking wrong. The position of a
+ * cell is its `r` address; the element order is only a fallback for writers
+ * that omit `r`, where consecutive layout is the only information there is.
  */
 function readRows(xml: string, shared: string[]): string[][] {
   const rows: string[][] = [];
-  // Sparse during the row: holes are columns no cell was written for.
+  // invariant: sparse during the row: holes are columns no cell was written for.
   let row: (string | undefined)[] = [];
   let cursor = 0;
   let column = 0;
@@ -141,14 +140,15 @@ function readRows(xml: string, shared: string[]): string[][] {
   let formula = '';
 
   const resolve = (): string => {
-    // A formula with no cached result (a workbook written by a program and
-    // never opened in Excel) is still better read as itself than as nothing.
+    // why: a formula with no cached result (a workbook written by a program
+    // and never opened in Excel) is still better read as itself than as
+    // nothing.
     if (!value) return formula ? `=${formula}` : '';
     if (cellType === 's') {
       const index = Number.parseInt(value, 10);
       return (Number.isFinite(index) ? shared[index] : undefined) ?? '';
     }
-    // #REF!, #N/A — an error is not information, but its cell still has a column.
+    // why: #REF!, #N/A: an error is not information, but its cell still has a column.
     if (cellType === 'e') return '';
     if (cellType === 'b') return value === '1' ? 'TRUE' : 'FALSE';
     return value;
@@ -157,7 +157,7 @@ function readRows(xml: string, shared: string[]): string[][] {
   const flushCell = () => {
     const text = resolve();
     if (text) row[column] = text;
-    // Whether or not the cell held anything, it occupied this column.
+    // invariant: whether or not the cell held anything, it occupied this column.
     cursor = column + 1;
     value = '';
     formula = '';
@@ -230,7 +230,7 @@ function readRows(xml: string, shared: string[]): string[][] {
       }
     },
     onText: (text) => {
-      // The formula (`f`) is kept only for a cell with no cached result:
+      // why: the formula (`f`) is kept only for a cell with no cached result:
       // SUM(B2:B40) is not something anyone will semantically search for.
       if (inValue) value += text;
       else if (inFormula) formula += text;
@@ -241,9 +241,9 @@ function readRows(xml: string, shared: string[]): string[][] {
 }
 
 /**
- * A header row plus at least two data rows means the key-value form pays off.
- * A blank header cell is allowed (its column gets a stand-in label); a
- * numeric one means the first row is data, not a header.
+ * invariant: a header row plus at least two data rows means the key-value
+ * form pays off. A blank header cell is allowed (its column gets a stand-in
+ * label); a numeric one means the first row is data, not a header.
  */
 function looksTabular(rows: string[][]): boolean {
   if (rows.length < 3) return false;
@@ -267,7 +267,7 @@ export function extractXlsx(parts: Map<string, Uint8Array>, budget: TextBudget):
 
   for (const sheet of sheets) {
     if (sheet.hidden || budget.spent) continue;
-    // sheet1.xml is not necessarily the first sheet — resolve through the
+    // why: sheet1.xml is not necessarily the first sheet. Resolve through the
     // relationship, or the output silently reorders the workbook.
     const partName = relationships.get(sheet.relationId);
     const xml = partName ? read(partName) : undefined;

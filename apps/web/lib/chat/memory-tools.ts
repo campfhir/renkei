@@ -1,9 +1,7 @@
 /**
- * space_memory_remember / space_memory_forget — how a chat inside a
- * space leaves notes for the space's other chats. Offered only when
- * the chat is in a space and the org is not read-only; who may write
- * is decided by the space's access (owner, editor, or any member — a
- * member's chat is theirs, and their notes are attributed).
+ * invariant: offered only when the chat is in a space and the org is not
+ * read-only. Who may write is decided by the space's access (owner, editor, or
+ * any member: a member's chat is theirs, and their notes are attributed).
  */
 
 import { appendSpaceMemory, forgetSpaceMemory, readSpaceMemory } from './memory';

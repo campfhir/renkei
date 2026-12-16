@@ -1,36 +1,24 @@
-/**
- * The email card's rules (email-compose.ts), with no DOM and no clock of
- * its own: what a preview shows and which fields the person can change,
- * what Send later pre-fills, when Send reads Schedule, what is refused
- * before any call, exactly what `outlook_send_draft_confirm` and
- * `outlook_discard_draft_confirm` are sent, and the receipt and model note
- * each answer leaves. The card reads its fields, passes them and the time
- * in, and renders what comes back. Tested in email-compose.model.test.ts.
- */
-
 import { asRecord } from '@renkei/guards';
 import { doneStateOf, parseLinks, splitAddresses, str, strings, type DoneState } from './ui';
 
-/** How far ahead a scheduled send has to be, at the least. */
+/** invariant: how far ahead a scheduled send has to be, at the least. */
 export const MIN_LEAD_MS = 60_000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
-/** A moment's local calendar day, as a date input holds it (`YYYY-MM-DD`). */
+/** invariant: the form a date input holds, in the local calendar (`YYYY-MM-DD`). */
 export function localDateValue(at: Date): string {
   return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
 }
 
-/** A moment's local clock time, as a time input holds it (`HH:mm`). */
+/** invariant: the form a time input holds, on the local clock (`HH:mm`). */
 export function localTimeValue(at: Date): string {
   return `${pad(at.getHours())}:${pad(at.getMinutes())}`;
 }
 
 /**
- * The send time the model picked, as the picker's two fields in the
- * viewer's local clock — or none, when it named none, named nonsense, or
- * named a time already too close to schedule (pre-filling a refusal helps
- * nobody).
+ * why: a time already too close to schedule gives none, like no time or
+ * nonsense: pre-filling a refusal helps nobody.
  */
 export function suggestedSendFields(
   sendAt: string,
@@ -42,16 +30,15 @@ export function suggestedSendFields(
   return { day: localDateValue(at), clock: localTimeValue(at) };
 }
 
-/** The confirm button's word: anything in Send later makes it Schedule. */
+/** invariant: anything in Send later makes it Schedule. */
 export function sendLabel(day: string, clock: string): 'Schedule' | 'Send' {
   return day || clock ? 'Schedule' : 'Send';
 }
 
-/** The draft as the preview showed it. */
 export interface EmailDraft {
   draftId: string;
   kind: string;
-  /** The message a reply or forward answers; '' on a card from before previews carried it. */
+  /** invariant: the message a reply or forward answers; '' on a card from before previews carried it. */
   messageId: string;
   to: string;
   cc: string;
@@ -59,13 +46,13 @@ export interface EmailDraft {
   body: string;
 }
 
-/** The card's fields as the person left them. `body` is null where it shows no editable text. */
+/** invariant: `body` is null where the card shows no editable text. */
 export interface EmailFields {
   to: string;
   cc: string | null;
   subject: string;
   body: string | null;
-  /** Send later's two halves, as the inputs hold them ('' when empty). */
+  /** invariant: Send later's two halves, as the inputs hold them ('' when empty). */
   day: string;
   clock: string;
 }
@@ -74,18 +61,15 @@ export type SendPlan =
   | { ok: true; args: Record<string, unknown>; when: Date | null; to: string[]; subject: string }
   | { ok: false; error: string };
 
-/** Whether the card lets the person rewrite the text (a reply rebuilds it around the thread). */
+/** why: a reply rebuilds the text around the thread, so it needs the message it answers. */
 export function textEditable(draft: Pick<EmailDraft, 'kind' | 'messageId'>): boolean {
   return draft.kind === 'compose' || draft.messageId !== '';
 }
 
 /**
- * What pressing Send (or Schedule) does: the confirm tool's arguments, or
- * the line the card shows instead of calling it.
- *
- * A new email sends every field. A reply goes out as previewed except for
- * what changed: a changed recipient or subject is a plain override, and
- * only a changed text rebuilds the draft (`replyTo`).
+ * invariant: a new email sends every field. A reply goes out as previewed
+ * except for what changed: a changed recipient or subject is a plain
+ * override, and only a changed text rebuilds the draft (`replyTo`).
  */
 export function planSend(draft: EmailDraft, fields: EmailFields, now: number): SendPlan {
   const compose = draft.kind === 'compose';
@@ -121,7 +105,7 @@ export function planSend(draft: EmailDraft, fields: EmailFields, now: number): S
     if (!fields.day || !fields.clock) {
       return { ok: false, error: 'Pick both a send date and a time.' };
     }
-    // No offset in the string: it reads as the viewer's local time.
+    // vendor: with no offset in the string, Date reads it as the viewer's local time.
     when = new Date(`${fields.day}T${fields.clock}`);
     if (Number.isNaN(when.getTime()) || when.getTime() < now + MIN_LEAD_MS) {
       return { ok: false, error: 'Pick a send time at least a minute from now.' };
@@ -136,7 +120,6 @@ export function planSend(draft: EmailDraft, fields: EmailFields, now: number): S
   };
 }
 
-/** The card's title for each kind of draft. */
 export const KIND_TITLES: Record<string, string> = {
   compose: 'New email',
   reply: 'Reply',
@@ -144,25 +127,23 @@ export const KIND_TITLES: Record<string, string> = {
   forward: 'Forward',
 };
 
-/** The draft a preview tool's result shows, as the card reads it. */
 export interface PreviewedDraft extends EmailDraft {
   bcc: string;
-  /** The server's rendering of the body, shown where the text is read-only. */
+  /** invariant: the server's rendering of the body, shown where the text is read-only. */
   bodyHtml: string;
-  /** The send time the model suggested (an instant), or ''. */
+  /** invariant: the send time the model suggested (an instant), or ''. */
   sendAt: string;
-  /** Where this draft's decision is kept: one draft, one key. */
+  /** invariant: one draft, one key. */
   stateKey: string;
-  /** The receipt the server holds for this draft, if it was decided (on any device). */
+  /** invariant: the receipt the server holds for this draft, if it was decided (on any device). */
   resolved: DoneState | null;
 }
 
 export type DraftRead = { ok: true; draft: PreviewedDraft } | { ok: false; error: string };
 
 /**
- * What a preview tool's result shows: the draft, or — when the tool failed
- * or made no draft — only the line saying why. `errorText` is the result's
- * own text.
+ * invariant: `errorText` is the result's own text, the line shown when the
+ * tool failed or made no draft.
  */
 export function readDraft(
   structuredContent: unknown,
@@ -194,10 +175,10 @@ export function readDraft(
 }
 
 /**
- * The receipt a card opens on instead of its form: its own draft's, from
- * the server first, else from this browser. Keyed by the draft, so
- * deciding one card never turns another into a receipt — the next draft
- * in the chat opens as a live form.
+ * invariant: the server's receipt comes first, else this browser's.
+ *
+ * why: keyed by the draft, so deciding one card never turns another into a
+ * receipt: the next draft in the chat opens as a live form.
  */
 export function openingReceipt(
   draft: Pick<PreviewedDraft, 'resolved'>,
@@ -206,18 +187,17 @@ export function openingReceipt(
   return draft.resolved ?? remembered;
 }
 
-/** Which fields the card draws, and which of them the person can change. */
 export interface EmailLayout {
   title: string;
-  /** To and Subject are always editable; Cc only when the draft has one. */
+  /** invariant: To and Subject are always editable; Cc only when the draft has one. */
   ccEditable: boolean;
-  /** Shown read-only, or null for none. */
+  /** invariant: shown read-only; null for none. */
   bcc: string | null;
-  /** The editable text's label, or null where the text is read-only. */
+  /** invariant: null where the text is read-only. */
   textLabel: 'Body' | 'Note' | null;
-  /** The read-only body: the server's rendering where it sent one, else the plain text. */
+  /** invariant: the server's rendering where it sent one, else the plain text. */
   readonlyBody: { html: string } | { text: string } | null;
-  /** A reply or forward: the quoted thread goes out under the person's text. */
+  /** invariant: a reply or forward: the quoted thread goes out under the person's text. */
   quotedThreadNote: boolean;
 }
 
@@ -239,12 +219,11 @@ export function emailLayout(draft: PreviewedDraft): EmailLayout {
 
 export type Outcome =
   | { ok: true; done: DoneState; context: string }
-  /** The line the card shows; its buttons come back so the person can try again. */
+  /** invariant: the card shows this line and its buttons come back, so the person can try again. */
   | { ok: false; error: string };
 
 type PlannedSend = Extract<SendPlan, { ok: true }>;
 
-/** What the send tool's answer leaves: a receipt and a note to the model, or why it failed. */
 export function sendOutcome(
   kind: string,
   plan: PlannedSend,
@@ -272,7 +251,7 @@ export function sendOutcome(
   };
 }
 
-/** Discard deletes the draft, whatever the fields say: it sends only the draft's id. */
+/** invariant: Discard deletes the draft, whatever the fields say: it sends only the draft's id. */
 export function discardCall(draft: Pick<EmailDraft, 'draftId'>): {
   name: 'outlook_discard_draft_confirm';
   args: { draftId: string };
@@ -280,7 +259,6 @@ export function discardCall(draft: Pick<EmailDraft, 'draftId'>): {
   return { name: 'outlook_discard_draft_confirm', args: { draftId: draft.draftId } };
 }
 
-/** What the discard tool's answer leaves: a receipt and a note to the model, or why it failed. */
 export function discardOutcome(answer: { isError: boolean; text: string }): Outcome {
   if (answer.isError) return { ok: false, error: answer.text || 'Discard failed' };
   return {

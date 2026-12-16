@@ -1,40 +1,37 @@
 /**
- * The web app's client for the Mirth worker (apps/worker-mirth) — the ONLY
- * way any web surface reaches an organization's Mirth Connect servers.
- * Those usually live in private address space the web app's SSRF guard
- * refuses by design, so the web app never dials them: the worker does,
- * against URLs it resolves from the tenant's stored instance registry,
- * on the CALLER'S OWN stored credential. This client only ever names a
- * tenant, an instance, a subject, and an API path.
+ * security: this client for the Mirth worker (apps/worker-mirth) is the only
+ * way any web surface reaches an organization's Mirth Connect servers. Those
+ * usually live in private address space the web app's SSRF guard refuses by
+ * design, so the web app never dials them. The worker does, against URLs it
+ * resolves from the tenant's stored instance registry, on the caller's own
+ * stored credential. This client only ever names a tenant, an instance, a
+ * subject and an API path.
  *
- * Configuration: DELEGATE_WORKER_URL + DELEGATE_WORKER_API_KEY (the delegate
- * forwards to the worker; see `config()`). Both
- * absent-or-set-together; a missing pair means every operation answers
- * 'unconfigured' — Mirth is down, never open.
+ * invariant: DELEGATE_WORKER_URL and DELEGATE_WORKER_API_KEY are absent or set
+ * together (the delegate forwards to the worker; see `config()`). A missing
+ * pair means every operation answers 'unconfigured': Mirth is down, never open.
  *
- * Errors keep the worker's tag + message so each surface phrases its own
- * refusals; `mirthClientFailure` gives the REST routes one shared
- * status+string mapping so a person and a model hear the same answer.
+ * why: errors keep the worker's tag and message so each surface phrases its own
+ * refusals; `mirthClientFailure` gives the REST routes one shared status and
+ * string so a person and a model hear the same answer.
  */
 
 import type { HttpMethod, MirthCredentials } from '@renkei/connector-mirth';
 import { isRecord } from '@renkei/guards';
 
 export type MirthClientError =
-  /** DELEGATE_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
-  /** The worker could not be reached or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** The worker refused or failed the operation; type is the worker's tag. */
+  /** invariant: `type` is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type MirthClientResult<T> = { ok: true; val: T } | { ok: false; err: MirthClientError };
 
-/** One Mirth REST response, enveloped so the upstream status survives. */
+/** why: enveloped so the upstream status survives. */
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** The raw response text; JSON when the API answered JSON. */
+  /** invariant: the raw response text; JSON when the API answered JSON. */
   body: string;
 }
 
@@ -45,15 +42,15 @@ export interface MirthTarget {
 
 export interface MirthApiRequest {
   method: HttpMethod;
-  /** An API route relative to /api, e.g. '/channels/statuses'. */
+  /** example: '/channels/statuses', a route relative to /api. */
   path: string;
-  /** Query parameters, encoded once by the worker; arrays repeat the key. */
+  /** invariant: encoded once by the worker; arrays repeat the key. */
   query?: Record<string, string | number | boolean | string[]>;
-  /** A JSON value (serialized) or a raw string body. */
+  /** invariant: a JSON value (serialized) or a raw string body. */
   body?: unknown;
-  /** The request content type when `body` is a raw string (default application/json). */
+  /** invariant: applies when `body` is a raw string; application/json by default. */
   contentType?: string;
-  /** The Accept header (default application/json). */
+  /** invariant: application/json by default. */
   accept?: string;
 }
 
@@ -68,11 +65,11 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * The worker is reached THROUGH the delegate (docs/delegate-key-design.md,
- * decision 2): `forward/mirth/<op>` on DELEGATE_WORKER_URL. The delegate
- * opens the person's credential — this process holds no key — and
- * forwards the op to the worker with it attached; the answer comes back
- * as the worker gave it. MIRTH_WORKER_URL is the delegate's setting now.
+ * why: the worker is reached through the delegate (docs/delegate-key-design.md,
+ * decision 2): `forward/mirth/<op>` on DELEGATE_WORKER_URL. This process holds
+ * no key, so the delegate opens the person's credential and forwards the op to
+ * the worker with it attached; the answer comes back as the worker gave it.
+ * MIRTH_WORKER_URL is the delegate's setting now.
  */
 function config(): { url: string; key: string } | null {
   const url = process.env.DELEGATE_WORKER_URL?.trim().replace(/\/$/, '');
@@ -81,7 +78,6 @@ function config(): { url: string; key: string } | null {
   return { url: `${url}/v1/forward/mirth`, key };
 }
 
-/** Whether the web app can reach a Mirth worker at all. */
 export function mirthWorkerConfigured(): boolean {
   return config() !== null;
 }
@@ -104,11 +100,11 @@ async function opFailure(response: Response): Promise<{ ok: false; err: MirthCli
       message = optStr(parsed.error.message);
     }
   } catch {
-    // A non-JSON failure body: keep the generic tag.
+    // why: a non-JSON failure body keeps the generic tag.
   }
-  // The delegate answers `unconfigured` when it has no address for this
-  // worker: to a caller that is the same "service not configured" it used
-  // to read off its own missing env, so it keeps that shape.
+  // why: the delegate answers `unconfigured` when it has no address for this
+  // worker. To a caller that is the same "service not configured" it used to
+  // read off its own missing env, so it keeps that shape.
   if (type === 'unconfigured') return { ok: false, err: { kind: 'unconfigured' } };
   return { ok: false, err: { kind: 'op', type, message, status: response.status } };
 }
@@ -135,7 +131,6 @@ async function callOp(op: string, body: unknown): Promise<MirthClientResult<unkn
   }
 }
 
-/** One REST request on the caller's own Mirth session. */
 export async function mirthApi(
   target: MirthTarget,
   request: MirthApiRequest
@@ -157,12 +152,10 @@ export async function mirthApi(
 }
 
 export interface TestConnectionPayload {
-  /** The stored instance the credential is tried against. */
   instanceId: string;
   credentials: MirthCredentials;
 }
 
-/** The connect flow's validation: log in with an unsaved credential. */
 export async function mirthTestConnection(
   payload: TestConnectionPayload
 ): Promise<MirthClientResult<{ username: string; version: string | null }>> {
@@ -180,7 +173,6 @@ export interface ProbeResult {
   error?: string;
 }
 
-/** The admin form's reachability test, against a stored or unsaved instance. */
 export async function mirthProbe(
   target:
     | { instanceId: string }
@@ -208,14 +200,14 @@ export async function mirthProbe(
   };
 }
 
-/** Disconnect's courtesy: end the caller's Mirth session. Best effort. */
+/** why: a courtesy on disconnect, best effort. */
 export async function mirthLogout(target: MirthTarget): Promise<boolean> {
   const result = await callOp('logout', target);
   return result.ok && isRecord(result.val) && result.val.loggedOut === true;
 }
 
 /**
- * One shared mapping from a client error to an HTTP answer, so a person on
+ * why: one shared mapping from a client error to an HTTP answer, so a person on
  * the connectors page and a model over MCP hear the same refusal.
  */
 export function mirthClientFailure(error: MirthClientError): { status: number; message: string } {

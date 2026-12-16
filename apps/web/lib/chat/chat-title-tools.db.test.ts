@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions -- a fake model and a bare context for tools that read only the chat id and subject */
-/**
- * The chat title against a real database (skipped without DATABASE_URL):
- * the automatic title is asked once, lands on the placeholder the send
- * wrote, never overwrites a title the person set meanwhile, and a model
- * that fails leaves the placeholder in place. chat_rename itself renames
- * the chat the person owns and nothing else.
- */
 
 import { randomUUID } from 'node:crypto';
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -21,7 +14,7 @@ maybe('chat titles', () => {
   const placeholder = 'Ask about the budget';
 
   const chats: string[] = [];
-  /** A new chat whose first send wrote `placeholder` as its title, the way a send does. */
+
   const newChat = async (placeholderTitle: string) => {
     const store = getDataStore();
     const id = await store.chats.create({
@@ -42,7 +35,6 @@ maybe('chat titles', () => {
     return { title: chat.title, autoTitleAsked: chat.autoTitleAsked };
   };
 
-  /** A model that answers with the given title, and counts its calls. */
   const modelAnswering = (title: string | null) => {
     const complete = jest.fn(async () =>
       ok({
@@ -57,7 +49,7 @@ maybe('chat titles', () => {
   };
 
   afterAll(async () => {
-    // The subject is this run's own, so its ledger rows never mix with
+    // why: the subject is this run's own, so its ledger rows never mix with
     // another run's; they age out with the ledger like everyone's.
     const store = getDataStore();
     for (const chatId of chats) await store.chats.delete(subject, chatId);
@@ -71,7 +63,6 @@ maybe('chat titles', () => {
 
     await autoTitleChat({ subject, chatId, llm, firstPrompt: 'Budget help please.' });
 
-    // The ledger row as written (the spy passes it through to the store)…
     expect(ledger).toHaveBeenCalledTimes(1);
     expect(ledger).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -82,8 +73,7 @@ maybe('chat titles', () => {
       })
     );
     ledger.mockRestore();
-    // …and as read back: on the person's ledger today, and not among their
-    // chat tokens, which count only purpose 'chat'.
+    // invariant: a person's chat tokens count only purpose 'chat'.
     const totals = await getDataStore().usage.personTotals(subject, {
       span: { days: 1, endOffsetDays: 0 },
       timeZone: 'UTC',

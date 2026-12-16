@@ -18,8 +18,8 @@ const SPACE: StoreCaller = { kind: 'space', subjects: ['code-space:p1', 'ann', '
 const SYSTEM: StoreCaller = { kind: 'system', subjects: [] };
 
 /**
- * The test's own database, and the store a sandbox sees of it: every call
- * through the wire's JSON and the policy.
+ * invariant: every call goes through the wire's JSON and the policy, as a
+ * sandbox sees the store.
  */
 function wired(real: DataStore, caller: StoreCaller = ANN) {
   const sent: StoreCall[] = [];
@@ -108,7 +108,7 @@ describe('a sandbox’s store', () => {
     await expect(remote.sandboxFiles.get('bob', '', id(2))).rejects.toThrow(REFUSED);
     await expect(remote.sandboxFiles.countForSubject('bob')).rejects.toThrow(REFUSED);
     await expect(remote.sandboxFiles.delete('bob', '', id(2))).rejects.toThrow(REFUSED);
-    // Nor write a row in another's name.
+
     await expect(remote.sandboxFiles.insert(file(3, 'bob'))).rejects.toThrow(REFUSED);
     await expect(remote.sandboxEnvSecrets.listSealed('bob')).rejects.toThrow(REFUSED);
     await expect(remote.sandboxWorkspaces.list('bob')).rejects.toThrow(REFUSED);
@@ -121,7 +121,7 @@ describe('a sandbox’s store', () => {
     await real.sandboxFiles.insert(file(2, 'bob'));
     await expect(remote.sandboxFiles.deleteById(id(2))).rejects.toThrow(REFUSED);
     expect(await real.sandboxFiles.list('bob', '')).toHaveLength(1);
-    // Its own goes; an id nobody holds is nobody's, and finds nothing.
+    // invariant: an id nobody holds is nobody's, and finds nothing.
     await remote.sandboxFiles.deleteById(id(1));
     await remote.sandboxFiles.deleteById(id(99));
     expect(await real.sandboxFiles.list('ann', '')).toHaveLength(0);
@@ -169,7 +169,8 @@ describe('a sandbox’s store', () => {
     const { real, remote } = wired(db.store);
     await real.settings.set('log_level', 'debug');
     expect(await remote.settings.get('log_level')).toBe('debug');
-    // All of them at once, as the worker reads its feature switches: a Map, across the wire.
+    // why: the worker reads its feature switches all at once, so a Map has to
+    // cross the wire.
     await real.settings.set('sandbox_services_enabled', true);
     const all = await remote.settings.all();
     expect(all).toBeInstanceOf(Map);
@@ -250,7 +251,7 @@ describe('a sandbox’s store', () => {
 });
 
 describe('the sandbox policy', () => {
-  // Never called: only which methods each repository has is read.
+  // why: never called; only which methods each repository has is read.
   const store = createPostgresDataStore(() => {
     throw new Error('the sandbox policy test reads no rows');
   });

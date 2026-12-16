@@ -1,9 +1,6 @@
 /**
- * The point of the version is that it is DERIVED — a new connector must move
- * it without anyone editing a list. These pin the behaviours the route
- * depends on: the newest timestamp among the rows that shape the surface,
- * a constant when there are none, and a database failure reusing the cache
- * rather than thrashing it.
+ * why: the point of the version is that it is DERIVED: a new connector must
+ * move it without anyone editing a list.
  */
 import { registerDataStore } from '@renkei/db';
 import { fakeDataStore, useTestDataStore } from '@renkei/db/testing';
@@ -11,8 +8,9 @@ import { toolSurfaceVersion } from './surface-version';
 
 const db = useTestDataStore();
 
-// The migrations write settings rows (196 locks the high-risk tools) when
-// the database is made, so the rows these tests write are dated after them.
+// why: the migrations write settings rows (196 locks the high-risk tools)
+// when the database is made, so the rows these tests write are dated after
+// them.
 
 describe('toolSurfaceVersion', () => {
   it('returns the newest timestamp it found', async () => {
@@ -36,8 +34,8 @@ describe('toolSurfaceVersion', () => {
   });
 
   it('is a constant when nothing has a timestamp yet', async () => {
-    // A migrated database always has the settings rows above, so the store
-    // answering that it found none is given here.
+    // why: a migrated database always has the settings rows above, so the
+    // store answering that it found none is given here.
     registerDataStore(fakeDataStore({ toolSurface: { version: async () => null } }));
     await expect(toolSurfaceVersion('s1')).resolves.toBe('empty');
   });
@@ -51,8 +49,8 @@ describe('toolSurfaceVersion', () => {
         },
       },
     });
-    // A timestamp here would mint a new key per request and fill the cache
-    // with single-use handlers; a constant means "reuse what is cached".
+    // why: a timestamp here would mint a new key per request and fill the
+    // cache with single-use handlers; a constant means "reuse what is cached".
     await expect(toolSurfaceVersion('s1')).resolves.toBe('unknown');
     await expect(toolSurfaceVersion('s1')).resolves.toBe('unknown');
   });

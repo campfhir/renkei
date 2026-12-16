@@ -1,8 +1,7 @@
 /**
- * The adapter's contract with the orchestrator: GRANT_REVOKED exactly when
- * the provider says invalid_grant, REFRESH_FAILED for everything else. The
- * orchestrator deletes grants on GRANT_REVOKED, so a wrong verdict here
- * destroys a working authorization.
+ * invariant: GRANT_REVOKED exactly when the provider says invalid_grant,
+ * REFRESH_FAILED for everything else. The orchestrator deletes grants on
+ * GRANT_REVOKED, so a wrong verdict here destroys a working authorization.
  */
 
 import { AtlassianAdapter } from './atlassian';

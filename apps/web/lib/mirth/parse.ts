@@ -1,8 +1,7 @@
 /**
- * Body parsers for the Mirth routes — validation lives here, not in the
- * UI, so the API is safe whatever client speaks to it. The base URL is
- * normalized server-side for the same reason: the UI's hint is a
- * convenience, never the check.
+ * security: validation lives here, not in the UI, so the API is safe whatever
+ * client speaks to it. The base URL is normalized server-side for the same
+ * reason: the UI's hint is a convenience, never the check.
  */
 
 import {
@@ -19,12 +18,12 @@ function cleanString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** A PEM bundle is one or more CERTIFICATE blocks; anything else is refused. */
+/** invariant: a PEM bundle is one or more CERTIFICATE blocks; anything else is refused. */
 function isPemBundle(value: string): boolean {
   return /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.test(value);
 }
 
-/** The admin instance form: connection details only — never a credential. */
+/** security: the admin instance form carries connection details only, never a credential. */
 export function parseInstancePayload(body: unknown): { input: InstanceInput } | { error: string } {
   if (!isRecord(body)) return { error: 'A JSON object is required' };
 
@@ -48,7 +47,8 @@ export function parseInstancePayload(body: unknown): { input: InstanceInput } | 
 
   const tlsVerify = body.tlsVerify !== false;
 
-  // Absent keeps the stored CA; an empty string clears it; text must be PEM.
+  // invariant: absent keeps the stored CA; an empty string clears it; text must
+  // be PEM.
   let caPem: string | null | undefined;
   if (body.caPem === undefined) caPem = undefined;
   else if (body.caPem === null || cleanString(body.caPem) === '') caPem = null;
@@ -72,10 +72,10 @@ export interface ParsedExposure {
 }
 
 /**
- * The LLM-exposure half of a connect or update body: the permission ids
- * the person ticked. An unknown id is an error rather than silently
- * dropped (a typo must not become "less than I asked for"); an absent list
- * on connect means the read-only default.
+ * why: an unknown permission id is an error rather than silently dropped, so a
+ * typo does not become "less than I asked for".
+ *
+ * invariant: an absent list on connect means the read-only default.
  */
 export function parseExposurePayload(
   body: unknown,
@@ -96,11 +96,7 @@ export interface ParsedConnect extends ParsedExposure {
   credentials: MirthCredentials;
 }
 
-/**
- * The connect form: the person's own Mirth credential for one instance,
- * plus their exposure choice. A partial credential is an error, never a
- * guess.
- */
+/** invariant: a partial credential is an error, never a guess. */
 export function parseConnectPayload(body: unknown): ParsedConnect | { error: string } {
   if (!isRecord(body)) return { error: 'A JSON object is required' };
 

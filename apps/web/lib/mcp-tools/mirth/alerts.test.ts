@@ -1,10 +1,3 @@
-/**
- * Reading Mirth alert models: the XStream JSON shapes an alert's channel
- * lists take (one id, many, a Java null among the ints), Mirth's coverage
- * rule for channels an alert names and ones it never saw, and the
- * cross-alert coverage the tools report.
- */
-
 import {
   alertModelsOf,
   alertSummaryOf,

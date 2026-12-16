@@ -32,7 +32,7 @@ const fixture = {
   ],
 };
 
-/** What a write's answer may show: not the timestamps now() picked. */
+/** why: now() picked the timestamps, so a write's answer is shown without them. */
 function stable(record: ConnectorConfigRecord | null) {
   if (!record) return null;
   const { createdAt: _c, updatedAt: _u, ...rest } = record;

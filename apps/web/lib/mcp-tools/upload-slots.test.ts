@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Upload slots: the token must exist only in the returned instructions —
- * the row keeps its sha256 — and the status tool must scope by
- * subject so a foreign upload id reads as nonexistent.
+ * security: the token must exist only in the returned instructions (the row
+ * keeps its sha256), and the status tool must scope by subject so a foreign
+ * upload id reads as nonexistent.
  */
 
 jest.mock('@renkei/settings', () => ({
@@ -35,7 +35,6 @@ const UPLOAD_ID = '00000000-0000-4000-8000-000000000001';
 
 const db = useTestDataStore();
 
-/** One slot row, as a minted slot leaves it. */
 function slotRow(extra: Record<string, unknown> = {}) {
   return {
     id: UPLOAD_ID,
@@ -84,14 +83,13 @@ describe('createUploadSlot', () => {
 
     if (!slot.ok) throw new Error(slot.error);
 
-    // The bearer appears once in the curl line and once in the fragment link.
     const tokenMatch = /Bearer ([A-Za-z0-9_-]+)'/.exec(slot.instructions);
     if (!tokenMatch) throw new Error('instructions carry no bearer token');
     const token = tokenMatch[1]!;
     const hash = createHash('sha256').update(token).digest('hex');
     expect(slot.instructions).not.toContain(hash);
 
-    // The slot answers to the token's hash, and to nothing else.
+    // security: the slot answers to the token's hash, and to nothing else.
     expect(await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: token })).toBeNull();
     const claimed = await db.store.uploadSlots.claim(slot.uploadId, { tokenHash: hash });
     expect(claimed).toMatchObject({

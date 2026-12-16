@@ -1,10 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * What must hold, independent of the caller (route or MCP tool): a run
- * that already finished refuses; a queued run is canceled outright, its
- * queued job dropped; otherwise the flag is a one-way claim, not a
- * repeatable write, and only a waiting run gets woken — a running one
- * already has its own executor watching for the flag (engine.ts).
+ * invariant: the same holds whichever caller asks (route or MCP tool). The
+ * flag is a one-way claim, not a repeatable write, and a running run is not
+ * woken: it already has its own executor watching for the flag (engine.ts).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -65,7 +63,6 @@ async function seedRun(status: string, extra: Record<string, unknown> = {}) {
   });
 }
 
-/** The run as the store reads it back: its status, cancel request and finish. */
 async function storedRun() {
   const runs = getDataStore().agentRuns;
   const state = await runs.findCancelState(RUN);
@@ -108,13 +105,14 @@ describe('requestRunCancellation', () => {
     const enqueue = jest.fn(async () => ({ ok: true }));
     const result = await requestRunCancellation({ enqueue } as unknown as QueueProducer, input);
     expect(result).toEqual({ outcome: 'canceled' });
-    // Who asked is not read back by any store method; that the request was
-    // recorded is.
+    // why: who asked is not read back by any store method; that the request
+    // was recorded is.
     const run = await storedRun();
     expect(run?.status).toBe('canceled');
     expect(run?.cancelRequestedAt).toBeInstanceOf(Date);
     expect(run?.finishedAt).toBeInstanceOf(Date);
-    // Nothing waits behind the agent's queue for it any more: no wake, no job.
+    // why: nothing waits behind the agent's queue for it any more, so no wake
+    // and no job.
     expect(enqueue).not.toHaveBeenCalled();
     expect(await db.store.queues.hasLiveAgentRunJob(RUN)).toBe(false);
   });
@@ -145,8 +143,8 @@ describe('requestRunCancellation', () => {
     const result = await requestRunCancellation({ enqueue } as unknown as QueueProducer, input);
     expect(result).toEqual({ outcome: 'canceling' });
     expect(enqueue).not.toHaveBeenCalled();
-    // Bob's earlier request stands: its time is unchanged (who asked is not
-    // read back by any store method).
+    // why: who asked is not read back by any store method, so the unchanged
+    // time is what shows that Bob's earlier request stands.
     expect((await storedRun())?.cancelRequestedAt).toEqual(new Date('2026-01-01T00:00:00.000Z'));
   });
 });

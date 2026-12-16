@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The bulk mail job pair's contracts: the submit tool takes EXACTLY one
- * selection mode, writes the row + queue message as an atomic-feeling pair
- * (an enqueue failure fails the row rather than leaving a zombie), and the
- * status tool's lookup is scoped by subject — a foreign job id reads as
- * nonexistent. Rows live in a database of the test's own.
+ * invariant: the submit tool takes exactly one selection mode, and an
+ * enqueue failure fails the row rather than leaving a zombie.
+ *
+ * security: the status tool's lookup is scoped by subject, so a foreign job
+ * id reads as nonexistent.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -38,7 +38,6 @@ type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 const db = useTestDataStore();
 let inserted: NewMailBulkJob[] = [];
 
-/** The test's store holding these job rows too, recording what the tool created. */
 async function withJobs(rows: NonNullable<SeedRows['mail_bulk_jobs']> = []): Promise<void> {
   const store = db.store;
   if (rows.length > 0) await db.seed({ mail_bulk_jobs: rows });
@@ -143,9 +142,9 @@ describe('outlook_start_bulk_mail_job', () => {
   });
 
   it('tells the owner what was queued, not that mail was sent', async () => {
-    // The notification feed reads this receipt. A job marks, flags, files
-    // or archives — "sending" was the wording before, and it was wrong on
-    // every one of the five actions.
+    // why: the notification feed reads this receipt. A job marks, flags,
+    // files or archives; "sending" was the wording before, and it was wrong
+    // on every one of the five actions.
     const submit = tools().get('outlook_start_bulk_mail_job')!;
     const archive = await submit({
       action: 'archive',

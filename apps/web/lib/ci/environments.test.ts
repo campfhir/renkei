@@ -1,12 +1,3 @@
-/**
- * A code space's environments on the server, on a database of the test's
- * own with the host's branch list scripted: the list a space starts with and the
- * one it keeps; saving it against the branches the remote has (asked only
- * when a branch is newly assigned); and the Environments page's data —
- * each branch with what the builder keeps for it, and what the pipelines'
- * deploy steps last reported for each environment.
- */
-
 jest.mock('@/lib/code/repo-host-github', () => ({ githubHostAdapter: jest.fn() }));
 jest.mock('@/lib/code/repo-host-bitbucket', () => ({ bitbucketHostAdapter: jest.fn() }));
 
@@ -33,7 +24,6 @@ const space = {
   repo: { fullName: 'acme/sync-worker', branch: 'main' },
 };
 
-/** The host lists these branches; answers the mock so a test can count the asks. */
 function remoteHas(...names: string[]): jest.Mock {
   const listBranches = jest.fn(async () => ({
     ok: true,
@@ -62,7 +52,7 @@ const db = useTestDataStore();
 
 beforeEach(async () => {
   jest.clearAllMocks();
-  // What a space keeps belongs to its row, which the database requires.
+  // why: what a space keeps belongs to its row, which the database requires.
   await db.seed({
     spaces: [
       {
@@ -159,7 +149,8 @@ describe('saving the list', () => {
   it('asks the host only when a branch is newly assigned', async () => {
     await stored(usual);
     const asked = remoteHas('main', 'develop');
-    // Renaming, adding an environment, taking a branch off, moving one: no branch is new.
+    // why: renaming, adding an environment, taking a branch off and moving one
+    // make no branch new, so the host is not asked.
     const next: SpaceEnvironment[] = [
       { name: 'live', production: true, branches: ['main'] },
       { name: 'dev', production: false, branches: [] },
@@ -281,7 +272,7 @@ describe('the Environments page', () => {
       spec,
       updatedBy: caller.subject,
     });
-    // One built for the other host (the repository moved) is not this host's.
+
     await pipelines.save(space.id, 'feature/gone', {
       host: 'bitbucket',
       spec,
@@ -350,7 +341,7 @@ describe('the Environments page', () => {
       ],
       ['dev', null],
     ]);
-    // The token's hash is not the page's to have.
+    // security: the token's hash is not the page's to have.
     expect(JSON.stringify(page)).not.toContain('a'.repeat(64));
   });
 
@@ -376,7 +367,7 @@ describe('the Environments page', () => {
     const [production, dev] = page.environments;
     expect(production?.latest).toMatchObject({ commit: 'aaa1111', status: 'succeeded' });
     expect(production?.running).toEqual(production?.latest);
-    // The newest failed: it is the latest, and the one before still runs.
+
     expect(dev?.latest).toMatchObject({
       environment: 'dev',
       commit: 'ccc3333',
@@ -391,7 +382,7 @@ describe('the Environments page', () => {
       finishedAt: at(9).toISOString(),
     });
     expect(dev?.running).toMatchObject({ commit: 'bbb2222', status: 'succeeded' });
-    // The history is every environment's, newest first.
+
     expect(page.history.map((d) => [d.environment, d.commit])).toEqual([
       ['dev', 'ccc3333'],
       ['dev', 'bbb2222'],

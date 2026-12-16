@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The OpenAI-spec adapter's promises: contract blocks translate to the
- * chat-completions dialect and back (tool_use ↔ tool_calls, tool_result ↔
- * role:'tool'), Azure's base-URL/deployment shape works, and HTTP statuses
- * land in the same error taxonomy the engine keys its behavior on.
- */
 
 import { OpenAiProvider } from './openai';
 import type { LlmRequest } from './contract';
@@ -52,7 +46,8 @@ describe('OpenAiProvider.complete', () => {
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.openai.com/v1/chat/completions');
     const headers = init.headers as Record<string, string>;
-    // Bearer for OpenAI, api-key for Azure — each side ignores the other's.
+    // vendor: OpenAI reads Bearer and some OpenAI-compatible gateways only
+    // `api-key`; off Azure each ignores the header it doesn't use.
     expect(headers.authorization).toBe('Bearer sk-test');
     expect(headers['api-key']).toBe('sk-test');
     const body = JSON.parse(String(init.body));
@@ -114,8 +109,8 @@ describe('OpenAiProvider.complete', () => {
   });
 
   it('falls back to max_tokens when the endpoint rejects max_completion_tokens', async () => {
-    // Foundry's open-weights deployments (Kimi et al.) only know the older
-    // parameter name; the endpoint's 400 names the rejected field.
+    // vendor: Foundry's open-weights deployments (Kimi et al.) only know the
+    // older parameter name; the endpoint's 400 names the rejected field.
     const kimi = new OpenAiProvider({
       apiKey: 'azure-key',
       model: 'Kimi-K2.6',
@@ -139,7 +134,6 @@ describe('OpenAiProvider.complete', () => {
     expect(second.max_tokens).toBe(1024);
     expect(second.max_completion_tokens).toBeUndefined();
 
-    // The lesson sticks: the next call goes straight to max_tokens.
     await kimi.complete(request);
     const third = JSON.parse(String((fetchSpy.mock.calls[2] as [string, RequestInit])[1].body));
     expect(third.max_tokens).toBe(1024);
@@ -195,7 +189,7 @@ describe('OpenAiProvider.complete', () => {
     expect(body.reasoning_effort).toBe('medium');
   });
 
-  it('sends Bearer alone on an Azure host — a pile of headers fails Azure\'s gateway', async () => {
+  it("sends Bearer alone on an Azure host — a pile of headers fails Azure's gateway", async () => {
     const azure = new OpenAiProvider({
       apiKey: 'azure-key',
       model: 'gpt-6-astra-1',
@@ -284,7 +278,7 @@ describe('OpenAiProvider.complete', () => {
       role: 'user',
       content: [{ type: 'image_url', image_url: { url: 'data:image/png;base64,REVG' } }],
     });
-    // No PDF part exists in this dialect — a visible placeholder, never
+    // vendor: no PDF part exists in this dialect: a visible placeholder, never
     // base64 smuggled as text.
     expect(placeholderMessage.role).toBe('user');
     expect(placeholderMessage.content).toContain('report.pdf');
@@ -353,7 +347,7 @@ describe('OpenAiProvider.complete', () => {
     [403, 'auth'],
     [429, 'rate_limit'],
     [400, 'invalid_request'],
-    // Azure's "no such deployment" — retrying can never fix it.
+    // vendor: Azure's "no such deployment"; retrying can never fix it.
     [404, 'invalid_request'],
     [503, 'overloaded'],
     [500, 'provider_error'],

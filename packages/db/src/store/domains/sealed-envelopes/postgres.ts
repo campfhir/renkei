@@ -8,7 +8,7 @@ export function postgresSealedEnvelopes(db: () => Kysely<DB>): SealedEnvelopeSto
   return {
     async pageNotLike(target, notLike, after, limit) {
       const ids = sql.join(target.idColumns.map((column) => sql.ref(column)));
-      // Keyset pagination on the key columns: `(a, b) > (last_a, last_b)`.
+      // example: keyset pagination on the key columns: `(a, b) > (last_a, last_b)`.
       const past: RawBuilder<unknown> =
         after === null
           ? sql`true`

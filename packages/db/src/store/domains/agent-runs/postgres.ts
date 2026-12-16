@@ -34,28 +34,29 @@ const RUN_COLUMNS = [
   'resumed_at',
 ] as const;
 
-/**
- * The trigger payload and the resume note, for the admin audience only on
- * a failed run — a CASE, so content an admin may not see never leaves the
- * database.
- */
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The bot that handed a run its task: the nearest ancestor in its lineage, when it has one. */
+/**
+ * invariant: the bot that handed a run its task is the nearest ancestor in its
+ * lineage, when it has one.
+ */
 function handedOnBy(lineage: unknown): string | null {
   if (!Array.isArray(lineage)) return null;
   const last: unknown = lineage[lineage.length - 1];
   return typeof last === 'string' && UUID.test(last) ? last : null;
 }
 
-// Built on use, not at import: the store barrel is imported everywhere,
+// security: the trigger payload and the resume note come back for the admin
+// audience only on a failed run. A CASE, so content an admin may not see never
+// leaves the database.
+//
+// why: built on use, not at import: the store barrel is imported everywhere,
 // including tests that stub kysely.
 const FAILED_INITIAL_STATE = () =>
   sql<Json | null>`
   case when status = 'failed' then initial_state end
 `.as('initial_state');
-// Built on use, not at import: the store barrel is imported everywhere,
-// including tests that stub kysely.
+// why: built on use, not at import, as above.
 const FAILED_RESUME_GUIDANCE = () =>
   sql<string | null>`
   case when status = 'failed' then resume_guidance end
@@ -160,7 +161,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
     },
     async summarizeLive(agentIds) {
       if (agentIds.length === 0) return [];
-      // Parked on a teammate's answer is the bot's own work going on.
+      // why: parked on a teammate's answer is the bot's own work going on.
       const liveStatus = sql<string>`case when status = 'waiting' and error_kind = 'awaiting-teammate' then 'running' else status end`;
       const rows = await db()
         .selectFrom('agent_runs')
@@ -169,7 +170,8 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           liveStatus.as('status'),
           eb.fn.countAll<string>().as('count'),
           eb.fn.min('created_at').as('oldest'),
-          // The oldest run of the group, the same one whichever store answers.
+          // invariant: the oldest run of the group, the same one whichever
+          // store answers.
           sql<string | null>`(array_agg(title order by created_at, id))[1]`.as('oldest_title'),
           sql<string>`(array_agg(trigger_kind order by created_at, id))[1]`.as('oldest_kind'),
         ])
@@ -266,7 +268,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           .selectFrom('agent_run_steps')
           .selectAll()
           .where('run_id', '=', row.id)
-          // Iteration between index and attempt: a looped step's rounds
+          // why: iteration between index and attempt: a looped step's rounds
           // stay grouped under its block, in execution order.
           .orderBy('step_index')
           .orderBy('iteration')
@@ -507,9 +509,9 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           .orderBy('run_id')
           .limit(maxFailures)
           .execute(),
-        // Run-level numbers from the durable log, so the window is honoured
-        // even past run retention; the tool profile below reads live turn
-        // rows and is bounded by it.
+        // why: run-level numbers from the durable log, so the window is
+        // honoured even past run retention; the tool profile below reads live
+        // turn rows and is bounded by it.
         sql<{
           runs: string;
           succeeded: string;
@@ -532,7 +534,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
             AND created_at >= ${since}
             AND status IN ('succeeded', 'failed', 'stopped')
         `.execute(db()),
-        // The clear half of each turn's detail outlines its tool calls
+        // why: the clear half of each turn's detail outlines its tool calls
         // (name and error flag, never content), which is all this needs.
         sql<{ tool: string; calls: string; failed: string }>`
           SELECT call->>'tool' AS tool,
@@ -659,7 +661,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
           updated_at: sql`NOW()`,
         })
         .where('id', '=', runId)
-        // Optimistic on the status: a second click, or a janitor racing
+        // why: optimistic on the status: a second click, or a janitor racing
         // this, finds the row no longer 'failed' and changes nothing.
         .where('status', '=', 'failed')
         .executeTakeFirst();
@@ -729,7 +731,7 @@ export function postgresAgentRuns(db: () => Kysely<DB>): AgentRunStore {
       const outputTokens = Number(spend?.output_tokens ?? 0);
       const toolCalls = Number(spend?.tool_calls ?? 0);
       const attempts = Number(spend?.attempts ?? 0);
-      // The log's step columns belong to the step model; a run has no
+      // why: the log's step columns belong to the step model; a run has no
       // steps, so they stay empty (the kind, code and message say why).
       await sql`
         INSERT INTO agent_run_log (

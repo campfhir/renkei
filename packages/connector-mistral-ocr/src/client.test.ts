@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * callMistralOcr's own contract: the request carries the document as a
- * base64 data: URL under the field the doc-type calls for, a non-2xx or
- * unreachable endpoint maps to a typed error rather than throwing, and a
- * malformed response body (missing pages, a page missing index/markdown)
- * is refused rather than silently accepted.
- */
 
 import { isSecure } from '@campfhir/bored-logs';
 import { callMistralOcr } from './client';
@@ -17,7 +10,11 @@ const CONFIG: MistralOcrConfig = {
   apiKey: 'test-key',
 };
 
-const INPUT = { bytes: new Uint8Array([1, 2, 3]), filename: 'report.pdf', contentType: 'application/pdf' };
+const INPUT = {
+  bytes: new Uint8Array([1, 2, 3]),
+  filename: 'report.pdf',
+  contentType: 'application/pdf',
+};
 
 describe('callMistralOcr', () => {
   let fetchSpy: jest.SpiedFunction<typeof fetch>;
@@ -27,9 +24,11 @@ describe('callMistralOcr', () => {
   });
 
   it('sends the document as a document_url data: URL for a PDF, with the bearer key', async () => {
-    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(
-      new Response(JSON.stringify({ pages: [{ index: 0, markdown: 'hello' }] }), { status: 200 })
-    );
+    fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(
+        new Response(JSON.stringify({ pages: [{ index: 0, markdown: 'hello' }] }), { status: 200 })
+      );
 
     const result = await callMistralOcr(CONFIG, INPUT);
 
@@ -38,7 +37,10 @@ describe('callMistralOcr', () => {
     expect(url).toBe(CONFIG.endpoint);
     expect((init.headers as Record<string, string>).authorization).toBe('Bearer test-key');
     expect((init.headers as Record<string, string>)['extra-parameters']).toBe('pass-through');
-    const body = JSON.parse(String(init.body)) as { model: string; document: { type: string; document_url: string } };
+    const body = JSON.parse(String(init.body)) as {
+      model: string;
+      document: { type: string; document_url: string };
+    };
     expect(body.model).toBe('mistral-ocr-4-0');
     expect(body.document.type).toBe('document_url');
     expect(body.document.document_url).toMatch(/^data:application\/pdf;base64,/);
@@ -81,7 +83,9 @@ describe('callMistralOcr', () => {
   });
 
   it('maps a non-2xx response to a typed refused error', async () => {
-    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('bad request', { status: 400 }));
+    fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response('bad request', { status: 400 }));
 
     const result = await callMistralOcr(CONFIG, INPUT);
 
@@ -99,7 +103,9 @@ describe('callMistralOcr', () => {
   });
 
   it('refuses a response with no pages array', async () => {
-    fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
+    fetchSpy = jest
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(new Response(JSON.stringify({}), { status: 200 }));
 
     const result = await callMistralOcr(CONFIG, INPUT);
 
@@ -128,8 +134,6 @@ describe('callMistralOcr', () => {
         .spyOn(globalThis, 'fetch')
         .mockResolvedValue(new Response(JSON.stringify({ pages: [] }), { status: 200 }));
 
-      // No throw, no logger call to assert on — just confirms the optional
-      // param truly is optional.
       await callMistralOcr(CONFIG, INPUT);
     });
 
@@ -146,11 +150,9 @@ describe('callMistralOcr', () => {
       expect(attrs.endpoint).toBe(CONFIG.endpoint);
       expect(attrs.model).toBe(CONFIG.model);
       expect(attrs.documentType).toBe('document_url');
-      // The key is never a bare, unmarked string anywhere in attrs — it
-      // only appears wrapped in bored-logs' secure(), which is what any
-      // attached adapter's maskSecure actually hides. isSecure() is the
-      // same check a real adapter runs; this test is checking that
-      // mechanism is engaged, not re-deriving a bespoke "never appears" rule.
+      // why: isSecure() is the check a real adapter's maskSecure runs, so this
+      // asserts the masking mechanism is engaged instead of a bespoke "never
+      // appears" rule.
       const headers = attrs.headers as { authorization: unknown };
       expect(isSecure(headers.authorization)).toBe(true);
     });
@@ -167,15 +169,16 @@ describe('callMistralOcr', () => {
       expect(message).toContain('response');
       expect(attrs.status).toBe(422);
       expect(attrs.ok).toBe(false);
-      // JSON-quoted, not the raw text — so an empty body is unambiguous
-      // ("" vs a value that failed to render) and the length assertion
-      // still confirms it's bounded rather than the full 10,000 chars.
+      // why: the preview is JSON-quoted so an empty body reads as "" and not as
+      // a value that failed to render.
       expect(String(attrs.bodyPreview).startsWith('"')).toBe(true);
       expect(String(attrs.bodyPreview).length).toBeLessThan(10_000);
     });
 
     it('logs an empty body as a visible "" rather than nothing', async () => {
-      fetchSpy = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response('', { status: 200 }));
+      fetchSpy = jest
+        .spyOn(globalThis, 'fetch')
+        .mockResolvedValue(new Response('', { status: 200 }));
       const logger = fakeLogger();
 
       await callMistralOcr(CONFIG, INPUT, { logger });
@@ -206,7 +209,7 @@ describe('callMistralOcr', () => {
 
       await callMistralOcr(CONFIG, INPUT, { logger });
 
-      expect(logger.debug).toHaveBeenCalledTimes(2); // the request line, then the failure line
+      expect(logger.debug).toHaveBeenCalledTimes(2);
       const [, attrs] = logger.debug.mock.calls[1] as [string, Record<string, unknown>];
       expect(attrs.error).toBe('ECONNREFUSED');
     });

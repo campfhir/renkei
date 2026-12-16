@@ -1,34 +1,29 @@
 /**
- * Fabric operations as Renkei keeps them (`getDataStore().fabricOperations`):
- * starting a definition fetch, and moving a running one along.
+ * vendor: asked for a definition, Fabric either answers with it (the row is
+ * written finished) or answers 202 with an operation to poll (the row is
+ * written running, due when Fabric's `Retry-After` says).
  *
- * Starting asks Fabric for the definition. Fabric either answers with it
- * (the row is written finished) or answers 202 with an operation to poll
- * (the row is written running, due when Fabric's `Retry-After` says).
- * Advancing is one look at Fabric for one row whose lease the caller
- * holds: still running moves `nextPollAt` on; an end is written with
- * `finish`, which only one caller can win, so whoever sees `finished`
- * true is the one who reports it.
+ * invariant: an end is written with `finish`, which only one caller can win,
+ * so whoever sees `finished` true is the one who reports it.
  *
- * Who advances: the web app's event stream while the person's browser
- * watches (`advanceIfDue`), and the worker's sweep for the rows nobody
- * watches (`claimDue` then `advanceOperation`). Both take the lease first,
- * so Fabric is never asked about one operation twice at once.
+ * invariant: both advancers take the lease first, so Fabric is not asked
+ * about one operation twice at once: the web app's event stream while the
+ * person's browser watches (`advanceIfDue`), and the worker's sweep for the
+ * rows nobody watches (`claimDue` then `advanceOperation`).
  */
 
 import { getDataStore, type FabricOperationKind, type FabricOperationRecord } from '@renkei/db';
 import { decodeDefinition, fabricRequest, pollOperation, type FabricFetch } from './api';
 
-/** How long a poller holds a row while it asks Fabric (two calls, 30 s each at most). */
+/** why: a poller makes two calls to Fabric while it holds a row, 30 s each at most. */
 export const LEASE_SECONDS = 90;
 
-/** The collection a definition kind lives under in Fabric's URLs. */
+/** vendor: the collection a definition kind lives under in Fabric's URLs. */
 const COLLECTION: Record<FabricOperationKind, string> = {
   'notebook-definition': 'notebooks',
   'pipeline-definition': 'dataPipelines',
 };
 
-/** What a person calls the thing a kind fetches. */
 export function kindLabel(kind: FabricOperationKind): string {
   return kind === 'notebook-definition' ? 'notebook' : 'data pipeline';
 }
@@ -43,7 +38,7 @@ export interface StartDefinition {
   workspaceName: string;
   itemId: string;
   itemName: string;
-  /** `ipynb` for a notebook as Jupyter; null for Fabric's default format. */
+  /** invariant: `ipynb` for a notebook as Jupyter; null for Fabric's default format. */
   format: string | null;
   fetcher: FabricFetch;
   base: string;
@@ -51,8 +46,8 @@ export interface StartDefinition {
 }
 
 /**
- * Ask Fabric for a definition and record the wait. A refusal before Fabric
- * started anything (403, 404) writes no row: it comes back as the reason.
+ * invariant: a refusal before Fabric started anything (403, 404) writes no
+ * row. It comes back as the reason.
  */
 export async function startDefinitionOperation(
   start: StartDefinition
@@ -109,13 +104,13 @@ export async function startDefinitionOperation(
 }
 
 export interface Advanced {
-  /** The row as it stands after this look; null when it went from under us. */
+  /** invariant: null when the row went from under us. */
   operation: FabricOperationRecord | null;
-  /** True only for the call that wrote the end. */
+  /** invariant: true only for the call that wrote the end. */
   finished: boolean;
 }
 
-/** One look at Fabric for a row whose lease the caller holds. */
+/** invariant: the caller holds the row's lease. */
 export async function advanceOperation(
   operation: FabricOperationRecord,
   fetcher: FabricFetch,
@@ -155,9 +150,8 @@ export async function advanceOperation(
 }
 
 /**
- * Advance one operation if it is due and nobody else holds it — what a
- * watching browser's stream calls on each tick. Null when there was
- * nothing to do (not due, held, or no longer running).
+ * invariant: null when there was nothing to do (not due, held, or no longer
+ * running).
  */
 export async function advanceIfDue(
   id: string,

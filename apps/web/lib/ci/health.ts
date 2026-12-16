@@ -1,12 +1,7 @@
 /**
- * Health check-ins, on the server (health-rules.ts holds the interface and
- * how lateness is read): issuing an environment's token, taking it away,
- * and recording a check-in made with one — which, when it says something
- * new, is a change raised for the space's people (deployment-changes.ts).
- *
- * A token is shown once, when it is issued, and kept only as its SHA-256
- * hash: Renkei cannot show it again, and a stolen row is not a token. It
- * names one environment of one space and can do one thing — say how that
+ * security: a token is shown once, when it is issued, and kept only as its
+ * SHA-256 hash: Renkei cannot show it again, and a stolen row is not a token.
+ * It names one environment of one space and can do one thing: say how that
  * environment's application is.
  */
 
@@ -35,13 +30,16 @@ export function healthView(record: CiHealthRecord): HealthView {
   };
 }
 
-/** Where an application checks in: this Renkei's address and the path; null when the address is unknown. */
+/** invariant: null when the address is unknown. */
 export function checkInUrl(origin: string): string | null {
   const base = origin.replace(/\/+$/, '');
   return /^https?:\/\/[^/\s]+$/.test(base) ? `${base}${HEALTH_PATH}` : null;
 }
 
-/** Issue the environment's token, in place of any it had; the token is answered once and not kept. */
+/**
+ * invariant: the new token takes the place of any the environment had. It is
+ * answered once and not kept.
+ */
 export async function issueHealthToken(
   spaceId: string,
   environment: string,
@@ -66,7 +64,7 @@ export function revokeHealthToken(spaceId: string, environment: string): Promise
 export type CheckInOutcome =
   { ok: true; record: CiHealthRecord } | { ok: false; status: number; error: string };
 
-/** A check-in as it arrived: the bearer token names the environment, the body says how it is. */
+/** invariant: the bearer token names the environment; the body says how it is. */
 export async function recordCheckIn(input: {
   authorization: string | null;
   body: unknown;
@@ -97,8 +95,7 @@ export async function recordCheckIn(input: {
       error: 'That health token is not one Renkei issued, or it was replaced.',
     };
   }
-  // A status that is not the one last announced is a change: the space's
-  // people are told, by their settings, and their agents woken.
+
   await settleHealth(record, input.now);
   return { ok: true, record };
 }

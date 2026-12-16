@@ -1,12 +1,13 @@
 /**
- * JPEG, rebuilt. The file is walked marker by marker and only what draws
- * the picture is copied: the quantisation and Huffman tables, the frame
- * header, restart interval and the scans' entropy-coded data. APPn
- * segments (EXIF, XMP, ICC, vendor blobs), comments, unknown or
- * arithmetic/lossless/hierarchical markers and everything after EOI are
- * not carried over — a JFIF/HTML polyglot or a payload parked in an EXIF
- * field cannot survive. Only baseline and progressive Huffman JPEGs of 1
- * or 3 components are accepted.
+ * security: only what draws the picture is copied: the quantisation and
+ * Huffman tables, the frame header, restart interval and the scans'
+ * entropy-coded data. APPn segments (EXIF, XMP, ICC, vendor blobs),
+ * comments, unknown or arithmetic/lossless/hierarchical markers and
+ * everything after EOI are not carried over, so a JFIF/HTML polyglot or a
+ * payload parked in an EXIF field cannot survive.
+ *
+ * invariant: only baseline and progressive Huffman JPEGs of 1 or 3
+ * components are accepted.
  */
 
 import {
@@ -25,7 +26,7 @@ function segmentOf(marker: number, data: Buffer): Buffer {
   return Buffer.concat([head, data]);
 }
 
-/** Checks one DQT segment's tables; true when it is exactly whole tables. */
+/** invariant: true only when the segment is exactly whole tables. */
 function validDqt(data: Buffer): boolean {
   let i = 0;
   while (i < data.length) {
@@ -68,7 +69,7 @@ export function sanitizeJpeg(input: Buffer): BinaryCheck {
 
   while (pos < input.length) {
     if (input[pos] !== 0xff) return refuse('The JPEG has stray bytes between segments.');
-    while (input[pos] === 0xff && pos < input.length) pos += 1; // fill bytes
+    while (input[pos] === 0xff && pos < input.length) pos += 1; // vendor: a marker may be preceded by FF fill bytes
     const marker = input[pos]!;
     pos += 1;
     if (marker === 0xd9) {
@@ -139,7 +140,7 @@ export function sanitizeJpeg(input: Buffer): BinaryCheck {
       if (ns < 1 || ns > frame.components || data.length !== 4 + 2 * ns) {
         return refuse('The JPEG scan header is malformed.');
       }
-      // Entropy-coded data runs to the next marker that is not stuffing (FF 00) or a restart (FF D0–D7).
+      // vendor: entropy-coded data runs to the next marker that is not stuffing (FF 00) or a restart (FF D0–D7).
       let end = pos;
       for (;;) {
         const ff = input.indexOf(0xff, end);

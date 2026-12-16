@@ -16,7 +16,7 @@ describe('splitPaste', () => {
   it('prefers breaking on a newline near the boundary', () => {
     const text = `${'a'.repeat(50)}\n${'b'.repeat(50)}\n${'c'.repeat(50)}`;
     const chunks = splitPaste(text, 60);
-    // The break lands on the newline rather than mid-run of a's or b's.
+
     expect(chunks[0]).toBe(`${'a'.repeat(50)}\n`);
     expect(chunks.join('')).toBe(text);
   });

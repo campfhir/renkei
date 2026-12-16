@@ -28,7 +28,7 @@ const fixture = {
   ],
 };
 
-/** A photo as read back, without the time a write in the scenario gave it. */
+/** why: `updatedAt` is left out, being the time a write in the scenario gave the photo. */
 async function shown(store: DataStore, owner: Parameters<DataStore['photos']['get']>[0]) {
   const photo = await store.photos.get(owner);
   return photo ? { contentType: photo.contentType, data: photo.data } : null;

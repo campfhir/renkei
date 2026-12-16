@@ -1,31 +1,17 @@
 /**
- * chat_show_mockup — the model's way to show how something would look:
- * a screen, a component, a layout, an email, a diagram drawn by hand. It
- * writes the design as code — a React component styled with Tailwind (and,
- * if it likes, built from the app's own components, packages/ui), plain
- * HTML and CSS, or an SVG — and the thread draws it inline as a card the
- * person can click to open full screen and zoom (mockup-card.tsx).
+ * invariant: the tool keeps nothing. The source rides in the call's own input,
+ * which the chat already stores, and the route that serves the document reads
+ * it back from there.
  *
- * The tool keeps nothing: the source rides in the call's own input, which
- * the chat already stores, and the route that serves the document
- * (app/api/.../mockups/[toolUseId]) reads it back from there. What the
- * tool does at call time is prove the mockup builds — a React component
- * that does not compile is refused with the compiler's message, so the
- * model fixes it in the same turn instead of the person finding a broken
- * card.
+ * why: the call proves the mockup builds. A React component that does not
+ * compile is refused with the compiler's message, so the model fixes it in the
+ * same turn instead of the person finding a broken card.
  *
- * chat_show_chart is its sibling for data: the model describes a chart or
- * a table and the app writes the one line of code that draws it
- * (lib/mockups/chart.ts) — live in the thread, where a mockup is a
- * picture that opens full screen. The rows are the model's own (a result
- * it worked out), or read by the app from a `source` — a CSV, TSV or
- * Excel file of the chat, or the table the person pasted
- * (chart-source.ts) — and shaped on the way (lib/chart-data/shape.ts), so
- * a file of raw rows is drawn without the model reading it.
+ * why: chat_show_chart reads a `source`'s rows in the app and shapes them on
+ * the way, so a file of raw rows is drawn without the model reading it.
  *
- * Every chat has both, a code space's included. It changes nothing, so it
- * never asks; it is withheld from sub-agents (chat-delegate.ts) only
- * because they have no thread to draw a card in.
+ * why: it changes nothing, so it never asks. It is withheld from sub-agents
+ * only because they have no thread to draw a card in.
  */
 
 import { buildMockupDocument } from '@/lib/mockups/document';
@@ -50,9 +36,9 @@ import { parseChartSource, readChartSource } from './chart-source';
 import { errorResult, textResult, type LocalTool, type LocalToolContext } from './local-tools';
 
 /**
- * A chart whose rows the app reads itself: from a file of the chat or the
- * table the person pasted, shaped, then handed to the thread in the
- * result (lib/mockups/chart.ts) — the model never carries them.
+ * invariant: the model never carries the rows. The app reads them from a file
+ * of the chat or the table the person pasted and hands them to the thread in
+ * the result.
  */
 async function chartFromSource(
   input: Record<string, unknown>,

@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The turn's view of a code space's checkout: usable at once, or made
- * usable by a clone the turn runs as its first step — a step that waits
- * for the worker and answers like a tool.
- */
 
 jest.mock('@renkei/sandbox-client', () => ({
   sandboxWorkspacesEnabled: jest.fn(async () => true),
@@ -20,7 +15,8 @@ jest.mock('./checkout', () => ({
 }));
 jest.mock('@/lib/chat/store', () => ({ getChatRow: jest.fn() }));
 jest.mock('@/lib/chat/spaces', () => ({ getSpaceRow: jest.fn() }));
-// Previews on the app's own origin: no preview host is set here.
+// invariant: no preview host is set here, so previews are on the app's own
+// origin.
 jest.mock('./preview-host-server', () => ({ codePreviewHost: jest.fn(async () => '') }));
 jest.mock('./salesforce-pull', () => ({
   hasSalesforceAdminConnection: jest.fn(async () => false),
@@ -116,7 +112,7 @@ const workspace = (
 
 beforeEach(() => {
   jest.clearAllMocks();
-  // A clone is polled every two seconds. The clock is fake, and a step
+  // why: a clone is polled every two seconds. The clock is fake, and a step
   // that waits on the clone is settled by moving it from poll to poll.
   jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
 });
@@ -167,7 +163,7 @@ describe('codeSpaceContext', () => {
     expect(clone).not.toHaveBeenCalled();
     expect(worktree).not.toHaveBeenCalled();
     expect(bound().workspaceId).toBe('wt-1');
-    // The org's roster rides into the binding, for a sub-agent's model to be picked from.
+
     expect(bound().subagentModels).toHaveLength(2);
   });
 
@@ -178,7 +174,7 @@ describe('codeSpaceContext', () => {
     expect(worktree).toHaveBeenCalledTimes(1);
     expect(worktree.mock.calls[0]![1]).toBe('c1234567-0000');
     expect(worktree.mock.calls[0]![2]).toMatchObject({ id: 'ws-1' });
-    // The remote is fetched first, with the person's own grant.
+
     expect(worktree.mock.calls[0]![3]).toMatchObject({ insteadOf: 'https://bitbucket.org/' });
     expect(context?.prelude).toBeNull();
     expect(bound().workspaceId).toBe('wt-1');
@@ -186,7 +182,8 @@ describe('codeSpaceContext', () => {
 
   it('gives a second chat a worktree of its own instead of the first chat’s', async () => {
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
-    // The chat names a worktree of an older clone: not its own any more.
+    // why: the chat names a worktree of an older clone, which is not its own
+    // any more.
     get.mockResolvedValueOnce({ ok: true, val: treeOf({ parentId: 'ws-old' }) });
     worktree.mockResolvedValue({ ok: true, val: treeOf({ id: 'wt-2' }) });
     await codeSpaceContext(space('ws-1'), actor('wt-1'));
@@ -214,7 +211,7 @@ describe('codeSpaceContext', () => {
       /^Cloned acme\/billing @ main — 4\.1 MB on the sandbox \(worker sbx-7f3a\)/
     );
     expect(result.content[0]!.text).toContain('its own worktree, on renkei/c1234567');
-    // The tools now work in the worktree, not in the clone.
+
     expect(bound().workspaceRef).toEqual({ id: 'wt-1' });
   });
 
@@ -236,7 +233,7 @@ describe('codeSpaceContext', () => {
   });
 
   it('keeps the space’s checkout when the sandbox gives no answer about it, and says why', async () => {
-    // A release just went out and the space's sandbox is not up yet.
+    // example: a release just went out and the space's sandbox is not up yet.
     failure.mockReturnValueOnce({
       status: 503,
       message: 'The sandbox is still starting. Try again in a moment.',
@@ -293,7 +290,8 @@ describe('codeSpaceContext', () => {
   });
 
   it('clones again at the start of a turn when the ready clone’s files are gone from the worker', async () => {
-    // A sandbox restarted without the space's files: the row still says ready.
+    // example: a sandbox restarted without the space's files; the row still
+    // says ready.
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     worktree.mockResolvedValueOnce({
       ok: false,
@@ -306,7 +304,7 @@ describe('codeSpaceContext', () => {
     expect(context?.tools).toHaveLength(1);
     expect(context?.prompt).toMatchObject({ ready: true, clonedNow: true });
     expect(context?.prelude).toMatchObject({ name: CLONE_STEP_NAME });
-    // The first step waits for the new clone and makes the chat's worktree in it.
+
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-2' }) });
     worktree.mockResolvedValueOnce({ ok: true, val: treeOf({ id: 'wt-2', parentId: 'ws-2' }) });
     const result = await settle(context!.prelude!.run());
@@ -321,7 +319,8 @@ describe('codeSpaceContext', () => {
     await codeSpaceContext(space('ws-1'), actor('wt-1'));
     row.mockResolvedValue(space('ws-1'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
-    // The base row still reads ready; the chat's worktree row is the one marked failed.
+    // example: the base row still reads ready; the chat's worktree row is the
+    // one marked failed.
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready') });
     get.mockResolvedValueOnce({ ok: true, val: treeOf({ status: 'failed' }) });
     worktree.mockResolvedValueOnce({
@@ -343,7 +342,8 @@ describe('codeSpaceContext', () => {
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
     const context = await codeSpaceContext(space('ws-1'), actor('wt-1'));
     expect(context?.tools).toHaveLength(1);
-    // The row still names the lost clone: nothing newer to adopt.
+    // why: the row still names the lost clone, so there is nothing newer to
+    // adopt.
     row.mockResolvedValue(space('ws-1'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     get.mockResolvedValueOnce({
@@ -370,7 +370,8 @@ describe('codeSpaceContext', () => {
     row.mockResolvedValue(space('ws-9'));
     chatRow.mockResolvedValue({ id: 'c1234567-0000', workspaceId: 'wt-1' } as never);
     get.mockResolvedValueOnce({ ok: true, val: workspace('ready', { id: 'ws-9' }) });
-    // The chat's recorded worktree hangs off the lost clone, so it gets a new one.
+    // why: the chat's recorded worktree hangs off the lost clone, so it gets
+    // a new one.
     get.mockResolvedValueOnce({ ok: true, val: treeOf() });
     worktree.mockResolvedValue({ ok: true, val: treeOf({ id: 'wt-9', parentId: 'ws-9' }) });
     const recovered = await settle(bound().recover!('wt-1'));

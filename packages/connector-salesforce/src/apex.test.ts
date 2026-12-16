@@ -10,7 +10,6 @@ import {
   triggerEvents,
 } from './apex';
 
-/** A class of `n` numbered lines: `// line 1`, `// line 2`, … */
 const classOf = (n: number) => Array.from({ length: n }, (_, i) => `// line ${i + 1}`).join('\n');
 
 describe('reading Apex source a window at a time', () => {
@@ -83,7 +82,7 @@ describe('reading Apex source a window at a time', () => {
       seen.push(window.firstLine, window.lastLine);
       start = window.nextStart;
     }
-    // Every line read once, in order, and the last window ends on the last line.
+
     expect(seen[0]).toBe(1);
     expect(seen[seen.length - 1]).toBe(5000);
     for (let i = 2; i < seen.length; i += 2) expect(seen[i]).toBe(seen[i - 1] + 1);

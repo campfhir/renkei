@@ -1,47 +1,36 @@
 /**
- * The `log_search` tool — access to Renkei's own activity log, the same
- * store `apps/web/app/(app)/logs` reads for the web Logs page.
+ * security: an MCP bearer token carries the caller's renkei roles
+ * (`context.roles`), captured from their browser session when the token
+ * was issued, the same source `apps/web/app/api/logs/route.ts` reads. A
+ * token with no roles (issued before roles were carried, or never through
+ * the browser authorize step, e.g. an 'agent' token) is treated as holding
+ * none, the fail-closed default `hasRole` (`lib/session.ts`) uses: no
+ * ROLE_OPERATOR means the self-scoped branch, never organization-wide.
  *
- * An MCP bearer token now carries the caller's renkei roles (migration 091,
- * `context.roles`), captured from their browser session when the token was
- * issued — same source `apps/web/app/api/logs/route.ts`
- * reads for the web page's own role branch. A caller with no roles on the
- * token (undefined/empty — a token issued before migration 091, or one that
- * never went through the browser authorize step, e.g. an 'agent' token) is
- * treated as holding none, the same fail-closed default `hasRole`
- * (`lib/session.ts`) uses: no ROLE_OPERATOR means the self-scoped branch,
- * never organization-wide.
- *
- * `renkei-operator` gets the same organization-wide search the web page's operator
- * branch does — every account's activity, not just their own, and no Jira
- * grant of their own is required to ask for it. Everyone else gets exactly
- * the web page's non-operator branch: their own Jira-linked account's
- * activity (`apps/web/app/(app)/logs/actions.ts`). That remains the safer
+ * security: `renkei-operator` gets the web page's operator branch: every
+ * account's activity, with no Jira grant of their own required. Everyone
+ * else gets the non-operator branch: their own Jira-linked account's
+ * activity (`apps/web/app/(app)/logs/actions.ts`). That is the safer
  * default for a surface whose output can reach a third-party model: log
  * rows can carry secure()-marked request/response bodies (failed-call
- * payloads), and this tool never renders those back for either branch, even
- * when LOG_ENCRYPTION_KEY would let it decrypt them — see ALLOWED_META below.
+ * payloads), and this tool never renders those back for either branch,
+ * even when LOG_ENCRYPTION_KEY would let it decrypt them (ALLOWED_META).
  *
- * Two ways in for filtering, both optional and ANDed together when both are
- * given:
- *  - `filter` — a structured condition tree (FILTER_OPS below), converted
- *    to bored-logs' own `FilterExpr`/`LogQueryToken` shape by `toFilterExpr`.
- *    This is the one to reach for whenever there is real AND/OR structure —
- *    it is validated by its own Zod schema (recursively, via z.lazy — the
- *    resulting JSON Schema round-trips through the SDK's tools/list
- *    conversion fine, unlike the raw string grammar a model has to get
- *    exactly right on the first try).
- *  - `query` — the bored-logs string grammar itself (`key:'value'`, `&&`,
- *    `||`, `()`), parsed with the PACKAGE's own `parseLogQueryExpr` (not the
- *    lossy wrapper in `@/lib/log-query`, which silently drops a malformed
- *    query rather than reporting it — fine for a human editing a search box
- *    live, wrong for a model that needs to know *why* zero rows came back).
+ * why: two optional ways to filter, ANDed when both are given. `filter` is
+ * a structured condition tree for real AND/OR structure, validated by its
+ * own Zod schema (recursive via z.lazy; the JSON Schema survives the SDK's
+ * tools/list conversion), where the string grammar is something a model
+ * has to get exactly right on the first try. `query` is the bored-logs
+ * string grammar, parsed with the package's own `parseLogQueryExpr`, not
+ * the wrapper in `@/lib/log-query`: that one silently drops a malformed
+ * query, fine for a person editing a search box live, wrong for a model
+ * that needs to know why zero rows came back.
  *
- * Both compile down to the same `FilterExpr` tree `buildLogQueryOptions`
- * already accepts, and `buildEnforcedLogQuery`'s restricted-key scrubbing
- * (tenantId/accountId/userId) applies to it exactly the same way regardless
- * of which surface produced it — a structured `filter: {key: "accountId", ...}`
- * is stripped exactly like a string `accountId:'x'` would be.
+ * security: both compile to the same `FilterExpr` tree, and
+ * `buildEnforcedLogQuery` scrubs the restricted keys
+ * (tenantId/accountId/userId) from it whichever surface produced it. A
+ * structured `filter: {key: "accountId", ...}` is stripped exactly like a
+ * string `accountId:'x'`.
  */
 
 import { z } from 'zod';
@@ -58,36 +47,35 @@ import { resolveLogCipher } from '@/lib/log-encryption';
 import { ROLE_OPERATOR } from '@/lib/access';
 import type { MCPToolContext } from '../common';
 
-/** The connector key the logs capability registers under. */
 export const LOGS_CONNECTOR = 'logs';
 
 const LOG_LEVEL_VALUES = ['debug', 'info', 'warn', 'error', 'critical'] as const;
-/** Mirrors the web Logs page's own default (apps/web/app/(app)/logs/window.ts). */
+/**
+ * invariant: the same default as the web Logs page
+ * (apps/web/app/(app)/logs/window.ts).
+ */
 const DEFAULT_LEVELS = ['warn', 'error', 'critical'];
 const DEFAULT_WINDOW_DAYS = 7;
 const MAX_LIMIT = 100;
 const DEFAULT_LIMIT = 20;
 
 /**
- * Meta keys ever rendered back to the model — an allowlist, not a blocklist,
- * so a new attribute some future call site starts logging is excluded by
- * default rather than surfacing until someone notices. Deliberately excludes
- * `requestBody`/`responseBody`/`tokenClaims` (the secure()-marked payloads
- * the web viewer decrypts for a human operator) and the scoping keys
- * themselves (`tenantId`/`accountId`/`subject`/`displayName`), which are
- * already implied by "this is your own activity."
+ * security: an allowlist, not a blocklist, so an attribute some future call
+ * site starts logging is excluded by default rather than surfacing until
+ * someone notices. It leaves out `requestBody`/`responseBody`/`tokenClaims`
+ * (the secure()-marked payloads the web viewer decrypts for a human
+ * operator) and the scoping keys (`tenantId`/`accountId`/`subject`/
+ * `displayName`), which "this is your own activity" already implies.
  */
 const ALLOWED_META = ['component', 'tool', 'url', 'method', 'status', 'reason', 'action'];
 
 /**
- * Added on top of ALLOWED_META for the operator (organization-wide) branch only.
- * The exclusion reasoning above stops applying once a result can span every
- * account in the organization — without these, an operator could not tell whose
- * activity a given row was.
+ * why: operator (organization-wide) branch only. A result there can span
+ * every account in the organization, and without these an operator could
+ * not tell whose activity a row was.
  */
 const OPERATOR_EXTRA_META = ['subject', 'accountId', 'displayName'];
 
-/** The operators `filter` leaves accept — see FILTER_OP_HELP for what each does. */
 const FILTER_OPS = [
   'contains',
   'notContains',
@@ -112,7 +100,7 @@ interface FilterLeaf {
   op: FilterOp;
   value?: string | number | boolean;
 }
-/** A structured condition tree — a leaf, or an all-of/any-of group of nodes. */
+
 type FilterNode = FilterLeaf | { and: FilterNode[] } | { or: FilterNode[] };
 
 const filterLeafSchema = z
@@ -164,9 +152,9 @@ const QUERY_SYNTAX_HELP =
   '  "component:!\'approval-sweep\'" to leave out one noisy component';
 
 /**
- * Plain names a caller reaches for → the column keys the query engine reads.
- * Without this, `level:error` looks for a `level` *attribute*, which no row
- * carries, and matches nothing.
+ * why: plain names a caller reaches for, mapped to the column keys the
+ * query engine reads. Without this, `level:error` looks for a `level`
+ * attribute, which no row carries, and matches nothing.
  */
 const COLUMN_KEYS: Record<string, string> = {
   level: '$level',
@@ -175,7 +163,6 @@ const COLUMN_KEYS: Record<string, string> = {
   timestamp: '$timestamp',
 };
 
-/** Rewrite plain column names to their `$` keys throughout a tree. */
 function withColumnKeys(node: FilterExpr): FilterExpr {
   if (node.type !== 'filter') return { type: node.type, nodes: node.nodes.map(withColumnKeys) };
   const column = COLUMN_KEYS[node.filter.key];
@@ -183,9 +170,11 @@ function withColumnKeys(node: FilterExpr): FilterExpr {
 }
 
 /**
- * A bare NOT/AND/OR in a query string parses as message text to match, so
- * "NOT approval-sweep" silently asks for messages containing "NOT". Found so
- * the caller is told rather than handed an empty result.
+ * vendor: a bare NOT/AND/OR in a query string parses as message text to
+ * match, so "NOT approval-sweep" silently asks for messages containing
+ * "NOT".
+ *
+ * why: found so the caller is told rather than handed an empty result.
  */
 function strayKeyword(node: FilterExpr): string | null {
   if (node.type === 'filter') {
@@ -226,7 +215,6 @@ function formatRow(row: LogRow, isOperator: boolean): string {
   return `[${row.level}] ${at} — ${row.message}${extras ? `\n  ${extras}` : ''}`;
 }
 
-/** One structured leaf → the LogQueryToken bored-logs' query engine reads. */
 function tokenForLeaf(leaf: FilterLeaf): LogQueryToken {
   const value = leaf.value === undefined ? '' : String(leaf.value);
   switch (leaf.op) {
@@ -253,7 +241,6 @@ function tokenForLeaf(leaf: FilterLeaf): LogQueryToken {
   }
 }
 
-/** A structured `filter` tree → bored-logs' own FilterExpr shape. */
 function toFilterExpr(node: FilterNode): FilterExpr {
   if ('and' in node) return { type: 'and', nodes: node.and.map(toFilterExpr) };
   if ('or' in node) return { type: 'or', nodes: node.or.map(toFilterExpr) };
@@ -264,7 +251,6 @@ function withColumnKeysOrNull(node: FilterExpr | null): FilterExpr | null {
   return node ? withColumnKeys(node) : null;
 }
 
-/** AND every given tree together, dropping the ones that are absent. */
 function combineExprs(...exprs: Array<FilterExpr | null>): FilterExpr | null {
   const present = exprs.filter((expr): expr is FilterExpr => expr !== null);
   if (present.length === 0) return null;
@@ -322,13 +308,13 @@ export function registerLogTools(server: McpServer, context: MCPToolContext): vo
         return errText('This caller has no recorded identity, so it has no activity to look up.');
       }
 
-      // Undefined/empty roles fail closed to the non-operator branch — see
-      // the module comment above for what can leave roles unset.
+      // security: undefined or empty roles fail closed to the non-operator
+      // branch. The module comment says what can leave roles unset.
       const isOperator = (context.roles ?? []).includes(ROLE_OPERATOR);
 
-      // Operators search the whole organization. Everyone else stays scoped to
-      // the account backing their own Jira grant and to the lines tagged with
-      // their own subject, same as the web page's non-admin branch.
+      // security: operators search the whole organization. Everyone else stays
+      // scoped to the account backing their own Jira grant and to the lines
+      // tagged with their own subject, same as the web page's non-admin branch.
       let owner: { accountId?: string; subject?: string } | undefined;
       if (!isOperator) {
         owner = { accountId: context.accountId, subject: context.subject };
@@ -340,10 +326,10 @@ export function registerLogTools(server: McpServer, context: MCPToolContext): vo
         }
       }
 
-      // Re-validated with the same schema the SDK already ran, rather than
-      // asserted: gives back a properly-typed FilterNode with no `as` cast,
-      // and stays correct if a future caller of registerLogTools skips SDK
-      // validation (the test suite does exactly that).
+      // why: re-validated with the schema the SDK already ran, rather than
+      // asserted. That gives a typed FilterNode with no `as` cast, and stays
+      // correct if a caller of registerLogTools skips SDK validation (the test
+      // suite does exactly that).
       let filterExpr: FilterExpr | null = null;
       if (args.filter !== undefined) {
         const parsedFilter = filterNodeSchema.safeParse(args.filter);

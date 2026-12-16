@@ -1,7 +1,6 @@
 /**
- * The expired-grant sweep against a real database (skipped without
- * DATABASE_URL): a grant months past expiry is deleted, a merely-expired
- * one — the normal state between refreshes — is never touched.
+ * invariant: a grant months past expiry is deleted; a merely-expired one, the
+ * normal state between refreshes, is never touched.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -14,7 +13,7 @@ maybe('sweepExpiredGrants', () => {
   const staleAccount = `stale-${randomUUID().slice(0, 8)}`;
   const freshAccount = `fresh-${randomUUID().slice(0, 8)}`;
 
-  /** A connect's write: the tokens arrive sealed (opaque here, never opened). */
+  /** security: the tokens arrive sealed; they are opaque here and never opened. */
   async function connect(accountId: string, expiresAt: Date): Promise<void> {
     await getDataStore().providerGrants.upsertSealed('atlassian', {
       accountId,
@@ -34,8 +33,8 @@ maybe('sweepExpiredGrants', () => {
   beforeAll(async () => {
     const staleMs = (GRANT_STALE_DAYS + 1) * 24 * 60 * 60_000;
     await connect(staleAccount, new Date(Date.now() - staleMs));
-    // Expired an hour ago — the everyday state of a healthy grant between
-    // uses; deleting it would destroy a working refresh token.
+    // why: expired an hour ago is the everyday state of a healthy grant
+    // between uses; deleting it would destroy a working refresh token.
     await connect(freshAccount, new Date(Date.now() - 60 * 60_000));
   });
 

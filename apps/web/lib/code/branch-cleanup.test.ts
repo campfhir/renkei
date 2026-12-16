@@ -1,9 +1,3 @@
-/**
- * Which branches a chat may clean up — its own, by name, and none with an
- * open pull request — and the remote delete on each host, a branch
- * already gone not being an error.
- */
-
 jest.mock('./github-browse', () => ({ githubAuthOf: jest.fn() }));
 jest.mock('./bitbucket-browse', () => ({ bitbucketAuthOf: jest.fn() }));
 
@@ -12,7 +6,6 @@ import { cleanupRefusal, deleteRemoteBranch } from './branch-cleanup';
 const github = jest.requireMock<{ githubAuthOf: jest.Mock }>('./github-browse');
 const bitbucket = jest.requireMock<{ bitbucketAuthOf: jest.Mock }>('./bitbucket-browse');
 
-/** A host that answers every call with this status, and records what it was asked. */
 function host(status: number) {
   const calls: { method: string; path: string }[] = [];
   return {

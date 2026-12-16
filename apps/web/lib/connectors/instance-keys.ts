@@ -1,23 +1,20 @@
 /**
- * A connector that is one of several of its product: a Mirth Connect or
- * ADManager Plus server, or a Salesforce org, that the organization
- * registered. Each is a connector of its own, added, removed and scoped by
- * its own key, `<product>:<instance id>` (a Salesforce org's id is its
- * connector key), while the product's tools stay one set that names the
+ * invariant: an instance is a connector that is one of several of its product:
+ * a Mirth Connect or ADManager Plus server, or a Salesforce org, that the
+ * organization registered. Each is a connector of its own, added, removed and
+ * scoped by its own key, `<product>:<instance id>` (a Salesforce org's id is
+ * its connector key), while the product's tools stay one set that names the
  * server or org per call.
  */
 
-/** The products registered server by server. */
 export const SERVER_PRODUCTS = ['mirth', 'admanager'] as const;
 
 export type ServerProduct = (typeof SERVER_PRODUCTS)[number];
 
-/** The products registered org by org: Salesforce, and its admin connector. */
 export const ORG_PRODUCTS = ['salesforce', 'salesforce-admin'] as const;
 
 export type OrgProduct = (typeof ORG_PRODUCTS)[number];
 
-/** The products whose every registered server or org is a connector of its own. */
 export const INSTANCE_PRODUCTS = [...SERVER_PRODUCTS, ...ORG_PRODUCTS] as const;
 
 export type InstanceProduct = (typeof INSTANCE_PRODUCTS)[number];
@@ -26,7 +23,7 @@ export function instanceKey(product: InstanceProduct, instanceId: string): strin
   return `${product}:${instanceId}`;
 }
 
-/** The product and server a key names, or null for any other connector's key. */
+/** invariant: null for any other connector's key. */
 export function parseInstanceKey(
   key: string
 ): { product: InstanceProduct; instanceId: string } | null {
@@ -36,17 +33,16 @@ export function parseInstanceKey(
   return instanceId ? { product, instanceId } : null;
 }
 
-/** The product a key belongs to: its own for a server's key, else the key itself. */
+/** example: `mirth:east` belongs to `mirth`; `zoom` belongs to `zoom`. */
 export function productOfKey(key: string): string {
   return parseInstanceKey(key)?.product ?? key;
 }
 
 /**
- * Whether a run kept to some servers and orgs (`only`) may reach `key`.
- * `only` is a list of server and org keys, read product by product: a
- * product with one named is kept to those named, a product with none
- * named is left whole. A product's own key is not a server, so it always
- * passes, and no list is every one.
+ * invariant: `only` is a list of server and org keys, read product by product.
+ * A product with one named is kept to those named, a product with none named is
+ * left whole. A product's own key is not a server, so it always passes, and no
+ * list is every one.
  */
 export function withinInstances(key: string, only: readonly string[] | undefined): boolean {
   const instance = parseInstanceKey(key);
@@ -55,17 +51,16 @@ export function withinInstances(key: string, only: readonly string[] | undefined
 }
 
 /**
- * Whether one of a product's servers (`all`) is on in a list read product
- * by product (withinInstances): every one is until some are named.
+ * invariant: in a list read product by product (withinInstances), every one of
+ * a product's servers (`all`) is on until some are named.
  */
 export function instanceOn(named: readonly string[], all: readonly string[], key: string): boolean {
   return !all.some((candidate) => named.includes(candidate)) || named.includes(key);
 }
 
 /**
- * The list after one of a product's servers is ticked or unticked. With
- * every one ticked none is named, so a server connected later is on too;
- * the last one stays ticked, since none at all is not a choice here.
+ * invariant: with every one ticked none is named, so a server connected later
+ * is on too. The last one stays ticked, since none at all is not a choice here.
  */
 export function toggledInstances(
   named: readonly string[],
@@ -82,11 +77,11 @@ export function toggledInstances(
 }
 
 /**
- * A list read product by product with some servers taken away, never any
- * given back: the one change to it that needs no person. `byProduct` is
- * every server the owner is connected to. Refused for a key that is not
- * one of them, one already off, or the last one on of its product (none
- * at all is not a choice: take the tool away instead).
+ * invariant: servers are only taken away, never given back: the one change to
+ * the list that needs no person. `byProduct` is every server the owner is
+ * connected to. Refused for a key that is not one of them, one already off, or
+ * the last one on of its product (none at all is not a choice: take the tool
+ * away instead).
  */
 export function withoutInstances(
   named: readonly string[],
@@ -106,9 +101,8 @@ export function withoutInstances(
 }
 
 /**
- * A person's added connectors with each product key from before servers
- * were connectors of their own read as every server of that product: what
- * they had added then stays added.
+ * why: a product key from before servers were connectors of their own reads as
+ * every server of that product, so what a person had added then stays added.
  */
 export function withProductsAsInstances(
   added: readonly string[],

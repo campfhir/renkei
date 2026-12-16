@@ -1,25 +1,22 @@
 /**
- * Suspending a chat on its tasks, and waking it.
+ * invariant: a suspended chat holds one wait (`chat_task_waits`) and is idle,
+ * no turn running and nothing spent, like an event listener registered and
+ * left. A sleep (`chat_sleep`, or chat_task_wait with no task to watch) is
+ * the same wait naming no task: nothing but its deadline wakes it.
  *
- * `chat_task_wait` (tools.ts) ends the model's turn and leaves one wait on
- * the chat (`chat_task_waits`): which tasks it watches, which finishes
- * wake it, whether any or all must finish, and when it gives up. A sleep
- * (`chat_sleep`, or chat_task_wait with no task to watch) is the same wait
- * naming no task: nothing but its deadline wakes it. The chat
- * is then idle — no turn running, nothing spent — like an event listener
- * registered and left. Whatever finishes a task (a background sub-agent
- * reporting, the person completing or cancelling one in the tasks dialog,
- * another tool call) calls `wakeIfReady`, and the deadline is kept by a
- * timer in this process plus the turn-recovery sweep on every web process
- * (turn-recovery.ts), so a restart loses no timeout.
+ * invariant: whatever finishes a task (a background sub-agent reporting, the
+ * person completing or cancelling one in the tasks dialog, another tool call)
+ * calls `wakeIfReady`. The deadline is kept by a timer in this process plus
+ * the turn-recovery sweep on every web process (turn-recovery.ts), so a
+ * restart loses no timeout.
  *
- * Firing claims the wait (the store's clearWait: of two that race, one
- * wins) and opens a turn the way a preview card's decision does
- * (widget-tools.ts): a note row — the person sees "Task wait finished: …"
- * as a line in the thread — that is also the user row of a new turn, run
- * as the chat's owner with the roles they had when the chat suspended. A
- * chat whose turn is still running when its wait fires keeps the wait;
- * that turn's end looks again (start-turn.ts).
+ * invariant: firing claims the wait (the store's clearWait: of two that race,
+ * one wins) and opens a turn the way a preview card's decision does
+ * (widget-tools.ts): a note row, which the person sees as a line in the
+ * thread, that is also the user row of a new turn, run as the chat's owner
+ * with the roles they had when the chat suspended. A chat whose turn is still
+ * running when its wait fires keeps the wait; that turn's end looks again
+ * (start-turn.ts).
  */
 
 import { getDataStore, type ChatTaskWaitRecord } from '@renkei/db';
@@ -37,13 +34,12 @@ import {
 } from './graph';
 import { listTasks } from './store';
 
-/** The longest a wait may stand before it times out. */
 export const WAIT_MAX_SECONDS = 24 * 60 * 60;
-/** A wait's timeout when the model names none. */
+
 export const WAIT_DEFAULT_SECONDS = 30 * 60;
 const DUE_BATCH = 50;
 
-/** A sleep's reason, opened; null when there is none, no key to open it with, or it will not open. */
+/** invariant: null when there is no reason, no key to open it with, or it will not open. */
 function reasonOf(wait: ChatTaskWaitRecord, cipher: ContentCipher | null): string | null {
   if (!wait.reason || !cipher) return null;
   try {
@@ -53,7 +49,7 @@ function reasonOf(wait: ChatTaskWaitRecord, cipher: ContentCipher | null): strin
   }
 }
 
-/** The wait as the page and the rules read it; its reason only for a caller holding the chat's key. */
+/** security: the reason is given only to a caller holding the chat's key. */
 export function waitViewOf(
   wait: ChatTaskWaitRecord,
   cipher: ContentCipher | null = null
@@ -75,7 +71,6 @@ export async function getTaskWait(
   return wait ? waitViewOf(wait, cipher) : null;
 }
 
-/** How a woken turn is opened — start-turn.ts's startChatTurn, or a fake in tests. */
 export type OpenWakeTurn = (input: {
   session: { subject: string; roles: string[] };
   chatId: string;
@@ -83,20 +78,21 @@ export type OpenWakeTurn = (input: {
 }) => Promise<{ ok: true } | { ok: false; running: boolean }>;
 
 /**
- * A note turn opened as the person — a task wait firing, or a code chat's
- * checkout becoming ready (lib/code/checkout.ts): the text is a line in the
- * thread and the user row of a new turn.
+ * invariant: the text is a line in the thread and the user row of a new turn,
+ * opened as the person. A task wait firing uses it, and a code chat's
+ * checkout becoming ready (lib/code/checkout.ts).
  */
 export const openNoteTurn: OpenWakeTurn = async (input) => {
-  // Imported when first needed: start-turn imports the chat's tools, and they import this.
+  // why: imported when first needed, because start-turn imports the chat's
+  // tools, and they import this.
   const { startChatTurn } = await import('../start-turn');
   const started = await startChatTurn({
     ...input,
     kind: 'note',
-    // A wake fires from background work (a sub-agent's report, a timer, the
-    // sweep) as often as from a request, so the turn runs on its own rather
-    // than through Next's after(), which needs a request around it — the
-    // way a resumed turn runs (turn-recovery.ts).
+    // why: a wake fires from background work (a sub-agent's report, a timer,
+    // the sweep) as often as from a request, so the turn runs on its own
+    // rather than through Next's after(), which needs a request around it. A
+    // resumed turn runs the same way (turn-recovery.ts).
     defer: (task) => {
       void task().catch(async (error: unknown) =>
         logger.error(
@@ -130,7 +126,7 @@ function clearTimer(chatId: string): void {
   timers().delete(chatId);
 }
 
-/** Look again when the deadline comes, in this process; the sweep covers a restart. */
+/** why: the timer looks again in this process only; the sweep covers a restart. */
 function scheduleTimer(chatId: string, subject: string, deadlineAt: Date | null, now: Date): void {
   clearTimer(chatId);
   if (!deadlineAt) return;
@@ -153,7 +149,7 @@ function scheduleTimer(chatId: string, subject: string, deadlineAt: Date | null,
   timers().set(chatId, timer);
 }
 
-/** Suspend the chat on these tasks — on none, a sleep until the timeout — replacing any wait it had. */
+/** invariant: replaces any wait the chat had. On no tasks it is a sleep until the timeout. */
 export async function suspendOnTasks(input: {
   chatId: string;
   taskIds: string[];
@@ -162,7 +158,7 @@ export async function suspendOnTasks(input: {
   timeoutSeconds: number;
   session: { subject: string; roles: string[] };
   now: Date;
-  /** What a sleep is waiting for, kept sealed under the chat's key; left out when it cannot be sealed. */
+  /** invariant: kept sealed under the chat's key; left out when it cannot be sealed. */
   reason?: { text: string; cipher: ContentCipher } | null;
 }): Promise<TaskWaitView> {
   const deadlineAt = new Date(input.now.getTime() + input.timeoutSeconds * 1000);
@@ -181,17 +177,16 @@ export async function suspendOnTasks(input: {
   return waitViewOf(wait, input.reason?.cipher ?? null);
 }
 
-/** Take the chat off its wait without waking it (the model or the person called it off). */
 export async function cancelTaskWait(chatId: string): Promise<boolean> {
   clearTimer(chatId);
   return getDataStore().chatTasks.clearWait(chatId);
 }
 
 /**
- * Fire the chat's wait if it is ready: true when a woken turn was opened.
- * A wait whose chat is mid-turn stays for that turn's end to look again;
- * one whose turn cannot open for any other reason (no model) is spent,
- * its note left out — the person sees the tasks in the dialog either way.
+ * invariant: true when a woken turn was opened. A wait whose chat is mid-turn
+ * stays for that turn's end to look again; one whose turn cannot open for any
+ * other reason (no model) is spent, its note left out. The person sees the
+ * tasks in the dialog either way.
  */
 export async function wakeIfReady(
   chatId: string,
@@ -226,7 +221,7 @@ export async function wakeIfReady(
     return true;
   }
   if (opened.running) {
-    // Put back as it was; the running turn's end looks again.
+    // why: put back as it was; the running turn's end looks again.
     await store.putWait({
       chatId,
       taskIds: wait.taskIds,
@@ -252,10 +247,10 @@ export async function wakeIfReady(
 }
 
 /**
- * The person ends a sleep early: the chat is woken now, as it would have
- * been at its time, with a note saying who woke it. Only a sleep — a wait
- * on tasks ends when they do, or by finishing them in the tasks dialog.
- * 'running': a turn is under way, so the sleep stays as it was.
+ * invariant: only a sleep is ended early by the person; a wait on tasks ends
+ * when they do, or by finishing them in the tasks dialog. The chat is woken
+ * as it would have been at its time, with a note saying who woke it.
+ * 'running' means a turn is under way, so the sleep stays as it was.
  */
 export async function wakeSleepNow(
   chatId: string,
@@ -273,7 +268,8 @@ export async function wakeSleepNow(
     text: sleepWokenNoteText(by),
   });
   if (opened.ok) return 'woken';
-  // Not woken after all: the sleep goes back as it was, to end at its own time.
+  // why: not woken after all, so the sleep goes back as it was, to end at its
+  // own time.
   await store.putWait({
     chatId,
     taskIds: wait.taskIds,
@@ -288,7 +284,7 @@ export async function wakeSleepNow(
   return opened.running ? 'running' : 'failed';
 }
 
-/** wakeIfReady that logs rather than throws: for callers that must not fail on it. */
+/** why: for callers that must not fail on a wake, this logs rather than throws. */
 export function wakeSoon(chatId: string): void {
   void wakeIfReady(chatId).catch((error: unknown) =>
     logger.warn(
@@ -302,7 +298,6 @@ export function wakeSoon(chatId: string): void {
   );
 }
 
-/** The sweep's half: every wait past its deadline, fired. How many woke. */
 export async function fireDueTaskWaits(now = new Date()): Promise<number> {
   const due = await getDataStore().chatTasks.listDueWaits(now, DUE_BATCH);
   let woke = 0;

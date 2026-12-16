@@ -1,13 +1,3 @@
-/**
- * The relay between a browser and a preview's server: the request goes
- * to the worker's proxy path for the member (subject in a header) or the
- * share token, without the app's own session cookie and without
- * hop-by-hop headers, asking for identity encoding and saying where it
- * came from; the answer comes back with a path redirect rewritten under
- * the preview's prefix, and a body-less status without a body. And the
- * start payload a page or a tool sends, read into what the worker takes.
- */
-
 jest.mock('@/lib/session', () => ({ sessionCookieName: () => 'renkei_session' }));
 
 import { NextRequest } from 'next/server';
@@ -285,8 +275,8 @@ describe('the start payload and the addresses', () => {
         },
       ],
     });
-    // An app has one base path: a port that keeps it opens at the address
-    // its server was told — the share link when it has one.
+    // why: an app has one base path: a port that keeps it opens at the address
+    // its server was told, the share link when it has one.
     const based = previewAddresses('https://r.example/', {
       spaceId: 'p1',
       chatId: 'c1',
@@ -302,7 +292,8 @@ describe('the start payload and the addresses', () => {
       'https://r.example/api/code/spaces/p1/chats/c1/previews/web/ports/api/',
     ]);
     expect(previewPortRequests(based)).toEqual(previewPortRequests(addresses));
-    // What the worker is told: the public address where there is a token, the member's otherwise.
+    // invariant: the worker is told the public address where there is a token,
+    // the member's otherwise.
     expect(previewPortRequests(addresses)).toEqual([
       { name: 'app', url: `https://r.example/api/code/preview/${token}/`, token },
       {

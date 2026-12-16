@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Customer management tools for JSM.
- * Handle customer lifecycle in service desks.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -17,19 +13,19 @@ function errText(value: string) {
 }
 
 /**
- * An accountId for a customer email: create the customer (Jira returns the
- * account whether new or, on some sites, existing), falling back to user
- * search for accounts the create endpoint refuses. Null = unresolvable, and
- * the caller reports it instead of sending an email where an accountId goes.
+ * vendor: creating the customer returns the account whether new or, on some
+ * sites, existing; user search covers accounts the create endpoint refuses.
  *
- * No explicit response.ok check on either call here (unlike every other
- * handler in this file): both already validate the SHAPE of what they parsed
- * (`body?.accountId`, `Array.isArray(users)`), so a denied auth.fetch() —
- * whose body is `{message}`, matching neither shape — already falls through
- * to the next attempt, or to null, exactly as a real 403 falling into the
- * catch block always did. Surfacing the auth denial's reason specifically
- * would require this function to stop being "resolve or give up quietly",
- * which its one caller relies on (it reports UNRESOLVED emails, not why).
+ * invariant: null means unresolvable, and the caller reports it instead of
+ * sending an email where an accountId goes.
+ *
+ * why: no explicit response.ok check on either call, unlike every other
+ * handler in this file. Both already validate the shape of what they parsed
+ * (`body?.accountId`, `Array.isArray(users)`), so a denied auth.fetch(),
+ * whose body is `{message}`, falls through to the next attempt or to null,
+ * as a real 403 falling into the catch block does. Surfacing the denial's
+ * reason would mean this stops being "resolve or give up quietly", which
+ * its one caller relies on (it reports unresolved emails, not why).
  */
 async function resolveCustomerAccountId(
   context: MCPToolContext,
@@ -49,7 +45,7 @@ async function resolveCustomerAccountId(
     const body = (await created.json()) as any;
     if (typeof body?.accountId === 'string' && body.accountId) return body.accountId;
   } catch {
-    // exists already, or creation refused — try the directory
+    // why: exists already, or creation refused, so try the directory
   }
   try {
     const found = await auth.fetch(
@@ -67,7 +63,7 @@ async function resolveCustomerAccountId(
       if (pick && typeof pick.accountId === 'string') return pick.accountId;
     }
   } catch {
-    // fall through to null
+    // why: fall through to null
   }
   return null;
 }
@@ -77,7 +73,6 @@ export async function registerJsmCustomerTools(
   context: MCPToolContext,
   auth: JsmAuth
 ): Promise<void> {
-  // jsm_create_customer
   server.registerTool(
     'jsm_create_customer',
     {
@@ -90,8 +85,8 @@ export async function registerJsmCustomerTools(
       }),
     },
     async (args: Record<string, any>) => {
-      // Named distinctly: this handler also destructures a `displayName` from
-      // args, which is the *customer's* name, not the caller's.
+      // why: named distinctly because this handler also destructures a
+      // `displayName` from args, which is the customer's name, not the caller's.
       logger.debug('{caller} called jsm_create_customer', {
         component: 'mcp/tool',
         ...callerFields(context),
@@ -138,7 +133,6 @@ export async function registerJsmCustomerTools(
     }
   );
 
-  // jsm_add_customer_to_servicedesk
   server.registerTool(
     'jsm_add_customer_to_servicedesk',
     {
@@ -170,8 +164,8 @@ export async function registerJsmCustomerTools(
           };
         }
 
-        // This endpoint takes account IDs only, so an email has to be resolved
-        // first. It previously passed the email straight through as an
+        // vendor: this endpoint takes account IDs only, so an email has to be
+        // resolved first. It previously passed the email straight through as an
         // accountId, which Atlassian rejects.
         const accountId = await resolveAccountId(context, user);
 
@@ -204,7 +198,6 @@ export async function registerJsmCustomerTools(
     }
   );
 
-  // jsm_remove_customer_from_servicedesk
   server.registerTool(
     'jsm_remove_customer_from_servicedesk',
     {
@@ -237,7 +230,7 @@ export async function registerJsmCustomerTools(
 
         const accountId = await resolveAccountId(context, user);
 
-        // Account ids go in the body; this endpoint accepts no query parameters.
+        // vendor: account ids go in the body; this endpoint accepts no query parameters.
         const response = await auth.fetch(
           customerScopes('jsm_remove_customer_from_servicedesk', false),
           `/rest/servicedeskapi/servicedesk/${serviceDeskId}/customer`,
@@ -268,7 +261,6 @@ export async function registerJsmCustomerTools(
     }
   );
 
-  // jsm_invite_customers_to_servicedesk
   server.registerTool(
     'jsm_invite_customers_to_servicedesk',
     {
@@ -298,9 +290,9 @@ export async function registerJsmCustomerTools(
           };
         }
 
-        // ServiceDeskCustomerDTO takes accountIds — emails are not account
-        // ids, so each email resolves first: create the customer (returns the
-        // account) or fall back to user search for existing accounts.
+        // vendor: ServiceDeskCustomerDTO takes accountIds, and emails are not
+        // account ids, so each email resolves first: create the customer (returns
+        // the account) or fall back to user search for existing accounts.
         const resolved: string[] = [];
         const unresolved: string[] = [];
         for (const email of emails as string[]) {

@@ -1,20 +1,17 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Regression guards for outlook_bulk_search_messages' Graph query
- * construction. These are all rules that fail as an opaque HTTP 400 from
- * Exchange rather than anything type-checkable, and every one of them was
- * a real bug found in live triage — hence real tests rather than the
- * no-coverage precedent the rest of this tool file follows.
+ * why: these rules fail as an opaque HTTP 400 from Exchange rather than
+ * anything type-checkable, and every one of them was a real bug found in
+ * live triage. Hence real tests, where the rest of this tool file has none.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -65,9 +62,8 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { registerOutlookTools } from './index';
-// oauthGraphAuth, not a stub: this file already mocks the delegate client
-// to serve a fake grant, so the real resolution path is exercised the same
-// way the rest of this suite's fetch mocking is.
+// why: oauthGraphAuth, not a stub. This file already mocks the delegate
+// client to serve a fake grant, so the real resolution path is exercised.
 import { oauthGraphAuth } from '../graph/graph-auth';
 import { settle } from '@/lib/test-support/fake-clock';
 
@@ -80,9 +76,9 @@ interface FetchCall {
 }
 
 let calls: FetchCall[] = [];
-/** Pages the fake Graph serves, in order; each is one response body. */
+/** invariant: served in order; each is one response body. */
 let pages: Record<string, unknown>[] = [];
-/** When set, every call answers this status with this body instead. */
+/** invariant: when set, every call answers this status with this body instead. */
 let failWith: { status: number; body: unknown } | null = null;
 
 function message(id: string, subject: string, from: string): Record<string, unknown> {
@@ -125,7 +121,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls, so they run on a fake
+// clock (see settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });
@@ -157,7 +154,6 @@ async function bulkSearch(args: Record<string, unknown>): Promise<ToolResult> {
   return settle(handler(args));
 }
 
-/** The $filter clause of the first Graph call, decoded. */
 function firstFilter(): string {
   const url = new URL(calls[0]?.url ?? 'https://example.com');
   return url.searchParams.get('$filter') ?? '';
@@ -165,10 +161,10 @@ function firstFilter(): string {
 
 describe('outlook_bulk_search_messages query construction', () => {
   it('puts receivedDateTime clauses before every other clause', async () => {
-    // Graph documents that when $filter and $orderby are combined on
-    // messages, the $orderby property must appear in $filter BEFORE any
-    // property that is not in the $orderby — otherwise Exchange answers
-    // 400 InefficientFilter. We always order by receivedDateTime.
+    // vendor: Graph documents that when $filter and $orderby are combined
+    // on messages, the $orderby property must appear in $filter before any
+    // property that is not in the $orderby; otherwise Exchange answers 400
+    // InefficientFilter. We always order by receivedDateTime.
     await bulkSearch({ isRead: false, receivedAfter: '2026-01-01T00:00:00Z', from: 'a@b.com' });
     const filter = firstFilter();
     expect(filter).toContain('receivedDateTime ge 2026-01-01T00:00:00Z');
@@ -183,7 +179,7 @@ describe('outlook_bulk_search_messages query construction', () => {
   });
 
   it('never sends the ConsistencyLevel header on a mail query', async () => {
-    // That header is a directory-objects-only feature; it is noise on mail.
+    // vendor: that header is a directory-objects-only feature; it is noise on mail.
     await bulkSearch({ isRead: false });
     for (const call of calls) {
       expect(Object.keys(call.headers)).not.toContain('ConsistencyLevel');
@@ -205,18 +201,16 @@ describe('outlook_bulk_search_messages query construction', () => {
 });
 
 /**
- * The shapes that were reported broken, as queries.
- *
- * Live reproduction on 2026-08-26: `{from}`, `{from, hasAttachments}` and
- * `{flagStatus}` each came back a bare 400, while `{isRead}` alone and
- * `{subjectContains}` alone worked. What separates them is that the failing
- * three restrict on a COMPLEX path — from/…, flag/… — and the query carried
+ * why: live reproduction on 2026-08-26. `{from}`, `{from, hasAttachments}`
+ * and `{flagStatus}` each came back a bare 400, while `{isRead}` alone and
+ * `{subjectContains}` alone worked. The failing three restrict on a complex
+ * path (from/…, flag/…), and the query carried
  * `$orderby=receivedDateTime desc` over a $filter that never mentioned
  * receivedDateTime.
  *
- * Exchange is the only thing that can actually reject a query, so these
- * cannot assert the 400 is gone. What they can do is pin the shape that
- * caused it, which is the part this repo controls.
+ * why: Exchange is the only thing that can reject a query, so these cannot
+ * assert the 400 is gone. They pin the shape that caused it, which is the
+ * part this repo controls.
  */
 describe('outlook_bulk_search_messages filters that used to 400', () => {
   it.each([
@@ -239,20 +233,20 @@ describe('outlook_bulk_search_messages filters that used to 400', () => {
   });
 
   it('leaves an unfiltered search unfiltered', async () => {
-    // subjectContains is matched client-side, so it contributes no clause —
-    // and a bare $orderby is not a combination Exchange objects to.
+    // why: subjectContains is matched client-side, so it contributes no
+    // clause.
+    //
+    // vendor: a bare $orderby is not a combination Exchange objects to.
     await bulkSearch({ subjectContains: 'Salesforce', max: 5 });
     expect(firstFilter()).toBe('');
   });
 });
 
 /**
- * Recipient filters, which Exchange cannot answer.
- *
- * There is no $filter form of "who was this addressed to" on mail — not
- * equality, not a toRecipients/any lambda. Compiling one would recreate the
- * 400 the rest of this file exists to prevent, so the whole value of these
- * cases is the negative one: the clause must never appear.
+ * vendor: there is no $filter form of "who was this addressed to" on mail:
+ * not equality, not a toRecipients/any lambda. Compiling one would recreate
+ * the 400 the rest of this file exists to prevent, so the clause must never
+ * appear.
  */
 describe('outlook_bulk_search_messages to/cc', () => {
   const addressed = (id: string, to: string[], cc: string[] = []) => ({
@@ -265,7 +259,7 @@ describe('outlook_bulk_search_messages to/cc', () => {
 
   it('never compiles a recipient clause into $filter', async () => {
     await bulkSearch({ to: 'dana@example.com', cc: 'ops@example.com' });
-    // $filter only — the names DO belong in $select, which is how the
+    // why: $filter only. The names do belong in $select, which is how the
     // client-side match gets something to read.
     for (const call of calls) {
       const filter = new URL(call.url).searchParams.get('$filter') ?? '';
@@ -276,8 +270,8 @@ describe('outlook_bulk_search_messages to/cc', () => {
   });
 
   it('asks Graph for the recipient collections it has to match on', async () => {
-    // Without these in $select the match reads undefined and silently
-    // returns nothing — the exact silent-empty this is meant to avoid.
+    // why: without these in $select the match reads undefined and silently
+    // returns nothing, the silent-empty this is meant to avoid.
     await bulkSearch({ to: 'dana@example.com' });
     expect(selectOf()).toContain('toRecipients');
 
@@ -321,8 +315,8 @@ describe('outlook_bulk_search_messages to/cc', () => {
   });
 
   it('scans several pages for a recipient, as it does for a subject', async () => {
-    // A recipient filter thins a page exactly as a subject filter does, so
-    // it has to earn the same scan budget rather than giving up after one.
+    // why: a recipient filter thins a page exactly as a subject filter does,
+    // so it has to earn the same scan budget rather than giving up after one.
     pages = [
       {
         value: [addressed('1', ['someone@example.com'])],
@@ -338,8 +332,8 @@ describe('outlook_bulk_search_messages to/cc', () => {
 
 describe('outlook_bulk_search_messages error reporting', () => {
   it('repeats what Graph said, not just the status', async () => {
-    // The bug above took a session of bisecting parameters because the
-    // reply was "Microsoft Graph answered 400" and nothing else — Graph had
+    // why: the bug above took a session of bisecting parameters because the
+    // reply was "Microsoft Graph answered 400" and nothing else. Graph had
     // named the problem and the tool dropped it on the floor.
     failWith = {
       status: 400,
@@ -399,10 +393,10 @@ describe('outlook_bulk_search_messages subject filtering', () => {
   });
 
   it('keeps every match in a scanned page rather than truncating to max', async () => {
-    // The continuation token advances a WHOLE page, so a match dropped for
-    // being over `max` was unreachable by any later call — it is not on the
-    // page just returned and not on the next one either. Over-returning is
-    // the lesser evil, and the only one that loses nothing.
+    // why: the continuation token advances a whole page, so a match dropped
+    // for being over `max` was unreachable by any later call: it is not on
+    // the page just returned and not on the next one either. Over-returning
+    // is the lesser evil, and the only one that loses nothing.
     pages = [
       {
         value: [
@@ -421,8 +415,8 @@ describe('outlook_bulk_search_messages subject filtering', () => {
   });
 
   it('still stops fetching further pages once max is met', async () => {
-    // Keeping a whole page is not licence to keep scanning: one page that
-    // satisfies `max` ends the loop.
+    // invariant: keeping a whole page is not licence to keep scanning. One
+    // page that satisfies `max` ends the loop.
     pages = [
       {
         value: [message('1', 'invoice one', 'ap'), message('2', 'invoice two', 'ap')],
@@ -454,7 +448,7 @@ describe('outlook_bulk_search_messages groupBySender', () => {
     ];
     const result = await bulkSearch({ isRead: false, groupBySender: true });
     const text = result.content[0]?.text ?? '';
-    // Both Jira messages land in one group despite differing display names.
+    // invariant: both Jira messages land in one group despite differing display names.
     expect(text).toContain('<jira@example.com> (2)');
     expect(text).toContain('<dana@example.com> (1)');
   });

@@ -1,8 +1,3 @@
-/**
- * The briefing sweep on a test database: who gets a row, whose briefing
- * is queued when it comes due, and who is left alone.
- */
-
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
@@ -13,7 +8,8 @@ import { InMemoryQueue } from '@renkei/queue';
 import { patchBriefingPrefs } from '@renkei/user-prefs';
 import { createBriefingSweep } from './briefing-sweep';
 
-// Wednesday 9 December 2026, 10:00 UTC; the organization's zone is UTC.
+// invariant: Wednesday 9 December 2026, 10:00 UTC; the organization's zone is
+// UTC.
 const NOW = Date.parse('2026-12-09T10:00:00Z');
 const DAY = 24 * 60 * 60_000;
 
@@ -28,7 +24,6 @@ async function person(): Promise<string> {
   return subject;
 }
 
-/** A session of theirs, last used `daysAgo` days before NOW. */
 async function signedIn(subject: string, daysAgo: number): Promise<void> {
   const id = randomUUID();
   await getDataStore().sessions.create({
@@ -58,7 +53,7 @@ describe('briefing sweep', () => {
     await createBriefingSweep(queue.producer, () => NOW)();
 
     const row = await getDataStore().briefings.get(subject);
-    // 13:00 is the next default time after 10:00.
+    // why: 13:00 is the next default time after 10:00.
     expect(row?.nextRunAt?.toISOString()).toBe('2026-12-09T13:00:00.000Z');
     expect(await queued(queue)).toEqual([]);
   });
@@ -107,7 +102,8 @@ describe('briefing sweep', () => {
     });
     await getDataStore().briefings.schedule(subject, new Date(Date.now() - 60_000));
     const queue = new InMemoryQueue();
-    // The ledger stamps the real clock, so this one sweeps at the real now.
+    // why: the ledger stamps the real clock, so this one sweeps at the real
+    // now.
     await createBriefingSweep(queue.producer)();
     expect(await queued(queue)).toEqual([subject]);
   });

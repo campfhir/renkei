@@ -1,28 +1,25 @@
 /**
- * The OpenAI-spec adapter — one adapter for everything that speaks the
- * chat-completions dialect: OpenAI itself, Azure AI Foundry's
- * OpenAI-compatible v1 surface, and self-hosted gateways.
+ * vendor: one adapter for everything that speaks the chat-completions dialect:
+ * OpenAI itself, Azure AI Foundry's OpenAI-compatible v1 surface, and
+ * self-hosted gateways. For Azure AI Foundry, base_url is the resource's v1
+ * surface (https://{resource}.openai.azure.com/openai/v1) and `model` is the
+ * deployment name.
  *
- * Azure AI Foundry: set base_url to the resource's v1 surface
- * (https://{resource}.openai.azure.com/openai/v1) and `model` to the
- * DEPLOYMENT name. Off Azure, the key rides as BOTH `Authorization: Bearer`
- * and `api-key` — OpenAI reads the first, other OpenAI-compatible gateways
- * sometimes only know the second, and each ignores the header it doesn't
- * use. Azure's own gateway does NOT ignore the one it doesn't use: seeing
- * both fails the call with "credential validation failed" even though one
- * of them is right (the same failure mode anthropic.ts guards against), so
- * an Azure host gets EXACTLY the header Foundry's own sample curl sends —
- * Bearer alone.
+ * vendor: off Azure the key rides as both `Authorization: Bearer` and
+ * `api-key`. OpenAI reads the first, other OpenAI-compatible gateways sometimes
+ * only know the second, and each ignores the header it doesn't use. Azure's own
+ * gateway does not: seeing both fails the call with "credential validation
+ * failed" even though one of them is right (the same failure mode anthropic.ts
+ * guards against), so an Azure host gets exactly the header Foundry's own
+ * sample curl sends, Bearer alone.
  *
- * Translation notes (the contract's blocks are Anthropic-shaped):
- *   - tool_use → assistant `tool_calls` entries (arguments JSON-encoded);
- *     tool_result → its own `role: 'tool'` message keyed by tool_call_id.
- *   - thinking blocks have no wire form in this dialect and are dropped
- *     from history; a model that streams `reasoning_content` (DeepSeek and
- *     several gateways) has it surfaced as an unsigned thinking block.
- *   - `max_completion_tokens`, not the deprecated `max_tokens`: the newer
- *     reasoning models reject the old name, and current chat models accept
- *     the new one everywhere this adapter targets.
+ * vendor: thinking blocks have no wire form in this dialect and are dropped
+ * from history. A model that streams `reasoning_content` (DeepSeek and several
+ * gateways) has it surfaced as an unsigned thinking block.
+ *
+ * why: `max_completion_tokens`, not the deprecated `max_tokens`: the newer
+ * reasoning models reject the old name, and current chat models accept the new
+ * one everywhere this adapter targets.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -52,38 +49,46 @@ const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
 const REQUEST_TIMEOUT_MS = 120_000;
 const STREAM_TIMEOUT_MS = 300_000;
 const STREAM_IDLE_MS = 90_000;
-/** Content-index layout for a streamed reply: the dialect has no block
- *  indices of its own, so text, reasoning and each tool call get fixed
- *  slots that sort into the order a reader expects. */
+/**
+ * vendor: the dialect has no block indices of its own, so text, reasoning and
+ * each tool call get fixed slots that sort into the order a reader expects.
+ */
 const TEXT_INDEX = 0;
 const REASONING_INDEX = 1;
 const TOOL_INDEX_BASE = 100;
 /**
- * OpenAI's chat-completions dialect rejects a `tools` array longer than
- * this with a 400 (`array_above_max_length`) — Azure AI Foundry's v1
- * surface and other OpenAI-compatible gateways inherit the same cap. The
- * engine's tool surface is assembled provider-agnostically (a person can
- * turn on enough connectors to pass this easily), so the adapter enforces
+ * vendor: OpenAI's chat-completions dialect rejects a `tools` array longer than
+ * this with a 400 (`array_above_max_length`). Azure AI Foundry's v1 surface and
+ * other OpenAI-compatible gateways inherit the same cap.
+ *
+ * why: the engine's tool surface is assembled provider-agnostically (a person
+ * can turn on enough connectors to pass this easily), so the adapter enforces
  * the wire limit itself rather than letting every such turn fail outright.
  */
 const MAX_TOOLS = 128;
 
 export interface OpenAiConfig {
   apiKey: string;
-  /** Model id — for Azure AI Foundry, the deployment name. */
+  /** invariant: for Azure AI Foundry, the deployment name. */
   model: string;
   baseUrl?: string | null;
-  /** Azure surfaces version routes with ?api-version=; null = omit. */
+  /**
+   * vendor: Azure surfaces version their routes with ?api-version=; null omits
+   * it.
+   */
   apiVersion?: string | null;
-  /** Reasoning models' effort dial (minimal/low/medium/high); null = omit. */
+  /**
+   * vendor: reasoning models' effort dial (minimal/low/medium/high); null omits
+   * it.
+   */
   reasoningEffort?: string | null;
 }
 
 type WireMessage = Record<string, unknown>;
 
 /**
- * One contract message → one or more wire messages: tool results must be
- * standalone `role: 'tool'` messages in this dialect.
+ * vendor: tool results must be standalone `role: 'tool'` messages in this
+ * dialect, so one contract message can become several wire messages.
  */
 function toWireMessages(message: LlmMessage): WireMessage[] {
   if (message.role === 'assistant') {
@@ -101,7 +106,7 @@ function toWireMessages(message: LlmMessage): WireMessage[] {
           ]
         : []
     );
-    // thinking / redacted_thinking: no wire form here — dropped.
+    // vendor: thinking and redacted_thinking have no wire form here; dropped.
     return [
       {
         role: 'assistant',
@@ -125,7 +130,7 @@ function toWireMessages(message: LlmMessage): WireMessage[] {
       flushText();
       wire.push({ role: 'tool', tool_call_id: block.toolUseId, content: block.content });
     } else if (block.type === 'image') {
-      // Vision rides as a data-URL image part in this dialect.
+      // vendor: vision rides as a data-URL image part in this dialect.
       flushText();
       wire.push({
         role: 'user',
@@ -137,15 +142,16 @@ function toWireMessages(message: LlmMessage): WireMessage[] {
         ],
       });
     } else if (block.type === 'document') {
-      // No PDF part exists in the chat-completions dialect — degrade to a
-      // visible placeholder rather than smuggling base64 as text. The tool
+      // vendor: no PDF part exists in the chat-completions dialect. Degrade to
+      // a visible placeholder rather than smuggling base64 as text; the tool
       // result alongside carries the extracted text either way.
       pendingText +=
         (pendingText ? '\n' : '') +
         `[Attached document${block.title ? ` "${block.title}"` : ''} (${block.mediaType}) ` +
         'cannot be displayed by this model provider — use the extracted text in the tool result.]';
     }
-    // A tool_use in a user message has no wire form; the engine never builds one.
+    // why: a tool_use in a user message has no wire form; the engine never
+    // builds one.
   }
   flushText();
   return wire;
@@ -159,15 +165,15 @@ function toolChoiceOf(request: LlmRequest): unknown {
 }
 
 function errorKindOf(status: number, body = ''): LlmErrorKind {
-  // See looksLikeCredentialFailure: a gateway in front of the model answers
-  // a rejected upstream credential with 503, and retrying a dead key never
-  // helps. The body is the honest signal; the status is not.
+  // vendor: a gateway in front of the model answers a rejected upstream
+  // credential with 503, and retrying a dead key never helps. The body is the
+  // honest signal; the status is not (see looksLikeCredentialFailure).
   if (looksLikeCredentialFailure(body)) return 'auth';
   if (status === 401 || status === 403) return 'auth';
   if (status === 429) return 'rate_limit';
   if (looksLikeContextOverflow(body)) return 'context_length';
   if (status === 400 || status === 404 || status === 413 || status === 422) {
-    // 404 is in this bucket deliberately: on Azure it means "no such
+    // vendor: 404 is in this bucket deliberately: on Azure it means "no such
     // deployment", which retrying can never fix.
     return 'invalid_request';
   }
@@ -188,7 +194,7 @@ function fromWireToolCall(call: WireToolCall): LlmContentBlock | null {
     try {
       input = JSON.parse(call.function.arguments);
     } catch {
-      // A model that emits broken JSON still called the tool; the engine's
+      // why: a model that emits broken JSON still called the tool; the engine's
       // input guard treats non-objects as empty args.
       input = {};
     }
@@ -217,21 +223,22 @@ function usageOf(value: unknown): Partial<LlmUsage> {
 
 export class OpenAiProvider implements LlmProvider {
   /**
-   * Which token-limit parameter this endpoint accepts. OpenAI's newer
-   * models REQUIRE max_completion_tokens (and reject requests carrying
-   * both), while many OpenAI-compatible servers — Foundry's open-weights
-   * deployments like Kimi, older gateways — only know max_tokens. Sending
-   * both is not an option (OpenAI 400s on the pair), so the adapter starts
-   * with the modern name and falls back once on a 400 that names it,
-   * remembering the answer for the instance's lifetime.
+   * vendor: OpenAI's newer models require max_completion_tokens (and reject
+   * requests carrying both), while many OpenAI-compatible servers (Foundry's
+   * open-weights deployments like Kimi, older gateways) only know max_tokens.
+   * Sending both is not an option, since OpenAI 400s on the pair.
+   *
+   * why: so the adapter starts with the modern name and falls back once on a
+   * 400 that names it, remembering the answer for the instance's lifetime.
    */
   private legacyMaxTokens = false;
 
   constructor(private readonly config: OpenAiConfig) {}
 
   private endpoint(): { baseUrl: string; url: string } {
-    // Tolerate a pasted FULL endpoint: the adapter appends /chat/completions
-    // itself, so a base URL already ending in it would double the path.
+    // why: tolerate a pasted full endpoint. The adapter appends
+    // /chat/completions itself, so a base URL already ending in it would double
+    // the path.
     const baseUrl = (this.config.baseUrl || DEFAULT_BASE_URL)
       .replace(/\/+$/, '')
       .replace(/\/chat\/completions$/, '');
@@ -241,8 +248,10 @@ export class OpenAiProvider implements LlmProvider {
     return { baseUrl, url: `${baseUrl}/chat/completions${version}` };
   }
 
-  /** See the module docstring: Azure's gateway rejects a request carrying
-   *  both credential headers, so an Azure host gets Bearer alone. */
+  /**
+   * vendor: Azure's gateway rejects a request carrying both credential headers,
+   * so an Azure host gets Bearer alone (see the module doc).
+   */
   private headers(baseUrl: string): Record<string, string> {
     return {
       'content-type': 'application/json',
@@ -278,9 +287,9 @@ export class OpenAiProvider implements LlmProvider {
   }
 
   /**
-   * POST with the max-tokens fallback: a 400 naming max_completion_tokens
-   * flips the instance to the legacy field and retries once. Only the
-   * response is returned; parsing differs between the two verbs.
+   * why: only the response is returned, because parsing differs between the two
+   * verbs. A 400 naming max_completion_tokens flips the instance to the legacy
+   * field and retries once.
    */
   private async post(
     request: LlmRequest,
@@ -325,10 +334,8 @@ export class OpenAiProvider implements LlmProvider {
         }
         return err(errorKindOf(response.status, text), {
           message: `OpenAI-compatible endpoint ${response.status}: ${text.slice(0, 500)}`,
-          // The full request — URL (query params included), headers, and
-          // body — alongside a redacted summary of the body; see
-          // WireRequestCause's doc for why the credential in `headers`
-          // is the one part a caller must mask before logging this.
+          // security: the credential in `headers` is the one part a caller must
+          // mask before logging this; see WireRequestCause.
           cause: { summary: summarizeWireRequest(url, body), url, headers, request: body },
         });
       }
@@ -403,8 +410,8 @@ export class OpenAiProvider implements LlmProvider {
       open.add(index);
       emit({ type: 'block_start', index, block });
     };
-    // Tool calls are keyed by the dialect's own per-message index; a chunk
-    // may carry the id/name once and arguments many times.
+    // vendor: tool calls are keyed by the dialect's own per-message index; a
+    // chunk may carry the id/name once and arguments many times.
     const toolIndexes = new Map<number, number>();
 
     let stopReason: LlmResponse['stopReason'] | null = null;
@@ -487,7 +494,7 @@ export class OpenAiProvider implements LlmProvider {
               });
             }
             if (typeof entry.function?.arguments === 'string' && entry.function.arguments) {
-              // Arguments before the id/name chunk would be lost on the
+              // why: arguments before the id/name chunk would be lost on the
               // wire anyway; the accumulator buffers them by index.
               emit({ type: 'input_json_delta', index, partialJson: entry.function.arguments });
             }
@@ -514,7 +521,8 @@ export class OpenAiProvider implements LlmProvider {
         message: 'The stream ended before the message was complete.',
       });
     }
-    // Some gateways end without a finish_reason; treat [DONE] as end_turn.
+    // vendor: some gateways end without a finish_reason; treat [DONE] as
+    // end_turn.
     for (const index of [...open].sort((a, b) => a - b)) emit({ type: 'block_stop', index });
     emit({ type: 'message_end', stopReason: stopReason ?? 'end_turn', usage });
     return ok(accumulator.response());

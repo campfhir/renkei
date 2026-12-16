@@ -1,7 +1,5 @@
 /**
- * Preview cards for the integration engines and document systems:
- * Mirth Connect (channels, messages, configuration) and OnBase (documents
- * and their administration). Mirth's deletes, and removing messages, have
+ * why: Mirth's deletes, and removing messages, are not here: they have
  * hand-written cards next to their tools.
  */
 
@@ -36,7 +34,6 @@ function channels(args: Args): string[] {
   return strings(args.channelIds);
 }
 
-/** The channels' names, one each; a channel that could not be named is "A channel". */
 const channelNames = (args: Args, names: Names) =>
   labelsOr(names, 'channel', args.channelIds, 'A channel');
 
@@ -46,7 +43,6 @@ const channelSet = (args: Args, names: Names) => {
   return list.length > 0 ? count(list.length, 'channel') : 'the channels you named';
 };
 
-/** A single channel's name for a title, or "a channel". */
 const channelTitle = (args: Args, names: Names) => {
   const name = labelOr(names, 'channel', args.channelId, '');
   return name ? `the channel ${name}` : 'a channel';
@@ -97,10 +93,9 @@ function keywordRows(value: unknown, names: Names): Row[] {
   }));
 }
 
-/** Filter arguments that are connector handles: shown by the connector's name. */
+/** invariant: these filter arguments are connector handles, shown by the connector's name. */
 const CONNECTOR_FILTERS = ['includedMetaDataId', 'excludedMetaDataId'];
 
-/** OnBase administration arguments that take a name or an id, and what each one names. */
 const ADMIN_REFS: Record<string, [kind: string, generic: string]> = {
   documentTypeGroup: ['document type group', 'A document type group'],
   keywordTypeGroup: ['keyword type group', 'A keyword type group'],
@@ -125,7 +120,6 @@ function nameRows(args: Args, skip: string[], names: Names = {}): Row[] {
     });
 }
 
-/** "the document type Invoices", or "a document type" when it has no name to show. */
 function adminTitle(names: Names, kind: string, value: unknown): string {
   const name = labelOr(names, kind, value, '');
   return name ? `the ${kind} ${name}` : `a ${kind}`;
@@ -141,7 +135,6 @@ function groups(value: unknown, names: Names): { add: string[]; remove: string[]
   return { add, remove };
 }
 
-/** A document, by name — "the document" when none is known. */
 const documentName = (names: Names, id: unknown) => labelOr(names, 'document', id, '');
 const typeName = (names: Names, value: unknown) =>
   labelOr(names, 'document type', value, 'a document type');
@@ -261,7 +254,6 @@ export const INTEGRATION_PREVIEWS: Record<string, PreviewBuilder> = {
   }),
 
   mirth_import_channel: (args, names) => {
-    // The document is in a staged file: the card names it and links to it.
     const staged = stagedDocument(names, args.channelFileId);
     return {
       verb: 'Import',

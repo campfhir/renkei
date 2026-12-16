@@ -1,9 +1,3 @@
-/**
- * Who a log line names: a person by name, email and id together; an agent
- * by its name and the person it runs as. Nothing here may throw, and nothing
- * here may hit the store twice for the same person inside the cache window.
- */
-
 import {
   actorFrom,
   actorFields,
@@ -18,7 +12,7 @@ import {
 import type { DataStore } from './store/types';
 import { useTestDataStore } from './testing';
 
-// agents.id is a uuid.
+// why: agents.id is a uuid.
 const AGENT_ID = '0a6e1700-0000-4000-8000-000000000001';
 
 const definition = {

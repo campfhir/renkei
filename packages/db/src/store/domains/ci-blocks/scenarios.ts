@@ -68,7 +68,7 @@ const fixture = {
   ],
 };
 const code = (error: { code?: string }) => error.code ?? 'refused';
-/** What a record says, less the clock's own stamps. */
+/** why: the timestamps are the clock's own. */
 const shape = (block: { updatedAt?: Date } | null) => {
   if (!block) return null;
   const { updatedAt: _updatedAt, ...rest } = block;

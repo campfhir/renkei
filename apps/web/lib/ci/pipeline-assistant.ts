@@ -1,22 +1,13 @@
 /**
- * The pipeline builder's assistant: a short conversation, on the space's
- * own model (else the person's, else the organization's default), that
- * reads the repository through the host — the person's own grant, the
- * same reads the code pane makes — and tailors the pipeline to it.
+ * security: the repository is read through the host with the person's own
+ * grant, the same reads the code pane makes.
  *
- * It answers in words and, when it has something to change, with a
- * proposal: the whole pipeline as it would be, with the blocks it wrote
- * for this space (PipelineSpec.blocks). A proposal only fills the
- * builder when the person applies it; nothing is saved and nothing
- * reaches the repository until they save or open the pull request.
+ * invariant: a proposal only fills the builder when the person applies it.
+ * Nothing is saved and nothing reaches the repository until they save or
+ * open the pull request.
  *
- * For an operator it can also turn a space's block into a building
- * block for every space — the space's own values made inputs — which
- * the page saves as a draft in the organization's catalogue for the
- * operator to review and publish.
- *
- * Each proposal is read with the same readers the builder and the
- * catalogue use (@renkei/ci-blocks); one that does not read goes back to
+ * why: each proposal is read with the same readers the builder and the
+ * catalogue use (@renkei/ci-blocks). One that does not read goes back to
  * the model as the tool's error, so it fixes what is named.
  */
 
@@ -48,7 +39,10 @@ import { isMap, parseDocument } from 'yaml';
 import type { Result } from '@campfhir/safe-functions/types';
 
 export const MAX_CONVERSATION_TURNS = 20;
-/** The reply when a turn ends before the model answered (out of rounds, or cut off with nothing in it). */
+/**
+ * invariant: the reply when a turn ends before the model answered (out of
+ * rounds, or cut off with nothing in it).
+ */
 export const UNFINISHED =
   'I ran out of room before I finished, so nothing is proposed yet; say “continue” and I will pick up from here.';
 export const UNFINISHED_AFTER_PROPOSING =
@@ -56,9 +50,9 @@ export const UNFINISHED_AFTER_PROPOSING =
 export const MAX_MESSAGE_CHARS = 4_000;
 const MAX_FILE_READS = 25;
 const MAX_LISTINGS = 40;
-/** Model round trips in one turn: a backstop, far past what a real request takes. */
+/** why: a backstop, far past what a real request takes. */
 export const MAX_ROUNDS = 100;
-/** Proposals that did not read (or were cut off) before the turn gives up. */
+/** invariant: counts proposals that did not read or were cut off. */
 export const MAX_FAILED_PROPOSALS = 3;
 const MAX_FILE_CHARS = 40_000;
 const MAX_LISTED = 300;
@@ -71,29 +65,26 @@ export interface AssistantTurn {
   text: string;
 }
 
-/** The pipeline as the assistant would have it, its own blocks included. */
 export interface PipelineProposal {
   summary: string;
   spec: PipelineSpec;
-  /** What the file cannot be written for yet (an input to fill in, a target to pick). */
+  /** invariant: what the file cannot be written for yet (an input to fill in, a target to pick). */
   unfinished: string[];
 }
 
-/** A block for the organization's catalogue, made from one of the space's (operators). */
 export interface BuildingBlockProposal {
   key: string;
   name: string;
   description: string;
   kind: BlockKind;
   definition: BlockDefinition;
-  /** The space's block it was made from. */
+  /** invariant: the space's block it was made from. */
   from: string | null;
 }
 
-/** A pipeline file written by hand, as the assistant would have it: the whole file. */
 export interface FileProposal {
   summary: string;
-  /** The file it is for, as the page named it. */
+  /** invariant: the file it is for, as the page named it. */
   name: string;
   text: string;
 }
@@ -102,9 +93,9 @@ export interface AssistantReply {
   reply: string;
   proposal: PipelineProposal | null;
   buildingBlock: BuildingBlockProposal | null;
-  /** The edited file, when the conversation is about one written by hand. */
+  /** invariant: set when the conversation is about a file written by hand. */
   file?: FileProposal | null;
-  /** The repository paths it read or listed, in order, for the page to show. */
+  /** invariant: the repository paths it read or listed, in order. */
   read: string[];
 }
 
@@ -118,37 +109,35 @@ export interface AssistantDeps {
   maxOutputTokens: number;
   listFiles: (path: string) => Promise<Listing>;
   readFile: (path: string) => Promise<FileRead>;
-  /** What it is doing now, as the person reads it ("Reading package.json"). */
+  /** example: "Reading package.json", what it is doing now as the person reads it. */
   onStep?: (step: string) => Promise<void> | void;
 }
 
 export interface AssistantInput {
   conversation: AssistantTurn[];
-  /** The pipeline as the builder has it — read whole, or as sent when it does not read yet. */
+  /** invariant: read whole, or as sent when it does not read yet. */
   spec: unknown;
-  /** Why the builder's pipeline does not read yet; empty when it does. */
+  /** invariant: empty when the pipeline reads. */
   specProblems?: string[];
   host: Host;
   repo: string;
-  /** The branch whose pipeline this is: its file lives there, and it is read from there. */
+  /** invariant: the pipeline file lives on this branch and is read from it. */
   branch: string;
-  /** The environment the branch is assigned to: what merges to it deploy. */
+  /** invariant: the environment the branch is assigned to, which merges to it deploy. */
   environment: string;
-  /** The organization's published blocks (every version the builder knows). */
+  /** invariant: the organization's published blocks, every version the builder knows. */
   blocks: (PipelineBlock & { description: string | null })[];
   targets: CheckTarget[];
-  /** Offers the tool that makes a building block for every space. */
+  /** invariant: true offers the tool that makes a building block for every space. */
   operator: boolean;
   /**
-   * The pipeline file open in the page's editor, when the branch's pipeline
-   * was written by hand: the conversation is then about that file, as text,
-   * and the assistant proposes the whole file edited instead of a pipeline
-   * of blocks.
+   * invariant: set when the branch's pipeline was written by hand. The
+   * conversation is then about that file, as text, and the assistant proposes
+   * the whole file edited instead of a pipeline of blocks.
    */
   file?: { name: string; text: string };
 }
 
-/** A conversation as sent: the last turns, each trimmed, ending on the person's. */
 export function readConversation(value: unknown): AssistantTurn[] | { error: string } {
   if (!Array.isArray(value)) return { error: 'Send the conversation.' };
   const turns: AssistantTurn[] = [];
@@ -165,7 +154,7 @@ export function readConversation(value: unknown): AssistantTurn[] | { error: str
   return turns;
 }
 
-/** A repository path the model named: relative, no `..`, no leading or trailing slash. */
+/** security: the model names this path, so it stays relative: no `..`, no leading slash. */
 export function cleanPath(value: unknown): string | null {
   const path = typeof value === 'string' ? value.trim().replace(/^\.?\/+|\/+$/g, '') : '';
   if (path.length > 500) return null;
@@ -194,10 +183,9 @@ function catalogue(blocks: AssistantInput['blocks']): string {
     .join('\n');
 }
 
-/** A proposed file's size, and the file's as the model reads it. */
+/** invariant: the limit on a proposed file's size, and on the file as the model reads it. */
 export const MAX_PIPELINE_FILE_CHARS = 60_000;
 
-/** The prompt for a pipeline written by hand: the file is the pipeline, and the answer is the file. */
 function filePrompt(input: AssistantInput, file: { name: string; text: string }): string {
   const hostName = HOST_LABEL[input.host];
   const product = input.host === 'github' ? 'GitHub Actions workflow' : 'Bitbucket Pipelines file';
@@ -222,7 +210,6 @@ function filePrompt(input: AssistantInput, file: { name: string; text: string })
   ].join('\n');
 }
 
-/** A propose_file call read whole, or what to tell the model. */
 export function readFileProposal(
   raw: unknown,
   file: { name: string }
@@ -296,7 +283,6 @@ function systemPrompt(input: AssistantInput): string {
   ].join('\n');
 }
 
-/** The tools for a pipeline written by hand: reading the repository, and proposing the file. */
 function fileTools(): LlmToolDef[] {
   return [
     ...tools(false).filter((tool) => tool.name === 'list_files' || tool.name === 'read_file'),
@@ -397,7 +383,6 @@ function tools(operator: boolean): LlmToolDef[] {
 
 type ToolOutcome = { content: string; isError?: boolean };
 
-/** A propose_pipeline call read whole, or what to tell the model. */
 export function readPipelineProposal(
   raw: unknown,
   input: Pick<AssistantInput, 'host' | 'blocks' | 'targets'> &
@@ -469,7 +454,6 @@ export function readPipelineProposal(
   return { summary, spec, unfinished: rendered.ok ? [] : rendered.errors };
 }
 
-/** A propose_building_block call read whole, or what to tell the model. */
 export function readBuildingBlockProposal(
   raw: unknown,
   organizationKeys: string[]
@@ -509,7 +493,6 @@ export function assistantError(kind: LlmErrorKind): string {
   return `The model failed (${kind}); try again.`;
 }
 
-/** The reply when its proposals kept failing to read: what was wrong with the last. */
 export function gaveUp(problems: string[], kept: boolean): string {
   return [
     kept
@@ -526,10 +509,6 @@ const textOf = (content: LlmContentBlock[]) =>
     .join('\n')
     .trim();
 
-/**
- * One turn of the conversation: the model reads what it needs and
- * proposes, a tool round trip at a time, until it answers in words.
- */
 export async function runPipelineAssistant(
   input: AssistantInput,
   deps: AssistantDeps
@@ -547,7 +526,7 @@ export async function runPipelineAssistant(
   const organizationKeys = [...new Set(input.blocks.map((b) => b.key))];
 
   let listings = 0;
-  /** What was wrong with each proposal that did not read, in order. */
+  /** invariant: one entry per proposal that did not read, in order. */
   const failures: string[][] = [];
   const run = async (name: string, raw: unknown): Promise<ToolOutcome> => {
     const args = isRecord(raw) ? raw : {};
@@ -641,11 +620,12 @@ export async function runPipelineAssistant(
     return { content: `There is no tool ${name}.`, isError: true };
   };
 
-  // The turn goes on until the model answers in words. The reading budget
-  // (MAX_FILE_READS, MAX_LISTINGS) makes it propose; MAX_FAILED_PROPOSALS
-  // stops a model that cannot make one read; MAX_ROUNDS is the backstop.
-  // `finished` is false when it ran out of rounds or was cut off with
-  // nothing said, so its last words are not taken as the answer.
+  // why: the reading budget (MAX_FILE_READS, MAX_LISTINGS) makes the model
+  // propose, MAX_FAILED_PROPOSALS stops one that cannot make a proposal read,
+  // and MAX_ROUNDS is the backstop.
+  //
+  // invariant: `finished` is false when it ran out of rounds or was cut off
+  // with nothing said, so its last words are not taken as the answer.
   let finished = false;
   for (let round = 1; round <= MAX_ROUNDS; round += 1) {
     await deps.onStep?.(round === 1 ? 'Thinking it over' : 'Thinking over what it found');
@@ -676,8 +656,8 @@ export async function runPipelineAssistant(
     messages.push({ role: 'assistant', content });
     const results: LlmContentBlock[] = [];
     for (const call of calls) {
-      // A call cut off at the output limit carries a partial input: never
-      // run it, tell the model to send it again, smaller.
+      // why: a call cut off at the output limit carries a partial input, so it is
+      // never run; the model is told to send it again, smaller.
       if (cutOff && call.name.startsWith('propose_')) {
         failures.push(['It was cut off at the model’s reply limit before it was complete.']);
       }

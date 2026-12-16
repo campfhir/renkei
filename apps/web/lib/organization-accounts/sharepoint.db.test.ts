@@ -1,11 +1,3 @@
-/**
- * SharePoint through the organization's accounts, on a real database. It
- * rides the one Microsoft grant with Outlook, so "connected it
- * themselves" means that grant carries SharePoint's scopes, and the
- * organization's grant is taken to carry SharePoint alone, within the
- * account's ceiling, whatever Microsoft put in the token.
- */
-
 import { getDataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { MICROSOFT } from '@renkei/provider-grants';
@@ -126,7 +118,7 @@ maybe('SharePoint through the organization’s accounts', () => {
     expect(
       await organizationAccountMayChange('sharepoint', 'intranet-robot', { subject: 'ada' })
     ).toBe(true);
-    // A colleague off the list asked the bot: not through this account.
+    // why: a colleague off the list asked the bot: not through this account.
     expect(
       await organizationAccountMayChange('sharepoint', 'intranet-robot', {
         subject: 'ada',

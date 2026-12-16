@@ -2,7 +2,7 @@ import type { Selectable } from 'kysely';
 import type { UploadSlots } from '../../../db.types';
 import type { UploadSlotRecord } from './types';
 
-/** Every column but the bearer's hash. */
+/** security: every column but the bearer's hash. */
 export const UPLOAD_SLOT_COLUMNS = [
   'id',
   'subject',

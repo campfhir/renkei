@@ -2,20 +2,19 @@ import type { CoachAnchor } from './anchors';
 import type { CoachMarkProgressView, CoachMarkTour } from './types';
 
 /**
- * The rules for which tour shows, and what a tour's state is called — pure,
- * so the provider and the Tutorials page agree and a test can pin them.
+ * why: the rules are pure, so the provider and the Tutorials page agree and a
+ * test can pin them.
  */
 
-/** Every tour this person may see, in registry order. */
 export function toursFor(tours: readonly CoachMarkTour[], isOperator: boolean): CoachMarkTour[] {
   return tours.filter((tour) => tour.audience === 'everyone' || isOperator);
 }
 
 /**
- * Whether the page in front of the person is one this tour belongs on:
- * every anchor it requires is mounted (the components said so), and its
- * path gate, if it has one, agrees. A tour that requires nothing and gates
- * nothing belongs everywhere — an announcement rather than a walkthrough.
+ * invariant: a tour belongs on a page when every anchor it requires is
+ * mounted (the components said so) and its path gate, if it has one, agrees.
+ * A tour that requires nothing and gates nothing belongs everywhere: an
+ * announcement rather than a walkthrough.
  */
 export function isEligible(
   tour: CoachMarkTour,
@@ -27,11 +26,12 @@ export function isEligible(
 }
 
 /**
- * Whether this person's row settles the tour at its CURRENT version: a
- * completion or a dismissal of this edition. A row from an older edition,
- * or one still mid-way ('viewed'), leaves the tour eligible to auto-start
- * again — mid-way because a tour abandoned by closing the tab was never
- * skipped, and should offer itself once more.
+ * invariant: only a completion or a dismissal of the CURRENT version settles
+ * a tour. A row from an older edition, or one still mid-way ('viewed'),
+ * leaves it eligible to auto-start again.
+ *
+ * why: mid-way counts as unsettled because a tour abandoned by closing the
+ * tab was never skipped, and should offer itself once more.
  */
 export function isSettled(
   progress: CoachMarkProgressView | undefined,
@@ -43,9 +43,8 @@ export function isSettled(
 }
 
 /**
- * The tour to start unasked on this page, or null: the first, in registry
- * order, that auto-starts, belongs here, is for this person, and is not
- * settled — and only when they have auto-start on at all.
+ * invariant: the first tour in registry order that qualifies wins, and none
+ * starts when the person has auto-start off.
  */
 export function pickAutoStartTour(input: {
   tours: readonly CoachMarkTour[];
@@ -68,8 +67,8 @@ export type CoachMarkStateLabel =
   'Not started' | 'In progress' | 'Completed' | 'Skipped' | 'Updated';
 
 /**
- * What the Tutorials page calls a tour's state. 'Updated' is a settled row
- * from an older edition: they did see it, and the tour has changed since.
+ * invariant: 'Updated' is a settled row from an older edition: they did see
+ * it, and the tour has changed since.
  */
 export function stateLabel(
   progress: CoachMarkProgressView | undefined,

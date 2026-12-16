@@ -1,8 +1,9 @@
 /**
- * search_knowledge's contract: read-only, fails closed without a recorded
- * email (nothing can be verified → nothing disclosed), reports the
- * unconfigured knowledge layer plainly, and always surfaces the gate's
- * elided count — withheld results are counted, never silently dropped.
+ * security: search_knowledge fails closed without a recorded email (nothing can
+ * be verified, so nothing is disclosed).
+ *
+ * invariant: the gate's elided count is always surfaced. Withheld results are
+ * counted, never silently dropped.
  */
 
 jest.mock('@renkei/connector-atlassian', () => ({
@@ -17,7 +18,7 @@ jest.mock('@renkei/provider-grants', () => ({
   ATLASSIAN_CONFLUENCE: 'atlassian-confluence',
   MICROSOFT: 'microsoft',
 }));
-// No reachable database: every data-store method rejects.
+// why: no reachable database, so every data-store method rejects.
 jest.mock('@renkei/db', () => ({
   ...jest.requireActual('@renkei/db'),
   getDataStore: () =>
@@ -56,7 +57,7 @@ jest.mock('@renkei/knowledge', () => ({
   ingestObjectChunks: jest.fn(),
   deleteObjectChunks: jest.fn(),
 }));
-// The sources this person has: search is kept to them.
+
 const MEMBER_SCOPES = [{ provider: 'jira', key: 'projectKey', values: ['ENG'] }];
 jest.mock('@/lib/knowledge-sources', () => ({
   memberScopesFor: jest.fn(async () => MEMBER_SCOPES),
@@ -87,15 +88,15 @@ interface Registered {
 }
 
 async function register(context: Partial<MCPToolContext>): Promise<Registered> {
-  // registerKnowledgeTools now registers the note tools too; this suite is
-  // about search_knowledge, so capture by name.
+  // why: registerKnowledgeTools registers the note tools too; this suite is
+  // about search_knowledge, so it captures by name.
   let registered: Registered | null = null;
   const server = {
     registerTool: (name: string, config: Registered['config'], handler: Registered['handler']) => {
       if (name === 'search_knowledge') registered = { config, handler };
     },
   };
-  // The stub covers exactly the slice of McpServer the module uses.
+  // why: the stub covers exactly the slice of McpServer the module uses.
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
   await registerKnowledgeTools(server as unknown as McpServer, {
     accountId: 'account-1',
@@ -170,7 +171,7 @@ describe('registerKnowledgeTools', () => {
     const searchArgs = mockSearch.mock.calls[0]?.[0];
     expect(searchArgs.userEmail).toBe('sam@example.com');
     expect(searchArgs.k).toBe(3);
-    // Kept to the sources this person added.
+
     expect(searchArgs.memberScopes).toEqual(MEMBER_SCOPES);
   });
 
@@ -223,7 +224,7 @@ describe('registerKnowledgeTools', () => {
   });
 
   it('does not call a provider timeout a permission denial', async () => {
-    // The two read identically in a result list, and only one of them is a
+    // why: the two read identically in a result list, and only one of them is a
     // statement about the user's access. Telling a model "you do not have
     // access" because a source was slow is a false statement it will repeat.
     mockResolveEmbedder.mockResolvedValue({

@@ -1,24 +1,22 @@
-/**
- * The window predicates and bucket keys, in SQL.
- */
-
 import { sql, type RawBuilder } from 'kysely';
 import type { UsageGranularity, UsageWindow } from './types';
 
-/** The span's first instant: local midnight of its oldest day. */
+/** invariant: the span's first instant is local midnight of its oldest day. */
 export function spanStart({ span, timeZone, now }: UsageWindow): RawBuilder<Date> {
   const back = Math.max(0, span.endOffsetDays + span.days - 1);
   return sql<Date>`((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
 }
 
-/** The span's exclusive end: local midnight after its newest day; null when it runs up to today. */
+/**
+ * invariant: the end is exclusive: local midnight after the span's newest day.
+ * Null when it runs up to today.
+ */
 export function spanEnd({ span, timeZone, now }: UsageWindow): RawBuilder<Date> | null {
   if (span.endOffsetDays <= 0) return null;
   const back = span.endOffsetDays - 1;
   return sql<Date>`((date_trunc('day', ${now}::timestamptz AT TIME ZONE ${timeZone}) - MAKE_INTERVAL(days => ${back})) AT TIME ZONE ${timeZone})`;
 }
 
-/** `column` falls inside the window. */
 export function inSpan(column: string, window: UsageWindow): RawBuilder<boolean> {
   const end = spanEnd(window);
   const ref = sql.ref(column);
@@ -28,9 +26,9 @@ export function inSpan(column: string, window: UsageWindow): RawBuilder<boolean>
 }
 
 /**
- * A timestamp's bucket key in the viewer's zone. Group by the alias `day`,
- * never by a repeat of the expression: each `${timeZone}` is its own bound
- * parameter, so a repeat is a different expression to Postgres.
+ * vendor: group by the alias `day`, never by a repeat of the expression. Each
+ * `${timeZone}` is its own bound parameter, so a repeat is a different
+ * expression to Postgres.
  */
 export function localBucketOf(
   column: string,
@@ -46,7 +44,7 @@ export function bucketPattern(granularity: UsageGranularity): string {
   return granularity === 'hour' ? 'YYYY-MM-DD"T"HH24' : 'YYYY-MM-DD';
 }
 
-/** `AND <column> = <subject>` when scoped, nothing when org-wide. */
+/** invariant: a null owner is org-wide and adds no condition. */
 export function ownedBy(column: string, owner: string | null) {
   return owner === null ? sql`` : sql`AND ${sql.ref(column)} = ${owner}`;
 }

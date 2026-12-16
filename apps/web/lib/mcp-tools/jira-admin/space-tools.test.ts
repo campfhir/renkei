@@ -1,11 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The space template tools and jira_admin_propose_space against a fake
- * Jira site and stand-in stores. What must hold: saving keeps groups and
- * never people, a template is only ever used on its own site, and
- * proposing a space reads Jira without writing to it — everything it could
- * check now (key, name, lead, members, a template's schemes) it checks
- * before saving the proposal.
+ * invariant: saving keeps groups and never people, and a template is only
+ * ever used on its own site.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -13,7 +9,6 @@ jest.mock('@/lib/logger', () => ({
   secure: (value: unknown) => value,
 }));
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -80,7 +75,7 @@ const stubAuth: JiraAdminAuth = {
     cloudId: 'cloud-1',
     siteUrl: 'https://acme.atlassian.net',
     accountId: 'acct-1',
-    // The delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
+    // why: the delegate's fetcher stands in for the grant; the suite's global.fetch answers it.
     auth: authedFetch((url, init) => fetch(url, init), 'atlassian-admin:acct-1'),
   }),
 };
@@ -106,7 +101,6 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<T
 
 const text = (result: ToolResult) => result.content[0]?.text ?? '';
 
-/** OPS as the fake site describes it, for building a template from. */
 const OPS: SpaceConfiguration = {
   id: '10000',
   key: 'OPS',
@@ -175,7 +169,7 @@ beforeEach(() => {
 
   site = {
     ...opsSite(),
-    // A template's schemes, still on the site.
+
     '/rest/api/3/issuetypescheme?id=11': [200, { values: [{ id: '11' }] }],
     '/rest/api/3/issuetypescreenscheme?id=12': [200, { values: [{ id: '12' }] }],
     '/rest/api/3/workflowscheme/13': [200, { id: 13 }],
@@ -185,10 +179,10 @@ beforeEach(() => {
       200,
       { projects: { values: [{ id: '10000' }, { id: '10005' }] } },
     ],
-    // The new key and name are free.
+
     '/rest/api/3/projectvalidate/key?key=FIN': [200, { errorMessages: [], errors: {} }],
     '/rest/api/3/project/search?maxResults=50&query=Finance': [200, { values: [] }],
-    // People.
+
     '/rest/api/3/user/search?query=dana%40acme.com&maxResults=50': [
       200,
       [{ accountId: 'acct-dana', displayName: 'Dana Admin', emailAddress: 'dana@acme.com' }],

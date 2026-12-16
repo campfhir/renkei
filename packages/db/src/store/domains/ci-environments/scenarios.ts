@@ -31,7 +31,7 @@ const fixture = {
     },
   ],
 };
-/** A row without the instant the database picks on a write. */
+/** why: the database picks the instant on a write. */
 const kept = (record: CiEnvironmentRecord) => ({
   spaceId: record.spaceId,
   name: record.name,

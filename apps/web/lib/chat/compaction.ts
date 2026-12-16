@@ -1,52 +1,36 @@
 /**
- * Chat compaction — keeps a long chat's history EXPRESSIBLE within a
- * model's context, the same problem agent memory solves (@renkei/agents,
- * apps/worker-agents/src/memory-compaction.ts) applied to chat_messages
- * instead of agent_memories.
+ * invariant: only the newest summary is ever read back (latestChatSummary).
+ * Each pass merges the previous summary's text into its new chat_summaries row,
+ * so the chain never needs replaying. Folded messages carry the id of the
+ * summary that read them (summary_id) and are never sent again: buildHistory
+ * (request-builder.ts) excludes any message with one.
  *
- * A pass folds the oldest messages that sit outside the always-verbatim
- * recent window — and every tool result inside it — into one new
- * chat_summaries row, merging in the previous
- * summary's text (if any) so the chain never needs replaying — only the
- * newest summary is ever read back (latestChatSummary). The folded
- * messages are attributed to the summary that read them (summary_id) and
- * never sent again: buildHistory (request-builder.ts) excludes any message
- * with a summary_id set.
+ * invariant: every pass goes through compactChat, started one of three ways.
+ * auto: start-turn.ts checks needsCompaction before every turn's buildHistory
+ * and compacts first. That is the guarantee that a turn's own request stays
+ * bounded; it is not a background sweep. tool: the model calls chat_compact
+ * (compaction-tools.ts). Its effect starts the next turn, since the turn in
+ * flight built its history before the call. user: a person asks in chat or
+ * types /compact, and startCompactionTurn runs the pass on a turn of its own.
  *
- * Three ways a pass starts, all going through compactChat:
- *  - auto: start-turn.ts checks needsCompaction before every turn's
- *    buildHistory and compacts first when the unfolded history has grown
- *    past the threshold — the guarantee that a turn's own request stays
- *    bounded, not a background sweep. Progress rides the reply turn's own
- *    (already open) channel, ahead of the model's own reply.
- *  - tool: the model calls the chat_compact local tool (compaction-tools.ts)
- *    when it judges the conversation is getting long — the fold itself is
- *    visible on the reply turn's channel as it runs, but its EFFECT (a
- *    smaller history) starts the NEXT turn, since the turn already in
- *    flight built its history before the call.
- *  - user: a person asks in chat, or types /compact — startCompactionTurn
- *    below, which runs the pass on a turn of its own so the person watches
- *    it happen the same way they watch a reply stream in.
+ * why: a pass folds in batches of CHAT_COMPACT_BATCH_MESSAGES rather than one
+ * call over the whole fold set. That gives smaller prompts and, the reason it
+ * is batched at all, a real fold-count progress a caller can show, not a
+ * simulated one. Batches commit together: a failure partway through throws and
+ * nothing is written, so a retry starts over clean rather than compounding a
+ * half-applied summary.
  *
- * A pass folds in batches of CHAT_COMPACT_BATCH_MESSAGES rather than one
- * call over the whole fold set: smaller prompts, and — the reason it is
- * batched at all — a real fold-count progress a caller can show, not a
- * simulated one. Batches commit together, not one at a time: a failure
- * partway through throws and nothing is written, so a retry starts over
- * clean rather than compounding a half-applied summary.
+ * why: the recent window keeps the conversation, not the tool output. A pass
+ * folds every unfolded tool-results row, however recent; the assistant rows
+ * that made those calls stay, and buildHistory drops their now-unanswered
+ * tool_use blocks. Keeping the window's raw tool output is what made a
+ * tool-heavy chat compact sooner and sooner: that output alone could sit near
+ * the threshold, so every few new rows started another pass that could never
+ * bring the size down.
  *
- * The recent window keeps the conversation, not the tool output: a pass
- * folds every unfolded tool-results row, however recent, along with the
- * older messages, so what stays verbatim is what the person and the model
- * said. The assistant rows that made those calls stay, and buildHistory
- * drops their now-unanswered tool_use blocks. Keeping the window's raw
- * tool output instead is what made a tool-heavy chat compact sooner and
- * sooner: that output alone could sit near the threshold, so every few
- * new rows started another pass that could never bring the size down.
- *
- * Failure posture matches memory-compaction.ts: a failed or unavailable
- * model leaves every message as it was, for the next check to retry —
- * never a reason to fail the turn that triggered the check.
+ * invariant: a failed or unavailable model leaves every message as it was, for
+ * the next check to retry. It is never a reason to fail the turn that triggered
+ * the check (as in apps/worker-agents/src/memory-compaction.ts).
  */
 
 import { after } from 'next/server';
@@ -68,21 +52,27 @@ import { openTurnChannel } from './turn-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
-/** A chat is compacted once its unfolded history passes this many characters. */
+/** invariant: a chat is compacted once its unfolded history passes this many characters. */
 export const CHAT_COMPACT_CHAR_THRESHOLD = 320_000;
-/** Messages always sent verbatim, whatever else is folded. */
+/**
+ * invariant: this many of the newest messages are always sent verbatim,
+ * whatever else is folded.
+ */
 export const CHAT_COMPACT_KEEP_RECENT = 20;
-/** Below this many foldable messages, a pass is not worth the model call. */
+/** why: below this many foldable messages, a pass is not worth the model call. */
 export const CHAT_COMPACT_MIN_FOLD = 6;
-/** Folded per pass — bounds the summarization call; a backlog drains over several passes. */
+/** why: the cap per pass bounds the summarization call; a backlog drains over several passes. */
 const CHAT_COMPACT_MAX_FOLD_MESSAGES = 200;
-/** Folded per model call within a pass — small prompts, and real progress between them. */
+/** why: per model call within a pass, for small prompts and real progress between them. */
 const CHAT_COMPACT_BATCH_MESSAGES = 25;
-/** The ceiling on what one batch's prompt carries, whatever the batch's raw size. */
+/** invariant: the ceiling on what one batch's prompt carries, whatever the batch's raw size. */
 const CHAT_COMPACT_MAX_TRANSCRIPT_CHARS = 60_000;
-/** Per message, inside that transcript — one giant tool result should not crowd out the rest. */
+/**
+ * why: per message inside that transcript, so one giant tool result does not
+ * crowd out the rest.
+ */
 const CHAT_COMPACT_PER_MESSAGE_MAX_CHARS = 4_000;
-/** The rolling summary's ceiling, enforced after every batch. */
+/** invariant: the rolling summary's ceiling, enforced after every batch. */
 export const CHAT_SUMMARY_MAX_CHARS = 12_000;
 
 export type ChatSummaryCreator = 'auto' | 'tool' | 'user';
@@ -100,7 +90,7 @@ function creatorOf(value: string): ChatSummaryCreator {
   return value === 'tool' || value === 'user' ? value : 'auto';
 }
 
-/** The newest summary — the only one a prompt ever reads (see file header). */
+/** invariant: the newest summary is the only one a prompt ever reads (see file header). */
 export async function latestChatSummary(
   chatId: string,
   cipher: ContentCipher
@@ -133,9 +123,9 @@ function blockChars(block: LlmContentBlock): number {
       return block.name.length + JSON.stringify(block.input ?? {}).length;
     case 'tool_result':
       return block.content.length;
-    // Bytes ride as base64 but are not text the model reads as context in
-    // the same sense; excluded so a legitimate image or PDF attachment
-    // never trips the threshold on its own.
+    // why: bytes ride as base64 but are not text the model reads as context in
+    // the same sense; excluded so a legitimate image or PDF attachment never
+    // trips the threshold on its own.
     case 'document':
     case 'image':
       return 0;
@@ -146,14 +136,13 @@ function messageChars(message: StoredMessage): number {
   return message.blocks.reduce((sum, block) => sum + blockChars(block), 0);
 }
 
-/** Unfolded, ordered — what a prompt would still send in full right now. */
 function unfoldedOf(messages: StoredMessage[]): StoredMessage[] {
   return messages
     .filter((message) => message.summaryId === null && message.status !== 'failed')
     .sort((a, b) => a.seq - b.seq);
 }
 
-/** A row that carries tool output — folded by every pass, wherever it sits. */
+/** invariant: a row that carries tool output is folded by every pass, wherever it sits. */
 function isToolResults(message: StoredMessage): boolean {
   return (
     message.kind === 'tool_results' || message.blocks.some((block) => block.type === 'tool_result')
@@ -161,10 +150,9 @@ function isToolResults(message: StoredMessage): boolean {
 }
 
 /**
- * Where the always-verbatim window starts: the CHAT_COMPACT_KEEP_RECENT-th
- * newest row of conversation, tool-results rows not counted — they fold
- * regardless, so counting them would let a tool-heavy turn crowd what the
- * person and the model actually said out of the window.
+ * why: tool-results rows are not counted toward the always-verbatim window.
+ * They fold regardless, so counting them would let a tool-heavy turn crowd what
+ * the person and the model actually said out of the window.
  */
 function keepFrom(unfolded: StoredMessage[]): number {
   let kept = 0;
@@ -177,16 +165,14 @@ function keepFrom(unfolded: StoredMessage[]): number {
 }
 
 /**
- * This pass's fold set, in seq order: every row before the verbatim
- * window, plus every tool-results row inside it (see file header).
+ * invariant: capped at CHAT_COMPACT_MAX_FOLD_MESSAGES, oldest first, with a
+ * backlog draining over later passes. A cap that lands inside the older rows
+ * never cuts between a call and its results.
  *
- * Capped at CHAT_COMPACT_MAX_FOLD_MESSAGES, oldest first, with a backlog
- * draining over later passes. A cap that lands inside the older rows never
- * cuts between a call and its results: a boundary that leaves an
- * assistant row's tool_use folded and the tool_results row after it
- * unfolded hands the next request a result with no call before it, which
- * every provider rejects (request-builder.ts settles the head defensively
- * too; this keeps the boundary clean at the source).
+ * vendor: a boundary that leaves an assistant row's tool_use folded and the
+ * tool_results row after it unfolded hands the next request a result with no
+ * call before it, which every provider rejects (request-builder.ts settles the
+ * head defensively too; this keeps the boundary clean at the source).
  */
 export function foldCandidates(unfolded: StoredMessage[]): StoredMessage[] {
   const start = keepFrom(unfolded);
@@ -201,7 +187,6 @@ export function foldCandidates(unfolded: StoredMessage[]): StoredMessage[] {
   return [...older, ...toolOutput.slice(0, CHAT_COMPACT_MAX_FOLD_MESSAGES - older.length)];
 }
 
-/** The row before `end` made tool calls, and the row at `end` carries their results. */
 function endsMidRound(unfolded: StoredMessage[], end: number): boolean {
   const last = unfolded[end - 1];
   const next = unfolded[end];
@@ -213,10 +198,12 @@ function endsMidRound(unfolded: StoredMessage[], end: number): boolean {
   return next.blocks.some((block) => block.type === 'tool_result' && calls.has(block.toolUseId));
 }
 
-/** What the system prompt and tool schemas add to a request, until a turn has measured them. */
+/**
+ * invariant: stands in for what the system prompt and tool schemas add to a
+ * request, until a turn has measured them.
+ */
 const REQUEST_OVERHEAD_TOKENS = 8_000;
 
-/** Tokens of a request's system prompt and tool definitions, from their serialized size. */
 export function overheadTokensOf(system: string, tools: unknown): number {
   return Math.ceil((system.length + JSON.stringify(tools).length) / CHARS_PER_TOKEN);
 }
@@ -229,24 +216,27 @@ export async function setRequestOverhead(chatId: string, tokens: number): Promis
   await getDataStore().chats.setRequestOverhead(chatId, tokens);
 }
 
-/** What a model can hold, when the operator recorded it (llm_model_configs.settings). */
+/** invariant: what a model can hold, as the operator recorded it (llm_model_configs.settings). */
 export interface CompactionBudget {
-  /** Context window in tokens; null falls back to the character threshold. */
+  /** invariant: in tokens; null falls back to the character threshold. */
   contextWindow: number | null;
-  /** Room the reply itself needs inside that window. */
+  /** invariant: room the reply itself needs inside that window. */
   maxOutputTokens: number;
-  /** The newest summary, when there is one: a measurement older than it predates the fold. */
+  /** why: a measurement older than the newest summary predates the fold. */
   summary?: { createdAt: Date; chars: number } | null;
-  /** System prompt plus tool definitions as the chat's last turn built them; null = unknown. */
+  /**
+   * invariant: system prompt plus tool definitions as the chat's last turn
+   * built them; null means unknown.
+   */
   overheadTokens?: number | null;
 }
 
 /**
- * Tokens the next request will carry. The last finished reply's usage is a
- * measurement, not a guess — everything that call read, plus what it wrote —
- * so only the rows added since are estimated. A measurement taken before
- * the newest fold no longer describes the history, so that case (and a chat
- * with no measured reply yet) estimates from the unfolded text alone.
+ * why: the last finished reply's usage is a measurement, not a guess
+ * (everything that call read, plus what it wrote), so only the rows added since
+ * are estimated. A measurement taken before the newest fold no longer describes
+ * the history, so that case, and a chat with no measured reply yet, estimates
+ * from the unfolded text alone.
  */
 export function estimateRequestTokens(
   messages: StoredMessage[],
@@ -258,7 +248,8 @@ export function estimateRequestTokens(
   for (let index = unfolded.length - 1; index >= 0; index -= 1) {
     const message = unfolded[index];
     if (message.role !== 'assistant' || !message.usage || message.status !== 'complete') continue;
-    // updatedAt, not createdAt: a reply row opens before a turn's own auto-compaction runs.
+    // why: updatedAt, not createdAt: a reply row opens before a turn's own
+    // auto-compaction runs.
     if (summaryAt !== null && message.updatedAt <= summaryAt) break;
     const since = unfolded.slice(index + 1).reduce((sum, later) => sum + messageChars(later), 0);
     return message.usage.inputTokens + message.usage.outputTokens + since / CHARS_PER_TOKEN;
@@ -270,12 +261,11 @@ export function estimateRequestTokens(
 }
 
 /**
- * Whether a turn about to build its history should compact first. With the
- * model's context window known, it waits until the next request would use
- * most of the room left after the reply — a large-window model is left
- * alone, a small one is caught before it overflows. Without a window it
- * falls back to the fixed character threshold. Either way a pass needs
- * enough foldable messages to be worth its own model call.
+ * why: with the model's context window known, a turn waits until the next
+ * request would use most of the room left after the reply, so a large-window
+ * model is left alone and a small one is caught before it overflows. Without a
+ * window it falls back to the fixed character threshold. Either way a pass
+ * needs enough foldable messages to be worth its own model call.
  */
 export function needsCompaction(messages: StoredMessage[], budget?: CompactionBudget): boolean {
   const unfolded = unfoldedOf(messages);
@@ -290,15 +280,14 @@ export function needsCompaction(messages: StoredMessage[], budget?: CompactionBu
   return chars > CHAT_COMPACT_CHAR_THRESHOLD;
 }
 
-/** A call, as a transcript names it next to its result. */
 function describeCall(block: Extract<LlmContentBlock, { type: 'tool_use' }>): string {
   return `${block.name}(${clip(JSON.stringify(block.input ?? {}), 1_000)})`;
 }
 
 /**
- * Every call among `messages`, by id — a tool-results row folded out of
- * the recent window is summarized without the assistant row that made its
- * calls, so its results name the call themselves.
+ * why: a tool-results row folded out of the recent window is summarized without
+ * the assistant row that made its calls, so its results name the call
+ * themselves.
  */
 function callsById(messages: StoredMessage[]): Map<string, string> {
   return new Map(
@@ -369,11 +358,11 @@ export interface CompactChatInput {
   chatId: string;
   llm: ResolvedLlm;
   createdBy: ChatSummaryCreator;
-  /** The chat's cipher: the rows it reads and the summary it writes. */
+
   cipher: ContentCipher;
-  /** Already-fetched rows, when the caller has them (start-turn.ts does). */
+
   messages?: StoredMessage[];
-  /** Called after each batch — real counts, since a batch is a real unit of work. */
+  /** why: called after each batch, so the counts are real: a batch is a real unit of work. */
   onProgress?: (progress: CompactProgress) => void;
 }
 
@@ -383,7 +372,6 @@ export interface CompactChatResult {
   throughSeq: number;
 }
 
-/** One batch's fold: the running summary in, the updated one out. */
 async function foldBatch(
   llm: ResolvedLlm,
   runningSummary: string | null,
@@ -414,11 +402,10 @@ async function foldBatch(
 }
 
 /**
- * Runs one compaction pass, or returns null when there is nothing worth
- * folding (fewer than CHAT_COMPACT_MIN_FOLD messages outside the keep-recent
- * window) — distinct from a failure, which throws. Batches run one after
- * another (each reads the previous batch's summary), reporting progress as
- * they go; nothing is written to the database until every batch succeeds.
+ * invariant: null means there was nothing worth folding (fewer than
+ * CHAT_COMPACT_MIN_FOLD candidates), distinct from a failure, which throws.
+ * Each batch reads the previous batch's summary, and nothing is written to the
+ * database until every batch succeeds.
  */
 export async function compactChat(input: CompactChatInput): Promise<CompactChatResult | null> {
   const messages = input.messages ?? (await listMessages(input.chatId, input.cipher));
@@ -426,9 +413,9 @@ export async function compactChat(input: CompactChatInput): Promise<CompactChatR
   const candidates = foldCandidates(unfolded);
   const calls = callsById(unfolded);
   const total = candidates.length;
-  // Reported even for a no-op pass, so a caller watching this turn's
-  // channel (startCompactionTurn) always sees at least one update — "there
-  // was nothing to fold" is a real outcome, not silence.
+  // why: reported even for a no-op pass, so a caller watching this turn's
+  // channel (startCompactionTurn) always sees at least one update. "There was
+  // nothing to fold" is a real outcome, not silence.
   input.onProgress?.({ foldedSoFar: 0, totalToFold: total });
   if (candidates.length < CHAT_COMPACT_MIN_FOLD) return null;
 
@@ -439,15 +426,15 @@ export async function compactChat(input: CompactChatInput): Promise<CompactChatR
     input.onProgress?.({ foldedSoFar: Math.min(start + batch.length, total), totalToFold: total });
   }
 
-  // candidates.length >= CHAT_COMPACT_MIN_FOLD (> 0) guarantees the loop
-  // above ran at least once, so foldBatch's return replaced the null.
+  // invariant: candidates.length >= CHAT_COMPACT_MIN_FOLD (> 0) guarantees the
+  // loop above ran at least once, so foldBatch's return replaced the null.
   if (runningSummary === null) throw new Error('unreachable: no batch ran');
-  // Candidates are in seq order, so the last is the highest folded.
+  // invariant: candidates are in seq order, so the last is the highest folded.
   const throughSeq = candidates[candidates.length - 1].seq;
   const sealed = sealText(runningSummary, input.cipher);
   if (!sealed.ok) throw new Error(sealed.err.message ?? 'the content key is not configured');
-  // The summary, then the folded messages attributed to it (the store
-  // writes them in that order).
+  // invariant: the store writes the summary first, then attributes the folded
+  // messages to it.
   const summaryId = await getDataStore().chatThreads.insertSummary({
     chatId: input.chatId,
     content: sealed.val,
@@ -468,17 +455,17 @@ export interface StartedCompactionTurn {
 }
 
 /**
- * A compaction pass a PERSON asked for directly (chat text, /compact, or a
- * future button), run on a turn of its own so it streams the same way a
- * reply does: the one-running-turn-per-chat constraint (chat_turns' partial
- * unique index) serializes it against a reply exactly as it would two
- * replies, and the browser's existing turn/EventSource machinery needs no
- * special case to watch it.
+ * why: a pass a person asked for directly (chat text, /compact, or a future
+ * button) runs on a turn of its own so it streams the same way a reply does.
+ * The one-running-turn-per-chat constraint (chat_turns' partial unique index)
+ * serializes it against a reply exactly as it would two replies, and the
+ * browser's existing turn/EventSource machinery needs no special case to watch
+ * it.
  */
 export async function startCompactionTurn(input: {
   session: { subject: string; roles: string[] };
   chatId: string;
-  /** See StartTurnInput.sendId: a retried /compact gets the pass it started. */
+  /** invariant: a retried /compact gets the pass it started (see StartTurnInput.sendId). */
   sendId?: string | null;
   defer?: (task: () => Promise<void>) => void;
 }): Promise<Result<StartedCompactionTurn, StartCompactionError>> {
@@ -524,7 +511,7 @@ export async function startCompactionTurn(input: {
     sendId: input.sendId ?? null,
   });
   if (!turn.ok) {
-    // Two tries of one /compact at once: the other started it.
+    // why: two tries of one /compact at once: the other started it.
     const raced = turn.err.type === 'ALREADY_RUNNING' ? await sent() : null;
     if (raced) return ok({ turnId: raced.turnId });
     return err(

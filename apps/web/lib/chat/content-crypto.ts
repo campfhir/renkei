@@ -1,22 +1,18 @@
 /**
- * Chat content at rest: one encrypted JSON document of content blocks per
- * message, and every other sealed column of the chat's tables.
+ * invariant: a row is sealed under the key of the thing it belongs to, and
+ * under nothing else (docs/user-encryption-keys-design.md). A chat's messages,
+ * summaries, sub-agent runs and files are under the chat's key (`renc2:<key
+ * id>:…`); a space's instructions, memory and files under the space's key (the
+ * same envelope); a person's own memory directly under that person's key
+ * (`uenc1:…`). There is no deployment-wide key for any of it any more, so a
+ * `ContentCipher` is never optional: every seal and open takes one, and the key
+ * behind it is the whole access story.
  *
- * One rule: a row is sealed under the KEY OF THE THING IT BELONGS TO, and
- * under nothing else (docs/user-encryption-keys-design.md). A chat's
- * messages, summaries, sub-agent runs and files are under the chat's key
- * (`renc2:<key id>:…`); a space's instructions, memory and files under
- * the space's key (the same envelope); a person's own memory directly
- * under that person's key (`uenc1:…`). There is no deployment-wide key
- * for any of it any more, so a `ContentCipher` is never optional: every
- * seal and open takes one, and the key behind it is the whole access
- * story.
- *
- * Opening is total. A row the cipher cannot open — sealed under another
- * key, under a key that is locked, or in a form from before keys — renders
- * as one text block carrying a marker rather than failing the page; the
- * conversation around it is still worth showing, and the marker says
- * which case it is.
+ * invariant: opening is total. A row the cipher cannot open (sealed under
+ * another key, under a key that is locked, or in a form from before keys)
+ * renders as one text block carrying a marker rather than failing the page. The
+ * conversation around it is still worth showing, and the marker says which case
+ * it is.
  */
 
 import {
@@ -40,51 +36,62 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { LlmContentBlock } from '@renkei/agent-llm';
 
-/** Why a cipher has no key to work with. */
 export type CipherUnavailable =
-  /** The person's key is not delegated to the delegate right now: their browser must seal it again, or they must sign in. */
+  /**
+   * invariant: the person's key is not delegated to the delegate right now:
+   * their browser must seal it again, or they must sign in.
+   */
   | 'delegation'
-  /** The person has not enrolled yet (a key row from before held keys); their next sign-in does it. */
+  /**
+   * invariant: the person has not enrolled yet (a key row from before held
+   * keys); their next sign-in does it.
+   */
   | 'not-enrolled'
-  /** The resource has no key (not yet re-sealed by the sweep) or none could be opened. */
+  /**
+   * invariant: the resource has no key (not yet re-sealed by the sweep) or none
+   * could be opened.
+   */
   | 'no-key'
-  /** The delegate, the one process that holds keys, could not be reached. */
+  /** invariant: the delegate, the one process that holds keys, could not be reached. */
   | 'delegate';
 
-/** How one chat's, space's or person's content is sealed and opened. */
 export interface ContentCipher {
-  /** The resource key this cipher seals under; null for a person's own key and for an unavailable cipher. */
+  /** invariant: null for a person's own key and for an unavailable cipher. */
   readonly keyId: string | null;
-  /** Set when there is no key: sealing fails and opening yields a marker. */
+  /** invariant: set when there is no key: sealing fails and opening yields a marker. */
   readonly unavailable: CipherUnavailable | null;
   seal(text: string): Result<string, 'CONTENT_KEY'>;
   open(stored: string): string;
-  /** A file's content under the same key: the `renc2b` buffer the store holds. */
+  /**
+   * invariant: under the same key as the text; the result is the `renc2b`
+   * buffer the store holds.
+   */
   sealBytes(bytes: Uint8Array): Result<Buffer, 'CONTENT_KEY'>;
   /**
-   * The bytes back. Unlike `open`, there is no marker to render: a buffer
-   * that will not open is an error with the reason, and the caller says so.
+   * invariant: unlike `open`, there is no marker to render: a buffer that will
+   * not open is an error with the reason, and the caller says so.
    */
   openBytes(sealed: Uint8Array): Result<Buffer, 'CONTENT_KEY'>;
   /**
-   * A file's content sealed as it passes, a chunk at a time (`renc3b`), so
-   * a file of any size is never held whole. Refused at once when there is
-   * no key.
+   * why: sealed as it passes, a chunk at a time (`renc3b`), so a file of any
+   * size is never held whole.
+   *
+   * invariant: refused at once when there is no key.
    */
   sealStream(source: AsyncIterable<Uint8Array>): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
   /**
-   * A `renc3b` file opened as it passes. Refused at once when there is no
-   * key; a file that will not open (another key, a changed or shortened
-   * file) throws `DecryptionError` from the stream where it stops, after
-   * the chunks before that point.
+   * invariant: refused at once when there is no key. A `renc3b` file that will
+   * not open (another key, a changed or shortened file) throws
+   * `DecryptionError` from the stream where it stops, after the chunks before
+   * that point.
    */
   openStream(sealed: AsyncIterable<Uint8Array>): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
   /**
-   * Part of a `renc3b` file opened as it passes: the stored bytes from
-   * the start of chunk `firstChunk` on, of a file of `chunkCount` chunks
-   * under `header` (`sealedFileSpan` in `@renkei/crypto`). Refused at once
-   * when there is no key or the header names another; a chunk that will
-   * not open throws from the stream, as with `openStream`.
+   * invariant: yields the stored bytes from the start of chunk `firstChunk` on,
+   * of a `renc3b` file of `chunkCount` chunks under `header` (`sealedFileSpan`
+   * in `@renkei/crypto`). Refused at once when there is no key or the header
+   * names another; a chunk that will not open throws from the stream, as with
+   * `openStream`.
    */
   openChunks(
     header: SealedFileHeader,
@@ -93,17 +100,15 @@ export interface ContentCipher {
     chunkCount: number
   ): Result<AsyncIterable<Uint8Array>, 'CONTENT_KEY'>;
   /**
-   * The header of a new `renc3b` file under this key, for a file written
-   * in parts: every part seals under the one header. Refused when there
-   * is no key.
+   * invariant: every part of a `renc3b` file written in parts seals under this
+   * one header. Refused when there is no key.
    */
   newFileHeader(): Result<SealedFileHeader, 'CONTENT_KEY'>;
   /**
-   * One part of a file written in parts, sealed as it passes: the plain
-   * bytes from the start of chunk `firstChunk` on, `final` when they run
-   * to the file's end (`sealFileChunks` in `@renkei/crypto`). The header
-   * is not in what comes out. Refused at once when there is no key or
-   * the header names another.
+   * invariant: takes the plain bytes from the start of chunk `firstChunk` on,
+   * `final` when they run to the file's end (`sealFileChunks` in
+   * `@renkei/crypto`). The header is not in what comes out. Refused at once
+   * when there is no key or the header names another.
    */
   sealChunks(
     header: SealedFileHeader,
@@ -124,7 +129,7 @@ const MARKERS = {
 };
 
 /**
- * A chat's or space's own key: seals `renc2` under it and opens only
+ * invariant: seals `renc2` under the chat's or space's own key and opens only
  * rows sealed under it.
  */
 export function resourceCipher(resource: ResourceKey): ContentCipher {
@@ -175,14 +180,14 @@ export function resourceCipher(resource: ResourceKey): ContentCipher {
   };
 }
 
-/** The marker a row renders as when it cannot be opened for the given reason. */
 export function unavailableMarker(reason: CipherUnavailable | 'failed'): string {
   return MARKERS[reason];
 }
 
 /**
- * No key to work with: every seal fails closed and every open is the
- * marker for why. Reads stay total; writes cannot land under a wrong key.
+ * invariant: with no key to work with, every seal fails closed and every open
+ * is the marker for why. Reads stay total; writes cannot land under a wrong
+ * key.
  */
 export function unavailableCipher(reason: CipherUnavailable): ContentCipher {
   const message =
@@ -234,7 +239,7 @@ export function sealBlocks(
   return sealText(JSON.stringify(blocks), cipher);
 }
 
-/** A stored block, validated just enough to be rendered and re-sent. */
+/** invariant: a stored block is validated just enough to be rendered and re-sent. */
 export function parseBlock(value: unknown): LlmContentBlock | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
   const block: Record<string, unknown> = {};
@@ -302,7 +307,7 @@ export function openBlocks(stored: string, cipher: ContentCipher): LlmContentBlo
   try {
     parsed = JSON.parse(text);
   } catch {
-    // Not JSON: the marker for an unopenable envelope, shown as-is.
+    // why: not JSON means the marker for an unopenable envelope, shown as-is.
     return [{ type: 'text', text }];
   }
   if (!Array.isArray(parsed)) return [];

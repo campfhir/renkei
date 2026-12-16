@@ -1,15 +1,15 @@
 /**
- * The Zoom app registration, from the database.
+ * invariant: connector 'zoom' is a user-managed General app
+ * (marketplace.zoom.us → Develop → Build App) through which a user grants
+ * Renkei access to their own meetings and recordings.
  *
- * Connector 'zoom': a user-managed General app (marketplace.zoom.us →
- * Develop → Build App) through which a user grants Renkei access to their
- * own meetings and recordings. Client id and scopes are settings; the
- * client secret and the webhook Secret Token (Features → Access in the
- * Marketplace app) are sealed with the deployment key.
+ * security: client id and scopes are settings; the client secret and the
+ * webhook Secret Token (Features → Access in the Marketplace app) are
+ * sealed with the deployment key.
  *
- * The Secret Token is what verifies webhook deliveries AND answers Zoom's
- * endpoint.url_validation challenge — without it the webhook route refuses
- * everything, by design.
+ * vendor: the Secret Token is what verifies webhook deliveries AND answers
+ * Zoom's endpoint.url_validation challenge. Without it the webhook route
+ * refuses everything, by design.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -18,22 +18,22 @@ import { logger } from '@/lib/logger';
 
 export const ZOOM_CONNECTOR = 'zoom';
 
-// The scope catalog lives in zoom-scopes.ts (pure data, client-importable —
-// the admin form renders it as checkboxes); re-exported here for the server
-// routes that already import it from this module.
+// why: the scope catalog lives in zoom-scopes.ts (pure data, client-importable,
+// because the admin form renders it as checkboxes). It is re-exported here
+// for the server routes that already import it from this module.
 import { DEFAULT_ZOOM_SCOPES } from '@/lib/zoom-scopes';
 export { DEFAULT_ZOOM_SCOPES };
 
 export interface ZoomApp {
   clientId: string;
   clientSecret: string;
-  /** Marketplace webhook Secret Token; null until the admin saves one. */
+  /** invariant: the Marketplace webhook Secret Token; null until the admin saves one. */
   secretToken: string | null;
   scopes: string;
   redirectUri: string;
 }
 
-/** The tenant's Zoom app, or null when not (fully) configured. */
+/** invariant: null when the tenant's Zoom app is not (fully) configured. */
 export async function getZoomApp(origin: string): Promise<ZoomApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

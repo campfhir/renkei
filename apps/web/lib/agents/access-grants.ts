@@ -1,39 +1,32 @@
 /**
- * Sharing a bot with a named person (migrations 064 and 229): the data
- * layer, and the resolvers every bot surface asks "who is this viewer to
- * this bot?".
+ * invariant: there are two kinds of share, chosen per person. "Can ask it"
+ * ('ask'): the person may message the bot and bring it into their chats, but
+ * does not see its instructions, what it knows or its owner's tasks, and cannot
+ * change it. With it the owner says what their asking may lead to ('changes'):
+ * nothing ('deny'), a change that waits for the owner ('ask'), or whatever the
+ * bot is allowed ('allow'). The worker's engine keeps that rule (@renkei/agents
+ * asked-by.ts). "Can manage it" ('manage'): the person sees the bot exactly as
+ * the owner does, task details unredacted, editing allowed.
  *
- * There are two kinds of share, chosen per person:
- *   - "Can ask it" ('ask'): the person may message the bot and bring it
- *     into their chats. They do not see its instructions, what it knows
- *     or its owner's tasks, and cannot change it. With it the owner says
- *     what their asking may lead to ('changes'): nothing ('deny'), a
- *     change that waits for the owner ('ask'), or whatever the bot is
- *     allowed ('allow'). The worker's engine keeps that rule
- *     (@renkei/agents asked-by.ts).
- *   - "Can manage it" ('manage'): the person sees the bot exactly as the
- *     owner does, task details unredacted, editing allowed.
+ * invariant: the owner always resolves, share or not. resolveAgentAccess admits
+ * the owner and a person who can manage: it is what the bot's pages and routes
+ * ask, and they all show or change what only those two may. resolveAgentUse
+ * admits anyone who may hand the bot a task: the owner and both kinds of share.
+ * It is what the chat asks.
  *
- * The rules, in one place:
- *   - The owner always resolves, share or not.
- *   - resolveAgentAccess admits the owner and a person who can manage:
- *     it is what the bot's pages and its routes ask, and they all show
- *     or change what only those two may.
- *   - resolveAgentUse admits anyone who may hand the bot a task: the
- *     owner and both kinds of share. It is what the chat asks.
- *   - Managing shares (create / list / remove) is the owner's alone,
- *     enforced structurally: every mutation is keyed by the owner's
- *     subject, so someone else's row resolves to "not found".
+ * security: managing shares (create, list, remove) is the owner's alone,
+ * enforced structurally: every mutation is keyed by the owner's subject, so
+ * someone else's row resolves to "not found".
  *
- * A bot the organization owns (@renkei/agents' organization-bot.ts) has
- * no owner to share it and no shares. An admin is to it what an owner is
- * to their own; a person the admins opened it to, by name or through a
- * group, can ask it and no more, and what their asking leads to is the
- * bot's own permissions, each change theirs to approve.
+ * invariant: a bot the organization owns (@renkei/agents' organization-bot.ts)
+ * has no owner to share it and no shares. An admin is to it what an owner is to
+ * their own; a person the admins opened it to, by name or through a group, can
+ * ask it and no more, and what their asking leads to is the bot's own
+ * permissions, each change theirs to approve.
  *
- * Expired rows give NOTHING but stay listed in the owner's sharing
- * list, marked lapsed, until the owner removes them — an expiry that
- * silently vanished would read as "I never shared this".
+ * why: expired rows give nothing but stay listed in the owner's sharing list,
+ * marked lapsed, until the owner removes them. An expiry that silently vanished
+ * would read as "I never shared this".
  */
 
 import { randomUUID } from 'node:crypto';
@@ -53,7 +46,10 @@ export interface AgentAccess {
   agent: StoredAgent;
   ownerSubject: string;
   viewerIsOwner: boolean;
-  /** The unexpired share that admitted a non-owner; null for the owner. */
+  /**
+   * invariant: the unexpired share that admitted a non-owner; null for the
+   * owner.
+   */
   grant: {
     id: string;
     expiresAt: string | null;
@@ -62,22 +58,23 @@ export interface AgentAccess {
   } | null;
 }
 
-/** One row of the owner's "who has access" list. */
 export interface AgentAccessGrantView {
   id: string;
   granteeSubject: string;
   granteeName: string | null;
   granteeEmail: string | null;
-  /** Can ask it, or can manage it. */
+
   access: AgentGrantAccess;
-  /** For a person who can ask: what their asking may change. */
+  /**
+   * invariant: only means something for a person who can ask: what their asking
+   * may change.
+   */
   changes: AgentGrantChanges;
   expiresAt: string | null;
   expired: boolean;
   createdAt: string;
 }
 
-/** An agent someone else shared with the viewer, for the agents screen. */
 export interface SharedAgentListing {
   agent: StoredAgent;
   ownerSubject: string;
@@ -90,10 +87,8 @@ export interface SharedAgentListing {
 const grantIso = (value: Date | null): string | null => (value ? value.toISOString() : null);
 
 /**
- * Who is this viewer to this bot, for handing it a task? The owner, a
- * person it is shared with in either way, or nobody (null — which
- * callers surface as 404, never 403, matching the structural-ownership
- * rule everywhere else).
+ * security: nobody is null, which callers surface as 404, never 403, matching
+ * the structural-ownership rule everywhere else.
  */
 export async function resolveAgentUse(
   viewerSubject: string,
@@ -124,7 +119,10 @@ export async function resolveAgentUse(
   };
 }
 
-/** What stands for a share when the admins opened the organization's bot to a person. */
+/**
+ * invariant: what stands for a share when the admins opened the organization's
+ * bot to a person.
+ */
 const AUDIENCE_GRANT = {
   id: 'audience',
   expiresAt: null,
@@ -132,7 +130,6 @@ const AUDIENCE_GRANT = {
   changes: 'allow',
 } as const;
 
-/** Who a viewer is to a bot the organization owns: an admin, a person it is open to, or nobody. */
 async function organizationBotAccess(
   viewerSubject: string,
   agent: StoredAgent
@@ -150,16 +147,15 @@ async function organizationBotAccess(
   };
 }
 
-/** A person as a bot's audience reads them. Groups that cannot be read are none: the closed direction. */
+/** security: groups that cannot be read are none: the closed direction. */
 async function askerOf(subject: string): Promise<BotAsker> {
   const groups = await idpGroupsFor(subject);
   return { subject, groups: groups.ok ? groups.val : [] };
 }
 
 /**
- * The organization's bots as this viewer has them, for the bots screen
- * and a chat's choice of who to ask: every one for an admin, to manage;
- * for anybody else the ones open to them, to ask.
+ * invariant: every one for an admin, to manage; for anybody else the ones open
+ * to them, to ask.
  */
 export async function listOrganizationBots(viewerSubject: string): Promise<SharedAgentListing[]> {
   const store = getDataStore().agents;
@@ -178,9 +174,8 @@ export async function listOrganizationBots(viewerSubject: string): Promise<Share
 }
 
 /**
- * Who is this viewer to this bot, for seeing and changing it as its owner
- * does? The owner or a person who can manage it; a person who can only
- * ask it is nobody here.
+ * invariant: admits the owner or a person who can manage it; a person who can
+ * only ask it is nobody here.
  */
 export async function resolveAgentAccess(
   viewerSubject: string,
@@ -191,9 +186,8 @@ export async function resolveAgentAccess(
 }
 
 /**
- * The bare "may this viewer manage it through a share" check, for routes
- * that already hold the bot's row and only need the yes/no (starting a
- * task by hand, running one again). Everything else wants
+ * why: for routes that already hold the bot's row and only need the yes/no
+ * (starting a task by hand, running one again). Everything else wants
  * resolveAgentAccess.
  */
 export async function hasActiveGrant(agentId: string, viewerSubject: string): Promise<boolean> {
@@ -203,9 +197,8 @@ export async function hasActiveGrant(agentId: string, viewerSubject: string): Pr
 }
 
 /**
- * The owner shares the bot with one person, or changes how: the row is
- * one per person, so sharing again rewrites its kind, its rule and its
- * expiry.
+ * invariant: the row is one per person, so sharing again rewrites its kind, its
+ * rule and its expiry.
  */
 export async function grantAgentAccess(
   ownerSubject: string,
@@ -232,7 +225,7 @@ export async function grantAgentAccess(
   return 'OK';
 }
 
-/** The owner's list for the sharing modal, expired rows included. */
+/** invariant: expired rows included. */
 export async function listAgentAccessGrants(
   ownerSubject: string,
   agentId: string
@@ -254,7 +247,7 @@ export async function listAgentAccessGrants(
   }));
 }
 
-/** Owner deletes a grant row — revocation. Returns the row for the audit label. */
+/** why: returns the row for the audit label. */
 export async function revokeAgentAccessGrant(
   ownerSubject: string,
   agentId: string,
@@ -264,16 +257,15 @@ export async function revokeAgentAccessGrant(
   return getDataStore().agents.revokeGrant(ownerSubject, agentId, grantId);
 }
 
-/** How many unexpired grants an agent has — the owner's badge. */
 export async function countActiveAgentGrants(agentId: string): Promise<number> {
   if (!isUuid(agentId)) return 0;
   return getDataStore().agents.countActiveGrants(agentId);
 }
 
 /**
- * A bot as a person who can only ask it may have it: its name, its job and
- * whether it is on. How it is set up — instructions, rules, tools, what
- * it watches, who it works with — is its owner's and is left out.
+ * security: a person who can only ask a bot gets its name, its job and whether
+ * it is on. How it is set up (instructions, rules, tools, what it watches, who
+ * it works with) is its owner's and is left out.
  */
 function asAskerSees(agent: StoredAgent): StoredAgent {
   return {
@@ -291,13 +283,11 @@ function asAskerSees(agent: StoredAgent): StoredAgent {
 }
 
 /**
- * The bots other people shared with this viewer, in either way — the
- * "Shared with you" group on the bots screen and the bots a chat may ask —
- * and after them the organization's: every one for an admin, to manage,
- * and for anybody else the ones open to them, to ask.
- * Only unexpired shares appear; a lapsed one simply drops out of the
- * viewer's list. `access` says which kind: a caller that shows or changes
- * what only a manager may keeps to listAgentsManagedBy.
+ * invariant: people's shares first, in either way, and after them the
+ * organization's: every one for an admin, to manage, and for anybody else the
+ * ones open to them, to ask. Only unexpired shares appear; a lapsed one drops
+ * out of the viewer's list. `access` says which kind: a caller that shows or
+ * changes what only a manager may keeps to listAgentsManagedBy.
  */
 export async function listAgentsSharedWith(granteeSubject: string): Promise<SharedAgentListing[]> {
   const rows = await getDataStore().agents.listSharedWith(granteeSubject);
@@ -317,7 +307,6 @@ export async function listAgentsSharedWith(granteeSubject: string): Promise<Shar
   return [...listings, ...(await listOrganizationBots(granteeSubject))];
 }
 
-/** The bots shared with this viewer that they can manage, not only ask. */
 export async function listAgentsManagedBy(granteeSubject: string): Promise<SharedAgentListing[]> {
   return (await listAgentsSharedWith(granteeSubject)).filter(
     (listing) => listing.access === 'manage'

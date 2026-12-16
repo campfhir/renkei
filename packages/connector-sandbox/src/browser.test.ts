@@ -1,9 +1,3 @@
-/**
- * The snapshot vocabulary's own contract: refs are the narrow shape the
- * walk mints, sizes clamp into the allowed range, and a rendered snapshot
- * keeps its header while cutting the body at a line boundary with a note.
- */
-
 import {
   BROWSER_SNAPSHOT_DEFAULT_CHARS,
   BROWSER_SNAPSHOT_MAX_CHARS,

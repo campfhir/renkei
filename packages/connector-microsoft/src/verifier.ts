@@ -1,17 +1,15 @@
 /**
- * The Microsoft connector's verifyAccess implementation (connector data
- * contract item #5; RENKEI.md Decision #18).
+ * security: the verifyAccess implementation (connector data contract item
+ * 5; RENKEI.md Decision #18). Mail, calendar events and To Do tasks are
+ * indexed only into the owner's view: each item was fetched with its
+ * owner's delegated grant and its refId names that owner. Ownership is
+ * therefore the whole ACL, and a ref is granted exactly when the requesting
+ * user is the owner encoded in it. Everything unresolvable (a malformed
+ * ref, a foreign owner) denies, per the gate's default-deny contract.
  *
- * Mail, calendar events, and To Do tasks are indexed only into the OWNER's
- * view — each item was fetched with its owner's delegated grant and its refId
- * names that owner. Ownership therefore IS the whole ACL: a ref is granted
- * exactly when the requesting user is the owner encoded in it. No network
- * call could add information here; the "live" element of the check is the
- * verified identity-spine email the gate passes in as userId, which is
- * established at session time, not stored alongside the index.
- *
- * Everything unresolvable — a malformed ref, a foreign owner — denies, per
- * the gate's default-deny contract.
+ * why: no network call could add information here. The live element of the
+ * check is the verified identity-spine email the gate passes in as userId,
+ * which is established at session time, not stored alongside the index.
  */
 
 import type { AccessVerifier, SourceRef } from '@renkei/gates';

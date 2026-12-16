@@ -1,37 +1,30 @@
 /**
- * Moving issues between projects — jira_move_issues and its preview pair.
+ * vendor: the platform edit API refuses a project change, so this is not
+ * jira_update_issue with a project field. A move re-keys the issue (ENG-42
+ * becomes OPS-7), remaps its work type, workflow status and field
+ * configuration, and Jira only does that through its bulk-move operation (`POST
+ * /rest/api/3/bulk/issues/move`), which runs as a queued task. The task is
+ * submitted and polled, and the issues are then read back by ID, the one thing
+ * a move does not change, to learn the new keys.
  *
- * ## Why this is not jira_update_issue with a project field
- *
- * The platform edit API refuses a project change: a move re-keys the issue
- * (ENG-42 becomes OPS-7), remaps its work type, workflow status and field
- * configuration, and Jira only does that through its bulk-move operation
- * (`POST /rest/api/3/bulk/issues/move`), which runs as a queued task. So
- * this tool submits the task, polls it, and then reads the issues back by
- * ID — the one thing a move does not change — to learn the new keys.
- *
- * ## What is checked before anything moves
- *
- * The API accepts a move that silently drops data, and the UI wizard exists
- * precisely to stop a person doing that by accident. The preflight stands
- * in for the wizard: it reads the source issues and the target work type's
- * create screen, blocks on a required target field no source issue has (the
- * caller supplies it in `fields`), and warns about populated fields the
- * target cannot hold. The preview card shows the same answer without
+ * why: the API accepts a move that silently drops data, and the UI wizard
+ * exists precisely to stop a person doing that by accident. The preflight
+ * stands in for the wizard: it blocks on a required target field no source
+ * issue has (the caller supplies it in `fields`) and warns about populated
+ * fields the target cannot hold. The preview card shows the same answer without
  * moving anything.
  *
- * ## Service desks: request type follows work type
+ * vendor: in Jira Service Management a request type is a customer-facing skin
+ * over exactly one work type (issue type): "Get IT help" is a Service Request,
+ * "Report an outage" is an Incident. The bulk move sets the work type and
+ * leaves the Request Type field empty, so a follow-up edit sets it. Without
+ * that second write the ticket exists for agents but never appears in the
+ * customer portal or the desk's queues.
  *
- * In Jira Service Management a request type is a customer-facing skin over
- * exactly one work type (issue type) — "Get IT help" is a Service Request,
- * "Report an outage" is an Incident. Moving an issue into a service desk
- * project therefore has two halves: the bulk move sets the work type, and a
- * follow-up edit sets the Request Type field, which the move leaves empty.
- * Without that second write the ticket exists for agents but never appears
- * in the customer portal or the desk's queues. The request type is inferred
- * from the work type when only one is backed by it; when several are, the
- * caller has to choose, and a caller's choice is refused when it is backed
- * by a different work type than the one being moved to.
+ * invariant: the request type is inferred from the work type only when one is
+ * backed by it. When several are, the caller has to choose, and a caller's
+ * choice is refused when it is backed by a different work type than the one
+ * being moved to.
  */
 
 import { z } from 'zod';
@@ -63,13 +56,15 @@ import { isRecord } from '@renkei/guards';
 const TOOL = 'jira_move_issues';
 const STATUS_TOOL = 'jira_get_bulk_operation';
 
-/** Per call. The API takes 1000; a reply that lists the new keys should not. */
+/**
+ * why: per call. The API takes 1000; a reply that lists the new keys should
+ * not.
+ */
 const MAX_ISSUES = 100;
 
 /**
- * How long a call waits for the queued move before handing back the task
- * id. Well inside the MCP request budget; a large move that takes longer
- * is finished with jira_get_bulk_operation.
+ * why: well inside the MCP request budget. A large move that takes longer hands
+ * back the task id and is finished with jira_get_bulk_operation.
  */
 const DEFAULT_POLL_BUDGET_MS = 45_000;
 const POLL_INITIAL_MS = 1_000;
@@ -78,14 +73,14 @@ const POLL_MAX_MS = 3_000;
 const TERMINAL_STATUSES = new Set(['COMPLETE', 'FAILED', 'CANCELLED', 'DEAD']);
 
 /**
- * Fields whose value is a property of the project or board, so a move
+ * vendor: these values are a property of the project or board, so a move
  * between projects always clears them whatever the target's screens say.
  */
 const PROJECT_SCOPED_FIELDS = new Set(['components', 'fixVersions', 'versions']);
 
 /**
- * Custom field types that never survive a move or are derived rather than
- * entered — flagging them as "will be lost" would be noise on every JSM
+ * why: these custom field types never survive a move or are derived rather than
+ * entered, so flagging them as "will be lost" would be noise on every JSM
  * ticket. Request Type is handled on its own path.
  */
 const IGNORED_CUSTOM_TYPE_SUFFIXES = [
@@ -98,7 +93,7 @@ const IGNORED_CUSTOM_TYPE_SUFFIXES = [
   ':devsummary',
 ];
 
-/** Required on every create screen and set by the move itself. */
+/** vendor: required on every create screen and set by the move itself. */
 const REQUIRED_BY_THE_MOVE = new Set(['project', 'issuetype', 'summary', 'reporter', 'issuekey']);
 
 function str(value: unknown): string {
@@ -127,9 +122,9 @@ export type Sleep = (ms: number) => Promise<void>;
 const realSleep: Sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export interface MoveToolOptions {
-  /** Test seam: replaces the wait between task polls. */
+  /** why: test seam, replaces the wait between task polls. */
   sleep?: Sleep;
-  /** Test seam: how long to keep polling before handing back the task id. */
+  /** why: test seam, how long to keep polling before handing back the task id. */
   pollBudgetMs?: number;
 }
 
@@ -167,7 +162,7 @@ interface TargetField {
   allowedValues: string[];
 }
 
-/** One bulk-move `targetMandatoryFields` entry. */
+/** vendor: one bulk-move `targetMandatoryFields` entry. */
 interface MandatoryFieldValue {
   retain: boolean;
   type: 'raw' | 'adf';
@@ -180,13 +175,22 @@ interface MovePlan {
   serviceDesk: boolean;
   workType: WorkType;
   parentKey: string | null;
-  /** Resolved for a service-desk target; null when none applies or none could be found. */
+  /**
+   * invariant: resolved for a service-desk target; null when none applies or
+   * none could be found.
+   */
   requestType: RequestType | null;
-  /** The site's Request Type field, when it has one. */
+  /** invariant: null when the site has no Request Type field. */
   requestTypeFieldId: string | null;
-  /** Required target fields the caller supplied, in bulk-move shape. */
+  /**
+   * invariant: only the required target fields the caller supplied, in
+   * bulk-move shape.
+   */
   mandatory: Record<string, MandatoryFieldValue>;
-  /** Everything the caller supplied, resolved for a platform edit after the move. */
+  /**
+   * invariant: everything the caller supplied, resolved for a platform edit
+   * after the move.
+   */
   supplied: {
     fields: Record<string, unknown>;
     labels: Record<string, string>;
@@ -224,10 +228,10 @@ function parseSourceIssue(raw: unknown): SourceIssue | null {
 }
 
 /**
- * The source issues, every field included: the preflight compares what
- * they hold against what the target can take. One bulkfetch, not a GET
- * per issue — the heavy collections (comments, attachments, worklogs) are
- * excluded because nothing here reads them.
+ * why: every field is included because the preflight compares what the sources
+ * hold against what the target can take. One bulkfetch, not a GET per issue;
+ * the heavy collections (comments, attachments, worklogs) are excluded because
+ * nothing here reads them.
  */
 async function loadSourceIssues(
   auth: JiraAuth,
@@ -277,9 +281,8 @@ async function loadTargetWorkTypes(auth: JiraAuth, projectId: string): Promise<W
 }
 
 /**
- * The target work type's create screen: which fields it has, which are
- * required. Null when it cannot be read — the move still goes ahead, with
- * the field checks declared skipped rather than silently passed.
+ * invariant: null when the create screen cannot be read. The move still goes
+ * ahead, with the field checks declared skipped rather than silently passed.
  */
 async function loadTargetFields(
   context: MCPToolContext,
@@ -321,11 +324,9 @@ async function loadTargetFields(
 }
 
 /**
- * Every request type of the service desk behind `projectKey`, with the
- * work type each is backed by. Null when the JSM API is not reachable on
- * this grant — the Jira app carries JSM scopes only when the site was
- * connected as one app — so the caller can say "could not infer" instead
- * of guessing.
+ * invariant: null when the JSM API is not reachable on this grant (the Jira app
+ * carries JSM scopes only when the site was connected as one app), so the
+ * caller can say "could not infer" instead of guessing.
  */
 async function loadRequestTypes(
   context: MCPToolContext,
@@ -377,10 +378,9 @@ async function loadRequestTypes(
 }
 
 /**
- * A resolved edit value, reshaped for `targetMandatoryFields`. The bulk
- * API takes rich text as ADF and everything else as a list of raw strings
- * — ids for options and users, the text itself for text — so the
- * `{ value }` / `{ id }` / `{ accountId }` wrappers the edit API wants are
+ * vendor: the bulk API takes rich text as ADF and everything else as a list of
+ * raw strings (ids for options and users, the text itself for text), so the `{
+ * value }` / `{ id }` / `{ accountId }` wrappers the edit API wants are
  * unwrapped here.
  */
 function rawValues(value: unknown): string[] {
@@ -458,8 +458,8 @@ function matchRequestType(types: RequestType[], reference: string): RequestType 
 }
 
 /**
- * Everything a move needs, or the reasons it cannot proceed. Read-only, so
- * the preview shares it with the move itself and shows the same answer.
+ * invariant: read-only, so the preview shares it with the move itself and shows
+ * the same answer.
  */
 async function preflight(
   context: MCPToolContext,
@@ -469,7 +469,7 @@ async function preflight(
   const problems: string[] = [];
   const warnings: string[] = [];
 
-  // The two sides, read together — neither depends on the other.
+  // why: the two sides are read together: neither depends on the other.
   const [source, resolvedTarget] = await Promise.all([
     loadSourceIssues(auth, input.issueKeys),
     resolveProject(auth, input.targetProjectKey),
@@ -482,8 +482,8 @@ async function preflight(
   const serviceDesk = target.projectTypeKey === 'service_desk';
   const issues = source.issues;
 
-  // The work type. Everything in one call lands on one type — the API's
-  // rule, not this tool's — so an unspecified type has to be unanimous.
+  // vendor: everything in one call lands on one work type (the API's rule, not
+  // this tool's), so an unspecified type has to be unanimous.
   const workTypes = await loadTargetWorkTypes(auth, target.id);
   const typeNames = workTypes.map((type) => `${type.name} (${type.id})`).join(', ');
   let workType: WorkType | undefined;
@@ -541,13 +541,12 @@ async function preflight(
     );
   }
 
-  // The target's create screen against what the sources hold.
   const targetFields = await loadTargetFields(context, auth, target.id, workType.id);
   const schema = await loadFieldSchema(context, auth).catch((): JiraField[] => []);
   const schemaById = new Map(schema.map((field) => [field.id, field]));
 
-  // Anything the caller wants set — resolved against the TARGET's options,
-  // since that is where the values have to be valid.
+  // why: resolved against the target's options, since that is where the values
+  // have to be valid.
   const updates =
     Object.keys(input.fields).length > 0
       ? await buildFieldUpdates(context, auth, input.fields, {
@@ -588,9 +587,9 @@ async function preflight(
       );
     }
 
-    // Populated fields the target cannot hold. Custom fields by absence
-    // from the screen; project-scoped system fields unconditionally, since
-    // their values belong to the old project even when the field exists.
+    // why: custom fields count as lost by absence from the screen;
+    // project-scoped system fields unconditionally, since their values belong
+    // to the old project even when the field exists.
     const lost = new Map<string, string[]>();
     const cleared = new Map<string, string[]>();
     for (const issue of issues) {
@@ -625,7 +624,6 @@ async function preflight(
     }
   }
 
-  // Service desks: the request type, and where it goes.
   let requestType: RequestType | null = null;
   let requestTypeFieldId: string | null = null;
   if (serviceDesk) {
@@ -799,7 +797,6 @@ async function waitForTask(
   }
 }
 
-/** Issue ids → their current keys and summaries, after the move re-keyed them. */
 async function readKeysById(
   auth: JiraAuth,
   ids: string[]
@@ -978,8 +975,8 @@ export async function registerMoveTools(
         return errText(`The move did not complete.\n${progressSummary(progress)}`);
       }
 
-      // Re-keyed issues, read back by id. The task reports ids only, and
-      // may include subtasks it moved along with their parents.
+      // vendor: the task reports ids only, and may include subtasks it moved
+      // along with their parents.
       const requestedIds = new Set(plan.issues.map((issue) => issue.id));
       const keysById = await readKeysById(auth, progress.processed);
       const moved: { from: SourceIssue; key: string }[] = [];
@@ -1003,7 +1000,6 @@ export async function registerMoveTools(
         if (!requestedIds.has(id)) failed.push(`issue ${id}: ${reasons.join('; ')}`);
       }
 
-      // The second half of a service-desk move, and whatever else was asked.
       const notes: string[] = [];
       const requestTypeSetOn: string[] = [];
       if (plan.requestType && plan.requestTypeFieldId) {

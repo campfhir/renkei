@@ -1,16 +1,18 @@
 /**
- * Where things are in the app, down to the setting or connector itself: the
- * top-bar search looks here before it offers a page (lib/app-index.ts adds
- * the icons it draws them with), and the chat's renkei_link tool hands the
- * same places back as links (lib/chat/platform-tools/navigation.ts). No
- * icons here, so a server module can read the list without the icon set. Each place links to the
- * element that holds it (a `#id` the page renders), so "dark mode" lands on
- * the appearance section and "sharepoint" on the Microsoft 365 card. The
- * organization's own settings are listed for operators only.
+ * why: the top-bar search looks here before it offers a page
+ * (lib/app-index.ts adds the icons it draws them with), and the chat's
+ * renkei_link tool hands the same places back as links
+ * (lib/chat/platform-tools/navigation.ts). No icons here, so a server module
+ * can read the list without the icon set.
  *
- * Keywords are the words a person might type instead of the visible name.
- * A place matches when every word typed appears in its title, where it
- * lives, or its keywords.
+ * invariant: each place links to the element that holds it (a `#id` the page
+ * renders), so "dark mode" lands on the appearance section and "sharepoint"
+ * on the Microsoft 365 card. The organization's own settings are listed for
+ * operators only.
+ *
+ * invariant: keywords are the words a person might type instead of the
+ * visible name. A place matches when every word typed appears in its title,
+ * where it lives, or its keywords.
  */
 
 import { adminSections } from '@/lib/admin-areas';
@@ -19,13 +21,13 @@ import { anchorId } from '@/lib/hash-scroll';
 
 export interface AppPlaceEntry {
   title: string;
-  /** Where it lives, shown under the title. */
+  /** invariant: where it lives, shown under the title. */
   where: string;
-  /** A path, with a `#id` naming the element to bring into view. */
+  /** invariant: a path, with a `#id` naming the element to bring into view. */
   href: string;
   keywords: string;
   section: 'Settings' | 'Connectors' | 'Organization';
-  /** Only the organization's operators are offered these. */
+  /** invariant: only the organization's operators are offered these. */
   operatorOnly: boolean;
 }
 
@@ -141,9 +143,7 @@ const SETTINGS: AppPlaceEntry[] = [
   },
 ];
 
-/**
- * The connector cards on the Connectors page, by the id each card carries.
- */
+/** invariant: keyed by the id each card on the Connectors page carries. */
 const CONNECTOR_CARDS: {
   title: string;
   card: string;
@@ -208,13 +208,16 @@ const CONNECTOR_PLACES: AppPlaceEntry[] = CONNECTOR_CARDS.map((entry) => ({
   operatorOnly: false,
 }));
 
-/** The page of Settings a heading is on: its group's, or Settings itself. */
+/**
+ * invariant: the page of Settings a heading is on is its group's, or Settings
+ * itself.
+ */
 function settingsPageOf(heading: string): string {
   const group = settingsGroupOf(heading);
   return group ? settingsGroupHref(group.id) : ADMIN_SETTINGS;
 }
 
-/** The organization's settings sections, by the heading each one carries. */
+/** invariant: keyed by the heading each section carries. */
 const ORGANIZATION_SETTINGS: { title: string; keywords: string }[] = [
   { title: 'Organization', keywords: 'name organization display name branding' },
   { title: 'Identity', keywords: 'identity sso login oidc claims roles operators' },
@@ -247,7 +250,8 @@ const ORGANIZATION_PLACES: AppPlaceEntry[] = [
     section: 'Organization' as const,
     operatorOnly: true,
   },
-  // The console's areas, from the same list the Organization page shows.
+  // why: the console's areas come from the same list the Organization page
+  // shows.
   ...adminSections().flatMap((section) =>
     section.areas.map((area) => ({
       title: area.label,
@@ -267,8 +271,8 @@ export const APP_PLACE_ENTRIES: AppPlaceEntry[] = [
 ];
 
 /**
- * The places every word of `needle` appears in, title matches first. The
- * caller passes the needle already lower-cased.
+ * invariant: title matches first. The caller passes the needle already
+ * lower-cased.
  */
 export function matchPlaceEntries(needle: string, isOperator: boolean): AppPlaceEntry[] {
   const terms = needle.split(/\s+/).filter(Boolean);

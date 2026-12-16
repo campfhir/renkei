@@ -1,23 +1,21 @@
 /**
- * Who is reporting a deployment: the OpenID Connect token a pipeline step
- * holds, checked against the host's published keys (jose). A report
- * carries no secret Renkei handed out — the host signs for the step, and
- * the token names the repository it runs for.
+ * security: a report carries no secret Renkei handed out. The host signs for
+ * the step, the token is checked against the host's published keys (jose), and
+ * it names the repository it runs for. Only RS256, only these issuers; any
+ * other token is refused before a key is fetched.
  *
- * - GitHub Actions: issued by https://token.actions.githubusercontent.com
- *   (GITHUB_OIDC_ISSUER elsewhere), keys at `/.well-known/jwks`, the
- *   audience Renkei's own address (the job asks for it), the repository as
- *   `owner/name` in `repository`, and the run's commit, ref, run id and
- *   attempt, and actor beside it.
- * - Bitbucket Pipelines: issued by the workspace's
- *   `…/2.0/workspaces/{workspace}/pipelines-config/identity/oidc` on the
- *   API's own host, keys at `/keys.json`; the repository as its UUID in
- *   `repositoryUuid`. Bitbucket's default audience is the workspace's own
- *   identifier, so the audience is not what binds a token here: the
- *   signature from Bitbucket's issuer and the repository UUID are.
+ * vendor: GitHub Actions issues from
+ * https://token.actions.githubusercontent.com (GITHUB_OIDC_ISSUER elsewhere),
+ * keys at `/.well-known/jwks`, the audience Renkei's own address (the job asks
+ * for it), the repository as `owner/name` in `repository`, and the run's
+ * commit, ref, run id, attempt and actor beside it.
  *
- * Only RS256, only these issuers; any other token is refused before a key
- * is fetched.
+ * vendor: Bitbucket Pipelines issues from the workspace's
+ * `…/2.0/workspaces/{workspace}/pipelines-config/identity/oidc` on the API's
+ * own host, keys at `/keys.json`, the repository as its UUID in
+ * `repositoryUuid`. Bitbucket's default audience is the workspace's own
+ * identifier, so the audience is not what binds a token here: the signature
+ * from Bitbucket's issuer and the repository UUID are.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -47,7 +45,7 @@ function bitbucketIssuer(iss: string): boolean {
 export type PipelineIdentity =
   | {
       host: 'github';
-      /** `owner/name`, lower case. */
+      /** invariant: `owner/name`, lower case. */
       repoKey: string;
       sha: string | null;
       branch: string | null;
@@ -56,12 +54,12 @@ export type PipelineIdentity =
     }
   | {
       host: 'bitbucket';
-      /** The repository's UUID, lower case, without braces. */
+      /** invariant: the repository's UUID, lower case, without braces. */
       repoKey: string;
       branch: string | null;
     };
 
-/** Where a host's keys are; tests hand in their own. */
+/** why: a parameter so tests can hand in their own keys. */
 export type KeysFor = (url: string) => JWTVerifyGetKey;
 
 const remote = new Map<string, JWTVerifyGetKey>();
@@ -83,13 +81,13 @@ const text = (payload: JWTPayload, name: string): string | null => {
       : null;
 };
 
-/** A repository UUID as Bitbucket writes it, `{8f2c…}`, kept bare and lower case. */
+/** vendor: Bitbucket writes a repository UUID in braces, `{8f2c…}`. */
 export function bareUuid(value: string): string {
   return value.replace(/^\{|\}$/g, '').toLowerCase();
 }
 
 function refused(error: unknown): string {
-  // jose's errors carry a stable code (and the claim that failed).
+  // vendor: jose's errors carry a stable code (and the claim that failed).
   const code = isRecord(error) && typeof error.code === 'string' ? error.code : '';
   const claim = isRecord(error) && typeof error.claim === 'string' ? error.claim : 'a claim';
   switch (code) {
@@ -107,8 +105,8 @@ function refused(error: unknown): string {
 }
 
 /**
- * The repository a step's token speaks for, or why it is refused.
- * `audience` is Renkei's own address, which a GitHub job asks its token for.
+ * invariant: `audience` is Renkei's own address, which a GitHub job asks its
+ * token for.
  */
 export async function verifyPipelineToken(
   token: string,

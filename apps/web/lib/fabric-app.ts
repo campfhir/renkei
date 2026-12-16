@@ -1,15 +1,14 @@
 /**
- * The Microsoft Fabric app registration, from the database.
+ * why: a third Entra app registration (entra.microsoft.com → App registrations,
+ * Web platform, delegated permissions on "Power BI Service", the API Fabric's
+ * scopes live under) with its own row, grant provider (FABRIC) and capability
+ * key, as Entra Developer has.
  *
- * Connector 'fabric': a THIRD Entra app registration (entra.microsoft.com →
- * App registrations, Web platform, delegated permissions on "Power BI
- * Service" — the API Fabric's scopes live under) through which a person
- * grants Renkei the right to work in Fabric as them. Its own app, row,
- * grant provider (FABRIC) and capability key, as Entra Developer has: an
- * Entra token is minted for one resource, so Fabric cannot ride the
- * Microsoft 365 grant even if it wanted to. The shape is the same: client
- * id, directory (tenant) id and scopes are settings; the client secret is
- * sealed with the deployment key.
+ * vendor: an Entra token is minted for one resource, so Fabric cannot ride the
+ * Microsoft 365 grant.
+ *
+ * invariant: client id, directory (tenant) id and scopes are settings; the
+ * client secret is sealed with the deployment key.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -21,7 +20,7 @@ import type { MicrosoftApp } from '@/lib/microsoft-app';
 export const FABRIC_CONNECTOR = 'fabric';
 export { DEFAULT_FABRIC_SCOPES };
 
-/** The tenant's Fabric app registration, or null when not (fully) configured. */
+/** invariant: null means the registration is not fully configured. */
 export async function getFabricApp(origin: string): Promise<MicrosoftApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

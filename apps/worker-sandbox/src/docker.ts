@@ -1,28 +1,24 @@
 /**
- * A small client for the Docker Engine API — exactly the handful of
- * calls code space services need (services.ts): pull an image, make
- * sure a network exists and this worker's own container is on it, create
- * and start a container on it, look it up, read its logs, stop and
- * remove it. Plain node:http over the engine's unix socket (or a TCP
- * proxy in front of it), no dependency: the surface is ten endpoints,
- * and a dependency that wraps all two hundred is not worth its weight in
- * an image whose whole point is holding little.
+ * why: plain node:http over the engine's unix socket (or a TCP proxy in
+ * front of it), no dependency: the surface is the ten endpoints code space
+ * services need (services.ts), and a dependency that wraps all two hundred
+ * is not worth its weight in an image whose whole point is holding little.
  *
- * Where the engine is: SANDBOX_DOCKER_HOST, `unix:///var/run/docker.sock`
- * by default (the socket compose mounts into this container, root-only —
+ * security: the engine is at SANDBOX_DOCKER_HOST: `unix:///var/run/docker.sock`
+ * by default (the socket compose mounts into this container, root-only, so
  * a caller's uid cannot open it), or `tcp://host:port` for a deployment
  * that puts a socket proxy between this worker and the engine, allowing
- * only the calls below. Either way the engine answers to this PROCESS,
+ * only the calls made here. Either way the engine answers to this process,
  * which is root; nothing a space's command runs can reach it.
  *
- * The `DockerEngine` interface is what services.ts programs against, so
- * a test can hand it a scripted engine and never touch a socket.
+ * why: services.ts programs against the `DockerEngine` interface, so a
+ * test can hand it a scripted engine and never touch a socket.
  */
 
 import { request as httpRequest, type IncomingMessage, type RequestOptions } from 'node:http';
 import { isRecord } from '@renkei/guards';
 
-/** JSON from the engine, or null when it is not JSON — never a throw. */
+/** invariant: null when the text is not JSON; never a throw. */
 function parseJson(text: string): unknown {
   try {
     return JSON.parse(text);
@@ -65,46 +61,45 @@ export interface LogOptions {
 export interface ContainerState {
   id: string;
   running: boolean;
-  /** The engine's own word: created, running, exited, dead, ... */
+  /** vendor: the engine's own word: created, running, exited, dead, ... */
   status: string;
   exitCode: number | null;
-  /** The address on the named network, when attached to it and running. */
+  /** invariant: the address on the named network; null unless attached to it and running. */
   ip: string | null;
 }
 
 export interface DockerEngine {
-  /** The engine's version — a liveness probe for the boot check. */
+  /** why: a liveness probe for the boot check. */
   version(): Promise<{ version: string; apiVersion: string }>;
-  /** Pull `host/path` at `tag` (a tag or a `sha256:` digest); auth rides the X-Registry-Auth header. */
+  /** invariant: `tag` is a tag or a `sha256:` digest; auth rides the X-Registry-Auth header. */
   pullImage(
     repository: string,
     tag: string,
     auth: RegistryAuth | null,
     timeoutMs: number
   ): Promise<void>;
-  /** The ports the image declares (EXPOSE), ascending. */
+  /** invariant: the ports the image declares (EXPOSE), ascending. */
   imagePorts(reference: string): Promise<number[]>;
-  /** Make sure the named network exists (internal: no route out of it). */
+  /** invariant: the network is internal: no route out of it. */
   ensureNetwork(name: string): Promise<void>;
-  /** Attach a container (this worker's own) to the network; already attached is fine. */
+  /** invariant: already attached is fine. */
   connectToNetwork(network: string, container: string): Promise<void>;
   createContainer(spec: ContainerSpec): Promise<string>;
   startContainer(id: string): Promise<void>;
   inspectContainer(id: string, network: string): Promise<ContainerState | null>;
   /**
-   * The last `tail` lines of both streams, demultiplexed, oldest first;
-   * with `since` (seconds[.nanoseconds] since the epoch) only lines after
-   * it, with `timestamps` each line stamped as the engine stamps it.
+   * invariant: the last `tail` lines of both streams, demultiplexed, oldest
+   * first. `since` is seconds[.nanoseconds] since the epoch; with
+   * `timestamps` each line is stamped as the engine stamps it.
    */
   containerLogs(id: string, tail: number, options?: LogOptions): Promise<string>;
   stopContainer(id: string, timeoutSeconds: number): Promise<void>;
-  /** Remove with its anonymous volumes; already gone is fine. */
+  /** invariant: removed with its anonymous volumes; already gone is fine. */
   removeContainer(id: string): Promise<void>;
-  /** Ids of every container carrying the label. */
+
   listContainers(label: string): Promise<Array<{ id: string; labels: Record<string, string> }>>;
 }
 
-/** How the engine is reached, from SANDBOX_DOCKER_HOST. */
 export interface DockerAddress {
   socketPath?: string;
   host?: string;
@@ -122,16 +117,16 @@ export function parseDockerHost(raw: string | undefined): DockerAddress {
   throw new Error(`SANDBOX_DOCKER_HOST is not a usable engine address: ${value}`);
 }
 
-/** The X-Registry-Auth header: the credential as base64url JSON, the way `docker login` would send it. */
+/** vendor: the credential as base64url JSON, the way `docker login` would send it. */
 export function registryAuthHeader(auth: RegistryAuth): string {
   return Buffer.from(JSON.stringify(auth), 'utf8').toString('base64url');
 }
 
 /**
- * Split the engine's multiplexed log stream (a container without a TTY)
- * into text: each frame is an 8-byte header — stream type, three zero
- * bytes, a big-endian payload length — then that many bytes. A stream
- * that carries no headers (a TTY container) is returned as it is.
+ * vendor: the engine multiplexes the log stream of a container without a
+ * TTY: each frame is an 8-byte header (stream type, three zero bytes, a
+ * big-endian payload length), then that many bytes. A stream that carries
+ * no headers (a TTY container) is returned as it is.
  */
 export function demultiplexLogs(raw: Buffer): string {
   if (raw.length === 0) return '';
@@ -150,12 +145,12 @@ export function demultiplexLogs(raw: Buffer): string {
   return Buffer.concat(parts).toString('utf8');
 }
 
-/** The pull stream's error lines, if any — the engine answers 200 and then says the pull failed. */
+/** vendor: the engine answers 200 and then says the pull failed, in the stream's error lines. */
 export function pullStreamError(body: string): string | null {
   for (const line of body.split('\n')) {
     const trimmed = line.trim();
     if (!trimmed) continue;
-    // A progress line that is not JSON is not an error.
+    // why: a progress line that is not JSON is not an error.
     const parsed = parseJson(trimmed);
     if (isRecord(parsed) && typeof parsed.error === 'string') return parsed.error;
   }
@@ -221,7 +216,7 @@ export class DockerClient implements DockerEngine {
     return text.trim() || `HTTP ${response.status}`;
   }
 
-  /** A 2xx answer's body as JSON (an empty body reads as null); anything else is a DockerError. */
+  /** invariant: an empty 2xx body reads as null; anything but a 2xx is a DockerError. */
   private async json(
     method: string,
     path: string,
@@ -282,7 +277,7 @@ export class DockerClient implements DockerEngine {
       body: {
         Name: name,
         Driver: 'bridge',
-        // No route out: a service is something the space's tests talk
+        // security: no route out: a service is something the space's tests talk
         // to, not something that talks to the internet.
         Internal: true,
         Labels: { 'renkei.sandbox': '1' },
@@ -296,7 +291,7 @@ export class DockerClient implements DockerEngine {
     });
     if (response.status >= 200 && response.status < 300) return;
     const message = DockerClient.messageOf(response);
-    // Already on it: the engine says so with a 403 (and, in older engines, a 500).
+    // vendor: already on it: the engine says so with a 403 (and, in older engines, a 500).
     if (/already exists|already connected|already attached/i.test(message)) return;
     throw new DockerError(message, response.status);
   }
@@ -328,7 +323,7 @@ export class DockerClient implements DockerEngine {
 
   async startContainer(id: string): Promise<void> {
     const response = await this.call('POST', `/containers/${encodeURIComponent(id)}/start`);
-    // 304: already running.
+    // vendor: 304 means already running.
     if (response.status === 204 || response.status === 304) return;
     throw new DockerError(DockerClient.messageOf(response), response.status);
   }
@@ -383,7 +378,7 @@ export class DockerClient implements DockerEngine {
         timeoutMs: (timeoutSeconds + 15) * 1000,
       }
     );
-    // 304: already stopped; 404: already gone.
+    // vendor: 304 means already stopped; 404, already gone.
     if (response.status === 204 || response.status === 304 || response.status === 404) return;
     throw new DockerError(DockerClient.messageOf(response), response.status);
   }

@@ -1,17 +1,18 @@
 /**
- * Where a channel's connectors listen and send, read from channel
- * definitions so a person can ask by what they know — "the channel
- * sending to localhost:8888", "what listens on 6661", "who writes to
- * /data/outbound" — instead of by name. Pure: index.ts fetches, this
- * file reads and matches.
+ * why: read from channel definitions so a person can ask by what they know
+ * ("the channel sending to localhost:8888", "what listens on 6661", "who
+ * writes to /data/outbound") instead of by name.
  *
- * Each connector type keeps its address under its own property names
- * (a TCP listener under listenerConnectorProperties.host/port, a TCP
+ * vendor: each connector type keeps its address under its own property
+ * names (a TCP listener under listenerConnectorProperties.host/port, a TCP
  * sender under remoteAddress/remotePort, an HTTP sender in `host` as a
- * URL, a file connector in scheme + host + pattern, a database in
- * `url`…). The display label follows those; the MATCH looks at every
+ * URL, a file connector in scheme + host + pattern, a database in `url`…).
+ *
+ * why: the display label follows those names, but the match looks at every
  * scalar the connector's properties hold, so a type this file does not
  * phrase is still found by what it contains.
+ *
+ * invariant: pure. index.ts fetches, this file reads and matches.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -25,19 +26,25 @@ export interface ConnectorEndpoint {
   connectorName: string;
   transport: string;
   enabled: boolean;
-  /** The address a person would recognise, or '' when the type has none (JavaScript). */
+  /**
+   * invariant: the address a person would recognise, or '' when the type has
+   * none (JavaScript).
+   */
   endpoint: string;
-  /** Every scalar the connector's properties hold, for matching. */
+  /** why: every scalar the connector's properties hold, for matching. */
   values: string[];
 }
 
 export interface EndpointQuery {
-  /** A host, optionally with ":port" ("localhost:8888"). */
+  /** example: "localhost:8888". A host, optionally with ":port". */
   host?: string;
   port?: number;
-  /** A fragment to find anywhere in the connector's properties (a path, a URL, a user). */
+  /**
+   * invariant: a fragment to find anywhere in the connector's properties (a
+   * path, a URL, a user).
+   */
   text?: string;
-  /** A transport name fragment ("TCP", "File Writer"). */
+  /** example: "TCP", "File Writer". A fragment of the transport name. */
   transport?: string;
   role?: 'source' | 'destination';
 }
@@ -45,7 +52,6 @@ export interface EndpointQuery {
 const str = (value: unknown): string =>
   typeof value === 'string' ? value : typeof value === 'number' ? String(value) : '';
 
-/** Every scalar under a record, deeply, as text. */
 function scalars(value: unknown, into: string[] = [], depth = 0): string[] {
   if (depth > 8) return into;
   if (typeof value === 'string' || typeof value === 'number') {
@@ -61,7 +67,6 @@ function scalars(value: unknown, into: string[] = [], depth = 0): string[] {
   return into;
 }
 
-/** The address a connector type shows, from its properties. */
 function endpointOf(transport: string, properties: Record<string, unknown>): string {
   const listener = isRecord(properties.listenerConnectorProperties)
     ? properties.listenerConnectorProperties
@@ -121,7 +126,6 @@ function connectorOf(
   };
 }
 
-/** The connectors of every channel in a GET /channels answer, with their endpoints. */
 export function connectorEndpointsOf(body: unknown): ConnectorEndpoint[] {
   return unwrapList(body).flatMap((channel) => {
     if (!isRecord(channel) || !str(channel.id)) return [];
@@ -140,7 +144,10 @@ export function connectorEndpointsOf(body: unknown): ConnectorEndpoint[] {
   });
 }
 
-/** "localhost:8888" → host + port; a bare host or a bare port stays as given. */
+/**
+ * example: "localhost:8888" gives host + port; a bare host or a bare port
+ * stays as given.
+ */
 export function splitHostPort(host: string | undefined, port: number | undefined) {
   const trimmed = (host ?? '').trim();
   const match = /^(.*):(\d{1,5})$/.exec(trimmed);
@@ -152,11 +159,10 @@ const LISTEN_ALL = new Set(['0.0.0.0', '::', '']);
 const LOCAL = new Set(['localhost', '127.0.0.1', '::1']);
 
 /**
- * Whether a connector answers a query: every given part must hold. A host
- * matches a value containing it (so a URL counts); a listener on all
- * interfaces matches any host; localhost and 127.0.0.1 match each other.
- * A port matches a value that is exactly it, or a host:port / URL that
- * carries it.
+ * invariant: every given part must hold. A host matches a value containing
+ * it (so a URL counts); a listener on all interfaces matches any host;
+ * localhost and 127.0.0.1 match each other. A port matches a value that is
+ * exactly it, or a host:port / URL that carries it.
  */
 export function matchesEndpoint(endpoint: ConnectorEndpoint, query: EndpointQuery): boolean {
   const { host, port } = splitHostPort(query.host, query.port);
@@ -173,7 +179,7 @@ export function matchesEndpoint(endpoint: ConnectorEndpoint, query: EndpointQuer
   }
   if (host) {
     const wanted = LOCAL.has(host.toLowerCase()) ? [...LOCAL] : [host.toLowerCase()];
-    // A listener on every interface answers to any host — but only when
+    // why: a listener on every interface answers to any host, but only when
     // the question names a port, or every listener would match every host.
     const listensEverywhere =
       port !== undefined &&
@@ -194,7 +200,6 @@ export function matchesEndpoint(endpoint: ConnectorEndpoint, query: EndpointQuer
   return true;
 }
 
-/** One line per connector: role, transport, endpoint, connector name. */
 export function endpointLine(endpoint: ConnectorEndpoint): string {
   const role =
     endpoint.role === 'source'

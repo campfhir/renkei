@@ -1,10 +1,10 @@
 /**
- * Git over HTTPS for code workspaces, through the delegate
- * (docs/delegate-key-design.md). The last place a token used to leave
- * this process was the `Basic` header a workspace's git needed; now the
- * sandbox worker's git is pointed at `<delegate>/git/<ticket>/<host>/…`
- * for the one clone, pull or push, and this module relays the smart-HTTP
- * exchange to the real host with the person's token attached.
+ * security: the last place a token used to leave this process was the
+ * `Basic` header a workspace's git needed (docs/delegate-key-design.md).
+ * Now the sandbox worker's git is pointed at
+ * `<delegate>/git/<ticket>/<host>/…` for the one clone, pull or push, and
+ * this module relays the smart-HTTP exchange to the real host with the
+ * person's token attached.
  *
  *   grant/git-ticket  — `{ provider, subject, write, repo }`: a ticket
  *                       bound to one person, one provider's host, one
@@ -18,15 +18,16 @@
  *                     — the three requests smart HTTP makes, streamed both
  *                       ways. A read ticket never reaches receive-pack.
  *
- * The ticket is the credential for these routes (there is no bearer
- * key on the sandbox side, by design): random, hashed at rest, expiring,
- * and worth exactly one person's grant on one host and one repository.
+ * security: the ticket is the credential for these routes (there is no
+ * bearer key on the sandbox side, by design): random, hashed at rest,
+ * expiring, and worth exactly one person's grant on one host and one
+ * repository.
  *
- * The repository binding needs no column: the stored hash covers the
- * secret AND the lower-cased `owner/repo`, so a request for any other path
- * hashes to something else and finds nothing. Without it a ticket would
- * let a workspace command clone or push every repository the person's
- * token reaches on that host.
+ * security: the repository binding needs no column. The stored hash covers
+ * the secret and the lower-cased `owner/repo`, so a request for any other
+ * path hashes to something else and finds nothing. Without it a ticket
+ * would let a workspace command clone or push every repository the
+ * person's token reaches on that host.
  */
 
 import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
@@ -41,11 +42,15 @@ import { sendJson, str } from '@renkei/worker-kit';
 import type { DelegateLogger, Grants } from './grants';
 import { silentDelegateLogger, statusForGrantError } from './grants';
 
-/** How long a ticket may start requests; a clone already under way runs to its end. */
+/**
+ * invariant: how long a ticket may start requests; a clone already under way runs to its end.
+ */
 export const GIT_TICKET_TTL_MS = 15 * 60_000;
 const UPSTREAM_TIMEOUT_MS = 10 * 60_000;
 
-/** Which host a provider's repositories live on, and the fixed username its token rides as. */
+/**
+ * invariant: the host a provider's repositories live on, and the fixed username its token rides as.
+ */
 const HOSTS: Readonly<Record<string, { host: string; user: string }>> = {
   [GITHUB]: { host: 'github.com', user: 'x-access-token' },
   [ATLASSIAN_BITBUCKET]: { host: 'bitbucket.org', user: 'x-token-auth' },
@@ -73,7 +78,9 @@ export interface GitUpstreamAnswer {
   body: Readable;
 }
 
-/** How the proxy reaches the host; injected in tests, node's own client in production. */
+/**
+ * why: injected in tests; node's own client in production.
+ */
 export type GitDialer = (
   target: URL,
   init: { method: string; headers: Record<string, string>; body: Readable | null }
@@ -94,7 +101,9 @@ export const nodeGitDialer: GitDialer = (target, init) =>
     else request.end();
   });
 
-/** `owner/repo` as a ticket binds it: case-insensitive, never carrying `.git`. */
+/**
+ * invariant: `owner/repo` as a ticket binds it: case-insensitive, never carrying `.git`.
+ */
 export function repoKey(owner: string, name: string): string {
   return `${owner}/${name.replace(/\.git$/i, '')}`.toLowerCase();
 }
@@ -116,7 +125,6 @@ export class GitTickets {
     private readonly logger: DelegateLogger = silentDelegateLogger
   ) {}
 
-  /** `grant/git-ticket` */
   async issue(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const provider = str(body.provider);
     const subject = str(body.subject);
@@ -138,7 +146,7 @@ export class GitTickets {
         error: { type: 'host_not_allowed', message: 'git runs against GitHub and Bitbucket only' },
       });
     }
-    // The grant must exist and open now, so a missing connection fails at
+    // why: the grant must exist and open now, so a missing connection fails at
     // the ask and not minutes later inside git's output.
     const access = await this.grants.accessFor(provider, { subject });
     if (!access.ok) {
@@ -165,7 +173,9 @@ export class GitTickets {
     });
   }
 
-  /** `/git/<ticket>/<host>/<owner>/<repo>.git/<verb>` */
+  /**
+   * example: `/git/<ticket>/<host>/<owner>/<repo>.git/<verb>`
+   */
   async proxy(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://delegate.internal');
     const match = /^\/git\/([0-9a-f-]{36})\.([0-9a-f]{48})\/([a-z0-9.-]+)(\/.*)$/.exec(
@@ -203,7 +213,7 @@ export class GitTickets {
       subject: ticket.subject,
     });
     if (!access.ok) return refuse(response, statusForGrantError(access.error), access.error);
-    // Resolved once here: the stream's error handler below has no async context.
+    // why: resolved once here; the stream's error handler below has no async context.
     const who = pseudonym(ticket.subject);
     const user = Object.prototype.hasOwnProperty.call(HOSTS, ticket.provider)
       ? HOSTS[ticket.provider].user
@@ -263,12 +273,14 @@ export class GitTickets {
     upstream.body.pipe(response);
   }
 
-  /** Expired tickets go as new ones are issued; nothing waits on this. */
+  /**
+   * why: expired tickets go as new ones are issued; nothing waits on this.
+   */
   private async sweep(): Promise<void> {
     try {
       await getDataStore().delegateGitTickets.deleteExpired(new Date(Date.now() - 60_000));
     } catch {
-      // The next issue tries again.
+      // why: the next issue tries again.
     }
   }
 }

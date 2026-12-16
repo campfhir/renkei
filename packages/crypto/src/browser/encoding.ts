@@ -1,19 +1,20 @@
 /**
- * Byte encodings the browser and node halves of the key code share. Pure
- * functions over Uint8Array — no node:crypto, no Buffer — so the same
- * module runs in a page and in a worker.
+ * invariant: pure functions over Uint8Array, with no node:crypto and no
+ * Buffer, so the browser and node halves of the key code share one module
+ * that runs in a page and in a worker.
  */
 
 const BASE64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 /**
- * Bytes over a plain ArrayBuffer — what WebCrypto's BufferSource accepts
- * under the DOM lib. Every function here returns this shape, and every
- * parameter takes it, so a page's and a worker's bytes are the same type.
+ * vendor: bytes over a plain ArrayBuffer are what WebCrypto's BufferSource
+ * accepts under the DOM lib.
+ *
+ * invariant: every function here returns this shape, so a page's and a
+ * worker's bytes are the same type.
  */
 export type Bytes = Uint8Array<ArrayBuffer>;
 
-/** A copy of any byte view as plain bytes. */
 export function toBytes(view: Uint8Array): Bytes {
   const out = new Uint8Array(view.byteLength);
   out.set(view);

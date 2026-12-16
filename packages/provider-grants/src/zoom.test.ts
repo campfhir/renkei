@@ -1,7 +1,8 @@
 /**
- * The adapter's contract with the orchestrator: GRANT_REVOKED exactly when
- * Zoom says invalid_grant, REFRESH_FAILED for everything else — plus Zoom's
- * two quirks: Basic client auth and rotating refresh tokens.
+ * invariant: GRANT_REVOKED exactly when Zoom says invalid_grant, REFRESH_FAILED
+ * for everything else.
+ *
+ * vendor: Zoom's two quirks are Basic client auth and rotating refresh tokens.
  */
 
 import { ZoomAdapter } from './zoom';
@@ -60,7 +61,7 @@ describe('ZoomAdapter.refreshTokens', () => {
       expect.objectContaining({
         method: 'POST',
         headers: expect.objectContaining({
-          // Golden value: base64('client-1:secret').
+          // example: base64('client-1:secret').
           Authorization: 'Basic Y2xpZW50LTE6c2VjcmV0',
         }),
       })

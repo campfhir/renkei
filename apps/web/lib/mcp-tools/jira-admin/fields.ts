@@ -1,13 +1,9 @@
 /**
- * Custom fields as an administrator sees them: what exists, what type it
- * is, how widely it is used, and — per context — which spaces and work
- * types it applies to and which options it offers.
- *
- * Contexts are the part people get wrong. A custom field is site-wide, but
- * its options live on a CONTEXT, and a context either covers every space
- * (global) or a named list of them. Adding an option to a global context
- * changes the field in every space that has no context of its own, which
- * is why get_field says so beside every global context it lists.
+ * vendor: a custom field is site-wide, but its options live on a context,
+ * and a context either covers every space (global) or a named list of them.
+ * Adding an option to a global context changes the field in every space that
+ * has no context of its own, which is why get_field says so beside every
+ * global context it lists.
  */
 
 import { z } from 'zod';
@@ -19,12 +15,11 @@ import type { JiraAdminAccess } from './client';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
 const FIELD_EXPAND = 'lastUsed,screensCount,contextsCount,isLocked';
-/** Contexts described in full; a field with more is summarized. */
+/** invariant: contexts described in full; a field with more is summarized. */
 const MAX_CONTEXTS = 20;
-/** Options listed per context before the rest is counted. */
+/** invariant: options listed per context before the rest is counted. */
 const MAX_OPTIONS = 100;
 
-/** Friendly names for the custom field types people actually meet. */
 const TYPE_LABELS: Record<string, string> = {
   select: 'select list (single choice)',
   multiselect: 'select list (multiple choices)',
@@ -54,7 +49,7 @@ const TYPE_LABELS: Record<string, string> = {
   'rm-teams-custom-field-team': 'team (Plans)',
 };
 
-/** The types whose values come from per-context options. */
+/** vendor: the types whose values come from per-context options. */
 const OPTION_TYPES = new Set([
   'select',
   'multiselect',
@@ -63,7 +58,7 @@ const OPTION_TYPES = new Set([
   'cascadingselect',
 ]);
 
-/** `com.atlassian.jira.plugin.system.customfieldtypes:select` → `select`. */
+/** example: `com.atlassian.jira.plugin.system.customfieldtypes:select` → `select`. */
 function typeKey(field: Record<string, unknown>): string {
   const custom = str(rec(field.schema).custom);
   return custom.includes(':') ? custom.slice(custom.lastIndexOf(':') + 1) : custom;
@@ -79,7 +74,7 @@ function lastUsedNote(field: Record<string, unknown>): string {
   if (lastUsed.type === 'TRACKED' && str(lastUsed.value)) {
     return ` — last changed ${str(lastUsed.value).slice(0, 10)}`;
   }
-  // Tracked, but Jira has no date: nothing has set it since tracking began.
+  // vendor: tracked, but Jira has no date: nothing has set it since tracking began.
   if (lastUsed.type === 'NO_INFORMATION') return ' — no recorded use';
   return '';
 }
@@ -99,9 +94,9 @@ function fieldLine(field: Record<string, unknown>): string {
 type FieldLookup = { ok: true; field: Record<string, unknown> } | { ok: false; reason: string };
 
 /**
- * A custom field by id or by exact name. Names are not unique in Jira, so
- * several exact matches is refused with their ids rather than guessed at —
- * the resolve-user.ts rule, for fields.
+ * vendor: names are not unique in Jira, so several exact matches are refused
+ * with their ids rather than guessed at (the resolve-user.ts rule, for
+ * fields).
  */
 export async function findCustomField(
   context: MCPToolContext,
@@ -261,7 +256,7 @@ export async function registerFieldTools(
       const contexts = records(contextsResult.body);
       const shown = contexts.slice(0, MAX_CONTEXTS);
 
-      // Mappings are best-effort: a context still describes without them.
+      // why: mappings are best-effort: a context still describes without them.
       const projectIdsByContext = new Map<string, string[]>();
       for (const mapping of projectMap.ok ? records(projectMap.body) : []) {
         if (mapping.isGlobalContext === true || !str(mapping.projectId)) continue;

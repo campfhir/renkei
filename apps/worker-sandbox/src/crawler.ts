@@ -1,24 +1,19 @@
 /**
- * The crawl loop behind `sandbox_browser_crawl`.
+ * why: a crawl runs in a browser context of its own, never the caller's
+ * interactive session, whose page and refs it would trample.
  *
- * A crawl starts with one call and runs here in the background: a page
- * at a time, in a browser context of its own (never the caller's
- * interactive session, whose page and refs it would trample), at most
- * CRAWL_CONCURRENCY crawls at once across the worker. The call that
- * started it returns at once; the sandbox_crawl_* read tools report
- * progress and hand the pages back.
+ * security: scope is the recipe's and nothing else (crawl.ts in
+ * @renkei/connector-sandbox): a seed was named in the approved call; a
+ * link found on a page is queued only when it is on the recipe's origin
+ * and matches its pattern, and only while `follow` allows that depth.
+ * Every URL also goes through the egress guard before it is loaded, and a
+ * page that redirects off the origin is recorded as failed and read no
+ * further, so a page cannot steer the crawler, or the data it carries,
+ * anywhere the approval did not cover.
  *
- * Scope is the recipe's and nothing else (crawl.ts): a seed was named in
- * the approved call; a link found on a page is queued only when it is on
- * the recipe's origin and matches its pattern, and only while `follow`
- * allows that depth. Every URL also goes through the egress guard before
- * it is loaded, and a page that redirects off the origin is recorded as
- * failed and read no further — so a page cannot steer the crawler, or
- * the data it carries, anywhere the approval did not cover.
- *
- * Progress is written after every page (the queue left, the counts), so
- * a crawl stopped by its page budget, a stop request, or a worker
- * restart resumes from exactly where it was.
+ * invariant: progress is written after every page (the queue left, the
+ * counts), so a crawl stopped by its page budget, a stop request, or a
+ * worker restart resumes from exactly where it was.
  */
 
 import {
@@ -42,20 +37,20 @@ import type { CrawlRow, CrawlStore, CrawlTarget, PageSummary, QueuedPage } from 
 import { actorAttrs } from '@renkei/db';
 import { logger } from './logger';
 
-/** Crawls running at once across this worker. */
+/** invariant: crawls running at once across this worker. */
 export const CRAWL_CONCURRENCY = 2;
-/** How long a crawl and its pages are kept. */
+
 export const CRAWL_RETENTION_MS = 30 * 24 * 60 * 60_000;
-/** A crawl not heard from in this long was left behind by a worker that stopped. */
+/** invariant: a crawl not heard from in this long was left behind by a worker that stopped. */
 export const CRAWL_STALE_MS = 5 * 60_000;
-/** One page's load, and the quiet after it. */
+
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
 const PAGE_SETTLE_TIMEOUT_MS = 5_000;
 /**
- * A page whose links are followed is scrolled through first, collecting
- * links at every step (crawl-page-script.ts, harvestLinksInPage): a long
- * index in a virtual list (the HL7 segment list) renders only the rows in
- * view. Bounded in steps and time.
+ * why: a long index in a virtual list (the HL7 segment list) renders only
+ * the rows in view, so a page whose links are followed is scrolled through
+ * first, collecting links at every step (crawl-page-script.ts,
+ * harvestLinksInPage). Bounded in steps and time.
  */
 const LINK_HARVEST: LinkHarvestLimits = {
   maxSteps: 120,
@@ -64,15 +59,15 @@ const LINK_HARVEST: LinkHarvestLimits = {
   maxLinks: 5_000,
 };
 
-/** The slice of a Playwright page the crawler uses — the test seam. */
+/** why: the test seam: only the slice of a Playwright page the crawler uses. */
 export interface CrawlPage {
   goto(url: string, options: { waitUntil: 'domcontentloaded'; timeout: number }): Promise<unknown>;
   waitForLoadState(state: 'networkidle', options: { timeout: number }): Promise<void>;
   url(): string;
   /**
-   * Run `source` — an expression that evaluates to a function — in the
-   * page, calling it with `arg`. The argument travels as data, never
-   * written into the source.
+   * invariant: `source` is an expression that evaluates to a function.
+   *
+   * security: `arg` travels as data, never written into the source.
    */
   call<T>(source: string, arg: unknown): Promise<T>;
   close(): Promise<void>;
@@ -85,9 +80,9 @@ export interface CrawlContext {
 
 export interface CrawlerDeps {
   store: CrawlStore;
-  /** A fresh browser context, through the worker's egress proxy. */
+  /** security: a fresh browser context, through the worker's egress proxy. */
   openContext: () => Promise<CrawlContext>;
-  /** Throws when a URL may not be loaded (assertPublicHttpsUrl). */
+  /** invariant: throws when a URL may not be loaded (assertPublicHttpsUrl). */
   guard: (url: string) => Promise<void>;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
@@ -116,9 +111,9 @@ export class Crawler {
   private readonly sleep: (ms: number) => Promise<void>;
   private readonly delayMs: number;
   private readonly concurrency: number;
-  /** Crawl ids running in this process. */
+
   private readonly running = new Set<string>();
-  /** Crawl ids waiting for a slot, in order. */
+  /** invariant: crawl ids waiting for a slot, in order. */
   private readonly waiting: string[] = [];
 
   constructor(private readonly deps: CrawlerDeps) {
@@ -129,14 +124,14 @@ export class Crawler {
     this.concurrency = deps.concurrency ?? CRAWL_CONCURRENCY;
   }
 
-  /** Start a crawl of `seeds` under `recipe`; it runs in the background. */
+  /** invariant: the crawl runs in the background. */
   async start(
     target: CrawlTarget,
     input: {
       recipe: CrawlRecipe;
       seeds: string[];
       recipeName: string | null;
-      /** What to save under `recipeName`, when not `recipe` itself (a one-off budget is not saved). */
+      /** invariant: what to save under `recipeName`, when not `recipe` itself (a one-off budget is not saved). */
       saveRecipe?: CrawlRecipe;
     }
   ): Promise<CrawlRow> {
@@ -160,9 +155,9 @@ export class Crawler {
   }
 
   /**
-   * Carry a stopped crawl on: the pages it has stay, the queue it left is
-   * worked, and `extraPages` more may be read — by default enough for its
-   * queue, or its own page budget if that is more.
+   * invariant: the pages it has stay and the queue it left is worked.
+   * `extraPages` defaults to enough for its queue, or its own page budget if
+   * that is more.
    */
   async resume(target: CrawlTarget, crawlId: string, extraPages?: number): Promise<CrawlRow> {
     const crawl = await this.store.get(target, crawlId);
@@ -174,7 +169,7 @@ export class Crawler {
       throw new CrawlError('bad_request', 'That crawl has no pages left to visit.');
     }
     const read = crawl.pagesDone + crawl.pagesFailed;
-    // Unsaid, enough for what is queued (a followed crawl finds more as it
+    // why: unsaid, enough for what is queued (a followed crawl finds more as it
     // goes, so at least its own budget again).
     const more = Math.max(
       1,
@@ -185,7 +180,7 @@ export class Crawler {
     return (await this.store.get(target, crawlId)) ?? crawl;
   }
 
-  /** Ask a crawl to stop after the page it is on; false when it was not running. */
+  /** invariant: the crawl stops after the page it is on; false when it was not running. */
   async stop(target: CrawlTarget, crawlId: string): Promise<boolean> {
     const crawl = await this.store.get(target, crawlId);
     if (!crawl) throw new CrawlError('not_found', 'No such crawl.');
@@ -197,7 +192,7 @@ export class Crawler {
     );
   }
 
-  /** Crawls this process holds (running or waiting for a slot). */
+  /** invariant: running or waiting for a slot. */
   activeCount(): number {
     return this.running.size + this.waiting.length;
   }
@@ -213,7 +208,7 @@ export class Crawler {
       this.running.add(next);
       void this.run(next)
         .catch(async (error: unknown) => {
-          // The crawl row names its person; read for the line, best effort.
+          // why: the crawl row names its person; read for the log line, best effort.
           const crawl = await this.store.getById(next).catch(() => null);
           logger.error(
             'the web crawl of {actor} crashed; it is marked failed with the reason: {error}',
@@ -234,7 +229,7 @@ export class Crawler {
     }
   }
 
-  /** Test seam: resolves when nothing is running or waiting. */
+  /** why: test seam. */
   async idle(): Promise<void> {
     while (this.activeCount() > 0) await new Promise((resolve) => setImmediate(resolve));
   }
@@ -263,7 +258,7 @@ export class Crawler {
           );
           return;
         }
-        // A stop request lands between pages.
+        // invariant: a stop request lands between pages.
         const live = await this.store.getById(crawlId);
         if (!live || live.status !== 'running') return;
 
@@ -349,13 +344,13 @@ export class Crawler {
     } catch (error) {
       return { ok: false, error: `Could not load the page: ${firstLine(error)}` };
     }
-    // A JavaScript-rendered page fills in after the document loads.
+    // vendor: a JavaScript-rendered page fills in after the document loads.
     await page.waitForLoadState('networkidle', { timeout: PAGE_SETTLE_TIMEOUT_MS }).catch(() => {});
     let landed: URL | null = null;
     try {
       landed = new URL(page.url());
     } catch {
-      // Not a URL (an error page): handled below.
+      // why: not a URL (an error page): handled below.
     }
     if (!landed || landed.origin !== recipe.origin) {
       return {
@@ -363,14 +358,14 @@ export class Crawler {
         error: `The page went to ${landed ? landed.origin : 'an error page'}, outside ${recipe.origin}; not read.`,
       };
     }
-    // Collected before the extract, which then reads the page as the
+    // why: collected before the extract, which then reads the page as the
     // harvest left it; its own links are added to these.
     const harvested = scrollToEnd
       ? await page.call<string[]>(LINK_HARVEST_SOURCE, LINK_HARVEST).catch((): string[] => [])
       : [];
     try {
       const extract = await page.call<CrawlPageExtract>(CRAWL_EXTRACT_SOURCE, {
-        // Only the three regions the page script knows, whatever a stored recipe says.
+        // invariant: only the three regions the page script knows, whatever a stored recipe says.
         region: recipe.region === 'main' || recipe.region === 'page' ? recipe.region : 'auto',
         maxTextChars: CRAWL_PAGE_TEXT_MAX_CHARS,
         maxTables: CRAWL_MAX_TABLES,

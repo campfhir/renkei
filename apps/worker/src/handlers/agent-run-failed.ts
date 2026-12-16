@@ -1,16 +1,12 @@
 /**
- * The agents/run.failed handler — telling the owner their agent broke,
- * over whichever of Outlook/WebEx their own Preferences say they want AND
- * have connected. Each channel is independently gated: `runFailed.email`
- * for the Outlook mail, `runFailed.webex` for the WebEx note-to-self, and a
- * channel that isn't connected is skipped silently either way — the run
- * page shows the failure regardless, so notification is reach, never the
- * record. The delivery itself is owner-channels.ts, shared with the batch
- * job announcements.
+ * invariant: each channel is independently gated: `runFailed.email` for the
+ * Outlook mail, `runFailed.webex` for the WebEx note-to-self. A channel that
+ * isn't connected is skipped silently either way. The run page shows the
+ * failure regardless, so notification is reach, never the record.
  *
- * Deliberately never throws on delivery: a notification retrying through
- * the queue would re-mail the owner every backoff. Only missing
- * prerequisites (db down) throw for redelivery.
+ * why: never throws on delivery. A notification retrying through the queue
+ * would re-mail the owner every backoff. Only missing prerequisites (db
+ * down) throw for redelivery.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -49,9 +45,8 @@ function parsePayload(event: ClaimedEvent): FailedPayload | null {
 }
 
 /**
- * Human wording for a raw error_kind — the fallback when the run row has no
- * error sentence. Local copy: the worker cannot import apps/web's
- * run-labels, and six literals beat a shared package.
+ * why: a local copy. The worker cannot import apps/web's run-labels, and six
+ * literals beat a shared package.
  */
 function friendlyErrorKind(errorKind: string): string {
   switch (errorKind) {
@@ -86,9 +81,11 @@ export function createAgentRunFailedHandler(): EventHandler {
     }
     const store = getDataStore();
 
-    // Cheapest check first: nothing on either channel means no grant
-    // lookups, no Graph/WebEx calls — just done. Resolved through the
-    // agent's own override when it set one, same as every other run event.
+    // why: cheapest check first. Nothing on either channel means no grant
+    // lookups and no Graph/WebEx calls.
+    //
+    // invariant: resolved through the agent's own override when it set one, same
+    // as every other run event.
     const prefs = await getNotificationPrefs(payload.ownerSubject);
     const wanted = effectiveDelivery(prefs, payload.agentId, 'runFailed');
     if (!wanted.email && !wanted.webex) return;

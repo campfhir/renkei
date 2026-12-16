@@ -1,10 +1,8 @@
 /**
- * @renkei/connector-atlassian — the Atlassian pieces shared between the
- * worker (content polling) and the web app (ACL verification).
- *
- * The full Jira/JSM/Confluence MCP tool surfaces deliberately stay in
- * `apps/web/lib/mcp-tools/`; only what BOTH processes need lives here,
- * because the worker cannot import from the Next app.
+ * why: the full Jira/JSM/Confluence MCP tool surfaces deliberately stay in
+ * `apps/web/lib/mcp-tools/`. Only what BOTH processes need (the worker's
+ * content polling, the web app's ACL verification) lives here, because the
+ * worker cannot import from the Next app.
  */
 
 export {
@@ -27,7 +25,7 @@ export {
   type AtlassianCredentialLookup,
 } from './verifier';
 
-/** knowledge_chunks.provider values these verifiers answer for. */
+/** invariant: the knowledge_chunks.provider values these verifiers answer for. */
 export const JIRA_KNOWLEDGE_PROVIDER = 'jira';
 export const CONFLUENCE_KNOWLEDGE_PROVIDER = 'confluence';
 

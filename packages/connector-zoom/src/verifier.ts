@@ -1,21 +1,19 @@
 /**
- * The Zoom connector's verifyAccess implementation (connector data contract
- * item #5; RENKEI.md Decision #18).
+ * security: the v1 ACL is that the meeting host owns the transcript
+ * (connector data contract item #5; RENKEI.md Decision #18). Who hosted a
+ * meeting is fixed when it happens and can never drift the way room
+ * membership can, so the ref bakes it in as `${hostEmail}/${meetingUuid}`
+ * and verification is a pure string check, no network.
  *
- * v1 ACL: the meeting HOST owns the transcript. Host-of-meeting is an
- * immutable fact — it is fixed when the meeting happens and can never drift
- * the way room membership can — so the ref bakes it in as
- * `${hostEmail}/${meetingUuid}` and verification is a pure string check, no
- * network. Participant-based ACL (letting attendees see transcripts of
- * meetings they were in, via Zoom's past-participants API) is declared
- * future work; it widens access, so shipping host-only first errs on the
- * side of disclosure, not leakage.
+ * todo: participant-based ACL, letting attendees see transcripts of
+ * meetings they were in, via Zoom's past-participants API. It widens
+ * access, so host-only shipped first.
  *
- * Ref anatomy: the email cannot contain '/', so the FIRST '/' always ends
- * the host segment. Everything after it is the meeting uuid — which MAY
- * itself contain '/', '=', '+' — optionally followed by a chunk suffix like
- * `#0001` or `#summary` appended by the indexer. None of that disturbs host
- * extraction.
+ * invariant: the email cannot contain '/', so the first '/' always ends
+ * the host segment. Everything after it is the meeting uuid, which may
+ * itself contain '/', '=', '+', optionally followed by a chunk suffix like
+ * `#0001` or `#summary` appended by the indexer. None of that disturbs
+ * host extraction.
  */
 
 import type { AccessVerifier, SourceRef } from '@renkei/gates';

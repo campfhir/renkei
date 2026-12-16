@@ -1,23 +1,17 @@
 /**
- * The one highlighter: TextMate grammars and VS Code themes, as VS Code
- * itself colours code, run in the browser by Shiki. Everything that draws
- * code goes through it — a reply's fenced blocks, the tool-call panes,
- * the phone editor, the compare view and notebooks
- * (components/code-tokens.tsx), and Monaco, whose tokenizers are these
- * grammars too (lib/monaco/textmate.ts) — so a file reads the same
- * wherever it is shown, in the theme the person picked.
+ * why: everything that draws code goes through this one highlighter (a
+ * reply's fenced blocks, the tool-call panes, the phone editor, the compare
+ * view and notebooks in components/code-tokens.tsx, and Monaco, whose
+ * tokenizers are these grammars too: lib/monaco/textmate.ts), so a file reads
+ * the same wherever it is shown, in the theme the person picked.
  *
- * Nothing is loaded until it is asked for: a grammar the first time a
- * language is drawn, a theme the first time it is drawn in, each its own
- * chunk. Loading is asynchronous and drawing is not, so a caller asks
- * whether a grammar or theme is ready, draws plain text while it is not,
- * and listens (`onHighlighter`) to draw again when it is.
+ * invariant: nothing is loaded until it is asked for, each grammar and theme
+ * its own chunk. Loading is asynchronous and drawing is not, so a caller
+ * draws plain text while a grammar or theme is not ready and listens
+ * (`onHighlighter`) to draw again when it is.
  *
- * A theme goes by its pick (`builtin:<id>`, `org:<id>`, `own:<id>`): a
- * predefined theme is loaded by id from the highlighter's own, an
- * imported one is handed over as it is kept. An imported theme never
- * changes under its id — editing one is importing another — so a pick
- * loaded once stays good.
+ * invariant: an imported theme never changes under its id (editing one is
+ * importing another), so a pick loaded once stays good.
  */
 
 import { createHighlighterCore, type HighlighterCore, type ThemeRegistration } from 'shiki/core';
@@ -36,7 +30,7 @@ import {
 } from '@renkei/user-prefs/prefs';
 import { grammarWord, HIGHLIGHT_LIMIT } from '@/lib/chat/code-languages';
 
-/** A style that sets CSS variables, which `CSSProperties` alone has no keys for. */
+/** why: `CSSProperties` alone has no keys for CSS variables. */
 export type CssVars = CSSProperties & Record<`--${string}`, string>;
 
 const isCssVar = (name: string): name is `--${string}` => name.startsWith('--');
@@ -48,7 +42,7 @@ let starting: Promise<HighlighterCore> | null = null;
 const loading = new Map<string, Promise<void>>();
 const readyGrammars = new Set<string>();
 const readyThemes = new Set<string>();
-/** Picks whose theme would not load (a predefined id this build no longer has). */
+/** invariant: picks whose theme would not load (a predefined id this build no longer has). */
 const lostThemes = new Set<string>();
 
 let version = 0;
@@ -59,7 +53,6 @@ function changed(): void {
   for (const listener of listeners) listener();
 }
 
-/** Hear when a grammar or a theme has loaded; the answer stops listening. */
 export function onHighlighter(listener: () => void): () => void {
   listeners.add(listener);
   return () => {
@@ -67,7 +60,7 @@ export function onHighlighter(listener: () => void): () => void {
   };
 }
 
-/** Counts what has loaded, for `useSyncExternalStore`. */
+/** why: a count of what has loaded, for `useSyncExternalStore`. */
 export function highlighterVersion(): number {
   return version;
 }
@@ -76,8 +69,9 @@ function start(): Promise<HighlighterCore> {
   starting ??= createHighlighterCore({
     themes: [],
     langs: [],
-    // The browser's own regular expressions: no WebAssembly to fetch. A
-    // pattern it cannot run is skipped rather than failing the grammar.
+    // vendor: the browser's own regular expressions, so there is no
+    // WebAssembly to fetch. A pattern it cannot run is skipped rather than
+    // failing the grammar.
     engine: createJavaScriptRegexEngine({ forgiving: true }),
   }).then((made) => {
     highlighter = made;
@@ -86,7 +80,7 @@ function start(): Promise<HighlighterCore> {
   return starting;
 }
 
-/** The highlighter once it has started, for Monaco's tokenizers. */
+/** why: exported for Monaco's tokenizers. */
 export function startedHighlighter(): Promise<HighlighterCore> {
   return start();
 }
@@ -101,9 +95,9 @@ function once(key: string, load: () => Promise<void>): Promise<void> {
 }
 
 /**
- * The grammar that colours a language word — a fence's (`ts`, `postgres`),
- * or one of Monaco's language ids — or nothing when no grammar knows it
- * and the code is drawn plain.
+ * invariant: `word` is a fence's language (`ts`, `postgres`) or one of
+ * Monaco's language ids. Nothing back means no grammar knows it and the code
+ * is drawn plain.
  */
 export function codeGrammar(word: string | null | undefined): string | undefined {
   if (!word) return undefined;
@@ -124,7 +118,7 @@ export function loadGrammar(grammar: string): Promise<void> {
   });
 }
 
-/** Each ready theme as a VS Code theme, for what reads its rules itself (Monaco's semantic tokens). */
+/** why: kept as VS Code themes for what reads a theme's rules itself (Monaco's semantic tokens). */
 const sources = new Map<string, VsCodeTheme>();
 
 async function registration(resolved: ResolvedCodeTheme): Promise<ThemeRegistration> {
@@ -142,8 +136,8 @@ async function registration(resolved: ResolvedCodeTheme): Promise<ThemeRegistrat
 }
 
 /**
- * The name the highlighter knows a theme by, once it is ready: its pick,
- * or the app's default for the scheme when the pick's theme would not load.
+ * invariant: a ready theme's name in the highlighter is its pick, or the
+ * app's default for the scheme when the pick's theme would not load.
  */
 function nameOf(resolved: ResolvedCodeTheme, scheme: CodeScheme): string {
   return lostThemes.has(resolved.ref) ? DEFAULT_CODE_THEME[scheme] : resolved.ref;
@@ -166,42 +160,41 @@ export function loadTheme(resolved: ResolvedCodeTheme, scheme: CodeScheme): Prom
   });
 }
 
-/** A ready theme as the highlighter holds it: its name there, background and foreground. */
 export function loadedTheme(resolved: ResolvedCodeTheme, scheme: CodeScheme) {
   if (!highlighter || !themeReady(resolved, scheme)) return null;
   return highlighter.getTheme(nameOf(resolved, scheme));
 }
 
-/** A ready theme as the VS Code theme it was loaded from. */
 export function themeSource(name: string): VsCodeTheme | undefined {
   return sources.get(name);
 }
 
-/** The grammars that have loaded. */
 export function readyGrammarList(): string[] {
   return [...readyGrammars];
 }
 
-/** One run of text in one style. */
 export interface CodeToken {
   text: string;
-  /** `--code-light`, `--code-dark` and the font-style variables beside them (globals.css). */
+  /**
+   * invariant: `--code-light`, `--code-dark` and the font-style variables
+   * beside them (globals.css).
+   */
   style: CssVars;
 }
 
 export interface CodeTokens {
-  /** One list per line of the text. */
+  /** invariant: one list per line of the text. */
   lines: CodeToken[][];
-  /** The two themes' background and foreground, as the surface's CSS variables. */
+  /** invariant: the two themes' background and foreground, as the surface's CSS variables. */
   surface: CssVars;
 }
 
 /**
- * `text` as tokens coloured for both schemes at once, or null while
- * either theme is still loading. A language with no grammar, one whose
- * grammar is not ready yet, and text past HIGHLIGHT_LIMIT come back as
- * plain lines in the themes' foreground: colouring a 200 KB file costs
- * more than it shows.
+ * invariant: null while either theme is still loading.
+ *
+ * why: text past HIGHLIGHT_LIMIT comes back as plain lines in the themes'
+ * foreground, as a language with no ready grammar does: colouring a 200 KB
+ * file costs more than it shows.
  */
 export function codeTokens(
   text: string,

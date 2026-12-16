@@ -39,7 +39,7 @@ export function postgresOrgAccess(db: () => Kysely<DB>): OrgAccessStore {
             .returning(GRANT_COLUMNS)
             .executeTakeFirst();
           if (!row) return null;
-          // The subject's MCP bearer credentials go with the grant.
+          // invariant: the subject's MCP bearer credentials go with the grant.
           if (row.subject) {
             await trx
               .deleteFrom('oauth_access_tokens')

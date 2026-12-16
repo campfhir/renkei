@@ -1,9 +1,9 @@
 /**
- * A deliverable's tickets as Jira has them today, read as the person
- * looking: on their own Jira connection, else an organization account
- * open to them (lib/organization-accounts). Someone with neither sees
- * the keys alone, and a ticket Jira will not show them has no card:
- * the project never shows a person what Jira would not.
+ * security: tickets are read as the person looking: on their own Jira
+ * connection, else an organization account open to them
+ * (lib/organization-accounts). Someone with neither sees the keys alone,
+ * and a ticket Jira will not show them has no card: the project never
+ * shows a person what Jira would not.
  */
 
 import { ATLASSIAN_GATEWAY } from '@renkei/connector-atlassian';
@@ -22,7 +22,7 @@ interface JiraSite {
   siteUrl: string;
 }
 
-/** The Jira this person reads tickets on; a Service Management connection does when they have no other. */
+/** invariant: a Service Management connection does when they have no other. */
 async function jiraSiteFor(subject: string): Promise<JiraSite | null> {
   const [jira, jsm] = await Promise.all([
     connectionFor('jira', { subject }),
@@ -59,9 +59,8 @@ async function cardOf(site: JiraSite, key: string): Promise<TicketCard | null> {
 }
 
 /**
- * These tickets as `subject` may read them, by key. `connected` is
- * false when they have no Jira to ask; a ticket that could not be read
- * is null.
+ * invariant: `connected` is false when `subject` has no Jira to ask; a
+ * ticket that could not be read is null.
  */
 export async function ticketCards(
   subject: string,
@@ -76,7 +75,7 @@ export async function ticketCards(
       try {
         cards.set(key, await cardOf(site, key));
       } catch (error) {
-        // Jira's own no (no such ticket, not theirs to open) lands here too.
+        // vendor: Jira's own no (no such ticket, not theirs to open) lands here too.
         logger.debug(
           '{actor} opened a deliverable tied to ticket {key}, but Jira did not show it to them; the key is shown without its title: {error}',
           {

@@ -1,16 +1,16 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * WebEx tools' own rendering and wizard logic, against a stub `WebexAuth` —
- * uninterested in how auth works, which is webex-auth.test.ts's job. Mirrors
- * jira-service-management/ops.test.ts's split.
+ * why: the tools run against a stub `WebexAuth`; how auth works is
+ * webex-auth.test.ts's job. Mirrors jira-service-management/ops.test.ts's
+ * split.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// webex_capture_message reaches around the auth abstraction for personEmail
-// (see index.ts's comment on why) — the only reason this file needs to know
+// why: webex_capture_message reaches around the auth abstraction for
+// personEmail (see index.ts), the only reason this file needs to know
 // resolveWebexAccess exists at all.
 jest.mock('./webex-auth', () => {
   const { authedFetch } =
@@ -22,7 +22,7 @@ jest.mock('./webex-auth', () => {
     })),
   };
 });
-// No org bot unless a test says so — the solo-space path is the default.
+// why: no org bot unless a test says so; the solo-space path is the default.
 jest.mock('@/lib/webex-bot', () => ({
   webexBotClient: jest.fn(async () => mockBot),
 }));
@@ -42,8 +42,6 @@ jest.mock('@renkei/db', () => ({
   }),
 }));
 
-// webex_download_attachments stages into the sandbox scratch space; the
-// client is stubbed so the suite sees what would be written, never a worker.
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: () => ({ url: 'http://sandbox.test', key: 'k' }),
   sbWriteFile: (...args: unknown[]) => mockWrite(...args),
@@ -52,7 +50,7 @@ jest.mock('@/lib/sandbox/service-client', () => ({
     message: error.kind === 'unconfigured' ? 'not configured' : (error.message ?? error.type),
   }),
 }));
-// webex_request_attachment_upload only mints a slot — the DB write itself is
+// why: webex_request_attachment_upload only mints a slot. The DB write is
 // upload-slots.ts's own job, tested there; this suite just checks the tool
 // hands it the right destination.
 jest.mock('../upload-slots', () => ({
@@ -236,7 +234,7 @@ describe('webex_list_rooms', () => {
       title: `Room ${i + 1}`,
       type: 'group',
     }));
-    // A Response body reads once, so each call gets a fresh one.
+    // vendor: a Response body reads once, so each call gets a fresh one.
     mockCall.mockImplementation(async () => jsonResponse({ items: rooms }));
     const tools = await toolsOf();
 
@@ -401,7 +399,7 @@ describe('since window', () => {
   });
   const page = (created: string[]) => jsonResponse({ items: created.map((s) => message(s)) });
   const cursorOf = (path: string) => new URL(path, 'https://x').searchParams.get('beforeMessage');
-  /** ISO stamps counting back one minute per index from a fixed point. */
+
   const minutesBack = (count: number, from = Date.parse('2026-09-09T12:00:00Z')) =>
     Array.from({ length: count }, (_, i) => new Date(from - i * 60_000).toISOString());
 
@@ -453,7 +451,7 @@ describe('since window', () => {
     const first = minutesBack(100);
     mockCall.mockImplementation(async (path: string) => {
       if (cursorOf(path) === null) return page(first);
-      // Two more inside the window, then one before it — the walk must stop there.
+
       return page(['2026-09-08T00:00:02Z', '2026-09-08T00:00:01Z', '2026-09-07T23:00:00Z']);
     });
     const tools = await toolsOf();
@@ -580,8 +578,8 @@ describe('webex_send_message', () => {
   it('refuses to DM the user’s own address, pointing at webex_note_to_self', async () => {
     const tools = await toolsOf();
 
-    // Case differs from the stubbed grant email on purpose — WebEx addresses
-    // are case-insensitive, so the guard must be too.
+    // vendor: WebEx addresses are case-insensitive, so the guard must be too.
+    // The case differs from the stubbed grant email on purpose.
     const result = await tools.get('webex_send_message')!({
       toPersonEmail: 'Alice@Example.com',
       markdown: 'note to me',
@@ -605,7 +603,8 @@ describe('webex_send_message', () => {
   });
 
   it('links the receipt to a webexteams:// deep link, decoded from the room id', async () => {
-    // base64 of ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154
+    // example: base64 of
+    // ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154
     const roomId = Buffer.from(
       'ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154',
       'utf8'
@@ -623,12 +622,14 @@ describe('webex_send_message', () => {
   });
 
   it('adds &message=<uuid> to the deep link, decoded from the message id', async () => {
-    // base64 of ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154
+    // example: base64 of
+    // ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154
     const roomId = Buffer.from(
       'ciscospark://us/ROOM/bbceb1ad-43f1-3b58-9147-f14bb0c4d154',
       'utf8'
     ).toString('base64');
-    // base64 of ciscospark://us/MESSAGE/11112222-3333-4444-5555-666677778888
+    // example: base64 of
+    // ciscospark://us/MESSAGE/11112222-3333-4444-5555-666677778888
     const messageId = Buffer.from(
       'ciscospark://us/MESSAGE/11112222-3333-4444-5555-666677778888',
       'utf8'
@@ -673,7 +674,7 @@ describe('webex_send_message', () => {
     expect(init.body).toBeInstanceOf(FormData);
     const form = init.body as FormData;
     expect(form.get('roomId')).toBe('room-1');
-    // The overflow notice stands in for the body; the real text rides the file.
+
     expect(String(form.get('markdown'))).toContain('attached as message.md');
     const file = form.get('files') as File;
     expect(file.name).toBe('message.md');
@@ -750,8 +751,8 @@ describe('webex_note_to_self', () => {
       markdown: 'remember this',
     });
     expect(mockCall).not.toHaveBeenCalled();
-    // The ledger knows the bot's message too: it returns through the
-    // user's own webhook like any other post Renkei made.
+    // why: the ledger records the bot's message too, since it returns through
+    // the user's own webhook like any other post Renkei made.
     expect(insertedRows).toEqual([{ message_id: 'msg-dm', account_id: undefined }]);
   });
 
@@ -1004,9 +1005,9 @@ describe('webex_request_attachment_upload', () => {
 
 describe('webex_capture_message', () => {
   it('records the WebEx account email as capturedBy, not the OIDC subject', async () => {
-    // resolveWebexAccess is stubbed to return alice@example.com — proving
-    // capture_message actually uses it rather than falling back to
-    // context.subject, which would silently lose the real identity.
+    // why: resolveWebexAccess is stubbed to return alice@example.com.
+    // capture_message must use it, not fall back to context.subject, which
+    // would silently lose the real identity.
     mockCall.mockResolvedValue(
       jsonResponse({
         id: 'msg-1',
@@ -1094,8 +1095,8 @@ describe('webex_download_attachments', () => {
     const result = await tools.get('webex_download_attachments')!({ messageId: 'msg-1' });
 
     expect(result.isError).toBeUndefined();
-    // The bytes go to /contents/<id> relative to the API base — never the
-    // raw URL, which would let a message dictate where the token is sent.
+    // security: the bytes go to /contents/<id> relative to the API base, never
+    // the raw URL, which would let a message dictate where the token is sent.
     expect(mockCall).toHaveBeenCalledWith(
       '/contents/Y2lzY29zcGFyazovL3VzL0NPTlRFTlQvMQ',
       expect.anything()

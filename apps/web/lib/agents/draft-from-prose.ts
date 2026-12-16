@@ -1,23 +1,14 @@
 /**
- * One block of prose → a drafted agent: a structured instruction prompt
- * and the tools it needs.
+ * why: the model is shown every tool the user has, each with whether it reads
+ * or changes something and its full description, so the instructions name
+ * real capabilities and the tool selection is one the save will accept. It
+ * asks the user for what the description leaves out rather than guessing,
+ * because a wrong guess acted on is worse than a question.
  *
- * The user describes what they want in their own words. The org's model
- * is given a system prompt that explains how agents work here (autonomous,
- * inside hard limits, every change staged for acceptance) and lists EVERY
- * tool the user has — each with whether it reads or changes something and
- * its full description — so the instructions it writes name real
- * capabilities and the tool selection is one the save will accept. It
- * writes the instructions under the INSTRUCTION_SECTIONS headings, picks
- * the tools, and asks the user (via "questions") for what the description
- * leaves out rather than guessing, because a wrong guess acted on is worse
- * than a question.
- *
- * Every tool name is verified against the catalog: one the user does not
- * have is dropped with a note, never handed to the builder for the save to
- * bounce. A reply that does not parse goes back to the model once with the
- * concrete problems. Nothing is saved here — the user reviews and edits
- * the draft in the builder like anything they typed themselves.
+ * invariant: every tool name is verified against the catalog. One the user
+ * does not have is dropped with a note, never handed to the builder for the
+ * save to bounce. A reply that does not parse goes back to the model once
+ * with the concrete problems. Nothing is saved here.
  */
 
 import {
@@ -50,12 +41,15 @@ import { logger } from '@/lib/logger';
 
 export type { AgentOption } from '@/lib/agents/draft-triggers';
 
-// Generous on purpose: reasoning models routinely take over a minute on a
-// long description, and cutting them off wastes the whole spend.
+// why: generous on purpose: reasoning models routinely take over a minute on
+// a long description, and cutting them off wastes the whole spend.
 const DRAFT_TIMEOUT_MS = 300_000;
 const MAX_OUTPUT_TOKENS = 8_192;
 const MAX_PROSE_CHARS = 8_000;
-/** A tool's description in the catalog is clipped here — the catalog is every tool. */
+/**
+ * why: a tool's description is clipped here because the catalog holds every
+ * tool.
+ */
 const TOOL_DESCRIPTION_CHARS = 600;
 const MAX_QUESTIONS = 5;
 
@@ -66,34 +60,33 @@ export interface TriggerVarInfo {
 
 export interface DraftedAgent {
   name: string;
-  /** The structured instruction prompt, one `## Heading` per section. */
+  /** invariant: one `## Heading` per section. */
   instructions: string;
-  /** Tools the instructions need — every one verified against the catalog. */
+  /** invariant: every one verified against the catalog. */
   tools: string[];
   /**
-   * Proposed triggers, present only when the caller asked for suggestions
-   * (the builder has none yet) — possibly empty when the prose never says
-   * when the agent runs, which is the honest answer, not a failure.
+   * invariant: present only when the caller asked for suggestions (the
+   * builder has none yet). Empty when the prose never says when the agent
+   * runs, which is the honest answer, not a failure.
    */
   triggers?: TriggerDraft[];
   /**
-   * Things the model needs the USER to decide — specifics the description
-   * left out that it must not invent (which project, whose inbox). The
-   * builder shows these under the draft.
+   * invariant: what the user must decide: specifics the description left out
+   * that the model must not invent (which project, whose inbox).
    */
   questions?: string[];
-  /**
-   * Standing rules the model extracted from the prose ("draft only, never
-   * send") — proposed only when the agent has no guardrails yet.
-   */
+  /** invariant: proposed only when the agent has no guardrails yet. */
   guardrails?: string;
   /**
-   * True when the instructions have the agent ask the owner something
-   * mid-run, which only works with the agent's `canAskQuestions` on. The
-   * builder turns the option on; it never turns it off.
+   * invariant: true when the instructions have the agent ask the owner
+   * something mid-run, which only works with the agent's `canAskQuestions`
+   * on. The builder turns the option on; it never turns it off.
    */
   canAskQuestions?: boolean;
-  /** What was dropped or corrected on the way in, for the builder to show. */
+  /**
+   * invariant: what was dropped or corrected on the way in, for the builder
+   * to show.
+   */
   notes?: string[];
 }
 
@@ -101,11 +94,11 @@ function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-/** One line per tool: what it is called, whether it changes anything, what it does. */
 function toolCatalogLines(tools: ToolDescriptor[]): string[] {
   const byConnector = new Map<string, ToolDescriptor[]>();
   for (const tool of tools) {
-    // Card buttons, and chat-only previews: an agent has no card to press.
+    // why: card buttons and chat-only previews are left out: an agent has no
+    // card to press.
     if (tool.appOnly || tool.previewOf) continue;
     const key = tool.connector ?? 'other';
     byConnector.set(key, [...(byConnector.get(key) ?? []), tool]);
@@ -129,11 +122,6 @@ function toolCatalogLines(tools: ToolDescriptor[]): string[] {
     ]);
 }
 
-/**
- * The drafting system prompt: how agents work, every tool the user has,
- * and the reply contract. Exported for the tests and for anyone reading
- * what the drafting model is told.
- */
 export function draftSystemPrompt(input: {
   tools: ToolDescriptor[];
   triggerVars: TriggerVarInfo[];
@@ -204,7 +192,6 @@ export function draftSystemPrompt(input: {
   ].join('\n');
 }
 
-/** The user turn: what they asked for, and — when revising — what exists now. */
 function draftUserMessage(text: string, current: AgentDefinition | null): string {
   if (!current) return ['The person wrote:', '"""', text, '"""'].join('\n');
   return [
@@ -225,11 +212,13 @@ function draftUserMessage(text: string, current: AgentDefinition | null): string
 
 interface ParsedDraft {
   draft: DraftedAgent;
-  /** Problems worth one corrective round; the draft is usable as it is. */
+  /**
+   * invariant: problems worth one corrective round; the draft is usable as it
+   * is.
+   */
   softProblems: string[];
 }
 
-/** A reply → the draft, or the hard problems that make it unusable. */
 export function parseDraftReply(
   raw: string,
   context: {
@@ -309,8 +298,8 @@ export function parseDraftReply(
     tools.splice(MAX_AGENT_TOOLS);
   }
 
-  // The instructions and the tool list must agree: a tool the text relies
-  // on but the list omits is a tool the agent will not have at run time.
+  // invariant: the instructions and the tool list must agree: a tool the text
+  // relies on but the list omits is one the agent will not have at run time.
   const unlisted = [...context.validTools].filter(
     (name) =>
       !tools.includes(name) &&
@@ -386,7 +375,6 @@ async function completeWithDeadline(
   ]).finally(() => clearTimeout(timer));
 }
 
-/** What a failed model call means for the person who clicked Draft. */
 function errorFor(kind: LlmErrorKind, message: string | undefined, detail?: string) {
   if (kind === 'auth') {
     return {
@@ -416,20 +404,30 @@ export async function draftAgentFromProse(
   text: string,
   tools: ToolDescriptor[],
   options: {
-    /** Present when revising: the builder's CURRENT (possibly unsaved) instructions and tools. */
+    /**
+     * invariant: present when revising: the builder's current, possibly
+     * unsaved, instructions and tools.
+     */
     current?: AgentDefinition | null;
-    /** trigger.* values the attached triggers provide (name + what it is). */
+    /**
+     * invariant: the trigger.* values the attached triggers provide (name and
+     * what it is).
+     */
     triggerVars?: TriggerVarInfo[];
     /**
-     * Ask the model to propose triggers from the prose — set only when the
-     * builder has none configured. The prompt forbids inventing one.
+     * invariant: set only when the builder has no triggers configured. The
+     * prompt forbids inventing one.
      */
     suggestTriggers?: boolean;
-    /** The caller's other agents, offered as agent-finished trigger targets. */
+    /**
+     * invariant: the caller's other agents, offered as agent-finished trigger
+     * targets.
+     */
     otherAgents?: AgentOption[];
     /**
-     * The agent's existing guardrails: the instructions must respect them.
-     * When absent, the reply may PROPOSE guardrails extracted from the prose.
+     * invariant: the instructions must respect the agent's existing
+     * guardrails. When absent, the reply may propose guardrails extracted
+     * from the prose.
      */
     guardrails?: string | null;
   } = {}
@@ -472,8 +470,8 @@ export async function draftAgentFromProse(
   let usable: DraftedAgent | null = null;
   let lastProblems: string[] = [];
 
-  // One corrective round trip: a reply with concrete problems goes back
-  // WITH them, because "unusable — try again" teaches the model nothing.
+  // why: one corrective round trip. A reply with concrete problems goes back
+  // with them, because "unusable, try again" teaches the model nothing.
   for (let attempt = 1; attempt <= 2; attempt += 1) {
     if (deadline - Date.now() < 15_000) break;
     const completion = await completeWithDeadline(

@@ -1,10 +1,9 @@
 /**
- * Searching the connector catalog.
- *
- * A plain token scorer, the same shape as chat's `find_tools`: every query
- * word that appears in an entry's label, keywords, summary or tool prefix
+ * invariant: a plain token scorer, the same shape as chat's `find_tools`. Every
+ * query word that appears in an entry's label, keywords, summary or tool prefix
  * counts, a hit on the label counts double, and ties keep catalog order.
- * Not fuzzy and not embeddings — twenty entries do not need either, and a
+ *
+ * why: not fuzzy and not embeddings. Twenty entries do not need either, and a
  * scorer somebody can read is one somebody can predict.
  */
 
@@ -18,7 +17,7 @@ function terms(query: string): string[] {
     .filter((term) => term.length > 0);
 }
 
-/** How well one entry matches a query; 0 means not at all. */
+/** invariant: 0 means no match at all. */
 export function scoreConnector(entry: ConnectorEntry, query: string): number {
   const words = terms(query);
   if (words.length === 0) return 1;
@@ -34,10 +33,7 @@ export function scoreConnector(entry: ConnectorEntry, query: string): number {
   return score;
 }
 
-/**
- * Entries matching the query, best first; an empty query returns everything
- * in catalog order.
- */
+/** invariant: best first. An empty query returns everything in catalog order. */
 export function searchConnectors(entries: ConnectorEntry[], query: string): ConnectorEntry[] {
   return entries
     .map((entry, index) => ({ entry, index, score: scoreConnector(entry, query) }))

@@ -1,8 +1,9 @@
 /**
- * OIDC discovery for the Hyland IdP. Pure parsing only — the fetch itself
- * happens in the OnBase egress worker, the one process allowed to dial the
- * customer's network. Keeping the URL derivation and document validation
- * here means the worker and its tests share one reading of the spec.
+ * invariant: pure parsing only. The fetch itself happens in the OnBase egress
+ * worker, the one process allowed to dial the customer's network.
+ *
+ * why: the URL derivation and document validation live here so the worker and
+ * its tests share one reading of the spec.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -11,11 +12,7 @@ import type { OnBaseIdpEndpoints } from './types';
 
 export type DiscoveryError = 'INVALID_ISSUER' | 'MALFORMED_DISCOVERY';
 
-/**
- * The well-known discovery URL for an issuer. The issuer must be an
- * absolute http(s) URL; RFC 8414 appends the well-known path after any
- * issuer path component.
- */
+/** vendor: RFC 8414 appends the well-known path after any issuer path component. */
 export function oidcDiscoveryUrl(issuer: string): Result<string, DiscoveryError> {
   let url: URL;
   try {
@@ -31,10 +28,9 @@ export function oidcDiscoveryUrl(issuer: string): Result<string, DiscoveryError>
 }
 
 /**
- * Validate a discovery document down to the endpoints Renkei uses. The
- * authorization and token endpoints are required — a document without them
- * cannot serve the code flow; the revocation endpoint is optional and its
- * absence just makes disconnect best-effort-less.
+ * why: the authorization and token endpoints are required because a document
+ * without them cannot serve the code flow. The revocation endpoint is optional;
+ * without it disconnect cannot revoke at the IdP.
  */
 export function parseDiscoveryDocument(value: unknown): Result<OnBaseIdpEndpoints, DiscoveryError> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {

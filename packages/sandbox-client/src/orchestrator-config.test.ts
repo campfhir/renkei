@@ -82,7 +82,7 @@ describe('the sandbox setup an operator saves', () => {
     ]) {
       expect(repository(bad)).toMatch(/without its tag/);
     }
-    // What a backtracking pattern takes seconds over is refused in an instant.
+    // why: what a backtracking pattern takes seconds over is refused in an instant.
     const started = Date.now();
     expect(repository(`0${'.0'.repeat(50_000)}!`)).toMatch(/without its tag/);
     expect(repository(`a/0${'.0'.repeat(50_000)}!`)).toMatch(/without its tag/);

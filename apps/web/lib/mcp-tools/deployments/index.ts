@@ -1,16 +1,12 @@
 /**
- * deployments_status and deployments_history — how a person's code
- * spaces stand, for a chat or an agent run to read: each environment's
- * branches, the last deployment a pipeline reported, what runs there, and
- * how the deployed application says it is in its health check-ins.
+ * security: read-only, and Renkei's own rows (lib/ci/deployment-status.ts):
+ * nothing here calls the code host, and no variable, secret or token is in
+ * reach. Registered only for someone with a Bitbucket or GitHub connection
+ * (registry.ts), and answering only for code spaces the caller owns or was
+ * given; for an agent run, the run's owner.
  *
- * Read-only, and Renkei's own rows (lib/ci/deployment-status.ts): nothing
- * here calls the code host, and no variable, secret or token is in reach.
- * Registered only for someone with a Bitbucket or GitHub connection
- * (registry.ts), and answering only for code spaces the caller owns or
- * was given — for an agent run, the run's owner. An agent that should act
- * on a change listens for it (the `deployments/*` trigger events) and
- * reads the rest here.
+ * invariant: an agent that should act on a change listens for it (the
+ * `deployments/*` trigger events) and reads the rest here.
  */
 
 import { z } from 'zod';
@@ -23,7 +19,6 @@ import {
   statusText,
 } from '@/lib/ci/deployment-status';
 
-/** The connector key the deployment capabilities register under. */
 export const DEPLOYMENTS_CONNECTOR = 'deployments';
 
 function textResult(text: string) {

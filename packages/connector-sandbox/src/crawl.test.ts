@@ -23,7 +23,7 @@ describe('crawl patterns', () => {
       false
     );
     expect(crawlPatternRegExp('/docs/**').test('/docs/a/b/c')).toBe(true);
-    // Regex characters in a path are literal.
+    // invariant: regex characters in a path are literal.
     expect(crawlPatternRegExp('/v2/HL7v2.3/*').test('/v2/HL7v2x3/AIG')).toBe(false);
   });
 

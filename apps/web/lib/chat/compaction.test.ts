@@ -29,7 +29,6 @@ function row(partial: Partial<StoredMessage> & Pick<StoredMessage, 'seq' | 'role
   };
 }
 
-/** A message carrying `chars` of text — enough rows of these cross the threshold quickly. */
 function bigRow(seq: number, chars: number, partial: Partial<StoredMessage> = {}): StoredMessage {
   return row({
     seq,
@@ -46,7 +45,8 @@ describe('needsCompaction', () => {
   });
 
   it('is false when over the char threshold but too few messages sit outside the keep-recent window', () => {
-    // All the bulk lives inside the always-verbatim recent window: nothing to fold yet.
+    // why: all the bulk lives inside the always-verbatim recent window, so
+    // there is nothing to fold yet.
     const count = CHAT_COMPACT_KEEP_RECENT;
     const perMessage = Math.ceil(CHAT_COMPACT_CHAR_THRESHOLD / count) + 1;
     const messages = Array.from({ length: count }, (_, i) => bigRow(i + 1, perMessage));
@@ -81,7 +81,7 @@ describe('needsCompaction', () => {
 
 describe('foldCandidates', () => {
   const count = CHAT_COMPACT_KEEP_RECENT + CHAT_COMPACT_MIN_FOLD + 1;
-  // The boundary the window alone would pick: this many oldest rows.
+  // invariant: the boundary the window alone would pick: this many oldest rows.
   const cut = count - CHAT_COMPACT_KEEP_RECENT;
 
   function rows(atBoundary: 'round' | 'prose'): StoredMessage[] {
@@ -113,16 +113,15 @@ describe('foldCandidates', () => {
   });
 
   it('folds a results row inside the window, and does not count it toward the window', () => {
-    // Rows cut+2..count are 19 conversation rows; the call at `cut` is the
+    // why: rows cut+2..count are 19 conversation rows; the call at `cut` is the
     // 20th and opens the window. Its results row sits inside the window and
-    // folds anyway; the call's own row stays (buildHistory drops the
-    // unanswered tool_use).
+    // folds anyway; the call's own row stays (buildHistory drops the unanswered
+    // tool_use).
     const picked = foldCandidates(rows('round')).map((message) => message.seq);
     expect(picked).toEqual([...Array.from({ length: cut - 1 }, (_, i) => i + 1), cut + 1]);
   });
 
   it('folds every tool-results row in the window and keeps the conversation verbatim', () => {
-    // A tool-heavy recent stretch: prose, then rounds of call + results.
     const messages: StoredMessage[] = [];
     let seq = 0;
     for (let i = 0; i < CHAT_COMPACT_KEEP_RECENT; i += 1) {
@@ -150,9 +149,10 @@ describe('foldCandidates', () => {
     const picked = foldCandidates(messages);
     expect(picked.length).toBe(CHAT_COMPACT_KEEP_RECENT);
     expect(picked.every((message) => message.kind === 'tool_results')).toBe(true);
-    // Its total is all tool output, inside what used to be the untouchable window.
+    // why: its total is all tool output, inside what used to be the untouchable
+    // window.
     expect(needsCompaction(messages)).toBe(true);
-    // Once folded, what is left is small and does not trigger again.
+
     const folded = messages.map((message) =>
       message.kind === 'tool_results' ? { ...message, summaryId: 's1' } : message
     );
@@ -165,7 +165,7 @@ describe('needsCompaction with a recorded context window', () => {
   const count = CHAT_COMPACT_KEEP_RECENT + CHAT_COMPACT_MIN_FOLD;
   const budget = { contextWindow: 200_000, maxOutputTokens: 4_096 };
   const small = () => Array.from({ length: count }, (_, i) => bigRow(i + 1, 100));
-  /** The newest reply carries what its call measured. */
+
   const measured = (inputTokens: number, summaryAt: Date | null = null) => {
     const messages = small();
     messages[count - 1] = bigRow(count, 100, {
@@ -211,7 +211,9 @@ describe('needsCompaction with a recorded context window', () => {
   });
 
   it('never compacts when too few messages could be folded', () => {
-    const messages = Array.from({ length: CHAT_COMPACT_KEEP_RECENT }, (_, i) => bigRow(i + 1, 50_000));
+    const messages = Array.from({ length: CHAT_COMPACT_KEEP_RECENT }, (_, i) =>
+      bigRow(i + 1, 50_000)
+    );
     expect(needsCompaction(messages, { ...budget, contextWindow: 32_000 })).toBe(false);
   });
 });

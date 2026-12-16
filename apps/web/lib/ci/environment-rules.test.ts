@@ -157,7 +157,7 @@ describe('adding and renaming', () => {
       'A name starts with a letter and holds letters, digits, - and _, up to 40.'
     );
     expect(environmentNameProblem(list, 'test')).toBeNull();
-    // Renaming one to a different spelling of its own name is fine.
+
     expect(environmentNameProblem(list, 'Dev', 'dev')).toBeNull();
   });
 });

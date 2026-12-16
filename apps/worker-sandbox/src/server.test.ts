@@ -1,9 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The HTTP seam's own contract: bearer auth fails closed, quota/size limits
- * are enforced before any bytes move, and file bytes travel as raw bodies.
- * Disk and store are mocked — the wire is the subject here.
- */
 
 jest.mock('./disk', () => ({
   newStorageKey: jest.fn(() => 'tenant-1/hashed-subject/file-1'),
@@ -31,7 +26,6 @@ import type { AddressInfo } from 'node:net';
 import { BlockedUrlError } from '@renkei/connector-sandbox';
 import { createSandboxServer } from './server';
 
-/** The outbound fetch `/v1/fetch` makes; each test that reaches it scripts one. */
 let fetchUrl: (url: string, init: { signal: AbortSignal }) => Promise<Response> = async () => {
   throw new Error('no outbound fetch scripted for this test');
 };
@@ -157,14 +151,14 @@ describe('batch quota pool', () => {
   const BATCH_ID = '11111111-1111-4111-8111-111111111111';
 
   beforeEach(() => {
-    // These two tests pass the quota check and reach the outbound fetch —
-    // stand in a real Response so Readable.fromWeb has a genuine body
+    // why: these two tests pass the quota check and reach the outbound fetch,
+    // so a real Response stands in: Readable.fromWeb gets a genuine body
     // stream to bridge, without touching the network.
     fetchUrl = jest.fn(async () => new Response('bytes', { status: 200 }));
   });
 
   it('checks the batch pool, not the per-subject pool, when a batchId is given', async () => {
-    store.countFiles.mockResolvedValue(1_000_000); // per-subject pool would refuse
+    store.countFiles.mockResolvedValue(1_000_000); // why: the per-subject pool would refuse
     store.countFilesForBatch.mockResolvedValue(0);
     disk.writeStream.mockResolvedValue({ ok: true, sizeBytes: 4 });
     store.insertFile.mockResolvedValue({

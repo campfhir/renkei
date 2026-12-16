@@ -1,13 +1,11 @@
 /**
- * What a filename's extension says about the file a caller wants written:
- * kept as the text written, rendered from it (see ./index), or refused
- * with what to write instead. Shared by every caller that turns a model's
- * text into a file — the chat's chat_write_file and the sandbox's
- * sandbox_render_document both resolve a filename through this before
- * deciding whether to render or write the text as is.
+ * why: shared by every caller that turns a model's text into a file. The
+ * chat's chat_write_file and the sandbox's sandbox_render_document both
+ * resolve a filename through this before deciding whether to render or
+ * write the text as is.
  */
 
-/** Extension → media type, for the formats kept as the text written. */
+/** invariant: only the formats kept as the text written; rendered ones are in ./index. */
 export const MEDIA_TYPE_BY_EXTENSION: Record<string, string> = {
   txt: 'text/plain',
   text: 'text/plain',
@@ -27,7 +25,7 @@ export const MEDIA_TYPE_BY_EXTENSION: Record<string, string> = {
   log: 'text/plain',
 };
 
-/** Media types accepted when the caller names one itself. */
+/** invariant: the media types accepted when the caller names one itself. */
 export const WRITABLE_MEDIA_TYPES = new Set([
   ...Object.values(MEDIA_TYPE_BY_EXTENSION),
   'application/x-yaml',
@@ -35,7 +33,7 @@ export const WRITABLE_MEDIA_TYPES = new Set([
   'text/x-markdown',
 ]);
 
-/** Formats people ask for that cannot be produced from text, with what to do instead. */
+/** invariant: formats people ask for that cannot be produced from text, each with what to do instead. */
 export const REFUSED_EXTENSIONS: Record<string, string> = {
   xls: 'write it as .xlsx instead',
   doc: 'write it as .docx instead',
@@ -49,7 +47,7 @@ export const REFUSED_EXTENSIONS: Record<string, string> = {
   gif: 'only PNG and JPEG images can be generated, with chat_generate_image',
 };
 
-/** More than any caller writes in one go. */
+/** why: more than any caller writes in one go. */
 export const RENDER_INPUT_MAX_CHARS = 1_000_000;
 
 export function extensionOf(filename: string): string | null {
@@ -61,10 +59,9 @@ export function extensionOf(filename: string): string | null {
 export type MediaTypeCheck = { ok: true; mediaType: string } | { ok: false; reason: string };
 
 /**
- * The media type a text file is written as: the caller's, when it names
- * one this can write; else the one its extension implies; else plain
- * text. An extension nothing here can produce is refused with what to
- * write instead. (Rendered formats never reach this — see ./index.)
+ * invariant: the caller's media type wins when it names one this can write;
+ * else the one the extension implies; else plain text. Rendered formats
+ * never reach this (see ./index).
  */
 export function resolveMediaType(filename: string, requested: unknown): MediaTypeCheck {
   const extension = extensionOf(filename);

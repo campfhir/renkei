@@ -1,34 +1,24 @@
 /**
- * The server side of a widget card's two callbacks into the app: the
- * confirm button's `tools/call` (bridge.ts's `callTool`, proxied by the
- * host component through here) and the card's `ui/update-model-context`
- * (what the person decided, recorded as a chat note — lib/code/notes.ts's
- * pattern, for a widget instead of the code pane — AND the model's cue to
- * reply: a decision on a card is the person's turn, so the note opens a
- * turn of its own rather than waiting for them to type something).
+ * why: a decision on a card is the person's turn, so the note its
+ * `ui/update-model-context` records opens a turn of its own rather than waiting
+ * for them to type something.
  *
- * `confirmWidgetTool` is the security boundary: the browser names a tool
- * and arguments, but a card is Renkei's own bundle (mcp-widgets/), not
- * arbitrary content, and the one thing worth enforcing server-side is the
- * MCP Apps contract itself — only a tool `_meta.ui.visibility` marks
- * app-only may be reached this way, exactly as an external MCP Apps host
- * (Claude Desktop) would restrict it. The minted token is further
- * allow-listed to that one tool name, so even a bug in the appOnly check
- * could not reach anything else — and it is minted as application
- * 'widget', the one token class the gateway registers app-only tools for
- * at all (lib/mcp-tools/capability-gate.ts's withAppOnlyGate): an external
- * MCP client's token, or an agent run's, never lists or reaches a confirm
- * tool whatever its description says.
+ * security: `confirmWidgetTool` is the boundary. The browser names a tool and
+ * arguments, so only a tool `_meta.ui.visibility` marks app-only may be reached
+ * this way, exactly as an external MCP Apps host (Claude Desktop) would
+ * restrict it. The minted token is allow-listed to that one tool name, so even
+ * a bug in the appOnly check could not reach anything else. It is minted as
+ * application 'widget', the one token class the gateway registers app-only
+ * tools for at all (lib/mcp-tools/capability-gate.ts's withAppOnlyGate): an
+ * external MCP client's token, or an agent run's, never lists or reaches a
+ * confirm tool whatever its description says.
  *
- * A third callback, `ui/report-decision` (bridge.ts), is what makes a card's
- * "already decided" receipt durable across devices instead of living only
- * in the browser that clicked the button (ui.ts's rememberDone/recallDone,
- * localStorage): `recordWidgetDecision` writes it to `chat_widget_decisions`,
- * keyed by the same `state_key` the card already used for its own local
- * receipt, and `confirmWidgetTool` checks that same key BEFORE running a
- * confirm tool a second time — a device that opens the chat after another
- * device already decided a non-idempotent action (send an email, create an
- * issue) must never re-run it, only show the receipt.
+ * invariant: `recordWidgetDecision` keeps a card's decision in
+ * `chat_widget_decisions` under the `state_key` the card uses for its own local
+ * receipt (ui.ts's rememberDone/recallDone, localStorage), and
+ * `confirmWidgetTool` checks that key before running a confirm tool. A device
+ * that opens the chat after another already decided a non-idempotent action
+ * (send an email, create an issue) must never re-run it, only show the receipt.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -60,10 +50,9 @@ export type ConfirmWidgetToolResult =
   | { ok: false; reason: 'already-decided'; decision: WidgetDecisionState };
 
 /**
- * Run a card's confirm tool as the signed-in owner. Refuses anything not
- * flagged app-only for this tenant/subject right now — a tool that lost
- * its connector, or was never app-only, answers `not-a-card-tool` rather
- * than running.
+ * security: a tool not flagged app-only for this tenant and subject right now
+ * (one that lost its connector, or was never app-only) answers
+ * `not-a-card-tool` rather than running.
  */
 export async function confirmWidgetTool(input: {
   subject: string;
@@ -71,31 +60,30 @@ export async function confirmWidgetTool(input: {
   name: string;
   arguments: Record<string, unknown>;
   /**
-   * The servers and orgs the card's chat is kept to (chat-instances.ts):
-   * the call is refused if it names another.
+   * security: the servers and orgs the card's chat is kept to
+   * (chat-instances.ts). The call is refused if it names another.
    */
   connectorInstances?: readonly string[];
   /**
-   * The chat's sandbox scratch space (sandbox-scope.ts): a card that
-   * confirms with a staged file's id (a Mirth import) finds it only where
-   * the chat's tools staged it.
+   * why: a card that confirms with a staged file's id (a Mirth import) finds it
+   * only in the chat's sandbox scratch space (sandbox-scope.ts), where the
+   * chat's tools staged it.
    */
   sandboxScope?: string;
   /**
-   * The card's own persistence key (ui.ts's rememberDone key), when the
-   * card sends one along with its `tools/call` (bridge.ts's `callTool`).
-   * A decision already recorded under it refuses the call rather than
-   * running the tool again — the one guard against a second device
-   * double-acting on a confirm tool that is not idempotent.
+   * invariant: the card's own persistence key (ui.ts's rememberDone key), when
+   * the card sends one along with its `tools/call` (bridge.ts's `callTool`). A
+   * decision already recorded under it refuses the call rather than running the
+   * tool again: the one guard against a second device double-acting on a
+   * confirm tool that is not idempotent.
    */
   stateKey?: string;
 }): Promise<ConfirmWidgetToolResult> {
-  // Checked first, and on its own: whether this exact card was already
+  // why: checked first, and on its own. Whether this exact card was already
   // decided is a plain fact about `chat_widget_decisions`, independent of
-  // whatever the tool catalog says right now — a connector that dropped
-  // after the fact must never turn "already decided" into "not a card
-  // tool" (or, worse, into `not-a-card-tool` masking a stale catalog read
-  // that would otherwise have let a second run through).
+  // whatever the tool catalog says right now. A connector that dropped after
+  // the fact must never turn "already decided" into "not a card tool", and a
+  // stale catalog read must never let a second run through.
   if (input.stateKey) {
     const existing = await getWidgetDecision(input.stateKey);
     if (existing) return { ok: false, reason: 'already-decided', decision: existing };
@@ -139,52 +127,43 @@ export async function confirmWidgetTool(input: {
 }
 
 /**
- * What a card's `ui/update-model-context` came to: the note row the
- * thread shows, and the turn it opened — null when the note was recorded
- * but no reply could start (no usable model; a code space's history
- * chat), so the person's decision is on the record either way.
+ * invariant: `turn` is null when the note was recorded but no reply could start
+ * (no usable model; a code space's history chat), so the person's decision is
+ * on the record either way.
  */
 export type WidgetModelContextOutcome = { message: ChatMessageView; turn: StartedTurn | null };
 
 /**
- * Record the card's `ui/update-model-context` text and let the model take
- * its turn on it. The text lands as a user-role row of kind 'decision' (the
- * thread draws nothing for it — the card's own receipt already shows what
- * was done, and the line under it only repeated the receipt, link and all;
- * segment.ts skips the row) that is ALSO the user row of a new turn — the same
- * path as Send (start-turn.ts), so the model answers the decision at once
- * ("Sent." / "Created OPS-99, anything else?") instead of only learning of
- * it whenever the person next writes. Without this the card's receipt was
- * the end of the exchange and the person had to send another message to
- * get the model to carry on.
+ * why: the text is the user row of a new turn, the same path as Send
+ * (start-turn.ts), so the model answers the decision at once ("Sent." /
+ * "Created OPS-99, anything else?"). Without this the card's receipt was the
+ * end of the exchange and the person had to send another message to get the
+ * model to carry on. The row is of kind 'decision' and the thread draws nothing
+ * for it (segment.ts skips it): the card's own receipt already shows what was
+ * done, and a line under it only repeated the receipt, link and all.
  *
- * Refused while a turn is running, same as any note: the runner is the
- * only writer of a turn's own rows then. When a turn cannot start for a
- * reason that is not the chat's state — no model configured, the model
- * unusable, the chat a code space's history, or (see `stateKey` below)
- * another card from the same reply still awaiting its own decision — the
- * note is still appended on its own so the decision is not lost, and
- * `turn` is null.
+ * invariant: refused while a turn is running, same as any note: the runner is
+ * the only writer of a turn's own rows then. When a turn cannot start for a
+ * reason that is not the chat's state (no model configured, the model unusable,
+ * the chat a code space's history, or another card from the same reply still
+ * awaiting its own decision, see `stateKey`), the note is still appended on its
+ * own so the decision is not lost, and `turn` is null.
  */
 export async function recordWidgetModelContext(input: {
   session: { subject: string; roles: string[] };
   chatId: string;
   text: string;
   /**
-   * The card's own persistence key, when the card sends one along with
-   * its `ui/update-model-context` (bridge.ts). One reply can present
-   * several cards at once (a batch of assignments to review, say), and
-   * without this, deciding the first one opened a turn immediately —
-   * the model answered having seen only that one, and the SECOND
-   * decision then either opened a turn of its own (the model commenting
-   * a second time on what is, to the person, one batch of decisions) or,
-   * if the first reply was still streaming, was dropped outright by the
-   * ALREADY_RUNNING branch this replaced. With it, a decision whose
-   * sibling in the same reply is still undecided is appended but never
-   * opens a turn; only the LAST sibling to be decided does, and by then
-   * the model's own context already has every one of them as prior note
-   * rows to read — one reply, informed by all of them, instead of one
-   * reply per card.
+   * why: one reply can present several cards at once (a batch of assignments to
+   * review, say). Without the card's persistence key (bridge.ts sends it along
+   * with `ui/update-model-context`), deciding the first one opened a turn
+   * immediately: the model answered having seen only that one, and the second
+   * decision then either opened a turn of its own (the model commenting a
+   * second time on what is, to the person, one batch of decisions) or, if the
+   * first reply was still streaming, was dropped outright. With it, a decision
+   * whose sibling in the same reply is still undecided is appended but never
+   * opens a turn. Only the last sibling to be decided does, and by then the
+   * model's context has every one of them as prior note rows.
    */
   stateKey?: string;
   defer?: (task: () => Promise<void>) => void;
@@ -223,11 +202,11 @@ export async function recordWidgetModelContext(input: {
     };
   }
   switch (started.err.type) {
-    // Folded in with the reasons below rather than dropping the note
-    // outright (this branch used to return `{ok:false, reason:'turn-running'}`
-    // with nothing written at all): a turn already running when this
-    // decision lands is not this decision's fault, and losing it meant
-    // the person had to repeat themselves once the reply finished.
+    // why: a turn already running when this decision lands is not this
+    // decision's fault, so the note is tried like the reasons below. This
+    // branch used to return `{ok:false, reason:'turn-running'}` with nothing
+    // written at all, and the person had to repeat themselves once the reply
+    // finished.
     case 'ALREADY_RUNNING':
     case 'TOO_MANY_RUNNING':
     case 'NO_MODEL':
@@ -246,18 +225,15 @@ export async function recordWidgetModelContext(input: {
 }
 
 /**
- * A card that failed, told to the model (card-errors.ts): a mockup whose
- * code threw, or a preview card whose confirm tool answered with an
- * error. The card names only its tool call, the error and, for a preview
- * card, the confirm tool that failed; which tool showed it and its title
- * are read off the chat's own record of that call, so a card cannot speak
- * for another or for a call that is not in this chat.
+ * security: the card names only its tool call, the error and, for a preview
+ * card, the confirm tool that failed (card-errors.ts). Which tool showed it and
+ * its title are read off the chat's own record of that call, so a card cannot
+ * speak for another or for a call that is not in this chat.
  *
- * Written as a decision note that opens the model's turn, as a card's
- * decision is — unless the same error is already noted (nothing is
- * written), or a card error already had the model's turn since the person
- * last acted (the note waits for the next one: `cardErrorStep`). A turn
- * that cannot start leaves the note on its own, as a decision does.
+ * invariant: nothing is written when the same error is already noted. When a
+ * card error already had the model's turn since the person last acted, the note
+ * waits for the next one (`cardErrorStep`). A turn that cannot start leaves the
+ * note on its own, as a decision does.
  */
 export async function recordCardError(input: {
   session: { subject: string; roles: string[] };
@@ -306,14 +282,11 @@ export async function recordCardError(input: {
 }
 
 /**
- * True when this card shares a reply (the same `turnId` on its
- * `tool_results` row) with another decidable card that has no decision
- * recorded yet. The current card counts as decided regardless of whether
- * its own `recordWidgetDecision` write has landed — `reportDecision` and
+ * why: the current card counts as decided whether or not its own
+ * `recordWidgetDecision` write has landed. `reportDecision` and
  * `updateModelContext` fire one after the other from the same synchronous
- * handler (ui.ts's `finishDone`), but nothing guarantees which request the
- * server sees first, and by definition the fact that this call is
- * happening at all means the card is decided.
+ * handler (a card's `finishDone`), but nothing guarantees which request the
+ * server sees first, and this call happening at all means the card is decided.
  */
 async function waitingOnSiblings(chatId: string, stateKey: string): Promise<boolean> {
   const siblings = await turnWidgetStateKeys(chatId, stateKey);
@@ -323,12 +296,11 @@ async function waitingOnSiblings(chatId: string, stateKey: string): Promise<bool
 }
 
 /**
- * Every decidable card's persistence key sharing one reply with `stateKey`
- * — every `tool_results` row carrying the same `turnId` as the row this
- * card's own result lives on (one reply can run more than one round of
- * tool calls before it answers, each landing in its own `tool_results`
- * row). Null when no row carries this exact key at all — an unknown or
- * already-compacted card — which callers read as "nothing to wait on".
+ * invariant: a reply is every `tool_results` row carrying the same `turnId` as
+ * the row this card's own result lives on: one reply can run more than one
+ * round of tool calls before it answers, each landing in its own row. Null when
+ * no row carries this exact key (an unknown or already-compacted card), which
+ * callers read as "nothing to wait on".
  */
 async function turnWidgetStateKeys(chatId: string, stateKey: string): Promise<string[] | null> {
   const rows = await listMessages(chatId, await chatCipherById(chatId));
@@ -357,10 +329,8 @@ async function turnWidgetStateKeys(chatId: string, stateKey: string): Promise<st
 }
 
 /**
- * Append the card's `ui/update-model-context` text as a decision row on
- * its own, with no turn — `recordWidgetModelContext`'s fallback when a reply
- * cannot start. Refused while a turn is running, same reason: the runner
- * is the only writer of a turn's own rows then.
+ * invariant: refused while a turn is running: the runner is the only writer of
+ * a turn's own rows then.
  */
 export async function appendWidgetModelContext(input: {
   chatId: string;
@@ -393,7 +363,6 @@ export async function appendWidgetModelContext(input: {
   };
 }
 
-/** The thread's view of a decision row, as the page would read it back. */
 function noteView(row: {
   id: string;
   turnId: string | null;
@@ -421,16 +390,15 @@ function noteView(row: {
 }
 
 /**
- * A card's decision, reported once it finishes (bridge.ts's
- * `reportDecision`, sent from every widget bundle's `finishDone`). Both
- * Confirm and Cancel funnel through `finishDone`, so this is the one write
- * path for either outcome.
+ * invariant: both Confirm and Cancel funnel through a card's `finishDone`
+ * (bridge.ts's `reportDecision`), so this is the one write path for either
+ * outcome.
  *
- * `ON CONFLICT DO NOTHING`: the first report for a `state_key` wins. A
- * second report — a race between two devices, or a retry — arrives after
- * whatever it reported (a tool call, or nothing, for Cancel) already
- * happened once; overwriting the row would rewrite a receipt the model and
- * the chat may already have reacted to.
+ * why: the first report for a `state_key` wins (`ON CONFLICT DO NOTHING`). A
+ * second report, from a race between two devices or a retry, arrives after
+ * whatever it reported (a tool call, or nothing, for Cancel) already happened
+ * once. Overwriting the row would rewrite a receipt the model and the chat may
+ * already have reacted to.
  */
 export async function recordWidgetDecision(input: {
   chatId: string;
@@ -451,17 +419,15 @@ export async function recordWidgetDecision(input: {
   return { ok: true };
 }
 
-/** One card's decision, by its own persistence key — `confirmWidgetTool`'s guard. */
 export async function getWidgetDecision(stateKey: string): Promise<WidgetDecisionState | null> {
   const state = await getDataStore().chatThreads.getWidgetDecision(stateKey);
   return state === null ? null : widgetDecisionStateOf(state);
 }
 
 /**
- * Every decision recorded for one chat, by `state_key` — chat-view.ts's
- * batch read, merged onto each message's `tool_result` blocks at render
- * time so a chat opened on a new device shows every card's real state at
- * once rather than one lookup per card.
+ * why: one batch read for a chat's whole message list (chat-view.ts), so a chat
+ * opened on a new device shows every card's real state at once rather than one
+ * lookup per card.
  */
 export async function listWidgetDecisions(
   chatId: string

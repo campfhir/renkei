@@ -1,38 +1,37 @@
 /**
- * The `content_watches` read/write helpers shared by the Jira, Confluence
- * and SharePoint watch tools.
+ * security: a watch is a standing instruction ("keep this
+ * project/space/library indexed") owned by the user who created it, because
+ * the worker polls with that user's grant. A watch can only ever surface
+ * content its owner could already read, and when their grant is revoked the
+ * polling stops.
  *
- * A watch is a standing instruction — "keep this project/space/library
- * indexed" — owned by the user who created it, because the worker polls
- * with THAT user's grant. That ownership is the whole safety story: a watch
- * can only ever surface content its owner could already read, and when
- * their grant is revoked the polling simply stops.
+ * security: for SharePoint a document library is shared, so what the owner can
+ * read is not what every reader may read. Indexing is still bounded by the
+ * watcher's access, but disclosure is decided per reader by the live ACL gate
+ * at retrieval, never by this row.
  *
- * For SharePoint the ownership story stops one step short, and the
- * difference matters: a document library is shared, so what the owner can
- * read is NOT what every reader may read. Indexing is still bounded by the
- * watcher's access, but disclosure is decided per reader by the live ACL
- * gate at retrieval — never by this row.
- *
- * Nothing here calls a provider. Validating that the project, space or
- * library actually exists belongs to the connector's own tool, which
- * already has a client; this layer only owns the row.
+ * invariant: nothing here calls a provider. Checking that the project, space
+ * or library exists belongs to the connector's own tool, which already has a
+ * client; this layer only owns the row.
  */
 
 import { getDataStore } from '@renkei/db';
 
 /**
- * Matches the `knowledge_chunks.provider` each poller writes, so the ACL
- * verifier for a chunk is found by the same key that produced it.
+ * invariant: matches the `knowledge_chunks.provider` each poller writes, so
+ * the ACL verifier for a chunk is found by the same key that produced it.
  */
 export type WatchProvider = 'jira' | 'confluence' | 'sharepoint';
-/** 'drive' covers both a SharePoint document library and a personal OneDrive: both are drives, and scope_key is the driveId either way. */
+/**
+ * invariant: 'drive' covers both a SharePoint document library and a personal
+ * OneDrive: both are drives, and scope_key is the driveId either way.
+ */
 export type WatchScopeType = 'project' | 'space' | 'drive';
 
 export interface WatchOwner {
-  /** OIDC subject — the watch's owner, and the uniqueness key. */
+  /** invariant: OIDC subject: the watch's owner, and the uniqueness key. */
   subject: string;
-  /** The provider account whose grant the worker polls with. */
+  /** invariant: the provider account whose grant the worker polls with. */
   accountId: string;
 }
 
@@ -44,31 +43,34 @@ export interface WatchRecord {
   enabled: boolean;
   lastSyncedAt: Date | null;
   lastRunItems: number;
-  /** Cumulative items the SWEEP has read and enqueued. Not searchability. */
+  /**
+   * invariant: cumulative items the sweep has read and enqueued, not what is
+   * searchable.
+   */
   totalItems: number;
   /**
-   * Objects actually in the index and findable right now.
+   * invariant: objects in the index and findable right now.
    *
-   * Distinct from `totalItems`, and the distinction is not academic: the
-   * sweep counts what it handed to the queue, so a watch can read "2,000
-   * items, idle" while none of them are searchable because the embedding
-   * backlog has not reached them. During a rebuild that gap is hours wide,
-   * and reporting only the sweep's number makes a half-built index look
+   * why: the sweep counts what it handed to the queue, so a watch can read
+   * "2,000 items, idle" while none of them are searchable because the
+   * embedding backlog has not reached them. During a rebuild that gap is hours
+   * wide, and reporting only the sweep's number makes a half-built index look
    * finished.
    */
   indexedObjects: number;
-  /** Objects read but not yet embedded — the remaining work. */
+  /** invariant: objects read but not yet embedded. */
   queuedObjects: number;
   syncStatus: string;
   lastError: string | null;
 }
 
 /**
- * The metadata key each provider records its scope under: the one whose
- * value is the watch's scope key. A Jira issue carries `project` too, but
- * that is the project's NAME for reading; counting by it matched no watch
- * whose project is named anything but its key, so every such project read
- * "0 / 0 indexed" however much of it was searchable.
+ * invariant: the metadata key whose value is the watch's scope key.
+ *
+ * why: a Jira issue carries `project` too, but that is the project's name for
+ * reading. Counting by it matched no watch whose project is named anything but
+ * its key, so every such project read "0 / 0 indexed" however much of it was
+ * searchable.
  */
 const SCOPE_METADATA_KEY: Record<string, string> = {
   jira: 'projectKey',
@@ -79,26 +81,25 @@ const SCOPE_METADATA_KEY: Record<string, string> = {
 type WatchResult<T> = ({ ok: true } & T) | { ok: false; error: string };
 
 /**
- * The result shape the watch tools branch on. A store failure rejects, as a
- * query here always did; `ok: false` is kept for the callers' contract.
+ * why: a store failure rejects, as a query here always did; `ok: false` is
+ * kept for the callers' contract.
  */
 async function guarded<T>(work: () => Promise<T>): Promise<WatchResult<T>> {
   return { ok: true, ...(await work()) };
 }
 
 /**
- * Create or re-enable a watch. Re-watching an existing scope is a no-op on
- * the cursor, deliberately, so a user who unwatches and re-watches does
- * not trigger a full re-index of a large space. It also counts their
- * connection as working again, so a grant problem they just fixed puts
- * them back among the source's readers.
+ * why: re-watching an existing scope leaves the cursor alone, so a user who
+ * unwatches and re-watches does not trigger a full re-index of a large space.
+ * It also counts their connection as working again, so a grant problem they
+ * just fixed puts them back among the source's readers.
  *
- * A fresh row for a scope somebody else already has takes the source's
- * state as it stands (cursor, tallies, status): the index already holds
- * the scope's history, and the source is read once a round with one of
- * its people's connections (the worker's content-watches sweep). That is
- * how a source whose only reader's grant died is picked up by the next
- * person, with no full re-read and nothing to repair.
+ * why: a fresh row for a scope somebody else already has takes the source's
+ * state as it stands (cursor, tallies, status): the index already holds the
+ * scope's history, and the source is read once a round with one of its
+ * people's connections (the worker's content-watches sweep). That is how a
+ * source whose only reader's grant died is picked up by the next person, with
+ * no full re-read and nothing to repair.
  */
 export async function upsertWatch(
   owner: WatchOwner,
@@ -113,10 +114,11 @@ export async function upsertWatch(
 }
 
 /**
- * Stop polling a scope. This disables rather than deletes so the cursor
- * survives: re-watching later resumes from where it stopped instead of
- * re-reading the whole history. Already-indexed content stays searchable —
- * it is still gated live per read, so nothing leaks by keeping it.
+ * why: this disables rather than deletes so the cursor survives: re-watching
+ * later resumes from where it stopped instead of re-reading the whole history.
+ *
+ * security: already-indexed content stays searchable. It is still gated live
+ * per read, so nothing leaks by keeping it.
  */
 export async function disableWatch(
   owner: WatchOwner,
@@ -142,10 +144,10 @@ export async function listWatches(
     const store = getDataStore().contentWatches;
     const rows = await store.list(owner.subject, provider);
 
-    // Two grouped reads for the whole list rather than two per watch.
-    // Counted by OBJECT, not by chunk row: one issue becomes several
-    // chunks, and "1,004 indexed" meaning chunks would not line up with
-    // the page count an admin recognises.
+    // why: two grouped reads for the whole list rather than two per watch.
+    // Counted by object, not by chunk row: one issue becomes several chunks,
+    // and "1,004 indexed" meaning chunks would not line up with the page count
+    // an admin recognises.
     const counts = await store.objectCounts(provider, SCOPE_METADATA_KEY[provider] ?? 'project');
     const indexedByScope = new Map(counts.indexed.map((row) => [row.scope, row.objects]));
     const queuedByScope = new Map(counts.queued.map((row) => [row.scope, row.objects]));
@@ -160,7 +162,6 @@ export async function listWatches(
   });
 }
 
-/** One watch as a line of tool output. */
 export function watchLine(watch: WatchRecord): string {
   const label = watch.scopeLabel ? `${watch.scopeLabel} (${watch.scopeKey})` : watch.scopeKey;
   const synced = watch.lastSyncedAt

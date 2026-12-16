@@ -1,25 +1,20 @@
 /**
- * What this instance is doing right now, written down as it goes, so
- * that a death nobody announced can be explained afterwards.
+ * why: a worker that throws or is asked to stop says so. One killed
+ * outright (the machine out of memory, a crash in native code) says
+ * nothing: its log simply starts again. The first deployment at scale had
+ * exactly that, an instance restarting every time one space was used, with
+ * no line to say why. So each request is noted in a file as it begins and
+ * struck as it ends, and a start that finds requests still in it warns,
+ * once, which were under way.
  *
- * A worker that throws says so before it exits, and one asked to stop
- * says that too. One that is killed outright — by the machine running
- * out of memory, by a crash in native code — says nothing: its log
- * simply starts again. The first deployment at scale had exactly that,
- * an instance restarting every time one space was used, with no line
- * to say why.
+ * invariant: a request's beginning is written synchronously, before it is
+ * handled, because a request that kills the process at once must already
+ * be on disk. Its end is written when convenient. A clean stop leaves the
+ * file empty. The file is `<data>/instances/<instance id>.inflight.json`,
+ * this instance's own.
  *
- * So each request is noted in a small file as it begins (its verb, who
- * it is for, the checkout and path it names — never a command's or a
- * cell's text) and struck from it as it ends. A clean stop leaves the file empty. A start that finds requests
- * still in it knows the last run ended without a word while those were
- * under way, and says which — once, as a warning — before clearing it.
- *
- * The file is `<data>/instances/<instance id>.inflight.json`, this
- * instance's own. A request's beginning is written before it is handled
- * (synchronously: a request that kills the process at once must already
- * be on disk); its end is written when convenient. Messages to a
- * language server are too many to note and are left out.
+ * security: the note holds a request's verb, who it is for, and the
+ * checkout and path it names, never a command's or a cell's text.
  */
 
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
@@ -28,25 +23,24 @@ import { join } from 'node:path';
 import { isRecord } from '@renkei/guards';
 
 export interface InflightEntry {
-  /** The verb, as the URL names it: `workspaces/kernel/execute`. */
+  /** invariant: the verb as the URL names it, `workspaces/kernel/execute`. */
   op: string;
-  /** Who it is for, when the request says. */
+
   subject: string | null;
-  /** Where it points — a checkout's id, a path — when the request says. */
+  /** invariant: where it points (a checkout's id, a path); null when the request does not say. */
   detail: string | null;
-  /** When it began, ISO. */
+  /** invariant: when it began, ISO. */
   at: string;
 }
 
-/** Verbs noted nowhere: one per keystroke, and never the cause. */
+/** why: one per keystroke, too many to note, and never the cause. */
 const UNNOTED = new Set(['workspaces/lsp/send']);
 const DETAIL_MAX = 200;
 
-/** The part of a request worth having when it turns out to be the last one. */
 export function detailOf(body: Record<string, unknown>): string | null {
-  // Where it points, never what it carries: a command's text, a cell's
-  // code and a URL's query can hold a secret, and this goes to disk and
-  // to the log.
+  // security: where it points, never what it carries. A command's text, a
+  // cell's code and a URL's query can hold a secret, and this goes to disk
+  // and to the log.
   const parts: string[] = [];
   for (const key of ['id', 'path', 'glob', 'name']) {
     const value = body[key];
@@ -58,18 +52,17 @@ export function detailOf(body: Record<string, unknown>): string | null {
 let temporaries = 0;
 
 /**
- * A name beside `file` for one write: the new note is written there in
- * full and then renamed over the note, so a reader — this run's test, or
- * the next run after a death mid-write — sees the old note or the new
- * one, never a file emptied by a write still under way. Each write has
- * its own, so a write begun while another is under way cannot clobber it.
+ * why: the new note is written here in full and then renamed over the
+ * note, so a reader (this run's test, or the next run after a death
+ * mid-write) sees the old note or the new one, never a file emptied by a
+ * write still under way. Each write has its own name, so a write begun
+ * while another is under way cannot clobber it.
  */
 function temporaryFor(file: string): string {
   temporaries += 1;
   return `${file}.${process.pid}.${temporaries}.tmp`;
 }
 
-/** Replace `file` with `content` all at once. Throws as a write would. */
 function replaceSync(file: string, content: string): void {
   const temporary = temporaryFor(file);
   try {
@@ -100,7 +93,6 @@ export class Inflight {
 
   constructor(private readonly file: string | null) {}
 
-  /** Note a request as begun; call what comes back when it has been answered. */
   begin(op: string, subject: string, body: Record<string, unknown>): () => void {
     if (!this.file || UNNOTED.has(op)) return () => undefined;
     const id = this.nextId++;
@@ -110,12 +102,12 @@ export class Inflight {
       detail: detailOf(body),
       at: new Date().toISOString(),
     });
-    // Before it is handled: if this is the request that ends the process,
-    // it is already written down.
+    // why: before it is handled, so if this is the request that ends the
+    // process, it is already written down.
     try {
       replaceSync(this.file, this.serialized());
     } catch {
-      // A disk that cannot be written is no reason to refuse the request.
+      // why: a disk that cannot be written is no reason to refuse the request.
     }
     let ended = false;
     return () => {
@@ -126,7 +118,6 @@ export class Inflight {
     };
   }
 
-  /** What is under way now. */
   current(): InflightEntry[] {
     return [...this.entries.values()];
   }
@@ -135,7 +126,7 @@ export class Inflight {
     return JSON.stringify(this.current());
   }
 
-  /** An end is written when the last write is done, the latest state winning. */
+  /** invariant: one write at a time; an end is written when the last write is done, the latest state winning. */
   private persistSoon(): void {
     const file = this.file;
     if (!file) return;
@@ -154,24 +145,23 @@ export class Inflight {
       });
   }
 
-  /** Resolves once the note on disk says what is under way now: no write left to make. */
   async settled(): Promise<void> {
     while (this.writing) await this.writing;
   }
 
-  /** A clean stop: nothing was under way that anyone need hear about. */
+  /** invariant: after a clean stop the note is empty, so the next start has nothing to report. */
   clear(): void {
     this.entries.clear();
     if (!this.file) return;
     try {
       replaceSync(this.file, '[]');
     } catch {
-      // Nothing to add.
+      // why: nothing to add; a stop goes on whether or not the note was cleared.
     }
   }
 }
 
-/** Where an instance keeps its note, made ready; null when the directory cannot be made. */
+/** invariant: null when the directory cannot be made. */
 export function inflightFile(dataRoot: string, instance: string): string | null {
   const directory = join(dataRoot, 'instances');
   try {
@@ -179,15 +169,13 @@ export function inflightFile(dataRoot: string, instance: string): string | null 
   } catch {
     return null;
   }
-  // An instance's name is a hostname; nothing in it may leave the directory.
+  // security: an instance's name is a hostname; nothing in it may leave the directory.
   return join(directory, `${instance.replace(/[^A-Za-z0-9._-]/g, '_')}.inflight.json`);
 }
 
 /**
- * What the last run of this instance left under way — the requests it
- * was handling when it ended without saying so — and the note cleared
- * for this run. Empty after a clean stop, a first start, or a note that
- * cannot be read.
+ * invariant: reading the note clears it for this run. Empty after a clean
+ * stop, a first start, or a note that cannot be read.
  */
 export function takePreviousInflight(file: string | null): InflightEntry[] {
   if (!file) return [];
@@ -200,7 +188,7 @@ export function takePreviousInflight(file: string | null): InflightEntry[] {
   try {
     replaceSync(file, '[]');
   } catch {
-    // Reported again next start, then; better twice than not at all.
+    // why: reported again next start, then; better twice than not at all.
   }
   let value: unknown;
   try {
@@ -222,7 +210,6 @@ export function takePreviousInflight(file: string | null): InflightEntry[] {
   return entries;
 }
 
-/** The warning's sentence about one request: its verb, who it is for, where it points, since when. */
 export function describeInflight(entry: InflightEntry): string {
   const who = entry.subject ? ` for ${entry.subject}` : '';
   const what = entry.detail ? ` (${entry.detail})` : '';

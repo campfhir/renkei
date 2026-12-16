@@ -1,20 +1,18 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Guards for the Outlook attachment tools. The interesting behavior is
- * the branching: inline images hidden by default, textual formats decoded
- * to readable text, binary formats bounded rather than dumped into
- * context, and the two non-file attachment kinds (reference/item) handled
- * instead of silently returning nothing.
+ * invariant: inline images are hidden by default, textual formats are
+ * decoded to readable text, binary formats are bounded rather than dumped
+ * into context, and the two non-file attachment kinds (reference/item) are
+ * handled instead of silently returning nothing.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the fetcher this stand-in delegate hands out sends through global
+// fetch (the Graph stub each test installs) with no Authorization of its
+// own, since the real delegate attaches that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -66,9 +64,8 @@ jest.mock('@/lib/logger', () => ({
 }));
 
 import { registerOutlookTools } from './index';
-// oauthGraphAuth, not a stub: this file already mocks the delegate client
-// to serve a fake grant, so the real resolution path is exercised the same
-// way the rest of this suite's fetch mocking is.
+// why: oauthGraphAuth, not a stub. This file already mocks the delegate
+// client to serve a fake grant, so the real resolution path is exercised.
 import { oauthGraphAuth } from '../graph/graph-auth';
 
 type ToolResult = {
@@ -78,14 +75,14 @@ type ToolResult = {
 };
 type ToolHandler = (args: Record<string, unknown>) => Promise<ToolResult>;
 
-/** Response bodies keyed by a substring of the requested URL. */
+/** invariant: keyed by a substring of the requested URL. */
 let routes: { match: string; body: Record<string, unknown> }[] = [];
 
 beforeEach(() => {
   routes = [];
   global.fetch = (async (url: string, init?: RequestInit) => {
     const target = String(url);
-    // Batch requests carry their sub-request urls in the payload.
+    // vendor: batch requests carry their sub-request urls in the payload.
     if (target.endsWith('/$batch')) {
       const payload = JSON.parse(String(init?.body ?? '{}')) as {
         requests: { id: string; url: string }[];
@@ -232,7 +229,7 @@ describe('outlook_get_attachment', () => {
     const result = await tool('outlook_get_attachment', { messageId: 'm1', attachmentId: 'a1' });
     expect(textOf(result)).toContain('The vendor agreement renews in March.');
     expect(textOf(result)).not.toContain('base64');
-    // Word is not page-renderable by the providers, so no document rides along.
+    // vendor: Word is not page-renderable by the providers, so no document rides along.
     expect(result._meta).toBeUndefined();
   });
 
@@ -251,8 +248,8 @@ describe('outlook_get_attachment', () => {
       },
     ];
     const result = await tool('outlook_get_attachment', { messageId: 'm1', attachmentId: 'a1' });
-    // Extraction of garbage bytes fails, but the document itself still rides
-    // for the agent engine to show the model — so this is NOT an error.
+    // why: extraction of garbage bytes fails, but the document itself still
+    // rides for the agent engine to show the model, so this is not an error.
     expect(result.isError).not.toBe(true);
     expect(textOf(result)).toContain('attached for direct viewing');
     const docs = result._meta?.renkeiDocuments;
@@ -288,7 +285,7 @@ describe('outlook_get_attachment', () => {
   });
 
   it('falls back to extraction alone for a PDF over the attach ceiling', async () => {
-    // >10MB of actual bytes: too big to page-render, and too big to parse.
+    // why: over 10MB of actual bytes is too big to page-render, and too big to parse.
     const big = Buffer.alloc(11_000_000, 0x41).toString('base64');
     routes = [
       {

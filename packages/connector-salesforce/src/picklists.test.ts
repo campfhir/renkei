@@ -40,7 +40,7 @@ describe('global value sets', () => {
       ['East', true, undefined],
     ]);
     expect(merged.rows.map((r) => r.label)).toEqual(['Add value', 'Stop offering', 'Default']);
-    // The read is untouched.
+    // invariant: the merge leaves what was read untouched.
     expect(set.customValue).toHaveLength(2);
   });
 

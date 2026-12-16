@@ -1,11 +1,8 @@
 /**
- * Tests for token endpoint client authentication.
- *
- * The bug these guard against: registration handed clients
- * `token_endpoint_auth_method: "client_secret_basic"`, the token endpoint read
- * credentials only from the request body, and a client that followed
- * instructions got `invalid_request`. Anything that only accepts one of the two
- * placements reintroduces it.
+ * why: registration handed clients `token_endpoint_auth_method:
+ * "client_secret_basic"`, the token endpoint read credentials only from the
+ * request body, and a client that followed instructions got `invalid_request`.
+ * Anything that only accepts one of the two placements reintroduces that bug.
  */
 
 import { readClientCredentials, verifyClientSecret } from './oauth-client-auth';
@@ -64,8 +61,8 @@ describe('readClientCredentials', () => {
   });
 
   it('keeps the raw halves when a client did not percent-encode them', () => {
-    // A bare '%' makes decodeURIComponent throw; rejecting outright would lock
-    // out clients that skip the encoding step, which many do.
+    // vendor: a bare '%' makes decodeURIComponent throw. Rejecting outright
+    // would lock out clients that skip the encoding step, which many do.
     const header = `Basic ${Buffer.from('client-1:100%pure').toString('base64')}`;
 
     expect(readClientCredentials(header, {})?.clientSecret).toBe('100%pure');
@@ -105,9 +102,9 @@ describe('verifyClientSecret', () => {
   });
 
   it('reports a row that cannot authenticate anyone, separately from a mismatch', () => {
-    // What a NULL column, or client_secret_hash missing because migration 012
-    // has not run, arrives as. This used to throw inside Buffer.from and
-    // surface at the token endpoint as a 500.
+    // why: undefined is what a NULL column, or client_secret_hash missing
+    // because migration 012 has not run, arrives as. This used to throw inside
+    // Buffer.from and surface at the token endpoint as a 500.
     expect(check(undefined, 'secret-1')).toBe('unusable');
     expect(check(null, 'secret-1')).toBe('unusable');
     expect(check('', 'secret-1')).toBe('unusable');

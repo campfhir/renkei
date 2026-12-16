@@ -1,13 +1,11 @@
 /**
- * The Microsoft (Entra) app registration, from the database.
+ * invariant: connector 'microsoft' is the Entra app registration
+ * (portal.azure.com, App registrations, Web platform, delegated Graph
+ * permissions) through which a user grants Renkei their own Outlook access.
+ * Client id, directory (tenant) id and scopes are settings; the client secret
+ * is sealed with the deployment key.
  *
- * Connector 'microsoft': the Entra app registration (portal.azure.com →
- * App registrations, Web platform, delegated Graph permissions) through
- * which a user grants Renkei their own Outlook access. Client id, directory
- * (tenant) id and scopes are settings; the client secret is sealed with the
- * deployment key.
- *
- * directoryTenantId is required rather than defaulted to `common`: this is
+ * why: directoryTenantId is required rather than defaulted to `common`. This is
  * a single-org deployment (RENKEI.md Decision #5), and the org-specific
  * authority is what keeps personal Microsoft accounts out.
  */
@@ -18,9 +16,10 @@ import { logger } from '@/lib/logger';
 
 export const MICROSOFT_CONNECTOR = 'microsoft';
 
-// The scope catalog lives in microsoft-scopes.ts (pure data, client-importable
-// — the admin form renders it as checkboxes); re-exported here for the server
-// routes that already import it from this module.
+// why: the scope catalog lives in microsoft-scopes.ts, pure data a client
+// component can import (the admin form renders it as checkboxes). It is
+// re-exported here for the server routes that already import it from this
+// module.
 import { DEFAULT_MICROSOFT_SCOPES } from '@/lib/microsoft-scopes';
 export { DEFAULT_MICROSOFT_SCOPES };
 
@@ -32,7 +31,7 @@ export interface MicrosoftApp {
   redirectUri: string;
 }
 
-/** The tenant's Entra app registration, or null when not (fully) configured. */
+/** invariant: null when the registration is not fully configured. */
 export async function getMicrosoftApp(origin: string): Promise<MicrosoftApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

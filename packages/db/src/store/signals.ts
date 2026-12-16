@@ -1,20 +1,22 @@
 /**
- * The in-process notify of a queue table: what a consumer running in the
- * same process as the producer waits on instead of its poll interval. The
- * browser suite's server enqueues from its routes and runs the agents
- * worker and the event dispatcher beside them (apps/web/lib/embedded-workers.ts),
- * so "Run now" starts a run at once. A worker in a process of its own
- * never hears these and polls as before.
+ * why: a consumer in the same process as the producer waits on this
+ * instead of its poll interval. The browser suite's server enqueues from
+ * its routes and runs the agents worker and the event dispatcher beside
+ * them (apps/web/lib/embedded-workers.ts), so "Run now" starts a run at
+ * once.
  *
- * Anchored on globalThis, as the registry is: Next evaluates this package
- * once per compilation graph, and the routes' enqueue must wake the
- * waiters instrumentation started.
+ * invariant: a worker in a process of its own never hears these and polls
+ * as before.
+ *
+ * vendor: Next evaluates this package once per compilation graph, so the
+ * state is anchored on globalThis, as the registry is: the routes' enqueue
+ * must wake the waiters instrumentation started.
  */
 
 export interface QueueSignal {
-  /** How many times the queue has been woken; read before claiming. */
+  /** invariant: how many times the queue has been woken; read it before claiming. */
   readonly version: number;
-  /** Resolve once the version passes `since`, or after `timeoutMs`, whichever is first. */
+
   wait(since: number, timeoutMs: number): Promise<void>;
 }
 
@@ -38,7 +40,6 @@ function stateOf(table: string): SignalState {
   return state;
 }
 
-/** Something was put on `table` (or made ready again): wake whoever waits on it here. */
 export function wakeQueue(table: string): void {
   const state = stateOf(table);
   state.version += 1;

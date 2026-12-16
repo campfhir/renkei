@@ -1,8 +1,3 @@
-/**
- * The note an instance keeps of what it is doing, and what the next run
- * makes of a note that was never cleared.
- */
-
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -32,7 +27,7 @@ describe('while it runs', () => {
   it('a request is on disk before it is handled, and off it once answered', async () => {
     const inflight = new Inflight(file);
     const done = inflight.begin('workspaces/find', 'code-space:p1', { id: 'ws-1', glob: '**/*' });
-    // Synchronously: a request that ends the process at once is already written.
+    // why: written synchronously: a request that ends the process at once is already on disk.
     expect(onDisk()).toMatchObject([
       { op: 'workspaces/find', subject: 'code-space:p1', detail: 'id: ws-1, glob: **/*' },
     ]);
@@ -50,7 +45,7 @@ describe('while it runs', () => {
       'workspaces/kernel/execute',
     ]);
     first();
-    first(); // Ending twice is ending once.
+    first(); // why: ending twice is ending once.
     await inflight.settled();
     expect(onDisk().map((entry) => entry.op)).toEqual(['workspaces/kernel/execute']);
     second();
@@ -67,7 +62,7 @@ describe('while it runs', () => {
       );
       for (const end of ends) {
         end();
-        // A reader while the end's write is under way: the old note or the new one.
+        // why: a reader while the end's write is under way sees the old note or the new one.
         await new Promise((resolve) => setImmediate(resolve));
         reads.push(onDisk());
       }
@@ -75,7 +70,7 @@ describe('while it runs', () => {
     await inflight.settled();
     expect(reads.every((note) => Array.isArray(note))).toBe(true);
     expect(onDisk()).toEqual([]);
-    // Nothing is left beside it.
+
     expect(readdirSync(join(dir, 'instances'))).toEqual(['sandbox-4.inflight.json']);
   });
 
@@ -122,7 +117,6 @@ describe('while it runs', () => {
 
 describe('the next run', () => {
   it('finds what the last one was doing when it ended without a word, once', () => {
-    // The last run: two requests under way, then killed — no end, no clear.
     const last = new Inflight(file);
     last.begin('workspaces/kernel/execute', 'code-space:p1', {
       id: 'ws-1',
@@ -138,7 +132,7 @@ describe('the next run', () => {
     expect(describeInflight(found[0]!)).toMatch(
       /^workspaces\/kernel\/execute for code-space:p1 \(id: ws-1, path: notebooks\/xcure_pipeline\.ipynb\) since \d{4}-/
     );
-    // Said once: the note is cleared for this run.
+
     expect(takePreviousInflight(file)).toEqual([]);
   });
 

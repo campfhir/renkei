@@ -1,13 +1,10 @@
 /**
- * What is done to a project, by a person or by a bot acting for one:
- * the plan changed, a deliverable moved along, handed to a bot, handed
- * in, signed off or sent back, the charter written and answered. The
- * project's routes and the bots' tools (lib/mcp-tools/projects) both
- * end here, so a bot is held to exactly what its person may do
+ * why: the project's routes and the bots' tools (lib/mcp-tools/projects)
+ * both end here, so a bot is held to exactly what its person may do
  * (roles.ts, charter.ts, sign-off.ts, bots.ts say what that is).
  *
- * Each answers done, or the refusal to pass on: a status, a code and
- * the sentence.
+ * invariant: each answers done, or the refusal to pass on: a status, a
+ * code and the sentence.
  */
 
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
@@ -94,13 +91,12 @@ import { readTicket, ticketKeyOf, ticketRefusal, TICKETS_MAX, type TicketsView }
 import { writeUpdate } from './update-draft';
 import { canPostUpdates, readUpdateText, updateFacts, updatePeriod } from './updates';
 
-/** Who is acting on a project: a person on it, or one of their bots for them. */
 export interface ProjectActor {
-  /** The person: the one at the keyboard, or the bot's. */
+  /** invariant: the person: the one at the keyboard, or the bot's. */
   subject: string;
   role: ProjectRole;
   project: ProjectRecord;
-  /** The bot acting for them; null when it is the person themselves. */
+  /** invariant: null when it is the person themselves. */
   bot: { agentId: string; name: string } | null;
 }
 
@@ -135,13 +131,13 @@ async function personName(subject: string): Promise<string> {
   return identity?.displayName || identity?.email || 'Someone';
 }
 
-/** Who did it, as a headline says it: "Ada Lovelace", or "Writer, for Ada Lovelace". */
+/** example: "Ada Lovelace", or "Writer, for Ada Lovelace". */
 async function nameOf(actor: ProjectActor): Promise<string> {
   const person = await personName(actor.subject);
   return actor.bot ? `${actor.bot.name}, for ${person}` : person;
 }
 
-/** What a notification about this actor's step starts from; a bot's person hears of it too. */
+/** invariant: a bot's person hears of its step too. */
 const told = (actor: ProjectActor, refUrl: string) => ({
   actorSubject: actor.subject,
   tellActor: actor.bot !== null,
@@ -149,7 +145,6 @@ const told = (actor: ProjectActor, refUrl: string) => ({
   refUrl,
 });
 
-/** The project's seal as the actor, or the refusal when its key does not open for them. */
 async function sealer(
   actor: ProjectActor
 ): Promise<{ ok: true; seal: (text: string) => string } | Refused> {
@@ -170,12 +165,10 @@ async function sealer(
   };
 }
 
-// ——— a bot starting on work ———
-
 /**
- * Start a bot on a deliverable that was handed to it. Best effort: the
- * step that led here has been made, and a bot that could not be started
- * is a line in the log and nothing under "Work so far".
+ * why: best effort: the step that led here has been made, and a bot that
+ * could not be started is a line in the log and nothing under "Work so
+ * far".
  */
 async function startBot(
   actor: ProjectActor,
@@ -227,9 +220,9 @@ async function startBot(
 }
 
 /**
- * A deliverable has just become `ownerSubject`'s: when their rule is
- * that their bots take the lead, hand it to the one it suits and start
- * it.
+ * invariant: called when a deliverable has just become `ownerSubject`'s.
+ * Only when their rule is that their bots take the lead is it handed to
+ * the one it suits.
  */
 async function leadOn(
   actor: ProjectActor,
@@ -257,14 +250,13 @@ async function leadOn(
   await startBot(actor, deliverableId, agentId, PICKUP_ASK);
 }
 
-// ——— the plan ———
-
 /**
- * Change the project itself: its name, goal and target date (whoever
- * changes the plan), its sponsors and how many of them a charter needs
- * (the project manager). A sponsor is someone on the project; fewer
- * sponsors, or an easier rule, can be enough for a charter that was
- * waiting.
+ * invariant: name, goal and target date are for whoever changes the plan;
+ * sponsors and how many of them a charter needs are the project
+ * manager's. A sponsor is someone on the project.
+ *
+ * why: fewer sponsors, or an easier rule, can be enough for a charter that
+ * was waiting.
  */
 export async function changeProject(actor: ProjectActor, body: unknown): Promise<Done> {
   if (!canChangePlan(actor.role))
@@ -300,7 +292,7 @@ export async function changeProject(actor: ProjectActor, body: unknown): Promise
   return { ok: true };
 }
 
-/** Delete the project, with its plan, charter and people (the project manager). Its key goes with it. */
+/** invariant: the project manager's alone. The project's key goes with it. */
 export async function deleteProject(actor: ProjectActor): Promise<Done> {
   if (!canManagePeople(actor.role))
     return refuse(403, 'read-only', 'Only the project manager deletes the project.');
@@ -308,8 +300,6 @@ export async function deleteProject(actor: ProjectActor): Promise<Done> {
   await deleteProjectKey(actor.project.id);
   return { ok: true };
 }
-
-// ——— people and their bots ———
 
 async function membersOf(projectId: string) {
   const members = await getDataStore().projects.listMembers([projectId]);
@@ -319,9 +309,8 @@ async function membersOf(projectId: string) {
 }
 
 /**
- * Put a person on the project, or change their role (the project
- * manager). People come from the organization's directory only; the
- * project's key is wrapped for them.
+ * invariant: the project manager's. People come from the organization's
+ * directory only; the project's key is wrapped for them.
  */
 export async function putMember(
   actor: ProjectActor,
@@ -347,9 +336,9 @@ export async function putMember(
 }
 
 /**
- * Take a person off the project (the project manager, or the person
- * themselves). Their copy of the key is forgotten; when the person who
- * started it goes, it becomes a remaining manager's.
+ * invariant: the project manager's, or the person's own. Their copy of the
+ * key is forgotten; when the person who started the project goes, it
+ * becomes a remaining manager's.
  */
 export async function removeMember(actor: ProjectActor, subject: string): Promise<Done> {
   if (!subject) return invalid('Say who to take off the project.');
@@ -367,8 +356,8 @@ export async function removeMember(actor: ProjectActor, subject: string): Promis
 }
 
 /**
- * Bring one of the person's own bots into the project, saying what it is
- * there for (`focus`); a bot already on it has its focus said again.
+ * invariant: only the person's own bots. `focus` says what the bot is
+ * there for; a bot already on the project has its focus said again.
  */
 export async function bringBot(
   actor: ProjectActor,
@@ -392,7 +381,9 @@ export async function bringBot(
   return { ok: true, agentId, name: bot.name };
 }
 
-/** The person's own rule on this project: work given to them goes straight to one of their bots. */
+/**
+ * invariant: the person's own rule on this project: work given to them goes straight to one of their bots.
+ */
 export async function setBotsLead(
   actor: ProjectActor,
   body: unknown
@@ -405,7 +396,7 @@ export async function setBotsLead(
   return { ok: true, lead };
 }
 
-/** Take a bot off (whoever brought it in, or the project manager); it stops its work here. */
+/** invariant: whoever brought the bot in, or the project manager; it stops its work here. */
 export async function removeBot(actor: ProjectActor, body: unknown): Promise<Done> {
   const agentId = readBot(body);
   const store = getDataStore();
@@ -447,7 +438,7 @@ export async function changeMilestone(
   return updated ? { ok: true } : NO_MILESTONE;
 }
 
-/** Remove a milestone with its deliverables (whoever changes the plan). */
+/** invariant: a milestone's deliverables go with it. */
 export async function removeMilestone(actor: ProjectActor, milestoneId: string): Promise<Done> {
   if (!canChangePlan(actor.role)) return PLAN_ONLY;
   if (!isUuid(milestoneId)) return NO_MILESTONE;
@@ -474,14 +465,13 @@ export async function addDeliverable(
   return { ok: true, deliverableId };
 }
 
-// ——— one deliverable ———
-
 /**
- * Change a deliverable: `{ sendBack: note }` sends it back, `{ helper }`
- * hands it to one of its owner's bots (or takes it back), anything else
- * is a change to its name, date, owner, status or what done looks like.
- * `decides` false is a caller that may move work along but not judge it:
- * it cannot make a deliverable done or open a done one again.
+ * example: `{ sendBack: note }` sends it back, `{ helper }` hands it to one
+ * of its owner's bots (or takes it back), anything else is a change to its
+ * name, date, owner, status or what done looks like.
+ *
+ * invariant: `decides` false is a caller that may move work along but not
+ * judge it: it cannot make a deliverable done or open a done one again.
  */
 export async function changeDeliverable(
   actor: ProjectActor,
@@ -527,7 +517,7 @@ export async function changeDeliverable(
       to: [deliverable.ownerSubject],
       headline: `${await nameOf(actor)} sent “${deliverable.name}” back with a note`,
     });
-    // The bot that did the work puts right what the note says.
+    // why: the bot that did the work puts right what the note says.
     if (deliverable.helperAgentId)
       await startBot(actor, deliverableId, deliverable.helperAgentId, returnedAsk(sentBack.value));
     return { ok: true };
@@ -570,7 +560,7 @@ export async function changeDeliverable(
   const patch: DeliverablePatch = { ...change };
   const handedOn =
     change.ownerSubject !== undefined && change.ownerSubject !== deliverable.ownerSubject;
-  // A bot works on what was given to its person: it does not follow the work to someone else.
+  // why: a bot works on what was given to its person: it does not follow the work to someone else.
   if (handedOn) patch.helperAgentId = null;
   if (doneWhen !== undefined) {
     const sealing = await sealer(actor);
@@ -603,7 +593,6 @@ export async function changeDeliverable(
   return { ok: true };
 }
 
-/** Remove a deliverable from the plan (whoever changes the plan). */
 export async function removeDeliverable(actor: ProjectActor, deliverableId: string): Promise<Done> {
   if (!canChangePlan(actor.role)) return PLAN_ONLY;
   const deleted =
@@ -613,9 +602,8 @@ export async function removeDeliverable(actor: ProjectActor, deliverableId: stri
 }
 
 /**
- * Ask the bot helping with a deliverable for more (the person who
- * brought it in): a run of the bot on their accounts, what was typed
- * kept sealed under the project's key.
+ * invariant: for the person who brought the bot in: a run of the bot on
+ * their accounts, what was typed kept sealed under the project's key.
  */
 export async function askBot(
   actor: ProjectActor,
@@ -656,7 +644,7 @@ export async function askBot(
   return { ok: true, runId: asked.runId };
 }
 
-/** A new version of the charter, as a draft; its id. */
+/** invariant: a new version starts as a draft; the answer is its id. */
 export async function writeCharter(
   actor: ProjectActor,
   body: unknown
@@ -679,11 +667,7 @@ export async function writeCharter(
     : refuse(409, 'refused', 'A version is already being written. One at a time.');
 }
 
-/**
- * The version being written: its text changed, or a step taken with it
- * (`{ step }`: send, approve, override, sendBack with a note).
- */
-/** Withdraw the draft being written (its author, or whoever changes the plan). */
+/** invariant: its author, or whoever changes the plan. */
 export async function withdrawCharter(actor: ProjectActor, charterId: string): Promise<Done> {
   const project = await loadProject(actor.subject, actor.project.id);
   if (!project) return NO_PROJECT;
@@ -805,8 +789,8 @@ export async function changeCharter(
 const NO_REQUEST = refuse(404, 'not-found', 'No such request');
 
 /**
- * Ask for something on the project. Anyone on it may; it goes to
- * whoever runs the plan and becomes nothing until they answer.
+ * invariant: anyone on the project may ask; it goes to whoever runs the
+ * plan and becomes nothing until they answer.
  */
 export async function sendRequest(
   actor: ProjectActor,
@@ -835,9 +819,9 @@ export async function sendRequest(
 }
 
 /**
- * Answer a request: take it on as a deliverable under a milestone,
- * answer it with a note, or decline it with one. Whoever runs the plan
- * answers, once; the person who asked is told.
+ * invariant: whoever runs the plan answers, once: taken on as a
+ * deliverable under a milestone, answered with a note, or declined with
+ * one. The person who asked is told.
  */
 export async function answerRequest(
   actor: ProjectActor,
@@ -894,16 +878,14 @@ export async function answerRequest(
   return { ok: true, deliverableId };
 }
 
-// ——— updates ———
-
 const NO_UPDATE = refuse(404, 'not-found', 'No such draft of an update');
 const UPDATES_ONLY = refused('The project manager or product owner writes the project’s updates.');
 
 /**
- * Write the project's draft update, replacing the one it had: with
- * `{ text }` as given, otherwise from the plan and the last days'
- * work. It reaches nobody until a person posts it; a bot that drafted
- * one tells its person it is waiting.
+ * invariant: replaces the draft the project had: `{ text }` as given,
+ * otherwise from the plan and the last days' work. It reaches nobody until
+ * a person posts it; a bot that drafted one tells its person it is
+ * waiting.
  */
 export async function draftUpdate(
   actor: ProjectActor,
@@ -942,9 +924,10 @@ export async function draftUpdate(
 }
 
 /**
- * The draft update: `{ text }` saves it as edited; `{ post: true }`
- * (with the text as it stands on screen) posts it to everyone on the
- * project. Posting is a person's.
+ * example: `{ text }` saves it as edited; `{ post: true }` (with the text
+ * as it stands on screen) posts it to everyone on the project.
+ *
+ * invariant: posting is a person's.
  */
 export async function changeUpdate(
   actor: ProjectActor,
@@ -993,7 +976,6 @@ export async function changeUpdate(
   return { ok: true };
 }
 
-/** Throw the draft update away. */
 export async function discardUpdate(actor: ProjectActor, updateId: string): Promise<Done> {
   if (!canPostUpdates(actor.role)) return UPDATES_ONLY;
   if (!isUuid(updateId)) return NO_UPDATE;
@@ -1005,9 +987,9 @@ const NO_FILE = refuse(404, 'not-found', 'No such file');
 const FILES_ONLY = refused('Stakeholders read the project’s files but do not change them.');
 
 /**
- * Put a file of the person's (their own, or one shared with them to
- * use) on the project. Its key is wrapped under the project's, so
- * everyone on the project opens it.
+ * invariant: a file of the person's own, or one shared with them to use.
+ * Its key is wrapped under the project's, so everyone on the project
+ * opens it.
  */
 export async function addFile(actor: ProjectActor, body: unknown): Promise<Done> {
   if (!canKeepFiles(actor.role)) return FILES_ONLY;
@@ -1033,8 +1015,8 @@ export async function addFile(actor: ProjectActor, body: unknown): Promise<Done>
 }
 
 /**
- * Take a file off the project. The file itself stays where it is kept:
- * in its owner's library, or in SharePoint.
+ * invariant: the file itself stays where it is kept: in its owner's
+ * library, or in SharePoint.
  */
 export async function removeFile(actor: ProjectActor, fileId: string): Promise<Done> {
   if (!canKeepFiles(actor.role)) return FILES_ONLY;
@@ -1047,10 +1029,10 @@ export async function removeFile(actor: ProjectActor, fileId: string): Promise<D
 }
 
 /**
- * Say what one of the project's SharePoint files is about: a title, a
- * description, tags. The title is written to the file's Title column in
- * SharePoint when the person can write there; the rest is the project's
- * own. A file kept in Renkei is described in the library.
+ * invariant: the title is written to the file's Title column in
+ * SharePoint when the person can write there; the description and tags
+ * are the project's own. A file kept in Renkei is described in the
+ * library.
  */
 export async function editFileDetails(
   actor: ProjectActor,
@@ -1093,7 +1075,7 @@ const FOLDER_ONLY = refused('Only the project manager says where the project’s
 const NOT_A_BOT = refused('Where a project’s files are kept is for a person to choose.');
 const noSharePoint = (error: string): Refused => refuse(409, 'no-sharepoint', error);
 
-/** The project manager's SharePoint, to choose a folder with; a bot chooses none. */
+/** invariant: the project manager's SharePoint; a bot chooses no folder. */
 async function folderAccess(actor: ProjectActor) {
   if (!canSetFolder(actor.role)) return FOLDER_ONLY;
   if (actor.bot) return NOT_A_BOT;
@@ -1101,7 +1083,6 @@ async function folderAccess(actor: ProjectActor) {
   return typeof auth === 'string' ? noSharePoint(auth) : { ok: true as const, auth };
 }
 
-/** The sites, libraries or folders the project manager is choosing among, as SharePoint shows them. */
 export async function folderChoices(
   actor: ProjectActor,
   question: FolderQuestion
@@ -1112,10 +1093,7 @@ export async function folderChoices(
   return found.ok ? { ok: true, options: found.value } : refuse(502, 'sharepoint', found.error);
 }
 
-/**
- * Keep the project's files in a SharePoint folder from now on. Whoever
- * chooses it must be able to write there themselves.
- */
+/** invariant: whoever chooses the folder must be able to write there themselves. */
 export async function setFolder(
   actor: ProjectActor,
   body: unknown
@@ -1140,7 +1118,7 @@ export async function setFolder(
       folderId: folder.folderId,
     }
   );
-  // The files the project already kept in Renkei follow, in the background.
+  // why: the files the project already kept in Renkei follow, in the background.
   await moveFiles(actor);
   return {
     ok: true,
@@ -1154,8 +1132,7 @@ export async function setFolder(
 }
 
 /**
- * Move the files a project still keeps in Renkei into its SharePoint
- * folder: one background transfer each, written as the project manager
+ * invariant: one background transfer each, written as the project manager
  * who asks (lib/transfers; the worker swaps each file for its pointer
  * when it has arrived, handlers/project-file-arrived.ts). A file already
  * on its way is left alone, a paused move of the asker's own carries on,
@@ -1221,7 +1198,7 @@ export async function moveFiles(actor: ProjectActor): Promise<Done<{ started: nu
   return { ok: true, started };
 }
 
-/** Go back to keeping new files in Renkei. What is in SharePoint stays there, and on the project. */
+/** invariant: what is in SharePoint stays there, and on the project. */
 export async function clearFolder(actor: ProjectActor): Promise<Done> {
   if (!canSetFolder(actor.role)) return FOLDER_ONLY;
   if (actor.bot) return NOT_A_BOT;
@@ -1237,9 +1214,9 @@ export async function clearFolder(actor: ProjectActor): Promise<Done> {
 }
 
 /**
- * Add a file to a project that keeps its files in SharePoint: it goes
- * into the project's folder as the person adding it, and the project
- * keeps a pointer to it. Nothing of it is kept in Renkei.
+ * invariant: the file goes into the project's folder as the person adding
+ * it, and the project keeps a pointer to it. Nothing of it is kept in
+ * Renkei.
  */
 export async function uploadFile(
   actor: ProjectActor,
@@ -1284,7 +1261,6 @@ export async function uploadFile(
   return { ok: true, fileId, filename: uploaded.value.filename };
 }
 
-/** The deliverable a ticket is being tied to or taken off, or why the actor may not. */
 async function ticketsOf(
   actor: ProjectActor,
   deliverableId: string
@@ -1306,9 +1282,8 @@ async function ticketsOf(
 }
 
 /**
- * Tie a deliverable to a Jira or Service Management ticket, by its key
- * or its link. The ticket is not looked up first: someone may tie one
- * they cannot open themselves.
+ * why: the ticket is not looked up first: someone may tie one they cannot
+ * open themselves.
  */
 export async function linkTicket(
   actor: ProjectActor,
@@ -1328,7 +1303,7 @@ export async function linkTicket(
   return { ok: true, key };
 }
 
-/** Take a ticket off a deliverable. Nothing changes in Jira. */
+/** invariant: nothing changes in Jira. */
 export async function unlinkTicket(
   actor: ProjectActor,
   deliverableId: string,
@@ -1343,7 +1318,7 @@ export async function unlinkTicket(
   return removed ? { ok: true } : refuse(404, 'not-found', 'No such ticket on this deliverable');
 }
 
-/** A deliverable's tickets, each as Jira shows it to the actor today. */
+/** invariant: each ticket as Jira shows it to the actor today. */
 export async function readTickets(
   actor: ProjectActor,
   deliverableId: string
@@ -1365,7 +1340,7 @@ export async function readTickets(
   };
 }
 
-/** What a sealed field of the project says, as the actor; null when its key does not open. */
+/** invariant: null when the project's key does not open for the actor. */
 export async function openAs(actor: ProjectActor, stored: string | null): Promise<string | null> {
   if (stored === null) return null;
   const cipher = await projectCipher(actor.project, actor.subject);

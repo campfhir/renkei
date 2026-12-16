@@ -1,26 +1,29 @@
 /**
- * How the code tools read in a chat's transcript: a plain name for each,
- * and for the clone step — the runner's own, not the model's — the
- * sentence forms a person expects ("Cloning the repository…", "Cloned
- * the repository"). Anything unnamed here falls back to the generic
- * tool naming. Pure; the icons live with the components.
+ * why: the clone step is the runner's own, not the model's, so it gets the
+ * sentence forms a person expects ("Cloning the repository…", "Cloned the
+ * repository").
+ *
+ * invariant: anything unnamed here falls back to the generic tool naming.
  */
 
 export interface CodeToolLabel {
-  /** The name shown after "Called" / "Calling". */
+  /** invariant: shown after "Called" / "Calling". */
   label: string;
   /**
-   * The tool as an act on something: "Reading" / "Read", and what it acts
-   * on when the call does not say ("a file"). A call that names its
-   * subject reads "Read lib/config.ts"; one that does not, "Read a file".
+   * example: with "Reading" / "Read" and the object "a file", a call that
+   * names its subject reads "Read lib/config.ts"; one that does not, "Read a
+   * file".
    */
   act?: { doing: string; done: string; object: string };
   /**
-   * What someone on this tool is doing right now, for a tool with no
-   * `act` ("Checking what changed"), where "Calling Git status" would not read.
+   * why: for a tool with no `act`, where "Calling Git status" would not read:
+   * "Checking what changed".
    */
   doing?: string;
-  /** Full lines for the running, finished and failed states, when the tool reads better as a sentence. */
+  /**
+   * invariant: full lines for the running, finished and failed states, for a
+   * tool that reads better as a sentence.
+   */
   pending?: string;
   done?: string;
   failed?: string;
@@ -143,7 +146,10 @@ export function codeToolLabel(name: string): CodeToolLabel | null {
   return LABELS[name] ?? null;
 }
 
-/** Which git glyph a tool call gets, by what its name says it does; null for anything else. */
+/**
+ * invariant: chosen by what the tool's name says it does; null for anything
+ * else.
+ */
 export function gitGlyphFor(
   name: string
 ):

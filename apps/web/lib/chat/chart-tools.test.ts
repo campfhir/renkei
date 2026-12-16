@@ -1,12 +1,3 @@
-/**
- * chat_write_chart's promises: the worker's render comes back as a
- * document the runner keeps as an artifact, named as asked with the
- * format's own extension and typed by the worker's answer, kept without
- * being read back; a bad option, a path, or an empty diagram is refused
- * before the worker is asked; a worker refusal (Mermaid's parse error
- * among them) is the error the model sees.
- */
-
 jest.mock('@renkei/sandbox-client', () => ({
   sbChartRender: jest.fn(),
   clientFailure: jest.fn((error: { kind: string; type?: string; message?: string }) => ({
@@ -19,7 +10,7 @@ import { createLocalToolSet, type LocalToolContext } from './local-tools';
 import { chartTools } from './chart-tools';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),

@@ -123,6 +123,8 @@ if (mode === 'list') {
   console.log(`tagged ${done.tagged}, deleted ${done.deleted}, in ${done.files} files`);
 } else if (mode === 'verify') {
   // The code of every changed file, comments aside, is what it was at HEAD.
+  // why: the review is committed in parts, so HEAD is not what the files were before it.
+  const BASE = process.env.COMMENT_REVIEW_BASE ?? '1fa004f2a13c3a7b3e830b31079a858f544835f4';
   const prettier = await import('prettier');
   const bare = async (file, text) => {
     let out = text;
@@ -140,7 +142,7 @@ if (mode === 'list') {
     // stripped here leaves one that prettier keeps; that is not a code change.
     return formatted.replace(/\n\s*\n/g, '\n');
   };
-  const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', ...rest], {
+  const changed = execFileSync('git', ['diff', '--name-only', BASE, '--', ...rest], {
     cwd: root,
     encoding: 'utf8',
   })
@@ -148,7 +150,7 @@ if (mode === 'list') {
     .filter((file) => /\.tsx?$/.test(file));
   let differing = 0;
   for (const file of changed) {
-    const before = execFileSync('git', ['show', `HEAD:${file}`], {
+    const before = execFileSync('git', ['show', `${BASE}:${file}`], {
       cwd: root,
       encoding: 'utf8',
       maxBuffer: 1 << 28,

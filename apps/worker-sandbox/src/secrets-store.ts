@@ -1,11 +1,10 @@
 /**
- * Sandbox browser secrets — the sealed blob and its non-secret description
- * (name, field names, host scope, expiry), through the data store
- * (`sandboxSecrets`). Nothing here can read a value: the blob is sealed
- * under a passphrase-derived key (packages/connector-sandbox/src/secrets.ts)
- * that only the in-memory vault (secret-vault.ts) ever holds. Every read and
- * write is scoped by subject, the same no-cross-caller discipline as
- * sandbox_files.
+ * security: nothing here can read a value: the blob is sealed under a
+ * passphrase-derived key (packages/connector-sandbox/src/secrets.ts) that only
+ * the vault (secret-vault.ts) holds.
+ *
+ * invariant: every read and write is scoped by subject, the same
+ * no-cross-caller discipline as sandbox_files.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -65,7 +64,6 @@ export async function touchSecretUsed(id: string): Promise<void> {
   await secrets().touchUsed(id, new Date());
 }
 
-/** Delete one of the caller's secrets; the row, or undefined when there was none. */
 export async function deleteSecret(
   target: SecretTarget,
   id: string
@@ -73,7 +71,7 @@ export async function deleteSecret(
   return (await secrets().delete(target.subject, id)) ?? undefined;
 }
 
-/** Rows past their expiry — the sweep drops each one's key, then the row. */
+/** invariant: the sweep drops each one's key, then the row. */
 export async function listExpiredSecrets(limit: number): Promise<{ id: string }[]> {
   return (await secrets().listExpiredIds(new Date(), limit)).map((id) => ({ id }));
 }

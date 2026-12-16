@@ -1,12 +1,11 @@
 /**
- * The sObject describe, and checking a write against it.
+ * why: the CRM tools are generic, an object name and a map of fields, and the
+ * describe types them at call time, the same way for standard objects, custom
+ * ones and a managed package's.
  *
- * The CRM tools are generic — an object name and a map of fields — and the
- * describe types them at call time, the same way for standard objects,
- * custom ones and a managed package's. Nothing here knows any particular
- * org: unknown fields, read-only fields, wrong types, invalid picklist
- * values and missing required fields are refused with the valid choices
- * named, before anything is sent.
+ * invariant: nothing here knows any particular org. Unknown fields, read-only
+ * fields, wrong types, invalid picklist values and missing required fields are
+ * refused with the valid choices named, before anything is sent.
  */
 
 import { isSalesforceId, to18 } from './ids';
@@ -16,7 +15,7 @@ export interface PicklistEntry {
   label: string;
   active: boolean;
   defaultValue?: boolean;
-  /** Base64 bitmap of the controlling field's values this one is valid for. */
+  /** vendor: base64 bitmap of the controlling field's values this one is valid for. */
   validFor?: string | null;
 }
 
@@ -82,7 +81,6 @@ export interface DescribeSObject {
   recordTypeInfos?: RecordTypeInfo[];
 }
 
-/** describeGlobal's entry for one object. */
 export interface GlobalSObject {
   name: string;
   label: string;
@@ -97,20 +95,21 @@ export interface GlobalSObject {
 }
 
 /**
- * Objects that are plumbing rather than records a person works with:
- * history, sharing, feed and change-event tables, tags and the like. Hidden
- * from the object list (still queryable by name — field history is read
- * through its `__History` table).
+ * invariant: a system object is plumbing, not a record a person works with:
+ * history, sharing, feed and change-event tables, tags and the like. It is
+ * hidden from the object list but still queryable by name (field history is
+ * read through its `__History` table).
  */
 export function isSystemObject(name: string): boolean {
   return /(?:History|Share|Feed|ChangeEvent|Tag|__e|__mdt|__x|__b)$/.test(name);
 }
 
-/** The org's own unnamespaced custom objects first, then other custom, then standard. */
+/** invariant: the org's own unnamespaced custom objects first, then other custom, then standard. */
 export function sortObjectsForListing<T extends Pick<GlobalSObject, 'name' | 'custom' | 'label'>>(
   objects: T[]
 ): T[] {
-  // `Site_Visit__c` is the org's own; `npsp__Allocation__c` is a package's.
+  // example: `Site_Visit__c` is the org's own; `npsp__Allocation__c` is a
+  // package's.
   const rank = (o: T): number => (!o.custom ? 2 : o.name.split('__').length > 2 ? 1 : 0);
   return [...objects].sort((a, b) => rank(a) - rank(b) || a.label.localeCompare(b.label));
 }
@@ -119,9 +118,8 @@ type Found<T> =
   { kind: 'found'; value: T } | { kind: 'ambiguous'; candidates: T[] } | { kind: 'none' };
 
 /**
- * An object or field by API name or label, case-insensitively: exact API
- * name first, then label (or plural label), refusing a label two of them
- * share rather than picking one.
+ * invariant: exact API name first, then label (or plural label),
+ * case-insensitively. A label two of them share is refused, not picked from.
  */
 export function findByNameOrLabel<T extends { name: string; label: string; labelPlural?: string }>(
   items: readonly T[],
@@ -140,7 +138,6 @@ export function findByNameOrLabel<T extends { name: string; label: string; label
   return { kind: 'none' };
 }
 
-/** Up to `max` field names a mistyped one probably meant: shared prefix or substring. */
 export function similarFieldNames(describe: DescribeSObject, input: string, max = 5): string[] {
   const wanted = input
     .toLowerCase()
@@ -170,7 +167,7 @@ export function similarFieldNames(describe: DescribeSObject, input: string, max 
     .map((entry) => entry.name);
 }
 
-/** Why a field cannot be written, in the person's terms; null when it can. */
+/** invariant: null when the field can be written. */
 export function readOnlyReason(field: DescribeField, mode: 'create' | 'update'): string | null {
   if (field.calculated) {
     return `${field.name} is a ${field.type === 'summary' ? 'roll-up summary' : 'formula'} field — Salesforce computes it.`;
@@ -188,8 +185,7 @@ export function readOnlyReason(field: DescribeField, mode: 'create' | 'update'):
 }
 
 /**
- * The controlling-field value indexes a dependent picklist entry is valid
- * for. `validFor` is base64; bit i, counted from the most significant bit of
+ * vendor: `validFor` is base64; bit i, counted from the most significant bit of
  * the first byte, stands for the controlling field's value at index i (for a
  * checkbox controller: 0 = unchecked, 1 = checked).
  */
@@ -205,22 +201,31 @@ export function validForIndexes(validFor: string): number[] {
 }
 
 export interface WriteCheckOptions {
-  /** Values a record type allows per picklist field (from describe/layouts); absent = the field's own list. */
+  /**
+   * invariant: values a record type allows per picklist field (from
+   * describe/layouts); absent means the field's own list.
+   */
   recordTypePicklists?: Record<string, string[]>;
-  /** The record's current values, for dependent picklists whose controller is not being sent (update). */
+  /**
+   * why: on an update, a dependent picklist's controller may not be among the
+   * fields sent; its current value is read from here.
+   */
   current?: Record<string, unknown>;
 }
 
 export interface WriteCheck {
-  /** The fields keyed by API name, values normalized (picklist value casing, 18-char ids, `;`-joined multi-selects). */
+  /**
+   * invariant: keyed by API name, values normalized (picklist value casing,
+   * 18-char ids, `;`-joined multi-selects).
+   */
   values: Record<string, unknown>;
   errors: string[];
 }
 
 /**
- * Check a create or update against the describe. Field names may be API
- * names or labels; values are normalized to what Salesforce expects. Lookup
- * values must already be ids here — the tools resolve names to ids first.
+ * invariant: field names may be API names or labels; values are normalized to
+ * what Salesforce expects. Lookup values must already be ids here: the tools
+ * resolve names to ids first.
  */
 export function checkWrite(
   describe: DescribeSObject,
@@ -230,8 +235,8 @@ export function checkWrite(
 ): WriteCheck {
   const errors: string[] = [];
   const values: Record<string, unknown> = {};
-  // Fields named in the write, valid or not — a bad value is reported once,
-  // as bad, not again as missing.
+  // why: tracks the fields named in the write, valid or not, so a bad value is
+  // reported once, as bad, and not again as missing.
   const named = new Set<string>();
 
   for (const [key, raw] of Object.entries(fields)) {
@@ -266,7 +271,7 @@ export function checkWrite(
     values[field.name] = value.value;
   }
 
-  // Dependent picklists, once every value is known.
+  // why: dependent picklists are checked last, once every value is known.
   for (const [name, value] of Object.entries(values)) {
     const field = describe.fields.find((candidate) => candidate.name === name);
     if (!field?.dependentPicklist || !field.controllerName || value === null) continue;
@@ -407,8 +412,8 @@ function picklistValue(field: DescribeField, raw: string, options: WriteCheckOpt
     (entry) => entry.value.toLowerCase() === wanted || entry.label.toLowerCase() === wanted
   );
   if (match) return { value: match.value };
-  // An unrestricted picklist takes values outside its list; a record type's
-  // subset is still enforced by Salesforce, so it is enforced here too.
+  // vendor: an unrestricted picklist takes values outside its list; a record
+  // type's subset is still enforced by Salesforce, so it is enforced here too.
   if (!field.restrictedPicklist && !allowed) return { value: raw };
   return {
     error: `"${raw}" is not a value of ${field.name}${allowed ? ' for this record type' : ''}. Valid values: ${pool
@@ -444,7 +449,6 @@ function dependentPicklistProblem(
   }.`;
 }
 
-/** The compact, model-readable form of a describe: what a model needs to build a write or a query. */
 export function summarizeDescribe(describe: DescribeSObject): Record<string, unknown> {
   return {
     name: describe.name,
@@ -503,7 +507,7 @@ export function summarizeDescribe(describe: DescribeSObject): Record<string, unk
   };
 }
 
-/** The field that names a record (Name, CaseNumber, Subject, an auto-number), or null. */
+/** example: Name, CaseNumber, Subject, an auto-number. */
 export function nameFieldOf(describe: DescribeSObject): DescribeField | null {
   return describe.fields.find((field) => field.nameField) ?? null;
 }

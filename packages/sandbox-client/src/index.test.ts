@@ -1,12 +1,5 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));
-/**
- * The sandbox worker client's own contract: every op is a bearer-authed
- * POST to SANDBOX_WORKER_URL, a missing config answers 'unconfigured'
- * rather than an open call, a non-2xx or malformed body maps to a typed
- * error instead of throwing, and clientFailure phrases each error tag the
- * same way for every caller.
- */
 
 import { useTestDataStore } from '@renkei/db/testing';
 import {
@@ -41,7 +34,6 @@ import {
 
 const { getOrgSettings } = jest.requireMock<{ getOrgSettings: jest.Mock }>('@renkei/settings');
 
-/** An organization with every sandbox switch as given (default: all on). */
 function orgWith(overrides: Record<string, boolean> = {}): void {
   getOrgSettings.mockResolvedValue({
     ok: true,
@@ -57,7 +49,6 @@ function orgWith(overrides: Record<string, boolean> = {}): void {
   });
 }
 
-/** The worker's /health, answering the given capabilities. */
 function workerCan(capabilities: Record<string, unknown> | null): jest.SpiedFunction<typeof fetch> {
   return jest
     .spyOn(globalThis, 'fetch')
@@ -70,7 +61,6 @@ function workerCan(capabilities: Record<string, unknown> | null): jest.SpiedFunc
     );
 }
 
-/** A ready workspace as the worker answers it, for the retry test. */
 function readyWorkspaceWire() {
   return {
     id: 'ws-1',
@@ -101,8 +91,8 @@ const WIRE_FILE = {
 
 const ORIGINAL_ENV = process.env;
 
-// No instance has registered: every call goes to the shared address,
-// which is what these tests are about (routing.test.ts has the rest).
+// why: no instance has registered, so every call goes to the shared
+// address, which is what these tests are about (routing.test.ts has the rest).
 const db = useTestDataStore();
 
 beforeEach(() => {
@@ -221,7 +211,7 @@ describe('sbFetchUrl / sbListFiles / sbStatFile / sbDeleteFile (JSON ops)', () =
 
     if (result.ok) throw new Error('expected failure');
     expect(result.err).toEqual({ kind: 'unreachable', message: 'ECONNREFUSED' });
-    // A delete is never repeated on its own: one call, one failure.
+    // invariant: a delete is never repeated on its own: one call, one failure.
     expect(fetchSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -287,7 +277,7 @@ describe('sbFetchUrl / sbListFiles / sbStatFile / sbDeleteFile (JSON ops)', () =
         new Promise((_resolve, reject) => {
           const aborted = () =>
             reject(Object.assign(new Error('This operation was aborted'), { name: 'AbortError' }));
-          // As fetch does: a signal that fired before the call rejects at once.
+          // vendor: as fetch does: a signal that fired before the call rejects at once.
           if (init?.signal?.aborted) aborted();
           else init?.signal?.addEventListener('abort', aborted);
         })
@@ -384,7 +374,7 @@ describe('sbRunScript', () => {
     orgWith({ sandboxScriptsEnabled: true, sandboxScriptsAllowNetwork: false });
     fetchSpy = workerCan({ scripts: 'network_only' });
     expect(await sandboxScriptsServed()).toBe(false);
-    // The worker's answer is remembered: one probe for many calls.
+    // invariant: the worker's answer is remembered: one probe for many calls.
     expect(await sandboxScriptsServed()).toBe(false);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
 
@@ -548,7 +538,7 @@ describe('sbWriteFile', () => {
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify(WIRE_FILE), { status: 200 }));
 
-    const bytes = new Uint8Array([104, 105]); // "hi"
+    const bytes = new Uint8Array([104, 105]); // example: "hi"
     const result = await sbWriteFile(
       TARGET,
       {
@@ -1359,7 +1349,7 @@ describe('the rest of git', () => {
     const status = await sbWorkspaceGitStatus(TARGET, { id: 'ws-1' });
     expect(status.ok && status.val.inProgress).toBe('rebase');
     expect(status.ok && status.val.conflicts).toEqual(['shared.txt']);
-    // An older worker says nothing about operations: none in progress.
+    // vendor: an older worker says nothing about operations: none in progress.
     const older = await sbWorkspaceGitStatus(TARGET, { id: 'ws-1' });
     expect(older.ok && older.val.inProgress).toBeNull();
     expect(older.ok && older.val.conflicts).toEqual([]);
@@ -1418,7 +1408,7 @@ describe('what a checkout’s status says has changed', () => {
     expect(workingTreeChanges('## main...origin/main [ahead 1]\n M src/a.ts\n?? notes.md\n')).toBe(
       ' M src/a.ts\n?? notes.md'
     );
-    // A status with no branch line (an older worker) is all changes.
+    // vendor: a status with no branch line (an older worker) is all changes.
     expect(workingTreeChanges(' M src/a.ts')).toBe(' M src/a.ts');
   });
 
@@ -1522,7 +1512,7 @@ describe('previews', () => {
       url: `http://sandbox.internal:8092/v1/previews/public/${'t'.repeat(43)}/`,
       headers: { authorization: 'Bearer test-key' },
     });
-    // An address that ended at the prefix, no slash after it, is asked for as that.
+    // invariant: an address that ended at the prefix, no slash after it, is asked for as that.
     expect(
       (await sbPreviewProxyTarget({ token: 't'.repeat(43) }, '?x=1', { bare: true }))?.url
     ).toBe(`http://sandbox.internal:8092/v1/previews/public/${'t'.repeat(43)}?x=1`);
@@ -1560,7 +1550,7 @@ describe('previews', () => {
     });
 
     it('a member’s preview is reached on the instance the caller is assigned to', async () => {
-      // Both instances answer their health check from here.
+      // why: both instances answer their health check from here.
       global.fetch = jest.fn(
         async () => new Response('{"ok":true}', { status: 200 })
       ) as unknown as typeof fetch;
@@ -1580,7 +1570,6 @@ describe('previews', () => {
         return new Response(JSON.stringify({ files: [] }), { status: 200 });
       }) as unknown as typeof fetch;
       const store = db.store;
-      // The owner is served by one instance, their agent by the other.
       const now = new Date();
       await store.sandboxInstances.assign({
         subject: 'ann',
@@ -1597,10 +1586,10 @@ describe('previews', () => {
       await sbListFiles({ subject: 'ann' });
       await sbListFiles({ subject: 'ann', route: 'agent:agent-7' });
       expect(calls.map((call) => call.url)).toEqual([`${A}/v1/list`, `${B}/v1/list`]);
-      // Whose call it is does not change: the owner's, both times.
+      // invariant: whose call it is does not change: the owner's, both times.
       expect(JSON.parse(calls[1]?.body ?? '{}')).toEqual({ subject: 'ann' });
       expect(calls[1]?.body).not.toContain('route');
-      // The agent has an assignment of its own; the owner's is untouched.
+      // invariant: the agent has an assignment of its own; the owner's is untouched.
       expect((await store.sandboxInstances.assignment('ann'))?.instanceId).toBe('sandbox-a');
     });
 
@@ -1628,7 +1617,7 @@ describe('previews', () => {
         `${A}/v1/previews/holds-token`,
         `${B}/v1/previews/holds-token`,
       ]);
-      // Remembered: the page's next requests do not ask again.
+      // invariant: remembered, so the page's next requests do not ask again.
       await sbPreviewProxyTarget({ token: TOKEN }, 'b');
       expect(asked).toHaveLength(2);
     });
@@ -1746,7 +1735,7 @@ describe('notebook kernels', () => {
   it('a refusal that arrives as a body — the answer had begun before the cell ended — is still a refusal, with its status', async () => {
     global.fetch = jest.fn(
       async () =>
-        // Kept alive with spaces while the cell ran, then what happened.
+        // vendor: the worker keeps the answer alive with spaces while the cell runs, then says what happened.
         new Response(
           '   ' +
             JSON.stringify({
@@ -1799,7 +1788,7 @@ describe('notebook kernels', () => {
     ) as unknown as typeof fetch;
     expect(await sbKernelStatus(TARGET, NOTEBOOK)).toEqual({
       ok: true,
-      // A worker that does not name itself leaves the instance blank.
+      // vendor: a worker that does not name itself leaves the instance blank.
       val: { engine: 'builtin', python: '3.11.2', instance: '' },
     });
     global.fetch = jest.fn(

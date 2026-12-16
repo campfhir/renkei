@@ -1,7 +1,7 @@
 /**
- * What a reply sounds like: the Markdown that makes it readable on screen
- * must not be read out loud. Each case is one piece of syntax a voice
- * would otherwise pronounce, and what a listener hears instead.
+ * why: the Markdown that makes a reply readable on screen must not be read
+ * out loud. Each case is one piece of syntax a voice would otherwise
+ * pronounce, and what a listener hears instead.
  */
 
 import { CODE_OMITTED, speakableText } from './speech-text';

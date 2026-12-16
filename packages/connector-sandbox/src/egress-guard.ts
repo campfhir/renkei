@@ -2,10 +2,10 @@ import { lookup } from 'node:dns/promises';
 import net from 'node:net';
 
 /**
- * SSRF guard for `sandbox_download_url`, `sandbox_fetch_page`, the sandbox
- * browser and (through apps/web/lib/safe-fetch.ts) the web app's OIDC
- * discovery and token fetches — every operation that reaches a URL a
- * caller or a tenant's configuration supplied.
+ * security: the SSRF guard for `sandbox_download_url`, `sandbox_fetch_page`,
+ * the sandbox browser and (through apps/web/lib/safe-fetch.ts) the web
+ * app's OIDC discovery and token fetches: every operation that reaches a
+ * URL a caller or a tenant's configuration supplied.
  *
  * Three layers, each building on the last:
  *   - `assertSafeHttpsUrl` / `assertSafeHostname` — synchronous, DNS-free:
@@ -35,28 +35,24 @@ export class BlockedUrlError extends Error {
 
 const BLOCKED_HOSTNAMES = new Set(['localhost']);
 
-/** True for loopback, private, link-local (incl. the cloud metadata IP), CGNAT, and reserved IPv4. */
 function isBlockedIPv4(ip: string): boolean {
   const parts = ip.split('.').map((p) => Number(p));
   if (parts.length !== 4 || parts.some((p) => !Number.isInteger(p) || p < 0 || p > 255)) {
     return false;
   }
   const [a, b] = parts;
-  if (a === 0) return true; // 0.0.0.0/8 "this host"
-  if (a === 10) return true; // 10.0.0.0/8 private
-  if (a === 127) return true; // 127.0.0.0/8 loopback
-  if (a === 169 && b === 254) return true; // 169.254.0.0/16 link-local (169.254.169.254 metadata)
-  if (a === 172 && b >= 16 && b <= 31) return true; // 172.16.0.0/12 private
-  if (a === 192 && b === 168) return true; // 192.168.0.0/16 private
-  if (a === 100 && b >= 64 && b <= 127) return true; // 100.64.0.0/10 CGNAT
-  if (a >= 224) return true; // 224.0.0.0/3 multicast + reserved
+  if (a === 0) return true; // why: 0.0.0.0/8 "this host"
+  if (a === 10) return true; // why: 10.0.0.0/8 private
+  if (a === 127) return true; // why: 127.0.0.0/8 loopback
+  if (a === 169 && b === 254) return true; // why: 169.254.0.0/16 link-local (169.254.169.254 metadata)
+  if (a === 172 && b >= 16 && b <= 31) return true; // why: 172.16.0.0/12 private
+  if (a === 192 && b === 168) return true; // why: 192.168.0.0/16 private
+  if (a === 100 && b >= 64 && b <= 127) return true; // why: 100.64.0.0/10 CGNAT
+  if (a >= 224) return true; // why: 224.0.0.0/3 multicast + reserved
   return false;
 }
 
-/**
- * Expand an IPv6 literal to its eight 16-bit groups, or null when it is
- * not one. Handles `::` compression and a dotted-quad tail.
- */
+/** invariant: eight 16-bit groups, or null when the text is not an IPv6 literal. */
 function ipv6Groups(ip: string): number[] | null {
   let text = ip.toLowerCase();
   const zone = text.indexOf('%');
@@ -82,31 +78,31 @@ function ipv6Groups(ip: string): number[] | null {
 const embeddedIPv4 = (hi: number, lo: number) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
 
 /**
- * Allow-list by scope: only global unicast (2000::/3) is reachable, and the
- * transitional forms that embed an IPv4 destination (mapped, compatible,
- * NAT64, 6to4) are judged by the address they embed. A deny-list of
- * prefixes keeps missing spellings; this does not.
+ * security: an allow-list by scope. Only global unicast (2000::/3) is
+ * reachable, and the transitional forms that embed an IPv4 destination
+ * (mapped, compatible, NAT64, 6to4) are judged by the address they embed.
+ * A deny-list of prefixes keeps missing spellings; this does not.
  */
 function isBlockedIPv6(ip: string): boolean {
   const g = ipv6Groups(ip);
-  if (!g) return true; // unparseable: refuse
+  if (!g) return true; // security: unparseable is refused
   const [g0, g1, g2, g3, g4, g5, g6, g7] = g;
   const upperZero = g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0;
-  // ::ffff:a.b.c.d (mapped) and ::a.b.c.d (compatible), incl. :: and ::1
+  // vendor: ::ffff:a.b.c.d (mapped) and ::a.b.c.d (compatible), incl. :: and ::1
   if (upperZero && g4 === 0 && g5 === 0xffff) return isBlockedIPv4(embeddedIPv4(g6, g7));
   if (upperZero && g4 === 0 && g5 === 0) return true;
-  // 64:ff9b::/96 NAT64 well-known prefix
+  // vendor: 64:ff9b::/96 is the NAT64 well-known prefix
   if (g0 === 0x64 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) {
     return isBlockedIPv4(embeddedIPv4(g6, g7));
   }
-  // 2002::/16 6to4 embeds an IPv4 in groups 1-2
+  // vendor: 2002::/16 6to4 embeds an IPv4 in groups 1-2
   if (g0 === 0x2002) return isBlockedIPv4(embeddedIPv4(g1, g2));
-  // Everything outside global unicast 2000::/3 (loopback, link-local,
-  // unique-local, site-local, multicast, documentation-free reserved).
+  // security: everything outside global unicast 2000::/3 is refused
+  // (loopback, link-local, unique-local, site-local, multicast,
+  // documentation-free reserved).
   return (g0 & 0xe000) !== 0x2000;
 }
 
-/** Whether an IP literal is in a private/reserved range the worker refuses to reach. */
 export function isBlockedIP(ip: string): boolean {
   if (net.isIPv4(ip)) return isBlockedIPv4(ip);
   if (net.isIPv6(ip)) return isBlockedIPv6(ip);
@@ -114,10 +110,9 @@ export function isBlockedIP(ip: string): boolean {
 }
 
 /**
- * The hostname half of the structural check, shared with the browser's
- * egress proxy (which sees bare `host:port` CONNECT targets, never a URL).
- * Throws BlockedUrlError for the localhost family and for IP literals in
- * private/reserved ranges; a bracketed IPv6 literal is unwrapped first.
+ * why: the hostname half of the structural check stands alone because the
+ * browser's egress proxy shares it, and that sees bare `host:port` CONNECT
+ * targets, never a URL.
  */
 export function assertSafeHostname(hostname: string): void {
   const host = hostname.toLowerCase().replace(/^\[/, '').replace(/\]$/, '');
@@ -130,11 +125,7 @@ export function assertSafeHostname(hostname: string): void {
   }
 }
 
-/**
- * Structural, DNS-free checks. Throws BlockedUrlError on violation, otherwise
- * returns the parsed URL. Rejects non-https schemes, the localhost family, and
- * IP-literal hosts in private/reserved ranges.
- */
+/** invariant: structural and DNS-free. */
 export function assertSafeHttpsUrl(raw: string): URL {
   let url: URL;
   try {
@@ -150,9 +141,10 @@ export function assertSafeHttpsUrl(raw: string): URL {
 }
 
 /**
- * The structural checks plus a DNS resolution: every resolved address must be
- * public. A DNS failure is a refusal, not a pass-through — "could not
- * resolve" names the cause so a genuine outage reads as one.
+ * security: every resolved address must be public, and a DNS failure is a
+ * refusal, not a pass-through.
+ *
+ * why: "could not resolve" names the cause so a genuine outage reads as one.
  */
 export async function assertPublicHttpsUrl(raw: string): Promise<URL> {
   const url = assertSafeHttpsUrl(raw);
@@ -161,11 +153,12 @@ export async function assertPublicHttpsUrl(raw: string): Promise<URL> {
 }
 
 /**
- * Resolve a hostname to the one public address a request will dial, or
- * throw BlockedUrlError: structural hostname rules first (which also settle
- * IP literals without touching DNS), then a lookup whose every answer must
- * be public. Refusing on ANY private answer, rather than picking a public
- * one, is deliberate — a name that resolves both ways is a rebinding setup,
+ * invariant: answers the one public address a request will dial. The
+ * structural hostname rules run first, which also settle IP literals
+ * without touching DNS.
+ *
+ * security: refusing on ANY private answer, rather than picking a public
+ * one, is deliberate. A name that resolves both ways is a rebinding setup,
  * not a host to reach. A name with no answer is refused the same way.
  */
 export async function resolvePublicAddress(hostname: string): Promise<string> {

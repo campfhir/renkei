@@ -1,9 +1,8 @@
 /**
- * A chat's worktree, once the space's base clone is ready: the one the
- * chat has, or a new one. Shared by the chat turn (lib/code/turn.ts) and
- * the code pane's write routes (lib/code/route-access.ts), so a chat that
- * opens its pane or adds a file before its first message gets the same
- * worktree its first turn would have made.
+ * why: shared by the chat turn (lib/code/turn.ts) and the code pane's write
+ * routes (lib/code/route-access.ts), so a chat that opens its pane or adds a
+ * file before its first message gets the same worktree its first turn would
+ * have made.
  */
 
 import { getPublicBaseUrl } from '@renkei/settings';
@@ -19,15 +18,15 @@ export async function ensureChatWorktree(
   base: WireWorkspace,
   actor: { subject: string; origin?: string }
 ): Promise<CodeOutcome<WireWorkspace>> {
-  // A worktree of an older clone (the space was cloned again) is not the
-  // chat's any more — the worker took it with that clone.
+  // invariant: a worktree of an older clone (the space was cloned again) is
+  // not the chat's any more; the worker took it with that clone.
   if (chat.workspaceId) {
     const got = await sbWorkspaceGet(codeSpaceTarget(space.id), chat.workspaceId);
     if (got.ok && got.val.status === 'ready' && got.val.parentId === base.id) {
       return { ok: true, val: got.val };
     }
   }
-  // The remote is fetched first so the chat starts from where it is now,
+  // why: the remote is fetched first so the chat starts from where it is now,
   // not from the clone; without a usable grant it starts from the clone.
   const credential = await resolveWorkspaceGitAccess(
     {

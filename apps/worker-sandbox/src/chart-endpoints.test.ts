@@ -1,13 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The /v1/charts/* seam: `render` answers the bytes with the chart's media
- * type and size in headers, `stage` keeps them as a scratch-space file
- * under the caller's quota (named for the format, refused with a bad
- * name, refused when the quota is full before anything is drawn), a
- * disabled renderer answers 503, a malformed request 400 without a
- * render, and each ChartRenderError type maps to its status. The renderer
- * is a scripted double; disk and store are mocked as in server.test.ts.
- */
 
 jest.mock('./disk', () => ({
   newStorageKey: jest.fn(() => 'tenant-1/hashed-subject/chart-1'),

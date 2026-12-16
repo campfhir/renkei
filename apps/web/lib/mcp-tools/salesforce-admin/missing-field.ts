@@ -2,7 +2,6 @@ import type { MCPToolContext } from '../common';
 import type { SalesforceAccess } from '../salesforce/client';
 import { readCustomField } from '@/lib/salesforce-admin/plan';
 
-/** Why a field the person named cannot be read, in a sentence. */
 export async function missingFieldReason(
   context: MCPToolContext,
   access: SalesforceAccess,

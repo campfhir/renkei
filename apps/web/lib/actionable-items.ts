@@ -1,11 +1,8 @@
 /**
- * Actionable-item execution: turning an approved suggestion into the real
- * Jira issue.
- *
- * Execution happens AS THE APPROVER (RENKEI.md Decision #2): the issue is
- * created with the approving user's own Jira grant, resolved through their
- * OIDC subject, so Jira's own permissions decide whether they may create it
- * and the issue history shows who actually did. There is no service-account
+ * security: execution happens as the approver (RENKEI.md Decision #2). The
+ * issue is created with the approving user's own Jira grant, resolved through
+ * their OIDC subject, so Jira's own permissions decide whether they may create
+ * it and the issue history shows who actually did. There is no service-account
  * fallback here on purpose.
  */
 
@@ -28,10 +25,10 @@ export type ExecutionResult =
   { ok: true; issueKey: string; url: string } | { ok: false; error: string };
 
 /**
- * Narrow a stored suggested_action to jira_create_issue args. The pipeline wrote
- * this shape, but it round-tripped through jsonb — verify, don't assume.
- * Rows written before the connector-prefix rename carry 'create_issue';
- * both spellings stay accepted so existing cards remain approvable.
+ * why: the pipeline wrote this shape, but it round-tripped through jsonb, so it
+ * is verified, not assumed. Rows written before the connector-prefix rename
+ * carry 'create_issue'; both spellings stay accepted so existing cards remain
+ * approvable.
  */
 export function readCreateIssueAction(suggestedAction: unknown): CreateIssueArgs | null {
   if (!isRecord(suggestedAction)) return null;
@@ -54,9 +51,9 @@ export async function executeCreateIssue(
   args: CreateIssueArgs,
   projectKey: string
 ): Promise<ExecutionResult> {
-  // The approver's own grant, by subject — never someone else's. The
-  // delegate describes it (site, account) and carries its token; this
-  // process only ever holds the fetcher.
+  // security: the approver's own grant, by subject, never someone else's. The
+  // delegate describes it (site, account) and carries its token; this process
+  // only ever holds the fetcher.
   const ref = { provider: ATLASSIAN, subject };
   const described = await delegateGrants().describe(ref);
   if (!described.ok) {

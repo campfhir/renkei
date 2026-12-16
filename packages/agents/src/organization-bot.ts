@@ -1,38 +1,36 @@
 /**
- * A bot the organization owns, and what follows from nobody being its owner.
+ * invariant: a person's bot works as that person: on their accounts,
+ * sealed under their key, its spending theirs, a change it prepares theirs
+ * to approve. An organization's bot has `org:bots` where the owner's
+ * subject would be. Any admin may change it, and the admin opens it to the
+ * people and groups who may ask it (its audience).
  *
- * A person's bot works as that person: on their accounts, sealed under
- * their key, its spending theirs, a change it prepares theirs to approve.
- * An organization's bot has `org:bots` where the owner's subject would
- * be. Any admin may change it, and the admin opens it to the people and
- * groups who may ask it (its audience). The rest is decided here:
+ * invariant: who a task is for is the person who asked: by hand, from a
+ * chat, or through their own bot handing the work on. A schedule or an
+ * event is for nobody. The spending is that person's; with nobody, the
+ * organization's alone. That person approves a change it prepares; with
+ * nobody, any admin.
  *
- *   - Who a task is for. The person who asked: by hand, from a chat, or
- *     through their own bot handing the work on. A schedule or an event
- *     is for nobody.
- *   - Whose spending it is. That person's; with nobody, the
- *     organization's alone.
- *   - Who approves a change it prepares. That person; with nobody, any
- *     admin.
- *   - Which accounts it works through. The organization's connector
- *     accounts only, never a person's own connection, so nothing that is
- *     one person's (their mail, their calendar, their messages) is within
- *     its reach.
- *   - Which bots it may hand work to. Another of the organization's, and
- *     a person's bot only when the task came to it from that person's
- *     bot: a bot the organization set going by itself never turns round
- *     and puts a person's bot to work.
- *   - What it keeps of its own accord. Nothing. A person's bot writes
- *     down what future runs need, and what it writes is its owner's. An
- *     organization's bot works for one person now and another next, so a
- *     note it took for one would be read back to the other: it takes
- *     none, in its memory or in its knowledge notes. What it knows from
- *     one task to the next is what an admin wrote on its page.
+ * security: it works through the organization's connector accounts only,
+ * never a person's own connection, so nothing that is one person's (their
+ * mail, their calendar, their messages) is within its reach.
  *
- * Pure: the engine and the web app read the rows and ask here.
+ * security: it may hand work to another of the organization's bots, and to
+ * a person's bot only when the task came to it from that person's bot. A
+ * bot the organization set going by itself never turns round and puts a
+ * person's bot to work.
+ *
+ * security: it keeps nothing of its own accord. A person's bot writes down
+ * what future runs need, and what it writes is its owner's. An
+ * organization's bot works for one person now and another next, so a note
+ * it took for one would be read back to the other: it takes none, in its
+ * memory or in its knowledge notes. What it knows from one task to the
+ * next is what an admin wrote on its page.
+ *
+ * invariant: pure. The engine and the web app read the rows and ask here.
  */
 
-/** What stands where the owner's subject would for every bot the organization owns. */
+/** invariant: stands where the owner's subject would, for every bot the organization owns. */
 export const ORGANIZATION_BOT_SUBJECT = 'org:bots';
 
 export function isOrganizationBot(ownerSubject: string): boolean {
@@ -40,42 +38,39 @@ export function isOrganizationBot(ownerSubject: string): boolean {
 }
 
 /**
- * Whether the bot may write to its own memory and knowledge notes: a
- * person's bot may, an organization's never does (above).
+ * invariant: covers both its memory and its knowledge notes. A person's
+ * bot may write them, an organization's never does (above).
  */
 export function keepsItsOwnNotes(ownerSubject: string): boolean {
   return !isOrganizationBot(ownerSubject);
 }
 
-/** Who an organization's bot is open to (agents.subjects and agents.idp_groups). */
+/** invariant: agents.subjects and agents.idp_groups. */
 export interface BotAudience {
   subjects: readonly string[];
   groups: readonly string[];
 }
 
-/** A person, and the groups their last sign-in carried. */
+/** invariant: the groups are the ones their last sign-in carried. */
 export interface BotAsker {
   subject: string;
   groups: readonly string[];
 }
 
-/** Whether the admin opened the bot to this person, by name or through a group. */
 export function isOpenTo(audience: BotAudience, person: BotAsker): boolean {
   if (audience.subjects.includes(person.subject)) return true;
   return audience.groups.some((group) => person.groups.includes(group));
 }
 
-/** The part of a run these rules read. */
 export interface RunOwnership {
   ownerSubject: string;
   triggeredBySubject: string | null;
 }
 
 /**
- * The person an organization bot's task is for, or null when nobody asked
- * (a schedule, an event, another system). Null for a person's bot too:
- * who that works for is its owner, and asked-by.ts says what somebody
- * else's asking changes.
+ * invariant: null when nobody asked (a schedule, an event, another
+ * system). Null for a person's bot too: who that works for is its owner,
+ * and asked-by.ts says what somebody else's asking changes.
  */
 export function personAskedFor(run: RunOwnership): string | null {
   if (!isOrganizationBot(run.ownerSubject)) return null;
@@ -83,28 +78,27 @@ export function personAskedFor(run: RunOwnership): string | null {
   return person === null || person.startsWith('org:') ? null : person;
 }
 
-/** Whose spending a run's model calls are: see the module comment. */
 export function spenderOf(run: RunOwnership): string {
   return personAskedFor(run) ?? run.ownerSubject;
 }
 
 /**
- * Whose card a change the run prepares, or a question it asks, lands on.
- * `org:bots` is every admin's: the web app shows such a card to any of them.
+ * invariant: whose card a change the run prepares, or a question it asks,
+ * lands on. `org:bots` is every admin's: the web app shows such a card to
+ * any of them.
  */
 export function deciderOf(run: RunOwnership): string {
   return personAskedFor(run) ?? run.ownerSubject;
 }
 
 /**
- * Whether a bot may hand work to another, by who owns each.
- * `handedOnFor` is the person whose bot handed this task to an
+ * invariant: `handedOnFor` is the person whose bot handed this task to an
  * organization's bot, when one did (the nearest person's bot up the
  * chain); null for a task the organization's bot was set going on by a
  * person directly, a schedule or an event.
  *
- * An organization's bot as a person's teammate must also be open to that
- * person; the caller checks that with `isOpenTo`.
+ * security: an organization's bot as a person's teammate must also be open
+ * to that person; the caller checks that with `isOpenTo`.
  */
 export function mayHandTo(input: {
   fromOwner: string;

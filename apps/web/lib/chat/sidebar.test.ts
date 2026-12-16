@@ -1,11 +1,3 @@
-/**
- * The menu's chat list over the data store, on a test database: the
- * viewer's started chats, the ones shared with them by name and the ones
- * in their spaces, each marked with how they got in and the space's
- * name; spaces split into chat and code; an unexpired grant only; and
- * the "Load more" cursor when older chats exist.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import { chatSidebarActiveSince, loadChatSidebar } from './sidebar';
 
@@ -14,7 +6,6 @@ const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000);
 
 const db = useTestDataStore();
 
-/** Seeded rows, with the columns the reads look at. */
 const chat = (row: { id: string; owner_subject: string; title: string; updated_at: Date }) => ({
   space_id: null,
   llm_model_id: null,

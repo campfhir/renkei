@@ -1,9 +1,3 @@
-/**
- * Salesforce's place in a code space's pipeline: the check once among
- * the checks, one deploy step per environment, the inputs each step is
- * given, and a refusal for what a step cannot carry.
- */
-
 import type { PipelineSpec } from '@renkei/ci-blocks';
 import { planSalesforcePipeline, sourceDirectoryOf } from './salesforce-pipeline';
 
@@ -35,7 +29,7 @@ describe('putting Salesforce in a pipeline', () => {
       'Checks: every pull request gets a check-only deploy against the org the repository’s variables name.',
       'uat: the deploy step is updated, with the tests Salesforce requires.',
     ]);
-    // The saved spec is not changed in place.
+    // invariant: the saved spec is not changed in place.
     expect(existing.environments[0].steps[0].inputs.source_directory).toBe('src');
   });
 

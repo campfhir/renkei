@@ -1,13 +1,10 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * A reply's paragraphs, lists and emphasis survive all the way to the draft
- * and the card.
- *
- * Graph's `createReply` comment lands in an HTML body verbatim, where "\n"
- * is just whitespace — so a reply written as paragraphs and a numbered list
- * went out as one run-on line, and the preview card (fed by Graph's flat,
- * 255-char bodyPreview) showed the same. The draft is now created with no
- * comment and the Markdown rendered and PATCHed on top in the draft's own
+ * why: Graph's `createReply` comment lands in an HTML body verbatim, where
+ * "\n" is just whitespace, so a reply written as paragraphs and a numbered
+ * list went out as one run-on line, and the preview card (fed by Graph's
+ * flat, 255-char bodyPreview) showed the same. The draft is now created with
+ * no comment and the Markdown rendered and PATCHed on top in the draft's own
  * content type; the card gets both the source and the rendering.
  */
 
@@ -16,10 +13,9 @@ import type { MCPToolContext } from '../common';
 import { prependComment } from './comment-body';
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
-// The delegate, standing in: `describe` answers the one grant these suites
-// need, and the fetcher it hands out sends through global fetch (the Graph
-// stub each test installs) — with no Authorization of its own, since the
-// real delegate attaches that on its side of the wire.
+// why: the stand-in fetcher sends through global fetch (the Graph stub each
+// test installs) with no Authorization of its own; the real delegate attaches
+// that on its side of the wire.
 jest.mock('@renkei/delegate-client', () => {
   const actual =
     jest.requireActual<typeof import('@renkei/delegate-client')>('@renkei/delegate-client');
@@ -89,9 +85,8 @@ const QUOTED_HTML =
   '<html><head><meta charset="utf-8"></head><body><div id="divRplyFwdMsg">From: Sravya</div>' +
   '<div>original text</div></body></html>';
 
-/** Every Graph request the tools made, in order. */
 let requests: { method: string; url: string; body: unknown }[] = [];
-/** The body Graph reports on the draft it just created. */
+
 let draftBody: { contentType: string; content: string } = {
   contentType: 'html',
   content: QUOTED_HTML,
@@ -107,8 +102,8 @@ beforeEach(() => {
       url: String(url),
       body: init?.body ? JSON.parse(String(init.body)) : null,
     });
-    // A draft comes back from a compose (POST /me/messages) and from the
-    // reply/forward create actions alike; everything else is bodiless.
+    // vendor: a draft comes back from a compose (POST /me/messages) and from
+    // the reply/forward create actions alike; everything else is bodiless.
     const body =
       method === 'POST' &&
       /\/me\/messages(\/[^/]+\/(createReply|createReplyAll|createForward))?$/.test(String(url))
@@ -130,7 +125,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls on a fake clock (see
+// settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });
@@ -208,7 +204,8 @@ describe('outlook_reply_preview', () => {
         content: QUOTED_HTML.replace('<body>', `<body>${COMMENT_HTML}<br>`),
       },
     });
-    // Recipients Graph auto-populated are left alone when nothing was added.
+    // why: recipients Graph auto-populated are left alone when nothing was
+    // added.
     expect(requests[1].body).not.toHaveProperty('toRecipients');
     expect(result.isError).toBeFalsy();
   });
@@ -221,7 +218,8 @@ describe('outlook_reply_preview', () => {
     expect(result.structuredContent?.body).toBe(COMMENT);
     expect(result.structuredContent?.bodyHtml).toBe(COMMENT_HTML);
     expect(result.structuredContent?.kind).toBe('reply');
-    // What lets the card rebuild the draft when its text is edited.
+    // why: the message id is what lets the card rebuild the draft when its
+    // text is edited.
     expect(result.structuredContent?.messageId).toBe('msg-1');
     expect(result.structuredContent?.to).toEqual(['sravya@example.com']);
   });
@@ -328,7 +326,8 @@ describe('outlook_send_draft_confirm, a reply edited on the card', () => {
       overrides: { comment: 'Edited', to: ['pat@example.com'], subject: 'RE: Moved' },
       replyTo: { messageId: 'msg-1', kind: 'reply' },
     });
-    // Graph's reply goes to sravya@; the card took her off and put pat@ on.
+    // example: Graph's reply goes to sravya@; the card took her off and put
+    // pat@ on.
     expect(requests[3].body).toEqual({
       toRecipients: [{ emailAddress: { address: 'pat@example.com' } }],
       ccRecipients: [],

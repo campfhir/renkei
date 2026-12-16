@@ -26,7 +26,7 @@ export function postgresCiDeployments(db: () => Kysely<DB>): CiDeploymentStore {
         .onConflict((oc) =>
           oc.columns(['space_id', 'environment', 'run_id']).doUpdateSet(
             report.status === 'started'
-              ? // A late start keeps an outcome already in.
+              ? // why: a late start keeps an outcome already in.
                 { updated_at: sql`NOW()` }
               : {
                   status: report.status,

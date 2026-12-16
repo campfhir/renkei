@@ -1,10 +1,3 @@
-/**
- * The pure half of code space services: an image reference read the
- * way `docker pull` reads it, an allow-list rule normalized from however
- * an operator typed it, the most specific rule winning a match, and the
- * environment a running service announces itself with.
- */
-
 import {
   compileLogMatch,
   filterLogEntries,

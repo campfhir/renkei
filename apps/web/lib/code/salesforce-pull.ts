@@ -1,25 +1,14 @@
 /**
- * code_salesforce_pull: how a chat in a code space brings what a
- * Salesforce org holds into the repository, as source — the first half of
- * "changes to Salesforce go through the space's pipeline"
- * (docs/salesforce-ci-design.md). A local tool bound to ONE checkout, like
- * the rest of the code_* set (tools.ts).
+ * security: no Salesforce credential leaves the delegate. The retrieve runs
+ * on the chatting person's own Salesforce Admin connection; the delegate
+ * holds the token and writes the SOAP envelope
+ * (apps/worker-delegate/src/salesforce-soap.ts), and this sends only which
+ * types and members. The Salesforce CLI in the sandbox converts the zip
+ * offline, signed in to nothing.
  *
- * Three steps, and no Salesforce credential in any of them leaves the
- * delegate:
- *
- *   1. The Metadata API's retrieve, on the chatting person's own Salesforce
- *      Admin connection. The delegate holds the token and writes the SOAP
- *      envelope (apps/worker-delegate/src/salesforce-soap.ts); this sends
- *      only which types and members.
- *   2. The zip Salesforce answers with goes into the checkout as a file.
- *   3. The Salesforce CLI in the sandbox turns it into source format
- *      (`sf project convert mdapi`), offline — it is signed in to nothing —
- *      and the zip is removed.
- *
- * What it leaves is uncommitted changes in the chat's worktree: the model
- * reads them, commits on its branch and opens a pull request like any other
- * change. Nothing here writes to an org.
+ * invariant: what the tool leaves is uncommitted changes in the chat's
+ * worktree, for the model to commit and open a pull request from like any
+ * other change. Nothing here writes to an org (docs/salesforce-ci-design.md).
  */
 
 import {
@@ -50,23 +39,35 @@ import { SALESFORCE_ADMIN_KIND } from '@/lib/salesforce-kinds';
 
 export interface SalesforcePullDeps {
   target: SandboxTarget;
-  /** The checkout the tool works in, read at call time (a recovery moves it). */
+  /** why: read at call time, because a recovery moves the checkout. */
   ref: { id: string };
   repoFullName: string;
   failed: (error: SandboxClientError) => McpToolResult;
-  /** Between two looks at a retrieve; a test passes none. */
+  /**
+   * invariant: the pause between two looks at a retrieve; a test passes none.
+   */
   wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 
 export const SALESFORCE_PULL_TOOL = 'code_salesforce_pull';
 
-/** Reading an org's metadata is what the admin connector's read capability allows. */
+/**
+ * security: reading an org's metadata is what the admin connector's read
+ * capability allows.
+ */
 const PULL_SCOPES = ['sfa-read'];
 const SOAP_TIMEOUT_MS = 120_000;
 const POLL_MS = 3_000;
-/** How long Salesforce gets to assemble the zip before the tool says to ask for less. */
+/**
+ * why: how long Salesforce gets to assemble the zip before the tool says to
+ * ask for less.
+ */
 const RETRIEVE_WAIT_MS = 5 * 60_000;
-/** The Metadata API's own ceiling for a retrieve, unzipped, is 400 MB; a zip past this is not a pull to review. */
+/**
+ * vendor: the Metadata API's own ceiling for a retrieve, unzipped, is 400 MB.
+ *
+ * why: a zip past this is not a pull to review.
+ */
 const MAX_ZIP_BYTES = 64 * 1_048_576;
 const CONVERT_TIMEOUT_MS = 5 * 60_000;
 const OUTPUT_MAX_CHARS = 12_000;
@@ -75,23 +76,24 @@ export const SALESFORCE_PULL_TIMEOUT_MS = RETRIEVE_WAIT_MS + CONVERT_TIMEOUT_MS 
 const ZIP_PATH = '.renkei-salesforce-pull.zip';
 
 /**
- * Unpacks the zip outside the checkout, converts it into the space's
- * default package directory, and leaves neither the zip nor the unpacked
- * copy behind however it ends. A repository that is not a Salesforce DX
- * space yet becomes one, and a package directory the space names but
- * does not have yet is made.
+ * invariant: neither the zip nor the unpacked copy is left behind, however it
+ * ends. A repository that is not a Salesforce DX space yet becomes one, and a
+ * package directory the space names but does not have yet is made.
  */
 const CONVERT = [
   'set -e',
-  // The Salesforce CLI asks the system for its user's shell when SHELL is
-  // not exported, and a caller's uid has no passwd entry to answer with. The
-  // sandbox worker exports it now (childEnvironment); a sandbox still running
-  // an earlier build does not, so the command says it for itself.
+  // vendor: the Salesforce CLI asks the system for its user's shell when
+  // SHELL is not exported, and a caller's uid has no passwd entry to answer
+  // with.
+  //
+  // why: the sandbox worker exports it now (childEnvironment); a sandbox
+  // still running an earlier build does not, so the command says it for
+  // itself.
   'export SHELL=/bin/sh',
   `zip=${ZIP_PATH}`,
-  // Unpacked outside the checkout, and not under a dot directory: once a
-  // space has a .forceignore the CLI also ignores every dot path beneath
-  // it, and a copy unpacked there converts to nothing.
+  // vendor: once a space has a .forceignore the CLI also ignores every dot
+  // path beneath it, and a copy unpacked there converts to nothing. So the
+  // zip is unpacked outside the checkout, and not under a dot directory.
   'dir=$(mktemp -d)',
   'trap \'rm -rf "$zip" "$dir"\' EXIT',
   'if ! command -v sf >/dev/null 2>&1; then',
@@ -110,14 +112,15 @@ const CONVERT = [
     "\"' '}' > sfdx-project.json",
   "  echo 'Started a Salesforce DX project here: sfdx-project.json and force-app/.'",
   'fi',
-  // The CLI refuses a space whose package directory is not there yet, as in
-  // one that has only its sfdx-project.json. A file it cannot read is the
-  // CLI's to report, in its own words.
+  // vendor: the CLI refuses a space whose package directory is not there yet,
+  // as in one that has only its sfdx-project.json. A file it cannot read is
+  // the CLI's to report, in its own words.
   'node -e \'for (const d of JSON.parse(require("fs").readFileSync("sfdx-project.json", "utf8")).packageDirectories || []) if (typeof d.path === "string" && d.path) console.log(d.path)\' 2>/dev/null | while IFS= read -r package_dir; do',
   '  mkdir -p -- "$package_dir"',
   'done',
   'sf project convert mdapi --root-dir "$(dirname "$manifest")" 2>&1',
-  // Gone before the status below, so it lists only what the pull changed.
+  // why: gone before the status below, so it lists only what the pull
+  // changed.
   'rm -rf "$zip" "$dir"',
   "echo '--- git status'",
   'git status --short | head -n 200',
@@ -137,7 +140,6 @@ function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   });
 }
 
-/** One of the delegate's Metadata API reads; the answer's text, or why there is none. */
 async function soap(
   access: SalesforceAccess,
   body: string,
@@ -175,7 +177,6 @@ type Pulled =
     }
   | { ok: false; error: string };
 
-/** Starts the retrieve and waits for its zip. */
 async function retrieve(
   access: SalesforceAccess,
   types: RetrieveSelection[],
@@ -223,9 +224,9 @@ async function retrieve(
 }
 
 /**
- * Whether the person has connected a Salesforce Admin connector the
- * organization still has: what puts the code_salesforce_* tools in a code
- * space's turn (turn.ts). Anything that cannot be read is a no.
+ * invariant: a connection is what puts the code_salesforce_* tools in a code
+ * space's turn (turn.ts), and the connector must be one the organization
+ * still has. Anything that cannot be read is a no.
  */
 export async function hasSalesforceAdminConnection(subject: string): Promise<boolean> {
   try {
@@ -242,7 +243,7 @@ export async function hasSalesforceAdminConnection(subject: string): Promise<boo
   }
 }
 
-/** How many of each type came back, most first: `CustomObject 3, ApexClass 2`. */
+/** example: `CustomObject 3, ApexClass 2`, most first. */
 export function countByType(components: readonly { type: string }[]): string {
   const counts = new Map<string, number>();
   for (const { type } of components) counts.set(type, (counts.get(type) ?? 0) + 1);

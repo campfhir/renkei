@@ -1,14 +1,9 @@
 /**
- * What the browser needs to know about a person's encryption key
- * (docs/delegate-key-design.md): whether they have enrolled, what the
- * delegate holds for them right now, which delegate instances are alive
- * to seal to, and the wrapped keys the browser opens with the user key it
- * holds. Nothing here is a key: public keys, wrappings and dates only.
+ * security: nothing in the key status (docs/delegate-key-design.md) is a
+ * key: public keys, wrappings and dates only.
  *
- * Served by GET /api/keys and rendered on the
- * preferences page; the KeyGuard decides from it what the browser must do.
- * The shape itself lives in shared.ts, which client code imports; this
- * module is server-only (it reads the database).
+ * why: the shape itself lives in shared.ts, which client code imports;
+ * this module is server-only (it reads the database).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -26,7 +21,6 @@ import {
   type KeyStatusView,
 } from './shared';
 
-/** The preference key the automation window is kept under. */
 const ENCRYPTION_KEY_PREF = 'encryption_key';
 
 async function automationDaysOf(subject: string): Promise<number> {
@@ -45,8 +39,8 @@ export async function setAutomationDays(subject: string, days: number): Promise<
 }
 
 /**
- * The asks still open for a person's key: when each was made and from what
- * browser, never the code — the approver types that off the asking screen
+ * security: an open ask lists when it was made and from what browser,
+ * never the code. The approver types that off the asking screen
  * (app/api/keys/devices).
  */
 export async function pendingDevicesOf(
@@ -60,13 +54,12 @@ export async function pendingDevicesOf(
   }));
 }
 
-/** The status for the signed-in person, as of their session. */
 export async function keyStatusView(session: Session): Promise<KeyStatusView | null> {
   const client = delegateClient();
   const [status, instances, stored] = await Promise.all([
     client.keyStatus(session.subject, session.id),
     client.keyInstancesSigned(),
-    // An unreadable store leaves the section out, as an unreachable database did.
+    // why: an unreadable store leaves the section out, as an unreachable database did.
     Promise.all([automationDaysOf(session.subject), pendingDevicesOf(session.subject)]).catch(
       () => null
     ),
@@ -120,7 +113,7 @@ export async function keyStatusView(session: Session): Promise<KeyStatusView | n
   };
 }
 
-/** The sealed delegations a request body carries, checked for shape only; the delegate checks the rest. */
+/** security: checked for shape only; the delegate checks the rest. */
 export function sealedDelegationsOf(
   value: unknown
 ): { instanceId: string; sealedKey: string }[] | null {
@@ -136,12 +129,10 @@ export function sealedDelegationsOf(
   return out;
 }
 
-/** A wrapped key or public key as the browser sends it: short base64-ish text, or nothing. */
 export function keyMaterialOf(value: unknown, maxChars = 4096): string | null {
   return typeof value === 'string' && value.length > 0 && value.length <= maxChars ? value : null;
 }
 
-/** The automation window a body asks for, in days, within the allowed set. */
 export function automationDaysOfBody(value: unknown): number | null {
   if (typeof value !== 'number') return null;
   return AUTOMATION_WINDOW_DAYS.find((days) => days === value) ?? null;

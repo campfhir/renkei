@@ -1,13 +1,10 @@
 /**
- * narrowedScopes backs both Zoom and Bitbucket's "requested ∩ granted, or
- * requested alone when granted is unknown" rule, for the tool registry
- * and the code-space access check alike. This pins the case that
- * motivated it: a real Bitbucket grant whose token response reported
- * granted scopes under a naming scheme (`read:repository:bitbucket-legacy`)
- * that shares nothing with the classic names (`repository`, `account`, …)
- * this app requests and stores — which used to intersect to an empty
- * array and silently deregister every Bitbucket tool for an otherwise
- * healthy connection.
+ * why: this pins the case that motivated narrowedScopes: a real Bitbucket
+ * grant whose token response reported granted scopes under a naming scheme
+ * (`read:repository:bitbucket-legacy`) that shares nothing with the classic
+ * names (`repository`, `account`, …) this app requests and stores. That used
+ * to intersect to an empty array and silently deregister every Bitbucket tool
+ * for an otherwise healthy connection.
  */
 
 import { narrowedScopes } from './narrowed-scopes';
@@ -26,7 +23,8 @@ describe('narrowedScopes', () => {
       'pipeline:write',
       'account',
     ];
-    // Bitbucket's actual reported granted_scopes for a real, healthy grant.
+    // vendor: Bitbucket's actual reported granted_scopes for a real, healthy
+    // grant.
     const granted = [
       'admin:pipeline-variable:bitbucket-legacy',
       'admin:project:bitbucket-legacy',
@@ -65,8 +63,8 @@ describe('narrowedScopes', () => {
   });
 
   it('keeps a partially-recognized granted list as the strict intersection', () => {
-    // Real narrowing plus one entry in an unrecognized shape should still
-    // narrow, not fall back — recognizing even one entry is enough to
+    // invariant: real narrowing plus one entry in an unrecognized shape still
+    // narrows, it does not fall back. Recognizing even one entry is enough to
     // trust the rest of the list.
     const requested = ['repository', 'repository:write', 'account'];
     const granted = ['repository', 'account', 'read:repository:bitbucket-legacy'];

@@ -1,8 +1,8 @@
 /**
- * The bytes a vendor receives for an utterance. A wrong header field is a
- * transcription that fails with a vendor message nobody can act on, so the
- * layout is pinned here byte by byte, along with the resampling that makes
- * a 48 kHz microphone into 16 kHz speech.
+ * why: a wrong header field is a transcription that fails with a vendor
+ * message nobody can act on, so the layout is pinned here byte by byte,
+ * along with the resampling that makes a 48 kHz microphone into 16 kHz
+ * speech.
  */
 
 import { concat, encodeWav, resample, rms } from './wav';

@@ -1,48 +1,43 @@
 /**
- * What a bot may change when somebody other than its owner hands it a task.
- *
- * A bot works as its owner, on its owner's accounts, whoever asked. So
+ * why: a bot works as its owner, on its owner's accounts, whoever asked. So
  * when the owner shares it, they say per person what that person's asking
- * may lead to (the share's "changes"):
+ * may lead to (the share's "changes").
  *
- *   - 'deny': the bot only looks things up for them. It is offered nothing
- *     that changes anything, has no teammate to pass the task to, and is
- *     told to say so when asked for a change.
- *   - 'ask': it may prepare a change, and every one waits for the owner,
- *     whatever the bot runs without asking for the owner themselves.
- *   - 'allow': the bot's own permissions apply, as if the owner had asked.
+ * invariant: what each choice means. 'deny': the bot only looks things up
+ * for them; it is offered nothing that changes anything, has no teammate to
+ * pass the task to, and is told to say so when asked for a change. 'ask':
+ * it may prepare a change, and every one waits for the owner, whatever the
+ * bot runs without asking for the owner themselves. 'allow': the bot's own
+ * permissions apply, as if the owner had asked.
  *
- * That choice belongs to a person who "can ask it". A person who "can
- * manage it" sees and edits the bot as its owner does, and what they start
- * is treated as it always was: as a task from outside, which the
+ * invariant: that choice belongs to a person who "can ask it". What a
+ * person who "can manage it" starts is a task from outside, which the
  * organization's policy lets wait (act-approval.ts). So is a task from a
  * person whose share has since lapsed or been taken away.
  *
- * Beneath every standing the organization's rules hold: a locked tool
- * always waits, and a policy of 'all' makes everything wait.
+ * invariant: beneath every standing the organization's rules hold: a locked
+ * tool always waits, and a policy of 'all' makes everything wait.
  *
- * Pure: the engine reads the share and asks here.
+ * invariant: pure. The engine reads the share and asks here.
  */
 
-/** The kinds of share (agent_access_grants.access). */
+/** invariant: the values of agent_access_grants.access. */
 export type ShareAccess = 'ask' | 'manage';
-/** What a person who can ask may set off (agent_access_grants.changes). */
+/** invariant: the values of agent_access_grants.changes: what a person who can ask may set off. */
 export type ShareChanges = 'deny' | 'ask' | 'allow';
 
-/** The asker, as the bot's permissions see them. */
 export type AskerStanding =
-  /** The owner, or nobody in particular (a schedule, an event): the bot's own rules. */
+  /** invariant: the owner, or nobody in particular (a schedule, an event): the bot's own rules. */
   | 'owner'
-  /** A person who can manage it, or one with no share left: a task from outside. */
+  /** invariant: a person who can manage it, or one with no share left: a task from outside. */
   | 'outside'
   | 'deny'
   | 'ask'
   | 'allow';
 
 /**
- * The person a task is for, when that is somebody other than the bot's
- * owner: they started it by hand or from a chat. Null for the owner's own
- * tasks and for a schedule, an event or another bot.
+ * invariant: null for the owner's own tasks and for a schedule, an event or
+ * another bot. Only a task started by hand or from a chat has another asker.
  */
 export function otherAsker(run: {
   triggerKind: string;
@@ -55,9 +50,9 @@ export function otherAsker(run: {
 }
 
 export function askerStanding(input: {
-  /** A person other than the owner started this task by hand or from a chat. */
+  /** invariant: true only for a task started by hand or from a chat. */
   startedByOther: boolean;
-  /** That person's unexpired share of the bot, if they hold one. */
+  /** invariant: an unexpired share only; null when they hold none. */
   share: { access: ShareAccess; changes: ShareChanges } | null;
 }): AskerStanding {
   if (!input.startedByOther) return 'owner';
@@ -65,26 +60,24 @@ export function askerStanding(input: {
   return input.share.changes;
 }
 
-/** Whether the bot is offered anything that changes something, or a teammate to hand the task to. */
+/** invariant: false also takes away the teammates the bot could hand the task to. */
 export function askerMayChange(standing: AskerStanding): boolean {
   return standing !== 'deny';
 }
 
-/** Whether every change waits for the owner, whatever the bot is allowed. */
 export function ownerDecidesFor(standing: AskerStanding): boolean {
   return standing === 'ask';
 }
 
 /**
- * Whether the task counts as started from outside for the organization's
- * policy; null leaves it to how the run was started (a schedule, an event).
+ * invariant: null leaves it to how the run was started (a schedule, an
+ * event).
  */
 export function outsideFor(standing: AskerStanding): boolean | null {
   if (standing === 'owner') return null;
   return standing !== 'allow';
 }
 
-/** What the bot is told when it may only look things up for the person who asked. */
 export function readOnlyAskerText(asker: string, owner: string): string {
   return (
     `This task was asked by ${asker}, not by ${owner}, whose bot you are. ` +

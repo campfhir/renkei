@@ -1,19 +1,18 @@
 /**
- * Applications that went quiet.
+ * why: a deployed application tells Renkei how it is by checking in
+ * (apps/web/lib/ci/health-rules.ts); Renkei never calls it. So nothing arrives
+ * when one stops, and its lateness has to be read from the last check-in and
+ * the clock (@renkei/ci-blocks health.ts). This sweep is what notices, and
+ * enqueues the change for deployments/changes.ts to tell people and wake
+ * agents.
  *
- * A deployed application tells Renkei how it is by checking in
- * (apps/web/lib/ci/health-rules.ts); Renkei never calls it. So nothing
- * arrives when one stops: its lateness is read from the last check-in and
- * the clock (@renkei/ci-blocks health.ts). This sweep is what notices —
- * every pass it reads each environment that has ever checked in, and
- * where the state now is not the one last announced (overdue: potentially
- * failing; three missed in a row: failed; said it was stopping and went
- * quiet: stopped) it moves the announced state and enqueues the change
- * for deployments/changes.ts to tell people and wake agents.
+ * invariant: overdue is potentially failing; three missed in a row is failed;
+ * said it was stopping and went quiet is stopped.
  *
- * The announced state moves by compare-and-set (`ciHealth.announce`), so a
- * check-in arriving at the same moment in the web app and a second worker
- * replica each announce a given change at most once between them.
+ * invariant: the announced state moves by compare-and-set
+ * (`ciHealth.announce`), so a check-in arriving at the same moment in the web
+ * app and a second worker replica each announce a given change at most once
+ * between them.
  */
 
 import { getDataStore, type CiHealthRecord } from '@renkei/db';

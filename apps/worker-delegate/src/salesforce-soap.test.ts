@@ -33,7 +33,7 @@ describe('salesforceSoapRequest', () => {
     expect(xml).toContain(
       '<soapenv:Body><met:readMetadata><met:type>ReportType</met:type><met:fullNames>Referrals</met:fullNames></met:readMetadata></soapenv:Body>'
     );
-    // Built afresh for each token, so a refreshed one replaces the old.
+    // why: built afresh for each token, so a refreshed one replaces the old.
     expect(soap.envelope('new').toString('utf8')).toContain('<met:sessionId>new</met:sessionId>');
   });
 
@@ -56,7 +56,7 @@ describe('salesforceSoapRequest', () => {
     ).toMatchObject({ ok: false });
     const refused = (body: string) =>
       salesforceSoapRequest(true, at('/services/Soap/m/68.0'), 'POST', Buffer.from(body));
-    // Another operation, a whole envelope, a header of its own, markup in a name, too many names.
+
     expect(refused('<deploy xmlns="http://soap.sforce.com/2006/04/metadata"/>')).toMatchObject({
       ok: false,
     });
@@ -151,7 +151,7 @@ describe('salesforceSoapRequest, a retrieve', () => {
 
   it('refuses a retrieve with anything of its own in it, and still every write', () => {
     const refused = (body: Buffer | string) => expect(send(body)).toMatchObject({ ok: false });
-    // No types, a type with no members, markup in a member, an option of the caller's, a package by name.
+
     refused(retrieve(''));
     refused(retrieve('<types><name>CustomObject</name></types>'));
     refused(retrieve('<types><name>CustomObject</name><members>A&amp;B</members></types>'));
@@ -168,7 +168,7 @@ describe('salesforceSoapRequest, a retrieve', () => {
     refused(
       `<checkRetrieveStatus xmlns="${NS}"><asyncProcessId>../x</asyncProcessId></checkRetrieveStatus>`
     );
-    // The namespace is matched as written, not as a pattern: a dot is a dot.
+    // security: the namespace is matched as written, not as a pattern: a dot is a dot.
     refused(
       '<checkRetrieveStatus xmlns="http://soapXsforceXcom/2006/04/metadata"><asyncProcessId>09S5e000001AbCdEAK</asyncProcessId></checkRetrieveStatus>'
     );

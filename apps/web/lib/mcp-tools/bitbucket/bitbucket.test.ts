@@ -1,19 +1,19 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The bitbucket_ tools against a stubbed BitbucketAuth — the same seam the
- * JSM suite uses. What earns a pin here: the wire bodies Bitbucket is
- * strict about (branch targets, reviewer uuids, inline comments, pipeline
- * selectors, the form-encoded src commit), the preview tools never
- * performing the act they preview, the partial-update merge on PRs (the
- * PUT demands a title even for a description-only edit), and the scope
- * gate registering exactly the families the connection carries.
+ * why: pinned here are the wire bodies Bitbucket is strict about (branch
+ * targets, reviewer uuids, inline comments, pipeline selectors, the
+ * form-encoded src commit), the preview tools never performing the act they
+ * preview, the partial-update merge on PRs, and the scope gate registering
+ * exactly the families the connection carries.
+ *
+ * vendor: the PR PUT demands a title even for a description-only edit.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// pullrequests.ts imports helpers from ../common, which transitively pulls
+// why: pullrequests.ts imports helpers from ../common, which transitively pulls
 // in @renkei/db (ESM-only kysely) for exports this suite never touches.
 jest.mock('../common', () => ({
   withPresentationHint: (text: string) => text,
@@ -36,7 +36,7 @@ interface Route {
   method?: string;
   status?: number;
   body?: unknown;
-  /** Raw text response (diffs, file reads, logs). */
+
   text?: string;
 }
 
@@ -105,8 +105,8 @@ describe('scope-gated registration', () => {
   });
 
   it('PR comment/task acts stand on pullrequest:write, stricter than the API', async () => {
-    // Bitbucket itself would take these with `pullrequest` — a read-narrowed
-    // connection must stay read-only here regardless.
+    // security: Bitbucket itself would take these with `pullrequest`. A
+    // read-narrowed connection must stay read-only here regardless.
     const tools = await toolsOf(['pullrequest']);
     expect(tools.has('bitbucket_list_pr_comments')).toBe(true);
     expect(tools.has('bitbucket_add_pr_comment')).toBe(false);
@@ -177,7 +177,7 @@ describe('pull requests', () => {
       kind: 'issue',
       confirmTool: 'bitbucket_create_pull_request_confirm',
     });
-    // The real destination the merge would use, read from the repository.
+
     const fields = result.structuredContent?.fields as { label: string; value: string }[];
     expect(fields).toContainEqual({ label: 'Destination', value: 'main' });
   });
@@ -293,11 +293,13 @@ describe('pull requests', () => {
   });
 
   it('workspace listing falls back to the permissions listing per token type', async () => {
-    // Observed in the field: a token every workspace-scoped endpoint
-    // accepted still got the anonymous-style 404 on a workspace listing —
-    // Bitbucket masks endpoints that do not support a token's TYPE as
+    // vendor: observed in the field: a token every workspace-scoped endpoint
+    // accepted still got the anonymous-style 404 on a workspace listing.
+    // Bitbucket masks endpoints that do not support a token's type as
     // not-found. The permissions listing answers the same question.
-    // Longer paths first: the stub matches by substring in order.
+    //
+    // invariant: longer paths first, because the stub matches by substring in
+    // order.
     routes = [
       {
         match: '/user/permissions/workspaces',
@@ -325,11 +327,12 @@ describe('pull requests', () => {
   });
 
   it('the anonymous 404 names both readings, not just "wrong URL"', async () => {
-    // Bitbucket hides auth-gated endpoints from requests it treats as
-    // anonymous: a missing or EMPTY Authorization header gets this exact
-    // "Resource not found" 404 on endpoints that exist (a bad token gets
-    // 401). Rendered as-is it reads like a wrong URL and sends the
-    // debugging in exactly the wrong direction — the regression this pins.
+    // vendor: Bitbucket hides auth-gated endpoints from requests it treats as
+    // anonymous. A missing or empty Authorization header gets this exact
+    // "Resource not found" 404 on endpoints that exist (a bad token gets 401).
+    //
+    // why: rendered as-is it reads like a wrong URL and sends the debugging in
+    // exactly the wrong direction, the regression this pins.
     routes = [
       {
         match: '/workspaces',
@@ -596,7 +599,8 @@ describe('projects and access', () => {
     expect(tools.has('bitbucket_get_project')).toBe(true);
     expect(tools.has('bitbucket_create_project')).toBe(false);
     expect(tools.has('bitbucket_grant_repository_permission')).toBe(false);
-    // Permission LISTINGS are access configuration — admin's business too.
+    // security: permission listings are access configuration, so they are
+    // admin's business too.
     expect(tools.has('bitbucket_list_project_permissions')).toBe(false);
 
     const adminTools = await toolsOf(['project:admin', 'repository:admin']);
@@ -692,9 +696,9 @@ describe('projects and access', () => {
   });
 
   it('the project permission listing says where the write actually lives', async () => {
-    // Bitbucket refuses PROJECT-permission writes from OAuth integrations
-    // outright — the listing must say so, or an agent reads it as an
-    // invitation to try.
+    // vendor: Bitbucket refuses project-permission writes from OAuth
+    // integrations outright. The listing must say so, or an agent reads it as
+    // an invitation to try.
     routes = [
       {
         match: '/permissions-config/users',

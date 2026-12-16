@@ -1,9 +1,3 @@
-/**
- * The extracted event loop's claim/complete/fail contract — the machinery
- * both worker processes share (see multistream.test.ts for the two queues
- * running concurrently).
- */
-
 jest.mock('./logger', () => ({
   logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
 }));
@@ -106,15 +100,15 @@ describe('createEventLoop.run', () => {
       idleDelayMs: 1,
     });
     const running = loop.run();
-    // Wait for the claims rather than the clock: a fixed sleep starved on a
-    // loaded CI runner (two claims in 50 ms, with the web suite beside it).
+    // why: waits for the claims rather than the clock. A fixed sleep starved on
+    // a loaded CI runner (two claims in 50 ms, with the web suite beside it).
     const started = Date.now();
     while (claims < 4 && Date.now() - started < 5_000) {
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
     loop.stop();
     await running;
-    // Kept claiming after the thrown claim — the error was contained.
+    // why: it kept claiming after the thrown claim, so the error was contained.
     expect(claims).toBeGreaterThan(3);
   });
 });

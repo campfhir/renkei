@@ -25,7 +25,8 @@ export function postgresWebexDirtyWindows(db: () => Kysely<DB>): WebexDirtyWindo
         .onConflict((oc) =>
           oc.columns(['room_id', 'day']).doUpdateSet({
             marked_at: sql`NOW()`,
-            // A watcher that is still around beats one that may have opted out.
+            // why: a watcher that is still around beats one that may have opted
+            // out.
             subject: sql`COALESCE(EXCLUDED.subject, webex_dirty_windows.subject)`,
           })
         )
@@ -63,7 +64,8 @@ export function postgresWebexDirtyWindows(db: () => Kysely<DB>): WebexDirtyWindo
         .where('room_id', '=', roomId)
         .where('day', '=', day);
       if (options.markedAt) {
-        // marked_at carries microseconds (NOW()); a Date only milliseconds.
+        // vendor: marked_at carries microseconds (NOW()); a Date only
+        // milliseconds.
         query = query.where(
           sql<Date>`date_trunc('milliseconds', marked_at)`,
           '=',

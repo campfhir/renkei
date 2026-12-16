@@ -1,14 +1,13 @@
 /**
- * Resolves once a file exists. A test whose real process marks a point in
- * its run (the command has started, the cell is running) waits on this to
- * act at that point, rather than after a guess at how long getting there
- * takes. The directory is watched before the file is looked for, so a file
- * made in between is not missed.
+ * why: a test whose real process marks a point in its run (the command has
+ * started, the cell is running) waits on this to act at that point, rather
+ * than after a guess at how long getting there takes. Given the run itself as
+ * `orEnd`, it also resolves when the run ends without making the file (a
+ * command that could not start), so the test goes on to its assertions and
+ * fails on what the run answered instead of hanging until its timeout.
  *
- * Given the run itself as `orEnd`, it also resolves when the run ends
- * without making the file (a command that could not start), so the test
- * goes on to its assertions and fails on what the run answered instead of
- * hanging until its timeout.
+ * invariant: the directory is watched before the file is looked for, so a file
+ * made in between is not missed.
  */
 
 import { existsSync, watch } from 'node:fs';

@@ -1,9 +1,11 @@
 /**
- * The servers and orgs a chat is kept to, read the way a turn reads its
- * toolset (start-turn.ts): the chat's own, else its space's, else the
- * person's default for this kind of chat. A card's confirm button runs
- * outside a turn, on a token of its own, and carries the same list, so
- * pressing it reaches nothing the chat itself could not.
+ * invariant: the servers and orgs a chat is kept to are read the way a
+ * turn reads its toolset (start-turn.ts): the chat's own, else its
+ * space's, else the person's default for this kind of chat.
+ *
+ * security: a card's confirm button runs outside a turn, on a token of
+ * its own, and carries the same list, so pressing it reaches nothing the
+ * chat itself could not.
  */
 
 import { parseInstanceKey } from '@/lib/connectors/instance-keys';

@@ -1,26 +1,26 @@
 /**
- * Sandboxed execution of admin-authored cleaner scripts.
+ * security: this repo refused admin-supplied regex (a shared-process engine
+ * that can backtrack for minutes, see redactionMrnFormats). Scripts are
+ * allowed only because they run somewhere strictly stronger than a regex
+ * engine is weak, a QuickJS WebAssembly interpreter with
  *
- * Literal phrases cover fixed boilerplate; a script covers what strings
- * cannot — "drop everything after the third pipe-separated social row",
- * "collapse the address block whatever office it names". That power is
- * exactly why this repo refused admin-supplied REGEX (a shared-process
- * engine that can backtrack for minutes, see redactionMrnFormats); scripts
- * are allowed only because they run somewhere strictly stronger than a
- * regex engine is weak: a QuickJS WebAssembly interpreter with
- *
- *   - no host surface at all — no require, no fetch, no fs, no process;
- *     the guest can compute over the strings it was handed and nothing else,
+ *   - no host surface at all: no require, no fetch, no fs, no process; the
+ *     guest can compute over the strings it was handed and nothing else,
  *   - a hard wall-clock interrupt (default 250ms) that stops infinite loops,
  *   - a memory ceiling (default 32MB) that stops allocation bombs,
  *   - an output contract: a string within size bounds, or the run is void.
  *
- * And the pipeline treats every failure as a no-op: a broken script never
- * eats a message — the text passes through unchanged and the error lands on
- * the script's own row for the admin page to show. quickjs-emscripten was
- * chosen over isolated-vm (native build — the alpine problem) and the
- * wrapper packages (extra third-party deps): it is pure WASM and its entire
- * dependency tree is same-author build variants.
+ * why: literal phrases cover fixed boilerplate; a script covers what strings
+ * cannot ("drop everything after the third pipe-separated social row",
+ * "collapse the address block whatever office it names").
+ *
+ * invariant: the pipeline treats every failure as a no-op. A broken script
+ * never eats a message: the text passes through unchanged and the error lands
+ * on the script's own row for the admin page to show.
+ *
+ * why: quickjs-emscripten was chosen over isolated-vm (native build, the
+ * alpine problem) and the wrapper packages (extra third-party deps). It is
+ * pure WASM and its entire dependency tree is same-author build variants.
  */
 
 import {
@@ -32,43 +32,44 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 
 /**
- * What a script may be pointed at. Mail was the only kind when scripts
- * shipped; invites reach the same stage, and a script says which of them
- * it is willing to handle. Tasks (Microsoft To Do) were a kind until they
- * left the index with migration 137; a stored script that still names
- * them is read as pointing at nothing.
+ * why: mail was the only kind when scripts shipped; invites reach the same
+ * stage, and a script says which of them it is willing to handle.
+ *
+ * invariant: tasks (Microsoft To Do) were a kind until they left the index
+ * with migration 137. A stored script that still names them is read as
+ * pointing at nothing.
  */
 export type CleanerScriptKind = 'msg' | 'evt';
 
 export interface CleanerScriptInput {
-  /** The message text as cleaned so far — what the script transforms. */
+  /** invariant: the message text as cleaned so far. */
   text: string;
   /**
-   * Which kind of thing `text` came from.
+   * why: handed to the guest so one script can serve several kinds without
+   * guessing from the shape of the text. `if (email.kind !== 'evt') return
+   * email.text` is the whole idiom.
    *
-   * Handed to the guest so one script can serve several kinds without
-   * guessing from the shape of the text — `if (email.kind !== 'evt') return
-   * email.text` is the whole idiom. Defaults to 'msg' so every existing
-   * script, written when mail was all there was, reads exactly as before.
+   * invariant: defaults to 'msg', so every existing script, written when mail
+   * was all there was, reads exactly as before.
    */
   kind?: CleanerScriptKind;
   subject: string;
   fromAddress: string;
   fromName: string;
   /**
-   * The header-level fields the connectors capture — the system-relay
-   * tells (see types.ts on each): the authenticated Sender when it differs
-   * from From, the Reply-To, the Message-ID, and the received timestamp.
-   * Null when the connector reported none.
+   * invariant: the header-level fields the connectors capture, the system-relay
+   * tells (see types.ts on each). Null when the connector reported none.
    */
   senderAddress?: string | null;
   replyToAddress?: string | null;
   messageId?: string | null;
   receivedAt?: string | null;
   /**
-   * Calendar fields, empty for other kinds. An invite's structure is where
-   * its boilerplate is anchored — a script that strips a conferencing block
-   * usually wants to know whether the meeting is online at all.
+   * invariant: calendar fields, empty for other kinds.
+   *
+   * why: an invite's structure is where its boilerplate is anchored. A script
+   * that strips a conferencing block usually wants to know whether the meeting
+   * is online at all.
    */
   organizer?: string | null;
   attendees?: readonly string[];
@@ -79,11 +80,11 @@ export interface CleanerScriptInput {
 }
 
 export interface CleanerScriptLimits {
-  /** Wall-clock budget for one run. */
+  /** invariant: a wall-clock budget for one run. */
   deadlineMs?: number;
-  /** Guest heap ceiling, bytes. */
+
   memoryLimitBytes?: number;
-  /** Longest output accepted, chars. */
+
   maxOutputChars?: number;
 }
 
@@ -98,24 +99,22 @@ const DEFAULT_MAX_OUTPUT = 200_000;
 export const MAX_SCRIPT_CHARS = 20_000;
 
 /**
- * The source as the sandbox needs to see it: an EXPRESSION.
+ * why: a script is evaluated as `const __fn = ( <source> );`, so a trailing
+ * semicolon, which every formatter adds and anyone writing
+ * `function (email) { ... };` out of habit produces, turns the whole thing
+ * into a syntax error. In production that is a recorded no-op: the message
+ * indexes uncleaned and the only trace is a `last_error` on a row nobody
+ * watches. Prettier reformatting a checked-in script library is how this was
+ * found.
  *
- * A script is evaluated as `const __fn = ( <source> );`, so a trailing
- * semicolon — which is what every formatter adds, and what anyone who
- * writes `function (email) { ... };` out of habit produces — turns the
- * whole thing into a syntax error. That failure is invisible in exactly the
- * wrong way: in production it is a recorded no-op, so the message indexes
- * uncleaned and the only trace is a `last_error` on a row nobody watches.
- * Prettier reformatting a checked-in script library is how this was found.
- *
- * Only trailing semicolons and surrounding whitespace are touched; anything
- * inside the function body is left exactly as written.
+ * invariant: only trailing semicolons and surrounding whitespace are touched;
+ * anything inside the function body is left exactly as written.
  */
 function asExpression(script: string): string {
   return script.trim().replace(/;+$/, '');
 }
 
-/** One engine per process — the wasm module is the expensive part. */
+/** why: one engine per process, because the wasm module is the expensive part. */
 let enginePromise: Promise<QuickJSWASMModule> | null = null;
 function engine(): Promise<QuickJSWASMModule> {
   if (!enginePromise) enginePromise = getQuickJS();
@@ -123,10 +122,10 @@ function engine(): Promise<QuickJSWASMModule> {
 }
 
 /**
- * Save-time check: does the source even evaluate to a function? Catches
- * syntax errors and "forgot the arrow" at the moment of saving instead of
- * as a last_error hours later. Runtime behavior is deliberately NOT
- * checked here — a script may legitimately throw on a probe input.
+ * why: checking at save time catches syntax errors and "forgot the arrow" at
+ * the moment of saving instead of as a last_error hours later. Runtime
+ * behavior is deliberately not checked here: a script may legitimately throw
+ * on a probe input.
  */
 export async function validateCleanerScriptSource(
   script: string
@@ -160,13 +159,13 @@ export async function validateCleanerScriptSource(
 }
 
 /**
- * Run one script over one message. The script must BE a function —
- * `(email) => string`, arrow or function expression — that reads
- * `email.text` (and subject/fromAddress/fromName) and returns the
- * transformed text. The signature is enforced, not assumed: source that
- * does not evaluate to a function, and a call that does not return a
- * string, are both errors — never adopted output. Deterministic on
- * purpose: there is no clock, no IO, nothing to reach for.
+ * invariant: the script must be a function, `(email) => string`, arrow or
+ * function expression. The signature is enforced, not assumed: source that
+ * does not evaluate to a function, and a call that does not return a string,
+ * are both errors, never adopted output.
+ *
+ * invariant: deterministic on purpose. There is no clock, no IO, nothing to
+ * reach for.
  */
 export async function runCleanerScript(
   script: string,
@@ -183,9 +182,8 @@ export async function runCleanerScript(
   const context = runtime.newContext();
 
   try {
-    // The input crosses the boundary as JSON text — no handles to host
-    // objects, so there is nothing on the guest side that references the
-    // host at all.
+    // security: the input crosses the boundary as JSON text, with no handles to
+    // host objects, so nothing on the guest side references the host at all.
     const source =
       `const email = ${JSON.stringify({
         text: input.text,
@@ -204,13 +202,13 @@ export async function runCleanerScript(
         endsAt: input.endsAt ?? null,
         isOnline: input.isOnline ?? false,
       })};\n` +
-      // `item` is the same object under a name that does not lie when the
+      // why: `item` is the same object under a name that does not lie when the
       // thing in hand is a meeting. `email` stays because scripts already
       // written against it must keep working.
       `const item = email;\n` +
-      // Parenthesised so arrow and function expressions both evaluate;
-      // the signature check is what makes "must be (email) => string" a
-      // contract rather than documentation.
+      // why: parenthesised so arrow and function expressions both evaluate. The
+      // signature check is what makes "must be (email) => string" a contract
+      // rather than documentation.
       `const __fn = (\n${asExpression(script)}\n);\n` +
       `if (typeof __fn !== 'function') { throw new Error('the script must be a function: (email) => string'); }\n` +
       `const __result = __fn(email);\n` +
@@ -219,8 +217,8 @@ export async function runCleanerScript(
 
     const evaluated = context.evalCode(source);
     if (evaluated.error) {
-      // dump() hands back the guest error as a plain object ({name,
-      // message, stack}) — String() on that is "[object Object]".
+      // vendor: dump() hands back the guest error as a plain object ({name,
+      // message, stack}), and String() on that is "[object Object]".
       const dumped: unknown = context.dump(evaluated.error);
       evaluated.error.dispose();
       let message = 'script error';

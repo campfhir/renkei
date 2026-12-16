@@ -52,7 +52,7 @@ export function postgresProviderGrants(db: () => Kysely<DB>): ProviderGrantStore
       const result = await db()
         .updateTable('provider_grants')
         .set({
-          // A jsonb merge, not a read-modify-write: concurrent metadata
+          // why: a jsonb merge, not a read-modify-write: concurrent metadata
           // writers (token refresh re-deriving scopes) must not lose to it.
           metadata: sql`metadata || ${JSON.stringify(patch)}::jsonb`,
           ...(touch ? { updated_at: sql`NOW()` } : {}),

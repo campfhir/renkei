@@ -1,14 +1,13 @@
 /**
- * What a non-2xx answer means, told apart by who sent it. Azure Blob's own
- * refusals carry `x-ms-error-code` and an XML body whose `<Message>` (and,
- * on a signing failure, `<AuthenticationErrorDetail>` — the string-to-sign
- * the service computed) says exactly what was wrong. Anything without
- * that header answered on Storage's behalf: a Front Door WAF block, a
- * route to the wrong origin, a proxy — usually with `x-azure-ref` and an
- * HTML body. Collapsing both into "403" hid the one clue that settles a
- * failed connection test, so the message names the sender.
+ * vendor: Azure Blob's own refusals carry `x-ms-error-code` and an XML body
+ * whose `<Message>` (and, on a signing failure, `<AuthenticationErrorDetail>`,
+ * the string-to-sign the service computed) says exactly what was wrong.
+ * Anything without that header answered on Storage's behalf: a Front Door WAF
+ * block, a route to the wrong origin, a proxy, usually with `x-azure-ref` and
+ * an HTML body.
  *
- * Pure: headers and body text in, kind and sentence out.
+ * why: collapsing both into "403" hid the one clue that settles a failed
+ * connection test, so the message names the sender.
  */
 
 import type { BlobError } from './contract';

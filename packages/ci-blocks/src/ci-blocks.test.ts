@@ -9,7 +9,10 @@ import {
   type BlockUse,
 } from './index';
 
-/** A deploy block for a self-hosted runner, the kind most of an on-prem organization's are. */
+/**
+ * why: a deploy block for a self-hosted runner is the kind most of an on-prem
+ * organization's are.
+ */
 const systemd = {
   kind: 'deploy',
   runsOn: { type: 'target' },
@@ -30,7 +33,6 @@ const systemd = {
   ].join('\n'),
 };
 
-/** A hosted build that leaves an artifact and keeps a cache. */
 const nodeBuild = {
   kind: 'build',
   runsOn: { type: 'hosted', image: 'node:22' },

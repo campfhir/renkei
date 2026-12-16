@@ -147,7 +147,7 @@ const definition = {
   teammates: [id(2), id(1), id(2)],
 };
 
-/** An agent record without its write-time timestamps (defaults are now()). */
+/** why: the write-time timestamps default to now(), so they differ from run to run. */
 function stable(record: AgentRecord | null) {
   return record && { ...record, createdAt: undefined, updatedAt: undefined };
 }
@@ -197,7 +197,6 @@ const memories = {
   ],
 };
 
-/** Event triggers for the fan-out read: who listens to what, enabled or not. */
 const eventTriggers = {
   agents: [
     { ...agent(51, 'ann', 'mail filer', 1), enabled: true, llm_model_id: null },
@@ -519,7 +518,7 @@ export const agentScenarios: Scenario<DataStore>[] = [
             enabled: false,
             nextRunAt: new Date(at(200)),
           },
-          // Another agent's trigger is not this agent's to change.
+          // invariant: another agent's trigger is not this agent's to change.
           {
             id: id(14),
             eventSource: 'x',

@@ -1,8 +1,3 @@
-/**
- * A chart in a chat: the request the model makes becomes a live mockup
- * whose code the app wrote, with the rows in it as data.
- */
-
 import { buildMockupDocument } from './document';
 import {
   CHART_TOOL,
@@ -45,7 +40,8 @@ describe('a chart request', () => {
       title: '`${alert(1)}`',
     });
     if (!parsed.ok) throw new Error(parsed.message);
-    // One JSON literal on one line: the cell is a string in it, whatever it says.
+    // invariant: one JSON literal on one line: the cell is a string in it,
+    // whatever it says.
     const literal = parsed.request.source.split('\n')[1];
     expect(literal.startsWith('const spec = {')).toBe(true);
     expect(JSON.parse(literal.slice('const spec = '.length, -1)).rows[0][0]).toBe(
@@ -100,7 +96,7 @@ describe('a chart a tool fetched the rows for', () => {
       ok: true,
       request: { title: 'Sales by quarter', interactive: true },
     });
-    // Another tool's result is not a chart, whatever it holds.
+    // invariant: another tool's result is not a chart, whatever it holds.
     expect(mockupOfStep('some_other_tool', {}, { chart: SALES })).toBeNull();
   });
 

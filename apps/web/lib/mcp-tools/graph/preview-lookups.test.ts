@@ -1,8 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The Microsoft 365 preview lookups against a stubbed Graph (same harness as
- * teams/tools.test.ts): names come back keyed for the builders, every call is
- * a GET, and a failing Graph leaves the names out.
+ * invariant: names come back keyed for the builders, every call is a GET,
+ * and a failing Graph leaves the names out.
  */
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
@@ -61,7 +60,8 @@ beforeEach(() => {
   }) as unknown as typeof fetch;
 });
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls, so they run on a fake
+// clock (see settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });
@@ -69,7 +69,6 @@ afterAll(() => {
   jest.useRealTimers();
 });
 
-/** The names a tool's preview gets, with the fake clock run until they are in. */
 const namesFor = (...args: Parameters<typeof lookupNames>) => settle(lookupNames(...args));
 
 const setup = () => {

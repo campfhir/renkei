@@ -1,23 +1,18 @@
 /**
- * A GitHub code space's Actions setup, for its Actions page, the
- * space page's card and the chat's pipeline-variable tools — the
- * counterpart of lib/code/bitbucket-pipelines.ts, read and written with
- * the signed-in person's own GitHub grant: whether Actions is switched on
- * for the repository, the workflow files on the space's branch (GitHub
- * has many, under `.github/workflows/`, where Bitbucket has one), the
- * recent runs, and the variables runs get — the repository's own and
- * each deployment environment's.
+ * invariant: the counterpart of lib/code/bitbucket-pipelines.ts, read and
+ * written with the signed-in person's own GitHub grant. What is the same as
+ * Bitbucket's is the same shape: a variable here is the PipelineVariable the
+ * pages already draw.
  *
- * What is the same as Bitbucket's is the same shape: a variable here is
- * the PipelineVariable the pages already draw — its `uuid` is its name,
- * since GitHub names variables rather than numbering them. An
- * environment's `uuid` is its name for the same reason.
+ * vendor: GitHub names variables and environments rather than numbering them,
+ * so a variable's or an environment's `uuid` is its name. GitHub has many
+ * workflow files, under `.github/workflows/`, where Bitbucket has one.
  *
- * What differs is secrets. GitHub never sends a secret's value back (as
- * Bitbucket never sends a secured variable's), and takes one only sealed
- * to a public key: the Variables tab's saves do that (host-variables.ts,
- * sealed-box.ts). Here they are listed by name, and a chat's tool — which
- * writes plain variables only — is told a secret is not its to set.
+ * vendor: GitHub never sends a secret's value back (as Bitbucket never sends
+ * a secured variable's), and takes one only sealed to a public key: the
+ * Variables tab's saves do that (host-variables.ts, sealed-box.ts). Here
+ * secrets are listed by name, and a chat's tool, which writes plain variables
+ * only, is told a secret is not its to set.
  */
 
 import {
@@ -40,57 +35,56 @@ import { WORKFLOWS_DIRECTORY, workflowFileName } from './workflow-file-name';
 export { WORKFLOWS_DIRECTORY, workflowFileName };
 import { githubHostAdapter } from './repo-host-github';
 
-/** The capabilities each half of the page stands on (lib/github-scopes.ts). */
+/** invariant: the capabilities each half of the page stands on (lib/github-scopes.ts). */
 export const ACTIONS_READ_SCOPE = 'actions';
-/** Reading and writing variables, secret names and the switch. */
+/** invariant: covers reading and writing variables, secret names and the switch. */
 export const ACTIONS_CONFIG_SCOPE = 'actions:configure';
-/** Committing a workflow file: what a code space's pushes already stand on. */
+/** why: committing a workflow file stands on what a code space's pushes already stand on. */
 export const ACTIONS_FILE_SCOPE = 'repository:write';
 export const ACTIONS_CONTENTS_SCOPE = 'repository';
 
 const VARIABLE_NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]{0,254}$/;
 const VARIABLE_VALUE_MAX_CHARS = 48_000;
-/** A page of variables or secrets is at most 30 on GitHub's side. */
+/** vendor: a page of variables or secrets is at most 30 on GitHub's side. */
 const PAGE = 30;
 const MAX_PAGES = 10;
 
 export interface ActionsEnvironment {
-  /** The environment's name — what GitHub's paths take. */
+  /** vendor: the environment's name, which is what GitHub's paths take. */
   uuid: string;
   name: string;
-  /** Always empty: GitHub has no environment categories. */
+  /** vendor: always empty; GitHub has no environment categories. */
   type: string;
   variables: PipelineVariable[];
-  /** Secret names, shown as secured: their values are never readable. */
+  /** vendor: secret names only, shown as secured; their values are never readable. */
   secrets: PipelineVariable[];
   error: string | null;
 }
 
 export interface WorkflowFile {
-  /** The file's name under .github/workflows, like `ci.yml`. */
+  /** example: the file's name under .github/workflows, like `ci.yml`. */
   name: string;
   path: string;
 }
 
 export interface ActionsSetup {
-  /** Null when the switch could not be read. */
+  /** invariant: null when the switch could not be read. */
   enabled: boolean | null;
   enabledError: string | null;
-  /** The workflow files on the space's branch; null when the branch could not be read. */
+  /** invariant: null when the branch could not be read. */
   workflows: WorkflowFile[] | null;
   workflowsError: string | null;
   runs: HostPipelineRun[];
   runsError: string | null;
   variables: PipelineVariable[];
   variablesError: string | null;
-  /** The repository's secret names, shown as secured. */
+  /** invariant: secret names only, shown as secured. */
   secrets: PipelineVariable[];
   secretsError: string | null;
   environments: ActionsEnvironment[];
   environmentsError: string | null;
 }
 
-/** What the space page's card shows: the setup at a glance, and the last run. */
 export interface ActionsSummary {
   enabled: boolean | null;
   enabledError: string | null;
@@ -111,7 +105,6 @@ function repoPath(target: { owner: string; repo: string }): string {
   return `/repos/${encodeURIComponent(target.owner)}/${encodeURIComponent(target.repo)}`;
 }
 
-/** Where variables (or secrets) live: the repository's set, or one environment's. */
 export function actionsSetPath(
   target: { owner: string; repo: string },
   kind: 'variables' | 'secrets',
@@ -122,7 +115,6 @@ export function actionsSetPath(
     : `${repoPath(target)}/actions/${kind}`;
 }
 
-/** Every page of a variables or secrets listing, as the page's own variable shape. */
 async function listSet(
   auth: GitHubAuth,
   path: string,
@@ -171,7 +163,6 @@ export function listActionsSecretNames(
   return listSet(auth, actionsSetPath(target, 'secrets', environment), 'secrets');
 }
 
-/** The deployment environments' names, with their variables and secret names. */
 async function readEnvironments(
   auth: GitHubAuth,
   target: { owner: string; repo: string }
@@ -205,7 +196,7 @@ async function readEnvironments(
   return { environments, error: null };
 }
 
-/** The workflow files on the branch — the repository's default branch when the space names none. */
+/** invariant: the repository's default branch when the space names none. */
 export async function listWorkflowFiles(
   auth: GitHubAuth,
   fullName: string,
@@ -220,7 +211,7 @@ export async function listWorkflowFiles(
     `${repoPath(target)}/contents/${WORKFLOWS_DIRECTORY}${ref}`
   );
   if (!listed.ok) {
-    // No workflows directory is an empty list, not a failure.
+    // why: no workflows directory is an empty list, not a failure.
     return /\bnot found\b|\b404\b/i.test(listed.error) ? { ok: true, workflows: [] } : listed;
   }
   const workflows = arr(listed.body)
@@ -231,9 +222,9 @@ export async function listWorkflowFiles(
 }
 
 /**
- * The whole setup, in one read. The switch is read only when asked: its
- * endpoint stands on a capability a connection may have been narrowed
- * away from, and the page says so in its own words rather than GitHub's.
+ * why: the switch is read only when asked. Its endpoint stands on a
+ * capability a connection may have been narrowed away from, and the page says
+ * so in its own words rather than GitHub's.
  */
 export async function readActionsSetup(
   auth: GitHubAuth,
@@ -304,7 +295,6 @@ async function readEnabled(
   return { enabled: rec(permissions.body).enabled === true, error: null };
 }
 
-/** The switch: whether GitHub runs Actions for this repository at all. */
 export async function setActionsEnabled(
   auth: GitHubAuth,
   fullName: string,
@@ -324,7 +314,7 @@ export async function setActionsEnabled(
   return { ok: true, enabled };
 }
 
-/** What a variable's name and value must look like; the message is for the page and the chat. */
+/** invariant: the message is for the page and the chat. */
 export function validateActionsVariable(
   key: string,
   value: string
@@ -341,12 +331,14 @@ export function validateActionsVariable(
 }
 
 /**
- * Make one set match the text: create what is new, replace what changed,
- * delete what is gone — each its own call, so a refusal is reported by key
- * and the rest still applies. A `secret` line cannot be written here (see
- * the module note) and is reported instead of being stored as plain text.
- * With `prune: false` nothing is deleted: the chat's writes add and change
- * only what they name.
+ * why: each create, replace and delete is its own call, so a refusal is
+ * reported by key and the rest still applies.
+ *
+ * security: a `secret` line cannot be written here (see the module note) and
+ * is reported instead of being stored as plain text.
+ *
+ * invariant: with `prune: false` nothing is deleted; the chat's writes add
+ * and change only what they name.
  */
 export async function applyActionsVariables(
   auth: GitHubAuth,
@@ -423,13 +415,11 @@ export async function deleteActionsVariable(
   return response.ok ? { ok: true } : { ok: false, error: await describeGitHubFailure(response) };
 }
 
-// ——— Workflow files ———
-
 function contentsPath(target: { owner: string; repo: string }, name: string): string {
   return `${repoPath(target)}/contents/${WORKFLOWS_DIRECTORY}/${encodeURIComponent(name)}`;
 }
 
-/** One workflow file's text on the branch, or null when there is none. */
+/** invariant: null when there is none. */
 export async function readWorkflowFile(
   auth: GitHubAuth,
   fullName: string,
@@ -450,7 +440,6 @@ export async function readWorkflowFile(
   return { ok: true, ref: branch, text: Buffer.from(encoded, 'base64').toString('utf8') };
 }
 
-/** Commit one workflow file to the branch — create or overwrite. */
 export async function commitWorkflowFile(
   auth: GitHubAuth,
   fullName: string,
@@ -464,7 +453,8 @@ export async function commitWorkflowFile(
   if (!target || !file) return { ok: false, error: 'The workflow file name is not usable.' };
   const path = contentsPath(target, file);
   const query = branch ? `?ref=${encodeURIComponent(branch)}` : '';
-  // An overwrite needs the existing blob's sha; a 404 just means a new file.
+  // vendor: an overwrite needs the existing blob's sha; a 404 just means a
+  // new file.
   const existing = await ghJson(auth, [ACTIONS_CONTENTS_SCOPE], `${path}${query}`);
   const sha = existing.ok ? str(rec(existing.body).sha) : '';
   const committed = await ghJson(auth, [ACTIONS_FILE_SCOPE], path, {

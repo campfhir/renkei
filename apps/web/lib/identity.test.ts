@@ -1,8 +1,9 @@
 /**
- * The identity spine's contract: the email is taken from the id_token's
- * standard claim (with Azure AD's preferred_username accepted when it looks
- * like an address), normalized to lowercase, and a token with no address
- * yields no identity — recorded as absent, never guessed.
+ * vendor: Azure AD's preferred_username is accepted as the email when it looks
+ * like an address.
+ *
+ * invariant: a token with no address yields no identity: recorded as absent,
+ * never guessed.
  */
 
 import { registerDataStore } from '@renkei/db';

@@ -1,8 +1,6 @@
 /**
- * A unified diff, read: what git prints (`git diff`, one or many files,
- * untracked files diffed against /dev/null) turned into files, hunks and
- * lines with their numbers on both sides — the shape the page renders
- * side by side or stacked, and the chat folds per file. Pure; no DOM.
+ * invariant: pure, no DOM. The input is what git prints (`git diff`, one or
+ * many files, untracked files diffed against /dev/null).
  */
 
 export type DiffLineKind = 'context' | 'add' | 'del';
@@ -10,9 +8,9 @@ export type DiffLineKind = 'context' | 'add' | 'del';
 export interface DiffLine {
   kind: DiffLineKind;
   text: string;
-  /** Line number in the old file; absent on an added line. */
+  /** invariant: absent on an added line. */
   oldNo?: number;
-  /** Line number in the new file; absent on a deleted line. */
+  /** invariant: absent on a deleted line. */
   newNo?: number;
 }
 
@@ -21,7 +19,7 @@ export interface DiffHunk {
   oldLines: number;
   newStart: number;
   newLines: number;
-  /** What followed the @@ … @@ — the enclosing function, when git found one. */
+  /** vendor: what followed the @@ … @@, which is the enclosing function when git found one. */
   heading: string;
   lines: DiffLine[];
 }
@@ -29,7 +27,7 @@ export interface DiffHunk {
 export type DiffFileStatus = 'added' | 'deleted' | 'modified' | 'renamed' | 'binary';
 
 export interface DiffFile {
-  /** The path to show: the new one, or the old one for a deletion. */
+  /** invariant: the new path, or the old one for a deletion. */
   path: string;
   oldPath: string | null;
   newPath: string | null;
@@ -39,7 +37,6 @@ export interface DiffFile {
   deleted: number;
 }
 
-/** A side-by-side row: an old line, a new line, or one of each paired. */
 export interface DiffRow {
   left: DiffLine | null;
   right: DiffLine | null;
@@ -47,7 +44,8 @@ export interface DiffRow {
 
 function stripPrefix(path: string): string | null {
   if (path === '/dev/null') return null;
-  // git writes a/x and b/x; `--no-index` against /dev/null writes the bare path.
+  // vendor: git writes a/x and b/x; `--no-index` against /dev/null writes the
+  // bare path.
   return path.replace(/^[ab]\//, '');
 }
 
@@ -73,7 +71,8 @@ export function parseUnifiedDiff(text: string): DiffFile[] {
       };
       files.push(file);
       hunk = null;
-      // `diff --git a/x b/x` names both sides; the --- / +++ lines refine them.
+      // vendor: `diff --git a/x b/x` names both sides; the --- / +++ lines
+      // refine them.
       const named = /^diff --git (?:a\/)?(.+?) (?:b\/)?(.+)$/.exec(line);
       if (named) file.path = named[2] ?? named[1] ?? '';
       continue;
@@ -132,7 +131,7 @@ export function parseUnifiedDiff(text: string): DiffFile[] {
       oldNo += 1;
       file.deleted += 1;
     } else if (mark === ' ' || line === '') {
-      // A trailing empty string is the split's artefact after the final
+      // why: a trailing empty string is the split's artefact after the final
       // newline; inside a hunk an empty line is a context line of nothing.
       const complete =
         oldNo - hunk.oldStart >= hunk.oldLines && newNo - hunk.newStart >= hunk.newLines;
@@ -141,7 +140,7 @@ export function parseUnifiedDiff(text: string): DiffFile[] {
       oldNo += 1;
       newNo += 1;
     } else {
-      // Anything else ends the hunk (a new file header follows).
+      // vendor: anything else ends the hunk (a new file header follows).
       hunk = null;
     }
   }
@@ -149,9 +148,9 @@ export function parseUnifiedDiff(text: string): DiffFile[] {
 }
 
 /**
- * A hunk's lines as side-by-side rows: context on both sides, a run of
- * deletions paired with the run of additions that follows it, and the
- * longer run's tail against an empty cell.
+ * invariant: context sits on both sides, a run of deletions is paired with
+ * the run of additions that follows it, and the longer run's tail faces an
+ * empty cell.
  */
 export function sideBySideRows(hunk: DiffHunk): DiffRow[] {
   const rows: DiffRow[] = [];
@@ -176,7 +175,6 @@ export function sideBySideRows(hunk: DiffHunk): DiffRow[] {
   return rows;
 }
 
-/** Totals over parsed files. */
 export function diffTotals(files: DiffFile[]): { added: number; deleted: number } {
   return files.reduce(
     (sum, file) => ({ added: sum.added + file.added, deleted: sum.deleted + file.deleted }),
@@ -184,11 +182,9 @@ export function diffTotals(files: DiffFile[]): { added: number; deleted: number 
   );
 }
 
-/** The fence a code_* tool result carries its diff in, for the chat to render. */
 export const DIFF_FENCE_OPEN = '```diff\n';
 export const DIFF_FENCE_CLOSE = '\n```';
 
-/** Splits a tool result into its prose and the fenced diff, if it carries one. */
 export function splitDiffResult(content: string): { text: string; diff: string | null } {
   const start = content.indexOf(DIFF_FENCE_OPEN);
   if (start < 0) return { text: content, diff: null };

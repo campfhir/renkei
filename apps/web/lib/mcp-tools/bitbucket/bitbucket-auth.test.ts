@@ -1,12 +1,12 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The wire boundary: what oauthBitbucketAuth actually SENDS. The tool
- * suite stubs auth.fetch, so nothing there would catch a request leaving
- * for the wrong URL, or one carrying a credential this process should never
- * hold. The delegate worker holds the token (docs/delegate-key-design.md):
- * the grant's fetcher attaches it, so what leaves THIS process is a call on
- * that fetcher with no Authorization of its own. This suite mocks nothing
- * below the delegate client: grant described → fetcher → the exact request.
+ * why: the tool suite stubs auth.fetch, so nothing there would catch a request
+ * leaving for the wrong URL, or one carrying a credential this process should
+ * never hold. This suite mocks nothing below the delegate client.
+ *
+ * security: the delegate worker holds the token (docs/delegate-key-design.md).
+ * The grant's fetcher attaches it, so what leaves this process carries no
+ * Authorization of its own.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -55,8 +55,10 @@ describe('what actually leaves the process', () => {
     expect(fetchSpy).toHaveBeenCalledTimes(1);
     const [url, init] = fetchSpy.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://api.bitbucket.org/2.0/workspaces?pagelen=50');
-    // The delegate attaches the credential (and Bitbucket is exact about its
-    // spelling — see describeBitbucketFailure); this process sends none.
+    // security: the delegate attaches the credential; this process sends none.
+    //
+    // vendor: Bitbucket is exact about its spelling (see
+    // describeBitbucketFailure).
     expect((init.headers as Record<string, string>).Authorization).toBeUndefined();
   });
 
@@ -65,8 +67,8 @@ describe('what actually leaves the process', () => {
     const auth = oauthBitbucketAuth(context);
     const response = await auth.fetch(['account'], '/workspaces?pagelen=50');
 
-    // Refused locally — never a credential-less request on the wire, which
-    // Bitbucket would answer with the misleading anonymous 404.
+    // vendor: Bitbucket would answer a credential-less request with the
+    // misleading anonymous 404, so it is refused locally and never sent.
     expect(fetchSpy).not.toHaveBeenCalled();
     expect(response.status).toBe(401);
     const body = (await response.json()) as { message: string };

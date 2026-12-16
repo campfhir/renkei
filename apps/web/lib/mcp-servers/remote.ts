@@ -1,13 +1,13 @@
 /**
- * Talking to a remote MCP server as a person: through the delegate, which
- * holds that person's grant on the server, attaches its token, refreshes it,
- * and refuses any origin but the server's own. This process never sees a
- * token (docs/delegate-key-design.md).
+ * security: this process never sees a token (docs/delegate-key-design.md).
+ * Requests go through the delegate, which holds the person's grant on the
+ * server, attaches its token, refreshes it, and refuses any origin but the
+ * server's own.
  *
- * A server's tools are listed once per person and cached
- * (`mcp_user_tool_lists`), because registering tools performs no I/O; the
- * cache is refreshed when the person connects, when they ask, and in the
- * background when it has gone stale.
+ * why: a server's tools are listed once per person and cached
+ * (`mcp_user_tool_lists`), because registering tools performs no I/O. The cache
+ * is refreshed when the person connects, when they ask, and in the background
+ * when it has gone stale.
  */
 
 import { delegateRefusal, grantFetch, type AuthedFetch } from '@renkei/delegate-client';
@@ -28,26 +28,27 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 
-/** The delegate refusals that mean "this person has to connect (again)". */
 const NEEDS_CONNECT = new Set(['NO_GRANT', 'GRANT_REVOKED', 'REFRESH_FAILED', 'GRANT_UNREADABLE']);
 
 /**
- * The delegate's refusals on a server that runs on the organization's
- * credential: nothing the person can reconnect, an admin has to look.
+ * why: on a server that runs on the organization's credential there is nothing
+ * the person can reconnect; an admin has to look.
  */
 const ORG_CREDENTIAL_FAULTS = new Set([...NEEDS_CONNECT, 'NOT_CONFIGURED']);
 
 export const ORG_CREDENTIAL_MESSAGE =
   'This server uses a credential your organization holds, and that credential is missing or no longer works. Ask an admin to check the server under Admin, MCP servers.';
 
-/** Whose credential a request to the server carries, when the caller knows. */
+/**
+ * invariant: `authMode` says whose credential a request carries, and is absent
+ * when the caller does not know.
+ */
 type Dialed = Pick<McpServer, 'id'> & { authMode?: McpAuthMode };
 
 /**
- * A fetch for one person on one server, with the delegate's refusals made
- * legible. The delegate decides which credential goes out: the person's own
- * grant, or for a server on the organization's credential that one, whoever
- * is asking.
+ * invariant: the delegate decides which credential goes out: the person's own
+ * grant, or for a server on the organization's credential that one, whoever is
+ * asking.
  */
 export function mcpFetchFor(
   server: Dialed,
@@ -75,7 +76,6 @@ export type ListOutcome =
   | { ok: true; tools: McpListedTool[] }
   | { ok: false; reason: 'auth_required' | 'failed'; message: string };
 
-/** The server's current tools for this person, straight from the server. */
 export async function listRemoteTools(server: McpServer, subject: string): Promise<ListOutcome> {
   try {
     const tools = await withMcpSession(
@@ -100,7 +100,7 @@ export async function listRemoteTools(server: McpServer, subject: string): Promi
   }
 }
 
-/** List and cache. A failed listing leaves the previous cache in place. */
+/** invariant: a failed listing leaves the previous cache in place. */
 export async function refreshToolList(server: McpServer, subject: string): Promise<ListOutcome> {
   const listed = await listRemoteTools(server, subject);
   if (!listed.ok) return listed;
@@ -115,8 +115,10 @@ export async function refreshToolList(server: McpServer, subject: string): Promi
 const refreshing = new Set<string>();
 
 /**
- * Refresh without making anyone wait: the next request sees the new list.
- * One refresh per (server, person) at a time, and a failure is only logged.
+ * why: nobody waits on it; the next request sees the new list.
+ *
+ * invariant: one refresh per (server, person) at a time, and a failure is only
+ * logged.
  */
 export function refreshInBackground(server: McpServer, subject: string): void {
   const key = `${server.id}:${subject}`;
@@ -144,7 +146,6 @@ export function isStale(fetchedAt: Date, now = Date.now()): boolean {
   return now - fetchedAt.getTime() > TOOL_LIST_TTL_MS;
 }
 
-/** One call on the server, as the person. */
 export async function callRemoteTool(
   server: Pick<McpServer, 'id' | 'url' | 'transport'> & { authMode?: McpAuthMode },
   subject: string,

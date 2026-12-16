@@ -1,18 +1,17 @@
 /**
- * The Renkei agents worker — the third worker process (RENKEI.md Decision
- * #20's pattern, third application), consuming the `agent_jobs` queue.
+ * why: every agent run, an LLM loop with tool calls against the web app's
+ * own MCP endpoint, executes in this process, so a slow model can never
+ * sit in front of a webhook reply or an embedding job.
  *
- * Every agent run — an LLM loop with tool calls against the web app's own
- * MCP endpoint — executes here, so a slow model can never sit in front of
- * a webhook reply or an embedding job. Scale by adding containers: claims
- * are row-locked, ordering key `agent:{agentId}` keeps one agent's runs
- * serial across any number of instances, the schedule sweep advances rows
- * under an optimistic lock, and the retention/janitor sweeps are
- * idempotent — there is no in-process state a replica could disagree on.
+ * invariant: there is no in-process state a replica could disagree on, so
+ * scaling is adding containers. Claims are row-locked, ordering key
+ * `agent:{agentId}` keeps one agent's runs serial across any number of
+ * instances, the schedule sweep advances rows under an optimistic lock,
+ * and the retention and janitor sweeps are idempotent.
  *
- * Env: DATABASE_URL, TOKEN_ENCRYPTION_KEY (shared roots), plus
- * RENKEI_WEB_INTERNAL_URL — the base URL this process reaches the web app
- * on (its MCP endpoint is how tools are executed, as the run owner).
+ * invariant: RENKEI_WEB_INTERNAL_URL is the base URL this process reaches
+ * the web app on. Tools are executed through its MCP endpoint, as the run
+ * owner.
  */
 
 import { checkDataStore, closeDataStore } from '@renkei/db';
@@ -47,9 +46,9 @@ import { createMemoryCompactionSweep, MEMORY_COMPACTION_SWEEP_MS } from './memor
 import { logger, attachPersistentLogging } from './logger';
 import { watchLogLevel } from '@renkei/settings';
 
-// 30s keeps a scheduled agent's mean lateness ~15s — the "runs when I said
-// it would" feel; the sweep is one indexed select + optimistic updates, so
-// halving the interval is cheap.
+// why: 30s keeps a scheduled agent's mean lateness near 15s, the "runs when
+// I said it would" feel. The sweep is one indexed select and optimistic
+// updates, so halving the interval is cheap.
 const SCHEDULE_SWEEP_MS = 30_000;
 const RETENTION_SWEEP_MS = 60 * 60_000;
 const JANITOR_SWEEP_MS = 10 * 60_000;
@@ -59,25 +58,25 @@ const queue = agentJobsQueue();
 function webBaseUrl(): string {
   const raw = process.env.RENKEI_WEB_INTERNAL_URL?.trim();
   if (!raw) {
-    // Refusing to boot beats consuming runs that can only fail: without the
-    // web URL there is no tool execution at all.
+    // why: refusing to boot beats consuming runs that can only fail. Without
+    // the web URL there is no tool execution at all.
     throw new Error('RENKEI_WEB_INTERNAL_URL is required (e.g. http://web:3000)');
   }
   return raw.replace(/\/+$/, '');
 }
 
 async function main(): Promise<void> {
-  // The delegate key is this process's identity to the key service; the
-  // compose file's development default is refused in production
-  // (docs/delegate-key-design.md, "Callers").
+  // security: the delegate key is this process's identity to the key
+  // service; the compose file's development default is refused in
+  // production (docs/delegate-key-design.md, "Callers").
   const delegateKeyRefusal = developmentDelegateKeyRefusal();
   if (delegateKeyRefusal) {
     console.error(`FATAL [worker-agents]: ${delegateKeyRefusal}`);
     process.exit(1);
   }
   await attachPersistentLogging();
-  // Every adapter starts at info, which holds only for the few seconds
-  // before the database is reachable; once it is, the org `logLevel` dial
+  // why: every adapter starts at info, which holds only for the few seconds
+  // before the database is reachable. Once it is, the org `logLevel` dial
   // (packages/settings) governs, polled and reapplied here so a saved
   // change takes effect without restarting this process.
   watchLogLevel(logger);
@@ -85,8 +84,8 @@ async function main(): Promise<void> {
   if (!checkDataStore().ok) throw new Error('Database unavailable at boot');
   const consumer = createAgentJobsConsumer({ webBaseUrl: webBaseUrl() });
 
-  // Every sweep is replica-safe: the schedule advance is optimistically
-  // locked, retention and the janitor are idempotent.
+  // invariant: every sweep is replica-safe. The schedule advance is
+  // optimistically locked, retention and the janitor are idempotent.
   const stopSweeps = [
     schedulePeriodicSweep(
       logger,
@@ -95,7 +94,7 @@ async function main(): Promise<void> {
       SCHEDULE_SWEEP_MS,
       createScheduleSweep(queue.producer)
     ),
-    // Home briefings come due the same way: the advance is the lock.
+    // invariant: home briefings come due the same way; the advance is the lock.
     schedulePeriodicSweep(
       logger,
       'home briefings',
@@ -103,8 +102,8 @@ async function main(): Promise<void> {
       BRIEFING_SWEEP_MS,
       createBriefingSweep(queue.producer)
     ),
-    // Approval timeouts + heals: card claims are optimistically locked and
-    // duplicate resume enqueues replay harmlessly.
+    // invariant: card claims are optimistically locked and duplicate resume
+    // enqueues replay harmlessly.
     schedulePeriodicSweep(
       logger,
       'approval waits',
@@ -119,8 +118,8 @@ async function main(): Promise<void> {
       RETENTION_SWEEP_MS,
       createRetentionSweep()
     ),
-    // Chat turns whose runner died, and the org's chat retention (bytes
-    // before rows). Both idempotent.
+    // invariant: the chat turn janitor and the chat retention sweep are both
+    // idempotent. Retention deletes bytes before rows.
     schedulePeriodicSweep(
       logger,
       'chat turn janitor',
@@ -142,7 +141,7 @@ async function main(): Promise<void> {
       RETENTION_SWEEP_MS,
       createNotificationRetentionSweep()
     ),
-    // The run log and token ledger outlive their runs by design (a year);
+    // why: the run log and token ledger outlive their runs by design (a year);
     // this is the bound on that. Idempotent like the run sweep.
     schedulePeriodicSweep(
       logger,
@@ -158,8 +157,8 @@ async function main(): Promise<void> {
       JANITOR_SWEEP_MS,
       createStuckRunJanitor()
     ),
-    // Finished agent_jobs rows past their window: the table used to grow
-    // for ever, and every by-run lookup in it slowed with it.
+    // why: the agent_jobs table used to grow for ever, and every by-run lookup
+    // in it slowed with it.
     schedulePeriodicSweep(
       logger,
       'bot job retention',
@@ -171,8 +170,8 @@ async function main(): Promise<void> {
         component: 'worker-agents/job-retention',
       })
     ),
-    // Runs that will never finish: halted, so a stalled backlog clears
-    // itself. On its own timer, so it runs even when the consumer is stuck.
+    // why: on its own timer, so it runs even when the consumer is stuck.
+    // Halting runs that will never finish lets a stalled backlog clear itself.
     schedulePeriodicSweep(
       logger,
       'dead runs',
@@ -180,9 +179,8 @@ async function main(): Promise<void> {
       DEAD_RUN_SWEEP_MS,
       createDeadRunSweep()
     ),
-    // Hygiene on the turn stream's own heartbeat table — fixed age, no
-    // per-tenant policy to read. Idempotent bounded delete like the sweeps
-    // above.
+    // invariant: a fixed age, with no per-tenant policy to read. An idempotent
+    // bounded delete like the sweeps above.
     schedulePeriodicSweep(
       logger,
       'chat presence',
@@ -190,8 +188,8 @@ async function main(): Promise<void> {
       JANITOR_SWEEP_MS,
       createChatPresenceSweep()
     ),
-    // Rescues drafts stranded by a process that died mid-flight, then
-    // prunes old ones. Both halves are idempotent.
+    // invariant: both halves, the rescue of drafts stranded by a process that
+    // died mid-flight and the pruning of old ones, are idempotent.
     schedulePeriodicSweep(
       logger,
       'bot drafts',
@@ -199,7 +197,7 @@ async function main(): Promise<void> {
       DRAFT_SWEEP_INTERVAL_MS,
       createDraftSweep()
     ),
-    // The optimization twin of the draft sweep — same two halves.
+
     schedulePeriodicSweep(
       logger,
       'bot optimizations',
@@ -207,8 +205,8 @@ async function main(): Promise<void> {
       OPTIMIZATION_SWEEP_INTERVAL_MS,
       createOptimizationSweep()
     ),
-    // Replica-safe by construction (equivalent summaries, idempotent
-    // deletes) — see memory-compaction.ts.
+    // invariant: replica-safe by construction (equivalent summaries, idempotent
+    // deletes); see memory-compaction.ts.
     schedulePeriodicSweep(
       logger,
       'memory compaction',

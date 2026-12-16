@@ -1,11 +1,8 @@
 /**
- * A stored file on its way into a workspace: each delivery moves pieces
- * from where the checkout says the file is, until it is whole or the
- * slice's time is up; a pause or a cancel stops it at the next piece; a
- * lapsed sign-in pauses it with why; and what cannot be put right ends
- * it with a reason and tells the chat that asked. A drive's upload
- * session is kept between deliveries, sealed; one Graph forgot starts
- * the file again.
+ * invariant: a pause or a cancel stops a transfer at the next piece, a lapsed
+ * sign-in pauses it with why, and what cannot be put right ends it with a
+ * reason and tells the chat that asked. A drive's upload session is kept
+ * between deliveries, sealed; one Graph forgot starts the file again.
  */
 
 const graph = {
@@ -44,7 +41,7 @@ import {
 import type { ClaimedEvent } from '../queue';
 
 const KEY = randomBytes(32);
-/** The key a copy is sealed under: its new owner's, not the file's. */
+/** security: a copy is sealed under its new owner's key, not the file's. */
 const COPY_KEY = randomBytes(32);
 const MIB = 1_048_576;
 
@@ -64,7 +61,6 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   if (bytes.byteLength > 0) yield bytes;
 }
 
-/** A file in the store sealed as an upload seals it, and a transfer of it queued. */
 async function staged(
   plain: Buffer,
   extra: { chatId?: string; share?: boolean; drive?: boolean } = {}
@@ -113,7 +109,7 @@ async function staged(
   return { transferId, artifactId };
 }
 
-/** A checkout that keeps what arrives at its own offset, as the sandbox worker does. */
+/** vendor: keeps what arrives at its own offset, as the sandbox worker does. */
 function checkout(total: number, held = Buffer.alloc(0)) {
   const state: { held: Buffer; pieces: number; refuse: PieceAnswer | null; sentTo: string } = {
     held,
@@ -227,7 +223,7 @@ describe('a transfer into a workspace', () => {
   it('carries on from where the checkout is, not where the row says', async () => {
     const plain = randomBytes(3 * MIB + 100);
     const { transferId } = await staged(plain);
-    // The checkout already holds a part that ends inside a sealed chunk.
+    // why: the checkout already holds a part that ends inside a sealed chunk.
     const target = checkout(plain.byteLength, plain.subarray(0, MIB + 4321));
     const { handle } = handler({ sendPiece: target.sendPiece });
 
@@ -279,7 +275,7 @@ describe('a transfer into a workspace', () => {
 
   describe('into a drive folder', () => {
     const SESSION = 'https://up.example/session-1';
-    /** Graph's side of a session: what it holds, and the pieces it was sent. */
+
     function session(total: number) {
       const ranges: string[] = [];
       const state = { held: Buffer.alloc(0), ranges };
@@ -309,7 +305,7 @@ describe('a transfer into a workspace', () => {
       const { transferId } = await staged(plain, { drive: true, chatId: 'c1' });
       const graphSide = session(plain.byteLength);
       let clock = 0;
-      // The slice's time is up after its first piece.
+      // why: the slice's time is up after its first piece.
       const { handle, notes } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
 
       await handle(event(transferId));
@@ -359,7 +355,7 @@ describe('a transfer into a workspace', () => {
           milestones: [],
         });
       const [projectId, other] = [await start('Portal'), await start('Move')];
-      // Another project holds it too, so the library file stays (project-file-arrived.test.ts).
+      // why: another project holds it too, so the library file stays (project-file-arrived.test.ts).
       await db.store.projects.addFile(projectId, artifactId, 'ann');
       await db.store.projects.addFile(other, artifactId, 'ann');
       const transfer = await db.store.fileTransfers.get(transferId);
@@ -400,7 +396,6 @@ describe('a transfer into a workspace', () => {
   });
 
   describe('into a copy someone else owns', () => {
-    /** A transfer of a staged file into an upload of bob's, in megabyte parts. */
     async function copying(plain: Buffer) {
       const { transferId, artifactId } = await staged(plain);
       const uploadId = randomUUID();
@@ -432,7 +427,7 @@ describe('a transfer into a workspace', () => {
         filename: 'scan (copy).bin',
         sizeBytes: plain.byteLength,
       });
-      // The staged transfer of ann's is not the one under test.
+      // why: the staged transfer of ann's is not the one under test.
       await db.store.fileTransfers.transition(transferId, ['queued'], 'cancelled', null);
       return { transferId: copyTransfer, uploadId, copyId };
     }
@@ -451,7 +446,7 @@ describe('a transfer into a workspace', () => {
       const plain = randomBytes(2 * MIB + 77);
       const { transferId, uploadId, copyId } = await copying(plain);
       let clock = 0;
-      // Each slice's time is up after its first part.
+      // why: each slice's time is up after its first part.
       const { handle } = handler({ now: () => (clock += TRANSFER_SLICE_MS) });
 
       await handle(event(transferId));

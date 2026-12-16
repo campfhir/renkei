@@ -74,9 +74,9 @@ export function postgresUserKeys(db: () => Kysely<DB>): UserKeyStore {
       return rows.map((row) => ({ id: row.id, publicKey: row.public_key }));
     },
     async registerInstance(id, publicKey) {
-      // A persistent instance (one whose key is derived from a configured
-      // secret) registers the same row on every boot and from every
-      // replica: it is live again, with its delegations still sealed to it.
+      // why: a persistent instance (one whose key is derived from a configured
+      // secret) registers the same row on every boot and from every replica. It
+      // is live again, with its delegations still sealed to it.
       await db()
         .insertInto('delegate_instances')
         .values({ id, public_key: publicKey })
@@ -297,7 +297,7 @@ async function writeDelegations(
   }
 }
 
-/** Everything sealed for the person, locked for the transaction's change. */
+/** invariant: the rows read are locked for the transaction's change. */
 async function readSealed(trx: Transaction<DB>, subject: string): Promise<UserKeySealedRows> {
   const wrappings = await trx
     .selectFrom('resource_key_grants')
@@ -311,8 +311,9 @@ async function readSealed(trx: Transaction<DB>, subject: string): Promise<UserKe
   const values: UserKeySealedRows['values'] = [];
   for (const table of USER_KEY_SEALED_ORDER) {
     const spec = USER_KEY_SEALED_TABLES[table];
-    // The schema types are per table; the walk is the same for each, so it
-    // is written once as SQL over identifiers rather than five typed copies.
+    // why: the schema types are per table, but the walk is the same for each,
+    // so it is written once as SQL over identifiers rather than five typed
+    // copies.
     const ids = spec.idColumns.map((column) => sql.ref(column));
     const selected = [...spec.idColumns, ...spec.columns].map((column) => sql.ref(column));
     const rows = await sql<Record<string, unknown>>`

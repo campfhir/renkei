@@ -1,56 +1,35 @@
 /**
- * The first batch-job kind: split/group a fileshare folder's documents into
- * logical documents, OCR each constituent file with Mistral (one call per
- * FILE, never a manual pre-split into page images — see connector-mistral-ocr's
- * own comment on why), and stage each logical document's assembled OCR text
- * in the sandbox for a downstream classify-and-file agent to read and index
- * into OnBase.
- *
- * Source files vary by folder (confirmed with the batch's author): some
- * folders hold whole multi-page documents (one PDF/TIFF per document —
- * `grouping: {strategy: 'whole-file'}`), others hold a scanner's per-page
- * dump that needs correlating back into one logical document by filename
- * (`grouping: {strategy: 'filename-pattern', pattern}`, a regex with named
- * captures `documentKey` and `page`). A file that doesn't match the
- * pattern becomes its own single-file group rather than being dropped —
+ * why: source files vary by folder (confirmed with the batch's author). Some
+ * folders hold one PDF/TIFF per document (`whole-file`), others a scanner's
+ * per-page dump that is correlated back into one document by filename
+ * (`filename-pattern`, a regex with named captures `documentKey` and `page`).
+ * A file the pattern does not match becomes its own single-file group:
  * losing a file silently is worse than mis-grouping one.
  *
- * ## Never the same file twice (`skipProcessed`, default on)
+ * why: OCR is one Mistral call per file, never a manual pre-split into page
+ * images (connector-mistral-ocr says why).
  *
- * A folder scanned nightly still holds last night's files. Whether one was
- * already processed is DETERMINISTIC — the SHA-256 of its bytes against the
- * `batch_processed_files` ledger (@renkei/batch-jobs-store processed-files),
- * never a model's opinion — and checked twice, each time before anything
- * billed:
+ * invariant: whether a file was already processed (`skipProcessed`, default
+ * on) is deterministic: the SHA-256 of its bytes against the
+ * `batch_processed_files` ledger, never a model's opinion. It is checked
+ * twice, each time before anything billed. At discovery, a file whose path,
+ * size and modified time match what the ledger recorded is skipped without
+ * being read, and recorded as a 'skipped' item so the batch page shows it.
+ * At item time, after the read the OCR needs anyway, a hash the ledger knows
+ * ends the item as skipped before the Mistral call; this catches a re-copied
+ * or renamed file. A group is skipped only when every file in it is known:
+ * one new page means the whole document is assembled again. With
+ * `skipProcessed: false` the ledger is neither read nor written.
  *
- *   1. At discovery, from the listing alone: a file whose path, size and
- *      modified time match what the ledger recorded when it was hashed is
- *      skipped without being read. Recorded as an item with status
- *      'skipped' so the batch page shows it, never enqueued.
- *   2. At item time, after the read the OCR needs anyway: the bytes are
- *      hashed, and a hash the ledger knows ends the item as skipped before
- *      the Mistral call. This is what catches a re-copied or renamed file.
+ * security: the file server judges every delete and move (`afterProcessing`)
+ * with the owner's own credentials. Consent at the Renkei boundary is checked
+ * when the batch is created (apps/web/lib/batch-jobs/pipeline-options.ts),
+ * not here.
  *
- * A group (one logical document) is skipped only when EVERY file in it is
- * known; one new page means the whole document is assembled again. Opting
- * out (`skipProcessed: false`) means the ledger is neither read nor
- * written by this batch.
- *
- * ## What happens to the source afterwards (`afterProcessing`, default keep)
- *
- * Opt-in, per batch: delete each source file, or move it to a folder — on
- * the same share (a server-side rename) or on another (write there, then
- * remove here; the bytes were already in hand for the OCR). Moving to a
- * folder the share serves as "done" is the natural complement of the
- * ledger for someone who would rather see a clean inbox than trust a
- * table. The file server judges every one of these with the owner's own
- * credentials; consent at the Renkei boundary is checked when the batch
- * is created (apps/web/lib/batch-jobs/pipeline-options.ts), not here.
- *
- * A post-processing failure fails the ITEM, with the staged sandbox file
- * still in the result: the OCR is done and paid for, the ledger has the
- * hash (so a rerun skips it), but the batch's contract — process AND move —
- * was not met, and the owner should see that rather than a clean finish.
+ * why: a post-processing failure fails the item, with the staged sandbox file
+ * still in the result. The OCR is done and paid for and the ledger has the
+ * hash (so a rerun skips it), but the batch's contract, process and move, was
+ * not met, and the owner should see that rather than a clean finish.
  */
 
 import { createHash } from 'node:crypto';
@@ -129,7 +108,7 @@ function parseConfig(raw: Record<string, unknown>): PipelineConfig | { error: st
   const shareId = str(raw.shareId);
   const path = str(raw.path) || '/';
   if (!shareId) return { error: 'config.shareId is required.' };
-  // Absent means on: the ledger is the default, opting out is the choice.
+  // invariant: absent means on. The ledger is the default, opting out is the choice.
   const skipProcessed = raw.skipProcessed !== false;
   const afterProcessing = parseAfterProcessing(raw.afterProcessing);
   if ('error' in afterProcessing) return afterProcessing;
@@ -172,7 +151,6 @@ function joinFolder(folder: string, name: string): string {
   return folder === '/' || folder === '' ? `/${name}` : `${folder.replace(/\/+$/, '')}/${name}`;
 }
 
-/** What discovery knows about one source file — carried on the item payload. */
 interface SourceEntry {
   path: string;
   size: number | null;
@@ -193,7 +171,7 @@ function groupByFilenamePattern(entries: SourceEntry[], pattern: string): Group[
     const documentKey = match?.groups?.documentKey;
     const pageRaw = match?.groups?.page;
     if (!documentKey || pageRaw === undefined || Number.isNaN(Number(pageRaw))) {
-      // Never silently drop a file the pattern didn't recognize.
+      // why: a file the pattern did not recognize is never silently dropped.
       ungrouped.push({ documentKey: baseName(entry.path), sources: [entry] });
       continue;
     }
@@ -268,9 +246,8 @@ async function discover(batch: BatchJobRow): Promise<DiscoverOutcome> {
     };
   }
 
-  // The fast path: one query for every listed path, then a pure comparison
-  // per file. A file that fails it is not "new" — it is merely "read me and
-  // hash me", which item time does.
+  // invariant: a file that fails this comparison is not "new". It only has to
+  // be read and hashed, which item time does.
   const recorded = await findProcessedByPath(
     config.shareId,
     entries.map((entry) => entry.path)
@@ -303,7 +280,7 @@ function sourcesOf(item: BatchJobItemRow): SourceEntry[] {
     ];
   });
   if (fromSources.length > 0) return fromSources;
-  // Items written before `sources` existed carry only the paths.
+  // why: items written before `sources` existed carry only the paths.
   const paths = Array.isArray(item.payload.sourcePaths)
     ? item.payload.sourcePaths.filter((p): p is string => typeof p === 'string')
     : [];
@@ -325,12 +302,12 @@ function opType(err: { kind: string; type?: string }): string {
 }
 
 /**
- * Delete or move each source file, in order, stopping at the first failure
- * — the error names the file, and the files before it are already handled
- * (a rerun skips the document by hash and leaves the rest where it is,
- * which is the visible, fixable state). Same-share moves are server-side
- * renames; cross-share moves write the bytes already in hand and then
- * remove the source, probing the destination first so nothing clobbers.
+ * why: stops at the first failure, so the error names the file and the files
+ * before it are already handled. A rerun skips the document by hash and
+ * leaves the rest where it is, which is the visible, fixable state.
+ *
+ * invariant: a cross-share move probes the destination first, so nothing is
+ * clobbered.
  */
 async function applyAfterProcessing(
   config: AfterProcessing,
@@ -416,7 +393,7 @@ async function runItem(batch: BatchJobRow, item: BatchJobItemRow): Promise<RunIt
     };
   }
 
-  // Read everything first: the hashes decide whether OCR happens at all,
+  // why: read everything first. The hashes decide whether OCR happens at all,
   // and a cross-share move needs the bytes again afterwards.
   const files: ReadSource[] = [];
   for (const source of sources) {
@@ -475,7 +452,7 @@ async function runItem(batch: BatchJobRow, item: BatchJobItemRow): Promise<RunIt
   if (!staged.ok) return { ok: false, error: sandboxClientFailure(staged.err).message };
 
   if (config.skipProcessed) {
-    // Best-effort by design: the OCR is done and staged either way, and a
+    // why: best-effort by design. The OCR is done and staged either way, and a
     // ledger write lost to a database blip costs one repeat later, not the
     // document now.
     try {

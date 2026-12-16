@@ -1,8 +1,3 @@
-/**
- * Stopping one sub-agent from outside its loop: the row is marked, and a
- * loop running in this process is aborted at once.
- */
-
 import { useTestDataStore } from '@renkei/db/testing';
 import { stopSubagent, watchSubagentStop } from './subagent-stops';
 

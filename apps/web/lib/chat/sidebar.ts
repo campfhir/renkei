@@ -1,10 +1,4 @@
-/**
- * The menu's chat list: the viewer's chats (archived ones too, flagged),
- * the chats shared with them by name, the chats in the spaces they
- * belong to — chat spaces and code spaces alike, each row marked
- * with which — and those spaces — loaded by the tenant layout for
- * every page, since the list sits in the app menu.
- */
+/** why: loaded by the tenant layout for every page, since the chat list sits in the app menu. */
 
 import { getDataStore } from '@renkei/db';
 import { workspaceBranches } from '@/lib/code/branches';
@@ -19,10 +13,9 @@ import {
 } from './store';
 import type { ChatListItem } from './views';
 
-/** The sidebar's default window: chats untouched this long sit behind "Load more". */
+/** invariant: chats untouched this many days sit behind "Load more". */
 export const CHAT_SIDEBAR_ACTIVE_DAYS = 90;
 
-/** How many older chats one "Load more" click brings in. */
 const CHAT_SIDEBAR_PAGE_SIZE = 30;
 
 export function chatSidebarActiveSince(now: Date = new Date()): Date {
@@ -36,20 +29,17 @@ export interface SpaceListItem {
   ownerName: string | null;
   role: 'owner' | 'member';
   updatedAt: string;
-  /** A code space's repository (`workspace/repo`); null on a chat space and on a local code space. */
+  /** invariant: `workspace/repo`; null on a chat space and on a local code space. */
   repoFullName: string | null;
-  /** A code space whose files are on the person's own machine. */
+  /** invariant: a code space whose files are on the person's own machine. */
   local: boolean;
-  /** A code space's description (typed, or filled in from its README); null when it has none. */
+  /** invariant: a code space's description, typed or filled in from its README; null when it has none. */
   description: string | null;
 }
 
 /**
- * The menu's Chat section: every chat the person can open — ordinary
- * ones, those in chat spaces and those in code spaces, each row
- * saying which kind and naming its space — and the chat spaces a
- * chat can be moved into. Code spaces are kept apart: the Code page
- * lists them, and the menu only opens that door.
+ * why: code spaces are kept apart from the chat spaces a chat can be moved
+ * into: the Code page lists them, and the menu only opens that door.
  */
 export interface ChatSidebarData {
   chats: ChatListItem[];
@@ -58,9 +48,10 @@ export interface ChatSidebarData {
     spaces: SpaceListItem[];
   };
   /**
-   * A cursor for "Load more": owned chats last touched before this instant
-   * exist but were left out of `chats`. Null once nothing further is
-   * hidden, or when the caller asked for the whole history (no `since`).
+   * invariant: a cursor for "Load more": owned chats last touched before
+   * this instant exist but were left out of `chats`. Null once nothing
+   * further is hidden, or when the caller asked for the whole history (no
+   * `since`).
    */
   moreChatsBefore: string | null;
 }
@@ -90,7 +81,6 @@ function item(
   };
 }
 
-/** A space's name and kind, by id. */
 function spaceMapFor(
   spaces: Awaited<ReturnType<typeof listSpacesById>>
 ): Map<string, { name: string; kind: 'chat' | 'code'; local: boolean }> {
@@ -100,9 +90,10 @@ function spaceMapFor(
 }
 
 /**
- * The branch each code chat's worktree is on, for the rows of the menu:
- * one read of the worker's own table, never a worker call from the menu.
- * A chat with no worktree yet (no turn has run) names no branch.
+ * why: one read of the worker's own table, never a worker call from the
+ * menu.
+ *
+ * invariant: a chat with no worktree yet (no turn has run) names no branch.
  */
 async function chatBranchesFor(chats: ChatRow[]): Promise<(chat: ChatRow) => string | null> {
   const branches = await workspaceBranches(chats.map((chat) => chat.workspaceId));
@@ -117,8 +108,8 @@ async function namesFor(subjects: string[]): Promise<Map<string, string | null>>
 }
 
 /**
- * @param options.since Bounds every chat list (mine, shared with me, a
- * space's) to activity at or after this instant. Left out, the whole
+ * invariant: `options.since` bounds every chat list (mine, shared with me,
+ * a space's) to activity at or after that instant. Left out, the whole
  * history loads, as callers that only want the space lists still do.
  * Passing it is what makes `moreChatsBefore` non-null when there is more.
  */
@@ -128,7 +119,7 @@ export async function loadChatSidebar(
 ): Promise<ChatSidebarData> {
   const { since } = options;
   const [owned, grants, spaceIds] = await Promise.all([
-    // Archived chats ride along, flagged; the list hides them by default.
+    // why: archived chats ride along, flagged; the list hides them by default.
     listOwnedChats(subject, { includeArchived: true, ...(since ? { since } : {}) }),
     listGrantedResources(subject, 'chat'),
     listAccessibleSpaceIds(subject),
@@ -139,7 +130,7 @@ export async function loadChatSidebar(
     listSpacesById(spaceIds),
     since ? hasOwnedChatBefore(subject, since) : Promise.resolve(false),
   ]);
-  // listChatsById fetches by id, not by date, so the window is applied here.
+  // why: listChatsById fetches by id, not by date, so the window is applied here.
   const granted = since ? grantedAll.filter((chat) => chat.updatedAt >= since) : grantedAll;
   const grantedIds = new Set(granted.map((chat) => chat.id));
   const names = await namesFor([
@@ -150,7 +141,7 @@ export async function loadChatSidebar(
   const spacesById = spaceMapFor(spaces);
   const branchOf = await chatBranchesFor([...owned, ...granted, ...inSpaces]);
   const spaceOf = (chat: ChatRow) => (chat.spaceId ? (spacesById.get(chat.spaceId) ?? null) : null);
-  // "+ New" creates its chat up front; one nothing was said in yet is not
+  // why: "+ New" creates its chat up front; one nothing was said in yet is not
   // listed (nor is anyone else's), so abandoned starts never pile up here.
   const started = (chat: ChatRow) => chat.lastMessageAt !== null;
   const allChats: ChatListItem[] = [
@@ -190,11 +181,10 @@ export async function loadChatSidebar(
 }
 
 /**
- * One page of owned chats older than `before` — what a "Load more" click
- * in the sidebar asks for, since the initial load only carries the last
- * `CHAT_SIDEBAR_ACTIVE_DAYS` days. Shared-with-me and space chats are
- * not paginated here: the window on those is small enough in practice
- * that the initial `since` load is the whole story.
+ * why: the initial load only carries the last `CHAT_SIDEBAR_ACTIVE_DAYS`
+ * days. Shared-with-me and space chats are not paginated here: the window
+ * on those is small enough in practice that the initial `since` load is the
+ * whole story.
  */
 export async function loadMoreOwnedChats(
   subject: string,

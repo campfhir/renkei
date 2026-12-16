@@ -1,19 +1,18 @@
 /**
- * Raising a change: a deployment reported, or a deployed application's
- * health became something else. The web app only notices and enqueues —
- * who is told, by which of their settings, and which agents wake is the
- * worker's (apps/worker/src/deployments/changes.ts), reached through the
- * events queue so a slow push or mail never holds a pipeline's report or
- * an application's check-in.
+ * why: the web app only notices and enqueues. Who is told, by which of their
+ * settings, and which agents wake is the worker's
+ * (apps/worker/src/deployments/changes.ts), reached through the events queue so
+ * a slow push or mail never holds a pipeline's report or an application's
+ * check-in.
  *
- * A change says what happened to which environment (@renkei/ci-blocks
+ * security: a change says what happened to which environment (@renkei/ci-blocks
  * changes.ts). It carries no variable, token or request body.
  *
- * Health is announced once per state: the environment's row keeps the
- * state last announced, moved by compare-and-set, so a check-in here and
- * the worker's sweep (which notices silence) never both announce one.
- * Raising never throws: a change that could not be queued is logged, and
- * the report or check-in that caused it still stands.
+ * invariant: health is announced once per state. The environment's row keeps
+ * the state last announced, moved by compare-and-set, so a check-in here and
+ * the worker's sweep (which notices silence) never both announce one. Raising
+ * never throws: a change that could not be queued is logged, and the report or
+ * check-in that caused it still stands.
  */
 
 import { getDataStore, type CiHealthRecord } from '@renkei/db';
@@ -55,12 +54,6 @@ export async function raiseChange(change: DeploymentsChange): Promise<boolean> {
   }
 }
 
-/**
- * Announce an environment's health if it is not the state last announced:
- * after a check-in, or when its page is read and the clock has moved it
- * (the worker's sweep does the same on its own rhythm). Answers the change
- * raised, or null.
- */
 export async function settleHealth(
   record: CiHealthRecord,
   now: Date
@@ -84,7 +77,7 @@ export async function settleHealth(
     );
     if (!moved) return null;
   } catch {
-    // The page or the check-in matters more; the sweep will look again.
+    // why: the page or the check-in matters more; the sweep will look again.
     return null;
   }
   const change: HealthChanged = {

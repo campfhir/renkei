@@ -1,7 +1,7 @@
 /**
- * Sealing is @renkei/crypto's envelope behind a prefix of its own, and
- * the scrub is what keeps a value out of every answer — the two halves of
- * "the model sees names, never values".
+ * security: sealing is @renkei/crypto's envelope behind a prefix of its
+ * own, and the scrub is what keeps a value out of every answer: the two
+ * halves of "the model sees names, never values".
  */
 
 import { parseEncryptionKey } from '@renkei/crypto';

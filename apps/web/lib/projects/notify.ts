@@ -1,10 +1,8 @@
 /**
- * Telling people on a project that something is waiting on them, or
- * that what they were waiting for was answered: a charter sent for
- * their yes, a deliverable handed in for their sign-off, and the answer
- * to each. A row in their notifications and a push to their devices.
- * Never to the person who did it, and fire-and-forget: a notification
- * must not fail or slow the step it describes.
+ * invariant: never to the person who did it.
+ *
+ * why: fire-and-forget, because a notification must not fail or slow the
+ * step it describes.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -28,14 +26,13 @@ export type ProjectNotificationKind =
 
 export function notifyProject(input: {
   kind: ProjectNotificationKind;
-  /** Who did it: they are not told, unless a bot did it for them. */
+  /** invariant: who did it. They are not told, unless a bot did it for them. */
   actorSubject: string;
-  /** A bot acted for `actorSubject`: they hear of it like anyone else it concerns. */
+  /** invariant: true when a bot acted for `actorSubject`: they hear of it like anyone else it concerns. */
   tellActor?: boolean;
   to: readonly (string | null)[];
   headline: string;
   projectName: string;
-  /** Where the notification opens. */
   refUrl: string;
 }): void {
   const readers = [...new Set(input.to)].filter(

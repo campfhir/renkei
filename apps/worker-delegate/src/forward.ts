@@ -1,13 +1,14 @@
 /**
- * The connector workers, reached through the delegate (decision 2 in
- * docs/delegate-key-design.md). Mirth Connect, ADManager Plus and the
- * network file shares live on private networks that only their own
- * workers dial; OnBase's IdP and API likewise. Those workers used to open
- * a person's stored credential themselves. Now the delegate opens it —
- * it is the one process that holds a key — and attaches it to the request
- * it forwards, so a connector worker holds a credential only in flight.
+ * security: Mirth Connect, ADManager Plus and the network file shares live
+ * on private networks that only their own workers dial; OnBase's IdP and
+ * API likewise. Those workers used to open a person's stored credential
+ * themselves. Now the delegate, the one process that holds a key, opens
+ * it and attaches it to the request it forwards, so a connector worker
+ * holds a credential only in flight (decision 2 in
+ * docs/delegate-key-design.md).
  *
- * Ops: `forward/<connector>/<op>`, the op being the worker's own:
+ * invariant: ops are `forward/<connector>/<op>`, the op being the worker's
+ * own:
  *   mirth       api, logout (credentialed); test-connection, probe (through)
  *   admanager   api (credentialed); test-connection, probe (through)
  *   fileshares  list, stat, read, mkdir, remove, remove-preview, move,
@@ -18,8 +19,8 @@
  *               token and revoke are not forwarded: exchange, refresh and
  *               revocation are the delegate's own (grants.ts).
  *
- * The answer is relayed as the worker gave it — status, headers and body —
- * so the web-side clients read exactly what they read before.
+ * invariant: the answer is relayed as the worker gave it (status, headers
+ * and body), so the web-side clients read exactly what they read before.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -44,7 +45,9 @@ import { pseudonym } from './access-log';
 
 const COMPONENT = 'worker-delegate/forward';
 const MAX_JSON_BYTES = 16 * 1_048_576;
-/** A file written to a share; the worker applies the org's own transfer cap after this one. */
+/**
+ * invariant: a file written to a share; the worker applies the org's own transfer cap after this one.
+ */
 const MAX_RAW_BYTES = 512 * 1_048_576;
 const TIMEOUT_MS = 10 * 60_000;
 
@@ -115,7 +118,9 @@ function fail(response: ServerResponse, status: number, type: string, message?: 
   sendJson(response, status, { error: { type, message } });
 }
 
-/** Relay the worker's answer verbatim: status, headers (minus the wire's own), body streamed. */
+/**
+ * invariant: verbatim: status, headers (minus the wire's own), body streamed.
+ */
 async function relay(upstream: Response, response: ServerResponse): Promise<void> {
   response.statusCode = upstream.status;
   upstream.headers.forEach((value, name) => {
@@ -143,12 +148,16 @@ async function relay(upstream: Response, response: ServerResponse): Promise<void
 export class Forwarder {
   constructor(
     private readonly grants: Grants,
-    /** Injected in tests; production dials the worker. */
+    /**
+     * why: injected in tests; production dials the worker.
+     */
     private readonly fetchImpl: typeof fetch = (input, init) => fetch(input, init),
     private readonly logger: DelegateLogger = silentDelegateLogger
   ) {}
 
-  /** `forward/<connector>/<op>`; anything else is not this module's. */
+  /**
+   * invariant: `forward/<connector>/<op>`; anything else is not this module's.
+   */
   async handle(op: string, request: IncomingMessage, response: ServerResponse): Promise<boolean> {
     const match = /^forward\/([a-z]+)\/([a-z-]+)$/.exec(op);
     if (!match) return false;
@@ -181,13 +190,12 @@ export class Forwarder {
     }
     const url = new URL(request.url ?? '/', 'http://delegate.internal');
 
-    // The two raw ops: a file's bytes in (fileshares write) and OnBase's chunked upload.
     if (connector === 'fileshares' && workerOp === 'write') {
       await this.forwardShareWrite(worker, url, request, response);
       return true;
     }
-    // A piece of a file of any size: the body goes on to the worker as it
-    // arrives. Nothing of it is held here.
+    // invariant: a piece of a file of any size. The body goes on to the worker
+    // as it arrives; nothing of it is held here.
     if (connector === 'fileshares' && workerOp === 'write-part') {
       await this.forwardSharePart(worker, url, request, response);
       return true;
@@ -213,10 +221,11 @@ export class Forwarder {
       fail(response, 400, 'bad_request');
       return true;
     }
-    // A credentialed op's credential is this process's to supply, whatever a
-    // caller put there. A pass-through op (test-connection) is the opposite:
-    // the person's UNSAVED credential is the very thing being tried, so it
-    // reaches the worker as sent — there is no stored one to prefer.
+    // security: a credentialed op's credential is this process's to supply,
+    // whatever a caller put there. A pass-through op (test-connection) is the
+    // opposite: the person's unsaved credential is the very thing being
+    // tried, so it reaches the worker as sent. There is no stored one to
+    // prefer.
     if (spec.credentialed.includes(workerOp)) {
       delete body.credentials;
       const attached = await this.attach(connector, body);
@@ -233,7 +242,6 @@ export class Forwarder {
     return true;
   }
 
-  /** Open the person's credential for the target the body names and put it on the body. */
   private async attach(
     connector: Connector,
     body: Record<string, unknown>
@@ -309,7 +317,9 @@ export class Forwarder {
     return { ok: true };
   }
 
-  /** The person's sealed value opened and parsed as JSON; locked and unreadable keys told apart. */
+  /**
+   * invariant: locked and unreadable keys are told apart.
+   */
   private async open(
     subject: string,
     ciphertext: string,
@@ -358,8 +368,7 @@ export class Forwarder {
   }
 
   /**
-   * The person's own credential for the share a raw write names, opened
-   * under their key; null once the refusal has been answered.
+   * invariant: null once the refusal has been answered.
    */
   private async shareCredentialsFor(
     url: URL,
@@ -416,11 +425,12 @@ export class Forwarder {
   }
 
   /**
-   * `write-part`: one piece of a file, streamed. The credential is opened
-   * first, as for a whole write; then the request is the body of the
-   * call to the worker, read only as fast as the worker takes it. A piece
-   * cannot be sent twice from here, so nothing is retried: the caller
-   * asks again from where the share says the file is.
+   * invariant: the credential is opened first, as for a whole write; then the
+   * request is the body of the call to the worker, read only as fast as
+   * the worker takes it.
+   *
+   * why: a piece cannot be sent twice from here, so nothing is retried. The
+   * caller asks again from where the share says the file is.
    */
   private async forwardSharePart(
     worker: { url: string; apiKey: string },
@@ -511,7 +521,8 @@ export class Forwarder {
         headers: { ...init.headers, authorization: `Bearer ${worker.apiKey}` },
         body: init.body,
         signal: AbortSignal.timeout(TIMEOUT_MS),
-        // A streamed body is sent as it is read: Node asks for this to be said.
+        // vendor: Node's fetch requires `duplex: 'half'` to send a streamed body as
+        // it is read.
         ...(init.body instanceof ReadableStream ? { duplex: 'half' } : {}),
       };
       upstream = await this.fetchImpl(`${worker.url}/v1/${opAndQuery}`, call);
@@ -539,8 +550,8 @@ export class Forwarder {
 }
 
 /**
- * A request's body as the stream fetch sends, a chunk asked for at a
- * time, so a slow share holds the caller back rather than filling memory.
+ * why: a chunk is asked for at a time, so a slow share holds the caller back
+ * rather than filling memory.
  */
 function bodyStream(request: IncomingMessage): ReadableStream<Uint8Array> {
   const chunks: AsyncIterator<Buffer> = request[Symbol.asyncIterator]();

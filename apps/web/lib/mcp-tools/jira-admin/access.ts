@@ -1,10 +1,10 @@
 /**
- * jira_admin_check_access — who the Jira Administration connection acts as,
- * and what they can administer. The first call to make when unsure whether
- * a configuration change is possible: Jira checks Administer Jira (site
- * configuration, Plans) or Administer Projects (one space's settings) on
- * every admin call, and this says which the connected person holds before
- * anything else answers 403.
+ * vendor: Jira checks Administer Jira (site configuration, Plans) or
+ * Administer Projects (one space's settings) on every admin call.
+ *
+ * why: jira_admin_check_access is the first call to make when unsure whether
+ * a configuration change is possible. It says which of the two the connected
+ * person holds before anything else answers 403.
  */
 
 import { z } from 'zod';
@@ -13,7 +13,7 @@ import type { MCPToolContext } from '../common';
 import type { JiraAdminAuth } from './jira-admin-auth';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
-/** Spaces listed before the rest is summarized as a count. */
+/** invariant: spaces listed before the rest is summarized as a count. */
 const MAX_SPACES = 50;
 
 export async function registerAccessTools(

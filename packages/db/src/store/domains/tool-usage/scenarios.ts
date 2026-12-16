@@ -2,7 +2,7 @@ import type { Scenario } from '../../domain';
 import type { DataStore } from '../../types';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-/** Hours after 2026-03-07T00:00Z — the US switches to daylight time on 03-08. */
+/** why: hours after 2026-03-07T00:00Z, because the US switches to daylight time on 03-08. */
 const at = (hour: number) => new Date(Date.UTC(2026, 2, 7, 0) + hour * 3_600_000);
 
 function call(

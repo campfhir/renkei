@@ -1,19 +1,15 @@
 /**
- * What a run actually DID, as one ordered list.
+ * why: the timeline answers "how did each turn go". When an agent misbehaves
+ * people ask what it touched, so the recorded calls are flattened into the
+ * order they happened in, and counted.
  *
- * The timeline answers "how did each turn go". The question people arrive
- * with when an agent misbehaves is *what did it touch?* — so this flattens
- * the recorded calls into the order they happened in, and counts them.
+ * invariant: the agent's token carries read tools alone, so every call on a
+ * turn row is a read; every change was a staged action run by the executor,
+ * recorded on its batch. A change that was declined, expired or skipped did
+ * not happen and is listed as such.
  *
- * Reads and changes come from different places, and that is what lets
- * this say which is which honestly: the agent itself can only READ (its
- * token carries read tools alone), so every call on a turn row is a read;
- * every CHANGE was a staged action run by the executor, recorded on its
- * batch. A change that was declined, expired or skipped did not happen and
- * is listed as such.
- *
- * Redaction carries over from the projection untouched: content this
- * audience may not see contributes a hidden marker, never its calls.
+ * security: redaction carries over from the projection untouched. Content
+ * this audience may not see contributes a hidden marker, never its calls.
  */
 
 import type { AttemptView, RunDetail } from '@/lib/agents/runs-view';
@@ -21,15 +17,18 @@ import { toolResultText } from '@/lib/agents/tool-result';
 import { isRecord } from '@renkei/guards';
 
 export interface RunAction {
-  /** Position in the run, 1-based — the number the UI shows. */
+  /** invariant: position in the run, 1-based; the number the UI shows. */
   ordinal: number;
-  /** The model turn it happened in (a change: the turn that staged it). */
+  /** invariant: for a change, the turn that staged it. */
   turn: number;
-  /** 'read' — the agent's own call; 'change' — a staged action the executor made. */
+  /**
+   * invariant: 'read' is the agent's own call; 'change' is a staged action
+   * the executor made.
+   */
   kind: 'read' | 'change';
   tool: string;
   failed: boolean;
-  /** A change that never happened (declined, expired, skipped). */
+  /** invariant: a change that never happened (declined, expired, skipped). */
   notMade: boolean;
   durationMs: number | null;
   argsPreview: string | null;
@@ -38,14 +37,17 @@ export interface RunAction {
 
 export interface RunActivity {
   actions: RunAction[];
-  /** Total calls recorded, including any inside redacted turns. */
+  /** invariant: includes the calls inside redacted turns. */
   totalCalls: number;
   failedCalls: number;
-  /** Changes actually made. */
+
   changesMade: number;
-  /** Distinct tool names, in first-use order — the "what it touched" line. */
+  /** invariant: distinct tool names, in first-use order. */
   toolsUsed: string[];
-  /** Turns whose content this audience may not see (their calls are counted, not listed). */
+  /**
+   * invariant: turns whose content this audience may not see; their calls are
+   * counted, not listed.
+   */
   hiddenAttempts: number;
 }
 
@@ -59,8 +61,8 @@ function callsOf(attempt: AttemptView): Record<string, unknown>[] {
   if (!Array.isArray(calls)) return [];
   const records: Record<string, unknown>[] = [];
   for (const call of calls) {
-    // Built-ins (finishing, remembering, date arithmetic) and the staging
-    // call itself are not things the run touched.
+    // why: built-ins (finishing, remembering, date arithmetic) and the
+    // staging call itself are not things the run touched.
     if (isRecord(call) && call.free !== true && call.tool !== 'stage_actions') records.push(call);
   }
   return records;
@@ -68,7 +70,7 @@ function callsOf(attempt: AttemptView): Record<string, unknown>[] {
 
 const PREVIEW_CHARS = 2_000;
 
-/** The run's actions in execution order: each turn's reads, then what it staged. */
+/** invariant: execution order is each turn's reads, then what it staged. */
 export function runActivity(run: RunDetail): RunActivity {
   const actions: RunAction[] = [];
   const toolsUsed: string[] = [];
@@ -134,10 +136,7 @@ export function runActivity(run: RunDetail): RunActivity {
   return { actions, totalCalls, failedCalls, changesMade, toolsUsed, hiddenAttempts };
 }
 
-/**
- * The one-line headline: how much happened, how much of it changed
- * something, and did any of it fail. Never empty.
- */
+/** invariant: never empty. */
 export function activityHeadline(activity: RunActivity): string {
   if (activity.totalCalls === 0) return 'No tools were called.';
   const calls = `${activity.totalCalls} tool call${activity.totalCalls === 1 ? '' : 's'}`;

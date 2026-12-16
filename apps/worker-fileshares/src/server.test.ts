@@ -1,10 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The HTTP seam's own contract: bearer auth fails closed, operations
- * dispatch to the service layer with the caller's exact parameters, errors
- * map onto statuses mechanically, and file bytes travel as raw bodies. The
- * service functions are mocked — their behavior is pinned in the package's
- * service.test.ts; here the subject is the wire.
+ * why: the service functions are mocked. Their behavior is pinned in the
+ * package's service.test.ts; here the subject is the wire.
  */
 
 jest.mock('@renkei/connector-fileshares', () => {
@@ -77,14 +74,16 @@ function post(path: string, body: unknown, key: string | null = API_KEY): Promis
   });
 }
 
-// The credential the delegate attaches rides on the target; these tests
+// why: the credential the delegate attaches rides on the target; these tests
 // mock the service, so none is needed and the parsed field reads null.
 const TARGET = {
   shareId: 'share-1',
   subject: 'auth0|alice',
   credentials: null,
 };
-/** The write route addresses its target by query string; the credential rides a header, not the query. */
+/**
+ * invariant: the write route addresses its target by query string; the credential rides a header, not the query.
+ */
 const TARGET_QUERY = {
   shareId: TARGET.shareId,
   subject: TARGET.subject,
@@ -221,7 +220,7 @@ describe('file bytes', () => {
     expect(response.status).toBe(200);
     expect(response.headers.get('content-type')).toBe('application/octet-stream');
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([1, 2, 3]));
-    // The requested cap never exceeds the org limit the deps supply (1024).
+    // invariant: the requested cap never exceeds the org limit the deps supply (1024).
     expect(mocked.serviceReadFile.mock.calls[0][3]).toBe(1024);
   });
 
@@ -298,7 +297,7 @@ describe('a file in pieces', () => {
         };
       }
     );
-    // Past the direct transfer limit (1024 here): a piece is not bound by it.
+    // why: past the direct transfer limit (1024 here): a piece is not bound by it.
     const response = await send({ offset: '1000', total: '9000' }, new Uint8Array(4000));
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ offset: 5000, done: false, path: '/big.bin' });

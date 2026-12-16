@@ -90,7 +90,8 @@ describe('withoutRights', () => {
 });
 
 describe('mergePermissionSetAccess', () => {
-  // As readMetadata gives it: one entry alone is an object, values are strings.
+  // vendor: readMetadata gives one entry alone as an object, and values as
+  // strings.
   const set = {
     label: 'Program Staff',
     fieldPermissions: { editable: 'true', field: 'Visit__c.Stage__c', readable: 'true' },

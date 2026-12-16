@@ -1,9 +1,8 @@
 /**
- * Streamed writes: an object of unknown length, written without being
- * held whole; an object written in blocks, in any order; and a range of
- * an object read back. The local backend always; Azure when BLOB_LIVE_AZURE_ENDPOINT
- * names an Azurite (or a real account's) endpoint:
+ * why: the local backend always runs; Azure only when BLOB_LIVE_AZURE_ENDPOINT
+ * names an Azurite (or a real account's) endpoint.
  *
+ * example:
  *   docker run -p 10000:10000 mcr.microsoft.com/azure-storage/azurite azurite-blob --blobHost 0.0.0.0 --skipApiVersionCheck
  *   BLOB_LIVE_AZURE_ENDPOINT=http://127.0.0.1:10000/devstoreaccount1 pnpm test stream
  */
@@ -15,12 +14,11 @@ import { createAzureBlobStore } from './azure';
 import type { BlobStore } from './contract';
 import { createLocalBlobStore } from './local';
 
-// Azurite's published development account; not a secret.
+// security: Azurite's published development account; not a secret.
 const AZURITE_ACCOUNT = 'devstoreaccount1';
 const AZURITE_KEY =
   'Eby8vdM02xNOcqFlqUwJPLlmEtlCDXJ1OUzFT50uSRZ6IFsuFq2UVErCz4I6tq/K1SZFPTOtr/KBHBeksoGMGw==';
 
-/** `total` bytes of a repeating pattern, handed over in uneven chunks. */
 async function* pattern(total: number, chunk: number): AsyncGenerator<Uint8Array> {
   let sent = 0;
   while (sent < total) {
@@ -32,14 +30,12 @@ async function* pattern(total: number, chunk: number): AsyncGenerator<Uint8Array
   }
 }
 
-/** The bytes `pattern` gives from `offset`, for comparing with what was read. */
 function expected(offset: number, length: number): Uint8Array {
   const bytes = new Uint8Array(length);
   for (let index = 0; index < length; index += 1) bytes[index] = (offset + index) % 251;
   return bytes;
 }
 
-/** `pattern`, but starting where block `index` of `blockBytes` starts. */
 async function* block(index: number, blockBytes: number, length: number) {
   yield* cut(expected(index * blockBytes, length), 70_001);
 }
@@ -77,7 +73,7 @@ function streamedWrites(
     });
 
     it('writes an object larger than one block and reads back the same bytes', async () => {
-      // Twenty megabytes: three blocks on Azure, the last one short.
+      // why: twenty megabytes is three blocks on Azure, the last one short.
       const total = 20 * 1_048_576 + 17;
       const key = 'sandbox-archives/test/big.tar.zst';
       const put = await store.putObjectStream(key, pattern(total, 1_000_003), 'application/zstd');
@@ -136,13 +132,13 @@ function streamedWrites(
 
     it('is the blocks in order, whatever order they were put in', async () => {
       const key = 'uploads/test/in-blocks';
-      // The last block first, as parts sent side by side arrive.
+      // why: the last block first, as parts sent side by side arrive.
       for (const index of [2, 0, 1]) {
         const length = index === 2 ? LAST : BLOCK;
         const put = await store.putBlock(key, index, block(index, BLOCK, length), length);
         if (!put.ok) throw new Error(`expected ok: ${put.err.message}`);
       }
-      // Nothing is under the key until the commit.
+
       const before = await store.getObject(key);
       expect(!before.ok && before.err.type).toBe('NOT_FOUND');
 
@@ -179,7 +175,7 @@ function streamedWrites(
       expect(long.ok).toBe(false);
       const failed = await store.putBlock(key, 0, failing(), BLOCK);
       expect(failed.ok).toBe(false);
-      // No block 0 was staged, so there is nothing to commit.
+      // why: no block 0 was staged, so there is nothing to commit.
       const committed = await store.commitBlocks(key, 1, 'application/octet-stream');
       expect(committed.ok).toBe(false);
       expect((await store.getObject(key)).ok).toBe(false);
@@ -196,7 +192,8 @@ function streamedWrites(
       if (!kept.ok) throw new Error('expected ok');
       expect(new TextDecoder().decode(kept.val.bytes)).toBe('the earlier file');
       expect((await store.discardBlocks(key)).ok).toBe(true);
-      // Discarding again, or where nothing was staged, is not an error.
+      // invariant: discarding again, or where nothing was staged, is not an
+      // error.
       expect((await store.discardBlocks(key)).ok).toBe(true);
       expect((await store.discardBlocks('uploads/test/never-staged')).ok).toBe(true);
       await store.deleteObject(key);
@@ -250,10 +247,9 @@ streamedWrites('local', async () => {
   return {
     store: createLocalBlobStore({ provider: 'local', dir }),
     done: async () => {
-      // Nothing half-written is left beside the objects.
       const left = await readdir(dir, { recursive: true }).catch(() => []);
       expect(left.filter((name) => name.endsWith('.partial'))).toEqual([]);
-      // And no blocks of an object that was committed or discarded.
+
       expect(left.filter((name) => name.includes('.blocks'))).toEqual([]);
       await rm(dir, { recursive: true, force: true });
     },

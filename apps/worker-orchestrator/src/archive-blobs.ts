@@ -1,31 +1,28 @@
 /**
- * Where evicted sandboxes' archives are kept: the organization's file
- * storage — the store an operator sets up on Organization → Storage, or
- * the deployment's own (`BLOB_STORE_PROVIDER`) where the organization has
- * none (@renkei/blob-store's tenant.ts) — under `sandbox-archives/`,
+ * invariant: evicted sandboxes' archives are kept in the organization's file
+ * storage: the store an operator sets up on Organization → Storage, or the
+ * deployment's own (`BLOB_STORE_PROVIDER`) where the organization has none
+ * (@renkei/blob-store's tenant.ts). They sit under `sandbox-archives/`,
  * beside the chat's files and apart from them by that prefix.
  *
- * The store is looked up for each archive, so storage configured after
- * this process started is used from the next eviction. With none
- * configured an archive cannot be written, and a sandbox whose archive
- * cannot be written is not removed: it stays suspended, with its work,
- * and the eviction is tried again later.
+ * why: the store is looked up for each archive, so storage configured after
+ * this process started is used from the next eviction.
  *
- * How long an archive is kept is the organization's setting
- * (`sandboxArchiveRetentionDays`, 90 days unless changed).
+ * invariant: with no store configured an archive cannot be written, and a
+ * sandbox whose archive cannot be written is not removed. It stays
+ * suspended, with its work, and the eviction is tried again later.
  */
 
 import { resolveTenantBlobStore, type BlobStore } from '@renkei/blob-store';
 import { ARCHIVE_CONTENT_TYPE, type ArchiveBlobs } from '@renkei/sandbox-orchestrator';
 import { getOrgSettings } from '@renkei/settings';
 
-/** The organization's store now; null when it has none. */
 export async function organizationBlobStore(): Promise<BlobStore | null> {
   const store = await resolveTenantBlobStore();
   return store.ok ? store.val : null;
 }
 
-/** The store as the orchestrator uses it: a failure is thrown, with the store's own words. */
+/** invariant: a failure is thrown, with the store's own words. */
 export function archiveBlobsOf(resolve: () => Promise<BlobStore | null>): ArchiveBlobs {
   const refused = (what: string, failure: { type: string; message?: unknown }): Error =>
     new Error(
@@ -62,9 +59,10 @@ export function archiveBlobsOf(resolve: () => Promise<BlobStore | null>): Archiv
 }
 
 /**
- * How long an archive nobody comes back for is kept: the organization's
- * own setting (admin → Settings → Sandbox), read on every sweep. Null
- * when the settings cannot be read: nothing is dropped on a guess.
+ * invariant: the organization's own setting (`sandboxArchiveRetentionDays`,
+ * admin → Settings → Sandbox, 90 days unless changed), read on every
+ * sweep. Null when the settings cannot be read: nothing is dropped on a
+ * guess.
  */
 export async function archiveRetentionMs(): Promise<number | null> {
   const settings = await getOrgSettings();

@@ -1,10 +1,3 @@
-/**
- * Fabric's place in a code space's pipeline: the check once among the
- * checks, one deploy step per environment naming its workspace, and a
- * refusal for what a shell word cannot carry — the plan a card shows and
- * its confirm writes.
- */
-
 import type { PipelineSpec } from '@renkei/ci-blocks';
 import { inputProblem, planFabricPipeline } from './pipeline';
 
@@ -41,7 +34,7 @@ describe('putting Fabric in a pipeline', () => {
       'Checks: Fabric items are checked on every pull request.',
       'dev: deploy now goes to workspace “Sales (dev)” (made if there is none).',
     ]);
-    // The saved spec is not changed in place.
+    // invariant: the saved spec is not changed in place.
     expect(existing.environments[0].steps[0].inputs.workspace_name).toBe('Old dev');
   });
 

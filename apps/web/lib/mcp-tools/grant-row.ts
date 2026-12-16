@@ -1,9 +1,10 @@
 import { getDataStore } from '@renkei/db';
 
 /**
- * A person's first grant on one provider (by account id), scopes only — read
- * through the data store, never decrypted. The registry, the tool catalog
- * and the Jira administration gates all ask this.
+ * security: scopes only, read through the data store, never decrypted.
+ *
+ * invariant: a person's first grant on the provider. The registry, the tool
+ * catalog and the Jira administration gates all ask this.
  */
 export async function grantRow(
   provider: string,

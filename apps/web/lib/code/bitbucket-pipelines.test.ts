@@ -1,11 +1,9 @@
 /**
- * The space page's Pipelines readers and writers against a stubbed
- * BitbucketAuth — the seam the bitbucket_ tool suite and
- * bitbucket-browse.test.ts use. What earns a pin: a secured variable's
- * value is null however Bitbucket answers, the switch is not read when
- * the connection cannot, an environment's variables travel under the
- * deployments_config path, and editing a secured variable with an empty
- * value keeps Bitbucket's rather than blanking it.
+ * invariant: what earns a pin here: a secured variable's value is null
+ * however Bitbucket answers, the switch is not read when the connection
+ * cannot, an environment's variables travel under the deployments_config
+ * path, and editing a secured variable with an empty value keeps Bitbucket's
+ * rather than blanking it.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -164,7 +162,8 @@ describe('readPipelineSetup', () => {
         runsError: null,
         variables: [
           { uuid: '{v1}', key: 'API_BASE_URL', secured: false, value: 'https://api.example.test' },
-          // Secured: null whatever Bitbucket put in the field.
+          // invariant: a secured value is null whatever Bitbucket put in the
+          // field.
           { uuid: '{v2}', key: 'NPM_TOKEN', secured: true, value: null },
         ],
         variablesError: null,
@@ -187,7 +186,8 @@ describe('readPipelineSetup', () => {
     expect(runs?.path).toBe(`${REPO}/pipelines?pagelen=20&sort=-created_on`);
     expect(runs?.scopes).toEqual(['pipeline']);
 
-    // The card's view: counts and the newest run, no names or values.
+    // invariant: the card's view carries counts and the newest run, no names
+    // or values.
     expect(read.ok && summarize(read.setup)).toEqual({
       enabled: true,
       enabledError: null,
@@ -212,7 +212,7 @@ describe('readPipelineSetup', () => {
     expect(read.ok && read.setup.enabledError).toBeNull();
     expect(read.ok && read.setup.configFile).toBe('absent');
     expect(calls.some((call) => call.path === `${REPO}/pipelines_config`)).toBe(false);
-    // The runs listing was refused (no route): said, not swallowed.
+    // why: the runs listing was refused (no route): said, not swallowed.
     expect(read.ok && read.setup.runsError).toMatch(/404/);
     expect(read.ok && summarize(read.setup).variableCount).toBe(0);
     expect(read.ok && summarize(read.setup).lastRun).toBeNull();
@@ -342,7 +342,7 @@ describe('variable writes', () => {
       ok: true,
       variable: { uuid: '{v2}', key: 'NPM_TOKEN_2', secured: true, value: null },
     });
-    // The bare uuid was brace-wrapped and encoded; no `value` travelled.
+    // why: the bare uuid was brace-wrapped and encoded; no `value` travelled.
     expect(calls[0].path).toBe(`${REPO}/pipelines_config/variables/%7Bv2%7D`);
     expect(calls[0].json).toEqual({ key: 'NPM_TOKEN_2', secured: true });
   });
@@ -514,7 +514,7 @@ describe('a set of variables written as a difference', () => {
       removed: ['OLD'],
       errors: ['EMPTY_SECRET: a new secured variable needs a value.'],
     });
-    // The kept and the unchanged ones made no call at all.
+    // why: the kept and the unchanged ones made no call at all.
     expect(calls.map((call) => [call.method, call.path])).toEqual([
       ['PUT', `${REPO}/pipelines_config/variables/%7Bplain%7D`],
       ['POST', `${REPO}/pipelines_config/variables`],
@@ -525,7 +525,7 @@ describe('a set of variables written as a difference', () => {
 
 describe('the pipeline file', () => {
   it('reads it on the branch, or answers null when there is none', async () => {
-    // Both name a branch, so the repository itself is never fetched.
+    // why: both name a branch, so the repository itself is never fetched.
     routes = [{ match: `${REPO}/src/main/bitbucket-pipelines.yml`, text: 'pipelines: {}\n' }];
     const present = await readPipelineConfigFile(stubAuth, 'acme/billing-service', 'main');
     const absent = await readPipelineConfigFile(stubAuth, 'acme/billing-service', 'develop');

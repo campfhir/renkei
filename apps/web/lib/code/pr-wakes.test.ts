@@ -1,11 +1,3 @@
-/**
- * The sweep that wakes a code chat for what arrived on a pull request it
- * subscribed to, on a test database with the turn opener faked: one turn
- * per chat for all its waiting events, the instruction opened under the
- * chat's key, a running chat keeping its events for later, and a chat
- * that is gone marking them skipped.
- */
-
 jest.mock('@/lib/chat/chat-keys', () => ({
   chatCipherById: jest.fn(async () =>
     jest.requireActual('@/lib/chat/content-crypto').resourceCipher({
@@ -33,7 +25,6 @@ useTestDataStore();
 
 let SPACE: string;
 
-// The code space the chats and the watches belong to.
 beforeEach(async () => {
   SPACE = await getDataStore().spaces.create({
     ownerSubject: ANN,
@@ -54,7 +45,6 @@ async function chatOf(owner: string): Promise<string> {
   });
 }
 
-/** Subscribe the chat to pull request `prNumber`, as code_pr_subscribe does; the subscription's id. */
 async function subscribe(chatId: string | null, prNumber: number, instruction: string | null) {
   const key = {
     provider: 'github',
@@ -196,7 +186,8 @@ describe('firePendingPrWakes', () => {
     await firePendingPrWakes(first.open);
     expect(first.calls[0]!.text).toContain('Change nothing and merge nothing');
 
-    // Switched on after the chat subscribed: it applies to the watch already running.
+    // why: switched on after the chat subscribed: it applies to the watch
+    // already running.
     await patchCodeWatchPrefs(ANN, { fixFailures: true });
     await arrive(subscription, 'run-2', 'pipeline', 'failure');
     const second = opener();
@@ -208,7 +199,8 @@ describe('firePendingPrWakes', () => {
     const chatId = await chatOf(ANN);
     const subscription = await subscribe(chatId, 42, null);
     await arrive(subscription, 'run-1', 'pipeline', 'failure');
-    // Deleting the chat leaves the watch with no chat (the reference is set null).
+    // why: deleting the chat leaves the watch with no chat (the reference is
+    // set null).
     expect(await getDataStore().chats.delete(ANN, chatId)).toBe(true);
     const { open, calls } = opener();
 

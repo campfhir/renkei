@@ -1,16 +1,13 @@
 /**
- * Metadata for the admin connector's change requests: what a proposal may
- * build, checked before anything reaches Salesforce, and the exact files a
- * deploy sends (docs/salesforce-connectors-design.md, "Writes go through the
+ * why: a proposal is checked here (names, types and the options each type
+ * takes) before anything reaches Salesforce, and the check-only deploy then
+ * lets Salesforce check everything this cannot (formulas, references,
+ * limits) (docs/salesforce-connectors-design.md, "Writes go through the
  * Metadata API, as deploys").
  *
- * Pure. A proposal is checked here (names, types and the options each type
- * takes), turned into Metadata API XML in the classic source format — an
- * `objects/<Object>.object` file carrying only the fields and rules being
- * deployed, and a `package.xml` naming exactly those members, so nothing
- * else on the object is touched — and the check-only deploy then lets
- * Salesforce check everything this cannot (formulas, references, limits).
- * Deploy results come back through `parseDeployResult`.
+ * invariant: the `objects/<Object>.object` file carries only the fields and
+ * rules being deployed, and `package.xml` names exactly those members, so
+ * nothing else on the object is touched.
  */
 
 import { SALESFORCE_API_VERSION } from './api';
@@ -18,7 +15,6 @@ import { isSoqlIdentifier } from './soql';
 
 export const METADATA_NAMESPACE = 'http://soap.sforce.com/2006/04/metadata';
 
-/** The field types a proposal may create. */
 export const FIELD_TYPES = [
   'Text',
   'TextArea',
@@ -40,7 +36,7 @@ export const FIELD_TYPES = [
 
 export type FieldType = (typeof FIELD_TYPES)[number];
 
-/** What a formula field may calculate; it is the `<type>` Salesforce stores for it. */
+/** vendor: what a formula field calculates is the `<type>` Salesforce stores for it. */
 export const FORMULA_RETURN_TYPES = [
   'Text',
   'Number',
@@ -53,7 +49,7 @@ export const FORMULA_RETURN_TYPES = [
 
 export type FormulaReturnType = (typeof FORMULA_RETURN_TYPES)[number];
 
-/** Salesforce's limit on a formula field's text. */
+/** vendor: Salesforce's limit on a formula field's text. */
 export const FORMULA_MAX_LENGTH = 3900;
 
 export interface PicklistValueSpec {
@@ -62,10 +58,10 @@ export interface PicklistValueSpec {
   default: boolean;
 }
 
-/** One new custom field, checked and complete: every option the XML needs is settled. */
+/** invariant: checked and complete: every option the XML needs is settled. */
 export interface FieldSpec {
   object: string;
-  /** With the `__c` suffix. */
+  /** invariant: with the `__c` suffix. */
   apiName: string;
   label: string;
   type: FieldType;
@@ -79,32 +75,36 @@ export interface FieldSpec {
   precision?: number;
   scale?: number;
   visibleLines?: number;
-  /** Checkbox only. */
+  /** invariant: checkbox only. */
   defaultChecked?: boolean;
   values?: PicklistValueSpec[];
-  /** Picklists: only the listed values may be saved. */
+  /** invariant: picklists only: only the listed values may be saved. */
   restricted?: boolean;
   referenceTo?: string;
   relationshipName?: string;
   relationshipLabel?: string;
   deleteConstraint?: 'SetNull' | 'Restrict';
-  /** Formula only: the expression, as Setup takes it. Salesforce compiles it in the check-only deploy. */
+  /**
+   * invariant: formula only, as Setup takes it. Salesforce compiles it in the check-only deploy.
+   */
   formula?: string;
-  /** Formula only: what it calculates. */
+  /** invariant: formula only. */
   returnType?: FormulaReturnType;
-  /** Formula only: whether a blank field in the formula counts as zero or stays blank. */
+  /**
+   * invariant: formula only: whether a blank field in the formula counts as zero or stays blank.
+   */
   blanksAs?: 'BlankAsZero' | 'BlankAsBlank';
 }
 
 export interface ValidationRuleSpec {
   object: string;
-  /** The rule's developer name (no namespace). */
+  /** invariant: the developer name, without a namespace. */
   name: string;
   active: boolean;
   description?: string;
   formula: string;
   message: string;
-  /** The field the message shows on; the top of the page when absent. */
+  /** invariant: absent means the message shows at the top of the page. */
   errorDisplayField?: string;
 }
 
@@ -119,9 +119,8 @@ const int = (value: unknown): number | undefined =>
   typeof value === 'number' && Number.isInteger(value) ? value : undefined;
 
 /**
- * Whether `name` is a developer name Salesforce accepts: a letter first,
- * then letters, digits and single underscores, not ending in one, at most
- * `max` characters.
+ * vendor: Salesforce accepts a developer name that starts with a letter,
+ * then has letters, digits and single underscores, and does not end in one.
  */
 export function isDeveloperName(name: string, max = 40): boolean {
   return (
@@ -134,9 +133,10 @@ export function isDeveloperName(name: string, max = 40): boolean {
 }
 
 /**
- * The developer name Setup would suggest for a label: words joined by
- * underscores, anything else dropped — "Visit Date (planned)" gives
- * Visit_Date_planned. Empty when the label has no letters to start with.
+ * example: "Visit Date (planned)" gives Visit_Date_planned, as Setup would
+ * suggest.
+ *
+ * invariant: empty when the label has no letters to start with.
  */
 export function developerNameOf(label: string, max = 40): string {
   let name = '';
@@ -158,11 +158,7 @@ export function developerNameOf(label: string, max = 40): string {
 const TEXT_LENGTH = { min: 1, max: 255, fallback: 255 };
 const LONG_TEXT_LENGTH = { min: 256, max: 131_072, fallback: 32_768 };
 
-/**
- * A proposed field, checked: the API name (derived from the label when not
- * given), the options its type takes and no others, and no clash with the
- * object's existing fields. Errors are sentences the model can act on.
- */
+/** invariant: errors are sentences the model can act on. */
 export function checkFieldSpec(
   input: unknown,
   existingFields: readonly string[]
@@ -305,8 +301,8 @@ export function checkFieldSpec(
       }
       spec.relationshipName = relationship;
       spec.relationshipLabel = str(entry.relationshipLabel) || label;
-      // A required lookup cannot be cleared when its parent goes, so it must
-      // refuse the parent's delete instead.
+      // vendor: a required lookup cannot be cleared when its parent goes, so it
+      // must refuse the parent's delete instead.
       spec.deleteConstraint =
         required || entry.deleteConstraint === 'Restrict' ? 'Restrict' : 'SetNull';
       break;
@@ -351,7 +347,7 @@ export function checkFieldSpec(
   return errors.length > 0 ? { ok: false, errors } : { ok: true, value: spec };
 }
 
-/** A proposed validation rule, checked as far as Renkei can; Salesforce checks the formula. */
+/** why: the formula is not checked here; Salesforce checks it. */
 export function checkValidationRuleSpec(input: unknown): Checked<ValidationRuleSpec> {
   const entry = record(input);
   const errors: string[] = [];
@@ -397,7 +393,6 @@ export function checkValidationRuleSpec(input: unknown): Checked<ValidationRuleS
   };
 }
 
-/** Text for an XML element's content or an attribute. */
 export function xmlEscape(value: string): string {
   return value
     .replace(/&/g, '&amp;')
@@ -416,7 +411,6 @@ function element(
   return `${indent}<${name}>${xmlEscape(String(value))}</${name}>\n`;
 }
 
-/** The `<fields>` element of one new field. */
 export function fieldXml(spec: FieldSpec): string {
   const i = '        ';
   let body = '';
@@ -495,12 +489,11 @@ export function fieldXml(spec: FieldSpec): string {
     default:
       break;
   }
-  // A formula field's stored type is what it calculates.
+  // vendor: a formula field's stored type is what it calculates.
   body += element('type', spec.type === 'Formula' ? spec.returnType : spec.type, i);
   return `    <fields>\n${body}    </fields>\n`;
 }
 
-/** The `<validationRules>` element of one rule. */
 export function validationRuleXml(spec: ValidationRuleSpec): string {
   const i = '        ';
   return (
@@ -516,13 +509,12 @@ export function validationRuleXml(spec: ValidationRuleSpec): string {
 }
 
 export interface PackageMember {
-  /** A Metadata API type: CustomField, ValidationRule… */
+  /** example: CustomField, ValidationRule. */
   type: string;
-  /** `Object.Member` for children of an object. */
+  /** invariant: `Object.Member` for children of an object. */
   member: string;
 }
 
-/** The manifest naming exactly these members. */
 export function packageXml(members: readonly PackageMember[]): string {
   const byType = new Map<string, string[]>();
   for (const { type, member } of members) {
@@ -544,7 +536,6 @@ export function packageXml(members: readonly PackageMember[]): string {
   );
 }
 
-/** One object's file, carrying only the given child elements. */
 export function objectFileXml(children: readonly string[]): string {
   return (
     `<?xml version="1.0" encoding="UTF-8"?>\n<CustomObject xmlns="${METADATA_NAMESPACE}">\n` +
@@ -553,9 +544,9 @@ export function objectFileXml(children: readonly string[]): string {
 }
 
 /**
- * The files of a deployment of new fields and validation rules: a
- * `package.xml` naming each, and one `objects/<Object>.object` per object
- * holding only them, so nothing else on the object is deployed.
+ * invariant: each `objects/<Object>.object` holds only the new fields and
+ * rules, and `package.xml` names each, so nothing else on the object is
+ * deployed.
  */
 export function buildObjectChildrenPackage(input: {
   fields?: readonly FieldSpec[];
@@ -588,14 +579,14 @@ export interface DeployFailure {
 export interface DeployOutcome {
   id: string;
   done: boolean;
-  /** Pending, InProgress, Succeeded, Failed, Canceled… */
+  /** example: Pending, InProgress, Succeeded, Failed, Canceled. */
   status: string;
   success: boolean;
   checkOnly: boolean;
   componentsDeployed: number;
   componentsTotal: number;
   failures: DeployFailure[];
-  /** Salesforce's own message when the deploy as a whole failed. */
+  /** invariant: Salesforce's own message when the deploy as a whole failed. */
   errorMessage?: string;
 }
 
@@ -603,7 +594,7 @@ const num = (value: unknown): number =>
   typeof value === 'number' ? value : typeof value === 'string' && value ? Number(value) || 0 : 0;
 const flag = (value: unknown): boolean => value === true || value === 'true';
 
-/** A deployRequest answer (create or status), defensively: REST sends some booleans as strings. */
+/** vendor: REST sends some booleans as strings. */
 export function parseDeployResult(body: unknown): DeployOutcome {
   const outer = record(body);
   const result = record(outer.deployResult);

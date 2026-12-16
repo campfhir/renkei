@@ -1,16 +1,17 @@
 /**
- * New custom report types and reports, as Metadata API components — the
- * admin connector builds them the way it builds a custom object: checked
- * here, deployed check-only by Salesforce, applied by the person
- * (docs/salesforce-connectors-design.md, "Reports and dashboards").
+ * why: the admin connector builds custom report types and reports the way
+ * it builds a custom object: checked here, deployed check-only by
+ * Salesforce, applied by the person (docs/salesforce-connectors-design.md,
+ * "Reports and dashboards").
  *
- * A report type is a base object and up to three child relationships
- * joined down from it, with sections of columns; a report names its report
- * type, its format, columns, groupings, filters and date range, and lives
- * in a report folder — an existing one, or a new one deployed with it.
+ * vendor: a report type is a base object and up to three child relationships
+ * joined down from it, with sections of columns. A report names its report
+ * type and lives in a report folder: an existing one, or a new one deployed
+ * with it.
  *
- * The Metadata API takes elements in its schema's order, so every element
- * here is written in that order (metadataFile keeps insertion order). Pure.
+ * invariant: the Metadata API takes elements in its schema's order, so every
+ * element here is written in that order (metadataFile keeps insertion
+ * order).
  */
 
 import { developerNameOf, isDeveloperName, packageXml, type PackageMember } from './metadata';
@@ -42,17 +43,15 @@ export const REPORT_TYPE_CATEGORIES = [
 ] as const;
 export type ReportTypeCategory = (typeof REPORT_TYPE_CATEGORIES)[number];
 
-/** What a proposal needs to know of an object to build a report type over it. */
 export interface ReportObjectInfo {
   name: string;
   labelPlural: string;
-  /** Field API names the describe lists, the name field first when known. */
+  /** invariant: the name field first when known. */
   fields: string[];
-  /** The name field, checked by default. */
   nameField?: string;
-  /** Lookup relationship names (`Owner`, `Program__r`), for dotted columns. */
+  /** example: `Owner`, `Program__r`: lookup relationship names, for dotted columns. */
   lookups: string[];
-  /** Child relationship name → the child object. */
+  /** invariant: child relationship name → the child object. */
   children: Record<string, string>;
 }
 
@@ -63,13 +62,13 @@ export interface ReportTypeColumn {
 
 export interface ReportTypeSection {
   label: string;
-  /** `Base` or `Base.Child__r` — the join path the columns come from. */
+  /** invariant: `Base` or `Base.Child__r`: the join path the columns come from. */
   table: string;
   columns: ReportTypeColumn[];
 }
 
 export interface ReportTypeSpec {
-  /** Without `__c`; reports name it with `__c`. */
+  /** invariant: without `__c`; reports name it with `__c`. */
   developerName: string;
   label: string;
   description: string;
@@ -80,10 +79,9 @@ export interface ReportTypeSpec {
   deployed: boolean;
 }
 
-/** Field types a report type column cannot carry (the parts of a compound can). */
+/** vendor: field types a report type column cannot carry (the parts of a compound can). */
 const NOT_COLUMNS = new Set(['address', 'location', 'base64']);
 
-/** The describe's fields a report type offers by default. */
 export function reportableFields(
   fields: ReadonlyArray<{
     name: string;
@@ -92,8 +90,8 @@ export function reportableFields(
     referenceTo?: readonly string[];
   }>
 ): { fields: string[]; nameField?: string } {
-  // A lookup that can point at more than one object (an owner that may be a
-  // user or a queue) is refused in a report type's layout.
+  // vendor: a lookup that can point at more than one object (an owner that may
+  // be a user or a queue) is refused in a report type's layout.
   const usable = fields.filter(
     (field) =>
       !NOT_COLUMNS.has(String(field.type ?? '')) &&
@@ -110,11 +108,8 @@ export function reportableFields(
 }
 
 /**
- * A proposed report type, checked against the objects it joins: the base
- * object, each relationship a child relationship of the object before it,
- * no inner join after an outer one, and every column a field (or a lookup
- * path) of its section's object. Sections default to one per object with
- * every field, the name field checked.
+ * invariant: sections default to one per object with every field, the name
+ * field checked.
  */
 export function checkReportTypeSpec(
   input: unknown,
@@ -143,7 +138,6 @@ export function checkReportTypeSpec(
     errors.push(`There is no object ${str(entry.baseObject) || '(none given)'} to report on.`);
     return { ok: false, errors };
   }
-  // The join path: each table's name, and the object behind it.
   const tables: Array<{ table: string; info: ReportObjectInfo }> = [
     { table: base.name, info: base },
   ];
@@ -249,7 +243,7 @@ export function checkReportTypeSpec(
   };
 }
 
-/** A field name, or a lookup path (`Owner.Email`) through one of the object's lookups. */
+/** example: `Owner.Email`, a lookup path through one of the object's lookups. */
 export function reportColumnOf(info: ReportObjectInfo, name: string): string | null {
   const [head, ...rest] = name.split('.');
   if (rest.length === 0) {
@@ -271,7 +265,6 @@ function joinElement(joins: ReportTypeSpec['joins']): Json | null {
   };
 }
 
-/** The report type's file and manifest member. */
 export function buildReportTypePackage(spec: ReportTypeSpec): {
   files: Record<string, string>;
   members: PackageMember[];
@@ -342,7 +335,10 @@ export const DATE_GRANULARITIES = [
 ] as const;
 export type DateGranularity = (typeof DATE_GRANULARITIES)[number];
 
-/** The relative ranges a report's date filter takes most often; INTERVAL_CUSTOM takes dates. */
+/**
+ * vendor: the relative ranges a report's date filter takes most often;
+ * INTERVAL_CUSTOM takes dates.
+ */
 export const DATE_INTERVALS = [
   'INTERVAL_TODAY',
   'INTERVAL_YESTERDAY',
@@ -391,10 +387,10 @@ export interface ReportSpec {
   filters: Array<{ column: string; operator: ReportFilterOperator; value: string }>;
   filterLogic?: string;
   /**
-   * `relative` is a range that moves with the day the report is run
-   * (`LAST_N_MONTHS:12`): the report's own time frame only takes fixed
-   * dates and Salesforce's named intervals, so it is written as a filter on
-   * the column, ANDed with the others.
+   * vendor: a report's own time frame only takes fixed dates and Salesforce's
+   * named intervals. So `relative`, a range that moves with the day the
+   * report is run (`LAST_N_MONTHS:12`), is written as a filter on the column,
+   * ANDed with the others.
    */
   dateFilter?: {
     column: string;
@@ -406,9 +402,9 @@ export interface ReportSpec {
   scope?: string;
   sort?: { column: string; order: 'Asc' | 'Desc' };
   showDetails: boolean;
-  /** The folder's developer name. */
+  /** invariant: the folder's developer name. */
   folder: string;
-  /** Set when the folder is new and deploys with the report. */
+  /** invariant: set when the folder is new and deploys with the report. */
   newFolder?: { label: string; access: FolderAccess };
 }
 
@@ -433,10 +429,11 @@ const RELATIVE_SPOKEN = new RegExp(`^(LAST|NEXT)_(\\d+)_(${RELATIVE_UNITS})$`);
 const RELATIVE_SPOKEN_AGO = new RegExp(`^(\\d+)_(${RELATIVE_UNITS})_AGO$`);
 
 /**
- * A relative date value as a report filter takes it — `LAST_N_MONTHS:12`,
- * `LAST_N_DAYS:365`, `THIS_YEAR`, `N_DAYS_AGO:30` — from that or from the
- * words for it ("last 12 months", "30 days ago"); null when it is neither.
- * A count is 1 to 9,999.
+ * example: `LAST_N_MONTHS:12`, `LAST_N_DAYS:365`, `THIS_YEAR`,
+ * `N_DAYS_AGO:30`, from that or from the words for it ("last 12 months",
+ * "30 days ago").
+ *
+ * invariant: a count is 1 to 9,999; null when the text is neither form.
  */
 export function relativeDateLiteral(text: string): string | null {
   const value = text
@@ -456,11 +453,11 @@ export function relativeDateLiteral(text: string): string | null {
   if (!counted) return null;
   const n = Number(counted[counted.length - 1]);
   if (n < 1 || n > 9999) return null;
-  // Without leading zeros.
+  // why: the count is written without leading zeros.
   return literal.replace(/:\d+$/, `:${n}`);
 }
 
-/** A relative date value in words: `LAST_N_MONTHS:12` is "last 12 months". */
+/** example: `LAST_N_MONTHS:12` is "last 12 months". */
 export function relativeDateWords(literal: string): string {
   const counted = RELATIVE_COUNTED.exec(literal);
   if (counted) return `${counted[1]} ${counted[3]} ${counted[2]}`.replace(/_/g, ' ').toLowerCase();
@@ -517,9 +514,9 @@ export function groupingProblems(format: ReportFormat, down: number, across: num
 }
 
 /**
- * Filter logic over numbered filters (`1 AND (2 OR 3)`): only numbers that
- * name a filter, AND, OR, NOT and balanced parentheses — and every filter
- * used, as Salesforce requires.
+ * example: `1 AND (2 OR 3)`.
+ *
+ * vendor: Salesforce requires every filter to be used in the logic.
  */
 export function checkFilterLogic(logic: string, filters: number): string | null {
   const tokens = logic.toUpperCase().match(/\d+|AND|OR|NOT|\(|\)|\S+/g) ?? [];
@@ -545,12 +542,14 @@ export function checkFilterLogic(logic: string, filters: number): string | null 
 }
 
 /**
- * A proposed report, checked: its names, a format its groupings fit
- * (tabular none, summary up to three down, matrix one or two each way),
- * columns, filters and their logic, a date range, and a folder — `folder`
- * an existing one's developer name, or `newFolder` with the access everyone
- * gets to it. Column names are the report type's; Salesforce's validation
- * deploy checks each one against it.
+ * vendor: a tabular report takes no groupings, a summary up to three down, a
+ * matrix one or two each way.
+ *
+ * invariant: `folder` is an existing folder's developer name, or `newFolder`
+ * carries the access everyone gets to it.
+ *
+ * why: column names are the report type's and are not checked here;
+ * Salesforce's validation deploy checks each one against it.
  */
 export function checkReportSpec(
   input: unknown,
@@ -586,7 +585,7 @@ export function checkReportSpec(
     const column: Json = isRecord(raw) ? raw : { field: raw };
     const field = str(column.field);
     if (!field) continue;
-    // A grouped field is the grouping's heading, not a column as well.
+    // why: a grouped field is the grouping's heading, not a column as well.
     if (grouped.has(field.toLowerCase())) continue;
     if (columns.some((c) => c.field.toLowerCase() === field.toLowerCase())) continue;
     const aggregates: ReportSummary[] = [];
@@ -718,7 +717,6 @@ const groupingElement = (grouping: ReportGrouping): Json => ({
   sortOrder: grouping.sortOrder,
 });
 
-/** The report's file — and its folder's, when the folder is new — with the manifest. */
 export function buildReportPackage(spec: ReportSpec): {
   files: Record<string, string>;
   members: PackageMember[];
@@ -727,7 +725,8 @@ export function buildReportPackage(spec: ReportSpec): {
     ...(spec.newFolder ? [{ type: 'Report', member: spec.folder }] : []),
     { type: 'Report', member: `${spec.folder}/${spec.developerName}` },
   ];
-  // A relative range is one more filter, ANDed with whatever the logic says.
+  // invariant: a relative range is one more filter, ANDed with whatever the
+  // logic says.
   const relative = spec.dateFilter?.relative;
   const filters = relative
     ? [
@@ -797,15 +796,13 @@ export function buildReportPackage(spec: ReportSpec): {
   return { files, members };
 }
 
-// ——— changes to an existing report type ———
-
 const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
 
 /**
- * A report type read whole (readMetadata), with its repeated elements
- * always arrays — sections, and each section's columns — so a change and
- * its fingerprint do not depend on whether there happened to be one.
+ * why: the repeated elements (sections, and each section's columns) are
+ * always arrays, so a change and its fingerprint do not depend on whether
+ * there happened to be one.
  */
 export function normalizeReportType(metadata: Json): Json {
   const next = structuredClone(metadata);
@@ -815,7 +812,7 @@ export function normalizeReportType(metadata: Json): Json {
   return next;
 }
 
-/** A report type's tables: its base object, then each join down from it (`Base.Child__r`). */
+/** invariant: the base object first, then each join down from it (`Base.Child__r`). */
 export function reportTypeTables(metadata: Json): string[] {
   const tables = [str(metadata.baseObject)];
   let join = isRecord(metadata.join) ? metadata.join : null;
@@ -827,16 +824,16 @@ export function reportTypeTables(metadata: Json): string[] {
 }
 
 export interface ReportTypeColumnAdd {
-  /** A section's label: an existing one gains the column, a new one is made. */
+  /** invariant: a section's label: an existing one gains the column, a new one is made. */
   section: string;
-  /** One of reportTypeTables. */
+  /** invariant: one of reportTypeTables. */
   table: string;
   field: string;
   checked: boolean;
 }
 
 export interface ReportTypeColumnRemove {
-  /** One of reportTypeTables. */
+  /** invariant: one of reportTypeTables. */
   table: string;
   field: string;
 }
@@ -846,11 +843,11 @@ export interface ReportTypeEdit {
   removes?: readonly ReportTypeColumnRemove[];
   label?: string;
   description?: string;
-  /** Whether report builders can use it (false: in development). */
+  /** invariant: false means in development: report builders cannot use it. */
   deployed?: boolean;
 }
 
-/** The ReportType schema's element order, for an element the read did not carry. */
+/** vendor: the ReportType schema's element order, for an element the read did not carry. */
 const REPORT_TYPE_ELEMENTS = [
   'fullName',
   'autogenerated',
@@ -884,14 +881,12 @@ function setElement(metadata: Json, key: string, value: unknown): void {
 }
 
 /**
- * A report type changed, and its rows for the review page — or why not. A
- * report type deploys whole, so everything the change does not name stays
- * exactly as read. Columns are taken away first (a section left empty goes
- * with them), then added at the end of their section (a new section at the
- * end), never moved; the label, description and whether it is deployed are
- * replaced. Refused: a column to remove that is not offered, one to add
- * that already is, a table the type does not join, taking the last column,
- * and a change that changes nothing.
+ * vendor: a report type deploys whole, so everything the change does not
+ * name stays exactly as read.
+ *
+ * invariant: columns are taken away first (a section left empty goes with
+ * them), then added at the end of their section (a new section at the end),
+ * never moved.
  */
 export function editReportType(
   metadata: Json,
@@ -1018,7 +1013,6 @@ export function editReportType(
   return { ok: true, metadata: next, rows };
 }
 
-/** A report type with columns added (editReportType, additions only). */
 export function mergeReportTypeColumns(
   metadata: Json,
   adds: readonly ReportTypeColumnAdd[]
@@ -1027,14 +1021,14 @@ export function mergeReportTypeColumns(
 }
 
 /**
- * The name a report file gives a custom report type's column, from the name
- * its describe gives it. The describe joins everything with dots
- * (`Referral.Client.Name`); the file puts a `$` between the table — the base
- * object and the child relationships joined down from it — and the field,
- * which may itself be a lookup path: `Referral$Client.Name`,
- * `Site_Visit__c.Visit_Notes__r$Owner.Email`. `childrenOf` gives an object's
- * child relationship names and the object each leads to; a name already
- * holding a `$` is returned as it is.
+ * vendor: the describe joins a custom report type's column name with dots
+ * (`Referral.Client.Name`). The report file puts a `$` between the table
+ * (the base object and the child relationships joined down from it) and the
+ * field, which may itself be a lookup path: `Referral$Client.Name`,
+ * `Site_Visit__c.Visit_Notes__r$Owner.Email`.
+ *
+ * invariant: `childrenOf` gives an object's child relationship names and the
+ * object each leads to; a name already holding a `$` is returned as it is.
  */
 export function reportFileColumn(
   describeName: string,
@@ -1046,7 +1040,7 @@ export function reportFileColumn(
   const table = [parts[0]];
   let object = parts[0];
   let at = 1;
-  // The last part is always a field, so a table never swallows it.
+  // invariant: the last part is always a field, so a table never swallows it.
   while (at < parts.length - 1) {
     const children = childrenOf(object) ?? {};
     const relationship = Object.keys(children).find(
@@ -1061,21 +1055,22 @@ export function reportFileColumn(
 }
 
 /**
- * A custom report type's columns as its report file names them, read from
- * the type's own layout (readMetadata): each layout column is a table and a
- * field, and the file names it `table$field`. The describe names the same
- * column `table.field` — or, for a lookup offered as itself, with the
- * related record's name field after it (`Referral.Client__c.Name` for the
- * layout's `Client__c`), which no rule on the name alone can tell from a
- * field reached through that lookup, except by the related object's name
- * field: `nameFieldOf(table, field)` gives it for a layout lookup (`Name`
- * when it is not known; `CaseNumber` for a Case). A table joined down from
- * the base is a path (`Account.Referrals1__r`), and the describe may name
- * its columns by the object at the end of it instead (`Referral.Name`):
- * `objectOf(table)` gives that object, and each column is also matched by
- * it — unless two tables are the same object, when the object cannot say
- * which. Keyed by the describe's name; a name the layout does not explain
- * is left out.
+ * vendor: each layout column of a custom report type (readMetadata) is a
+ * table and a field, and the report file names it `table$field`. The
+ * describe names the same column `table.field`, or, for a lookup offered as
+ * itself, with the related record's name field after it
+ * (`Referral.Client__c.Name` for the layout's `Client__c`). No rule on the
+ * name alone can tell that from a field reached through the lookup; only
+ * the related object's name field can. A table joined down from the base is
+ * a path (`Account.Referrals1__r`), and the describe may name its columns by
+ * the object at the end of it instead (`Referral.Name`).
+ *
+ * invariant: `nameFieldOf(table, field)` gives a layout lookup's name field
+ * (`Name` when it is not known; `CaseNumber` for a Case). `objectOf(table)`
+ * gives the object at the end of a table's path, and each column is also
+ * matched by it, unless two tables are the same object, when the object
+ * cannot say which. The result is keyed by the describe's name; a name the
+ * layout does not explain is left out.
  */
 export function reportFileColumnsFromLayout(
   describeNames: readonly string[],
@@ -1083,8 +1078,8 @@ export function reportFileColumnsFromLayout(
   nameFieldOf: (table: string, field: string) => string | undefined = () => undefined,
   objectOf: (table: string) => string | undefined = () => undefined
 ): Map<string, string> {
-  // The names a table's columns may go by: its own, and its object's when
-  // no other table is the same object.
+  // invariant: a table's columns may go by its own name, and by its object's
+  // when no other table is the same object.
   const tables = [...new Set(layout.map(({ table }) => table))];
   const tablesOfObject = new Map<string, number>();
   for (const table of tables) {
@@ -1118,24 +1113,22 @@ export function reportFileColumnsFromLayout(
       names.set(name, direct);
       continue;
     }
-    // A lookup offered as itself: the describe adds its record's name field.
+    // vendor: for a lookup offered as itself, the describe adds its record's
+    // name field.
     const lookup = asItself.get(lower);
     if (lookup) names.set(name, lookup);
   }
   return names;
 }
 
-/** Whether a report type's API name is a custom report type's (`…__c`). */
 export const isCustomReportType = (name: string): boolean => /__c$/i.test(name.trim());
-
-// ——— changes to an existing report ———
 
 const REPORT_LISTS = ['columns', 'groupingsDown', 'groupingsAcross'];
 
 /**
- * A report read whole (readMetadata), with the repeated elements a change
- * touches always arrays — columns, groupings, and the filter's criteria —
- * so a change and its fingerprint do not depend on there being one.
+ * why: the repeated elements a change touches (columns, groupings, and the
+ * filter's criteria) are always arrays, so a change and its fingerprint do
+ * not depend on there being one.
  */
 export function normalizeReport(metadata: Json): Json {
   const next = structuredClone(metadata);
@@ -1151,7 +1144,10 @@ export function normalizeReport(metadata: Json): Json {
   return next;
 }
 
-/** A report's elements are in alphabetical order in the schema: a new one goes where it sorts. */
+/**
+ * vendor: a report's elements are in alphabetical order in the schema, so a new
+ * one goes where it sorts.
+ */
 function setReportElement(metadata: Json, key: string, value: unknown): void {
   if (key in metadata) {
     metadata[key] = value;
@@ -1179,7 +1175,7 @@ const criteriaItem = (filter: ReportFilter): Json => ({
 const filterWords = (item: Json): string =>
   `${str(item.column)} ${str(item.operator)} ${str(item.value) || '(blank)'}`;
 
-/** A relative range saved as a filter (`equals LAST_N_MONTHS:12`) on this column. */
+/** example: `equals LAST_N_MONTHS:12` on this column, a relative range saved as a filter. */
 const isRelativeRange = (item: Json, column: string): boolean =>
   str(item.column).toLowerCase() === column.toLowerCase() &&
   str(item.operator) === 'equals' &&
@@ -1195,10 +1191,7 @@ function timeFrameWords(frame: Json): string {
 const groupingWords = (grouping: Json): string =>
   `${str(grouping.field)}${str(grouping.dateGranularity) && str(grouping.dateGranularity) !== 'None' ? ` by ${str(grouping.dateGranularity)}` : ''}${str(grouping.sortOrder) === 'Desc' ? ' (descending)' : ''}`;
 
-/**
- * A report as it is, in lines: what a change to it starts from. Filters are
- * numbered as its filter logic numbers them.
- */
+/** invariant: filters are numbered as the report's filter logic numbers them. */
 export function reportLines(metadata: Json): string[] {
   const report = normalizeReport(metadata);
   const lines = [
@@ -1237,12 +1230,12 @@ export function reportLines(metadata: Json): string[] {
 export interface ReportEdit {
   name?: string;
   description?: string;
-  /** A column to show; one already shown takes the summaries given. */
+  /** invariant: a column already shown takes the summaries given. */
   addColumns?: ReadonlyArray<{ field: string; aggregates?: readonly string[] }>;
   removeColumns?: readonly string[];
-  /** The report's filters, all of them: these replace the ones it has. */
+  /** invariant: these replace every filter the report has. */
   filters?: ReadonlyArray<{ column: string; operator: string; value: string }>;
-  /** Filters added after the ones it has, ANDed with them. */
+  /** invariant: added after the filters it has, ANDed with them. */
   addFilters?: ReadonlyArray<{ column: string; operator: string; value: string }>;
   filterLogic?: string;
   dateFilter?: {
@@ -1261,14 +1254,13 @@ export interface ReportEdit {
 }
 
 /**
- * A report changed, and its rows for the review page — or why not. A report
- * deploys whole, so everything the change does not name — its chart,
- * buckets, formulas, cross filters — stays exactly as read. `column` gives
- * a column's name as the report type has it, or null when it has none.
+ * vendor: a report deploys whole, so everything the change does not name
+ * (its chart, buckets, formulas, cross filters) stays exactly as read.
  *
- * A relative date range (`dateFilter.relative`) is a filter on the date
- * column, as in a new report: it takes the place of the report's time
- * frame, and of a relative range saved on that column before.
+ * invariant: `column` gives a column's name as the report type has it, or
+ * null when it has none. A relative date range (`dateFilter.relative`) is a
+ * filter on the date column, as in a new report: it takes the place of the
+ * report's time frame, and of a relative range saved on that column before.
  */
 export function editReport(
   metadata: Json,
@@ -1302,7 +1294,7 @@ export function editReport(
     }
   }
 
-  // Columns: taken off, then added at the end.
+  // invariant: columns are taken off first, then added at the end.
   let columns = list(next.columns).filter(isRecord);
   const removed: string[] = [];
   for (const raw of edit.removeColumns ?? []) {
@@ -1345,7 +1337,6 @@ export function editReport(
     setReportElement(next, 'columns', columns);
   }
 
-  // Filters, their logic and the date range.
   const filter: Json = isRecord(next.filter) ? { ...next.filter } : {};
   let items = list(filter.criteriaItems).filter(isRecord);
   let logic = str(filter.booleanFilter);
@@ -1383,7 +1374,8 @@ export function editReport(
     const relativeText = str(range.relative);
     const start = str(range.start);
     const end = str(range.end);
-    // A relative range saved on the column before gives way to the new range.
+    // invariant: a relative range saved on the column before gives way to the
+    // new range.
     const old = items.findIndex((item) => isRelativeRange(item, dateColumn));
     if (old >= 0 && !edit.filters) {
       const ours = new RegExp(`^\\((.*)\\) AND ${items.length}$`).exec(logic);
@@ -1441,7 +1433,8 @@ export function editReport(
   }
   const newLogic = edit.filterLogic?.trim();
   if (newLogic !== undefined && newLogic !== logic) {
-    // Logic given with a relative range is over the other filters; the range is ANDed on.
+    // invariant: logic given with a relative range is over the other filters;
+    // the range is ANDed on.
     const relativeLast =
       edit.dateFilter?.relative && items.length > 0 && !errors.length ? items.length : 0;
     if (relativeLast && newLogic) {
@@ -1463,7 +1456,8 @@ export function editReport(
     if (items.length === 0) {
       if ('filter' in next) setReportElement(next, 'filter', null);
     } else {
-      // booleanFilter, criteriaItems, then whatever else it had (language).
+      // invariant: the order is booleanFilter, criteriaItems, then whatever else
+      // it had (language).
       const { booleanFilter: _logic, criteriaItems: _items, ...rest } = filter;
       setReportElement(next, 'filter', {
         booleanFilter: logic || null,
@@ -1473,7 +1467,6 @@ export function editReport(
     }
   }
 
-  // Format and groupings.
   const groupingErrors: string[] = [];
   const toGroupings = (raw: readonly unknown[], label: string): Json[] =>
     groupingsOf(raw, label, groupingErrors).map((g) => ({

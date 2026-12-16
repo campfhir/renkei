@@ -1,10 +1,9 @@
 /**
- * Drive downloads. The security property under test is narrow and absolute:
- * the grant's credential must never be sent to the pre-authenticated URL
- * Graph hands back — it is a different origin carrying its own credential,
- * and Azure blob endpoints reject requests bearing both. Concretely: Graph
- * calls go through the grant's fetcher, CDN byte fetches go through plain
- * `fetch`, and never the other way round.
+ * security: the grant's credential must never be sent to the
+ * pre-authenticated URL Graph hands back. It is a different origin carrying
+ * its own credential, and Azure blob endpoints reject requests bearing
+ * both. So Graph calls go through the grant's fetcher, CDN byte fetches go
+ * through plain `fetch`, and never the other way round.
  */
 
 import { graphDownload, DRIVE_CONTENT_MAX_BYTES } from './content';
@@ -26,11 +25,11 @@ function fakeAuth() {
 }
 
 /**
- * Graph calls and CDN fetches go through process-wide rate limiters
+ * why: Graph calls and CDN fetches go through process-wide rate limiters
  * (fetch.ts, content.ts) whose token buckets refill on the clock: past
- * their burst, every download here would wait real time. The file runs on Jest's fake timers instead, and
- * `settle` moves the fake clock from one timer to the next until a call is
- * done, so the limiters still pace the calls, only not in real time.
+ * their burst, every download here would wait real time. On Jest's fake
+ * timers `settle` moves the clock from one timer to the next until a call
+ * is done, so the limiters still pace the calls, only not in real time.
  */
 beforeAll(() => {
   jest.useFakeTimers();
@@ -94,7 +93,7 @@ describe('graphDownload', () => {
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(bytesResponse(new Uint8Array([9])));
 
     const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
-    // Persisting a stale cTag would mean skipping a version never indexed.
+    // why: persisting a stale cTag would mean skipping a version never indexed.
     expect(result.ok && result.val.item.cTag).toBe('ctag-v3');
   });
 
@@ -108,12 +107,12 @@ describe('graphDownload', () => {
 
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('CONTENT_TOO_LARGE');
-    expect(auth).toHaveBeenCalledTimes(1); // metadata only…
-    expect(cdn).not.toHaveBeenCalled(); // …no download
+    expect(auth).toHaveBeenCalledTimes(1);
+    expect(cdn).not.toHaveBeenCalled();
   });
 
   it('aborts a body that outgrows the cap despite a small declared size', async () => {
-    // A lying or absent Content-Length must not be able to exhaust the heap.
+    // security: a lying or absent Content-Length must not be able to exhaust the heap.
     const auth = fakeAuth().mockResolvedValueOnce(jsonResponse(200, item({ size: 4 })));
     jest.spyOn(globalThis, 'fetch').mockResolvedValueOnce(bytesResponse(new Uint8Array(64)));
 
@@ -136,12 +135,12 @@ describe('graphDownload', () => {
     const result = await settle(graphDownload(auth, 'drive-1', 'item-1'));
 
     expect(result.ok && Array.from(result.val.bytes)).toEqual([7, 7]);
-    // The /content request rides the grant, asks for the 3xx back untouched…
+    // security: the /content request rides the grant and asks for the 3xx back untouched.
     const [contentUrl, contentInit] = auth.mock.calls[1]!;
     expect(contentUrl).toContain('/drives/drive-1/items/item-1/content');
     expect(contentInit?.redirect).toBe('manual');
     expect(new Headers(contentInit?.headers).get('Authorization')).toBeNull();
-    // …and the Location it names is fetched bare, outside the grant.
+    // security: the Location it names is fetched bare, outside the grant.
     expect(cdn).toHaveBeenCalledTimes(1);
     expect(String(cdn.mock.calls[0]![0])).toBe('https://cdn.example.test/x');
     expect(new Headers(cdn.mock.calls[0]![1]?.headers).get('Authorization')).toBeNull();

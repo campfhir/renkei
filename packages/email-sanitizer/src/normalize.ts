@@ -1,24 +1,24 @@
 /**
- * Structural normalization shared by every downstream stage: linearize HTML
- * into text (paragraph/line breaks only — no DOM dependency, since nothing
- * downstream needs one) and collapse whitespace deterministically.
+ * why: no DOM dependency, since nothing downstream needs more than paragraph
+ * and line breaks.
  */
 
 const LINE_BREAK_TAGS = /<br\s*\/?>/gi;
 const BLOCK_BREAK_CLOSERS = /<\/(p|div|tr|li|h[1-6]|blockquote|table)>/gi;
 
 /**
- * Drop `<script>…</script>` and `<style>…</style>` wholesale, as the regex
- * `<(script|style)[^>]*>[\s\S]*?<\/\1>` did — by scanning, because that
- * regex rescans to the end of the body from every unterminated opener, and
- * the body is whatever a sender wrote. An element with no closer stays, as
- * it did before (the tag stripper then takes its tags).
+ * why: scans rather than using `<(script|style)[^>]*>[\s\S]*?<\/\1>`, because
+ * that regex rescans to the end of the body from every unterminated opener,
+ * and the body is whatever a sender wrote.
+ *
+ * invariant: an element with no closer stays, as it did under the regex (the
+ * tag stripper then takes its tags).
  */
 function dropElements(html: string): string {
   const lower = html.toLowerCase();
   let out = '';
   let cursor = 0;
-  // Each opener's next position is looked up only once it is behind the
+  // why: each opener's next position is looked up only once it is behind the
   // cursor, so a body of nothing but openers is one pass, not one per opener.
   let script = lower.indexOf('<script');
   let style = lower.indexOf('<style');
@@ -31,7 +31,7 @@ function dropElements(html: string): string {
     const openerEnd = lower.indexOf('>', start);
     const close = openerEnd === -1 ? -1 : lower.indexOf(`</${name}>`, openerEnd + 1);
     if (close === -1) {
-      // No closer: not an element, just text that begins with `<`.
+      // why: no closer means not an element, just text that begins with `<`.
       out += html.slice(cursor, start + 1);
       cursor = start + 1;
       continue;
@@ -43,9 +43,10 @@ function dropElements(html: string): string {
 }
 
 /**
- * Remove every `<…>` tag (replacing it with `replacement`), as `/<[^>]+>/g`
- * did — by scanning, because that regex rescans to the end from every `<`
- * that never closes. `<>` and an unclosed `<` stay, as they did before.
+ * why: scans rather than using `/<[^>]+>/g`, because that regex rescans to
+ * the end from every `<` that never closes.
+ *
+ * invariant: `<>` and an unclosed `<` stay, as they did under the regex.
  */
 export function stripTags(text: string, replacement = ''): string {
   let out = '';
@@ -88,7 +89,6 @@ function decodeEntities(text: string): string {
   });
 }
 
-/** Linearize an HTML email body into plain text, preserving line structure only. */
 export function htmlToText(html: string): string {
   const withoutDropped = dropElements(html);
   const withBreaks = withoutDropped
@@ -98,7 +98,10 @@ export function htmlToText(html: string): string {
   return decodeEntities(withoutTags);
 }
 
-/** Collapse runs of horizontal whitespace and blank lines without disturbing paragraph structure. */
+/**
+ * invariant: paragraph structure survives; only runs of horizontal whitespace and blank
+ * lines collapse.
+ */
 export function collapseWhitespace(text: string): string {
   return text
     .split('\n')

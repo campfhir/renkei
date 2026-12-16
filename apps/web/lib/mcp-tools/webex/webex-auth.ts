@@ -1,28 +1,23 @@
 /**
- * How webex_* tools reach the WebEx API — injected, not resolved inline.
+ * why: auth is injected, not resolved inline, the same shape as
+ * `jira-service-management/ops-auth.ts`. Two users calling these tools are
+ * already two `oauthWebexAuth` instances closing over two grants, so the
+ * interface names a dimension production already varies in.
  *
- * Same shape as `jira-service-management/ops-auth.ts`, and worth naming the
- * one real difference: WebEx has no personal-access-token equivalent to
- * stand in for a sandbox the way Jira's PAT did. A future WebEx test
- * environment will still be OAuth — a stored credential for a sandbox
- * account, refreshed the same way a real user's grant is — not a different
- * auth SCHEME, just a different credential SOURCE behind the identical
- * `WebexAuth` interface. That is really the same fact production already
- * lives with: two different users calling these tools are already two
- * different `oauthWebexAuth` instances, closing over two different grants.
- * Nothing here is test-specific machinery bolted onto production code; it is
- * production's own varying dimension, finally given a name.
+ * vendor: WebEx has no personal-access-token equivalent to stand in for a
+ * sandbox the way Jira's PAT did. A future WebEx test environment will still be
+ * OAuth: a stored credential for a sandbox account, refreshed like a real
+ * user's grant, behind the same `WebexAuth` interface.
  *
- * Until that sandbox exists, `deniedWebexAuth` is the other implementation:
- * every call refused, so `webex.no-sandbox.test.ts` can drive the REAL
- * registered tools and prove every one of them turns a denied credential
- * into a clean errText() rather than a crash — the one thing that IS
- * testable with no sandbox at all.
+ * why: until that sandbox exists, `deniedWebexAuth` is the other
+ * implementation: every call refused, so `webex.no-sandbox.test.ts` can drive
+ * the REAL registered tools and prove each turns a denied credential into a
+ * clean errText(), not a crash.
  *
- * No token is read here (docs/delegate-key-design.md): the caller's grant
- * is an `AuthedFetch` from the delegate, which attaches the credential,
- * refreshes it when due and retries once on a 401. What this module adds
- * is the per-call scope gate and the request/response log line.
+ * security: no token is read here (docs/delegate-key-design.md). The caller's
+ * grant is an `AuthedFetch` from the delegate, which attaches the credential,
+ * refreshes it when due and retries once on a 401. This module adds only the
+ * per-call scope gate and the request/response log line.
  */
 
 import { WEBEX_USER } from '@renkei/provider-grants';
@@ -36,20 +31,18 @@ const API = 'https://webexapis.com/v1';
 const LABEL = 'WebEx';
 
 export interface WebexAccess {
-  /** `fetch` on the caller's own WebEx grant; the delegate supplies the credential. */
   auth: AuthedFetch;
   personEmail: string | null;
 }
 
 /**
- * The caller's WebEx grant as a fetcher, plus the address the grant
- * recorded for them. Resolved FRESH on every call: the delegate is asked
- * whether the grant exists (its `describe`, which also yields the
- * personEmail the tools and the bot need), and the fetcher it hands back
- * refreshes on its own. Exported so the summary collectors and the upload
- * executor reuse the same resolution without going through the MCP tool
- * interface at all — they carry only a tenant and a subject, which is
- * all this reads.
+ * invariant: resolved FRESH on every call. The delegate is asked whether the
+ * grant exists (its `describe`, which also yields the personEmail the tools and
+ * the bot need), and the fetcher it hands back refreshes on its own.
+ *
+ * why: exported so the summary collectors and the upload executor reuse the
+ * same resolution without going through the MCP tool interface; they carry only
+ * a tenant and a subject, which is all this reads.
  */
 export async function resolveWebexAccess(
   context: Pick<MCPToolContext, 'subject'>
@@ -66,34 +59,30 @@ export async function resolveWebexAccess(
 }
 
 export interface WebexAuth {
-  /** For log/error context — which mechanism actually made the call. */
+  /** why: for log and error context, which mechanism actually made the call. */
   readonly kind: 'oauth' | 'denied';
   /**
-   * Perform one WebEx API call, after confirming this credential carries
-   * `requiredScopes`. Scope checking wraps the network call itself, at every
-   * call, not only at tool registration — see JsmOpsAuth's identical note on
-   * why that is not redundant with withScopeGate.
+   * security: the scope check wraps the network call itself, at every call, not
+   * only at tool registration. See JsmOpsAuth's identical note on why that is
+   * not redundant with withScopeGate.
    *
-   * `path` is relative to https://webexapis.com/v1 — a full URL would put
-   * the base back in the handler's hands, the thing this exists to avoid.
+   * invariant: `path` is relative to https://webexapis.com/v1. A full URL would
+   * put the base back in the handler's hands, the thing this exists to avoid.
    *
-   * Every failure — missing scope, no connection, an unresolved grant, or
-   * the real API response — comes back as a Response via authFailure() or
-   * the genuine fetch result, never a thrown error. See ../auth-support.ts.
+   * invariant: every failure (missing scope, no connection, an unresolved
+   * grant, or the real API response) comes back as a Response via authFailure()
+   * or the genuine fetch result, never a thrown error. See ../auth-support.ts.
    */
   fetch(requiredScopes: readonly string[], path: string, init?: RequestInit): Promise<Response>;
 }
 
 function truncateForLog(text: string): string {
-  // 1300, not more: secure() bodies encrypt to ~1.4x base64url, and values
-  // past ~2KB fall into blob storage where the log viewer does not decrypt
-  // on read — 1300 keeps the ciphertext inline, so the viewer shows it.
+  // why: 1300, not more. secure() bodies encrypt to ~1.4x base64url, and values
+  // past ~2KB fall into blob storage where the log viewer does not decrypt on
+  // read. 1300 keeps the ciphertext inline, so the viewer shows it.
   return text.length > 1300 ? `${text.slice(0, 1300)}… (${text.length} chars total)` : text;
 }
 
-/**
- * Production's only implementation: the caller's own WebEx user grant.
- */
 export function oauthWebexAuth(context: MCPToolContext): WebexAuth {
   const granted = context.webexScopes;
 
@@ -123,10 +112,10 @@ export function oauthWebexAuth(context: MCPToolContext): WebexAuth {
           ...init,
           method,
           headers: {
-            // A FormData body (a multipart send carrying a file) must NOT
-            // get this header — fetch/undici sets its own with the
-            // boundary, and overriding it here would send a Content-Type
-            // with no boundary and a body WebEx cannot parse.
+            // vendor: a FormData body (a multipart send carrying a file) must
+            // NOT get this header. fetch/undici sets its own with the boundary,
+            // and overriding it here would send a Content-Type with no boundary
+            // and a body WebEx cannot parse.
             ...(body !== undefined && !(body instanceof FormData)
               ? { 'Content-Type': 'application/json' }
               : {}),
@@ -146,15 +135,15 @@ export function oauthWebexAuth(context: MCPToolContext): WebexAuth {
         return authFailure('Could not reach webexapis.com');
       }
 
-      // The delegate refusing (grant gone, token unrefreshable, delegate
+      // why: the delegate refusing (grant gone, token unrefreshable, delegate
       // down) is not a WebEx answer; it comes back in the resolvers' words.
       const refused = refusalTextOf(response, LABEL);
       if (refused) return authFailure(refused, 400);
 
-      // The full exchange, scoped to tenant and OIDC user — a status alone
-      // is not enough to troubleshoot, and success logs too, because a 2xx
-      // that did the wrong thing is invisible without the payloads. Cloned
-      // so the caller still gets an unconsumed body.
+      // why: the full exchange is logged, scoped to tenant and OIDC user. A
+      // status alone is not enough to troubleshoot, and success logs too,
+      // because a 2xx that did the wrong thing is invisible without the
+      // payloads. Cloned so the caller still gets an unconsumed body.
       const loggedBody = await response
         .clone()
         .text()
@@ -179,12 +168,12 @@ export function oauthWebexAuth(context: MCPToolContext): WebexAuth {
 }
 
 /**
- * The other implementation, for when no WebEx sandbox exists to run
- * `oauthWebexAuth` against for real: every call denied, uniformly, so
- * `webex.no-sandbox.test.ts` can prove the tools built on this interface
- * degrade to a clean message instead of a crash. Replace with a real
- * sandbox-backed `oauthWebexAuth` call once a WebEx test account exists —
- * the tools in index.ts would not need to change at all.
+ * why: no WebEx sandbox exists to run `oauthWebexAuth` against for real, so
+ * every call is denied, uniformly, and `webex.no-sandbox.test.ts` can prove the
+ * tools built on this interface degrade to a clean message instead of a crash.
+ *
+ * todo: replace with a real sandbox-backed `oauthWebexAuth` call once a WebEx
+ * test account exists. The tools in index.ts would not need to change.
  */
 export function deniedWebexAuth(): WebexAuth {
   return {

@@ -1,9 +1,3 @@
-/**
- * The person's own message for the running turn: the latest one, in their
- * exact words, rejoined when a long paste was stored in pieces, and never
- * the assistant's or a tool's.
- */
-
 import { latestUserPrompt } from './prompt-text';
 
 const row = (role: string, kind: string, ...texts: string[]) => ({

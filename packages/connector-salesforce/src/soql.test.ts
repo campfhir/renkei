@@ -5,7 +5,7 @@ describe('soqlString', () => {
     expect(soqlString("O'Brien")).toBe("'O\\'Brien'");
     expect(soqlString('a\\b')).toBe("'a\\\\b'");
     expect(soqlString('line\nbreak')).toBe("'line\\nbreak'");
-    // An argument cannot close the literal and add a condition.
+    // security: an argument cannot close the literal and add a condition.
     expect(soqlString("x' OR Name != '")).toBe("'x\\' OR Name != \\''");
   });
 
@@ -30,7 +30,7 @@ describe('checkSelectQuery', () => {
       ok: true,
       value: { query: 'SELECT Id FROM Account LIMIT 10', limited: true },
     });
-    // A long run of semicolons not at the end is where /;+\s*$/ backtracked.
+    // why: a long run of semicolons not at the end is where /;+\s*$/ backtracked.
     const started = Date.now();
     checkSelectQuery(`SELECT Id FROM Account${';'.repeat(50_000)}x`, 10);
     expect(Date.now() - started).toBeLessThan(200);

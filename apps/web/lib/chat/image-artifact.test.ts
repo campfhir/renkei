@@ -1,9 +1,3 @@
-/**
- * Putting a picture back inside the call that drew it: the file carries the
- * id of the tool_results row that kept it, and among a row's images the one
- * the result names is the call's own.
- */
-
 import { imageArtifactFor } from './image-artifact';
 import type { AttachmentView } from './views';
 

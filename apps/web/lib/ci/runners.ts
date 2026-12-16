@@ -1,23 +1,22 @@
 /**
- * Each host's self-hosted runners, read with the organization's service
- * accounts (accounts.ts), for the Targets page and, later, the pipeline
- * builder's checks. Read live and kept a minute, never stored.
+ * invariant: runners are read live and kept a minute, never stored.
  *
- * - GitHub: the App signs a ten-minute JWT with its private key, swaps it
- *   for an installation token for the organization
- *   (`GET /orgs/{org}/installation`, `POST /app/installations/{id}/access_tokens`)
- *   and lists `GET /orgs/{org}/actions/runners` — the App needs read
- *   access to the organization's self-hosted runners.
- * - Bitbucket: `GET /2.0/workspaces/{workspace}/pipelines-config/runners`,
- *   paged. With an OAuth consumer, its key and secret are first swapped
- *   for an access token of the consumer's own (the client credentials
- *   grant, `POST https://bitbucket.org/site/oauth2/access_token`), kept
- *   until a minute before it expires; Bitbucket gives one only to a
- *   private consumer, and the consumer needs the Runners: Read
- *   permission. Otherwise a workspace access token or a bot account's API
- *   token holding `read:runner:bitbucket` is sent as it is.
+ * vendor: GitHub. The App signs a ten-minute JWT with its private key, swaps
+ * it for an installation token for the organization
+ * (`GET /orgs/{org}/installation`, `POST /app/installations/{id}/access_tokens`)
+ * and lists `GET /orgs/{org}/actions/runners`. The App needs read access to
+ * the organization's self-hosted runners.
  *
- * Should a read fail, targets keep the labels they were given and
+ * vendor: Bitbucket. `GET /2.0/workspaces/{workspace}/pipelines-config/runners`,
+ * paged. An OAuth consumer first swaps its key and secret for an access
+ * token of its own (the client credentials grant,
+ * `POST https://bitbucket.org/site/oauth2/access_token`), kept until a
+ * minute before it expires. Bitbucket gives one only to a private consumer,
+ * and the consumer needs the Runners: Read permission. Otherwise a workspace
+ * access token or a bot account's API token holding `read:runner:bitbucket`
+ * is sent as it is.
+ *
+ * why: should a read fail, targets keep the labels they were given and
  * pipelines are unaffected; only this list goes blank, saying why.
  */
 
@@ -37,11 +36,11 @@ export type RunnersRead =
   { ok: true; runners: Runner[]; readAt: string } | { ok: false; error: string };
 
 const cache = new Map<string, { at: number; value: RunnersRead }>();
-/** OAuth consumers' access tokens, by key and a hash of the secret. */
+/** invariant: keyed by the consumer's key and a hash of its secret. */
 const consumerTokens = new Map<string, { token: string; until: number }>();
 
 /**
- * Bitbucket's token endpoint. A deployment may point it elsewhere
+ * why: a deployment may point the token endpoint elsewhere
  * (BITBUCKET_OAUTH_TOKEN_URL), as the browser suite does at its stand-in.
  */
 export function bitbucketTokenUrl(): string {
@@ -51,7 +50,7 @@ export function bitbucketTokenUrl(): string {
   );
 }
 
-/** Forget what was read, and the consumers' tokens — after an account changes, and for tests. */
+/** why: called after an account changes, and by tests. */
 export function forgetRunners(): void {
   cache.clear();
   consumerTokens.clear();
@@ -59,7 +58,7 @@ export function forgetRunners(): void {
 
 const base64url = (value: string | Buffer) => Buffer.from(value).toString('base64url');
 
-/** A GitHub App's JWT: RS256, issued a minute ago against clock drift, good for nine. */
+/** why: issued a minute ago against clock drift, good for nine more. */
 export function githubAppJwt(appId: string, privateKey: string, now = Date.now()): string {
   const seconds = Math.floor(now / 1000);
   const header = base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }));
@@ -181,8 +180,8 @@ const signsInAsConsumer = (account: BitbucketAccount) =>
   account.auth === 'connector' || account.auth === 'oauth';
 
 /**
- * The consumer's own access token, by the client credentials grant: the
- * key and secret in Basic, as Bitbucket's token endpoint takes them.
+ * vendor: Bitbucket's token endpoint takes the key and secret in Basic for
+ * the client credentials grant.
  */
 async function consumerToken(
   account: BitbucketAccount
@@ -235,7 +234,6 @@ async function consumerToken(
   return { ok: false, error: `Bitbucket answered ${answered.status} when asked for a token.` };
 }
 
-/** The Authorization header the account's requests carry: a consumer's own token, or its stored one. */
 async function bitbucketAuthorization(
   account: BitbucketAccount
 ): Promise<{ ok: true; authorization: string } | { ok: false; error: string }> {
@@ -255,10 +253,8 @@ async function bitbucketAuthorization(
 }
 
 /**
- * One call to Bitbucket's API as the service account, for what it does
- * beside reading runners (workspace-webhook.ts). The answer comes back
- * whatever its status; only an unreachable host or a token that could not
- * be had is an error here.
+ * invariant: the answer comes back whatever its status; only an unreachable
+ * host or a token that could not be had is an error here.
  */
 export async function bitbucketAccountCall(
   account: BitbucketAccount,
@@ -280,7 +276,7 @@ export async function bitbucketAccountCall(
     },
     'Bitbucket'
   );
-  // A token Bitbucket has stopped taking is asked for again next time.
+  // why: a token Bitbucket has stopped taking is asked for again next time.
   if (answered.ok && answered.status === 401 && signsInAsConsumer(account)) consumerTokens.clear();
   return answered;
 }
@@ -296,7 +292,7 @@ async function bitbucketRunnersNow(account: BitbucketAccount): Promise<RunnersRe
     const listed = await call(next, { headers }, 'Bitbucket');
     if (!listed.ok) return listed;
     if (listed.status !== 200) {
-      // A token Bitbucket has stopped taking is asked for again next time.
+      // why: a token Bitbucket has stopped taking is asked for again next time.
       if (signsInAsConsumer(account)) consumerTokens.clear();
       if (listed.status === 403 && signsInAsConsumer(account)) {
         return {
@@ -311,7 +307,7 @@ async function bitbucketRunnersNow(account: BitbucketAccount): Promise<RunnersRe
     }
     runners.push(...parseBitbucketRunners(listed.body));
     const nextUrl: unknown = isRecord(listed.body) ? listed.body.next : null;
-    // Follow only Bitbucket's own pages of this list, never a link elsewhere.
+    // security: follow only Bitbucket's own pages of this list, never a link elsewhere.
     next = typeof nextUrl === 'string' && nextUrl.startsWith(first) ? nextUrl : null;
   }
   return { ok: true, runners, readAt: new Date().toISOString() };

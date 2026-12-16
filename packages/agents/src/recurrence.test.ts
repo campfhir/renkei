@@ -1,8 +1,7 @@
 /**
- * Schedule math. The properties that matter: the next run is strictly
- * after `from`, lands on the asked-for wall-clock time in the schedule's
- * own timezone, and DST transitions move the instant rather than the
- * wall-clock time.
+ * invariant: the next run is strictly after `from`, lands on the asked-for
+ * wall-clock time in the schedule's own timezone, and a DST transition moves
+ * the instant, not the wall-clock time.
  */
 
 import {
@@ -35,7 +34,7 @@ describe('isRecurrence', () => {
     expect(isRecurrence({ every: 'weekday', at: '08:00' })).toBe(true);
     expect(isRecurrence({ every: 'week', weekday: 1, at: '08:00' })).toBe(true);
     expect(isRecurrence({ every: 'month', day: 28, at: '23:59' })).toBe(true);
-    // Day 29-31 is CLAMPED to short months, so it's a legal ask now.
+    // why: day 29-31 is clamped to short months, so it is a legal ask.
     expect(isRecurrence({ every: 'month', day: 31, at: '08:00' })).toBe(true);
     expect(isRecurrence({ every: 'month', on: 'last-day', at: '17:00' })).toBe(true);
     expect(isRecurrence({ every: 'month', on: 'first-weekday', at: '08:00' })).toBe(true);
@@ -50,7 +49,7 @@ describe('isRecurrence', () => {
     expect(isRecurrence({ every: 'month', day: 32, at: '08:00' })).toBe(false);
     expect(isRecurrence({ every: 'month', nth: 5, weekday: 1, at: '08:00' })).toBe(false);
     expect(isRecurrence({ every: 'month', on: 'second-tuesday', at: '08:00' })).toBe(false);
-    // Two monthly discriminants at once is ambiguous — rejected.
+    // why: two monthly discriminants at once is ambiguous.
     expect(isRecurrence({ every: 'month', day: 1, on: 'last-day', at: '08:00' })).toBe(false);
     expect(isRecurrence({ every: 'never' })).toBe(false);
   });
@@ -73,7 +72,7 @@ describe('computeNextRun', () => {
   });
 
   it('daily: later today when the time has not passed, tomorrow when it has', () => {
-    // 08:00 PDT = 15:00Z.
+    // why: 08:00 PDT is 15:00Z.
     const before = new Date('2026-08-16T14:00:00Z');
     const after = new Date('2026-08-16T16:00:00Z');
     const rec = { every: 'day', at: '08:00' } as const;
@@ -92,14 +91,14 @@ describe('computeNextRun', () => {
   });
 
   it('weekly: lands on the asked-for weekday', () => {
-    // 2026-08-16 is a Sunday.
+    // why: 2026-08-16 is a Sunday.
     const from = new Date('2026-08-16T12:00:00Z');
     const next = computeNextRun(
       { every: 'week', weekday: 3, at: '09:00' },
       'America/New_York',
       from
     );
-    // Wednesday 2026-08-19, 09:00 EDT = 13:00Z.
+    // why: Wednesday 2026-08-19, 09:00 EDT = 13:00Z.
     expect(next.toISOString()).toBe('2026-08-19T13:00:00.000Z');
   });
 
@@ -110,7 +109,7 @@ describe('computeNextRun', () => {
   });
 
   it('keeps the wall-clock time across a DST transition', () => {
-    // US DST ends 2026-11-01: PDT (UTC-7) → PST (UTC-8). A daily 08:00
+    // why: US DST ends 2026-11-01: PDT (UTC-7) → PST (UTC-8). A daily 08:00
     // schedule shifts its UTC instant by an hour; the local time must not.
     const beforeShift = new Date('2026-10-30T00:00:00Z');
     const zone = 'America/Los_Angeles';
@@ -119,15 +118,15 @@ describe('computeNextRun', () => {
     const second = computeNextRun({ every: 'day', at: '08:00' }, zone, afterShift);
     expect(wallClockInZone(first, zone)).toBe('08:00');
     expect(wallClockInZone(second, zone)).toBe('08:00');
-    expect(first.toISOString()).toBe('2026-10-30T15:00:00.000Z'); // UTC-7
-    expect(second.toISOString()).toBe('2026-11-02T16:00:00.000Z'); // UTC-8
+    expect(first.toISOString()).toBe('2026-10-30T15:00:00.000Z'); // why: UTC-7
+    expect(second.toISOString()).toBe('2026-11-02T16:00:00.000Z'); // why: UTC-8
   });
 
   it('resolves a nonexistent spring-forward time to the shifted instant', () => {
-    // US DST starts 2026-03-08; 02:30 does not exist in Los Angeles.
+    // why: US DST starts 2026-03-08; 02:30 does not exist in Los Angeles.
     const from = new Date('2026-03-08T00:00:00Z');
     const next = computeNextRun({ every: 'day', at: '02:30' }, 'America/Los_Angeles', from);
-    // The candidate resolves an hour later on the clock (03:30 PDT).
+    // why: the candidate resolves an hour later on the clock (03:30 PDT).
     expect(next.toISOString()).toBe('2026-03-08T10:30:00.000Z');
   });
 });
@@ -135,13 +134,13 @@ describe('computeNextRun', () => {
 describe('computeNextRun: weekdays', () => {
   it('fires Monday through Friday and skips the weekend', () => {
     const rec = { every: 'weekday', at: '08:00' } as const;
-    // 2026-08-14 is a Friday; after Friday's 08:00 the next run is Monday.
+    // why: 2026-08-14 is a Friday; after Friday's 08:00 the next run is Monday.
     const friday = computeNextRun(rec, 'UTC', new Date('2026-08-14T09:00:00Z'));
-    expect(friday.toISOString()).toBe('2026-08-17T08:00:00.000Z'); // Monday
-    // Mid-Thursday → Friday.
+    expect(friday.toISOString()).toBe('2026-08-17T08:00:00.000Z');
+    // why: the 13th is a Thursday, so Friday is next.
     const thursday = computeNextRun(rec, 'UTC', new Date('2026-08-13T09:00:00Z'));
     expect(thursday.toISOString()).toBe('2026-08-14T08:00:00.000Z');
-    // Saturday → Monday.
+    // why: the 15th is a Saturday, so Monday is next.
     const saturday = computeNextRun(rec, 'UTC', new Date('2026-08-15T00:00:00Z'));
     expect(saturday.toISOString()).toBe('2026-08-17T08:00:00.000Z');
   });
@@ -155,14 +154,14 @@ describe('computeNextRun: weekdays', () => {
 
 describe('computeNextRun: new monthly forms', () => {
   it('clamps day 31 to short months', () => {
-    // From mid-April (30 days): the "31st" fires Apr 30.
+    // why: April has 30 days, so the "31st" fires Apr 30.
     const april = computeNextRun(
       { every: 'month', day: 31, at: '10:00' },
       'UTC',
       new Date('2026-04-10T00:00:00Z')
     );
     expect(april.toISOString()).toBe('2026-04-30T10:00:00.000Z');
-    // From late January 2027 (after the 31st passed): February clamps to 28.
+    // why: January 2027's 31st has passed, and February clamps to 28.
     const february = computeNextRun(
       { every: 'month', day: 31, at: '10:00' },
       'UTC',
@@ -181,14 +180,14 @@ describe('computeNextRun: new monthly forms', () => {
   });
 
   it('first weekday: the 1st when Mon-Fri, else the following Monday', () => {
-    // 2026-08-01 is a Saturday → first weekday is Monday the 3rd.
+    // why: 2026-08-01 is a Saturday, so the first weekday is Monday the 3rd.
     const august = computeNextRun(
       { every: 'month', on: 'first-weekday', at: '08:00' },
       'UTC',
       new Date('2026-07-31T12:00:00Z')
     );
     expect(august.toISOString()).toBe('2026-08-03T08:00:00.000Z');
-    // 2026-09-01 is a Tuesday → the 1st itself.
+    // why: 2026-09-01 is a Tuesday, so it is the 1st itself.
     const september = computeNextRun(
       { every: 'month', on: 'first-weekday', at: '08:00' },
       'UTC',
@@ -198,14 +197,14 @@ describe('computeNextRun: new monthly forms', () => {
   });
 
   it('last weekday: steps back over a weekend ending', () => {
-    // 2026-08-31 is a Monday → the last weekday IS the 31st.
+    // why: 2026-08-31 is a Monday, so the last weekday is the 31st.
     const august = computeNextRun(
       { every: 'month', on: 'last-weekday', at: '17:00' },
       'UTC',
       new Date('2026-08-20T12:00:00Z')
     );
     expect(august.toISOString()).toBe('2026-08-31T17:00:00.000Z');
-    // 2027-01-31 is a Sunday → the last weekday is Friday the 29th.
+    // why: 2027-01-31 is a Sunday, so the last weekday is Friday the 29th.
     const january = computeNextRun(
       { every: 'month', on: 'last-weekday', at: '17:00' },
       'UTC',
@@ -215,14 +214,14 @@ describe('computeNextRun: new monthly forms', () => {
   });
 
   it('nth weekday, including "last" in a five-Friday month', () => {
-    // 3rd Friday of August 2026 is the 21st.
+    // why: the 3rd Friday of August 2026 is the 21st.
     const third = computeNextRun(
       { every: 'month', nth: 3, weekday: 5, at: '12:00' },
       'UTC',
       new Date('2026-08-01T00:00:00Z')
     );
     expect(third.toISOString()).toBe('2026-08-21T12:00:00.000Z');
-    // October 2026 has five Fridays (2, 9, 16, 23, 30): last is the 30th.
+    // why: October 2026 has five Fridays (2, 9, 16, 23, 30); the last is the 30th.
     const last = computeNextRun(
       { every: 'month', nth: -1, weekday: 5, at: '12:00' },
       'UTC',
@@ -407,7 +406,7 @@ describe('computeNextRunForSchedule', () => {
     };
     const early = computeNextRunForSchedule(config, new Date('2026-12-01T00:00:00Z'));
     expect(early.toISOString()).toBe('2026-12-23T09:00:00.000Z');
-    // From Dec 24: the shifted day (the 23rd) already passed → the
+    // why: from Dec 24 the shifted day (the 23rd) has already passed, so the
     // occurrence is skipped and January's takes its place.
     const late = computeNextRunForSchedule(config, new Date('2026-12-24T00:00:00Z'));
     expect(late.toISOString()).toBe('2027-01-25T09:00:00.000Z');
@@ -440,7 +439,7 @@ describe('computeNextRunForSchedule', () => {
     const config: ScheduleConfig = {
       recurrences: [{ every: 'month', day: 25, at: '09:00' }],
       timezone: 'UTC',
-      // Every day for two years around the walk is blacked out.
+      // why: every day for two years around the walk is blacked out.
       blackouts: [{ start: '2026-01-01', end: '2027-12-31' }],
       blackoutPolicy: 'after',
     };
@@ -450,7 +449,7 @@ describe('computeNextRunForSchedule', () => {
   });
 
   it('blackout dates are read in the schedule timezone at day boundaries', () => {
-    // 2026-08-18 06:00Z is still Aug 17 in Los Angeles — a blackout on
+    // why: 2026-08-18 06:00Z is still Aug 17 in Los Angeles, so a blackout on
     // the 17th must suppress it; the run lands Aug 18 09:00 PDT (16:00Z).
     const config: ScheduleConfig = {
       recurrences: [daily('09:00')],
@@ -469,7 +468,7 @@ describe('computeNextRunForSchedule', () => {
       blackouts: [{ date: '2026-08-17' }],
     };
     const next = computeNextRunForSchedule(config, new Date('2026-08-16T23:30:00Z'));
-    // 00:00 on the 17th is blacked out; first clear hour is midnight the 18th.
+    // why: 00:00 on the 17th is blacked out; the first clear hour is midnight the 18th.
     expect(next.toISOString()).toBe('2026-08-18T00:00:00.000Z');
   });
 
@@ -479,12 +478,12 @@ describe('computeNextRunForSchedule', () => {
       timezone: 'UTC',
       activeHours: [{ start: '08:00', end: '20:00' }],
     };
-    // 09:30Z is already inside the window — next is the top of the next hour.
+    // why: 09:30Z is already inside the window, so next is the top of the next hour.
     expect(computeNextRunForSchedule(config, new Date('2026-08-16T09:30:00Z')).toISOString()).toBe(
       '2026-08-16T10:00:00.000Z'
     );
-    // 19:30Z: the next top-of-hour (20:00) is the window's exclusive end —
-    // skip to tomorrow's first in-window hour.
+    // why: at 19:30Z the next top of hour (20:00) is the window's exclusive
+    // end, so the run goes to tomorrow's first in-window hour.
     expect(computeNextRunForSchedule(config, new Date('2026-08-16T19:30:00Z')).toISOString()).toBe(
       '2026-08-17T08:00:00.000Z'
     );
@@ -499,11 +498,11 @@ describe('computeNextRunForSchedule', () => {
         { start: '19:00', end: '24:00' },
       ],
     };
-    // 08:30Z is between the two windows — next in-window hour is 19:00.
+    // why: 08:30Z is between the two windows; the next in-window hour is 19:00.
     expect(computeNextRunForSchedule(config, new Date('2026-08-16T08:30:00Z')).toISOString()).toBe(
       '2026-08-16T19:00:00.000Z'
     );
-    // 23:30Z is inside the overnight window — next hour (00:00) is too.
+    // why: 23:30Z is inside the overnight window, and so is the next hour (00:00).
     expect(computeNextRunForSchedule(config, new Date('2026-08-16T23:30:00Z')).toISOString()).toBe(
       '2026-08-17T00:00:00.000Z'
     );
@@ -513,7 +512,7 @@ describe('computeNextRunForSchedule', () => {
     const config: ScheduleConfig = {
       recurrences: [daily('22:00')],
       timezone: 'UTC',
-      // Would exclude 22:00 for an hourly rule; a daily "at" rule ignores it.
+      // why: this would exclude 22:00 for an hourly rule; a daily "at" rule ignores it.
       activeHours: [{ start: '08:00', end: '20:00' }],
     };
     const next = computeNextRunForSchedule(config, new Date('2026-08-16T09:00:00Z'));
@@ -524,15 +523,15 @@ describe('computeNextRunForSchedule', () => {
     const config: ScheduleConfig = {
       recurrences: [{ every: 'hour' }],
       timezone: 'UTC',
-      // 2026-08-14 is a Friday; the 15th/16th are Sat/Sun.
+      // why: 2026-08-14 is a Friday; the 15th/16th are Sat/Sun.
       activeHours: [{ start: '08:00', end: '18:00', weekdays: [1, 2, 3, 4, 5] }],
     };
-    // Friday 09:30Z is in-window on an allowed weekday — next top of hour.
+    // why: Friday 09:30Z is in-window on an allowed weekday, so next is the top of the hour.
     expect(computeNextRunForSchedule(config, new Date('2026-08-14T09:30:00Z')).toISOString()).toBe(
       '2026-08-14T10:00:00.000Z'
     );
-    // Friday 17:30Z: window closes at 18:00, and Sat/Sun are excluded —
-    // next in-window hour is Monday 08:00.
+    // why: at Friday 17:30Z the window closes at 18:00 and Sat/Sun are
+    // excluded, so the next in-window hour is Monday 08:00.
     expect(computeNextRunForSchedule(config, new Date('2026-08-14T17:30:00Z')).toISOString()).toBe(
       '2026-08-17T08:00:00.000Z'
     );
@@ -545,7 +544,7 @@ describe('computeNextRunForSchedule', () => {
       activeHours: [{ start: '08:00', end: '20:00' }],
       blackouts: [{ date: '2026-08-17' }],
     };
-    // From 19:30Z on the 16th: the 17th is blacked out entirely, so the
+    // why: from 19:30Z on the 16th, the 17th is blacked out entirely, so the
     // next in-window, clear hour is 08:00 on the 18th.
     const next = computeNextRunForSchedule(config, new Date('2026-08-16T19:30:00Z'));
     expect(next.toISOString()).toBe('2026-08-18T08:00:00.000Z');
@@ -621,8 +620,8 @@ describe('describeRecurrence / describeSchedule', () => {
 
 describe('recurrenceIssue explains the rejection', () => {
   it('names the vocabulary when `every` is not one of the forms', () => {
-    // The empirical discovery this replaces: 'sunday' rejected with nothing
-    // to say that a named day is `{ every: 'week', weekday: 0 }`.
+    // why: before the message named the vocabulary, 'sunday' was rejected with
+    // nothing to say that a named day is `{ every: 'week', weekday: 0 }`.
     const issue = recurrenceIssue({ every: 'sunday', at: '09:00' });
     expect(issue).toContain('"every"');
     expect(issue).toContain('"week"');

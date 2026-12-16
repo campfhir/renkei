@@ -13,7 +13,6 @@ import {
 import { CheckJobs } from './check-jobs';
 import { createOrchestratorServer } from './server';
 
-/** A response's JSON body as a record ({} when it is not one). */
 async function record(response: Response): Promise<Record<string, unknown>> {
   const body: unknown = await response.json();
   return isRecord(body) ? body : {};
@@ -53,7 +52,6 @@ async function start() {
       checked.push(candidate);
       progress.step('Reaching it.');
       if (state.holdCheck) {
-        // A test that runs until it is cancelled.
         await new Promise((resolve) => progress.signal.addEventListener('abort', resolve));
         return { ok: false, detail: 'It stopped.' };
       }
@@ -193,7 +191,6 @@ describe('the orchestrator’s HTTP surface', () => {
     });
   });
 
-  /** The test job until it ends, read as the page reads it. */
   async function ended(): Promise<Record<string, unknown>> {
     for (let i = 0; i < 100; i += 1) {
       const job = (await record(await running.post('/v1/check/status', {}))).job;
@@ -320,7 +317,7 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
     expect(listed.map((file) => [file.filename, file.expiresAt])).toEqual([
       ['notes.txt', expiresAt],
     ]);
-    // It landed in the orchestrator's store.
+
     expect(await running.data.sandboxFiles.list('ann', '')).toHaveLength(1);
   });
 
@@ -350,7 +347,7 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
     await expect(
       annStore.sandboxFiles.deleteById('00000000-0000-4000-8000-000000000002')
     ).rejects.toThrow(outside);
-    // Its sweep of what has expired sees none of bob's.
+
     expect(await annStore.sandboxFiles.listExpired(new Date(), 100)).toEqual([]);
     expect(await bobStore.sandboxFiles.listExpired(new Date(), 100)).toHaveLength(1);
     expect(await running.data.sandboxFiles.list('bob', '')).toHaveLength(1);
@@ -370,7 +367,7 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
     expect(await store.sandboxFiles.list('ann', '')).toEqual([]);
     expect(await store.sandboxWorkspaces.list('code-space:p1')).toEqual([]);
     await expect(store.sandboxFiles.list('bob', '')).rejects.toThrow(/does not serve/);
-    // Once the web app, having checked bob may work in the space, asks on his behalf:
+    // security: the web app asks on bob's behalf only once it has checked bob may work in the space.
     await running.post('/v1/ensure', { key: 'code-space:p1', subject: 'bob' });
     expect(await store.sandboxFiles.list('bob', '')).toEqual([]);
   });
@@ -412,7 +409,7 @@ describe('what a sandbox itself may ask of the orchestrator', () => {
 
 describe('a test sandbox (Test connection)', () => {
   let running: Awaited<ReturnType<typeof start>>;
-  // A sandbox id is a uuid, as the sandboxes table holds it; once the test
+  // invariant: a sandbox id is a uuid, as the sandboxes table holds it; once the test
   // is over the key is looked up there like any sandbox's.
   const id = '00000000-0000-4000-8000-0000000000e1';
   const key = sandboxApiKey('master', id);

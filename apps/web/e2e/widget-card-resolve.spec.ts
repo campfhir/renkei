@@ -1,28 +1,18 @@
 /**
- * A preview card settled by the model instead of by its own buttons
- * (chat_widget_resolve, lib/chat/widget-state-tools.ts): the person says
- * they already did the thing, the model marks the card decided, and the
- * card — open in the thread, its Create/Cancel buttons live until then —
- * flips to the receipt as the tool returns (the turn's `widget_decided`
- * event, widget-card.tsx's second tool-result notification), stays that
- * way on reload (chat-view.ts's `resolved`), and can no longer be
- * confirmed from the card.
+ * why: the card is a real turn's (e2e/support/preview-cards.ts), and so is
+ * everything after it: the scripted chat_widget_resolve call, the permission
+ * card the runner parks on for a tool that acts, the local tool's write, the
+ * event on the stream. Nothing here reaches a vendor, so nothing is answered at
+ * the edge.
  *
- * The card is a real turn's (e2e/support/preview-cards.ts), and so is
- * everything after it: the person's message scripts the stand-in model's
- * chat_widget_resolve call, the permission card the runner parks on for a
- * tool that acts, the local tool's write, the event on the stream.
- * Nothing here reaches a vendor, so nothing is answered at the edge.
- *
- * Kept here: that one path end to end — the event on the real stream
- * reaching the open frame, which flips without a reload — and the live
- * card at a phone's width. The rules moved: a later `resolved` re-posted
- * to the card only when the receipt changes (widget-card.model.test.ts),
- * a `resolved` receipt replacing the live form (issue-preview.model.test.ts),
- * a decided card refusing its confirm tool (widget/tool-call/route.test.ts),
- * and what chat_widget_resolve writes (lib/chat/widget-state-tools*.test.ts).
- * That a reload reads a recorded decision back is widget-card.spec.ts's
- * @smoke test.
+ * why: kept here is the one path end to end (the `widget_decided` event on the
+ * real stream reaching the open frame, which flips without a reload) and the
+ * live card at a phone's width. The rules moved: a later `resolved` re-posted
+ * only when the receipt changes (widget-card.model.test.ts), a `resolved`
+ * receipt replacing the live form (issue-preview.model.test.ts), a decided card
+ * refusing its confirm tool (widget/tool-call/route.test.ts), and what
+ * chat_widget_resolve writes (lib/chat/widget-state-tools*.test.ts). That a
+ * reload reads a recorded decision back is widget-card.spec.ts's @smoke test.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -34,7 +24,7 @@ import { addStubModel, removeModel, scripted, toolStep } from './support/stub-mo
 import { ISSUE_INPUT, preview, previewChat } from './support/preview-cards';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is an operator's to put on the roster.
+// why: the stand-in model is an operator's to put on the roster.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
@@ -92,17 +82,16 @@ async function resolveFromTheComposer(
   await page.goto(`/chat/${chatId}`);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
-  // The card is live: its form, its Create button. Scoped to the main
-  // column: a streamed render can hold a second, src-less copy outside it.
+  // why: scoped to the main column, since a streamed render can hold a second,
+  // src-less copy outside it.
   const frame = page.getByRole('main').frameLocator('iframe[title="Preview card"]');
   await expect(frame.locator('.card-title')).toHaveText('Create Jira issue');
   await expect(frame.getByRole('button', { name: 'Create' })).toBeVisible();
   await expect(frame.locator('.done-headline')).toHaveCount(0);
   await shot(page, testInfo, screens.before);
 
-  // The person says they did it by hand; the model reaches for
-  // chat_widget_resolve with the card's id — a tool that acts, so the
-  // turn parks on the permission card first, like any other write.
+  // why: chat_widget_resolve is a tool that acts, so the turn parks on the
+  // permission card first, like any other write.
   const box = page.getByRole('textbox', { name: 'Message' });
   await box.fill(
     scripted('I already filed that one by hand.', [
@@ -120,20 +109,20 @@ async function resolveFromTheComposer(
   await expect(ask).toBeVisible();
   await expect(page.getByText('chat_widget_resolve').first()).toBeVisible();
   await shot(page, testInfo, screens.ask);
-  // Clicked again until it takes: a card that streamed in before the page
-  // hydrated can miss the first click.
+  // why: clicked again until it takes, since a card that streamed in before the
+  // page hydrated can miss the first click.
   await expect(async () => {
     await ask.getByRole('button', { name: 'Allow once' }).click({ timeout: 2_000 });
     await expect(ask).toBeHidden({ timeout: 2_000 });
   }).toPass({ timeout: 20_000 });
 
-  // The tool ran: the card flips to the receipt in place — no reload, the
-  // same iframe — and its buttons are gone.
+  // invariant: the card flips to the receipt in place, with no reload and in the
+  // same iframe.
   await expect(frame.locator('.done-headline')).toHaveText('Created by hand in Jira');
   await expect(frame.locator('.done-detail')).toHaveText('OPS-123, filed from the Jira UI');
   await expect(frame.getByRole('button', { name: 'Create' })).toHaveCount(0);
   await expect(frame.locator('.card-title')).toHaveCount(0);
-  // And the model's turn carried on to its reply.
+
   await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
   await shot(page, testInfo, screens.after);
 }

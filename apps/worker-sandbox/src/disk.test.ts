@@ -1,8 +1,9 @@
 /**
- * The scratch disk's modes are explicit, not the umask's: whatever umask
- * this process started with, a staged file is 0600 and every directory
- * on the way to it 0700 — so a script dropped to another uid on the same
- * filesystem (scripts.ts) can read nothing staged for anyone.
+ * security: the scratch disk's modes are explicit, not the umask's:
+ * whatever umask this process started with, a staged file is 0600 and
+ * every directory on the way to it 0700, so a script dropped to another
+ * uid on the same filesystem (scripts.ts) can read nothing staged for
+ * anyone.
  */
 
 import { mkdtemp, rm, stat } from 'node:fs/promises';
@@ -15,7 +16,7 @@ let root: string;
 let previousUmask: number;
 
 beforeAll(async () => {
-  // The permissive umask a developer's shell has — the worst case.
+  // why: the permissive umask a developer's shell has, the worst case.
   previousUmask = process.umask(0o022);
   root = await mkdtemp(join(tmpdir(), 'renkei-disk-'));
   disk.setDataRootForTests(join(root, 'data'));

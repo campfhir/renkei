@@ -1,9 +1,8 @@
 /**
- * The document-ocr-pipeline start glue — create the batch row, enqueue its
- * discovery message — shared by the batch_start_document_pipeline MCP tool
+ * why: shared by the batch_start_document_pipeline MCP tool
  * (apps/web/lib/mcp-tools/batch-jobs/index.ts, for an agent) and the plain
- * POST route (apps/web/app/api/batch-jobs/route.ts, for a
- * human using the "start a batch job" form) so the two paths cannot drift.
+ * POST route (apps/web/app/api/batch-jobs/route.ts, for a human using the
+ * "start a batch job" form), so the two paths cannot drift.
  */
 
 import {
@@ -18,41 +17,41 @@ export type DocumentGrouping =
   { strategy: 'whole-file' } | { strategy: 'filename-pattern'; pattern: string };
 
 /**
- * What happens to a source file once its document is staged. `move` may
- * name another share: the pipeline reads the bytes for OCR anyway, so a
- * cross-share move is write-there-then-remove-here, with SMB vs SFTP left
- * to the fileshare worker like every other operation.
+ * invariant: what happens to a source file once its document is staged.
+ *
+ * why: `move` may name another share. The pipeline reads the bytes for OCR
+ * anyway, so a cross-share move is write-there-then-remove-here, with SMB
+ * vs SFTP left to the fileshare worker like every other operation.
  */
 export type AfterProcessing =
   { action: 'keep' } | { action: 'delete' } | { action: 'move'; shareId: string; path: string };
 
-/** The config a document-ocr-pipeline batch or schedule carries. */
 export interface DocumentPipelineConfig {
   shareId: string;
   path: string;
   grouping: DocumentGrouping;
-  /** Consult and maintain the processed-files ledger (default true). */
+  /** invariant: consult and maintain the processed-files ledger (default true). */
   skipProcessed: boolean;
   afterProcessing: AfterProcessing;
 }
 
 export interface StartDocumentOcrPipelineInput {
   subject: string;
-  /** A human-readable name to tell this batch apart from others in the list. */
+
   name: string;
   shareId: string;
-  /** Folder path from the share root; defaults to "/". */
+  /** invariant: from the share root; defaults to "/". */
   path?: string;
   grouping: DocumentGrouping;
-  /** Skip files an earlier batch already processed (default true). */
+  /** invariant: default true. */
   skipProcessed?: boolean;
-  /** What to do with each source file afterwards (default keep). */
+  /** invariant: default keep. */
   afterProcessing?: AfterProcessing;
-  /** Set when this run was spawned by a schedule firing, not a one-off start. */
+  /** invariant: set when this run was spawned by a schedule firing, not a one-off start. */
   scheduleId?: string;
 }
 
-/** The one shape both batches and schedules store — never assembled by hand elsewhere. */
+/** invariant: the one shape both batches and schedules store, never assembled by hand elsewhere. */
 export function documentPipelineConfig(input: {
   shareId: string;
   path?: string;

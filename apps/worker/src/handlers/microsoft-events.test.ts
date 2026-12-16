@@ -1,9 +1,9 @@
 /**
- * The message-override handler: a mailbox owner's own correction, applied by
- * re-fetching their one message from Graph (bodies are never persisted at
- * rest) and enqueuing it for the embedding queue with the override forced —
- * the sanitizer itself runs in the embedding worker (knowledge-ingest.ts).
- * 'exclude' is the one action that never re-fetches — there is nothing left
+ * invariant: a mailbox owner's own correction is applied by re-fetching
+ * their one message from Graph (bodies are never persisted at rest) and
+ * enqueuing it for the embedding queue with the override forced; the
+ * sanitizer itself runs in the embedding worker (knowledge-ingest.ts).
+ * 'exclude' is the one action that never re-fetches: there is nothing left
  * to sanitize, only a chunk removal to enqueue.
  */
 
@@ -23,7 +23,7 @@ import { createMicrosoftMessageOverrideHandler } from './microsoft-events';
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a grant fetcher stand-in; the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'microsoft:tenant-1:acct-1');
 
 const { resolveMicrosoftAccess: mockResolveMicrosoftAccess } = jest.requireMock<{
@@ -105,8 +105,8 @@ describe('createMicrosoftMessageOverrideHandler', () => {
         metadata: expect.objectContaining({ overridden: true, subject: 'Hello' }),
         sourceAt: '2026-08-10T12:00:00Z',
       }),
-      // The mailbox-kind ordering key: index writes for one mailbox stay
-      // serial across embedding workers.
+      // invariant: the mailbox-kind ordering key: index writes for one mailbox
+      // stay serial across embedding workers.
       'microsoft/alice@example.com/msg'
     );
   });

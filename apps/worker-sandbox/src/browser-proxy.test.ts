@@ -1,12 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The egress proxy's own contract, driven with real sockets against real
- * local listeners: a CONNECT or plain-http request to a refused host is
- * answered with 403 and never dialled; a verified host is dialled at the
- * address the resolver returned (not re-resolved), with the tunnel and the
- * forwarded request both carrying bytes faithfully; privileged ports other
- * than 80/443 are refused outright.
- */
 
 import { createServer, type Server } from 'node:http';
 import net from 'node:net';
@@ -32,7 +24,7 @@ beforeAll(async () => {
   proxy = await startEgressProxy({
     resolve: async (host) => {
       resolved.push(host);
-      // The one name the tests are allowed to reach — mapped to the local
+      // why: the one name the tests are allowed to reach, mapped to the local
       // origin, standing in for "a public address the guard accepted".
       if (host === 'allowed.test') return '127.0.0.1';
       return resolvePublicAddress(host);
@@ -49,7 +41,6 @@ beforeEach(() => {
   resolved.length = 0;
 });
 
-/** Send one raw request to the proxy and collect the whole reply. */
 function rawExchange(payload: string, waitMs = 200): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = net.connect(proxy.port, '127.0.0.1');
@@ -122,7 +113,7 @@ describe('CONNECT', () => {
 
 describe('plain http', () => {
   it('forwards an absolute-URL request to the resolved address with the original Host', async () => {
-    // fetch cannot send a proxy-style absolute request line, so the
+    // vendor: fetch cannot send a proxy-style absolute request line, so the
     // exchange is driven over a raw socket.
     const reply = await rawExchange(
       `GET http://allowed.test:${originPort}/forwarded?x=1 HTTP/1.1\r\nHost: allowed.test:${originPort}\r\nProxy-Connection: keep-alive\r\nConnection: close\r\n\r\n`,

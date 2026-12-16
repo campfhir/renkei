@@ -1,37 +1,29 @@
 /**
- * Rule-based classification: which category a message's sender/subject maps
- * to. Rules are evaluated in ascending `priority`; the first enabled match
- * wins. A message that matches nothing is `human` — the fail-safe default,
- * so an unrecognized sender is never dropped or mishandled, only cleaned
- * generically.
+ * invariant: rules are evaluated in ascending `priority` and the first enabled
+ * match wins. A message that matches nothing is `human`, the fail-safe
+ * default, so an unrecognized sender is never dropped or mishandled, only
+ * cleaned generically.
  *
- * `sender_email_contains` is the workhorse for automated senders: the
- * local part carries the signal (`no-reply@`, `notifications@`) far more
- * reliably than the domain does, since one domain sends both machine mail
- * and real correspondence — `github.com` sends `noreply@` notifications
- * and person-to-person mail alike, so a `domain` rule would misfile both.
+ * why: `sender_email_contains` is the workhorse for automated senders. The
+ * local part (`no-reply@`, `notifications@`) carries the signal far more
+ * reliably than the domain: `github.com` sends `noreply@` notifications and
+ * person-to-person mail alike, so a `domain` rule would misfile both.
  *
- * `sender_domain`/`reply_to_domain` exist for a real structural pattern:
- * automated notifications relayed "on behalf of" a human identity — Graph's
- * `sender` (RFC 5322 Sender) differs from `from` when e.g. SharePoint/OneDrive
- * sends a sharing notification that displays as coming from the sharing
- * colleague but is actually sent by a Microsoft system account, sometimes
- * also visible as a mismatched Reply-To. Matching `domain`/`sender_email`
- * against `from` can never catch this — the visible From address IS a real
- * colleague's address. These two match types look at the connector-reported
- * actual-sender/reply-to instead, which fall back to `from`'s own domain when
- * the connector reports no distinct value (ordinary person-sent mail), so
- * they never fire spuriously on mail with no relay involved.
+ * vendor: `sender_domain` and `reply_to_domain` exist for notifications relayed
+ * "on behalf of" a person. Graph's `sender` (RFC 5322 Sender) differs from
+ * `from` when SharePoint/OneDrive sends a sharing notification that displays
+ * the sharing colleague but is sent by a Microsoft system account, sometimes
+ * with a mismatched Reply-To. Matching against `from` can never catch this:
+ * the visible From address is a real colleague's.
  *
- * `message_id_contains` exists because sender/reply-to aren't always enough:
- * real SharePoint/OneDrive "shared with you" mail has been observed with
- * Reply-To set BACK to the sharing colleague's own address (Exchange's
- * "send on behalf of" convenience), so `sender_domain`/`reply_to_domain` both
- * see only the real person — nothing in the visible envelope distinguishes
- * it from actual correspondence. The Message-ID does: these notifications
- * carry a fixed system tag (`...@odspnotify`) no human-composed message
- * would ever have. This is the fallback of last resort for exactly that
- * "every visible header looks human" case.
+ * invariant: both fall back to `from`'s own domain when the connector reports
+ * no distinct value, so they never fire on mail with no relay involved.
+ *
+ * vendor: `message_id_contains` is the last resort. Real SharePoint/OneDrive
+ * "shared with you" mail has been observed with Reply-To set back to the
+ * sharing colleague's own address (Exchange's "send on behalf of"), so every
+ * visible header looks human. The Message-ID carries a fixed system tag
+ * (`...@odspnotify`) no human-composed message would have.
  */
 
 import type { ClassifierRule, Classification } from './types';
@@ -44,11 +36,14 @@ function domainOf(address: string): string {
 export interface ClassifiableEmail {
   fromAddress: string;
   subject: string;
-  /** The actual authenticated sender, when the connector can tell it apart from `fromAddress`. */
+  /**
+   * invariant: the actual authenticated sender, when the connector can tell it apart from
+   * `fromAddress`.
+   */
   senderAddress?: string;
-  /** Reply-To, when the connector reports one. */
+
   replyToAddress?: string;
-  /** The Message-ID header, when the connector reports one. */
+
   messageId?: string;
 }
 

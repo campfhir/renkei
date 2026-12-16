@@ -1,12 +1,8 @@
 /**
- * A project's SharePoint folder, through Microsoft Graph: browsing to
- * one, reading what it is, putting a file in it and reading a file's
- * text back. Every call goes out as the person acting, on their own
+ * security: every call goes out as the person acting, on their own
  * Microsoft sign-in when it carries SharePoint, else on an organization
  * account open to them (lib/organization-accounts): what they see and
  * may write is SharePoint's to decide, never widened here.
- *
- * The addresses and what a listing's rows mean are sharepoint.ts's.
  */
 
 import type { ProjectFolder } from '@renkei/db';
@@ -32,17 +28,16 @@ import {
   type FolderQuestion,
 } from './sharepoint';
 
-/** Graph takes a file whole up to this size; a larger one goes up in pieces. */
+/** vendor: Graph takes a file whole up to this size; a larger one goes up in pieces. */
 const SIMPLE_UPLOAD_MAX_BYTES = 4 * 1024 * 1024;
 const UPLOAD_TIMEOUT_MS = 120_000;
 
 const refuse = (error: string): { ok: false; error: string } => ({ ok: false, error });
 
 /**
- * The Microsoft account a person's work on a project's SharePoint goes
- * out on, or the sentence that says why there is none. `changes` asks
- * for one that may write: an organization account kept to reading is
- * not one.
+ * invariant: a string answer is the sentence that says why there is no
+ * account. `changes` asks for one that may write: an organization account
+ * kept to reading is not one.
  */
 export async function sharePointAccount(
   subject: string,
@@ -56,7 +51,6 @@ export async function sharePointAccount(
   return { accountId: connection.row.provider_account_id };
 }
 
-/** The same, as the fetcher Graph is called with. */
 export async function sharePointFor(
   subject: string,
   changes: boolean
@@ -67,7 +61,6 @@ export async function sharePointFor(
     : grantFetch({ provider: MICROSOFT, accountId: account.accountId });
 }
 
-/** Graph's no, in words a person can act on. */
 function graphRefusal(cause: unknown): string {
   if (cause === 401 || cause === 403)
     return 'SharePoint did not let you in there. You may not have access to it.';
@@ -86,7 +79,6 @@ async function graphRecord(
   return { ok: true, value: asRecord(result.val) };
 }
 
-/** The sites, libraries or folders the picker asked for, as the person may see them. */
 export async function folderOptions(
   auth: AuthedFetch,
   question: FolderQuestion
@@ -97,11 +89,7 @@ export async function folderOptions(
   return { ok: true, value: optionsOf(question, rows) };
 }
 
-/**
- * The folder a project manager chose, as SharePoint has it: that it is
- * a folder they can open, and the names to show for it. The site's name
- * is a courtesy; a library whose site cannot be read is still chosen.
- */
+/** why: the site's name is a courtesy; a library whose site cannot be read is still chosen. */
 export async function describeFolder(
   auth: AuthedFetch,
   driveId: string,
@@ -136,16 +124,14 @@ export async function describeFolder(
   };
 }
 
-/** A file as SharePoint took it. */
 export interface UploadedFile {
   itemId: string;
-  /** Its name there: SharePoint renames a file whose name was taken. */
+  /** vendor: SharePoint renames a file whose name was taken, so this is its name there. */
   filename: string;
   sizeBytes: number;
   webUrl: string;
 }
 
-/** Put a file in the folder under its name, beside any file of that name already there. */
 export async function uploadToFolder(
   auth: AuthedFetch,
   folder: Pick<ProjectFolder, 'driveId' | 'folderId'>,
@@ -154,7 +140,7 @@ export async function uploadToFolder(
   const item = uploadItemPath(folder.driveId, folder.folderId, file.filename);
   let uploaded: Record<string, unknown>;
   if (file.bytes.byteLength <= SIMPLE_UPLOAD_MAX_BYTES) {
-    // A view of its own: a Uint8Array handed to fetch sends its whole backing buffer.
+    // why: a view of its own, because a Uint8Array handed to fetch sends its whole backing buffer.
     const body = new Uint8Array(file.bytes.byteLength);
     body.set(file.bytes);
     let response: Response;
@@ -199,10 +185,7 @@ export async function uploadToFolder(
   };
 }
 
-/**
- * The text of a file the project keeps in SharePoint, read as `subject`;
- * null when they cannot open it there or it has no text to read.
- */
+/** invariant: null when `subject` cannot open the file there or it has no text to read. */
 export async function sharePointFileText(
   subject: string,
   file: { driveId: string; itemId: string; filename: string; contentType: string }

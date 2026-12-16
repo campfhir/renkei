@@ -1,7 +1,6 @@
 /**
- * What a watch says it has indexed, on a database of the test's own: the
- * count is the chunks whose metadata names the watch's scope KEY, by
- * object.
+ * invariant: what a watch says it has indexed is the chunks whose metadata
+ * names the watch's scope key, by object.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -26,7 +25,8 @@ describe('indexed counts on a watch', () => {
   it('a Jira project named differently from its key shows its indexed issues', async () => {
     const owner = { subject: 'ada', accountId: 'ada-account' };
     await upsertWatch(owner, 'jira', 'project', 'ENG', 'Engineering');
-    // Issues as the poller writes them: the name to read, the key to match.
+    // why: the poller writes an issue with the project's name to read and its
+    // key to match.
     await chunk('ENG-1#0001', { project: 'Engineering', projectKey: 'ENG' });
     await chunk('ENG-1#0002', { project: 'Engineering', projectKey: 'ENG' });
     await chunk('ENG-2#0001', { project: 'Engineering', projectKey: 'ENG' });

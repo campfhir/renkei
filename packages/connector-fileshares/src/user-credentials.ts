@@ -1,10 +1,8 @@
 /**
- * A person's file share credential sealed under THEIR key — `uenc1:` through
- * @renkei/user-keys (docs/user-encryption-keys-design.md) — and under
- * nothing else: a credential belongs to the one person who connected,
- * is never shared, and is never under a deployment-wide key. The
- * credential's shape lives in credentials.ts; this file is whose key is
- * on the outside.
+ * security: a person's file share credential is sealed under their own key
+ * (`uenc1:` through @renkei/user-keys, docs/user-encryption-keys-design.md)
+ * and under nothing else. It belongs to the one person who connected, is
+ * never shared, and is never under a deployment-wide key.
  */
 
 import { openForSubject, sealForSubject, type SealError } from '@renkei/user-keys';
@@ -14,7 +12,6 @@ import { parseShareCredentials, type ShareCredentials, type CredentialError } fr
 
 export type SealCredentialsError = SealError;
 
-/** Seal the credential under the connecting person's own key. */
 export async function sealCredentialsForSubject(
   subject: string,
   credentials: ShareCredentials
@@ -23,9 +20,9 @@ export async function sealCredentialsForSubject(
 }
 
 /**
- * Open the stored credential as its owner. Fails closed on anything but a
- * `uenc1:` envelope under their key — including an owner whose own key is
- * locked, which to a caller is simply "not usable right now".
+ * security: fails closed on anything but a `uenc1:` envelope under the
+ * owner's key. That includes an owner whose own key is locked, which to a
+ * caller is simply "not usable right now".
  */
 export async function openCredentialsForSubject(
   subject: string,

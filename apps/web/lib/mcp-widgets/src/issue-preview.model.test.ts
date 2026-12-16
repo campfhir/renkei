@@ -1,14 +1,3 @@
-/**
- * The work-item card's rules (issue-preview.model.ts): what a Jira or JSM
- * preview shows, what Create (or a host's Cancel) sends, and what each
- * answer leaves on the card. These were the browser suite's
- * (widget-card.spec.ts, widget-card-resolve.spec.ts,
- * jsm-create-request-card.spec.ts); the specs keep one real press through
- * the frame. What the server puts in a preview (a JSM form's rows, labels
- * resolved to ids) is jsm.test.ts's; the chips box's own rules are
- * chips.model.test.ts's.
- */
-
 import type { ToolResult } from './bridge';
 import { chipLabel, chipsReducer, initialChips, offeredOptions } from './chips.model';
 import type { DoneState } from './ui';
@@ -26,7 +15,7 @@ import {
   type IssuePreview,
 } from './issue-preview.model';
 
-/** jira_create_issue_preview's structuredContent for the spec's issue (jira/write.ts). */
+/** invariant: jira_create_issue_preview's structuredContent for the spec's issue (jira/write.ts). */
 const CREATE = {
   kind: 'issue',
   previewId: 'p-1',
@@ -63,7 +52,6 @@ function live(structuredContent: unknown = CREATE): IssuePreview {
   return card.preview;
 }
 
-/** The controls exactly as the preview filled them. */
 function untouched(preview: IssuePreview): IssueInputs {
   return {
     summary: summaryValue(preview),
@@ -93,7 +81,7 @@ describe('what a preview shows', () => {
     });
     expect(summaryValue(preview)).toBe('Rotate the Zoom webhook secret');
     expect(descriptionValue(preview)).toBe('The current secret is six months old.');
-    // Priority is shown as a plain value: the preview did not mark it editable.
+    // invariant: priority is shown as a plain value: the preview did not mark it editable.
     expect(preview.rows).toEqual([
       { label: 'Project', value: 'OPS' },
       { label: 'Type', value: 'Task' },
@@ -432,10 +420,10 @@ describe('what Create’s answer leaves on the card', () => {
 });
 
 /**
- * jsm_create_request_preview's structuredContent for the spec's desk
- * (jsm.ts and request-form.ts's formCardRows over e2e/sandbox-stub.mjs's
- * request type 9001): the model asked for the component by NAME, and the
- * server already resolved it to its id.
+ * invariant: jsm_create_request_preview's structuredContent for the spec's
+ * desk (jsm.ts and request-form.ts's formCardRows over
+ * e2e/sandbox-stub.mjs's request type 9001): the model asked for the
+ * component by NAME, and the server already resolved it to its id.
  */
 const JSM = {
   kind: 'issue',

@@ -1,11 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * batch_* / sandbox_ocr_file's own contract: starting a pipeline creates a
- * batch row and enqueues its discovery message; status/list tools never
- * leak another subject's batch (id alone is not enough — a mismatched
- * subject reads as "no such batch job", not a permission error, so ids
- * are not an existence oracle); sandbox_ocr_file refuses when the
- * connector is unconfigured, and truncates a long OCR result.
+ * security: a batch whose subject does not match reads as "no such batch job",
+ * not a permission error, so ids are not an existence oracle.
  */
 
 jest.mock('@renkei/batch-jobs-store', () => ({
@@ -56,7 +52,6 @@ const enqueueDiscoverMock = enqueueDiscover as jest.Mock;
 const batchJobsQueueMock = batchJobsQueue as jest.Mock;
 const listConnectedSharesMock = listConnectedShares as jest.Mock;
 
-/** One connected share, with the exposure its owner chose on the Connectors page. */
 function connected(id: string, toolAccess: 'read' | 'read_write', allowDelete: boolean) {
   return {
     share: { id, name: `Share ${id}` },
@@ -154,8 +149,9 @@ describe('batch_start_document_pipeline', () => {
   it('stores the opt-outs and opt-ins when the connection allows them', async () => {
     listConnectedSharesMock.mockResolvedValue({
       ok: true,
-      // A real uuid: the tool validates the destination the way the MCP
-      // schema would, and a placeholder id is refused before consent is.
+      // why: a real uuid, because the tool validates the destination the way
+      // the MCP schema would, and a placeholder id is refused before consent
+      // is.
       val: [connected('share-1', 'read_write', true), connected(DEST_SHARE, 'read_write', false)],
     });
     createBatchMock.mockResolvedValue({ id: 'batch-1' });

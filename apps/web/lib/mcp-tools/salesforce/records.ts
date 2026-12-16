@@ -1,18 +1,14 @@
 /**
- * The salesforce_ read tools: who the connection is, the org's objects and
- * their fields, search and SOQL, a record with its parents and children,
- * related lists, how two objects connect, field history, and what changed
- * in a window. Every one runs as the person, so what their Salesforce user
- * cannot see does not come back.
+ * security: every read runs as the person, so what their Salesforce user
+ * cannot see does not come back. What the connector keeps away from the
+ * model (policy.ts) never comes back either: describes are filtered in
+ * schema.ts, and model-written SOQL, search hits and whole-record reads go
+ * through the policy's query helpers.
  *
- * Long text fields (notes, descriptions over 255 characters) are left out
- * of a record's default view and returned only when asked for by name:
- * that is where unstructured, often sensitive detail ends up
+ * why: long text fields (notes, descriptions over 255 characters) are left
+ * out of a record's default view and returned only when asked for by name.
+ * That is where unstructured, often sensitive detail ends up
  * (docs/salesforce-connectors-design.md, "Health and other sensitive records").
- *
- * What the connector keeps away from the model (policy.ts) never comes
- * back: describes are filtered in schema.ts, and model-written SOQL, search
- * hits and whole-record reads go through the policy's query helpers.
  */
 
 import { z } from 'zod';
@@ -61,13 +57,12 @@ import {
 import { limitField, objectField, recordField } from './fields';
 import { hiddenFields, scrubbed, sfQueryPolicy } from './policy';
 
-/** A long text area: kept out of a record's default view (see the header). */
 export function isLongText(describe: DescribeSObject, field: string): boolean {
   const meta = describe.fields.find((f) => f.name === field);
   return meta?.type === 'textarea' && (meta.length ?? 0) > 255;
 }
 
-/** Fields Salesforce maintains that say nothing about the record. */
+/** vendor: fields Salesforce maintains that say nothing about the record. */
 export const SYSTEM_FIELDS = new Set([
   'SystemModstamp',
   'LastModifiedDate',
@@ -77,7 +72,6 @@ export const SYSTEM_FIELDS = new Set([
   'IsDeleted',
 ]);
 
-/** The object and id of a { object?, record } reference. */
 export async function resolveRef(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -98,10 +92,9 @@ export async function resolveRef(
   return typeof found === 'string' ? found : { describe, ...found };
 }
 
-/** A single value past this is longer than a tool result can carry whole beside anything else. */
+/** why: a single value past this is longer than a tool result can carry whole beside anything else. */
 const LONG_VALUE_CHARS = 20_000;
 
-/** The length of the longest string anywhere in the rows (an Apex Body, a long text field). */
 function longestString(value: unknown): number {
   if (typeof value === 'string') return value.length;
   if (Array.isArray(value))
@@ -127,7 +120,8 @@ export function registerRecordReadTools(
       inputSchema: z.object({}),
     },
     async () => {
-      // Answers even over budget: it is how a person sees the usage.
+      // why: this answers even over budget, since it is how a person sees the
+      // usage.
       const access = await auth.resolve();
       if (typeof access === 'string') return errText(access);
       const [user, org, limits] = await Promise.all([
@@ -392,7 +386,7 @@ export function registerRecordReadTools(
       const named = (args.fields ?? []).map((f) => f.trim()).filter(Boolean);
       const bad = named.filter((f) => !isSoqlIdentifier(f));
       if (bad.length > 0) return errText(`Not field names: ${bad.join(', ')}`);
-      // FIELDS(ALL) would bring back what the connector hides; with a
+      // security: FIELDS(ALL) would bring back what the connector hides; with a
       // policy in force, the (filtered) describe's fields are named instead.
       const select =
         named.length > 0
@@ -420,8 +414,8 @@ export function registerRecordReadTools(
       if (!result.ok) return errText(result.error);
       const record = result.records[0];
       if (!record) return errText(`No ${describe.label} ${id} is visible to your Salesforce user.`);
-      // Children one query each, from the child object: FIELDS(ALL) above
-      // and subqueries are kept apart rather than combined.
+      // why: children are one query each, from the child object, so FIELDS(ALL)
+      // above and subqueries are kept apart rather than combined.
       const children: Record<string, unknown> = {};
       for (const rel of relationships) {
         const child = await describeObject(context, access, rel.childSObject);
@@ -607,7 +601,7 @@ export function registerRecordReadTools(
         `SELECT Field, OldValue, NewValue, CreatedDate, CreatedBy.Name FROM ${table} WHERE ${parentField} = ${soqlString(found.id)} ORDER BY CreatedDate DESC LIMIT ${args.limit ?? 50}`
       );
       if (!page.ok) return errText(page.error);
-      // A hidden field's history is as hidden as its value.
+      // security: a hidden field's history is as hidden as its value.
       const hidden = await hiddenFields(context, access, describe.name);
       if (typeof hidden === 'string') return errText(hidden);
       const rows = page.records.filter((row) => !hidden.has(str(row.Field).toLowerCase()));
@@ -703,7 +697,6 @@ export function registerRecordReadTools(
   );
 }
 
-/** Used by the write tools: a field of `describe` by API name or label, or an error. */
 export function fieldOf(describe: DescribeSObject, input: string) {
   return findByNameOrLabel(describe.fields, input);
 }

@@ -1,8 +1,6 @@
 /**
- * The names behind the ids a Teams act's preview card carries (see
- * ../lookup.ts): the chat (its topic, else who is in it), the team, the
- * channel, and the post being replied to. Reads only; a failure leaves the
- * name out and the card says "a Teams chat".
+ * invariant: reads only (see ../lookup.ts). A failure leaves the name out
+ * and the card says "a Teams chat".
  */
 
 import type { MCPToolContext } from '../common';
@@ -13,7 +11,6 @@ import { nameKey, record, records, text } from '../previews/card';
 
 const EXCERPT = 80;
 
-/** A message body as one short line of text. */
 function excerptOf(body: unknown): string {
   const value = record(body);
   const raw = text(value.content);

@@ -1,11 +1,10 @@
 /**
- * @renkei/agent-llm — bring-your-own model access for agent runs.
+ * why: the platform hosts no models (Decision #8). It holds per-org model
+ * configurations (llm_model_configs rows, keys sealed at rest) and speaks each
+ * provider's HTTP API through an adapter implementing one contract.
  *
- * The platform hosts no models (Decision #8); it holds per-org model
- * configurations (llm_model_configs rows, keys sealed at rest) and speaks
- * each provider's HTTP API through an adapter implementing one contract.
- * Anthropic first; the contract is the part that must not move when
- * OpenAI/Gemini adapters arrive.
+ * invariant: the contract is the part that must not move when an adapter is
+ * added.
  */
 
 export type {

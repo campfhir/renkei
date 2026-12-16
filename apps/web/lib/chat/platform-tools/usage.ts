@@ -1,14 +1,8 @@
 /**
- * renkei_my_usage and renkei_org_usage — the numbers the My usage and
- * Organization usage pages show, as text the model can answer from.
- *
- * Whose numbers is never an input. renkei_my_usage reads the subject the
- * turn runs as and nothing else; renkei_org_usage is built only for a
- * turn whose session carries the operator role (index.ts), and checks the
- * role again when called — the same two gates the pages' own actions
- * have (app/(app)/utilization/actions.ts, app/(app)/admin/usage/actions.ts).
- * Both read the same ledgers through lib/usage, cut in the person's own
- * calendar days, and say where the full page is.
+ * security: whose numbers is never an input. renkei_my_usage reads the subject
+ * the turn runs as and nothing else. renkei_org_usage is built only for a turn
+ * whose session carries the operator role, and checks the role again when
+ * called: the same two gates the pages' own actions have.
  */
 
 import { formatTokens } from '@/lib/format-tokens';
@@ -38,9 +32,8 @@ export const MY_USAGE_TOOL = 'renkei_my_usage';
 export const ORG_USAGE_TOOL = 'renkei_org_usage';
 
 /**
- * The windows the usage pages offer, by the same keys
- * (app/(app)/utilization/window.ts's UTILIZATION_PERIODS — platform-tools.test.ts
- * holds the two lists equal).
+ * invariant: the same keys as the usage pages' UTILIZATION_PERIODS;
+ * platform-tools.test.ts holds the two lists equal.
  */
 export const USAGE_PERIODS: readonly (UsageSpan & { key: string; label: string })[] = [
   { key: 'today', label: 'today', days: 1, endOffsetDays: 0 },
@@ -160,7 +153,8 @@ async function myUsage(input: Record<string, unknown>, context: LocalToolContext
 }
 
 async function orgUsage(input: Record<string, unknown>, context: LocalToolContext) {
-  // Built for operators only; asked again here, behind the tool.
+  // security: built for operators only; the role is asked again here, behind
+  // the tool.
   if (!isOperator(context)) {
     return errorResult("Organization usage is for the organization's operators.");
   }
@@ -208,7 +202,7 @@ export function myUsageTool(): LocalTool {
   };
 }
 
-/** For operators (index.ts builds it only for them); found through find_tools. */
+/** invariant: built only for operators. */
 export function orgUsageTool(): LocalTool {
   return {
     readOnly: true,

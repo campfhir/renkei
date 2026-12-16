@@ -1,23 +1,17 @@
 /**
- * API permissions, both directions:
+ * vendor: what an app requests of other APIs is `requiredResourceAccess` (the
+ * portal's "API permissions" blade); what it exposes for other apps to request
+ * is `api.oauth2PermissionScopes` (the "Expose an API" blade). Application
+ * permissions an app exposes are app roles for applications, which
+ * entra_add_app_roles already covers with allowedMemberTypes ["Application"].
  *
- *  - what an app REQUESTS of other APIs (`requiredResourceAccess` — the
- *    portal's "API permissions" blade): list, add, remove, with each
- *    permission named by its value on the resource API ("User.Read" on
- *    Microsoft Graph) and resolved to the id Graph wants;
- *  - what an app EXPOSES for other apps to request (`api.oauth2PermissionScopes`
- *    — the "Expose an API" blade): delegated scopes, added and removed.
- *    Application permissions an app exposes are app roles for applications,
- *    which entra_add_app_roles already covers with allowedMemberTypes
- *    ["Application"].
- *
- * Granting admin consent is deliberately NOT here: it is a tenant-wide
+ * why: granting admin consent is deliberately not here. It is a tenant-wide
  * decision, and Graph's route to it (writing oauth2PermissionGrants and
- * appRoleAssignments on the enterprise application) needs directory-wide
- * grant permissions this connector does not ask for. The preview names
- * which permissions will need it and links the portal blade where a person
- * grants it; the listing reports which application permissions are
- * already granted, which Graph does expose to Application.Read.All.
+ * appRoleAssignments on the enterprise application) needs directory-wide grant
+ * permissions this connector does not ask for. The preview names which
+ * permissions will need it and links the portal blade where a person grants
+ * it; the listing reports which application permissions are already granted,
+ * which Graph does expose to Application.Read.All.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -53,17 +47,22 @@ import { applicationRefField } from './applications';
 import { previewResult } from './provision';
 import { apiPermissionsLink } from './portal';
 
-/** Microsoft Graph's application (client) id — the same in every directory. */
+/**
+ * vendor: Microsoft Graph's application (client) id is the same in every
+ * directory.
+ */
 export const MICROSOFT_GRAPH_APP_ID = '00000003-0000-0000-c000-000000000000';
 
 const RESOURCE_SELECT = '$select=id,appId,displayName,oauth2PermissionScopes,appRoles';
 
-/** One permission a resource API offers. */
 export interface ResourcePermission {
   id: string;
   value: string;
   type: 'delegated' | 'application';
-  /** Delegated: whether an admin must consent; application: always. */
+  /**
+   * invariant: for a delegated permission, whether an admin must consent; for
+   * an application permission, always true.
+   */
   adminConsentRequired: boolean;
   displayName: string;
   description: string;
@@ -104,10 +103,10 @@ function permissionsOf(sp: Record<string, unknown>): ResourcePermission[] {
 type Found<T> = { ok: true; value: T } | { ok: false; error: string };
 
 /**
- * A resource API by application (client) id, service principal object id,
- * or exact display name — Microsoft Graph when nothing is given. A resource
- * has to have an enterprise application in this directory to be
- * requestable at all, so the lookup is on service principals.
+ * invariant: Microsoft Graph when nothing is given.
+ *
+ * vendor: a resource has to have an enterprise application in this directory
+ * to be requestable at all, so the lookup is on service principals.
  */
 export async function findResourceApi(
   context: EntraCallContext,
@@ -167,7 +166,6 @@ export async function findResourceApi(
   };
 }
 
-/** A permission on a resource by value (case-insensitive) or id, of the given type. */
 export function findPermission(
   resource: ResourceApi,
   reference: string,
@@ -197,7 +195,7 @@ function describePermission(p: ResourcePermission): string {
   );
 }
 
-/** requiredResourceAccess as Graph shapes it. */
+/** vendor: requiredResourceAccess as Graph shapes it. */
 interface RequiredResource {
   resourceAppId: string;
   resourceAccess: { id: string; type: 'Scope' | 'Role' }[];
@@ -258,8 +256,6 @@ export async function registerPermissionTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // What a resource API offers.
-
   server.registerTool(
     'entra_search_api_permissions',
     {
@@ -322,8 +318,6 @@ export async function registerPermissionTools(
     }
   );
 
-  // What an app requests.
-
   server.registerTool(
     'entra_list_api_permissions',
     {
@@ -349,7 +343,8 @@ export async function registerPermissionTools(
           `${str(app.displayName)} requests no API permissions.\nAdd some with entra_add_api_permissions_preview; grant admin consent at ${apiPermissionsLink(str(app.appId))}`
         );
       }
-      // Which application permissions its enterprise application already holds.
+      // invariant: the application permissions its enterprise application
+      // already holds.
       const granted = new Set<string>();
       const sp = await servicePrincipalForAppId(context, access, str(app.appId));
       if (sp.ok && sp.value) {
@@ -403,7 +398,7 @@ export async function registerPermissionTools(
     permissions: z.array(permissionInput).min(1).max(50).describe('The permissions to request.'),
   });
 
-  /** Resolve the requested permissions on the resource, all or nothing. */
+  /** invariant: the requested permissions resolve all or nothing. */
   async function resolveRequested(
     access: EntraAccess,
     args: z.infer<typeof addSchema>
@@ -528,7 +523,7 @@ export async function registerPermissionTools(
       const { resource, permissions } = resolved.value;
       const required = await readRequired(context, access, str(app.id));
       if (!required.ok) return errText(required.error);
-      // requiredResourceAccess is replaced wholesale, so every other
+      // vendor: requiredResourceAccess is replaced wholesale, so every other
       // resource rides along untouched and this one gains the new ids.
       const merged = required.value.map((r) => ({ ...r, resourceAccess: [...r.resourceAccess] }));
       let entry = merged.find((r) => r.resourceAppId === resource.appId);
@@ -665,7 +660,7 @@ export async function registerPermissionTools(
             ? { ...r, resourceAccess: r.resourceAccess.filter((a) => !dropping.has(a.id)) }
             : r
         )
-        // A resource left with nothing is dropped, as the portal does.
+        // why: a resource left with nothing is dropped, as the portal does.
         .filter((r) => r.resourceAccess.length > 0);
       const patched = await entraRequest(context, access, 'PATCH', `/applications/${str(app.id)}`, {
         requiredResourceAccess: merged,
@@ -681,8 +676,6 @@ export async function registerPermissionTools(
       );
     }
   );
-
-  // What an app exposes: delegated scopes.
 
   const scopeSchema = z.object({
     application: applicationRefField,
@@ -812,7 +805,7 @@ export async function registerPermissionTools(
       }
       const identifierUris = strings(app.identifierUris);
       const body: Record<string, unknown> = {
-        // `api` is sent back whole, with the scopes list extended, so its
+        // why: `api` is sent back whole, with the scopes list extended, so its
         // other settings (known clients, token version) are untouched.
         api: {
           ...rec(app.api),

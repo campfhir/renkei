@@ -1,5 +1,5 @@
 /**
- * Associated data on the secretbox (audit R-04): a v3 envelope opens only for
+ * security: associated data on the secretbox (audit R-04). A v3 envelope opens only for
  * the purpose (and row) it was sealed for; legacy v1/v2 envelopes keep opening
  * where no AAD is demanded; a credential copied into a knowledge chunk, with
  * the content marker prepended, is not revealed.

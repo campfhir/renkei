@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Filter tools for Jira MCP.
- * Manage saved JQL filters and searches.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -20,7 +16,6 @@ export async function registerFilterTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_filters
   server.registerTool(
     'jira_list_filters',
     {
@@ -40,7 +35,7 @@ export async function registerFilterTools(
       try {
         const { expand } = args;
 
-        // owner (and jql) only appear when expanded — without this every
+        // vendor: owner (and jql) only appear when expanded — without this every
         // filter showed Owner: Unknown.
         let path = `/rest/api/3/filter/search?maxResults=50&expand=owner,jql`;
         if (expand) {
@@ -85,7 +80,6 @@ export async function registerFilterTools(
     }
   );
 
-  // jira_get_filter
   server.registerTool(
     'jira_get_filter',
     {
@@ -141,7 +135,6 @@ export async function registerFilterTools(
     }
   );
 
-  // jira_create_filter
   server.registerTool(
     'jira_create_filter',
     {
@@ -210,7 +203,6 @@ export async function registerFilterTools(
     }
   );
 
-  // jira_delete_filter
   server.registerTool(
     'jira_delete_filter',
     {

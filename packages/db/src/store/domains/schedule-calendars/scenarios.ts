@@ -21,7 +21,7 @@ const fixture = {
   ],
 };
 
-// jsonb arrays go in as JSON text: pg would send a JS array as a Postgres array literal.
+// vendor: pg would send a JS array as a Postgres array literal, so jsonb arrays go in as JSON text.
 const asJson = (rows: typeof fixture.schedule_calendars) =>
   rows.map((row) => ({ ...row, dates: row.dates }));
 

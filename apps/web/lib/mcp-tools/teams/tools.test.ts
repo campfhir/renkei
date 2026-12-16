@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The Teams tool surface, against a stubbed Graph. Same harness as
- * sharepoint/tools.test.ts: the delegate client is mocked so the grant's
- * fetcher sends through global fetch, which each test answers.
+ * why: the delegate client is mocked so the grant's fetcher sends through
+ * global fetch, which each test answers (the harness of
+ * sharepoint/tools.test.ts).
  */
 
 jest.mock('@renkei/provider-grants', () => ({ MICROSOFT: 'microsoft' }));
@@ -89,7 +89,7 @@ const context = (): MCPToolContext =>
     maxJqlResults: 100,
   }) as unknown as MCPToolContext;
 
-// Graph's rate limiter paces this file's calls on a fake clock (see settle).
+// why: Graph's rate limiter paces this file's calls on a fake clock (see settle).
 beforeAll(() => {
   jest.useFakeTimers();
 });
@@ -155,7 +155,7 @@ describe('teams chats', () => {
     const text = textOf(result);
     expect(text).toContain('💬 Q4 planning (group)');
     expect(text).toContain('last: Bob: Numbers are in');
-    // The caller is not listed as the other party of their own 1:1.
+    // invariant: the caller is not listed as the other party of their own 1:1.
     expect(text).toContain('💬 Bob Builder (oneOnOne)');
     expect(text).not.toContain('Alice, Bob Builder');
     expect(text).toContain('chatId: chat-11');
@@ -300,7 +300,7 @@ describe('teams chats', () => {
 
 describe('teams channels', () => {
   it('posts a new post with its subject, and a reply under a post', async () => {
-    // Most specific first: the stub takes the first match, and a reply's
+    // why: most specific first: the stub takes the first match, and a reply's
     // URL contains the post URL.
     routes = [
       { match: '/messages/p-1/replies', method: 'POST', body: { id: 'r-1' } },

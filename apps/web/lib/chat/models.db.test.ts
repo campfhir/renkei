@@ -1,11 +1,6 @@
 /**
- * Image generation models against a real database (skipped without
- * DATABASE_URL): a row whose API surface is the Images API is an image model and ONLY
- * that — it never appears where a chat model is chosen (the picker, the
- * org default, an agent's override) and never resolves as one, while the
- * image tool's own lookups see image rows and nothing else. A chat model
- * is the reverse. This is what keeps a model that cannot chat from being
- * picked to answer one.
+ * why: image rows and chat rows are held apart here because that is what keeps
+ * a model that cannot chat from being picked to answer one.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -54,9 +49,9 @@ maybe('image generation models', () => {
 
   beforeAll(async () => {
     process.env.TOKEN_ENCRYPTION_KEY ||= randomBytes(32).toString('base64');
-    // Labels are unique organization-wide, and a run that died before its
-    // afterAll leaves this suite's rows behind under fresh ids: remove them
-    // by label (these names are this suite's alone) before adding.
+    // why: labels are unique organization-wide, and a run that died before its
+    // afterAll leaves this suite's rows behind under fresh ids. They are
+    // removed by label (these names are this suite's alone) before adding.
     const store = getDataStore();
     const labels = new Set(['Chatty', 'Painter', 'Fox', 'Retired painter', 'Claude']);
     for (const model of await store.llmModels.list()) {
@@ -92,7 +87,7 @@ maybe('image generation models', () => {
       settings: { apiSurface: 'images' },
       enabled: false,
     });
-    // An Anthropic chat model with no flag: never an image model.
+
     await addModel({
       id: anthropicId,
       label: 'Claude',
@@ -114,13 +109,13 @@ maybe('image generation models', () => {
   });
 
   it('keeps image models out of the chat picker, and chat models out of the image list', async () => {
-    // Both lists are the organization's, so other suites' models in a shared
-    // database sit beside these; only this suite's own are judged.
+    // why: both lists are the organization's, so other suites' models in a
+    // shared database sit beside these; only this suite's own are judged.
     const mine = new Set<string>([chatId, imageId, fluxId, offImageId, anthropicId]);
     const chat = (await listChatModels()).filter((model) => mine.has(model.id));
     expect(chat.map((model) => model.label).sort()).toEqual(['Chatty', 'Claude']);
     const images = (await listImageModels()).filter((model) => mine.has(model.id));
-    // The disabled one is not offered either.
+
     expect(images).toEqual([
       { id: fluxId, label: 'Fox', model: 'FLUX.2-flex' },
       { id: imageId, label: 'Painter', model: 'gpt-image-1' },
@@ -130,7 +125,7 @@ maybe('image generation models', () => {
   it('never resolves an image model as a chat model, by id or as the default', async () => {
     for (const imageModel of [imageId, fluxId]) {
       const byId = await resolveAgentLlm(imageModel);
-      // An override that is not a chat model falls back to the org default.
+
       expect(byId.ok && byId.val.modelConfigId).toBe(chatId);
     }
     const fallback = await resolveAgentLlm(null);
@@ -138,7 +133,6 @@ maybe('image generation models', () => {
   });
 
   it('resolves an image model with its key, and only an enabled image model', async () => {
-    // The first by label is the FLUX row, and its surface travels with it.
     const first = await resolveImageModel(null);
     expect(first.ok && first.val).toMatchObject({
       modelConfigId: fluxId,
@@ -158,7 +152,8 @@ maybe('image generation models', () => {
   });
 
   it('has no image model to resolve once the organization has none left on', async () => {
-    // Switched off the way the admin page's edit does: everything else kept.
+    // why: switched off the way the admin page's edit does, with everything
+    // else kept.
     const store = getDataStore();
     for (const id of [imageId, fluxId]) {
       const model = await store.llmModels.get(id);

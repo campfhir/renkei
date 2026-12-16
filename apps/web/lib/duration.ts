@@ -1,7 +1,8 @@
 /**
- * A duration as a person reads it beside a step: "0.4s", "12s", "1m 05s",
- * "1h 02m". Tenths only under a second — past that a whole second is as
- * exact as anyone wants on a line that says where a reply's time went.
+ * example: "0.4s", "12s", "1m 05s", "1h 02m".
+ *
+ * why: tenths only under a second. Past that a whole second is as exact as
+ * anyone wants on a line that says where a reply's time went.
  */
 export function formatDurationMs(ms: number): string {
   const clamped = Math.max(0, ms);

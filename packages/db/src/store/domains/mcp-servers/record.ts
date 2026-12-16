@@ -45,7 +45,7 @@ export function newServerValues(server: NewMcpServerRecord) {
   };
 }
 
-/** The columns a patch sets, `updated_at` always among them. */
+/** invariant: `updated_at` is always among the columns a patch sets. */
 export function patchValues(patch: McpServerPatch) {
   return {
     updated_at: new Date(),

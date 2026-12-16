@@ -1,11 +1,9 @@
 /**
- * The Zoom implementation of ProviderAdapter.
- *
- * Zoom's token endpoint authenticates the app with HTTP Basic (client id and
- * secret in the Authorization header), not with credentials in the form body
- * like Atlassian/WebEx. Zoom also ROTATES refresh tokens: every successful
- * refresh returns a new refresh_token (each good for ~90 days), so the
- * rotated token must always be returned for storage — reusing the old one
+ * vendor: Zoom's token endpoint authenticates the app with HTTP Basic (client
+ * id and secret in the Authorization header), not with credentials in the form
+ * body like Atlassian and WebEx. Zoom also rotates refresh tokens: every
+ * successful refresh returns a new refresh_token (each good for about 90 days),
+ * so the rotated token must always be returned for storage. Reusing the old one
  * after a rotation is how a Zoom grant quietly dies.
  */
 
@@ -44,8 +42,8 @@ export class ZoomAdapter implements ProviderAdapter {
           grant_type: 'refresh_token',
           refresh_token: refreshToken,
         }),
-        // Bounded like every connector client: a stalled token endpoint must
-        // not hang the caller's whole request path.
+        // why: bounded like every connector client. A stalled token endpoint
+        // must not hang the caller's whole request path.
         signal: AbortSignal.timeout(15_000),
       });
     } catch (error) {
@@ -60,11 +58,12 @@ export class ZoomAdapter implements ProviderAdapter {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => ({}));
       const record = asRecord(body);
-      // Zoom reports errors as {"error": "..."} or {"reason": "..."}. Only an
-      // EXPLICIT invalid_grant in either field means the refresh token is
-      // dead — the one signal on which the lifecycle may delete the grant.
-      // Ambiguous prose like "Invalid Token!" stays REFRESH_FAILED: deleting
-      // on a guess would destroy a working authorization.
+      // vendor: Zoom reports errors as {"error": "..."} or {"reason": "..."}.
+      //
+      // invariant: only an explicit invalid_grant in either field means the
+      // refresh token is dead, the one signal on which the lifecycle may delete
+      // the grant. Ambiguous prose like "Invalid Token!" stays REFRESH_FAILED:
+      // deleting on a guess would destroy a working authorization.
       if (record.error === 'invalid_grant' || record.reason === 'invalid_grant') {
         return err('GRANT_REVOKED' as const);
       }
@@ -86,8 +85,8 @@ export class ZoomAdapter implements ProviderAdapter {
     const expiresIn = typeof record.expires_in === 'number' ? record.expires_in : 3600;
     return ok({
       accessToken,
-      // Zoom rotates the refresh token on every refresh; fall back to the old
-      // one only if the response omits it.
+      // vendor: Zoom rotates the refresh token on every refresh. The old one
+      // stands in only if the response omits the new one.
       refreshToken:
         typeof record.refresh_token === 'string' && record.refresh_token
           ? record.refresh_token

@@ -1,46 +1,40 @@
 /**
- * The workspace volume, git, and the processes a workspace runs — the
- * I/O half of code workspaces (the pure half is
- * @renkei/connector-sandbox's workspaces.ts; the HTTP surface is
- * workspace-endpoints.ts).
- *
- * Layout on the volume (SANDBOX_WORKSPACES_DIR, default /workspaces):
+ * invariant: layout on the volume (SANDBOX_WORKSPACES_DIR, default
+ * /workspaces):
  *
  *   <root>/<sha256(subject)>/            one caller, mode 0700
- *   <root>/<sha256(subject)>/home/       their HOME — caches, dotfiles
+ *   <root>/<sha256(subject)>/home/       their HOME: caches, dotfiles
  *   <root>/<sha256(subject)>/<uuid>/     one checkout
  *
- * Every path is built from ids and a hash, never from a repository name;
- * caller-supplied paths inside a checkout are validated by
- * `validateWorkspacePath` and then resolved and checked again against
- * the checkout's real path, so a symlink in the repository cannot point a
- * read or a write outside it.
+ * security: every path is built from ids and a hash, never from a repository
+ * name. Caller-supplied paths inside a checkout are validated by
+ * `validateWorkspacePath`, then resolved and checked again against the
+ * checkout's real path, so a symlink in the repository cannot point a read or
+ * a write outside it.
  *
- * WHO a command runs as is the boundary that matters most. When this
- * worker runs as root (the sandbox image does when workspaces are
- * enabled — docker/sandbox-entrypoint.sh), every process it starts for a
- * caller is dropped with setpriv to that caller's own unprivileged uid
- * (`execUidFor`: derived from their identity, stable, far above any
- * system account), with no supplementary groups, no capabilities, and
- * no-new-privs so a setuid binary cannot climb back. Their directory is
- * theirs (0700); every other caller's is another uid's; the staged-file
- * disk and this worker's own environment (its database URL, its bearer
- * keys) are root's. So a `cat` of another workspace, or of
- * /proc/<worker>/environ, is a permission error, not a leak. Without
- * root (a developer's checkout) commands run as the worker's own user,
- * and startup says so: that is fine for one person and wrong for a
- * shared deployment.
+ * security: who a command runs as is the boundary that matters most. When this
+ * worker runs as root (the sandbox image does when workspaces are enabled,
+ * docker/sandbox-entrypoint.sh), every process it starts for a caller is
+ * dropped with setpriv to that caller's own unprivileged uid (`execUidFor`:
+ * derived from their identity, stable, far above any system account), with no
+ * supplementary groups, no capabilities, and no-new-privs so a setuid binary
+ * cannot climb back. Their directory is theirs (0700); every other caller's is
+ * another uid's; the staged-file disk and this worker's own environment (its
+ * database URL, its bearer keys) are root's. So a `cat` of another workspace,
+ * or of /proc/<worker>/environ, is a permission error, not a leak. Without
+ * root (a developer's checkout) commands run as the worker's own user, and
+ * startup says so: fine for one person, wrong for a shared deployment.
  *
- * A command's environment is built from nothing — never inherited from
- * this process — plus the caller's own variables (env-secrets.ts), a
- * HOME, a PATH and a few conveniences. No git token reaches the child: a
- * clone or a push goes through the delegate's git proxy, named in the
- * child's environment as a `url.<base>.insteadOf` config (`GIT_CONFIG_*`),
- * so nothing secret is in argv, in `.git/config`, or in the process at all.
+ * security: a command's environment is built from nothing, never inherited
+ * from this process, plus the caller's own variables (env-secrets.ts), a HOME,
+ * a PATH and a few conveniences. No git token reaches the child: a clone or a
+ * push goes through the delegate's git proxy, named in the child's environment
+ * as a `url.<base>.insteadOf` config (`GIT_CONFIG_*`), so nothing secret is in
+ * argv, in `.git/config`, or in the process at all.
  *
- * Network is the one thing not narrowed here: a space's own commands
- * (`pnpm install`, a test hitting a sandbox API) need the internet, and
- * the browser's egress proxy cannot be forced on an arbitrary process.
+ * why: network is the one thing not narrowed here. A space's own commands
+ * (`pnpm install`, a test hitting a sandbox API) need the internet, and the
+ * browser's egress proxy cannot be forced on an arbitrary process.
  * docs/sandbox-workspaces-design.md says what that means for placement.
  */
 
@@ -77,7 +71,10 @@ import { configuredDirectory } from './configured-path';
 
 let workspacesRoot = configuredDirectory('SANDBOX_WORKSPACES_DIR', '/workspaces');
 
-/** Test-only override; production reads SANDBOX_WORKSPACES_DIR once at boot. */
+/**
+ * invariant: for tests only. Production reads SANDBOX_WORKSPACES_DIR once at
+ * boot.
+ */
 export function setWorkspacesRootForTests(dir: string): void {
   workspacesRoot = dir;
 }
@@ -86,23 +83,25 @@ export function getWorkspacesRoot(): string {
   return workspacesRoot;
 }
 
-/** Whether this process can drop a command to a caller's own uid. */
 export function canIsolateByUid(): boolean {
   return typeof process.getuid === 'function' && process.getuid() === 0;
 }
 
-/** An unprivileged uid no caller is ever given (`nobody`); the boot probe drops to it. */
+/**
+ * invariant: an unprivileged uid no caller is ever given (`nobody`); the boot
+ * probe drops to it.
+ */
 const PROBE_UID = 65_534;
 
 /**
- * Prove, once at boot, that dropping a command to another uid works here:
- * setpriv is installed, on the PATH a command gets, and this process holds
- * the capabilities the drop needs (CAP_SETUID, CAP_SETGID, CAP_SETPCAP).
- * Null when it does; otherwise what went wrong, for the operator. Without
- * this, a missing setpriv would surface only as `spawn setpriv ENOENT` on
- * every command a caller ever runs, and a container started without those
- * capabilities as a setpriv error on each — never at startup, where the
- * deployment can be fixed.
+ * why: proven once at boot. Without this, a missing setpriv would surface only
+ * as `spawn setpriv ENOENT` on every command a caller ever runs, and a
+ * container started without the capabilities the drop needs (CAP_SETUID,
+ * CAP_SETGID, CAP_SETPCAP) as a setpriv error on each, never at startup, where
+ * the deployment can be fixed.
+ *
+ * invariant: null when the drop works; otherwise what went wrong, for the
+ * operator.
  */
 export async function verifyUidIsolation(): Promise<string | null> {
   const result = await runProcess(
@@ -126,13 +125,16 @@ export async function verifyUidIsolation(): Promise<string | null> {
   return said || `exit ${result.exitCode ?? 'none'}${result.signal ? ` (${result.signal})` : ''}`;
 }
 
-/** The uid/gid a caller's processes run as — null when this worker is not root. */
+/** invariant: null, where one is asked for, means this worker is not root. */
 export interface ExecIdentity {
   uid: number;
   gid: number;
 }
 
-/** The key domain uids derive under; set once at boot (configureExecDomain). */
+/**
+ * invariant: the key domain uids derive under; set once at boot
+ * (configureExecDomain).
+ */
 let execDomain = 'renkei';
 
 export function configureExecDomain(domain: string): void {
@@ -145,7 +147,7 @@ export function identityFor(target: { subject: string }): ExecIdentity | null {
   return { uid, gid: uid };
 }
 
-/** A fresh storage key for a new checkout — persisted on the row. */
+/** invariant: the key is persisted on the row. */
 export function newWorkspaceStorageKey(subject: string): string {
   return join(subjectSegmentOf(subject), randomUUID());
 }
@@ -159,24 +161,22 @@ function callerDir(storageKey: string): string {
 }
 
 /**
- * Whether a checkout is still where its row says. A ready row can outlive
- * its bytes: a deployment that recreates the container without the
- * workspaces volume mounted loses every checkout, and a directory can be
- * removed by hand. Every command in such a checkout would otherwise fail
- * with a bare `spawn setpriv ENOENT` — Node's word for a working directory
- * that is not there, indistinguishable from a missing executable.
+ * why: a ready row can outlive its bytes. A deployment that recreates the
+ * container without the workspaces volume mounted loses every checkout, and a
+ * directory can be removed by hand. Every command in such a checkout would
+ * otherwise fail with a bare `spawn setpriv ENOENT`, Node's word for a working
+ * directory that is not there, indistinguishable from a missing executable.
  */
 export async function checkoutExists(storageKey: string): Promise<boolean> {
   return isDirectory(workspaceDir(storageKey));
 }
 
 /**
- * Whether this worker has the caller's directory at all — their home and
- * whatever checkouts they had. When a ready row's checkout is missing,
- * this tells two failures apart: a worker whose disk never held this
- * caller (one started without the workspaces volume mounted, or a second
- * instance behind the same address) from a checkout that was removed on
- * the disk that has everything else.
+ * why: when a ready row's checkout is missing, the caller's directory (their
+ * home and whatever checkouts they had) tells two failures apart: a worker
+ * whose disk never held this caller (one started without the workspaces volume
+ * mounted, or a second instance behind the same address) from a checkout that
+ * was removed on the disk that has everything else.
  */
 export async function callerDirExists(storageKey: string): Promise<boolean> {
   return isDirectory(callerDir(storageKey));
@@ -190,12 +190,14 @@ async function isDirectory(path: string): Promise<boolean> {
   }
 }
 
-/** This worker, as a person reading a transcript or a log can tell one from another. */
+/**
+ * why: so that a person reading a transcript or a log can tell one worker from
+ * another.
+ */
 export function workerInstance(): string {
   return hostname();
 }
 
-/** How long this process has been up, for the same reader. */
 export function workerUptime(): string {
   const seconds = Math.floor(process.uptime());
   if (seconds < 120) return `${seconds}s`;
@@ -213,21 +215,19 @@ async function chownIf(path: string, identity: ExecIdentity | null): Promise<voi
 }
 
 export async function ensureWorkspacesRoot(): Promise<void> {
-  // Traversable by everyone, listable by nobody but root: a caller's uid
-  // reaches its own 0700 directory by name and nothing else. mkdir's
-  // `mode` is only what the OS applies at creation time — it goes
-  // through the process umask like any other creation call, and this
-  // worker raises its umask to 0077 before it ever calls this (so
-  // nothing else it creates, a log or a lock, is readable by a caller's
-  // uid). 0711 under a 0077 umask becomes 0700, which would seal every
-  // caller's uid out of the root it needs to just walk through, so the
-  // mode is set again with chmod, which — unlike mkdir — always applies
-  // exactly what it is given, regardless of umask.
+  // security: 0711 is traversable by everyone and listable by nobody but root,
+  // so a caller's uid reaches its own 0700 directory by name and nothing else.
+  // This worker raises its umask to 0077 before it calls this, so nothing else
+  // it creates (a log, a lock) is readable by a caller's uid.
+  //
+  // vendor: mkdir's `mode` goes through the process umask like any other
+  // creation call, so 0711 under a 0077 umask becomes 0700, which would seal
+  // every caller's uid out of the root it needs to walk through. chmod always
+  // applies exactly what it is given, whatever the umask.
   await mkdir(workspacesRoot, { recursive: true, mode: 0o711 });
   await chmod(workspacesRoot, 0o711);
 }
 
-/** The caller's directory and home, owned by their uid, ahead of a clone. */
 export async function ensureCallerDirs(
   storageKey: string,
   identity: ExecIdentity | null
@@ -241,16 +241,22 @@ export async function ensureCallerDirs(
 }
 
 /**
- * The system PATH plus the toolchains the sandbox image installs
- * outside it (docker/Dockerfile, target sandbox): Go under /usr/local/go
- * and the Rust toolchain's proxies under /usr/local/cargo. Absent
- * directories on a developer's machine cost nothing.
+ * why: the sandbox image installs toolchains outside the system PATH
+ * (docker/Dockerfile, target sandbox): Go under /usr/local/go and the Rust
+ * toolchain's proxies under /usr/local/cargo. Absent directories on a
+ * developer's machine cost nothing.
  */
 const SYSTEM_PATH =
   '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/go/bin:/usr/local/cargo/bin';
-/** Where the image keeps the Rust toolchains, read-only to every caller. */
+/**
+ * invariant: where the image keeps the Rust toolchains, read-only to every
+ * caller.
+ */
 const RUSTUP_HOME = '/usr/local/rustup';
-/** Bytes of each stream kept in memory; beyond this the stream is dropped and the result says so. */
+/**
+ * invariant: bytes of each stream kept in memory. Beyond this the stream is
+ * dropped and the result says so.
+ */
 const STREAM_CAP_BYTES = 4 * 1_048_576;
 const KILL_GRACE_MS = 2_000;
 
@@ -259,32 +265,30 @@ export interface RunResult {
   signal: string | null;
   stdout: string;
   stderr: string;
-  /** The wall-clock limit fired and the process tree was killed. */
+  /** invariant: the wall-clock limit fired and the process tree was killed. */
   timedOut: boolean;
   /**
-   * This worker was told to stop (interruptRunningProcesses) while the
-   * command ran and killed its process tree: the command did not finish,
+   * invariant: this worker was told to stop (interruptRunningProcesses) while
+   * the command ran and killed its process tree. The command did not finish,
    * through no fault of its own, and can be run again.
    */
   interrupted: boolean;
-  /** A stream grew past STREAM_CAP_BYTES and the rest was dropped. */
+  /** invariant: a stream grew past STREAM_CAP_BYTES and the rest was dropped. */
   truncated: boolean;
   durationMs: number;
 }
 
 /**
- * Every process runProcess has running right now, by the kill that ends
- * it. A worker shutting down (index.ts) calls interruptRunningProcesses
- * so each in-flight command answers `interrupted` instead of vanishing
- * with the process — the caller then gets a result that says what
- * happened rather than a dropped connection.
+ * why: kept by the kill that ends each, so that a worker shutting down
+ * (index.ts) can call interruptRunningProcesses. Each in-flight command then
+ * answers `interrupted` instead of vanishing with the process, and the caller
+ * gets a result that says what happened rather than a dropped connection.
  */
 const running = new Set<() => void>();
 
 /**
- * Kills every running command's process tree, SIGTERM then SIGKILL after
- * the grace, and marks each result interrupted. Returns how many were
- * running. Idempotent: a second call finds nothing.
+ * invariant: each tree gets SIGTERM, then SIGKILL after the grace, and its
+ * result is marked interrupted. Idempotent: a second call finds nothing.
  */
 export function interruptRunningProcesses(): number {
   const interrupt = [...running];
@@ -293,15 +297,18 @@ export function interruptRunningProcesses(): number {
   return interrupt.length;
 }
 
-/** The delegate's git proxy for one operation: `url.<base>.insteadOf = <insteadOf>`. */
+/**
+ * invariant: the delegate's git proxy for one operation, as git config:
+ * `url.<base>.insteadOf = <insteadOf>`.
+ */
 export interface GitProxy {
   base: string;
   insteadOf: string;
 }
 
 /**
- * The proxy as the request carried it: an http(s) base ending in `/` and
- * an `insteadOf` that is one of the two hosts a workspace may live on.
+ * security: accepted only as an http(s) base ending in `/` and an `insteadOf`
+ * that is one of the two hosts a workspace may live on.
  */
 export function parseGitProxy(value: unknown): GitProxy | null {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return null;
@@ -317,55 +324,64 @@ export interface RunInput {
   cwd: string;
   home: string;
   identity: ExecIdentity | null;
-  /** The caller's own variables — the ONLY thing inherited into the child besides what this builds. */
+  /**
+   * security: the caller's own variables, the only thing inherited into the
+   * child besides what this builds.
+   */
   env: Record<string, string>;
   timeoutMs: number;
-  /** Extra variables this worker sets for one call (git plumbing); win over the caller's. */
+  /**
+   * invariant: set by this worker for one call (git plumbing); they win over
+   * the caller's.
+   */
   extraEnv?: Record<string, string>;
   /**
-   * Where this one git process goes instead of its host: the delegate's
-   * git proxy (docs/delegate-key-design.md), as `url.<base>.insteadOf`.
-   * Passed to the child only; the ticket in `base` is worth one person's
-   * grant on one host for a few minutes, and no token is ever here.
+   * security: the delegate's git proxy (docs/delegate-key-design.md), as
+   * `url.<base>.insteadOf`, is passed to the child only. The ticket in `base`
+   * is worth one person's grant on one host for a few minutes, and no token is
+   * ever here.
    */
   gitProxy?: GitProxy;
   /**
-   * Fires when the caller no longer wants the result — the web app's
-   * chat turn was stopped and its request went away. The process tree is
+   * invariant: fires when the caller no longer wants the result (the web app's
+   * chat turn was stopped and its request went away). The process tree is
    * killed and the result marked `interrupted`, as on a worker stop.
    */
   signal?: AbortSignal;
   /**
-   * Start the process in a network namespace of its own — a loopback
-   * that is down and nothing else, so it can reach no host at all. A
-   * script over a caller's files (scripts.ts) runs this way; a workspace
-   * command, whose installs and tests need the internet, does not. Which
-   * way the namespace is made is the boot probe's finding
-   * (verifyNetworkIsolation); null is no isolation.
+   * invariant: a network namespace of its own holds a loopback that is down
+   * and nothing else, so the process can reach no host at all. Which way the
+   * namespace is made is the boot probe's finding (verifyNetworkIsolation);
+   * null is no isolation.
+   *
+   * why: a script over a caller's files (scripts.ts) runs this way. A
+   * workspace command, whose installs and tests need the internet, does not.
    */
   networkIsolation?: NetworkIsolation | null;
 }
 
 /**
- * How a process is cut off from the network:
- *  - `netns` — `unshare --net` as root, BEFORE the uid drop, so the dropped
+ * security: how a process is cut off from the network.
+ *
+ *  - `netns`: `unshare --net` as root, before the uid drop, so the dropped
  *    process holds no capability to undo it. Needs CAP_SYS_ADMIN, which
  *    Docker's default profile withholds.
- *  - `userns` — `unshare -Un` AFTER the drop, as the caller's uid: a user
+ *  - `userns`: `unshare -Un` after the drop, as the caller's uid: a user
  *    namespace of the caller's own (their uid mapped to itself inside) and
  *    a network namespace it owns. Needs unprivileged user namespaces, which
  *    the kernel allows by default but Docker's default seccomp profile
- *    also blocks; works without root too, so a developer's checkout can
+ *    also blocks. Works without root too, so a developer's checkout can
  *    run scripts offline.
- * The boot probe tries them in this order and the first that proves out
- * is the one every run gets.
+ *
+ * invariant: the boot probe tries them in this order and the first that proves
+ * out is the one every run gets.
  */
 export type NetworkIsolation = 'netns' | 'userns';
 
-/** The modes the probe tries, most contained first. */
+/** invariant: in the order the probe tries them, most contained first. */
 export const NETWORK_ISOLATION_MODES: readonly NetworkIsolation[] = ['netns', 'userns'];
 
-/** The environment a caller's process starts with, built from nothing. */
+/** security: built from nothing, never inherited from this process. */
 export function childEnvironment(input: RunInput): Record<string, string> {
   const env: Record<string, string> = {
     ...input.env,
@@ -374,36 +390,39 @@ export function childEnvironment(input: RunInput): Record<string, string> {
     LANG: 'C.UTF-8',
     LC_ALL: 'C.UTF-8',
     TERM: 'dumb',
-    // A caller's uid has no entry in /etc/passwd, so a tool that asks the
-    // system who it is running as fails (Node's os.userInfo() throws). The
-    // Salesforce CLI does exactly that to learn its shell unless SHELL is
-    // set; bash, which runs every command here, sets it for itself but does
-    // not export it.
+    // vendor: a caller's uid has no entry in /etc/passwd, so a tool that asks
+    // the system who it is running as fails (Node's os.userInfo() throws). The
+    // Salesforce CLI does exactly that to learn its shell unless SHELL is set.
+    // bash, which runs every command here, sets it for itself but does not
+    // export it.
     SHELL: '/bin/bash',
-    // Tooling that changes behaviour under CI is usually what a non-interactive run wants.
+    // why: tooling that changes behaviour under CI is usually what a
+    // non-interactive run wants.
     CI: '1',
     GIT_TERMINAL_PROMPT: '0',
-    // Package managers cache under HOME (npm reads npm_config_cache; pnpm its store) so a
-    // second install is fast and nothing lands outside the caller's tree.
+    // why: package managers cache under HOME (npm reads npm_config_cache; pnpm
+    // its store), so a second install is fast and nothing lands outside the
+    // caller's tree.
     npm_config_cache: `${input.home}/.npm`,
-    // The other toolchains' caches and per-user state, likewise under
-    // HOME: Go's module cache and build cache, cargo's registry, and the
-    // XDG cache the language servers (jdtls, clangd) index into. Rustup's
+    // why: the other toolchains' caches and per-user state likewise go under
+    // HOME: Go's module cache and build cache, cargo's registry, and the XDG
+    // cache the language servers (jdtls, clangd) index into. Rustup's
     // toolchains are the image's, shared read-only.
     XDG_CACHE_HOME: `${input.home}/.cache`,
     GOPATH: `${input.home}/go`,
     GOCACHE: `${input.home}/.cache/go-build`,
     CARGO_HOME: `${input.home}/.cargo`,
     RUSTUP_HOME,
-    // The Salesforce CLI the image carries: no usage reports, and no updating itself in place.
+    // why: the Salesforce CLI the image carries must send no usage reports and
+    // not update itself in place.
     SF_DISABLE_TELEMETRY: 'true',
     SF_AUTOUPDATE_DISABLE: 'true',
     ...(input.extraEnv ?? {}),
   };
   if (input.gitProxy) {
-    // Config through the environment: not argv (visible in `ps`), not
-    // .git/config (at rest on the volume) — the remote stays the real host
-    // and only this one process is rerouted through the delegate.
+    // security: config goes through the environment, not argv (visible in
+    // `ps`) and not .git/config (at rest on the volume). The remote stays the
+    // real host and only this one process is rerouted through the delegate.
     const count = Number(env.GIT_CONFIG_COUNT ?? '0');
     env.GIT_CONFIG_COUNT = String(count + 1);
     env[`GIT_CONFIG_KEY_${count}`] = `url.${input.gitProxy.base}.insteadOf`;
@@ -413,14 +432,14 @@ export function childEnvironment(input: RunInput): Record<string, string> {
 }
 
 /**
- * How a process is started: dropped to the caller's uid when this worker
- * can, plainly otherwise; and, when asked, inside its own empty network
- * namespace — made as root before the drop (`netns`: unshare, THEN
- * setpriv, so the dropped process can neither reach a host nor undo the
- * namespace), or as the caller after it (`userns`: setpriv, THEN
- * `unshare -Un` with the caller's uid mapped to itself, so the script
- * still sees its own uid). `netns` needs root and is ignored without an
- * identity; `userns` works either way.
+ * security: the order of the wrapping is the containment. `netns` is unshare,
+ * then setpriv: the namespace is made as root before the drop, so the dropped
+ * process can neither reach a host nor undo the namespace. `userns` is
+ * setpriv, then `unshare -Un` with the caller's uid mapped to itself, so the
+ * script still sees its own uid.
+ *
+ * invariant: `netns` needs root and is ignored without an identity; `userns`
+ * works either way. Without an identity nothing is dropped.
  */
 export function wrapCommand(
   identity: ExecIdentity | null,
@@ -459,21 +478,21 @@ export function wrapCommand(
   return { file: dropped[0]!, args: dropped.slice(1) };
 }
 
-/** What the boot probe found: the mode every run gets, or why none works. */
 export interface NetworkIsolationProbe {
   mode: NetworkIsolation | null;
-  /** Each mode that failed, with what it said — for the operator and the log. */
+
   problems: string[];
 }
 
 /**
- * Prove, once at boot, how a command can be started with no network
- * here, trying each mode in NETWORK_ISOLATION_MODES order: a namespace
- * holding a loopback and nothing else is the proof. On a stock Docker
- * deployment neither works (`unshare --net` needs CAP_SYS_ADMIN and the
- * default seccomp profile blocks user namespaces too), and the result
- * says so per mode; what the worker then does with that is index.ts's
- * decision (fail closed, or the operator's explicit opt-in).
+ * invariant: the proof is a namespace holding a loopback and nothing else,
+ * tried per mode in NETWORK_ISOLATION_MODES order. What the worker does when
+ * none works is index.ts's decision (fail closed, or the operator's explicit
+ * opt-in).
+ *
+ * vendor: on a stock Docker deployment neither works: `unshare --net` needs
+ * CAP_SYS_ADMIN, and the default seccomp profile blocks user namespaces too.
+ * The result says so per mode.
  */
 export async function verifyNetworkIsolation(): Promise<NetworkIsolationProbe> {
   const problems: string[] = [];
@@ -490,14 +509,14 @@ export async function verifyNetworkIsolation(): Promise<NetworkIsolationProbe> {
   return { mode: null, problems };
 }
 
-/** One mode's proof: null when a namespace held only a loopback, else what went wrong. */
+/** invariant: null when a namespace held only a loopback, else what went wrong. */
 export async function probeNetworkIsolation(
   mode: NetworkIsolation,
   identity: ExecIdentity | null
 ): Promise<string | null> {
-  // /proc/self/net is the probe's OWN namespace; /sys/class/net would
-  // still show the container's interfaces, since sysfs was mounted
-  // from the namespace the container started in.
+  // vendor: /proc/self/net is the probe's own namespace. /sys/class/net would
+  // still show the container's interfaces, since sysfs was mounted from the
+  // namespace the container started in.
   const result = await runProcess(
     {
       cwd: '/',
@@ -529,35 +548,39 @@ export async function probeNetworkIsolation(
 }
 
 /**
- * The shell prelude every command runs behind: process and file-size
- * limits (per uid, so a fork bomb stops at the caller's own ceiling), no
- * core dumps, and first place in the queue when memory runs out. Failures to lower a limit are ignored — a developer's
- * checkout may already sit under one.
+ * why: the process and file-size limits are per uid, so a fork bomb stops at
+ * the caller's own ceiling. Failures to lower a limit are ignored, because a
+ * developer's checkout may already sit under one.
  */
 export function shellPrelude(): string {
   const fileKb = Math.floor(EXEC_MAX_FILE_BYTES / 1024);
   return (
     `ulimit -u ${EXEC_MAX_PROCESSES} -f ${fileKb} -c 0 2>/dev/null\n` +
-    // When the container runs out of memory the kernel kills ONE process
-    // in it, the one it scores highest. A caller's work is often many
-    // modest processes (a pool of workers, a build), none of them bigger
-    // than this worker — which is then the one killed, taking every
-    // caller's kernels, servers and previews with it, silently. So every
-    // caller's process marks itself, and all it starts, as what should go
-    // first. A process may always raise its own score; failing to is ignored.
+    // vendor: when the container runs out of memory the kernel kills one
+    // process in it, the one it scores highest. A process may always raise its
+    // own score.
+    //
+    // why: a caller's work is often many modest processes (a pool of workers,
+    // a build), none of them bigger than this worker, which is then the one
+    // killed, taking every caller's kernels, servers and previews with it,
+    // silently. So every caller's process marks itself, and all it starts, as
+    // what should go first. Failing to is ignored.
     `{ echo ${CALLER_OOM_SCORE_ADJ} > /proc/$$/oom_score_adj; } 2>/dev/null\n`
   );
 }
 
-/** A caller's processes volunteer for the out-of-memory killer ahead of the worker (1000 is the most willing). */
+/**
+ * why: a caller's processes volunteer for the out-of-memory killer ahead of
+ * the worker (1000 is the most willing).
+ */
 export const CALLER_OOM_SCORE_ADJ = 900;
 
 /**
- * What a spawn that never started should say. Node reports a working
- * directory that no longer exists with the same `spawn <file> ENOENT` as
- * an executable it cannot find, and for a command dropped through setpriv
- * the file named is always setpriv — so the bare message says nothing
- * about which it was. Only one of the two is worth saying.
+ * vendor: Node reports a working directory that no longer exists with the same
+ * `spawn <file> ENOENT` as an executable it cannot find, and for a command
+ * dropped through setpriv the file named is always setpriv. So the bare
+ * message says nothing about which it was, and only one of the two is worth
+ * saying.
  */
 async function spawnFailure(
   cwd: string,
@@ -597,7 +620,6 @@ function collect(
   return () => Buffer.concat(chunks).toString('utf8');
 }
 
-/** Spawn one process, kill its whole group on timeout, and answer both streams. */
 export function runProcess(input: RunInput, file: string, args: string[]): Promise<RunResult> {
   const wrapped = wrapCommand(input.identity, file, args, input.networkIsolation ?? null);
   const started = Date.now();
@@ -608,15 +630,15 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
     let settled = false;
     let child: ChildProcess;
     try {
-      // The caller's own shell command is the feature here; what contains it
-      // is the uid drop, the capability bounding set and the limits that
-      // `wrapCommand` puts around it, not the command text.
+      // security: the caller's own shell command is the feature here. What
+      // contains it is the uid drop, the capability bounding set and the limits
+      // that `wrapCommand` puts around it, not the command text.
       // codeql[js/command-line-injection] codeql[js/indirect-command-line-injection]
       child = spawn(wrapped.file, wrapped.args, {
         cwd: input.cwd,
         env: childEnvironment(input),
         stdio: ['ignore', 'pipe', 'pipe'],
-        // Its own process group, so a timeout can kill everything the
+        // why: its own process group, so a timeout can kill everything the
         // command started rather than only the shell.
         detached: true,
       });
@@ -644,7 +666,7 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
         try {
           child.kill(signal);
         } catch {
-          // Already gone.
+          // why: already gone.
         }
       }
     };
@@ -684,9 +706,9 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
         truncated,
         durationMs: Date.now() - started,
       });
-    // A spawn that fails emits 'error' and then 'close' (with a negative
-    // code): the first settles the result, synchronously, and only then
-    // is what to say about it worked out.
+    // vendor: a spawn that fails emits 'error' and then 'close' (with a
+    // negative code). The first settles the result, synchronously, and only
+    // then is what to say about it worked out.
     child.on('error', (error: NodeJS.ErrnoException) => {
       if (!settle()) return;
       void spawnFailure(input.cwd, wrapped.file, error).then((failure) =>
@@ -699,12 +721,10 @@ export function runProcess(input: RunInput, file: string, args: string[]): Promi
   });
 }
 
-/** A shell command in the workspace, behind the prelude. */
 export function runShell(input: RunInput, command: string): Promise<RunResult> {
   return runProcess(input, 'bash', ['-c', `${shellPrelude()}${command}`]);
 }
 
-/** One git invocation, no shell in between. */
 export function runGit(input: RunInput, args: string[]): Promise<RunResult> {
   return runProcess(input, 'git', args);
 }
@@ -714,17 +734,23 @@ export interface CloneInput {
   identity: ExecIdentity | null;
   cloneUrl: string;
   gitProxy: GitProxy;
-  /** Empty means the repository's default branch. */
+  /** invariant: empty means the repository's default branch. */
   branch: string;
-  /** 0 means the whole history. */
+  /** invariant: 0 means the whole history. */
   depth: number;
-  /** Directories to keep in the working tree (`--sparse`, cone mode); empty means all of it. */
+  /**
+   * invariant: directories to keep in the working tree (`--sparse`, cone
+   * mode); empty means all of it.
+   */
   sparsePaths?: string[];
 }
 
 export type CloneOutcome = { ok: true; branch: string } | { ok: false; message: string };
 
-/** Git's stderr, with anything that could carry a credential or a full URL trimmed to its last lines. */
+/**
+ * security: git's stderr can carry a credential or a full URL, so only its
+ * last lines go out, trimmed of both.
+ */
 function gitFailure(result: RunResult, fallback: string): string {
   const lines = `${result.stderr}\n${result.stdout}`
     .split('\n')
@@ -761,8 +787,9 @@ export async function cloneRepository(input: CloneInput): Promise<CloneOutcome> 
     return { ok: false, message: gitFailure(cloned, 'git clone failed') };
   }
   if (sparse.length) {
-    // `--sparse` checks out the root's files alone; the named directories
-    // join them. A worktree made of this clone inherits the patterns.
+    // vendor: `--sparse` checks out the root's files alone; the named
+    // directories join them. A worktree made of this clone inherits the
+    // patterns.
     const narrowed = await runGit({ ...run, cwd: dir }, [
       'sparse-checkout',
       'set',
@@ -781,32 +808,34 @@ export async function cloneRepository(input: CloneInput): Promise<CloneOutcome> 
 }
 
 export interface WorktreeInput {
-  /** The base clone's storage key; the new worktree lands beside it. */
+  /** invariant: the new worktree lands beside its base clone. */
   baseStorageKey: string;
   storageKey: string;
   identity: ExecIdentity | null;
-  /** The branch the worktree starts on — new, so no other checkout holds it. */
+  /** invariant: a new branch, so no other checkout holds it. */
   branch: string;
-  /** The remote branch to start from; empty means the repository's default branch. */
+  /** invariant: a remote branch; empty means the repository's default branch. */
   startBranch?: string;
   /**
-   * A local branch to start from instead — a sub-agent's worktree starts
-   * at the last commit of the chat's own branch. Nothing is fetched; a
+   * invariant: a local branch to start from instead: a sub-agent's worktree
+   * starts at the last commit of the chat's own branch. Nothing is fetched; a
    * branch that is not there is a refusal.
    */
   startLocal?: string;
-  /** When given, the remote is fetched first so the worktree starts from where it is now, not from the clone. */
+  /**
+   * why: when given, the remote is fetched first, so the worktree starts from
+   * where the remote is now, not from the clone.
+   */
   gitProxy?: GitProxy;
 }
 
 /**
- * A `git worktree` of a base clone, on a branch of its own. It shares the
- * clone's object store, so it is made in moments and costs only its
- * working files; nothing a chat does in it touches the base's files or
- * another worktree's.
+ * why: a `git worktree` shares the clone's object store, so it is made in
+ * moments and costs only its working files, and nothing a chat does in it
+ * touches the base's files or another worktree's.
  *
- * The base is left on a detached HEAD: git refuses to check one branch out
- * in two worktrees, and a chat switching its worktree to the branch the
+ * vendor: git refuses to check one branch out in two worktrees. So the base is
+ * left on a detached HEAD: a chat switching its worktree to the branch the
  * clone happened to start on is the commonest thing it does.
  */
 export async function addWorktree(input: WorktreeInput): Promise<CloneOutcome> {
@@ -831,7 +860,8 @@ export async function addWorktree(input: WorktreeInput): Promise<CloneOutcome> {
   } else if (input.gitProxy) {
     const fetched = await runGit(run, ['fetch', '--no-tags', 'origin']);
     const remote = `origin/${input.startBranch || 'HEAD'}`;
-    // A failed fetch (the remote is down) still gives a usable worktree, from the clone.
+    // why: a failed fetch (the remote is down) still gives a usable worktree,
+    // from the clone.
     if (
       fetched.exitCode === 0 &&
       (await runGit(run, ['rev-parse', '--verify', remote])).exitCode === 0
@@ -839,8 +869,9 @@ export async function addWorktree(input: WorktreeInput): Promise<CloneOutcome> {
       start = remote;
     }
   }
-  // The branch outlives a worktree that was removed: asking again for the
-  // chat's branch checks the same work out, rather than failing on a name taken.
+  // invariant: the branch outlives a worktree that was removed. Asking again
+  // for the chat's branch checks the same work out, rather than failing on a
+  // name taken.
   const exists =
     (await runGit(run, ['rev-parse', '--verify', '--quiet', `refs/heads/${input.branch}`]))
       .exitCode === 0;
@@ -858,9 +889,9 @@ export async function addWorktree(input: WorktreeInput): Promise<CloneOutcome> {
 }
 
 /**
- * Take a worktree away: git's own removal from the base clone (so the
- * base forgets it), then the directory regardless — the base may already
- * be gone, and a worktree without one is only bytes.
+ * why: git's own removal first, so the base forgets the worktree, then the
+ * directory regardless: the base may already be gone, and a worktree without
+ * one is only bytes.
  */
 export async function removeWorktree(
   baseStorageKey: string | null,
@@ -886,7 +917,7 @@ export async function removeWorktree(
   await rm(workspaceDir(storageKey), { recursive: true, force: true });
 }
 
-/** Bytes under a checkout — `du`, which counts what the filesystem does. */
+/** why: `du`, because it counts what the filesystem does. */
 export async function measureWorkspace(dir: string): Promise<number> {
   const measured = await runProcess(
     { cwd: dir, home: dir, identity: null, env: {}, timeoutMs: 60_000 },
@@ -898,12 +929,11 @@ export async function measureWorkspace(dir: string): Promise<number> {
 }
 
 /**
- * A storage key names exactly one checkout: `<caller hash>/<checkout
+ * security: a storage key names exactly one checkout: `<caller hash>/<checkout
  * id>`, the two segments `newWorkspaceStorageKey` joins (or the older
- * three-segment form below). Anything else
- * (an empty key, a bare caller hash, one that climbs) would make the
- * recursive removal below reach for a caller's whole directory or the
- * volume itself, so it is refused rather than trusted.
+ * three-segment form below). Anything else (an empty key, a bare caller hash,
+ * one that climbs) would make a recursive removal reach for a caller's whole
+ * directory or the volume itself, so it is refused rather than trusted.
  */
 export function isCheckoutStorageKey(storageKey: string): boolean {
   const segments = storageKey.split('/');
@@ -911,12 +941,12 @@ export function isCheckoutStorageKey(storageKey: string): boolean {
     return false;
   }
   if (segments.length === 2) return true;
-  // A checkout from before the single organization (migration 153) is
-  // stored a level deeper, under its tenant: `<tenant id>/<caller hash>/
-  // <checkout id>`. It still names exactly one checkout, and it has to be
-  // removable, or the sweep refuses it on every pass for ever and its
-  // bytes are never freed. Only that exact shape: a tenant's uuid, then
-  // the caller's 64-hex hash — never three segments of anything.
+  // why: a checkout from before the single organization (migration 153) is
+  // stored a level deeper, under its tenant: `<tenant id>/<caller
+  // hash>/<checkout id>`. It still names exactly one checkout, and it has to
+  // be removable, or the sweep refuses it on every pass for ever and its bytes
+  // are never freed. Only that exact shape: a tenant's uuid, then the caller's
+  // 64-hex hash, never three segments of anything.
   return (
     segments.length === 3 &&
     LEGACY_TENANT_SEGMENT.test(segments[0] ?? '') &&
@@ -928,12 +958,11 @@ const LEGACY_TENANT_SEGMENT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-
 const CALLER_HASH_SEGMENT = /^[0-9a-f]{64}$/;
 
 /**
- * How long past its expiry a row whose bytes are on no instance's disk
- * waits before any instance drops it. With several sandbox instances each
- * sweeping the shared rows, an expired row whose checkout or file is on
- * ANOTHER instance's disk must be left for that instance — it alone can
- * remove the bytes. A row nobody claims within this grace has no bytes
- * anywhere (the disk was replaced, the directory removed) and goes.
+ * why: with several sandbox instances each sweeping the shared rows, an
+ * expired row whose checkout or file is on another instance's disk must be
+ * left for that instance, which alone can remove the bytes. A row nobody
+ * claims within this grace has no bytes anywhere (the disk was replaced, the
+ * directory removed) and goes.
  */
 export const ORPHAN_GRACE_MS = 24 * 60 * 60_000;
 
@@ -958,10 +987,10 @@ export class WorkspacePathError extends Error {
 }
 
 /**
- * The real path of a workspace-relative path, proven to lie inside the
- * checkout after symlinks are resolved. For a path that does not exist
- * yet (a new file), the nearest existing ancestor is what must resolve
- * inside. Throws WorkspacePathError otherwise.
+ * security: the real path is proven to lie inside the checkout after symlinks
+ * are resolved. For a path that does not exist yet (a new file), the nearest
+ * existing ancestor is what must resolve inside. Throws WorkspacePathError
+ * otherwise.
  */
 export async function containedPath(dir: string, relativePath: string): Promise<string> {
   const root = await realpath(dir);
@@ -996,8 +1025,8 @@ export async function readWorkspaceFile(
   maxBytes: number
 ): Promise<ReadOutcome | { error: string }> {
   const path = await containedPath(dir, relativePath);
-  // One handle for the check and the read, so the file cannot be swapped
-  // between them.
+  // security: one handle for the check and the read, so the file cannot be
+  // swapped between them.
   let handle;
   try {
     handle = await open(path, 'r');
@@ -1021,10 +1050,9 @@ export async function readWorkspaceFile(
 }
 
 /**
- * Every ancestor directory between `path` and `root` that does not exist
- * yet, created and owned like the file/entry landing under them — the
- * write and the rename below share this, since both can land a path
- * under a folder that is not there yet.
+ * why: the write and the rename share this, since both can land a path under a
+ * folder that is not there yet. The directories are owned like the file or
+ * entry landing under them.
  */
 async function ensureParentDirs(
   path: string,
@@ -1050,7 +1078,6 @@ async function ensureParentDirs(
   }
 }
 
-/** The errno code of a thrown file-system error, or undefined for anything else. */
 function errnoCode(error: unknown): string | undefined {
   return typeof error === 'object' &&
     error !== null &&
@@ -1067,13 +1094,14 @@ export async function writeWorkspaceFile(
   identity: ExecIdentity | null
 ): Promise<{ created: boolean; sizeBytes: number }> {
   const path = await containedPath(dir, relativePath);
-  // Parent directories the write creates belong to the caller like the file.
+  // invariant: parent directories the write creates belong to the caller like
+  // the file.
   const root = await realpath(dir);
   await ensureParentDirs(path, root, identity);
   const bytes = typeof content === 'string' ? Buffer.from(content, 'utf8') : content;
-  // Create exclusively first, else truncate in place; O_NOFOLLOW makes the
-  // kernel refuse a symbolic link at the final component, so there is no
-  // window between a check and the write for one to appear in.
+  // security: O_NOFOLLOW makes the kernel refuse a symbolic link at the final
+  // component, so there is no window between a check and the write for one to
+  // appear in.
   const { O_WRONLY, O_CREAT, O_EXCL, O_TRUNC, O_NOFOLLOW } = fsConstants;
   let created = true;
   try {
@@ -1081,8 +1109,8 @@ export async function writeWorkspaceFile(
   } catch (error) {
     if (errnoCode(error) !== 'EEXIST') throw error;
     created = false;
-    // Not a check-then-use: both writes open with O_NOFOLLOW, so a link
-    // slipped in between them is refused by the kernel; only `created`
+    // security: not a check-then-use. Both writes open with O_NOFOLLOW, so a
+    // link slipped in between them is refused by the kernel; only `created`
     // could be stale, and it is informational.
     try {
       await writeFile(path, bytes, { flag: O_WRONLY | O_TRUNC | O_NOFOLLOW });
@@ -1101,13 +1129,14 @@ export async function writeWorkspaceFile(
 }
 
 /**
- * A file on its way into a checkout in pieces (the Files pane's large
- * uploads, and transfers of stored artifacts): the pieces gather in a
- * partial file beside the checkout, not in it, so a half-arrived file
- * never shows in `git status`, the tree or a build. Each write names the
- * offset it starts at, the partial's length is the one truth about how
- * far the upload has got, and the file moves into the checkout whole
- * when its last byte is in (docs/streaming-uploads-design.md).
+ * why: a file arriving in pieces (the Files pane's large uploads, and
+ * transfers of stored artifacts) gathers in a partial file beside the
+ * checkout, not in it, so a half-arrived file never shows in `git status`, the
+ * tree or a build.
+ *
+ * invariant: each write names the offset it starts at, the partial's length is
+ * the one truth about how far the upload has got, and the file moves into the
+ * checkout whole when its last byte is in (docs/streaming-uploads-design.md).
  */
 function uploadsDir(storageKey: string): string {
   return join(callerDir(storageKey), '.uploads');
@@ -1118,10 +1147,13 @@ function uploadPartialPath(storageKey: string, relativePath: string): string {
   return join(uploadsDir(storageKey), `${name}.partial`);
 }
 
-/** Partials nobody has written to in this long are dropped. */
+/**
+ * invariant: counted from the last write to the partial; older ones are
+ * dropped.
+ */
 const UPLOAD_PARTIAL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** How much of an upload to `relativePath` has arrived: the partial's length, 0 when there is none. */
+/** invariant: the partial's length, 0 when there is none. */
 export async function uploadPartialLength(
   storageKey: string,
   relativePath: string
@@ -1135,18 +1167,24 @@ export async function uploadPartialLength(
 }
 
 export type UploadPartResult =
-  /** The piece is in; `length` is how much of the file has arrived. */
+  /** invariant: the piece is in; `length` is how much of the file has arrived. */
   | { ok: true; length: number }
-  /** The piece does not start where the partial ends; `length` says where that is. */
+  /**
+   * invariant: the piece does not start where the partial ends; `length` says
+   * where that is.
+   */
   | { ok: false; error: 'offset'; length: number }
-  /** The piece ran past `maxBytes`; what it had written was taken back. */
+  /**
+   * invariant: the piece ran past `maxBytes`; what it had written was taken
+   * back.
+   */
   | { ok: false; error: 'too_large'; length: number };
 
 /**
- * Writes one piece of an upload at `offset`. An offset of 0 starts the
- * upload over; any other must be the partial's length. A source that
- * fails part way (a dropped connection) throws, and what it had written
- * stays: the caller asks the length again and carries on from there.
+ * invariant: an offset of 0 starts the upload over; any other must be the
+ * partial's length. A source that fails part way (a dropped connection)
+ * throws, and what it had written stays: the caller asks the length again and
+ * carries on from there.
  */
 export async function writeUploadPart(
   storageKey: string,
@@ -1184,9 +1222,9 @@ export async function writeUploadPart(
 }
 
 /**
- * Moves a finished upload into the checkout at `relativePath`, replacing
- * a file that is there. The rename replaces a symbolic link at the final
- * component rather than writing through it; a directory there is refused.
+ * security: the rename replaces a symbolic link at the final component rather
+ * than writing through it. A directory there is refused; a file there is
+ * replaced.
  */
 export async function finishUpload(
   storageKey: string,
@@ -1213,7 +1251,7 @@ export async function finishUpload(
   return { created, sizeBytes };
 }
 
-/** Drops what has arrived of an upload to `relativePath`; nothing to drop is not an error. */
+/** invariant: nothing to drop is not an error. */
 export async function discardUpload(storageKey: string, relativePath: string): Promise<void> {
   await rm(uploadPartialPath(storageKey, relativePath), { force: true });
 }
@@ -1228,10 +1266,9 @@ async function pruneUploadPartials(dir: string): Promise<void> {
 }
 
 /**
- * An empty directory created in the checkout — the trailing-`/` "New
- * file" convention's target. Shares `ensureParentDirs` with the write
- * path above, so a nested `some/deep/dir/` gets the same mkdir-p
- * semantics a nested file path already does; idempotent when the
+ * why: the target of the trailing-`/` "New file" convention. It shares
+ * `ensureParentDirs` with the write path above, so a nested `some/deep/dir/`
+ * gets the same mkdir-p semantics a nested file path does. Idempotent when the
  * directory is already there.
  */
 export async function mkdirWorkspaceFile(
@@ -1260,11 +1297,9 @@ export async function mkdirWorkspaceFile(
 }
 
 /**
- * A file or folder removed from the checkout — recursively for a
- * directory. `{existed: false}` rather than an error when there was
- * nothing there: the tree's own idea of the checkout can be a beat
- * stale (a turn just ran), and re-deleting an already-gone path is not
- * a failure.
+ * why: `{existed: false}` rather than an error when there was nothing there.
+ * The tree's own idea of the checkout can be a beat stale (a turn just ran),
+ * and deleting an already-gone path again is not a failure.
  */
 export async function removeWorkspaceFile(
   dir: string,
@@ -1283,10 +1318,9 @@ export async function removeWorkspaceFile(
 }
 
 /**
- * A file or folder renamed or moved within the checkout — `fromRelative`
- * must already exist, `toRelative` must not (no silent overwrite), and
- * every missing ancestor directory `toRelative` needs is created first,
- * the same as a write landing under a new folder.
+ * invariant: `fromRelative` must already exist and `toRelative` must not (no
+ * silent overwrite). Every missing ancestor directory `toRelative` needs is
+ * created first, the same as a write landing under a new folder.
  */
 export async function renameWorkspaceFile(
   dir: string,
@@ -1307,7 +1341,7 @@ export async function renameWorkspaceFile(
     throw new WorkspacePathError(`${toRelative} already exists.`);
   } catch (error) {
     if (error instanceof WorkspacePathError) throw error;
-    // ENOENT — the destination is free, which is what a rename needs.
+    // why: nothing at the destination is what a rename needs.
   }
   const root = await realpath(dir);
   await ensureParentDirs(to, root, identity);
@@ -1320,7 +1354,6 @@ export interface FileEntry {
   sizeBytes: number | null;
 }
 
-/** The entries of one directory, shallow — for looking around. */
 export async function listDirectory(
   dir: string,
   relativePath: string
@@ -1334,8 +1367,8 @@ export async function listDirectory(
   }
   const listed: FileEntry[] = [];
   for (const entry of entries.sort((a, b) => a.name.localeCompare(b.name))) {
-    // Git's own — never browsed, edited or listed here; a chat's own git
-    // tools are the way in, on the rare occasion one is needed at all.
+    // why: `.git` is git's own, never browsed, edited or listed here. A chat's
+    // own git tools are the way in, on the rare occasion one is needed at all.
     if (entry.name === '.git') continue;
     const entryPath = relativePath ? `${relativePath}/${entry.name}` : entry.name;
     if (entry.isDirectory()) listed.push({ path: entryPath, kind: 'dir', sizeBytes: null });
@@ -1346,7 +1379,7 @@ export async function listDirectory(
       try {
         size = (await stat(join(path, entry.name))).size;
       } catch {
-        // Vanished between readdir and stat; listed without a size.
+        // why: vanished between readdir and stat; listed without a size.
       }
       listed.push({ path: entryPath, kind: 'file', sizeBytes: size });
     } else listed.push({ path: entryPath, kind: 'other', sizeBytes: null });
@@ -1363,9 +1396,9 @@ export interface FindInput {
 }
 
 /**
- * Files matching a glob, as ripgrep lists them: .gitignore honoured, so
- * node_modules and build output stay out of the way unless the glob
- * names them. Run as the caller, like every command.
+ * why: ripgrep honours .gitignore, so node_modules and build output stay out
+ * of the way unless the glob names them. Run as the caller, like every
+ * command.
  */
 export async function findFiles(
   input: FindInput
@@ -1445,14 +1478,17 @@ export async function grepFiles(
   return { matches, truncated };
 }
 
-/** A path relative to the checkout, for messages — never the absolute one. */
+/** security: for messages, never the absolute path. */
 export function relativeTo(dir: string, path: string): string {
   return relative(dir, path);
 }
 
 let debugEnabled = false;
 
-/** The organization's "workspace debug logging" setting, as index.ts last read it. */
+/**
+ * invariant: the organization's "workspace debug logging" setting, as index.ts
+ * last read it.
+ */
 export function setDebugEnabled(enabled: boolean): void {
   debugEnabled = enabled;
 }
@@ -1465,20 +1501,20 @@ export function logWorkspace(message: string, fields: Record<string, unknown>): 
   logger.info(message, { component: 'worker-sandbox/workspaces', ...fields });
 }
 
-/** How long a zip of a checkout may take before it is given up on. */
 export const ARCHIVE_TIMEOUT_MS = 10 * 60_000;
 
 /**
- * `zip` over a folder of the checkout, written to the child's stdout for
- * the caller to stream on: an offline copy of the folder as it is on
- * disk, so ignored files (node_modules, build output) go in too — they
- * are the point of a copy that works without a network — while `.git`
- * stays out (the repository's history is on its host, and a worktree's
- * `.git` is a pointer into another checkout). Symlinks are stored as
- * links, never followed: a link out of the checkout is a link in the
- * archive, not the file it points at. Runs as the caller's uid like
- * every other command over the checkout. The root of the checkout zips
- * as its contents; a subfolder as itself, under its name.
+ * why: an offline copy of the folder as it is on disk, so ignored files
+ * (node_modules, build output) go in too: they are the point of a copy that
+ * works without a network. `.git` stays out, because the repository's history
+ * is on its host and a worktree's `.git` is a pointer into another checkout.
+ *
+ * security: symlinks are stored as links, never followed. A link out of the
+ * checkout is a link in the archive, not the file it points at. Runs as the
+ * caller's uid like every other command over the checkout.
+ *
+ * invariant: the root of the checkout zips as its contents; a subfolder as
+ * itself, under its name.
  */
 export async function spawnArchive(input: {
   dir: string;
@@ -1526,7 +1562,7 @@ export async function spawnArchive(input: {
       try {
         child.kill('SIGTERM');
       } catch {
-        // Already gone.
+        // why: already gone.
       }
     }
   };

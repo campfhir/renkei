@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The entra_ tools against a fake Graph: which tools the grant's scopes
- * register, what each read asks for and tells the model, and — above all —
- * that every write is a preview card first, resolves what a person said
- * (a name, an address) into directory ids, sends exactly the documented
- * Graph shape on confirm, and never guesses at an ambiguous reference.
- */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -51,13 +44,16 @@ const ALL_SCOPES = [
   'Group.Read.All',
 ];
 
-/** `METHOD path+query` → [status, body]; anything unlisted answers 404. */
+/**
+ * invariant: `METHOD path+query` -> [status, body]; anything unlisted answers
+ * 404.
+ */
 let graph: Record<string, [number, unknown]>;
 let requests: { method: string; path: string; body: unknown; headers: Record<string, string> }[];
 
 /**
- * The grant's fetcher as the delegate would hand it out: it sends through
- * global fetch (the Graph stub below) and attaches nothing itself.
+ * invariant: the grant's fetcher as the delegate would hand it out: it sends
+ * through global fetch (the Graph stub below) and attaches nothing itself.
  */
 const stubAuth: EntraAuth = {
   kind: 'oauth',
@@ -157,7 +153,6 @@ const SP_SELECT =
 const USER_SELECT = '$select=id,displayName,mail,userPrincipalName,jobTitle,department';
 const GROUP_SELECT = '$select=id,displayName,mail,securityEnabled,groupTypes,description';
 
-/** The site with Payroll registered, its enterprise application, Jane and Finance. */
 function seedPayroll() {
   graph[`GET /applications/${APP_ID}?${APP_SELECT}`] = [200, payroll];
   graph[
@@ -251,7 +246,8 @@ describe('registration', () => {
     ];
     expect(writer).toContain('entra_create_application_preview');
     expect(writer).toContain('entra_add_app_roles_confirm');
-    // Assigning needs the assignment scope even with full application rights.
+    // why: assigning needs the assignment scope even with full application
+    // rights.
     expect(writer).not.toContain('entra_assign_app_role_preview');
 
     const assigner = [
@@ -261,7 +257,7 @@ describe('registration', () => {
     expect(assigner).toContain('entra_remove_app_role_assignment_confirm');
     expect(assigner).not.toContain('entra_create_application_preview');
 
-    // An older grant with no recorded scopes registers everything.
+    // invariant: an older grant with no recorded scopes registers everything.
     expect((await tools(undefined)).handlers.size).toBe(32);
   });
 
@@ -336,11 +332,10 @@ describe('entra_check_access', () => {
     const server = {
       registerTool: (name: string, _c: unknown, h: ToolHandler) => handlers.set(name, h),
     } as unknown as McpServer;
-    await registerEntraDeveloperTools(
-      server,
-      { subject: 'subject-1' } as MCPToolContext,
-      { kind: 'oauth', resolve: async () => 'Entra Developer is not connected.' }
-    );
+    await registerEntraDeveloperTools(server, { subject: 'subject-1' } as MCPToolContext, {
+      kind: 'oauth',
+      resolve: async () => 'Entra Developer is not connected.',
+    });
     const result = await handlers.get('entra_list_applications')!({});
     expect(result.isError).toBe(true);
     expect(text(result)).toBe('Entra Developer is not connected.');

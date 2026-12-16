@@ -16,9 +16,11 @@ export function pendingSigninFromRow(row: Selectable<PendingOidcSignin>): Pendin
 }
 
 /**
- * The row to insert. Timestamps go as ISO text, the way the routes this
- * replaced wrote them: the columns are `timestamp` (no zone), so Postgres
- * keeps the UTC wall-clock and pg reads it back in the process's zone.
+ * why: timestamps go as ISO text, the way the routes this replaced wrote
+ * them.
+ *
+ * vendor: the columns are `timestamp` (no zone), so Postgres keeps the UTC
+ * wall-clock and pg reads it back in the process's zone.
  */
 export function pendingSigninValues(pending: PendingSigninInput) {
   return {

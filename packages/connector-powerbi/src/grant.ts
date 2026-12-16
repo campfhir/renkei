@@ -1,10 +1,10 @@
 /**
- * The person's own Power BI grant as a PowerBiFetch: the delegate attaches
- * and refreshes the token (docs/delegate-key-design.md); nothing here ever
- * holds one. When the delegate answers a request itself — no grant, a
- * revoked one, a locked key — the request never reached Power BI, so it is
- * thrown as a PowerBiRefusal in Renkei's words instead of being read as
- * Power BI's answer.
+ * security: the delegate attaches and refreshes the token
+ * (docs/delegate-key-design.md); nothing here ever holds one.
+ *
+ * why: when the delegate answers a request itself (no grant, a revoked one, a
+ * locked key) the request never reached Power BI, so it is thrown as a
+ * PowerBiRefusal in Renkei's words and not read as Power BI's answer.
  */
 
 import { POWERBI } from '@renkei/provider-grants';

@@ -14,10 +14,10 @@ import type {
   RunSummaryRecord,
 } from './types';
 
-/** The statuses a run is still live in — what a cancel can still reach. */
+/** invariant: the statuses a run is still live in, which is what a cancel can still reach. */
 export const LIVE_STATUSES = ['queued', 'running', 'waiting'] as const;
 
-/** A person's search text as a literal ILIKE pattern — wildcards escaped. */
+/** why: a person's search text is matched literally, so its ILIKE wildcards are escaped. */
 export function likePattern(q: string): string {
   return `%${q.replace(/[\\%_]/g, (char) => `\\${char}`)}%`;
 }
@@ -84,7 +84,6 @@ export function batchFromRow(row: Selectable<AgentActionBatches>): RunBatchRecor
   };
 }
 
-/** The agent_runs row a new run starts as. */
 export function newRunValues(run: AgentRunNewInput) {
   return {
     id: run.id,
@@ -172,7 +171,7 @@ export function executionFromRow(
   };
 }
 
-/** The agent_runs columns an execution patch writes: only the fields it names. */
+/** invariant: only the fields the patch names are written. */
 export function executionColumns(patch: AgentRunExecutionPatch) {
   return {
     ...(patch.status !== undefined ? { status: patch.status } : {}),
@@ -201,7 +200,7 @@ export function turnFromRow(
   };
 }
 
-/** The agent_run_steps columns a turn rewrite sets (finished_at is the caller's: now). */
+/** invariant: finished_at is not set here; it is the caller's: now. */
 export function turnWriteColumns(write: AgentRunTurnWrite) {
   return {
     status: write.status,
@@ -257,10 +256,9 @@ export function batchStateFromRow(
   };
 }
 
-/** The partial unique index that admits one card per run turn. */
+/** invariant: the partial unique index that admits one card per run turn. */
 export const TURN_CARD_INDEX = 'idx_actionable_items_run_step';
 
-/** The actionable_items row a run's turn card is. */
 export function turnCardValues(card: AgentRunTurnCardInput) {
   return {
     id: card.id,

@@ -96,7 +96,7 @@ const disconnectFixture = {
   ],
 };
 
-/** Grants long past expiry (abandoned) beside one that expired an hour ago (alive). */
+/** why: grants long past expiry (abandoned) beside one that expired an hour ago (alive). */
 const staleFixture = {
   provider_grants: [
     grant('atlassian', 'old-2', 'ann', { expires_at: new Date('2020-01-01T00:00:00.000Z') }),

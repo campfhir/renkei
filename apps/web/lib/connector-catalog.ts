@@ -1,28 +1,26 @@
 /**
- * The connectors as a person thinks of them — one entry per thing that shows
- * up in the UI, in the order it should be listed.
+ * invariant: one entry per thing that shows up in the UI, in the order it
+ * should be listed. There are three different "connector" identifiers in this
+ * codebase and conflating them causes real bugs, so this is where they are
+ * reconciled.
  *
- * There are three different "connector" identifiers in this codebase and
- * conflating them causes real bugs, so this is where they are reconciled:
+ * `configKey` is the `connector_configs` row an admin fills in (credentials,
+ * scope ceiling). Several products share one: SharePoint, OneDrive, Teams,
+ * OneNote and Outlook all ride the single 'microsoft' app.
  *
- *   configKey     the `connector_configs` row an admin fills in (credentials,
- *                 scope ceiling). Several products share one — SharePoint,
- *                 OneDrive, Teams, OneNote and Outlook all ride the single
- *                 'microsoft' app.
- *   capabilityKey what the capability registry gates tools on, and what
- *                 `disabledConnectors`, a person's catalog selections and an
- *                 admin's audience rules all name. Finer-grained than
- *                 configKey, which is the whole point: SharePoint can be
- *                 switched off without touching mail.
- *   grantProviders the `provider_grants.provider` values a person's connection
- *                 is stored under, where one exists.
+ * `capabilityKey` is what the capability registry gates tools on, and what
+ * `disabledConnectors`, a person's catalog selections and an admin's audience
+ * rules all name. It is finer-grained than configKey so that SharePoint can be
+ * switched off without touching mail.
  *
- * Pure data with no imports beyond types, so client components can use it.
- * Component bindings (which admin form configures a connector) live in
- * `lib/connectors/definitions.tsx`, which imports this — never the reverse.
+ * `grantProviders` are the `provider_grants.provider` values a person's
+ * connection is stored under, where one exists.
+ *
+ * invariant: pure data with no imports beyond types, so client components can
+ * use it. Component bindings (which admin form configures a connector) live in
+ * `lib/connectors/definitions.tsx`, which imports this, never the reverse.
  */
 
-/** How the catalog groups entries, for a person scanning rather than searching. */
 export type ConnectorCategory =
   | 'atlassian'
   | 'code'
@@ -47,50 +45,57 @@ export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
   crm: 'CRM',
   search: 'Search and knowledge',
   renkei: 'Renkei',
-  // The remote MCP servers an admin lists: each is a connector of its own
-  // under its own name, and what they have in common is who set them up.
+  // invariant: the remote MCP servers an admin lists. Each is a connector of
+  // its own under its own name, and what they have in common is who set them
+  // up.
   organization: 'Set up by your organization',
 };
 
-/** The composite card on the connectors page that hosts a product's panel. */
+/**
+ * invariant: the composite card on the connectors page that hosts a product's
+ * panel.
+ */
 export type ConnectorSuite = 'atlassian' | 'microsoft' | 'hyland';
 
 export interface ConnectorEntry {
-  /** Capability-registry key — what disabledConnectors switches. */
+  /** invariant: the capability-registry key, what disabledConnectors switches. */
   capabilityKey: string;
-  /** The connector_configs row it needs, when it needs one. */
+  /** invariant: the connector_configs row it needs, when it needs one. */
   configKey: string;
   label: string;
-  /** One line an admin can decide from. */
+  /** invariant: one line an admin can decide from. */
   summary: string;
-  /** Tool name prefix, so the admin page can say what disappears. */
+  /** why: so the admin page can say what disappears. */
   toolPrefix: string;
   category: ConnectorCategory;
   /**
-   * Search synonyms — what a person types when they do not know the product
-   * name ("email", "tickets", "wiki"). Matched alongside label and summary.
+   * invariant: search synonyms, what a person types when they do not know the
+   * product name ("email", "tickets", "wiki"). Matched alongside label and
+   * summary.
    */
   keywords: string[];
-  /** Which composite card renders this product's panel, if any. */
+  /** invariant: which composite card renders this product's panel, if any. */
   suite?: ConnectorSuite;
   /**
-   * The provider_grants.provider values that mean "this person connected
-   * it". Empty for connectors without a per-user grant (file shares hold
-   * per-share connections; Renkei's own surfaces need none).
+   * invariant: the provider_grants.provider values that mean "this person
+   * connected it". Empty for connectors without a per-user grant (file shares
+   * hold per-share connections; Renkei's own surfaces need none).
    */
   grantProviders: string[];
   /**
-   * Whether a person adds and connects this themselves on the connectors
-   * page. False for Renkei's own surfaces (cards, agents, logs, memory,
-   * knowledge, web search, the sandbox, batch jobs) — they are provisioned
-   * org-wide or exist for every caller, so offering them in a personal
-   * catalog would be a choice with nothing behind it.
+   * invariant: whether a person adds and connects this themselves on the
+   * connectors page. False for Renkei's own surfaces (cards, agents, logs,
+   * memory, knowledge, web search, the sandbox, batch jobs).
+   *
+   * why: those are provisioned org-wide or exist for every caller, so offering
+   * them in a personal catalog would be a choice with nothing behind it.
    */
   userConnectable: boolean;
   /**
-   * Whether the org-wide off switch applies. False only for entries that
-   * register no tools (Mistral OCR is a pipeline stage, not a tool family):
-   * offering a switch there would promise a control that does nothing.
+   * invariant: false only for entries that register no tools (Mistral OCR is a
+   * pipeline stage, not a tool family).
+   *
+   * why: offering a switch there would promise a control that does nothing.
    */
   togglable: boolean;
 }
@@ -123,7 +128,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // Its own key: administration has to be switchable and
+    // why: its own key, because administration has to be switchable and
     // audience-limited without touching anyone's everyday Jira.
     capabilityKey: 'jira-admin',
     configKey: 'atlassian-admin',
@@ -271,11 +276,11 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // Its own key, config row and grant, not a fourth panel on the
-    // Microsoft 365 card: application provisioning takes directory-wide,
-    // admin-consented permissions that must be switchable and
-    // audience-limited (developers, say) without touching anyone's mail —
-    // the jira-admin arrangement, on a second Entra app registration.
+    // why: its own key, config row and grant, not a fourth panel on the
+    // Microsoft 365 card. Application provisioning takes directory-wide,
+    // admin-consented permissions that must be switchable and audience-limited
+    // (developers, say) without touching anyone's mail. This is the jira-admin
+    // arrangement, on a second Entra app registration.
     capabilityKey: 'entra-developer',
     configKey: 'entra-developer',
     label: 'Entra Developer',
@@ -305,9 +310,9 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // A third Entra app registration and its own grant, not a panel on the
-    // Microsoft 365 card: Fabric is a separate resource in Entra, so a
-    // Fabric token cannot carry Graph scopes (nor a Graph token Fabric's).
+    // vendor: Fabric is a separate resource in Entra, so a Fabric token cannot
+    // carry Graph scopes (nor a Graph token Fabric's). Hence a third Entra app
+    // registration and its own grant, not a panel on the Microsoft 365 card.
     capabilityKey: 'fabric',
     configKey: 'fabric',
     label: 'Microsoft Fabric',
@@ -338,9 +343,9 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // A fourth Entra app registration and its own grant: Power BI's API is
-    // a resource of its own, and reading reports is for more people than
-    // Fabric's notebooks and pipelines are.
+    // why: a fourth Entra app registration and its own grant, because Power
+    // BI's API is a resource of its own, and reading reports is for more people
+    // than Fabric's notebooks and pipelines are.
     capabilityKey: 'powerbi',
     configKey: 'powerbi',
     label: 'Power BI',
@@ -370,8 +375,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // The org's own Salesforce org, on an External Client App it creates
-    // there; each person connects with their own Salesforce login, and
+    // invariant: the org's own Salesforce org, on an External Client App it
+    // creates there. Each person connects with their own Salesforce login, and
     // Salesforce's own permissions decide every call.
     capabilityKey: 'salesforce',
     configKey: 'salesforce',
@@ -405,8 +410,9 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // Reading how the org is built: its own External Client Apps and grants,
-    // one connector per org like the CRM's. Changes go through a code space.
+    // invariant: reading how the org is built, with its own External Client
+    // Apps and grants, one connector per org like the CRM's. Changes go through
+    // a code space.
     capabilityKey: 'salesforce-admin',
     configKey: 'salesforce-admin',
     label: 'Salesforce Admin',
@@ -511,9 +517,9 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'fileshares',
-    // No connector_configs row: shares are many-per-tenant rows in
-    // file_shares, and each person connects with their own credentials —
-    // the key exists so the identifier stays consistent.
+    // why: no connector_configs row. Shares are many-per-tenant rows in
+    // file_shares, and each person connects with their own credentials. The key
+    // exists so the identifier stays consistent.
     configKey: 'fileshares',
     label: 'File shares',
     summary: 'Org SMB and SFTP network shares — everyone connects with their own credentials.',
@@ -526,10 +532,9 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'mirth',
-    // No connector_configs row: instances are many-per-tenant rows in
-    // mirth_instances (dev, test, prod…), and each person connects with
-    // their own Mirth account — the key exists so the identifier stays
-    // consistent.
+    // why: no connector_configs row. Instances are many-per-tenant rows in
+    // mirth_instances (dev, test, prod…), and each person connects with their
+    // own Mirth account. The key exists so the identifier stays consistent.
     configKey: 'mirth',
     label: 'Mirth Connect',
     summary:
@@ -554,14 +559,15 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // The FAMILY, not a registered key: each MCP server an admin lists gets
-    // its own capability key (`mcp-<prefix>`, mcp_servers.slug) and its own
-    // `<prefix>__*` tools, so there is nothing to switch off under 'mcp' —
-    // a server is switched off on its own row, and a person adds each one
-    // under its own name (lib/connectors/user-catalog.ts builds an entry
-    // per server). This entry is what puts the list on the admin catalog,
-    // with the servers many-per-tenant in mcp_servers
-    // (docs/mcp-connector-design.md).
+    // invariant: the FAMILY, not a registered key. Each MCP server an admin
+    // lists gets its own capability key (`mcp-<prefix>`, mcp_servers.slug) and
+    // its own `<prefix>__*` tools, so there is nothing to switch off under
+    // 'mcp'. A server is switched off on its own row, and a person adds each
+    // one under its own name (lib/connectors/user-catalog.ts builds an entry
+    // per server).
+    //
+    // why: this entry is what puts the list on the admin catalog, with the
+    // servers many-per-tenant in mcp_servers (docs/mcp-connector-design.md).
     capabilityKey: 'mcp',
     configKey: 'mcp',
     label: 'MCP servers',
@@ -577,10 +583,10 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'admanager',
-    // No connector_configs row: instances are many-per-tenant rows in
-    // admanager_instances (per domain, per site…), and each person
-    // connects with their own ADManager Plus authtoken — the key exists
-    // so the identifier stays consistent.
+    // why: no connector_configs row. Instances are many-per-tenant rows in
+    // admanager_instances (per domain, per site…), and each person connects
+    // with their own ADManager Plus authtoken. The key exists so the identifier
+    // stays consistent.
     configKey: 'admanager',
     label: 'ADManager Plus',
     summary:
@@ -607,8 +613,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'cards',
-    // No connector_configs row: cards are Renkei's own feed and need no
-    // credentials — the key exists so the identifier stays consistent.
+    // why: no connector_configs row. Cards are Renkei's own feed and need no
+    // credentials. The key exists so the identifier stays consistent.
     configKey: 'cards',
     label: 'Renkei cards',
     summary: 'Informational cards users and bots put on the Renkei feed.',
@@ -621,10 +627,12 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'projects',
-    // No connector_configs row: projects are Renkei's own and need no
-    // credentials. A bot brought into a project gets these on the work it
-    // is handed there whether or not they are ticked for it; ticking them
-    // lets it read and change its projects in its other runs too.
+    // why: no connector_configs row. Projects are Renkei's own and need no
+    // credentials.
+    //
+    // invariant: a bot brought into a project gets these on the work it is
+    // handed there whether or not they are ticked for it. Ticking them lets it
+    // read and change its projects in its other runs too.
     configKey: 'projects',
     label: 'Renkei projects',
     summary:
@@ -638,8 +646,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'agents',
-    // No connector_configs row: agents live entirely in Renkei's own
-    // store — the key exists so the identifier stays consistent.
+    // why: no connector_configs row. Agents live entirely in Renkei's own
+    // store. The key exists so the identifier stays consistent.
     configKey: 'agents',
     label: 'Renkei bots',
     summary: 'Read, draft and update your own bots — definitions, tasks, knowledge, memory.',
@@ -652,8 +660,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'batch-jobs',
-    // No connector_configs row: batch_jobs is a plain Renkei table — the key
-    // exists so the identifier stays consistent.
+    // why: no connector_configs row. batch_jobs is a plain Renkei table. The
+    // key exists so the identifier stays consistent.
     configKey: 'batch-jobs',
     label: 'Renkei batch jobs',
     summary: 'Start and follow long-running document pipelines over many files at once.',
@@ -666,7 +674,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'logs',
-    // No connector_configs row: this reads Renkei's own log store — the key
+    // why: no connector_configs row. This reads Renkei's own log store. The key
     // exists so the identifier stays consistent.
     configKey: 'logs',
     label: 'Renkei logs',
@@ -681,9 +689,11 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'deployments',
-    // No connector_configs row: these read Renkei's own record of what
-    // pipelines reported and applications checked in with. Offered only to
-    // someone with a Bitbucket or GitHub connection (mcp-tools/registry.ts).
+    // why: no connector_configs row. These read Renkei's own record of what
+    // pipelines reported and applications checked in with.
+    //
+    // invariant: offered only to someone with a Bitbucket or GitHub connection
+    // (mcp-tools/registry.ts).
     configKey: 'deployments',
     label: 'Deployments',
     summary:
@@ -699,8 +709,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'user-memory',
-    // No connector_configs row: this reads chat_user_memories, Renkei's own
-    // table — the key exists so the identifier stays consistent.
+    // why: no connector_configs row. This reads chat_user_memories, Renkei's
+    // own table. The key exists so the identifier stays consistent.
     configKey: 'user-memory',
     label: 'Renkei memory',
     summary:
@@ -715,11 +725,10 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
   },
   {
     capabilityKey: 'sandbox',
-    // No connector_configs row: the scratch space is Renkei's own worker,
-    // scoped to the caller — the key exists so the identifier stays
-    // consistent. Browser secrets are managed on the connectors page, but
-    // that card is not a connection and the sandbox is not something a
-    // person adds.
+    // why: no connector_configs row. The scratch space is Renkei's own worker,
+    // scoped to the caller. The key exists so the identifier stays consistent.
+    // Browser secrets are managed on the connectors page, but that card is not
+    // a connection and the sandbox is not something a person adds.
     configKey: 'sandbox',
     label: 'Renkei sandbox',
     summary:
@@ -811,8 +820,8 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
 ];
 
 /**
- * What an admin can switch off: one switch per capability key, since a key
- * is what the registry gates on.
+ * why: one switch per capability key, since a key is what the registry gates
+ * on.
  */
 export function togglableConnectors(): ConnectorEntry[] {
   const seen = new Set<string>();
@@ -824,12 +833,10 @@ export function togglableConnectors(): ConnectorEntry[] {
   });
 }
 
-/** The entries a person can add to their own catalog and connect. */
 export function userConnectableConnectors(): ConnectorEntry[] {
   return CONNECTOR_CATALOG.filter((entry) => entry.userConnectable);
 }
 
-/** The catalog entry for a capability key. */
 export function connectorEntryFor(capabilityKey: string): ConnectorEntry | undefined {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === capabilityKey);
 }

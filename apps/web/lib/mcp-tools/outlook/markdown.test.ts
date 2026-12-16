@@ -1,8 +1,7 @@
 /**
- * The Markdown an email body is written in, and what Outlook (and the
- * preview card's innerHTML) receive for it. The two guards matter most:
- * raw HTML in the source is text, not markup, and only http(s)/mailto
- * links become anchors.
+ * security: raw HTML in the source must stay text, not markup, and only
+ * http(s)/mailto links may become anchors. The output reaches Outlook and the
+ * preview card's innerHTML.
  */
 
 import { markdownToHtml } from './markdown';

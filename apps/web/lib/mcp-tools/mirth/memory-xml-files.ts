@@ -1,15 +1,13 @@
 /**
- * A scratch space held in a Map, for the suites that drive the Mirth tools
- * without a sandbox worker: files by id, read back as staged-xml.ts reads
- * a real one.
+ * why: for the suites that drive the Mirth tools without a sandbox worker.
+ * Files are read back as staged-xml.ts reads a real one.
  */
 
 import { MAX_XML_BYTES, xmlFilename, xmlOf, type XmlFiles } from './staged-xml';
 
 export interface MemoryXmlFiles extends XmlFiles {
-  /** Put a file in the scratch space, as an earlier tool would have. */
   put(fileId: string, filename: string, content: string): void;
-  /** What has been staged or put, by file id. */
+
   files: Map<string, { filename: string; content: string }>;
 }
 

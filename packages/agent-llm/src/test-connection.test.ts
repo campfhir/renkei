@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The "test connection" promise: a real completion call through the exact
- * adapter a saved config would use, so a wrong model id / deployment name
- * or an unreachable endpoint is caught here — not just a bad key, which
- * listAvailableModels already covers.
- */
 
 import { testLlmConnection } from './test-connection';
 
@@ -52,10 +46,10 @@ describe('testLlmConnection — anthropic', () => {
   });
 
   it('sends a tool definition and tool_choice auto — same shape a real chat turn sends', async () => {
-    // A config that only breaks once tools are present (a reasoning model
+    // why: a config that only breaks once tools are present (a reasoning model
     // that rejects tool_choice/temperature combos, a deployment with no
-    // function-calling support at all) must fail HERE, not on the chat's
-    // first real turn — see the module doc.
+    // function-calling support at all) must fail here, not on the chat's first
+    // real turn. See test-connection.ts's module doc.
     fetchSpy.mockResolvedValue(
       jsonResponse(200, { content: [{ type: 'text', text: 'ok' }], stop_reason: 'end_turn' })
     );
@@ -157,7 +151,11 @@ describe('testLlmConnection — openai', () => {
 
   it('maps a 401 to auth', async () => {
     fetchSpy.mockResolvedValue(new Response('nope', { status: 401 }));
-    const result = await testLlmConnection({ provider: 'openai', apiKey: 'sk-bad', model: 'gpt-5' });
+    const result = await testLlmConnection({
+      provider: 'openai',
+      apiKey: 'sk-bad',
+      model: 'gpt-5',
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('auth');
   });
@@ -189,15 +187,15 @@ describe('testLlmConnection — openai', () => {
     );
     expect(body.messages).toBeUndefined();
     expect(Array.isArray(body.input)).toBe(true);
-    // Still carries the tool-presence check the module doc explains.
+
     expect((body.tools as unknown[]).length).toBe(1);
   });
 
   it('sends a tool definition — catches a reasoning model that only fails once tools are present', async () => {
-    // The gpt-6-astra-1 case this test exists for: no reasoning_effort was
-    // ever configured, yet the deployment 400s the moment ANY tool
-    // definition rides along, because its own default reasoning effort is
-    // not "none". A toolless request would answer 200 and hide this.
+    // vendor: the gpt-6-astra-1 case this test exists for: no reasoning_effort
+    // was ever configured, yet the deployment 400s the moment any tool
+    // definition rides along, because its own default reasoning effort is not
+    // "none". A toolless request would answer 200 and hide this.
     fetchSpy.mockResolvedValue(
       new Response(
         JSON.stringify({
@@ -227,7 +225,11 @@ describe('testLlmConnection — openai', () => {
 
 describe('testLlmConnection — edges', () => {
   it('refuses a provider it has no adapter for', async () => {
-    const result = await testLlmConnection({ provider: 'gemini', apiKey: 'k', model: 'gemini-pro' });
+    const result = await testLlmConnection({
+      provider: 'gemini',
+      apiKey: 'k',
+      model: 'gemini-pro',
+    });
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.err.type).toBe('unsupported_provider');
     expect(fetchSpy).not.toHaveBeenCalled();

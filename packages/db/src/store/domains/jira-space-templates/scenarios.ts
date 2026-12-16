@@ -34,7 +34,7 @@ const fixture = {
 
 const names = (rows: JiraSpaceTemplateRecord[]) => rows.map((r) => `${r.cloudId}:${r.name}`);
 
-/** Without the times "now" stamped on a save. */
+/** why: a save stamps its times with "now", so they are left out. */
 function settled(template: JiraSpaceTemplateRecord | null | undefined) {
   if (!template) return null;
   const { id: _id, createdAt, updatedAt, ...rest } = template;

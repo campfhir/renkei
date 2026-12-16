@@ -1,9 +1,3 @@
-/**
- * The library's URL: what the page reads from it, with every malformed
- * value falling back, and what the client writes to it, with every
- * default left out.
- */
-
 import { libraryQueryString, parseLibraryQuery, queryTermsOf } from './artifact-library-params';
 
 const ID = '0f4a1c2e-3b4d-4e5f-8a6b-7c8d9e0f1a2b';

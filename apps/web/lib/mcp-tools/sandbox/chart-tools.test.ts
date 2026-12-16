@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * sandbox_render_chart against a scripted worker client: registered only
- * where charts are enabled, an act tool, the request checked and defaulted
- * before the worker is asked (a bad option or filename is refused without
- * a call), the staged file answered with its size and kind, and a worker
- * refusal — Mermaid's parse error among them — passed on as the error.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: jest.fn(() => ({ url: 'http://sandbox.internal:8092', key: 'k' })),
@@ -36,7 +29,6 @@ import type { MCPToolContext } from '../common';
 
 const client = jest.requireMock<Record<string, jest.Mock>>('@/lib/sandbox/service-client');
 
-/** The org's sandbox features as the mock answers them, overrides applied. */
 function features(overrides: Partial<Record<string, boolean>> = {}) {
   return {
     browser: false,
@@ -148,7 +140,7 @@ describe('sandbox_render_chart', () => {
       source: SOURCE,
       format: 'pdf',
       theme: 'dark',
-      // A PDF page is always painted.
+      // invariant: a PDF page is always painted.
       background: '#ffffff',
       scale: 3,
       filename: 'plan.pdf',

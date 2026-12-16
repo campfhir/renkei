@@ -1,26 +1,24 @@
 /**
- * The code_ci_* tools: how a chat in a code space builds its pipeline
- * out of the organization's CI building blocks — the same blocks, rules
- * and saved pipeline as the Pipeline tab of the space's Environments
- * page (lib/ci/pipeline-builder.ts), so what a chat proposes is what the
- * person sees there, reviews, and opens the pull request for.
+ * why: the code_ci_* tools work on the same blocks, rules and saved pipeline
+ * as the Pipeline tab of the space's Environments page
+ * (lib/ci/pipeline-builder.ts), so what a chat proposes is what the person
+ * sees there, reviews, and opens the pull request for.
  *
- * - code_ci_blocks lists the published blocks (or one in full): what each
- *   does, where it runs, the inputs a step fills and the variables it
- *   reads, secrets marked.
- * - code_pipeline_propose saves a branch's pipeline to the builder, read
- *   with the builder assistant's own reader (lib/ci/pipeline-assistant.ts's
- *   readPipelineProposal), so one that does not read comes back with what
- *   to fix. Nothing reaches the repository: the person opens the pull
- *   request from the page. The answer names the secrets the pipeline reads,
- *   for code_pipeline_request_secrets to ask the person for.
- * - code_pipeline_write writes the file for a branch's saved pipeline into
- *   the chat's checkout, uncommitted: it goes with the chat's other changes
- *   on its working branch, and is committed and pushed only when the chat
- *   is told to, instead of on a branch and pull request of its own.
- * - code_ci_block_draft (operators only) saves a block for every space as
- *   a draft in the catalogue, for an operator to review and publish — never
- *   published from a chat.
+ * invariant: code_pipeline_propose reads with the builder assistant's own
+ * reader (lib/ci/pipeline-assistant.ts's readPipelineProposal), so a pipeline
+ * that does not read comes back with what to fix. Nothing reaches the
+ * repository: the person opens the pull request from the page. The answer
+ * names the secrets the pipeline reads, for code_pipeline_request_secrets to
+ * ask the person for.
+ *
+ * invariant: code_pipeline_write writes the file for a branch's saved
+ * pipeline into the chat's checkout, uncommitted: it goes with the chat's
+ * other changes on its working branch, and is committed and pushed only when
+ * the chat is told to, instead of on a branch and pull request of its own.
+ *
+ * security: code_ci_block_draft is for operators only and saves a draft in
+ * the catalogue, for an operator to review and publish. A block is never
+ * published from a chat.
  */
 
 import type { BlockDefinition, Host, PipelineSpec } from '@renkei/ci-blocks';
@@ -51,9 +49,8 @@ export interface CiToolDeps {
   repoFullName: string;
   origin: string;
   /**
-   * Write one file into the chat's checkout: what it says of the write (the
-   * file's diff), or the failure as the chat reads it. Without it there is
-   * no code_pipeline_write.
+   * invariant: answers what it says of the write (the file's diff), or the
+   * failure as the chat reads it. Without it there is no code_pipeline_write.
    */
   writeFile?: (
     path: string,
@@ -88,7 +85,6 @@ const definitionSchema = {
     'keyFiles}], commands (a shell script reading inputs and variables as $NAME).',
 };
 
-/** One block, as a chat reads it in a list. */
 export function blockLine(block: BuilderBlock): string {
   const { definition } = block;
   const where =
@@ -110,7 +106,7 @@ export function blockLine(block: BuilderBlock): string {
     .join('\n');
 }
 
-/** The secrets a pipeline's steps read, by name, from the blocks it uses (its own first). */
+/** invariant: by name, from the blocks the pipeline uses, its own first. */
 export function secretsOf(spec: PipelineSpec, blocks: BuilderBlock[]): string[] {
   const definitionOf = (key: string, version: number): BlockDefinition | null =>
     spec.blocks?.find((own) => own.key === key)?.definition ??
@@ -126,10 +122,10 @@ export function secretsOf(spec: PipelineSpec, blocks: BuilderBlock[]): string[] 
 }
 
 /**
- * What a chat must know of a branch with more than one deploy step, as its
- * host has it (pipeline.ts's bitbucketStage; GitHub has no stages): said in
- * code_pipeline_propose, so a chat does not turn a deploy block into a
- * plain step to keep an environment from being named twice.
+ * why: said in code_pipeline_propose, so a chat does not turn a deploy block
+ * into a plain step to keep an environment from being named twice. Each host
+ * has its own way with a branch of more than one deploy step (pipeline.ts's
+ * bitbucketStage; GitHub has no stages).
  */
 export const SEVERAL_DEPLOYS: Record<Host, string> = {
   bitbucket:

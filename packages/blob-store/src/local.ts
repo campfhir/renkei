@@ -1,15 +1,16 @@
 /**
- * A blob store on the local disk: one file per object under a directory,
- * its content type in a sidecar beside it. For development and the
- * Playwright suite, where there is no Azure and no emulator — uploads,
- * downloads, text extraction and retention then run end to end against
- * real bytes. Not for a deployment: nothing here is replicated, and the
+ * why: for development and the Playwright suite, where there is no Azure and no
+ * emulator: uploads, downloads, text extraction and retention then run end to
+ * end against real bytes.
+ *
+ * invariant: not for a deployment. Nothing here is replicated, and the
  * directory is whatever the environment said.
  *
- * An object written in blocks has each block as a file in `<object>.blocks/`
- * until the commit joins them into the object and removes the directory.
+ * invariant: one file per object, its content type in a sidecar beside it. An
+ * object written in blocks has each block as a file in `<object>.blocks/` until
+ * the commit joins them into the object and removes the directory.
  *
- * Keys are the store's own (`chat/<domain>/<uuid>`, keys.ts), so they
+ * security: keys are the store's own (`chat/<domain>/<uuid>`, keys.ts), so they
  * become paths as they are; anything that could step outside the root is
  * refused as NOT_FOUND rather than resolved.
  */
@@ -84,7 +85,7 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
     async putObjectStream(key, body, contentType) {
       const file = pathOf(key);
       if (!file) return err('NOT_FOUND' as const);
-      // Written beside it and moved into place, so a stream that fails
+      // why: written beside it and moved into place, so a stream that fails
       // half way leaves the key as it was.
       const partial = `${file}.${randomUUID()}.partial`;
       try {
@@ -137,7 +138,7 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
       if (!file) return err('NOT_FOUND' as const);
       const partial = `${file}.${randomUUID()}.partial`;
       try {
-        // Every block is looked for before anything is written.
+        // invariant: every block is looked for before anything is written.
         for (let index = 0; index < count; index += 1) {
           try {
             await stat(blockOf(file, index));
@@ -243,12 +244,12 @@ export function createLocalBlobStore(config: LocalBlobConfig): BlobStore {
 }
 
 /**
- * The file, or the bytes of it from `start` to `end` inclusive, as a web
- * stream, read as it is asked for: a slow reader holds the file back
- * rather than have it queue in memory. Node's `Readable.toWeb` returns
- * its own `ReadableStream<any>`, which the web app's DOM typing of the
- * contract does not accept; a stream built on the contract's own type
- * does.
+ * why: read as it is asked for, so a slow reader holds the file back rather
+ * than have it queue in memory.
+ *
+ * vendor: Node's `Readable.toWeb` returns its own `ReadableStream<any>`, which
+ * the web app's DOM typing of the contract does not accept; a stream built on
+ * the contract's own type does.
  */
 function webStreamOf(
   file: string,

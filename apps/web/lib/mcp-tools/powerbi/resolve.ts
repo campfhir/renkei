@@ -1,12 +1,11 @@
 /**
- * References as a person gives them — an id, or a name exactly as Power BI
- * shows it — resolved to the object. A name that matches more than one is
- * refused with the ids rather than guessed at: two workspaces may each
- * hold a "Sales" report, and answering from the wrong one is worse than
- * asking.
+ * why: a reference is an id, or a name exactly as Power BI shows it. A name
+ * that matches more than one is refused with the ids rather than guessed at:
+ * two workspaces may each hold a "Sales" report, and answering from the wrong
+ * one is worse than asking.
  *
- * Power BI keeps a person's own things in "My workspace", which has no id:
- * its reports, dashboards and models are at the API's root rather than
+ * vendor: Power BI keeps a person's own things in "My workspace", which has
+ * no id: its reports, dashboards and models are at the API's root rather than
  * under /groups/{id}. `scopePath` is that difference.
  */
 
@@ -20,7 +19,7 @@ import {
 } from './client';
 
 export interface Workspace {
-  /** '' for My workspace. */
+  /** invariant: '' for My workspace. */
   id: string;
   name: string;
   onCapacity: boolean;
@@ -34,12 +33,10 @@ export interface Named {
 
 export const MY_WORKSPACE: Workspace = { id: '', name: 'My workspace', onCapacity: false };
 
-/** Where a workspace's items are listed: under its group, or at the root for My workspace. */
 export function scopePath(workspace: Workspace): string {
   return workspace.id ? `/groups/${encodeURIComponent(workspace.id)}` : '';
 }
 
-/** A workspace's or an item's page in Power BI. */
 export function portalLink(workspace: Workspace, item?: { kind: string; id: string }): string {
   const base = `https://app.powerbi.com/groups/${workspace.id ? encodeURIComponent(workspace.id) : 'me'}`;
   return item ? `${base}/${item.kind}/${encodeURIComponent(item.id)}` : base;
@@ -49,7 +46,7 @@ export function workspaceOf(raw: Record<string, unknown>): Workspace {
   return { id: str(raw.id), name: str(raw.name), onCapacity: raw.isOnDedicatedCapacity === true };
 }
 
-/** Reports and models say `name`, dashboards `displayName`. */
+/** vendor: reports and models say `name`, dashboards `displayName`. */
 export function namedOf(raw: Record<string, unknown>): Named {
   return { id: str(raw.id), name: str(raw.name) || str(raw.displayName), raw };
 }
@@ -69,7 +66,6 @@ function pick<T extends { id: string; name: string }>(
   );
 }
 
-/** A workspace by id or exact name; "My workspace" (or "me") is the person's own. */
 export async function resolveWorkspace(
   context: PowerBiCallContext,
   access: PowerBiAccess,
@@ -95,7 +91,6 @@ const KIND_LABEL: Record<ItemKind, string> = {
   datasets: 'semantic model',
 };
 
-/** A report, dashboard or semantic model in a workspace, by id or exact name. */
 export async function resolveItem(
   context: PowerBiCallContext,
   access: PowerBiAccess,
@@ -114,7 +109,6 @@ export async function resolveItem(
   return pick(listed.values.map(namedOf), ref, `${what} in "${workspace.name}"`);
 }
 
-/** An installed app by id or exact name. */
 export async function resolveApp(
   context: PowerBiCallContext,
   access: PowerBiAccess,

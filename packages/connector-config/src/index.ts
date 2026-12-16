@@ -1,13 +1,15 @@
 /**
- * @renkei/connector-config — the organization's connector configuration, stored in
- * the database rather than the environment (RENKEI.md Decision #13: which
- * connectors an org runs, and with what credentials, is org-admin policy).
+ * why: which connectors an org runs, and with what credentials, is org-admin
+ * policy, so it is stored in the database rather than the environment
+ * (RENKEI.md Decision #13).
  *
- * Secrets are sealed with the deployment key in the same secretbox envelope
- * as provider grants; `settings` stays inspectable jsonb for everything
- * non-secret. Consumers cache reads briefly (see readConnectorConfigCached)
- * so per-event lookups don't turn into per-event queries — a config change
- * takes effect within the TTL, which beats a process restart.
+ * invariant: secrets are sealed with the deployment key in the same secretbox
+ * envelope as provider grants; `settings` stays inspectable jsonb for
+ * everything non-secret.
+ *
+ * why: consumers cache reads briefly (see readConnectorConfigCached) so
+ * per-event lookups don't turn into per-event queries. A config change takes
+ * effect within the TTL, which beats a process restart.
  */
 
 import { configCacheTtlMs as storeConfigCacheTtlMs, getDataStore } from '@renkei/db';
@@ -19,9 +21,9 @@ import { isRecord } from '@renkei/guards';
 export interface ConnectorConfig {
   connector: string;
   enabled: boolean;
-  /** Inspectable, non-secret configuration. */
+  /** invariant: non-secret and inspectable. */
   settings: Record<string, unknown>;
-  /** Decrypted secret values (tokens, webhook secrets). */
+  /** invariant: decrypted values (tokens, webhook secrets). */
   secrets: Record<string, string>;
 }
 
@@ -37,10 +39,10 @@ function readStringRecord(value: unknown): Record<string, string> {
 }
 
 /**
- * A connector's secrets are sealed bound to this purpose and the connector
- * name (audit R-04), so the blob opens only as this connector's row. Rows
- * sealed before still open (legacy v1/v2) until `rewrap --aad` or the next
- * admin save re-seals them.
+ * security: a connector's secrets are sealed bound to this purpose and the
+ * connector name (audit R-04), so the blob opens only as this connector's
+ * row. Rows sealed before still open (legacy v1/v2) until `rewrap --aad` or
+ * the next admin save re-seals them.
  */
 export function connectorSecretsAad(connector: string): string {
   return aadFor(AAD_PURPOSE.connectorConfig, connector);
@@ -113,20 +115,16 @@ interface CacheEntry {
 
 const configCache = new Map<string, CacheEntry>();
 
-/** How long a cached read is served before the database is asked again. */
 export const CONFIG_CACHE_TTL_MS = 60_000;
 
-/**
- * The cache's lifetime: CONFIG_CACHE_TTL_MS, unless RENKEI_CONFIG_CACHE_TTL_MS
- * names another (the browser suite sets 0; see configCacheTtlMs).
- */
+/** why: RENKEI_CONFIG_CACHE_TTL_MS overrides the default; the browser suite sets 0. */
 export function configCacheTtlMs(env: NodeJS.ProcessEnv = process.env): number {
   return storeConfigCacheTtlMs(CONFIG_CACHE_TTL_MS, env);
 }
 
 /**
- * Cached read for hot paths (per-event, per-delivery). Only successful reads
- * are cached — an error must not be remembered as "not configured".
+ * invariant: only successful reads are cached. An error must not be
+ * remembered as "not configured".
  */
 export async function readConnectorConfigCached(
   connector: string,
@@ -142,7 +140,6 @@ export async function readConnectorConfigCached(
   return result;
 }
 
-/** Drop a cached entry — used after setConnectorConfig and by tests. */
 export function invalidateConnectorConfigCache(connector?: string): void {
   if (!connector) configCache.clear();
   else configCache.delete(connector);

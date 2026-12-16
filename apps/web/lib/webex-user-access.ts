@@ -1,13 +1,13 @@
 /**
- * The caller's own WebEx OAuth access, by subject — the web-side twin of
- * the worker's resolver (apps/worker/src/handlers/webex-linked-user.ts).
- * Used by the all-spaces opt-in route, which registers webhooks as the
- * USER: no bot reads anything, so every WebEx capability stands on a
- * personal grant.
+ * why: the web-side twin of the worker's resolver
+ * (apps/worker/src/handlers/webex-linked-user.ts). The all-spaces opt-in
+ * route registers webhooks as the USER: no bot reads anything, so every
+ * WebEx capability stands on a personal grant.
  *
- * No token is read here (docs/delegate-key-design.md): the delegate says
- * whether the grant exists and what it recorded about the person, and
- * hands back a fetcher that attaches and refreshes the credential itself.
+ * security: no token is read here (docs/delegate-key-design.md). The
+ * delegate says whether the grant exists and what it recorded about the
+ * person, and hands back a fetcher that attaches and refreshes the
+ * credential itself.
  */
 
 import { WEBEX_USER } from '@renkei/provider-grants';
@@ -17,7 +17,7 @@ import { logger } from '@/lib/logger';
 
 export interface WebexUserAccess {
   accountId: string;
-  /** `fetch` on this person's WebEx grant; the delegate supplies the credential. */
+  /** invariant: `fetch` on this person's WebEx grant; the delegate supplies the credential. */
   auth: AuthedFetch;
   metadata: Record<string, unknown>;
 }
@@ -34,8 +34,8 @@ export async function resolveWebexUserAccess(subject: string): Promise<WebexUser
 }
 
 /**
- * The by-EMAIL variant — the knowledge gate identifies the acting user by
- * their verified email, not their subject; identities is the bridge.
+ * why: the knowledge gate identifies the acting user by their verified
+ * email, not their subject; identities is the bridge.
  */
 export async function resolveWebexUserAccessByEmail(
   email: string

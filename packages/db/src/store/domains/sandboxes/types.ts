@@ -1,9 +1,9 @@
 /**
- * Sandboxes (migration 180): the machines the orchestrator makes, one per
- * scope, and where each is in its life. The orchestrator
- * (packages/sandbox-orchestrator) is the only writer; every change of
- * state is a compare-and-set, so two orchestrators acting on one sandbox
- * agree on who did it.
+ * invariant: one sandbox per scope (migration 180). The orchestrator
+ * (packages/sandbox-orchestrator) is the only writer.
+ *
+ * why: every change of state is a compare-and-set, so two orchestrators
+ * acting on one sandbox agree on who did it.
  */
 export type SandboxKind = 'user' | 'agent' | 'space' | 'system';
 
@@ -19,29 +19,29 @@ export type SandboxState =
 
 export interface SandboxRecord {
   id: string;
-  /** The scope, as callers name it: a subject, `agent:<id>`, `code-space:<id>`, … */
+  /** invariant: the scope, as callers name it: a subject, `agent:<id>`, `code-space:<id>`, … */
   routeKey: string;
   kind: SandboxKind;
-  /** Which provider made it: `docker`, `azure`, … */
+  /** invariant: which provider made it: `docker`, `azure`, … */
   provider: string;
-  /** The provider's own name for the machine; null until it has made one. */
+  /** invariant: the provider's own name for the machine; null until it has made one. */
   providerId: string | null;
   state: SandboxState;
-  /** Where its worker answers while it runs. */
+  /** invariant: where its worker answers while it runs. */
   address: string | null;
-  /** Why it was removed or could not be made, when that was a failure. */
+  /** invariant: why it was removed or could not be made, when that was a failure. */
   error: string | null;
   createdAt: Date;
-  /** The last call made for the scope. */
+  /** invariant: the time of the last call made for the scope. */
   lastActiveAt: Date;
   stateChangedAt: Date;
-  /** When the provider was last asked and agreed with `state`. */
+  /** invariant: when the provider was last asked and agreed with `state`. */
   verifiedAt: Date;
-  /** Whom it serves: the subjects its data store calls are scoped to, in the order they were added. */
+  /** invariant: the subjects its data store calls are scoped to, in the order they were added. */
   subjects: string[];
   /**
-   * The orchestrator's commit when it made this sandbox (migration 202);
-   * null for one made before that was recorded, or by an orchestrator
+   * invariant: the orchestrator's commit when it made this sandbox (migration
+   * 202); null for one made before that was recorded, or by an orchestrator
    * that does not know its own.
    */
   build: string | null;
@@ -49,25 +49,23 @@ export interface SandboxRecord {
 
 export interface SandboxStore {
   /**
-   * Begin a sandbox for a scope: a `provisioning` row, unless the scope
-   * already has one that is not deleted — then null, and the caller reads
-   * that one instead.
+   * invariant: null when the scope already has a sandbox that is not deleted;
+   * the caller reads that one instead.
    */
   claim(input: {
     id: string;
     routeKey: string;
     kind: SandboxKind;
     provider: string;
-    /** The build making it; omitted or null when the orchestrator does not know its own. */
+    /** invariant: omitted or null when the orchestrator does not know its own build. */
     build?: string | null;
     at: Date;
   }): Promise<SandboxRecord | null>;
-  /** The scope's sandbox that is not deleted; null when it has none. */
+  /** invariant: live means not deleted. */
   live(routeKey: string): Promise<SandboxRecord | null>;
   get(id: string): Promise<SandboxRecord | null>;
   /**
-   * Move a sandbox from one of `from` to `to`, if it is still in one of
-   * them: true when this call moved it. `state_changed_at` and
+   * invariant: true only when this call moved it. `state_changed_at` and
    * `verified_at` become `at`; `providerId`, `address` and `error` change
    * only where given (null clears).
    */
@@ -80,22 +78,19 @@ export interface SandboxStore {
     address?: string | null;
     error?: string | null;
   }): Promise<boolean>;
-  /** A call was made for the scope: `last_active_at` moves forward to `at`, never back. */
+  /** invariant: `last_active_at` moves forward to `at`, never back. */
   touch(id: string, at: Date): Promise<void>;
   /**
-   * The sandbox serves this subject too: added to `subjects` unless it is
-   * there already, or the list is at `limit`. True when it is on the list
-   * afterwards.
+   * invariant: added unless it is there already, or the list is at `limit`.
+   * True when it is on the list afterwards.
    */
   allowSubject(id: string, subject: string, limit: number): Promise<boolean>;
-  /** The provider was asked and agrees with the row: `verified_at` becomes `at`. */
+  /** invariant: called once the provider was asked and agrees with the row. */
   verified(id: string, at: Date): Promise<void>;
   /**
-   * Sandboxes in one of `states`, optionally only those last active
-   * strictly before `lastActiveBefore` and/or whose state last changed
-   * strictly before `stateChangedBefore`, and/or made by a build other
-   * than `buildOtherThan` (one with no build recorded counts as another);
-   * least recently active first, then by id, at most `limit`.
+   * invariant: both time bounds are strict, and a sandbox with no build
+   * recorded counts as made by another build. Least recently active first,
+   * then by id.
    */
   list(input: {
     states: SandboxState[];
@@ -104,6 +99,6 @@ export interface SandboxStore {
     buildOtherThan?: string;
     limit: number;
   }): Promise<SandboxRecord[]>;
-  /** Drop `deleted` rows whose state last changed strictly before `before`; how many went. */
+  /** invariant: only rows whose state last changed strictly before `before` go. */
   purgeDeleted(before: Date): Promise<number>;
 }

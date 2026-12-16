@@ -1,11 +1,7 @@
 /**
- * A deployment report from a pipeline's deploy step (POST
- * /api/deployments/report; the step's command is @renkei/ci-blocks'
- * report.ts): the host's token says which repository is reporting
- * (oidc.ts), the code space whose builder wrote that repository's
- * pipeline is found by it, and the body says which environment, commit and
- * target, and how it went. What the token says wins over the body where
- * both say it (GitHub's commit, branch and run).
+ * security: the host's token says which repository is reporting (oidc.ts), and
+ * what the token says wins over the body where both say it (GitHub's commit,
+ * branch and run).
  */
 
 import { getDataStore, type CiDeploymentStatus } from '@renkei/db';
@@ -30,7 +26,6 @@ const STATUSES: CiDeploymentStatus[] = ['started', 'succeeded', 'failed'];
 const field = (body: Record<string, unknown>, name: string) =>
   typeof body[name] === 'string' ? body[name].trim() : '';
 
-/** The body a deploy step sends, checked; what is wrong with it otherwise. */
 export function readReportBody(
   value: unknown
 ): { ok: true; body: ReportBody } | { ok: false; error: string } {
@@ -107,9 +102,10 @@ export async function recordDeploymentReport(input: {
   if (!read.ok) return { ok: false, status: 400, error: read.error };
   const body = read.body;
 
-  // The spaces this repository reports for: those whose builder wrote a
-  // pipeline for it (the written ones first), then those a person took the
-  // report step for, for a pipeline written by hand (report-step.ts).
+  // invariant: the spaces this repository reports for, in order: those whose
+  // builder wrote a pipeline for it (the written ones first), then those a
+  // person took the report step for, for a pipeline written by hand
+  // (report-step.ts).
   const store = getDataStore();
   const pipelines = await store.ciPipelines.findByRepoKey(identity.host, identity.repoKey);
   const candidates = [
@@ -119,7 +115,7 @@ export async function recordDeploymentReport(input: {
       ...(await store.ciRepoKeys.spacesFor(identity.host, identity.repoKey)),
     ]),
   ];
-  // Among them, the first that has the environment reported; else the first, to say so.
+  // why: when none has the environment reported, the first is kept, to say so.
   let space: Awaited<ReturnType<typeof getSpaceRow>> = null;
   let known: { name: string } | undefined;
   for (const spaceId of candidates) {
@@ -152,8 +148,8 @@ export async function recordDeploymentReport(input: {
   const run = identity.host === 'github' ? (identity.run ?? body.run) : body.run;
   const commit = identity.host === 'github' ? (identity.sha ?? body.commit) : body.commit;
   const runId = `${identity.host}:${run ?? `at-${input.now.getTime()}`}`;
-  // What this run last reported for the environment: the same status said
-  // again (a step retried its report) is not a change.
+  // why: the same status said again (a step retried its report) is not a
+  // change.
   const before = (await store.ciDeployments.latest([space.id])).find(
     (d) => d.environment === known.name && d.runId === runId
   );
@@ -164,14 +160,15 @@ export async function recordDeploymentReport(input: {
     commitSha: commit.toLowerCase(),
     branch: identity.branch ?? body.branch,
     target: body.target,
-    // Without a run, each report is its own row, at its own instant.
+    // invariant: without a run, each report is its own row, at its own instant.
     runId,
     runUrl: runUrl(identity, space.repo.fullName, run),
     detail: body.detail,
     actor: identity.host === 'github' ? identity.actor : null,
     at: input.now,
   });
-  // A start reported after the end does not undo it, and is not a change.
+  // invariant: a start reported after the end does not undo it, and is not a
+  // change.
   const undone = before !== undefined && before.status !== 'started' && body.status === 'started';
   if (before?.status !== body.status && !undone) {
     await raiseChange({

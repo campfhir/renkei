@@ -9,10 +9,10 @@ describe('hostAdapterFor', () => {
   });
 
   it('dispatches Bitbucket for the ATLASSIAN_BITBUCKET provider-grants constant', () => {
-    // spaces.repo_provider is written as this exact constant
-    // (api/tenant/[tenantId]/code/spaces/route.ts) — a bare 'bitbucket'
-    // literal here previously made every real Bitbucket project's
-    // Pulls/Commits card read "host not supported".
+    // why: spaces.repo_provider is written as this exact constant
+    // (app/api/code/spaces/route.ts). A bare 'bitbucket' literal here once
+    // made every real Bitbucket project's Pulls/Commits card read "host not
+    // supported".
     expect(ATLASSIAN_BITBUCKET).toBe('atlassian-bitbucket');
     expect(hostAdapterFor(ATLASSIAN_BITBUCKET, context)).not.toBeNull();
   });

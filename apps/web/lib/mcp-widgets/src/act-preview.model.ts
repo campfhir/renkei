@@ -1,21 +1,10 @@
-/**
- * The act-preview card's rules (act-preview.ts, act-render.ts), with no DOM:
- * whether a result is a card at all, which of the card's words the person
- * may rewrite, exactly what the `_confirm` twin is called with, what the
- * card collapses to once decided, and what the model is told. The card
- * draws what these return and makes the calls; tested in
- * act-preview.model.test.ts.
- */
-
 import { asRecord } from '@renkei/guards';
 import type { ActCard, Editable } from './act-card';
 import type { DoneState } from './ui';
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/* Reading the payload                                                  */
-
-/** The card, if this is one; a result from an older server or an error is not. */
+/** invariant: null for a result from an older server or an error, which is not a card. */
 export function readCard(value: unknown): ActCard | null {
   const record = asRecord(value);
   if (record.kind !== 'act') return null;
@@ -25,10 +14,6 @@ export function readCard(value: unknown): ActCard | null {
   return record as unknown as ActCard;
 }
 
-/**
- * What a result that is not a card shows instead: its title (or "Action")
- * and the server's words (or a plain line). `text` is the result's text.
- */
 export function unpreparedCard(
   structuredContent: unknown,
   text: string
@@ -40,46 +25,40 @@ export function unpreparedCard(
 }
 
 /**
- * Where this card's decision is kept: keyed by the id minted for THIS card,
- * so a second preview of the same act never recalls the first one's
- * receipt. A card without an id keeps nothing ('').
+ * why: keyed by the id minted for THIS card, so a second preview of the
+ * same act never recalls the first one's receipt.
+ *
+ * invariant: a card without an id keeps nothing ('').
  */
 export function decisionKey(card: Pick<ActCard, 'previewId'>): string {
   return card.previewId ? `renkei-preview:${card.previewId}` : '';
 }
 
-/** The fields the card lets the person rewrite; anything else in `editable` is ignored. */
 export function editableFields(card: Pick<ActCard, 'editable'>): Editable[] {
   return Array.isArray(card.editable) ? card.editable : [];
 }
 
-/** The confirm button's word: the card's own label, else its verb, else "Confirm". */
 export function confirmLabel(card: Pick<ActCard, 'confirmLabel' | 'verb'>): string {
   return str(card.confirmLabel) || str(card.verb) || 'Confirm';
 }
 
-/* Words: read-only or a box                                            */
-
-/** How a block of words on the card is drawn. */
 export type WordsView =
   | { kind: 'none' }
   | { kind: 'read'; text: string }
   | {
       kind: 'edit';
-      /** The confirm argument the box writes. */
+      /** invariant: the confirm argument the box writes. */
       key: string;
       value: string;
-      /** The box's accessible name. */
+      /** invariant: the box's accessible name. */
       label: string;
-      /** A one-line input rather than a text area. */
+
       singleLine: boolean;
     };
 
 /**
- * Words the model drafted, as the card shows them: a box when the card
- * lists `key` as editable (even empty, so the person can write them), the
- * words read-only when it does not, and nothing when there are none to
- * read.
+ * why: a key the card lists as editable gets a box even when the words are
+ * empty, so the person can write them.
  */
 export function wordsView(
   editable: readonly Editable[],
@@ -100,13 +79,10 @@ export function wordsView(
   };
 }
 
-/* Confirm and cancel                                                   */
-
 /**
- * The `_confirm` twin's arguments: the model's proposal with each box the
- * card drew written over it (trimmed). An emptied box means "leave it as
- * the model proposed", never "send an empty required argument"; an
- * argument the model never proposed and the person left empty is not sent.
+ * invariant: an emptied box means "leave it as the model proposed", never
+ * "send an empty required argument"; an argument the model never proposed
+ * and the person left empty is not sent.
  */
 export function confirmArgs(
   card: Pick<ActCard, 'confirmArgs'>,
@@ -123,7 +99,6 @@ export function confirmArgs(
   return args;
 }
 
-/** What one decision leaves: the receipt, and the line the model is told. */
 export interface Decision {
   done: DoneState;
   modelContext: string;
@@ -132,10 +107,9 @@ export interface Decision {
 export type ConfirmOutcome = ({ ok: true } & Decision) | { ok: false; error: string };
 
 /**
- * What the twin's answer does. A refusal stays on the card as its words
- * (the buttons come back to try again); anything else collapses the card
- * to the answer's first line, with the links it named, and tells the model
- * the whole answer.
+ * invariant: a refusal does not decide the card: its words stay on it and
+ * the buttons come back to try again. The receipt is the answer's first
+ * line; the model is told the whole answer.
  */
 export function confirmOutcome(
   card: Pick<ActCard, 'title'>,
@@ -157,7 +131,7 @@ export function confirmOutcome(
   };
 }
 
-/** Cancel runs nothing: the receipt says so, and so does the line the model is told. */
+/** invariant: Cancel runs nothing. The receipt says so, and so does the line the model is told. */
 export function cancelDecision(card: Pick<ActCard, 'title'>): Decision {
   return {
     done: { icon: 'cancelled', headline: 'Cancelled', detail: 'Nothing changed.' },
@@ -165,12 +139,10 @@ export function cancelDecision(card: Pick<ActCard, 'title'>): Decision {
   };
 }
 
-/* When                                                                 */
-
 const WHEN = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
 
 /**
- * A date or date-time as the tool wrote it, kept on its own clock: the
+ * why: a date or date-time stays on the clock the tool wrote it in. The
  * parts land in a UTC Date only so they can be formatted back unchanged.
  */
 export function whenParts(text: string): { date: Date; hasTime: boolean } | null {
@@ -186,7 +158,7 @@ export function whenParts(text: string): { date: Date; hasTime: boolean } | null
 const clockOf = (date: Date) =>
   date.toLocaleTimeString('en', { hour: 'numeric', minute: '2-digit', timeZone: 'UTC' });
 
-/** "2026-10-21T14:00:00" → "Wed, Oct 21, 2026 · 2:00 PM", as written, with no zone conversion. */
+/** example: "2026-10-21T14:00:00" → "Wed, Oct 21, 2026 · 2:00 PM", as written, with no zone conversion. */
 export function formatWhen(text: string): string {
   const parts = whenParts(text);
   if (!parts) return text;
@@ -200,13 +172,11 @@ export function formatWhen(text: string): string {
   return parts.hasTime ? `${day} · ${clockOf(parts.date)}` : day;
 }
 
-/** The calendar day as written (the UTC day of `whenParts`'s Date), never the viewer's. */
+/** invariant: the calendar day as written (the UTC day of `whenParts`'s Date), never the viewer's. */
 const writtenDay = (date: Date) => date.toISOString().slice(0, 10);
 
 /**
- * An event's start and end as one line: an end on the same written day
- * reads as just its time; any other end is written out in full; no end, no
- * dash. "Same day" is the day as written — the viewer's own time zone
+ * invariant: "same day" is the day as written. The viewer's own time zone
  * plays no part, as nowhere else on the card.
  */
 export function eventSpan(start: string, end: string | undefined): string {

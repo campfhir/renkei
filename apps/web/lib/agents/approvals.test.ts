@@ -1,8 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The claim semantics the web feed and the MCP tools now share. What is
- * pinned here is the part that must not drift between them: who may decide,
- * who wins a race, and what a lost wake is allowed to be called.
+ * invariant: the web feed and the MCP tools share these claim semantics. Pinned
+ * here is the part that must not drift between them: who may decide, who wins a
+ * race, and what a lost wake is allowed to be called.
  */
 
 import { getDataStore, registerDataStore } from '@renkei/db';
@@ -45,7 +45,6 @@ const QUESTION_FORM = [
   { kind: 'field', name: 'the issue key', label: 'Which issue?', type: 'text', required: true },
 ];
 
-/** An agent_runs row's columns besides the ones a test names. */
 const RUN_DEFAULTS = {
   trigger_id: null,
   triggered_by_subject: null,
@@ -134,12 +133,12 @@ function fixture(cards: CardRow[]): SeedRows {
   };
 }
 
-/** The card as stored, read the way the feed reads it (every card here is alice's). */
+/** invariant: every card here is alice's. */
 function storedCard(cardId: string) {
   return getDataStore().actionableItems.findVisible('alice', cardId);
 }
 
-/** The store, except that every claim loses — someone decided in between. */
+/** example: every claim loses, as when someone decided in between. */
 function losingClaims() {
   const store = db.store;
   registerDataStore({
@@ -177,8 +176,8 @@ describe('listPendingApprovals', () => {
         card(25, { kind: 'question' }),
       ])
     );
-    // Owner-scoped by construction: someone else's approval must not be
-    // listed, because it must not be decidable either.
+    // security: owner-scoped by construction. Someone else's approval must not
+    // be listed, because it must not be decidable either.
     expect((await listPendingApprovals('alice')).map((row) => row.cardId)).toEqual([CARD]);
     expect(await listPendingApprovals('carol')).toEqual([]);
   });
@@ -217,7 +216,7 @@ describe('decideApproval', () => {
   });
 
   it('loses the race rather than overwriting a decision that already stands', async () => {
-    // The card passed the read, then the claim updated nothing: someone
+    // example: the card passed the read, then the claim updated nothing: someone
     // decided, or the sweep expired it, in between.
     await db.seed(fixture([card(21, {})]));
     losingClaims();
@@ -230,15 +229,16 @@ describe('decideApproval', () => {
   });
 
   it('calls a decision decided even when the wake was lost', async () => {
-    // The claim is durable and the approval sweep resumes the run. Reporting
-    // failure here would have the caller decide twice.
+    // why: the claim is durable and the approval sweep resumes the run.
+    // Reporting failure here would have the caller decide twice.
     await db.seed(fixture([card(21, {})]));
     const result = await decideApproval(producer(false), 'alice', {
       cardId: CARD,
       decision: 'decline',
     });
     expect(result).toEqual({ outcome: 'decided', decision: 'decline', runId: RUN, resumed: false });
-    // Who decided is read back from the result, the column the feed returns.
+    // invariant: who decided is read back from the result, the column the feed
+    // returns.
     expect(await storedCard(CARD)).toMatchObject({
       status: 'declined',
       result: { decidedBy: 'alice' },
@@ -268,7 +268,7 @@ describe('decideApproval', () => {
       comment: 'x'.repeat(10_001),
     });
     expect(result.outcome).toBe('comment-too-long');
-    // Nothing was written: an over-long comment must not half-decide.
+    // invariant: nothing was written: an over-long comment must not half-decide.
     expect((await storedCard(CARD))?.status).toBe('suggested');
   });
 });
@@ -375,8 +375,8 @@ describe('answerQuestion', () => {
       'Points',
       'Which comments?',
     ]);
-    // The claim is what makes an answer real; a rejected form must not
-    // have made one.
+    // invariant: the claim is what makes an answer real; a rejected form must
+    // not have made one.
     expect((await storedCard(QUESTION))?.status).toBe('suggested');
   });
 
@@ -388,8 +388,8 @@ describe('answerQuestion', () => {
     });
 
     expect(result).toEqual({ outcome: 'answered', runId: RUN_2, resumed: true });
-    // The reply IS the key/value pairs: what is stored reads the same as
-    // what was sent, and as what the run will bind.
+    // invariant: the reply is the key/value pairs: what is stored reads the same
+    // as what was sent, and as what the run will bind.
     expect((await storedCard(QUESTION))?.result).toEqual({
       answers: { 'the issue key': 'CIO-12', 'the points': '8', 'the comments': ['risk 2'] },
       decidedBy: 'alice',

@@ -37,7 +37,7 @@ export function postgresJiraSpaceTemplates(db: () => Kysely<DB>): JiraSpaceTempl
           ? base.where('id', '=', reference.id)
           : base.where('name_key', '=', reference.nameKey);
       const rows = await query.orderBy('id').execute();
-      // This site's first; the rest keep their id order.
+      // invariant: this site's first; the rest keep their id order.
       const here = rows.filter((row) => row.cloud_id === cloudId);
       const elsewhere = rows.filter((row) => row.cloud_id !== cloudId);
       return [...here, ...elsewhere].map(templateFromRow);

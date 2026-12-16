@@ -21,7 +21,7 @@ function upload(id: string, owner: string, extra: Record<string, unknown> = {}) 
     blob_key: `chat/test/${id}`,
     filename: 'scan.tiff',
     content_type: 'image/tiff',
-    // Past what a 32-bit column holds: a file of several terabytes.
+    // why: past what a 32-bit column holds: a file of several terabytes.
     size_bytes: '3298534883328',
     part_bytes: 67108864,
     part_count: 49152,
@@ -56,7 +56,7 @@ const fixture = {
   ],
 };
 
-/** completed_at is the completion's now(): only whether it is set is compared. */
+/** why: completed_at is the completion's now(), so only whether it is set is compared. */
 const settled = (record: UploadRecord | null) =>
   record ? { ...record, completedAt: record.completedAt !== null } : null;
 
@@ -145,7 +145,7 @@ export const uploadScenarios: Scenario<DataStore>[] = [
       settled(await store.uploads.complete(uid(99))),
       settled(await store.uploads.get(UPLOAD.open)),
       await store.uploads.parts(UPLOAD.open),
-      // Another upload's parts stay.
+      // invariant: another upload's parts stay.
       await store.uploads.parts(UPLOAD.bobs),
     ],
   },
@@ -160,7 +160,7 @@ export const uploadScenarios: Scenario<DataStore>[] = [
       settled(await store.uploads.abandon(uid(99))),
       await store.uploads.parts(UPLOAD.bobs),
       await store.uploads.parts(UPLOAD.open),
-      // An abandoned upload is not completed afterwards.
+      // invariant: an abandoned upload is not completed afterwards.
       settled(await store.uploads.complete(UPLOAD.bobs)),
     ],
   },

@@ -1,10 +1,3 @@
-/**
- * The attachment-payload and timeout hygiene helpers: base64 must decode
- * strictly (Buffer.from alone silently corrupts bad input), data: URL
- * prefixes are stripped as the schemas promise, and a caller-supplied abort
- * signal always beats the default deadline.
- */
-
 import {
   REQUEST_TIMEOUT_MS,
   base64LengthFor,
@@ -60,7 +53,7 @@ describe('base64LengthFor', () => {
   it('covers the 4/3 inflation plus prefix headroom', () => {
     const maxBytes = 20_971_520;
     const budget = base64LengthFor(maxBytes);
-    // A maximal payload with a data: prefix must fit under the budget.
+    // invariant: a maximal payload with a data: prefix must fit under the budget.
     expect(budget).toBeGreaterThanOrEqual(Math.ceil(maxBytes / 3) * 4);
     expect(budget - Math.ceil(maxBytes / 3) * 4).toBeGreaterThanOrEqual(24);
   });

@@ -1,13 +1,12 @@
 /**
- * Minimal Zoom API client, grant scoped. Live queries only — this
- * connector persists nothing itself.
+ * invariant: live queries only. This connector persists nothing itself.
  *
- * The credential is an `AuthedFetch` (@renkei/delegate-client): the
- * delegate worker holds the token and attaches the Authorization header,
- * refreshes it and retries a 401, so nothing here sees a token or sets a
- * Bearer of its own. Zoom access arrives two ways — a per-user grant, or a
- * webhook's short-lived download_token — and both reach this client as a
- * fetcher built by whoever holds the credential.
+ * security: the credential is an `AuthedFetch` (@renkei/delegate-client).
+ * The delegate worker holds the token and attaches the Authorization
+ * header, refreshes it and retries a 401, so nothing here sees a token or
+ * sets a Bearer of its own. Zoom access arrives two ways, a per-user grant
+ * or a webhook's short-lived download_token, and both reach this client as
+ * a fetcher built by whoever holds the credential.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -18,8 +17,8 @@ import { isRecord } from '@renkei/guards';
 
 const API_BASE = 'https://api.zoom.us/v2';
 /**
- * Bounds every call out to Zoom — see the identical comment in
- * connector-webex's client.ts. A transcript/recording download can
+ * why: an unbounded `fetch` hangs forever on an unreachable host (see
+ * connector-webex's client.ts). A transcript or recording download can
  * legitimately take longer than an API call, so it gets its own, longer
  * bound rather than sharing this one.
  */
@@ -27,15 +26,16 @@ const REQUEST_TIMEOUT_MS = 15_000;
 const DOWNLOAD_TIMEOUT_MS = 60_000;
 
 /**
- * Process-scoped, split by lane — see `LaneLimiter` in @renkei/rate-limit.
+ * invariant: every ZoomClient in this process shares these two buckets
+ * (`LaneLimiter` in @renkei/rate-limit).
  *
- * Background absorbs webhook floods and sweeps; interactive keeps a reserve
- * for work a person is waiting on, so a burst of ingestion cannot push a
- * live ACL check past the retrieval gate's budget and turn allowed results
- * into withheld ones.
+ * why: background absorbs webhook floods and sweeps; interactive keeps a
+ * reserve for work a person is waiting on, so a burst of ingestion cannot
+ * push a live ACL check past the retrieval gate's budget and turn allowed
+ * results into withheld ones.
  *
- * One pair for both API calls and downloads: both count against the same
- * Zoom app's rate limit.
+ * vendor: one pair for both API calls and downloads, because both count
+ * against the same Zoom app's rate limit.
  */
 const limiter = new LaneLimiter({
   interactive: { capacity: 20, refillPerSecond: 10 },
@@ -47,11 +47,11 @@ function optionalString(value: unknown): string | null {
 }
 
 /**
- * Encode a meeting id or uuid for a Zoom API path. Per Zoom's docs, a
- * meeting UUID that begins with '/' or contains '//' must be DOUBLE
- * URL-encoded, or Zoom's routing layer misparses the path and answers 404
- * for a meeting that exists. Plain numeric ids need no encoding; every
- * other uuid is single-encoded (they may contain '=', '+', etc.).
+ * vendor: per Zoom's docs, a meeting UUID that begins with '/' or contains
+ * '//' must be double URL-encoded, or Zoom's routing layer misparses the
+ * path and answers 404 for a meeting that exists. Plain numeric ids need
+ * no encoding; every other uuid is single-encoded (they may contain '=',
+ * '+', etc.).
  */
 export function encodeZoomMeetingId(idOrUuid: string): string {
   if (/^\d+$/.test(idOrUuid)) return idOrUuid;
@@ -69,7 +69,7 @@ export interface ZoomUser {
 }
 
 export class ZoomClient {
-  /** Set at construction, where the caller knows whether a person is waiting. */
+  /** why: set at construction, where the caller knows whether a person is waiting. */
   private readonly lane: RequestLane;
 
   constructor(
@@ -101,7 +101,7 @@ export class ZoomClient {
 
     if (response.status === 404) return err('NOT_FOUND' as const);
     if (!response.ok) {
-      // Zoom's own {code, message} names the cause — "Invalid access token,
+      // why: Zoom's own {code, message} names the cause — "Invalid access token,
       // does not contain scopes:[...]" beats a bare status every time.
       const bodyText = await response.text().catch(() => '');
       let detail = '';
@@ -113,7 +113,7 @@ export class ZoomClient {
           }`;
         }
       } catch {
-        // non-JSON body; the status alone will have to do
+        // why: a body that is not JSON adds nothing; the status alone will have to do.
       }
       return err('ZOOM_API_ERROR' as const, {
         message: `Zoom API ${response.status} for ${path}${detail}`,
@@ -128,10 +128,9 @@ export class ZoomClient {
   }
 
   /**
-   * Where a meeting's transcript can be downloaded from. 404 is a distinct
-   * outcome, not an error: transcripts lag the recording by minutes and never
-   * exist at all for meetings without cloud recording, so callers retry or
-   * skip rather than alarm.
+   * vendor: 404 is a distinct outcome, not an error. Transcripts lag the
+   * recording by minutes and never exist at all for meetings without cloud
+   * recording, so callers retry or skip rather than alarm.
    */
   async getMeetingTranscript(
     meetingIdOrUuid: string
@@ -150,10 +149,9 @@ export class ZoomClient {
   }
 
   /**
-   * Fetch the body behind a Zoom download URL (transcript VTT, etc.) through
-   * the grant's fetcher. Zoom's download hosts want the credential in the
-   * header, not a query parameter — the delegate attaches it — so this stays
-   * in the client rather than being a bare fetch at the call site.
+   * vendor: Zoom's download hosts want the credential in the header, not a
+   * query parameter. The delegate attaches it, so this stays in the client
+   * rather than being a bare fetch at the call site.
    */
   async downloadFromUrl(url: string): Promise<Result<string, 'ZOOM_API_ERROR'>> {
     await limiter.take(this.lane);
@@ -185,9 +183,10 @@ export class ZoomClient {
   }
 
   /**
-   * The AI Companion meeting summary. Returned as-is (unknown): Zoom is still
-   * reshaping this payload release to release, so the caller decides what to
-   * trust from it. 404 = no summary (feature off, or not generated yet).
+   * vendor: Zoom is still reshaping the AI Companion summary payload
+   * release to release, so it is returned as it came (unknown) and the
+   * caller decides what to trust from it. 404 means no summary: the
+   * feature is off, or it is not generated yet.
    */
   async getMeetingSummary(
     meetingId: string
@@ -197,11 +196,11 @@ export class ZoomClient {
     return ok(result.val);
   }
 
-  /** The token's own identity — how a grant is labeled and its host email learned. */
+  /** why: the token's own identity is how a grant is labeled and its host email learned. */
   async getMe(): Promise<Result<ZoomUser, 'ZOOM_API_ERROR'>> {
     const result = await this.get('/users/me');
     if (!result.ok) {
-      // /users/me always exists for a live token; a 404 here is an API
+      // vendor: /users/me always exists for a live token; a 404 here is an API
       // failure, not a missing resource.
       return err('ZOOM_API_ERROR' as const, { message: 'users/me lookup failed' });
     }

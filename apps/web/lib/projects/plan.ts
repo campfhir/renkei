@@ -1,13 +1,11 @@
 /**
- * A project as a screen shows it, and what is read off its plan: how it
- * is going, which milestone is next, how far along it is, and a line or
- * two on where things stand. Nothing here is stored — it is worked out
- * from the milestones and deliverables each time, against a `today` the
- * caller passes, so it is never out of step with the plan.
+ * why: nothing here is stored. It is worked out from the milestones and
+ * deliverables each time, against a `today` the caller passes, so it is
+ * never out of step with the plan.
  *
- * Days are `YYYY-MM-DD` and are calendar days: no zone is applied to
- * them, and they are written out the same way on the server and in the
- * browser.
+ * invariant: days are `YYYY-MM-DD` and are calendar days: no zone is
+ * applied to them, and they are written out the same way on the server
+ * and in the browser.
  */
 
 import type { ProjectFileView, RequestView } from './asking';
@@ -20,13 +18,13 @@ import type { UpdateView } from './updates';
 
 export interface MemberView {
   subject: string;
-  /** Their name, else their email, else the subject. */
+  /** invariant: their name, else their email, else the subject. */
   name: string;
   role: ProjectRole;
   note: string | null;
-  /** One of the people who say yes to the charter. */
+  /** invariant: true for one of the people who say yes to the charter. */
   sponsor: boolean;
-  /** Their rule here: work given to them goes straight to one of their bots. */
+  /** invariant: their rule here: work given to them goes straight to one of their bots. */
   botsLead: boolean;
 }
 
@@ -36,21 +34,19 @@ export interface DeliverableView {
   ownerSubject: string | null;
   status: DeliverableStatus;
   dueDate: string | null;
-  /** What done looks like, line by line. */
   doneWhen: DoneWhenItem[];
-  /** ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
+  /** invariant: ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
   handedInAt: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
-  /** The note it was sent back with; null once it is signed off. */
+  /** invariant: the note it was sent back with; null once it is signed off. */
   reviewNote: string | null;
-  /** The bot helping with it, one its owner brought in; null for none. */
+  /** invariant: the bot helping with it, one its owner brought in; null for none. */
   helperAgentId: string | null;
-  /** The keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
+  /** invariant: the keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
   tickets: string[];
 }
 
-/** The sign-off fields of a deliverable nobody has handed in or written a list for. */
 export const NOT_HANDED_IN = {
   doneWhen: [],
   handedInAt: null,
@@ -65,7 +61,7 @@ export interface MilestoneView {
   id: string;
   name: string;
   dueDate: string | null;
-  /** The day it was marked done, or null while it is open. */
+  /** invariant: the day it was marked done, or null while it is open. */
   doneOn: string | null;
   deliverables: DeliverableView[];
 }
@@ -75,27 +71,26 @@ export interface ProjectView {
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** The role of the person looking. */
+  /** invariant: the role of the person looking. */
   myRole: ProjectRole;
   members: MemberView[];
-  /** The bots people brought in to help them, in the order they came. */
+  /** invariant: in the order they came. */
   bots: ProjectBotView[];
   milestones: MilestoneView[];
-  /** The subjects of who says yes to the charter; empty until someone is named. */
+  /** invariant: subjects; empty until someone is named. */
   sponsors: string[];
-  /** How many of them a charter needs. */
   charterApproval: ApprovalRule;
-  /** The charter's versions, oldest first. Empty in a list of projects. */
+  /** invariant: oldest first. Empty in a list of projects. */
   charters: CharterView[];
-  /** What was asked for on it that the person looking may see, newest first. Empty in a list of projects. */
+  /** invariant: only what the person looking may see, newest first. Empty in a list of projects. */
   requests: RequestView[];
-  /** Its updates, newest first: the posted ones, and the draft for whoever may post it. Empty in a list of projects. */
+  /** invariant: newest first: the posted ones, and the draft for whoever may post it. Empty in a list of projects. */
   updates: UpdateView[];
-  /** The files it holds, oldest first. Empty in a list of projects. */
+  /** invariant: oldest first. Empty in a list of projects. */
   files: ProjectFileView[];
-  /** The SharePoint folder its documents are kept in; null while they are kept in Renkei. */
+  /** invariant: null while its documents are kept in Renkei. */
   folder: FolderView | null;
-  /** Why the charter and notes cannot be read or written right now; null when they can. */
+  /** invariant: why the charter and notes cannot be read or written right now; null when they can. */
   locked: string | null;
 }
 
@@ -113,7 +108,7 @@ export type MilestoneProgress = 'not_started' | 'in_progress' | 'done';
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const MS_PER_DAY = 86_400_000;
 
-/** A day as typed or sent, when it is a real calendar day. */
+/** invariant: null unless it is a real calendar day. */
 export function parseDay(value: unknown): string | null {
   if (typeof value !== 'string' || !DAY.test(value)) return null;
   const time = Date.parse(`${value}T00:00:00Z`);
@@ -121,16 +116,16 @@ export function parseDay(value: unknown): string | null {
   return new Date(time).toISOString().slice(0, 10) === value ? value : null;
 }
 
-/** The calendar day of an instant, in UTC. */
+/** invariant: in UTC. */
 export const dayOf = (instant: Date): string => instant.toISOString().slice(0, 10);
 
 const timeOf = (day: string): number => Date.parse(`${day}T00:00:00Z`);
 
-/** Whole days from `from` to `to`; negative when `to` is earlier. */
+/** invariant: whole days; negative when `to` is earlier. */
 export const daysBetween = (from: string, to: string): number =>
   Math.round((timeOf(to) - timeOf(from)) / MS_PER_DAY);
 
-/** "Fri, Dec 18", with the year when it is not `today`'s. */
+/** example: "Fri, Dec 18", with the year when it is not `today`'s. */
 export function dayLabel(day: string, today: string): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
@@ -141,7 +136,7 @@ export function dayLabel(day: string, today: string): string {
   }).format(timeOf(day));
 }
 
-/** "Dec 18": a day in a tight column. */
+/** example: "Dec 18", for a tight column. */
 export function shortDay(day: string, today: string): string {
   return new Intl.DateTimeFormat('en-US', {
     timeZone: 'UTC',
@@ -151,7 +146,7 @@ export function shortDay(day: string, today: string): string {
   }).format(timeOf(day));
 }
 
-/** How far off a day is, from today: "today", "tomorrow", "in 6 days", "3 days late". */
+/** example: "today", "tomorrow", "in 6 days", "3 days late". */
 export function dayDistance(day: string, today: string): string {
   const days = daysBetween(today, day);
   if (days === 0) return 'today';
@@ -163,7 +158,7 @@ export function dayDistance(day: string, today: string): string {
 export const allDeliverables = (project: Pick<ProjectView, 'milestones'>): DeliverableView[] =>
   project.milestones.flatMap((milestone) => milestone.deliverables);
 
-/** A milestone is done when it is marked done; under way once any of its work has started. */
+/** invariant: a milestone is done when it is marked done; under way once any of its work has started. */
 export function milestoneProgress(milestone: MilestoneView): MilestoneProgress {
   if (milestone.doneOn) return 'done';
   return milestone.deliverables.some((deliverable) => deliverable.status !== 'not_started')
@@ -171,7 +166,6 @@ export function milestoneProgress(milestone: MilestoneView): MilestoneProgress {
     : 'not_started';
 }
 
-/** The first milestone, in plan order, that is not done. */
 export const nextMilestone = (project: Pick<ProjectView, 'milestones'>): MilestoneView | null =>
   project.milestones.find((milestone) => !milestone.doneOn) ?? null;
 
@@ -188,8 +182,8 @@ export function doneCount(deliverables: readonly DeliverableView[]): DoneCount {
 }
 
 /**
- * How far along the whole plan is, 0 to 1: its deliverables done, or its
- * milestones done when it has no deliverables yet.
+ * invariant: 0 to 1: the plan's deliverables done, or its milestones done
+ * when it has no deliverables yet.
  */
 export function progress(project: Pick<ProjectView, 'milestones'>): number {
   const work = doneCount(allDeliverables(project));
@@ -200,7 +194,6 @@ export function progress(project: Pick<ProjectView, 'milestones'>): number {
   );
 }
 
-/** The day a deliverable is due: its own, else its milestone's. */
 const dueOf = (deliverable: DeliverableView, milestone: MilestoneView): string | null =>
   deliverable.dueDate ?? milestone.dueDate;
 
@@ -209,18 +202,15 @@ export interface Attention {
   milestoneId: string;
   deliverableId: string | null;
   name: string;
-  /** The day it was or is due. */
   dueDate: string;
 }
 
-/** Within this many days, a deliverable nobody has is worth saying so. */
+/** invariant: within this many days, a deliverable nobody has is worth saying so. */
 export const NO_OWNER_HORIZON_DAYS = 14;
 
 /**
- * What in the plan wants someone's eye today, in plan order: an open
- * milestone past its day, work past its day, and work due soon that
- * nobody has. A deliverable that is both late and nobody's is listed
- * once, as late.
+ * invariant: in plan order. A deliverable that is both late and nobody's
+ * is listed once, as late.
  */
 export function attention(project: Pick<ProjectView, 'milestones'>, today: string): Attention[] {
   const found: Attention[] = [];
@@ -255,9 +245,9 @@ export function attention(project: Pick<ProjectView, 'milestones'>, today: strin
 }
 
 /**
- * How a project is going. Done when every milestone is; needing
- * attention when something is past its day; still planning until
- * anything has started; on track otherwise.
+ * invariant: done when every milestone is; needing attention when
+ * something is past its day; still planning until anything has started;
+ * on track otherwise.
  */
 export function health(project: Pick<ProjectView, 'milestones'>, today: string): Health {
   const { milestones } = project;
@@ -271,18 +261,13 @@ export function health(project: Pick<ProjectView, 'milestones'>, today: string):
 
 const count = (n: number, one: string, many: string): string => `${n} ${n === 1 ? one : many}`;
 
-/** "5 people", or "5 people, 2 bots": who is on a project, counted. */
+/** example: "5 people", or "5 people, 2 bots". */
 export const peopleCount = (members: readonly unknown[], bots: readonly unknown[] = []): string =>
   [
     count(members.length, 'person', 'people'),
     ...(bots.length > 0 ? [count(bots.length, 'bot', 'bots')] : []),
   ].join(', ');
 
-/**
- * Where things stand, in a sentence or two written from the plan: how it
- * is going against its date, what is next and when, how much of that is
- * done, and what is late or nobody's.
- */
 export function standing(
   project: Pick<ProjectView, 'milestones' | 'targetDate'>,
   today: string

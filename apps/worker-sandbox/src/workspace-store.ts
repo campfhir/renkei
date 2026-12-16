@@ -1,9 +1,7 @@
 /**
- * Code workspaces — the `sandbox_workspaces` row that describes a checkout
- * whose bytes live on this worker's workspace volume (workspaces.ts),
- * through the data store (`sandboxWorkspaces`). Every read and write is
- * scoped by subject, the same no-cross-caller discipline as sandbox_files;
- * the sweep's walks are the ones that are not. Lifetimes are decided here.
+ * security: every read and write is scoped by subject, so no caller
+ * reaches another's row, the same discipline as sandbox_files. The sweep's
+ * walks are the only ones that are not.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -56,9 +54,9 @@ export async function insertWorkspace(
     repoFullName: string;
     branch: string;
     storageKey: string;
-    /** A worktree's base clone. */
+    /** invariant: set on a worktree only: its base clone. */
     parentId?: string;
-    /** A worktree is made by the request that asks for it: ready at once. */
+    /** why: a worktree is made by the request that asks for it: ready at once. */
     status?: WorkspaceStatus;
   }
 ): Promise<StoredWorkspace> {
@@ -80,7 +78,7 @@ export async function listWorkspaces(target: WorkspaceTarget): Promise<StoredWor
   return (await workspaces().list(target.subject)).map(toStored);
 }
 
-/** Clones (`worktrees: false`) or worktrees (`true`) the caller holds; the two are capped apart. */
+/** invariant: clones (`worktrees: false`) and worktrees (`true`) are counted apart, because the two are capped apart. */
 export async function countWorkspaces(
   target: WorkspaceTarget,
   options: { worktrees?: boolean } = {}
@@ -96,7 +94,6 @@ export async function getWorkspace(
   return record ? toStored(record) : undefined;
 }
 
-/** The clone finished (or did not); either way the row says so from now on. */
 export async function setWorkspaceStatus(
   id: string,
   status: WorkspaceStatus,
@@ -109,7 +106,6 @@ export async function setWorkspaceStatus(
   });
 }
 
-/** The worktrees hanging off a base clone. */
 export async function listWorktrees(
   target: WorkspaceTarget,
   parentId: string
@@ -118,8 +114,8 @@ export async function listWorktrees(
 }
 
 /**
- * Any use extends the lifetime: a workspace someone is working in is not
- * stale — and neither is the base clone a worktree hangs off, which the
+ * why: a workspace someone is working in is not stale, so any use extends
+ * its lifetime. Neither is the base clone a worktree hangs off, which the
  * worktree cannot outlive.
  */
 export async function touchWorkspace(
@@ -142,7 +138,6 @@ export async function deleteWorkspace(
   return record ? toStored(record) : undefined;
 }
 
-/** Rows past their expiry — the sweep removes each one's checkout, then the row. */
 export async function listExpiredWorkspaces(limit: number): Promise<StoredWorkspace[]> {
   return (await workspaces().listExpired(new Date(), limit)).map(toStored);
 }
@@ -151,13 +146,13 @@ export async function deleteWorkspaceById(id: string): Promise<void> {
   await workspaces().deleteById(id);
 }
 
-/** A workspace by id alone — the sweep's lookup of a worktree's base, across callers. */
+/** security: by id alone, across callers. For the sweep's lookup of a worktree's base. */
 export async function getWorkspaceById(id: string): Promise<StoredWorkspace | undefined> {
   const record = await workspaces().getById(id);
   return record ? toStored(record) : undefined;
 }
 
-/** A base clone's worktrees by its id alone, for the sweep. */
+/** security: by the base's id alone, across callers. For the sweep. */
 export async function listWorktreesOf(parentId: string): Promise<StoredWorkspace[]> {
   return (await workspaces().listWorktreesOf(parentId)).map(toStored);
 }

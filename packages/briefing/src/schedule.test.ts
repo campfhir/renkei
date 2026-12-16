@@ -14,7 +14,7 @@ const next = (prefs: BriefingTimes, now: string, zone = 'UTC') =>
   nextBriefingAt(prefs, utc(now), zone)?.toISOString();
 
 describe('nextBriefingAt', () => {
-  // 9 December 2026 is a Wednesday; New York is five hours behind UTC.
+  // why: 9 December 2026 is a Wednesday; New York is five hours behind UTC.
   it('is the morning time when the day has not got there yet', () => {
     expect(next(times(), '2026-12-09T10:00:00')).toBe('2026-12-09T12:30:00.000Z');
   });
@@ -44,7 +44,8 @@ describe('nextBriefingAt', () => {
   });
 
   it('follows the person across a daylight saving change', () => {
-    // New York springs forward on 14 March 2027: 7:30 is 11:30 UTC from then.
+    // why: New York springs forward on 14 March 2027: 7:30 is 11:30 UTC from
+    // then.
     expect(next(times({ weekdaysOnly: false }), '2027-03-13T19:00:00')).toBe(
       '2027-03-14T11:30:00.000Z'
     );

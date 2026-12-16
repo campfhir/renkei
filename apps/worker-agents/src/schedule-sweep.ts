@@ -1,16 +1,13 @@
 /**
- * Firing schedule triggers — the content_watches pattern with a stricter
- * fairness problem: N replicas of this process all sweep, and a trigger
- * must fire ONCE.
+ * invariant: N replicas of this process all sweep, and a trigger must fire
+ * once. Advance-then-fire under an optimistic lock: the UPDATE moves
+ * next_run_at forward only where it still equals the value this sweep
+ * observed, so exactly one replica wins each due row and only the winner
+ * creates the run. A lost race is silence, not an error.
  *
- * The answer is advance-then-fire under an optimistic lock: the UPDATE
- * moves next_run_at forward only where it still equals the value this
- * sweep observed, so exactly one replica wins each due row and only the
- * winner creates the run. A lost race is silence, not an error.
- *
- * The next occurrence is computed from NOW (not from the missed slot), so
- * a worker down over a weekend fires a daily schedule once on Monday, not
- * three times.
+ * why: the next occurrence is computed from now, not from the missed slot,
+ * so a worker down over a weekend fires a daily schedule once on Monday,
+ * not three times.
  */
 
 import { agentAttrs, getDataStore, type AgentFields } from '@renkei/db';
@@ -29,10 +26,9 @@ import { logger } from './logger';
 const MAX_PER_PASS = 25;
 
 /**
- * The org calendar a schedule opted into, as a blackout predicate. A
- * calendar that no longer exists resolves to "no blackouts" (with a warn)
- * rather than disabling the trigger: the schedule itself is intact, only
- * its holiday overlay is gone.
+ * why: a calendar that no longer exists resolves to "no blackouts" (with a
+ * warn) rather than disabling the trigger. The schedule itself is intact,
+ * only its holiday overlay is gone.
  */
 async function calendarDatesOf(calendarId: string, agent: AgentFields): Promise<BlackoutEntry[]> {
   const row = await getDataStore().scheduleCalendars.find(calendarId);
@@ -56,7 +52,7 @@ export function createScheduleSweep(producer: QueueProducer) {
     const due = await agents.listDueScheduleTriggers(new Date(), MAX_PER_PASS);
 
     for (const row of due) {
-      // parseScheduleConfig also reads the pre-042 single-recurrence shape,
+      // why: parseScheduleConfig also reads the pre-042 single-recurrence shape,
       // so a not-yet-migrated row still fires during a rolling deploy.
       const config = parseScheduleConfig(row.config);
       const agent = await agentAttrs(row.agentId);
@@ -82,8 +78,8 @@ export function createScheduleSweep(producer: QueueProducer) {
       try {
         next = computeNextRunForSchedule(config, new Date(), blackoutPredicate(calendarDates));
       } catch {
-        // Every rule came up dry (e.g. blackouts smother the walk): turn
-        // the trigger off with the reason instead of re-firing every sweep.
+        // why: every rule came up dry (e.g. blackouts smother the walk), so the
+        // trigger is turned off with the reason instead of re-firing every sweep.
         await agents.disableTrigger(
           row.triggerId,
           'No next occurrence could be found (check blackout dates); turned off.'
@@ -99,7 +95,8 @@ export function createScheduleSweep(producer: QueueProducer) {
         continue;
       }
 
-      // The optimistic lock: one replica advances the row, the rest lose.
+      // invariant: the optimistic lock. One replica advances the row, the rest
+      // lose.
       if (!(await agents.advanceScheduleTrigger(row.triggerId, observed, next))) continue;
 
       const result = await createAgentRun(
@@ -111,7 +108,8 @@ export function createScheduleSweep(producer: QueueProducer) {
           llmModelId: row.llmModelId,
           triggerId: row.triggerId,
           triggerKind: 'schedule',
-          // Just time/date, per spec: a schedule carries no other context.
+          // invariant: just time and date, per spec. A schedule carries no other
+          // context.
           initialState: { scheduledFor, timezone: config.timezone },
         },
         { log: (message, meta) => logger.debug(message, { ...agent, ...meta }) }

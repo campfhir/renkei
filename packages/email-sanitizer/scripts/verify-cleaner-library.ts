@@ -1,23 +1,18 @@
 /**
- * Ad-hoc: prove every script in the cleaner library still does what the
- * deleted built-in did.
+ * why: the cleaner library replaces heuristics that used to live in
+ * `clean/generic.ts` and a calendar cleaner beside it. The cases under
+ * `cleaner-library/cases/` are the original fixtures from that code, recovered
+ * verbatim, so a pass means the script reproduces the removed behaviour
+ * exactly, not merely something similar.
  *
- * These scripts replace heuristics that used to live in `clean/generic.ts`
- * and `clean/calendar.ts`. The cases under `cleaner-library/cases/` are the
- * original fixtures from that code, recovered verbatim — so a pass here
- * means the script reproduces the removed behaviour exactly, not merely
- * something similar.
+ * why: the scripts run through `runCleanerScript`, the real QuickJS sandbox
+ * with the real limits, because only that catches source that does not parse
+ * as a function, a regex that is fine in Node and absent in QuickJS, or a
+ * script that runs past the 250ms budget on a long body.
  *
- * It runs them through `runCleanerScript`, the real QuickJS sandbox with
- * the real limits, because that is the only way to catch the failures that
- * matter: source that does not parse as a function, a regex that is fine in
- * Node and absent in QuickJS, or a script that runs past the 250ms budget
- * on a long body. A script that passes here can be pasted into the admin
- * page and will behave the same way.
+ * example: pnpm --filter @renkei/email-sanitizer verify:cleaners
  *
- *   pnpm --filter @renkei/email-sanitizer verify:cleaners
- *
- * No database, no network, no tenant — nothing is installed by running it.
+ * invariant: no database, no network, no tenant. Running it installs nothing.
  */
 
 import { readFileSync, readdirSync } from 'node:fs';
@@ -26,7 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { runCleanerScript, validateCleanerScriptSource, compileCleanerScript } from '../src/index';
 import type { CleanerScriptKind } from '../src/index';
 
-// The package is ESM ("type": "module"), so there is no __dirname.
+// vendor: the package is ESM ("type": "module"), so there is no __dirname.
 const HERE = dirname(fileURLToPath(import.meta.url));
 const LIBRARY = join(HERE, 'cleaner-library');
 const CASES = join(LIBRARY, 'cases');
@@ -43,7 +38,6 @@ function isKind(value: unknown): value is CleanerScriptKind {
   return value === 'msg' || value === 'evt' || value === 'task';
 }
 
-/** A parsed case file, or a clear error naming the file that is wrong. */
 function isCase(value: unknown): value is Case {
   if (typeof value !== 'object' || value === null) return false;
   const record: Record<string, unknown> = { ...value };
@@ -71,14 +65,11 @@ function loadCases(): Case[] {
 }
 
 /**
- * A body far longer than any real message, built from the shapes each
- * script actually scans for.
- *
- * The budget is the failure mode these fixtures cannot show: every case
- * above is a few lines, so a script that backtracks badly still passes them
- * and then times out on a real forwarded thread. A timeout in production is
- * a recorded no-op — the message indexes UNCLEANED and the only trace is a
- * last_error on a row nobody is watching — so it is worth proving here.
+ * why: every case file is a few lines, so a script that backtracks badly still
+ * passes them and then times out on a real forwarded thread. A timeout in
+ * production is a recorded no-op: the message indexes uncleaned and the only
+ * trace is a last_error on a row nobody is watching. So this body is far
+ * longer than any real message, built from the shapes each script scans for.
  */
 function stressBody(): string {
   const block = [
@@ -97,13 +88,12 @@ function stressBody(): string {
 }
 
 async function main(): Promise<void> {
-  // Payloads are the NUMBERED files — the same convention .prettierignore
-  // and eslint.config.js carve out, and the order the README says to
-  // install them in. `cleaner-globals.d.ts` sits beside them as the ambient
-  // types they annotate against; it is source, not something to paste, and
-  // esbuild would reject it as an expression.
+  // invariant: payloads are the numbered files, the same convention
+  // .prettierignore and eslint.config.js carve out, and the order the README
+  // says to install them in. `cleaner-globals.d.ts` is source, not something to
+  // paste, and esbuild would reject it as an expression.
   //
-  // Anything else in the folder is named out loud rather than dropped
+  // why: anything else in the folder is named out loud rather than dropped
   // quietly, so a payload that misses the convention cannot slip through
   // unverified.
   const files = readdirSync(LIBRARY).filter((file) => file.endsWith('.ts'));
@@ -118,10 +108,10 @@ async function main(): Promise<void> {
     const written = readFileSync(join(LIBRARY, name), 'utf8');
     console.log(`\n${name}`);
 
-    // The library is TypeScript, and QuickJS is not. Everything below runs
-    // the STRIPPED output, which is what the save route stores and what
-    // production actually executes — verifying the annotated source would
-    // be verifying something no sandbox ever sees.
+    // why: the library is TypeScript, and QuickJS is not. Everything below runs
+    // the stripped output, which is what the save route stores and what
+    // production executes. Verifying the annotated source would be verifying
+    // something no sandbox ever sees.
     const built = await compileCleanerScript(written);
     if (!built.ok) {
       console.log(`  ✗ does not compile — ${built.detail ?? built.err.type}`);
@@ -131,9 +121,8 @@ async function main(): Promise<void> {
     const source = built.val.compiled;
     console.log('  ✓ compiles (types stripped)');
 
-    // Save-time check first: the admin page refuses a script that is not a
-    // function expression, so a library entry that would be rejected there
-    // must be caught here rather than at paste time.
+    // why: the admin page refuses a script that is not a function expression, so
+    // a library entry it would reject is caught here rather than at paste time.
     const valid = await validateCleanerScriptSource(source);
     if (!valid.ok) {
       console.log(`  ✗ does not parse as a function — ${valid.error}`);
@@ -144,8 +133,8 @@ async function main(): Promise<void> {
 
     const mine = cases.filter((entry) => entry.script === name);
     if (mine.length === 0) {
-      // Not fatal, but worth saying out loud: an unverified script in a
-      // library implies a guarantee the library is not making.
+      // why: not fatal, but an unverified script in a library implies a guarantee
+      // the library is not making.
       console.log('  ! no cases cover this script');
       continue;
     }

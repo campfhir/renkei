@@ -66,7 +66,7 @@ describe('a chat’s own tool answers', () => {
     });
     expect((await getDataStore().chats.get(two))?.toolPermissions).toBeNull();
     expect(await rememberChatToolAnswer(one, 'not a tool', 'allow')).toBeNull();
-    // Taking both back leaves the chat with nothing stored.
+
     await rememberChatToolAnswer(one, 'jira_create_issue', 'clear');
     await rememberChatToolAnswer(one, 'outlook_send_mail', 'clear');
     expect((await getDataStore().chats.get(one))?.toolPermissions).toBeNull();

@@ -56,7 +56,7 @@ const leaf = (token: LogQueryToken): FilterExpr => ({ type: 'filter', filter: to
 const and = (...nodes: FilterExpr[]): FilterExpr => ({ type: 'and', nodes });
 const or = (...nodes: FilterExpr[]): FilterExpr => ({ type: 'or', nodes });
 
-/** A level name the adapter does not know, past the type that would refuse it. */
+/** why: the type would refuse a level name the adapter does not know, so one is parsed past it. */
 function unknownLevel(): 'info' {
   return JSON.parse('"loud"');
 }

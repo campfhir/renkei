@@ -1,7 +1,7 @@
 /**
- * Whose name a bot's notes are filed under. A person's bot files them
- * under its owner's email; a bot the organization owns has no person
- * behind it, and files them under the organization's own subject.
+ * invariant: a person's bot files its notes under its owner's email; a bot the
+ * organization owns has no person behind it, and files them under the
+ * organization's own subject.
  */
 
 import { registerDataStore, resetDataStore } from '@renkei/db';
@@ -35,7 +35,8 @@ describe('noteOwnerOf', () => {
   });
 
   it("files an organization bot's notes under the organization, asking for no one's email", async () => {
-    // The fake throws on any call it was not given: no identity is read.
+    // why: the fake throws on any call it was not given, which shows no identity
+    // is read.
     registerDataStore(fakeDataStore({}));
     expect(await noteOwnerOf(ORGANIZATION_BOT_SUBJECT)).toBe(ORGANIZATION_BOT_SUBJECT);
   });

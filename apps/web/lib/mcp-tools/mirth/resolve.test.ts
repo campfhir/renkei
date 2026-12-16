@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Names ↔ ids: the resolution rules (exact id, exact name, folded name,
- * re-read on a miss, UUID pass-through, ambiguity refusals), the argument
- * sweep by name, instance references by name or environment, the legend,
- * the cached directory, and the server wrapper end to end.
- */
 
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { ConnectedInstance } from '@renkei/connector-mirth';

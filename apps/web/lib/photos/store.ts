@@ -1,16 +1,8 @@
-/**
- * Photos on the server: reading one to serve it, keeping one that was
- * sent, and the list of who has one that every page is handed
- * (app/(app)/layout.tsx). What a photo may be is photo.ts; where it is
- * kept is the data store's `photos` (migration 235).
- */
-
 import { NextResponse } from 'next/server';
 import { getDataStore, type PhotoOwner } from '@renkei/db';
 import { iconTypeOf } from '@renkei/connector-mcp/pure';
 import { MAX_PHOTO_BYTES, photoKey, photoTypeOf } from './photo';
 
-/** Why a sent photo was not kept, with the status that says so. */
 export type PhotoRefusal = { status: 400 | 413 | 415; error: string };
 
 const TOO_LARGE: PhotoRefusal = {
@@ -19,9 +11,8 @@ const TOO_LARGE: PhotoRefusal = {
 };
 
 /**
- * The picture in a request's body, checked: something was sent, it is
- * small, and its own bytes say it is a PNG, a JPEG or a WebP. The name
- * and type the browser sent with it are not read.
+ * security: a picture by its own bytes (a PNG, a JPEG or a WebP), and
+ * small. The name and type the browser sent with it are not read.
  */
 export async function photoFromRequest(
   request: Request
@@ -38,10 +29,12 @@ export async function photoFromRequest(
 }
 
 /**
- * An owner's photo as a response. It is somebody's file, served as a
- * picture and nothing else: its own type, `nosniff`, and a policy under
- * which it runs and loads nothing if opened on its own. The address
- * carries when the photo was set, so the browser may keep it for a day.
+ * security: it is somebody's file, served as a picture and nothing else:
+ * its own type, `nosniff`, and a policy under which it runs and loads
+ * nothing if opened on its own.
+ *
+ * why: the address carries when the photo was set, so the browser may keep
+ * it for a day.
  */
 export async function photoResponse(owner: PhotoOwner): Promise<NextResponse> {
   const photo = await getDataStore().photos.get(owner);
@@ -65,10 +58,10 @@ export async function photoResponse(owner: PhotoOwner): Promise<NextResponse> {
 }
 
 /**
- * Who has a photo, as the pages read it: `agent:<id>` or
- * `person:<subject>` to when it was set. Empty when the store cannot be
- * read: every face then shows its letters, which is what it showed before
- * there were photos.
+ * example: `agent:<id>` or `person:<subject>` to when it was set.
+ *
+ * why: empty when the store cannot be read: every face then shows its
+ * letters, which is what it showed before there were photos.
  */
 export async function photoIndex(): Promise<Record<string, string>> {
   try {

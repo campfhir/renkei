@@ -1,33 +1,37 @@
 /**
- * What the two kinds of model run behind a briefing are told.
+ * invariant: a DIGEST run reads one connector with that connector's read tools
+ * and reports, in plain text, what changed for the person. What it looks for is
+ * the connector's summary prompt: the default shipped here, or the
+ * organization's own wording for that connector. A connector with neither
+ * offers no summary.
  *
- * A DIGEST run reads one connector with that connector's read tools and
- * reports, in plain text, what changed for the person. What it looks for
- * is the connector's summary prompt: the default shipped here, or the
- * organization's own wording for that connector. A connector with
- * neither offers no summary.
- *
- * The MERGE run reads every digest and writes the briefing
- * (document.ts), sorted by what matters to the person. It names no tool
- * or product: Home says what needs them, not where it was found.
+ * invariant: the MERGE run reads every digest and writes the briefing
+ * (document.ts), sorted by what matters to the person. It names no tool or
+ * product: Home says what needs them, not where it was found.
  */
 
 import type { BriefingConnectorRule } from '@renkei/settings';
 
-/** One connector's summary: what the person would call what it holds, and what its digest looks for. */
 export interface ConnectorSummary {
-  /** "mail and calendar", "work items": never a product's name, so none reaches Home. */
+  /**
+   * invariant: never a product's name, so none reaches Home.
+   *
+   * example: "mail and calendar", "work items".
+   */
   label: string;
   lookFor: string;
-  /** The most tool calls its digest may make, where the usual DIGEST_TOOL_CALLS is too few. */
+  /**
+   * invariant: replaces DIGEST_TOOL_CALLS for this connector, where that is too
+   * few.
+   */
   toolCalls?: number;
 }
 
 /**
- * A connector's summary as the organization has it: none when there is no
- * built-in one or the organization keeps the connector out of briefings,
- * and the organization's own words for what to look for where it wrote
- * some. What the person would call it stays the built-in label.
+ * invariant: null when there is no built-in summary or the organization keeps
+ * the connector out of briefings. The organization's own words, where it wrote
+ * some, replace what to look for; what the person would call it stays the
+ * built-in label.
  */
 export function summaryFor(
   connector: string,
@@ -41,10 +45,13 @@ export function summaryFor(
   return rule.lookFor ? { ...shipped, lookFor: rule.lookFor } : shipped;
 }
 
-/** Tool calls one digest may make, unless its connector's summary says otherwise. */
+/**
+ * invariant: the most tool calls one digest may make, unless its connector's
+ * summary says otherwise.
+ */
 export const DIGEST_TOOL_CALLS = 8;
 
-/** The connectors that offer a summary, by capability key. */
+/** invariant: keyed by capability key. */
 export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
   microsoft: {
     label: 'mail and calendar',
@@ -89,7 +96,8 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
       'by when, and what others agreed to do for them. Read the notes or the summary first, ' +
       'and a transcript only where a meeting has neither. Leave out a meeting that settled ' +
       'nothing and asked nothing of them.',
-    // A note or a transcript is one call each: a day of meetings needs more than a handful.
+    // why: a note or a transcript is one call each: a day of meetings needs
+    // more than a handful.
     toolCalls: 24,
   },
   knowledge: {
@@ -126,30 +134,44 @@ export const CONNECTOR_SUMMARIES: Readonly<Record<string, ConnectorSummary>> = {
   },
 };
 
-/** What a digest run needs to know about the person and the moment. */
 export interface DigestFrame {
-  /** How the person is named: "Ada Lovelace". */
+  /** example: "Ada Lovelace". */
   person: string;
-  /** What the connector holds, as its summary names it: "mail and calendar". */
+  /**
+   * example: "mail and calendar", as the connector's summary names what it
+   * holds.
+   */
   label: string;
-  /** The connector's summary prompt: the organization's wording, or the default. */
+  /** invariant: the organization's wording, or the default. */
   lookFor: string;
-  /** The last briefing's time, as an ISO instant: what "since" means. */
+  /** invariant: the last briefing's time, as an ISO instant: what "since" means. */
   since: string;
-  /** Now, as an ISO instant, and the zone the person reads times in. */
+  /**
+   * invariant: `now` is an ISO instant; `timeZone` is the zone the person reads
+   * times in.
+   */
   now: string;
   timeZone: string;
-  /** The hours they are at work, as `HH:MM` in their zone: what "today" and "by end of day" mean. */
+  /**
+   * invariant: the hours they are at work, as `HH:MM` in their zone: what
+   * "today" and "by end of day" mean.
+   */
   workdayFrom: string;
   workdayTo: string;
-  /** The most tool calls this run may make. */
+
   toolCalls: number;
 }
 
-/** A digest's report is cut here before it is stored or merged. */
+/**
+ * invariant: a digest's report is cut to this many characters before it is
+ * stored or merged.
+ */
 export const DIGEST_CHARS = 4_000;
 
-/** The reply a digest gives when the connector has nothing for the person. */
+/**
+ * invariant: the reply a digest gives when the connector has nothing for the
+ * person.
+ */
 export const NOTHING_NEW = 'Nothing new.';
 
 export function digestSystemPrompt(frame: DigestFrame): string {
@@ -169,14 +191,12 @@ export function digestSystemPrompt(frame: DigestFrame): string {
   ].join('\n\n');
 }
 
-/** What the digest run is asked, as its one message. */
 export const DIGEST_TASK = 'Read what is new and write your report.';
 
-/** One connector's report, as the merge run reads it. */
 export interface DigestNote {
   label: string;
   report: string;
-  /** When it was read, as an ISO instant: an older one is from an earlier run. */
+  /** invariant: an ISO instant. An older one is from an earlier run. */
   generatedAt: string;
 }
 
@@ -203,9 +223,9 @@ export function mergeSystemPrompt(frame: {
 }
 
 /**
- * The notes, as the merge run's one message. A report is a model's words
- * about what tools returned, so it cannot be trusted to hold no closing
- * tag of its own: one is defused, and the note still ends where it ends.
+ * security: a report is a model's words about what tools returned, so it cannot
+ * be trusted to hold no closing tag of its own: one is defused, and the note
+ * still ends where it ends.
  */
 export function mergeTask(notes: readonly DigestNote[]): string {
   return notes

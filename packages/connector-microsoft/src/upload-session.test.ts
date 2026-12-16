@@ -1,20 +1,12 @@
-/**
- * The upload-session runner: chunks are 320KiB-multiples PUT sequentially
- * with correct Content-Range headers, no Authorization header and never
- * through the grant's fetcher, the final
- * chunk's response body is the created item, and a failed chunk cancels the
- * session (best-effort DELETE) instead of leaving it dangling.
- */
-
 jest.mock('./client', () => ({ graphRequest: jest.fn() }));
 
 import type { AuthedFetch } from '@renkei/delegate-client';
 import { graphUploadViaSession, UPLOAD_SESSION_CHUNK_BYTES } from './upload-session';
 
 /**
- * The grant's fetcher. graphRequest is mocked, so the session create never
- * reaches it — and the chunk PUTs must not either: the fetch installed below
- * is what they go through, and a call here would mean a chunk carried the
+ * security: graphRequest is mocked, so the session create never reaches
+ * this fetcher, and the chunk PUTs must not either. They go through the
+ * fetch installed below, and a call here would mean a chunk carried the
  * grant's credential to a pre-authorized URL.
  */
 const auth: AuthedFetch = Object.assign(
@@ -42,7 +34,7 @@ interface Put {
 
 let puts: Put[] = [];
 let deletes = 0;
-/** Status served per PUT index; default: 202 for non-final, 201 final. */
+/** invariant: unless a test replaces it, 202 for a non-final PUT and 201 for the final one. */
 let statusFor: (index: number, isFinal: boolean) => number = (_i, isFinal) => (isFinal ? 201 : 202);
 
 beforeEach(() => {
@@ -83,7 +75,7 @@ beforeEach(() => {
   });
 });
 
-const TOTAL = UPLOAD_SESSION_CHUNK_BYTES + 1234; // two chunks: one full, one tail
+const TOTAL = UPLOAD_SESSION_CHUNK_BYTES + 1234; // why: two chunks, one full and one tail
 
 describe('graphUploadViaSession', () => {
   it('PUTs sequential 320KiB-multiple chunks with ranges and no auth header', async () => {

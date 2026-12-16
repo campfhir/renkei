@@ -1,7 +1,6 @@
 /**
- * Preview cards for Jira Service Management: requests, customers, and the
- * Ops alert, schedule and maintenance acts (jsm_create_request has its own
- * hand-written card in jira-service-management/jsm.ts).
+ * why: jsm_create_request is not here: it has its own hand-written card in
+ * jira-service-management/jsm.ts.
  */
 
 import type { Names, PreviewBuilder } from './card';
@@ -12,18 +11,16 @@ const OPS = 'JSM Ops';
 
 const request = (key: string) => ref(key, 'Request');
 
-/** A person as the card says it: an email is already readable; an account id becomes a name. */
+/** why: an email is already readable; only an account id needs its looked-up name. */
 const who = (names: Names, value: unknown, generic = 'This person'): string =>
   text(value).includes('@') ? text(value) : nameOr(names, 'user', value, generic);
 
 const desk = (names: Names, id: unknown) =>
   ref(nameOr(names, 'desk', id, 'The service desk'), 'Service desk');
 
-/** `the alert “CPU high”`, or `the alert` when it could not be read. */
 const alertName = (names: Names, id: unknown): string =>
   named(names, 'alert', id) ? `the alert “${named(names, 'alert', id)}”` : 'the alert';
 
-/** Names for a list of ids, or a count when any is unknown ("2 integrations"). */
 function nameList(names: Names, kind: string, ids: string[], noun: string, plural: string): string {
   const found = ids.map((id) => named(names, kind, id));
   return found.every(Boolean) ? found.join(', ') : count(ids.length, noun, plural);

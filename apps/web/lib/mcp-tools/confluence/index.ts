@@ -1,12 +1,9 @@
 /**
- * Confluence MCP tools, over the caller's own delegated grant on the third
- * Atlassian app ("Renkei Confluence"). Split by resource area (spaces,
- * pages, blog posts, comments, labels, tasks, attachments, databases,
- * whiteboards, search, analytics) — mirrors the Jira tool directory's
- * split, since the tool count here is comparably large.
+ * why: split by resource area, as the Jira tool directory is, since the tool
+ * count here is comparably large.
  *
- * A tool whose required scope(s) the caller's grant does not carry is not
- * registered at all — the org may have narrowed the checkboxes, or the
+ * invariant: a tool whose required scope(s) the caller's grant does not carry
+ * is not registered at all. The org may have narrowed the checkboxes, or the
  * user narrowed their own connect. See confluenceScopeFor in ./scopes.ts.
  */
 

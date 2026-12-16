@@ -1,8 +1,8 @@
 /**
- * The reindex chain: a batch records its progress, enqueues the next link
- * on the same ordering key until the batch reports done, marks the run
- * finished, and — the deliberate departure from the ingest handlers —
- * marks the run FAILED with its reason instead of throwing into retry.
+ * invariant: a batch records its progress, enqueues the next link on the
+ * same ordering key until the batch reports done, and marks the run
+ * finished. The deliberate departure from the ingest handlers: it marks the
+ * run FAILED with its reason instead of throwing into retry.
  */
 
 jest.mock('@renkei/crypto', () => ({
@@ -46,11 +46,11 @@ const RUN = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0'
 const db = useTestDataStore();
 
 /**
- * A run row in the test's database, of any kind, with this status (none at all
- * for null). `run()` reads it back as the admin would; `pause()` lands an
- * admin's pause the way the route does — used to simulate one arriving
- * between this link's start-of-handler check and its end-of-handler
- * recheck.
+ * invariant: a null status means no run row at all.
+ *
+ * why: `pause()` lands an admin's pause the way the route does, to simulate
+ * one arriving between this link's start-of-handler check and its
+ * end-of-handler recheck.
  */
 async function seedRun(runId: string, status: string | null) {
   if (status) {
@@ -114,7 +114,6 @@ describe('reindex.batch', () => {
       event({ runId: RUN(1), kind: 'lexical' })
     );
 
-    // queued → running, then the tallies.
     expect(await run()).toMatchObject({ status: 'running', processed: 10, finishedAt: null });
     expect((await run())?.startedAt).not.toBeNull();
     expect(enqueue).toHaveBeenCalledWith(
@@ -128,8 +127,8 @@ describe('reindex.batch', () => {
   it('stops the chain without enqueuing when a pause lands mid-batch', async () => {
     const { run, pause } = await seedRun(RUN(2), 'running');
     mockLexical.mockImplementation(async () => {
-      // Simulate an admin's POST { action: 'pause' } landing while this
-      // batch is in flight — the handler's status recheck runs AFTER this.
+      // why: simulate an admin's POST { action: 'pause' } landing while this
+      // batch is in flight; the handler's status recheck runs AFTER this.
       await pause();
       return ok(outcome());
     });
@@ -139,8 +138,6 @@ describe('reindex.batch', () => {
       event({ runId: RUN(2), kind: 'lexical' })
     );
 
-    // The batch's own progress still landed, nothing marked the run failed
-    // or done, and the chain stops.
     expect(await run()).toMatchObject({ status: 'paused', processed: 10, finishedAt: null });
     expect(enqueue).not.toHaveBeenCalled();
   });
@@ -176,7 +173,7 @@ describe('reindex.batch', () => {
       event({ runId: RUN(4), kind: 'keywords', skip: ['jira X-0'] })
     );
 
-    // The handler hands its own skip set to the batch and grows it after,
+    // why: the handler hands its own skip set to the batch and grows it after,
     // so what the batch saw is asserted through the next link's payload.
     expect(mockKeywords).toHaveBeenCalledWith(
       expect.anything(),
@@ -222,8 +219,7 @@ describe('reindex.batch', () => {
     await expect(
       createKnowledgeReindexBatchHandler({ enqueue })(event({ runId: RUN(6), kind: 'embed' }))
     ).rejects.toThrow('429');
-    // No failure recorded, no progress written, no next link enqueued. The
-    // thrown error is what gets this link redelivered with backoff.
+    // why: the thrown error is what gets this link redelivered with backoff.
     expect(await run()).toMatchObject({ status: 'running', processed: 0, lastError: null });
     expect(enqueue).not.toHaveBeenCalled();
   });

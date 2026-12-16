@@ -1,10 +1,3 @@
-/**
- * A mockup request's promises: a call the model can make is parsed once,
- * the same way by the tool, the route and the thread; what is missing or
- * out of bounds is refused in words the model can act on; sizes are
- * clamped, not refused.
- */
-
 import { followsTheme, parseMockupRequest, type MockupRequest } from './request';
 
 const ok = { title: 'Settings', format: 'react', source: 'export default () => null;' };
@@ -92,7 +85,7 @@ describe('followsTheme', () => {
 
   it('is false for one designed for a white page, and for an svg', () => {
     expect(followsTheme(of({ source: '<p class="text-gray-900">x</p>' }))).toBe(false);
-    // "dark:" inside a word or a sentence is not a class.
+    // invariant: "dark:" inside a word or a sentence is not a class.
     expect(followsTheme(of({ source: '<p>The room was semidark: nobody spoke.</p>' }))).toBe(false);
     expect(
       followsTheme(of({ format: 'svg', source: '<svg viewBox="0 0 1 1" class="dark:x"/>' }))

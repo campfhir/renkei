@@ -1,32 +1,23 @@
 /**
- * The sandbox orchestrator's configuration, as the organization keeps it:
- * one row in `connector_configs` (`sandbox-orchestrator`), its secrets
- * sealed with the deployment key like every connector's
- * (docs/sandbox-orchestrator-design.md). An operator edits it on
- * Organization → Sandboxes; the orchestrator reads it and makes sandboxes
- * accordingly, and picks a change up without a restart.
+ * why: the one description of a valid orchestrator configuration
+ * (docs/sandbox-orchestrator-design.md). The admin routes parse a submitted
+ * form with it and the orchestrator reads the stored row with it, so the
+ * two cannot disagree.
  *
- * What is a setting and what is a secret:
+ * invariant: pure, with no database and no provider, and no defaults that
+ * only one side knows. Settings are stored as they are, including the NAMES
+ * of the variables every sandbox's worker is started with.
  *
- *  - settings (stored as they are): which provider makes sandboxes and
- *    where — the Azure sandbox group, or the Docker engine — the size of
- *    a sandbox, the idle rules, and the NAMES of the variables every
- *    sandbox's worker is started with;
- *  - secrets (sealed): the Azure service principal's client secret, and
- *    the VALUES of those variables (a delegate key, a sealing key). A
- *    secret is write-only: the page shows that one is stored, never what
- *    it is, and a blank field keeps it.
- *
- * This module is the one description of a valid configuration: the admin
- * routes parse a submitted form with it, and the orchestrator reads the
- * stored row with it, so the two cannot disagree. It is pure — no
- * database, no provider — and holds no defaults that only one side knows.
+ * security: the Azure service principal's client secret and the VALUES of
+ * those variables (a delegate key, a sealing key) are sealed with the
+ * deployment key. A secret is write-only: the page shows that one is
+ * stored, never what it is, and a blank field keeps it.
  */
 
 import { isRecord } from '@renkei/guards';
 import { withoutTrailingSlashes } from './slashes';
 
-/** The connector_configs key. */
+/** invariant: the row's key in `connector_configs`. */
 export const SANDBOX_ORCHESTRATOR_CONNECTOR = 'sandbox-orchestrator';
 
 export type SandboxProviderKind = 'azure' | 'docker';
@@ -35,35 +26,35 @@ export interface AzureSandboxSettings {
   subscriptionId: string;
   resourceGroup: string;
   sandboxGroup: string;
-  /** The group's region, e.g. `eastus2`. */
+  /** example: `eastus2`. */
   region: string;
-  /** The data-plane endpoint, when it is not the region's own. */
+  /** invariant: null is the region's own data-plane endpoint. */
   endpoint: string | null;
   /**
-   * The disk image sandboxes boot from, by its id in the group — or blank,
-   * the usual case: the orchestrator then has the group build one from
-   * `imageRepository` at its own commit and uses that, so a sandbox always
-   * runs the orchestrator's build (sandbox-orchestrator disk-image.ts).
-   * An id pins one image whatever the orchestrator's build.
+   * invariant: an image's id in the group, or blank, the usual case. Blank
+   * has the group build one from `imageRepository` at the orchestrator's
+   * own commit, so a sandbox always runs the orchestrator's build
+   * (sandbox-orchestrator disk-image.ts). An id pins one image whatever
+   * the orchestrator's build.
    */
   diskImage: string;
-  /** Where the group pulls the sandbox image from when `diskImage` is blank; the tag is the commit. */
+  /** invariant: read only when `diskImage` is blank; the tag is the commit. */
   imageRepository: string;
   cpu: string;
   memory: string;
   disk: string;
   suspendMode: 'Memory' | 'Disk';
-  /** The group's VNet connection sandboxes reach private resources through. */
+  /** invariant: the name of the group's VNet connection sandboxes reach private resources through. */
   vnetConnection: string | null;
-  /** How the worker's port is guarded: Microsoft Entra, or the sandbox's own key alone. */
+  /** security: `anonymous` leaves the worker's port guarded by the sandbox's own key alone. */
   portAuth: 'entra' | 'anonymous';
-  /** With Entra: the identities (emails or UPNs) allowed to call a worker. */
+  /** invariant: emails or UPNs; read only with Entra. */
   entraAllowed: string[];
-  /** Source ranges allowed to call a worker; any when empty. */
+  /** security: empty allows any source range to call a worker. */
   allowedCidrs: string[];
   /**
-   * The service principal the orchestrator signs in as. Both blank: the
-   * orchestrator's own managed identity.
+   * invariant: the service principal the orchestrator signs in as. Both
+   * null is the orchestrator's own managed identity.
    */
   tenantId: string | null;
   clientId: string | null;
@@ -71,46 +62,45 @@ export interface AzureSandboxSettings {
 
 export interface DockerSandboxSettings {
   image: string;
-  /** The engine; blank is the local socket. */
+  /** invariant: null is the local socket. */
   host: string | null;
-  /** Networks a sandbox joins; its address is read from the first. */
+  /** invariant: a sandbox's address is read from the first. */
   networks: string[];
-  /** Publish each worker's port on this host address instead. */
+  /** invariant: when set, each worker's port is published on this host address instead. */
   publishHost: string | null;
   suspend: 'stop' | 'pause';
-  /** Privileged sandboxes, so each can run its own container engine. A developer's machine only. */
+  /** security: privileged sandboxes, so each can run its own container engine. A developer's machine only. */
   nestedEngine: boolean;
   memoryMb: number;
-  /** 0 for no ceiling. */
+  /** invariant: 0 is no ceiling. */
   cpus: number;
-  /** The container's command, when the image's own is not wanted. */
+  /** invariant: null runs the image's own command. */
   command: string[] | null;
 }
 
 export interface SandboxOrchestratorSettings {
   provider: SandboxProviderKind;
   /**
-   * Where a sandbox reaches the orchestrator, as seen from inside a
-   * sandbox: for its sealed secrets and for every data store call (a
-   * sandbox has no database connection of its own).
+   * invariant: the orchestrator's address as seen from inside a sandbox.
+   *
+   * why: a sandbox has no database connection of its own, so it asks here
+   * for its sealed secrets and for every data store call.
    */
   callbackUrl: string;
   idleSuspendMinutes: number;
   idleEvictHours: number;
   azure: AzureSandboxSettings;
   docker: DockerSandboxSettings;
-  /** The variables every sandbox's worker is started with; values are secrets. */
+  /** invariant: names only; the values are secrets. */
   envNames: string[];
 }
 
-/** The secret a variable's value is stored under. */
 export function envSecretKey(name: string): string {
   return `env.${name}`;
 }
 
 export const AZURE_CLIENT_SECRET_KEY = 'azureClientSecret';
 
-/** The repository the sandbox image is pulled from unless the setup names another. */
 export const DEFAULT_SANDBOX_IMAGE_REPOSITORY = 'docker.io/scotteremiaroden/renkei-sandbox';
 
 export const DEFAULT_ORCHESTRATOR_SETTINGS: SandboxOrchestratorSettings = {
@@ -152,9 +142,9 @@ export const DEFAULT_ORCHESTRATOR_SETTINGS: SandboxOrchestratorSettings = {
 };
 
 /**
- * Variables a sandbox is never started with from here: the ones the
- * orchestrator sets itself for each sandbox, and the organization's own
- * encryption keys, which no sandbox may hold.
+ * security: a sandbox is never started with these from here. Some the
+ * orchestrator sets itself for each sandbox; the rest are the
+ * organization's own encryption keys, which no sandbox may hold.
  */
 const RESERVED_ENV = new Set([
   'SANDBOX_WORKER_API_KEY',
@@ -162,7 +152,7 @@ const RESERVED_ENV = new Set([
   'SANDBOX_ORCHESTRATED',
   'SANDBOX_INSTANCE_ID',
   'SANDBOX_ORCHESTRATOR_CALLBACK_URL',
-  // A sandbox holds no database connection: its worker's store calls go to the orchestrator.
+  // why: a sandbox holds no database connection; its worker's store calls go to the orchestrator.
   'DATABASE_URL',
   'TOKEN_ENCRYPTION_KEY',
   'TOKEN_ENCRYPTION_KEYS',
@@ -181,15 +171,17 @@ const CPU = /^\d{2,6}m$/;
 const SIZE = /^\d{1,6}(Mi|Gi)$/;
 const CIDR = /^(\d{1,3}\.){3}\d{1,3}\/\d{1,2}$/;
 const IDENTITY = /^[^\s@,]+@[^\s@,]+$/;
-/** A registry host, with its port when it has one. */
 const IMAGE_HOST = /^[a-z0-9][a-z0-9.-]{0,252}(:\d{1,5})?$/;
-/** One path component of a repository. */
 const IMAGE_PATH_PART = /^[a-z0-9][a-z0-9._-]{0,127}$/;
 
 /**
- * A registry path without a tag or digest — the commit is the tag — such
- * as docker.io/acme/renkei-sandbox. Checked part by part with patterns
- * that cannot backtrack, since the value comes from a form.
+ * invariant: a registry path without a tag or digest, because the commit
+ * is the tag.
+ *
+ * security: checked part by part with patterns that cannot backtrack,
+ * since the value comes from a form.
+ *
+ * example: docker.io/acme/renkei-sandbox
  */
 function isImageRepository(value: string): boolean {
   if (value.length > 255) return false;
@@ -221,7 +213,7 @@ function numberIn(value: unknown, fallback: number, min: number, max: number): n
   return Number.isFinite(parsed) && parsed >= min && parsed <= max ? parsed : null;
 }
 
-/** The settings of a stored row, with defaults for whatever it does not say. Never throws. */
+/** invariant: never throws; whatever the row does not say takes its default. */
 export function orchestratorSettingsOfRow(
   settings: Record<string, unknown>
 ): SandboxOrchestratorSettings {
@@ -269,20 +261,19 @@ export function orchestratorSettingsOfRow(
   };
 }
 
-/** What a submitted form asks to be stored. */
 export interface OrchestratorInput {
   enabled: boolean;
   settings: SandboxOrchestratorSettings;
-  /** The client secret typed; null keeps the stored one. */
+  /** invariant: null keeps the stored client secret. */
   azureClientSecret: string | null;
-  /** Each variable's value as typed; a name absent here keeps its stored value. */
+  /** invariant: a name absent here keeps its stored value. */
   envValues: Record<string, string>;
 }
 
 /**
- * A submitted form, checked: the input to store, or one sentence saying
- * what is wrong. Only the chosen provider's fields are required to be
- * complete; the other's are kept as they came.
+ * invariant: a string answer is one sentence saying what is wrong. Only
+ * the chosen provider's fields are required to be complete; the other's
+ * are kept as they came.
  */
 export function parseOrchestratorInput(body: unknown): OrchestratorInput | string {
   if (!isRecord(body)) return 'JSON body required';
@@ -326,7 +317,7 @@ export function parseOrchestratorInput(body: unknown): OrchestratorInput | strin
       return 'Each allowed identity is an email address or a user principal name.';
     }
     if (azure.portAuth === 'entra' && azure.entraAllowed.length === 0) {
-      // An empty list means everyone in the directory.
+      // vendor: an empty list means everyone in the directory.
       return 'With Microsoft Entra on the worker port, name the identity the orchestrator calls sandboxes as.';
     }
     if (azure.allowedCidrs.some((range) => !CIDR.test(range))) {
@@ -386,9 +377,9 @@ export function parseOrchestratorInput(body: unknown): OrchestratorInput | strin
 }
 
 /**
- * The secrets to store for an input, laid over the ones already stored:
- * a typed value replaces, a blank keeps, and a variable no longer named
- * is dropped. Answers a sentence when something required is missing.
+ * invariant: a typed value replaces the stored one, a blank keeps it, and
+ * a variable no longer named is dropped. A string answer is a sentence
+ * saying what required secret is missing.
  */
 export function mergeOrchestratorSecrets(
   input: OrchestratorInput,
@@ -412,7 +403,6 @@ export function mergeOrchestratorSecrets(
   return secrets;
 }
 
-/** What every sandbox's worker is started with, from a stored row. */
 export function orchestratorTemplateEnv(
   settings: SandboxOrchestratorSettings,
   secrets: Record<string, string>
@@ -425,13 +415,13 @@ export function orchestratorTemplateEnv(
   return env;
 }
 
-/** The configuration as the admin page shows it: every setting, and which secrets are stored. */
+/** security: what the admin page is given says which secrets are stored, never what they are. */
 export interface OrchestratorView {
   configured: boolean;
   enabled: boolean;
   settings: SandboxOrchestratorSettings;
   hasAzureClientSecret: boolean;
-  /** The variables whose values are stored. */
+  /** invariant: names only, of the variables whose values are stored. */
   envStored: string[];
 }
 

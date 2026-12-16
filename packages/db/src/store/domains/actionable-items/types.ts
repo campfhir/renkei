@@ -1,4 +1,3 @@
-/** One card on the actionable-item feed, as the feed and its routes read it. */
 export interface ActionableItemRecord {
   id: string;
   source: string;
@@ -6,12 +5,15 @@ export interface ActionableItemRecord {
   status: string;
   title: string;
   summary: string;
-  /** Parsed JSON, unread. */
+  /** invariant: parsed JSON, unread. */
   evidence: unknown;
   result: unknown;
   suggestedAction: unknown;
   runId: string | null;
-  /** The agent that raised it (`created_by_agent_id`), and that agent's name while it exists. */
+  /**
+   * invariant: `agentId` is the agent that raised it (`created_by_agent_id`);
+   * `agentName` is that agent's name while it exists.
+   */
   agentId: string | null;
   agentName: string | null;
   ownerSubject: string | null;
@@ -20,69 +22,73 @@ export interface ActionableItemRecord {
   archivedAt: Date | null;
 }
 
-/** A new card. `evidence` and `suggestedAction` are stored as JSON. */
+/** invariant: `evidence` and `suggestedAction` are stored as JSON. */
 export interface NewActionableItem {
   id: string;
   source: string;
-  /** Defaults to the column's own default when absent. */
+  /** invariant: absent takes the column's own default. */
   kind?: string;
   title: string;
   summary: string;
   evidence: unknown;
   suggestedAction: unknown;
-  /** Null: tenant-wide. */
+  /** invariant: null is tenant-wide. */
   ownerSubject: string | null;
   createdBy: string | null;
   createdByAgentId: string | null;
 }
 
 /**
- * The curated-card feed. "Visible to a subject" is one rule everywhere:
- * a card with no owner is tenant-wide, an owned card only its owner's.
- * Ids arrive from URLs; a malformed one is refused (22P02), as Postgres does.
+ * invariant: "visible to a subject" is one rule everywhere: a card with no
+ * owner is tenant-wide, an owned card only its owner's. Ids arrive from URLs; a
+ * malformed one is refused (22P02), as Postgres does.
  */
 export interface ActionableItemStore {
   /**
-   * The cards a subject can see, newest first (ties by id), `offset` then
-   * `limit`. Archived cards only with `includeArchived`.
+   * invariant: newest first (ties by id), `offset` then `limit`. Archived cards
+   * only with `includeArchived`.
    */
   listVisible(
     subject: string,
     options: { limit: number; offset?: number; includeArchived: boolean; status?: string }
   ): Promise<ActionableItemRecord[]>;
-  /** Put a card on the feed (`suggested`). */
+  /** invariant: a new card starts `suggested`. */
   create(card: NewActionableItem): Promise<void>;
   /**
-   * Change a card the subject owns, created over MCP (`created_by` set) and
-   * still `suggested`; returns how many rows changed (0: not theirs to change).
+   * invariant: only a card the subject owns, created over MCP (`created_by`
+   * set) and still `suggested`. Returns how many rows changed (0: not theirs to
+   * change).
    */
   updateOwnCreated(
     subject: string,
     id: string,
     patch: { title?: string; summary?: string; evidence?: unknown }
   ): Promise<number>;
-  /** Dismiss (and archive) the subject's own still-`suggested` card; returns rows changed. */
+  /**
+   * invariant: only the subject's own still-`suggested` card; dismissing also
+   * archives it. Returns rows changed.
+   */
   dismissOwn(subject: string, id: string): Promise<number>;
-  /** Archive the subject's own already-decided, unarchived card; returns rows changed. */
+  /** invariant: only the subject's own already-decided, unarchived card. Returns rows changed. */
   archiveOwnDecided(subject: string, id: string): Promise<number>;
-  /** One card, when the subject can see it. */
+  /** invariant: null when the subject cannot see it. */
   findVisible(subject: string, id: string): Promise<ActionableItemRecord | null>;
-  /** Archive a card (any status) as `by`, now. */
+  /** invariant: archives a card of any status. */
   archive(id: string, by: string): Promise<void>;
-  /** Clear a visible card's archive; returns how many rows changed (0: not visible). */
+  /** invariant: returns how many rows changed (0: not visible). */
   unarchive(subject: string, id: string): Promise<number>;
   /**
-   * Record a decision on a still-`suggested` card: `dismissed` (which also
-   * archives it, as `by`) or `approved`. Returns how many rows changed — 0
-   * when the card was no longer suggested.
+   * invariant: only a still-`suggested` card. `dismissed` also archives it, as
+   * `by`. Returns how many rows changed, 0 when the card was no longer
+   * suggested.
    */
   decide(id: string, by: string, decision: 'dismissed' | 'approved'): Promise<number>;
-  /** After an approved card ran: its final status and outcome. */
+  /** invariant: called after an approved card ran. */
   recordOutcome(id: string, status: string, result: unknown): Promise<void>;
   /**
-   * Lay the related-items enrichment into a still-`suggested` card's
-   * evidence object — `related` and `relatedElided` set, every other key
-   * kept. Returns how many rows changed (0: decided meanwhile, or gone).
+   * invariant: only a still-`suggested` card. `related` and `relatedElided` are
+   * set in its evidence object and every other key kept. Returns how many rows
+   * changed (0: decided meanwhile, or gone).
    */
   setRelatedEvidence(id: string, related: unknown[], relatedElided: unknown): Promise<number>;
 }

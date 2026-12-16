@@ -131,7 +131,7 @@ export function postgresChatThreads(db: () => Kysely<DB>): ChatThreadStore {
       await db().deleteFrom('chat_queued_sends').where('chat_id', '=', chatId).execute();
     },
     async interruptStaleTurns(staleBefore, error) {
-      // stale_since/stage are read from the pre-update row (the CTE), not
+      // why: stale_since/stage are read from the pre-update row (the CTE), not
       // the NOW() this same statement writes over it with.
       const stale = await sql<{
         id: string;

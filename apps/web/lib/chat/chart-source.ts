@@ -1,12 +1,8 @@
 /**
- * Where a chart's data comes from when the model does not hand over the
- * rows itself: a file of this chat or its space (CSV, TSV, or an Excel
- * sheet), or the table in the message the person just sent. The file is
- * read here, on the server, as the person; what comes back is the table
- * and a few words on where it is from, for the note under the chart.
+ * security: the file is read here, on the server, as the person.
  *
- * What a source may say, and which kind of file a name is, are pure and
- * tested in chart-source.test.ts; the reading is this file's.
+ * invariant: what a source may say, and which kind of file a name is, are
+ * pure and tested in chart-source.test.ts; the reading is this file's.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -27,7 +23,6 @@ import { listMessages } from './messages';
 import { latestUserPrompt } from './prompt-text';
 import { pickByName } from './sandbox-file-tools';
 
-/** The largest file read for a chart. */
 export const CHART_FILE_MAX_BYTES = 25 * 1_048_576;
 
 export type ChartSource =
@@ -39,7 +34,6 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/** A source as the tool is given it. */
 export function parseChartSource(input: unknown): ChartSourceParse {
   if (!isRecord(input)) return { ok: false, message: 'source must be an object.' };
   const attachmentId = text(input.attachmentId);
@@ -59,7 +53,7 @@ export function parseChartSource(input: unknown): ChartSourceParse {
 
 export type FileKind = 'delimited' | 'workbook';
 
-/** Which kind of table file a name and type say it is, or null for one that is neither. */
+/** invariant: null for a file that is no kind of table file. */
 export function fileKindOf(filename: string, contentType: string): FileKind | null {
   const name = filename.toLowerCase();
   if (/\.(csv|tsv|tab|txt)$/.test(name)) return 'delimited';
@@ -72,7 +66,6 @@ export function fileKindOf(filename: string, contentType: string): FileKind | nu
 export type ChartSourceRead =
   { ok: true; table: DataTable; origin: string } | { ok: false; message: string };
 
-/** The chat's own files, then its space's, oldest first within each. */
 async function filesOf(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
   if (!context.spaceId) return own;
@@ -136,7 +129,6 @@ async function readFile(
   return { ok: true, table: read.table, origin: file.filename };
 }
 
-/** The source's table, read as the person, and where it is from in a few words. */
 export async function readChartSource(
   context: LocalToolContext,
   source: ChartSource

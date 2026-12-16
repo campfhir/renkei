@@ -1,22 +1,20 @@
 /**
- * The delegate for the browser suite's server (RENKEI_E2E=1 on its own
- * database: @renkei/db's e2eDatabaseActive): the real delegate server
- * (apps/worker-delegate/src/embedded.ts) started inside this process on a
- * loopback port, so one server is the whole app a spec drives. The app
- * then reaches it exactly as a deployment reaches its own delegate — over
- * HTTP, at DELEGATE_WORKER_URL with DELEGATE_WORKER_API_KEY — so key
- * enrollment, chat keys and provider grants all run for real.
+ * why: the real delegate server (apps/worker-delegate/src/embedded.ts) runs
+ * inside this process on a loopback port, so one server is the whole app a spec
+ * drives. The app reaches it as a deployment reaches its own delegate, over
+ * HTTP at DELEGATE_WORKER_URL with DELEGATE_WORKER_API_KEY, so key enrollment,
+ * chat keys and provider grants all run for real.
  *
- * The environment names where it listens and the key it accepts
- * (playwright.config.ts passes a loopback URL, a key and
- * TOKEN_ENCRYPTION_KEY). Whatever it leaves out is made up here and
- * written back to process.env — but a dev server is best given all three:
- * `next dev` notices an environment that changed under it and rebuilds
- * (and reloads every open page) on the next compile.
+ * why: whatever the environment leaves out (playwright.config.ts passes a
+ * loopback URL, a key and TOKEN_ENCRYPTION_KEY) is made up here and written
+ * back to process.env. A dev server is best given all three: `next dev` notices
+ * an environment that changed under it and rebuilds, and reloads every open
+ * page, on the next compile.
  *
- * Only instrumentation.ts calls this, and only on the suite's database. A
- * deployment runs the delegate as its own process and never reaches this
- * module.
+ * invariant: only instrumentation.ts calls this, and only on the browser
+ * suite's database (RENKEI_E2E=1 on its own database: @renkei/db's
+ * e2eDatabaseActive). A deployment runs the delegate as its own process and
+ * never reaches this module.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -24,11 +22,11 @@ import { parseEncryptionKey } from '@renkei/crypto';
 import { startEmbeddedDelegate } from '@renkei/worker-delegate/embedded';
 import { logger } from '@/lib/logger';
 
-// register() re-runs on a dev recompile: one delegate per process.
+// why: register() re-runs on a dev recompile: one delegate per process.
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
 const globalMarks = globalThis as unknown as { __renkeiEmbeddedDelegateUrl?: string };
 
-/** A loopback port named by DELEGATE_WORKER_URL, or 0 (any free one) when it names none. */
+/** invariant: 0 means any free port, when DELEGATE_WORKER_URL names none. */
 function configuredPort(url: string | undefined): number {
   if (!url) return 0;
   const parsed = URL.canParse(url) ? new URL(url) : null;
@@ -39,7 +37,7 @@ function configuredPort(url: string | undefined): number {
 export async function startEmbeddedAppDelegate(): Promise<void> {
   if (globalMarks.__renkeiEmbeddedDelegateUrl) return;
 
-  // The org-wide secrets key seals connector secrets on the app side and
+  // why: the org-wide secrets key seals connector secrets on the app side and
   // opens them on the delegate's: one value for both.
   if (!process.env.TOKEN_ENCRYPTION_KEY) {
     process.env.TOKEN_ENCRYPTION_KEY = randomBytes(32).toString('base64');
@@ -54,10 +52,10 @@ export async function startEmbeddedAppDelegate(): Promise<void> {
     encryptionKey: encryptionKey.val,
     apiKey,
     port: configuredPort(process.env.DELEGATE_WORKER_URL),
-    // Warnings and errors only: the delegate logs every op at info, and
-    // `next dev` writes each server line into .next/dev/logs — a line per
-    // request a page makes is noise here (the access record itself is
-    // still kept, in delegate_access_events).
+    // why: warnings and errors only. The delegate logs every op at info, and
+    // `next dev` writes each server line into .next/dev/logs, so a line per
+    // request a page makes is noise here (the access record itself is still
+    // kept, in delegate_access_events).
     logger: {
       debug: () => {},
       info: () => {},
@@ -65,7 +63,7 @@ export async function startEmbeddedAppDelegate(): Promise<void> {
       error: (message, context) => logger.error(message, { component, ...context }),
     },
   });
-  // Read lazily by @renkei/delegate-client on its first call, in whichever
+  // why: read lazily by @renkei/delegate-client on its first call, in whichever
   // compilation graph makes it; written only when they differ.
   if (process.env.DELEGATE_WORKER_URL !== delegate.url) {
     process.env.DELEGATE_WORKER_URL = delegate.url;

@@ -1,28 +1,27 @@
 /**
- * Webhook self-management: Renkei holds the bot token, so Renkei — not an
- * operator with curl — is the right party to register its own webhooks and
- * notice when they rot. This is the "connectors silently rot" observability
- * concern from RENKEI.md made concrete for WebEx: webhooks can be deleted
- * out from under us, and WebEx flips persistently-failing ones to
- * `inactive`, after which events silently stop.
+ * why: Renkei holds the token, so Renkei, not an operator with curl, is
+ * the right party to register its own webhooks and notice when they rot.
+ * This is the "connectors silently rot" observability concern from
+ * RENKEI.md made concrete for WebEx.
  *
- * Two operations over the same matching logic:
- *  - inspect: read-only health report (the admin GET, and dashboards later)
- *  - ensure: reconcile toward the required set — create what's missing,
- *    recreate what's inactive or signing with the wrong secret, delete
- *    duplicates. Idempotent; a healthy tenant reconciles to "kept".
+ * vendor: webhooks can be deleted out from under us, and WebEx flips
+ * persistently failing ones to `inactive`, after which events silently
+ * stop.
  *
- * A webhook counts as healthy only if its status is active AND its secret
- * (when WebEx echoes it) matches the tenant's stored webhook secret — a
- * webhook signing with a stale secret delivers events Renkei rejects with
- * 401s, which is exactly the silent-rot failure mode.
+ * invariant: inspect is read-only. ensure is idempotent, and a healthy
+ * tenant reconciles to "kept".
+ *
+ * invariant: a webhook counts as healthy only if its status is active and
+ * its secret (when WebEx echoes it) matches the tenant's stored webhook
+ * secret. A webhook signing with a stale secret delivers events Renkei
+ * rejects with 401s, which is exactly the silent-rot failure.
  */
 
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 import type { WebexClient, WebexWebhook } from './client';
 
-/** The slice of the client this module needs — what tests stub. */
+/** why: only the slice of the client this module needs, which is what tests stub. */
 export type WebexWebhooksClient = Pick<
   WebexClient,
   'listWebhooks' | 'createWebhook' | 'deleteWebhook'
@@ -35,19 +34,18 @@ export interface RequiredWebhook {
 }
 
 /**
- * The one registration the user-token model needs: a no-roomId-filter
- * messages webhook on the USER's own OAuth token, covering every space
- * they are in — including ones they join later. (The old org-bot pair —
- * ambient ingestion + push-card actions — is gone with the bot itself.)
+ * vendor: a messages webhook with no roomId filter, on the user's own
+ * OAuth token, covers every space they are in, including ones they join
+ * later. It is the one registration the user-token model needs.
  */
 export const USER_SPACES_WEBHOOKS: readonly RequiredWebhook[] = [
   { resource: 'messages', event: 'created', name: 'Renkei all spaces' },
 ];
 
 /**
- * Strip trailing slashes by scanning from the end: the one-line regex
- * (`/\/+$/`) backtracks quadratically on a run of slashes that is not at
- * the very end, and this value comes from configuration.
+ * security: scans from the end, because the one-line regex (`/\/+$/`)
+ * backtracks quadratically on a run of slashes that is not at the very
+ * end, and this value comes from configuration.
  */
 function stripTrailingSlashes(value: string): string {
   let end = value.length;
@@ -55,14 +53,8 @@ function stripTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
-/** The per-user receipt endpoint an all-spaces webhook must target. */
-export function webexUserWebhookTargetUrl(
-  publicBaseUrl: string,
-  accountId: string
-): string {
-  return (
-    `${stripTrailingSlashes(publicBaseUrl)}/api/webhooks/webex/user/${encodeURIComponent(accountId)}`
-  );
+export function webexUserWebhookTargetUrl(publicBaseUrl: string, accountId: string): string {
+  return `${stripTrailingSlashes(publicBaseUrl)}/api/webhooks/webex/user/${encodeURIComponent(accountId)}`;
 }
 
 export type WebhookHealthState = 'ok' | 'missing' | 'inactive' | 'secret-mismatch' | 'duplicate';
@@ -72,7 +64,7 @@ export interface WebhookHealth {
   event: string;
   state: WebhookHealthState;
   webhookId: string | null;
-  /** WebEx's own status string, when a matching webhook exists. */
+  /** invariant: WebEx's own status string, when a matching webhook exists. */
   status: string | null;
 }
 
@@ -91,7 +83,7 @@ export interface WebhookRepair {
 }
 
 export interface WebhookReconciliation {
-  /** True when anything had to be created, recreated, or cleaned up. */
+  /** invariant: true when anything had to be created, recreated, or cleaned up. */
   changed: boolean;
   registrations: WebhookRepair[];
 }
@@ -105,15 +97,14 @@ function matches(hook: WebexWebhook, targetUrl: string, required: RequiredWebhoo
 }
 
 function isHealthy(hook: WebexWebhook, secret: string): boolean {
-  // A null echoed secret is indistinguishable from a matching one; only a
+  // why: a null echoed secret is indistinguishable from a matching one; only a
   // definite mismatch condemns the webhook.
   return hook.status === 'active' && (hook.secret === null || hook.secret === secret);
 }
 
 /**
- * Read-only health report against the required set. `secret` is the
- * tenant's stored webhook secret, used only for comparison — it never
- * appears in the report.
+ * security: `secret` is the tenant's stored webhook secret, used only for
+ * comparison. It never appears in the report.
  */
 export async function inspectWebexWebhooks(
   client: WebexWebhooksClient,
@@ -149,9 +140,9 @@ export async function inspectWebexWebhooks(
 }
 
 /**
- * Reconcile the bot's webhooks toward the required set. Any failure along
- * the way surfaces as WEBEX_API_ERROR so the caller retries the whole sweep
- * — every step is idempotent, so re-running after a partial repair is safe.
+ * why: any failure along the way surfaces as WEBEX_API_ERROR so the caller
+ * retries the whole sweep. Every step is idempotent, so running again
+ * after a partial repair is safe.
  */
 export async function ensureWebexWebhooks(
   client: WebexWebhooksClient,
@@ -206,8 +197,8 @@ export async function ensureWebexWebhooks(
 }
 
 /**
- * Delete every webhook pointing at a target — the opt-out path. Idempotent:
- * nothing to delete reconciles to deleted 0.
+ * invariant: the opt-out path. Idempotent: nothing to delete reconciles to
+ * deleted 0.
  */
 export async function deleteWebexWebhooksFor(
   client: WebexWebhooksClient,

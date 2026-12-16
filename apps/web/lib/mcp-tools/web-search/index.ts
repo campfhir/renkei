@@ -1,24 +1,23 @@
 /**
- * The `web_search` tool — public-web search through the org's Azure OpenAI
- * (or OpenAI) Responses API deployment and its built-in `web_search` tool,
- * which on Azure is Grounding with Bing.
+ * vendor: the Responses API's built-in `web_search` tool is, on Azure,
+ * Grounding with Bing.
  *
- * Why a tool rather than a model feature: Renkei hosts no models and the
+ * why: a tool rather than a model feature. Renkei hosts no models and the
  * chat/agent model may well be Claude, or a deployment without web access.
  * Routing search through one org-configured deployment means every caller
- * — an external MCP client, the first-party chat, an agent run — gets the
- * same search, under the same org policy (location, domain lists), paid
- * for on one key an admin can see.
+ * (an external MCP client, the first-party chat, an agent run) gets the
+ * same search, under the same org policy (location, domain lists), paid for
+ * on one key an admin can see.
  *
- * What leaves the building: the query string, and the location/domain
- * settings. Nothing from the caller's other tools, nothing about who is
- * asking — the provider sees a query, not a person. Microsoft's own terms
- * note that Grounding with Bing sits outside the Azure compliance
+ * security: what leaves the building is the query string and the
+ * location/domain settings. Nothing from the caller's other tools, nothing
+ * about who is asking: the provider sees a query, not a person. Microsoft's
+ * own terms note that Grounding with Bing sits outside the Azure compliance
  * boundary, which is why this is an org-provisioned connector an admin
  * switches on, never a default.
  *
- * Registration is I/O-free (the config is resolved per call), which the
- * tools page's enumerating server depends on — see registry.ts.
+ * invariant: registration is I/O-free (the config is resolved per call),
+ * which the tools page's enumerating server depends on. See registry.ts.
  */
 
 import { z } from 'zod';
@@ -40,7 +39,7 @@ export { WEB_SEARCH_CONNECTOR } from './config';
 const MAX_QUERY_CHARS = 2_000;
 const MAX_CALLER_DOMAINS = 20;
 
-/** Swappable for tests; production uses the real resolver and client. */
+/** why: swappable for tests; production uses the real resolver and client. */
 export interface WebSearchDeps {
   resolveConfig: () => Promise<WebSearchConfig | null>;
   search: (config: WebSearchConfig, request: WebSearchRequest) => Promise<WebSearchOutcome>;
@@ -84,9 +83,9 @@ const locationSchema = z
   );
 
 /**
- * The caller's domain narrowing, held within the org's allowlist when one
- * is set: a model may search a subset of what the org permits, never
- * beyond it. Returns the list to send, and the entries that were dropped.
+ * security: the caller's narrowing is held within the org's allowlist when
+ * one is set. A model may search a subset of what the org permits, never
+ * beyond it.
  */
 export function narrowDomains(
   requested: string[],
@@ -153,8 +152,8 @@ export function registerWebSearchTools(
         return errText(`"query" is too long (max ${MAX_QUERY_CHARS} characters).`);
       }
 
-      // Resolved per call, not captured at registration: an admin's key
-      // rotation or disable must bite within the config cache TTL, not
+      // why: resolved per call, not captured at registration. An admin's
+      // key rotation or disable must bite within the config cache TTL, not
       // whenever this caller's handler happens to be rebuilt.
       const config = await deps.resolveConfig();
       if (!config) {
@@ -200,8 +199,8 @@ export function registerWebSearchTools(
         ...(allowedDomains ? { allowedDomains } : {}),
       });
       if (!outcome.ok) {
-        // The key is the org's, so an auth failure is for the admin, not
-        // the caller — say so rather than echoing a bare 401.
+        // why: the key is the org's, so an auth failure is for the admin, not
+        // the caller. The text says so rather than echoing a bare 401.
         logger.warn("{caller}'s web search failed ({kind}); no results were returned: {message}", {
           component: 'mcp/web-search',
           ...callerFields(context),
@@ -270,7 +269,6 @@ export function registerWebSearchTools(
   );
 }
 
-/** Whether the org has provisioned web search — the registry's availability probe. */
 export async function webSearchConfigured(): Promise<boolean> {
   return (await resolveWebSearchConfig()) !== null;
 }

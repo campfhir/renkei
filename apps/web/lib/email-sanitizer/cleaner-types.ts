@@ -1,14 +1,12 @@
 /**
- * The `email` object, as TypeScript — what the editor autocompletes against.
+ * why: a declaration file kept as a string because Monaco takes extra libraries
+ * that way.
  *
- * This is a declaration file kept as a string because Monaco takes extra
- * libraries that way. It has one job and one hazard: it must describe the
- * object the sandbox ACTUALLY builds. An editor that autocompletes a field
- * the guest never receives is worse than no autocomplete at all, because
- * the script it helps you write fails silently in production — a script
- * error is a recorded no-op, so the message just indexes uncleaned.
- *
- * The source of truth is `CleanerScriptInput` and the JSON marshalling in
+ * invariant: it must describe the object the sandbox actually builds. An editor
+ * that autocompletes a field the guest never receives is worse than no
+ * autocomplete: the script it helps write fails silently in production, where a
+ * script error is a recorded no-op and the message indexes uncleaned. The
+ * source of truth is `CleanerScriptInput` and the JSON marshalling in
  * `packages/email-sanitizer/src/scripts/run.ts`. A field added there must be
  * added here, and `cleaner-types.test.ts` fails if the two drift.
  */
@@ -97,7 +95,7 @@ declare type CleanerScript = (email: CleanerEmail) => string;
 declare const item: CleanerEmail;
 `;
 
-/** Every field the editor claims exists, for the drift test to check. */
+/** invariant: every field the editor claims exists; the drift test checks it. */
 export const CLEANER_FIELDS: readonly string[] = [
   'text',
   'kind',
@@ -116,7 +114,7 @@ export const CLEANER_FIELDS: readonly string[] = [
   'isOnline',
 ];
 
-/** Fields that only a calendar invite really carries. */
+/** invariant: fields that only a calendar invite really carries. */
 export const CALENDAR_ONLY_FIELDS: readonly string[] = [
   'organizer',
   'attendees',
@@ -127,9 +125,8 @@ export const CALENDAR_ONLY_FIELDS: readonly string[] = [
 ];
 
 /**
- * Diagnostics the editor does not underline: "declared but never read" on
- * the one function being authored is noise, since nothing in the file
- * calls it, by design. The editor (script-editor.tsx) and the test that
- * type-checks scripts against `CLEANER_TYPES` both read this.
+ * why: "declared but never read" on the one function being authored is noise,
+ * since nothing in the file calls it, by design. The editor (script-editor.tsx)
+ * and the test that type-checks scripts against `CLEANER_TYPES` both read this.
  */
 export const CLEANER_IGNORED_DIAGNOSTICS: readonly number[] = [6133, 6196];

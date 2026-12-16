@@ -1,16 +1,13 @@
 /**
- * sandbox_render_chart — a chart or diagram from Mermaid text the model
- * wrote, drawn by the sandbox worker's own headless Chromium
- * (apps/worker-sandbox/src/charts.ts) and staged in the caller's scratch
- * space as a PNG, an SVG or a PDF. The same door as sandbox_render_document:
- * the model writes text, the worker produces the bytes, and from the
- * scratch space the file goes wherever a *_request_*_upload tool reaches
- * with sandbox_send_to_upload. The chat's own chat_write_chart
- * (apps/web/lib/chat/chart-tools.ts) renders the same way and attaches
- * the result to the chat directly instead.
+ * why: the same door as sandbox_render_document: the model writes Mermaid text,
+ * the worker's own headless Chromium produces the bytes
+ * (apps/worker-sandbox/src/charts.ts), and from the scratch space the file goes
+ * wherever a *_request_*_upload tool reaches with sandbox_send_to_upload. The
+ * chat's own chat_write_chart (apps/web/lib/chat/chart-tools.ts) renders the
+ * same way and attaches the result to the chat directly instead.
  *
- * Registered only where the organization has charts on and the worker
- * can draw them (@renkei/sandbox-client sandboxFeatures) — closed, never
+ * invariant: registered only where the organization has charts on and the
+ * worker can draw them (@renkei/sandbox-client sandboxFeatures): closed, never
  * open.
  */
 
@@ -27,7 +24,10 @@ import type { MCPToolContext } from '../common';
 import { errText, fileLine, targetOf, textResult } from './shared';
 import { sbChartStage, clientFailure } from '@/lib/sandbox/service-client';
 
-/** The one line both chart tools use to say what Mermaid text looks like. */
+/**
+ * invariant: both chart tools say what Mermaid text looks like with this one
+ * line.
+ */
 export const CHART_SYNTAX_HINT =
   'The source is Mermaid diagram text: the first line names the kind — ' +
   CHART_KINDS_HINT +

@@ -1,10 +1,10 @@
 import type { CoachMarkTour } from '../types';
 
 /**
- * The operator console — every tour here is for operators only, and each
- * greets the first visit to its area. An area's tour is pinned to the
- * control that makes the area what it is (the search box, the "+ New"
- * link, the master switch), so it belongs on that page and nowhere else.
+ * invariant: every tour here is for operators only, and each greets the first
+ * visit to its area. An area's tour is pinned to the control that makes the
+ * area what it is (the search box, the "+ New" link, the master switch), so
+ * it belongs on that page and nowhere else.
  */
 export const ORGANIZATION_TOURS: CoachMarkTour[] = [
   {
@@ -343,10 +343,12 @@ export const ORGANIZATION_TOURS: CoachMarkTour[] = [
       },
     ],
   },
-  // No tour for /admin/email-sanitizer: the page is unlinked from the
-  // Organization menu (mail is no longer indexed, so there is nothing for
-  // the sanitizer to clean) and a tour listed on the Tutorials page would
-  // be the one remaining door to it. Both go when the page is removed.
+  // why: no tour for /admin/email-sanitizer. The page is unlinked from the
+  // Organization menu (mail is no longer indexed, so there is nothing for the
+  // sanitizer to clean) and a tour listed on the Tutorials page would be the
+  // one remaining door to it.
+  //
+  // todo: both go when the page is removed.
   {
     id: 'admin-settings',
     area: 'Organization',

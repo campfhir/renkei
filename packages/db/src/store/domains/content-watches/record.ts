@@ -19,16 +19,16 @@ export function contentWatchFromRow(row: Selectable<ContentWatches>): ContentWat
   };
 }
 
-/** What a rebuild resets (updated_at aside, which each side stamps itself). */
+/** invariant: updated_at is not here; each side stamps it itself. */
 export const REBUILD_RESET = {
   cursor: null,
   total_items: 0,
   last_run_items: 0,
   sync_status: 'syncing',
   last_error: null,
-  // Null, not NOW(): the sweep treats never-synced watches as due
-  // immediately, so the rebuild starts on the next pass rather than
-  // waiting out a full interval.
+  // why: null, not NOW(): the sweep treats never-synced watches as due
+  // immediately, so the rebuild starts on the next pass rather than waiting out
+  // a full interval.
   last_synced_at: null,
 };
 

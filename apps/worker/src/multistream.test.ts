@@ -1,37 +1,18 @@
 /**
- * The synthetic multi-stream suite: the worker loops running concurrently
- * against the two real queues' semantics (@renkei/queue's in-memory
- * adapter — the same contract the Postgres tables implement), fed
- * interleaved WebEx, Zoom and Microsoft events with stubbed connector
- * clients and a controllable embeddings endpoint.
+ * why: the regression suite for the production incident that motivated Decision
+ * #20. The WebEx bot received messages.created events but never replied,
+ * because the single serial loop was wedged inside untimed embedding calls, and
+ * periodic timers drifted with it. The loops run against @renkei/queue's
+ * in-memory adapter, the same contract the Postgres tables implement.
  *
- * This is the regression suite for the production incident that motivated
- * Decision #20: the WebEx bot received messages.created events but never
- * replied, because the single serial loop was wedged inside untimed
- * embedding calls, and periodic timers drifted with it. Three scenarios
- * pin the properties that make that impossible now:
- *
- *   A (saturated) — with a slow embeddings endpoint, every message in both
- *     queues still reaches a terminal state, WebEx replies post within a
- *     latency bound the embedding backlog cannot stretch, each stream fans
- *     out exactly its expected knowledge jobs, and enrichment back-fills.
- *
- *   B (hung) — with an embeddings endpoint that never responds, WebEx
- *     events keep completing while the embedding job sits claimed,
- *     periodic timers keep firing on schedule, and releasing the hang as a
- *     failure lands the job in the real retry policy's backoff.
- *
- *   C (horizontal scale) — TWO embedding workers drain one queue: jobs
- *     sharing an ordering key never run concurrently or out of order,
- *     while different keys genuinely overlap. This is the property that
- *     lets the embedding worker scale to N instances.
+ * Scenario C, two embedding workers draining one queue, is the property that
+ * lets the embedding worker scale to N instances.
  */
 
-// The handlers read and write through a Postgres database of the test's own.
 jest.mock('@renkei/settings', () => ({
   getPublicBaseUrl: jest.fn(() => 'https://renkei.example.com'),
 }));
-// The knowledge layer reduced to its timing essence: every operation costs
+// why: the knowledge layer is reduced to its timing. Every operation costs
 // exactly what the scenario's embedder stub makes embed() cost.
 jest.mock('@renkei/knowledge', () => ({
   resolveEmbeddingProvider: jest.fn(),
@@ -76,8 +57,8 @@ jest.mock('@renkei/knowledge', () => ({
   ingestChunk: jest.fn(async () => ({ ok: true, val: undefined })),
 }));
 jest.mock('@renkei/email-sanitizer', () => ({
-  // The To Do path runs the organization's cleaner scripts over each task; none
-  // are configured here, so the text passes through.
+  // why: the To Do path runs the organization's cleaner scripts over each task;
+  // none are configured here, so the text passes through.
   applyCleanerScriptsToItem: jest.fn(async (inputs: { content: string }) => inputs.content),
   decodeBody: (value: string) => value,
   normalizeBody: (body: { content: string }) => body.content,
@@ -110,7 +91,8 @@ jest.mock('@renkei/connector-zoom', () => ({
   },
   vttToText: (vtt: string) => vtt,
   parseZoomWebhookPayload: (payload: unknown) => {
-    // A mock factory is hoisted above the imports: it loads what it uses.
+    // vendor: jest hoists a mock factory above the imports, so it loads what it
+    // uses.
     const { isRecord } = jest.requireActual<typeof import('@renkei/guards')>('@renkei/guards');
     const record = isRecord(payload) ? payload : {};
     const data = isRecord(record.data) ? record.data : {};
@@ -132,8 +114,8 @@ jest.mock('./handlers/zoom-access', () => ({
     hostEmail: 'host@example.com',
   })),
 }));
-// Worker-originated knowledge jobs flow into the embedding queue exactly as
-// the real enqueue produces them — ordering key included.
+// invariant: worker-originated knowledge jobs flow into the embedding queue
+// exactly as the real enqueue produces them, ordering key included.
 jest.mock('./enqueue', () => ({
   KNOWLEDGE_SOURCE: 'knowledge',
   enqueueKnowledgeEvent: (
@@ -142,12 +124,12 @@ jest.mock('./enqueue', () => ({
     orderingKey: string | null = null
   ) => mockEnqueueImpl(type, payload, orderingKey),
 }));
-// The worker's queue module reaches for Postgres; these suites bind the
-// loops to in-memory queues directly, so neuter the construction.
+// why: the worker's queue module reaches for Postgres. These suites bind the
+// loops to in-memory queues directly, so its construction is switched off.
 jest.mock('./queue', () => ({ eventsQueue: null, embeddingQueue: null }));
-// Domain-event publishing rides the events queue (null here). These suites
-// probe queue latency, not dispatch — record publishes and move on; the
-// dispatch handler has its own suite (handlers/domain-dispatch.test.ts).
+// why: domain-event publishing rides the events queue (null here). These suites
+// probe queue latency, not dispatch, which has its own suite
+// (handlers/domain-dispatch.test.ts).
 jest.mock('./domain-events', () => ({
   BODY_PREVIEW_CHARS: 1_024,
   isRecentMail: (receivedDateTime: string) => {
@@ -165,9 +147,9 @@ import type { WebexMessage } from '@renkei/connector-webex';
 import { contentEncryptionKey, encryptContent } from '@renkei/crypto';
 import { InMemoryQueue } from '@renkei/queue';
 
-// The knowledge-ingest handlers are strict about payload encryption; give
-// the whole suite a key before any of them run, and encrypt hand-built
-// job payloads with it.
+// why: the knowledge-ingest handlers are strict about payload encryption, so
+// the whole suite gets a key before any of them run, and hand-built job
+// payloads are encrypted with it.
 const suiteContentKey = randomBytes(32);
 process.env.CONTENT_ENCRYPTION_KEY = suiteContentKey.toString('base64');
 const encPayloadContent = (text: string): string => encryptContent(text, suiteContentKey);
@@ -186,7 +168,10 @@ import {
 import type { MicrosoftAccess } from './handlers/microsoft-access';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the handlers only pass it through to stubbed clients. */
+/**
+ * why: a stand-in is enough, since the handlers only pass the fetcher through
+ * to stubbed clients.
+ */
 const auth = authedFetch(async () => new Response(), 'test:tenant-1:acct-1');
 
 let mockEnqueueImpl: (
@@ -218,7 +203,6 @@ interface Embedder {
   embed(texts: readonly string[]): Promise<EmbedResult>;
 }
 
-/** Every embed call resolves ok after a fixed delay — a slow endpoint. */
 function slowEmbedder(delayMs: number): Embedder {
   return {
     embed: (texts) =>
@@ -227,9 +211,9 @@ function slowEmbedder(delayMs: number): Embedder {
 }
 
 /**
- * Embed calls hang until the test releases them — a wedged endpoint. After
- * release, later embed calls resolve immediately with the same result (the
- * endpoint stays broken rather than re-wedging), so loops can wind down.
+ * why: after release, later embed calls resolve immediately with the same
+ * result (the endpoint stays broken rather than re-wedging), so loops can wind
+ * down.
  */
 function hungEmbedder(): { embedder: Embedder; release: (result: EmbedResult) => void } {
   const pending: Array<(resolve: EmbedResult) => void> = [];
@@ -246,7 +230,6 @@ function hungEmbedder(): { embedder: Embedder; release: (result: EmbedResult) =>
   };
 }
 
-/** The one Microsoft inbox row the delta rounds advance, in the test's fresh database. */
 async function seedInbox(): Promise<void> {
   await db.seed({
     webhook_subscriptions: [
@@ -268,7 +251,7 @@ interface Handled {
   messageId: string;
 }
 
-/** The all-spaces watcher's client: fetch-only, message authored by SOMEONE ELSE. */
+/** invariant: fetch-only, with the message authored by someone else. */
 function webexClientStub() {
   return {
     getMessage: async (id: string) =>
@@ -297,8 +280,8 @@ function microsoftAccess(): MicrosoftAccess {
 }
 
 function registerAllHandlers(handled: Handled[]): void {
-  // The webex leg is the suite's LATENCY PROBE: handled timestamps stand in
-  // for the old bot replies — what matters is that interactive webex events
+  // why: the webex leg is the suite's latency probe. Handled timestamps stand
+  // in for the old bot replies: what matters is that interactive webex events
   // finish fast while the embedding queue is saturated or wedged.
   const webexHandler = createWebexUserMessageHandler({
     resolveAccess: async () => ({
@@ -317,13 +300,14 @@ function registerAllHandlers(handled: Handled[]): void {
     handled.push({ at: Date.now(), messageId: typeof payload.id === 'string' ? payload.id : '' });
   });
   registerHandler('zoom', 'recording.transcript_completed', createZoomTranscriptHandler());
-  // The real change-notification handler resolves its subscription row from
-  // the database before calling runSubscriptionSync; the row lookup is not
-  // what this suite exercises, so the wrapper hands the REAL sync a fixed
-  // row and the mocked delta round supplies the entries. The inbox row: the
-  // one Microsoft resource left (nothing in Outlook is indexed), which
-  // publishes the mail.received trigger per new message and feeds the
-  // embedding queue nothing — so the Microsoft stream is a third
+  // why: the real change-notification handler resolves its subscription row
+  // from the database before calling runSubscriptionSync. That lookup is not
+  // what this suite exercises, so the wrapper hands the real sync a fixed row
+  // and the mocked delta round supplies the entries.
+  //
+  // invariant: the inbox row is the one Microsoft resource left (nothing in
+  // Outlook is indexed). It publishes the mail.received trigger per new message
+  // and feeds the embedding queue nothing, so the Microsoft stream is a third
   // interactive-latency stream here, not a saturation source.
   registerHandler('microsoft', 'change-notification', async () => {
     await runSubscriptionSync(microsoftAccess(), {
@@ -392,8 +376,8 @@ function insertMicrosoft(events: InMemoryQueue): void {
     source: 'microsoft',
     type: 'change-notification',
     payload: { accountId: 'acct-1', subscriptionId: 'graph-sub-1' },
-    // Deliberately NO ordering key here: the suite wants the two delta
-    // rounds claimable concurrently.
+    // why: no ordering key on purpose. The suite wants the two delta rounds
+    // claimable concurrently.
   });
 }
 
@@ -409,7 +393,7 @@ beforeEach(async () => {
   embedding = new InMemoryQueue();
   registerAllHandlers(handled);
   mockEnqueueImpl = async (type, payload, orderingKey) => {
-    // Mirrors the real enqueueKnowledgeEvent's payload encryption too — the
+    // why: mirrors the real enqueueKnowledgeEvent's payload encryption too. The
     // consuming handlers are strict and would dead-letter plaintext, which
     // would read here as a drain failure instead of a crypto one.
     const keyResult = contentEncryptionKey();
@@ -424,10 +408,10 @@ beforeEach(async () => {
       );
     }
     await embedding.producer.enqueue({
-      // Mirrors the real enqueueKnowledgeEvent: the provider is a fairness
-      // LANE on the source. Hardcoding 'knowledge' here would leave this
-      // whole pipeline test proving something production never writes, and a
-      // dispatch regression on laned messages would sail through it.
+      // why: mirrors the real enqueueKnowledgeEvent, where the provider is a
+      // fairness lane on the source. Hardcoding 'knowledge' here would leave
+      // this whole pipeline test proving something production never writes, and
+      // a dispatch regression on laned messages would sail through it.
       source: typeof payload.provider === 'string' ? `knowledge:${payload.provider}` : 'knowledge',
       type,
       payload: encrypted,
@@ -464,7 +448,6 @@ describe('multi-stream: saturated embedding queue (Scenario A)', () => {
   it('processes every stream to terminal state while replies stay fast and enrichment back-fills', async () => {
     mockResolveEmbeddingProvider.mockResolvedValue(slowEmbedder(100));
 
-    // Interleaved arrival: webex, zoom, microsoft, webex, ...
     const insertTimes = new Map<string, number>();
     insertTimes.set('msg-1', insertWebex(events, 'msg-1'));
     insertZoom(events, 'uuid-1');
@@ -483,14 +466,13 @@ describe('multi-stream: saturated embedding queue (Scenario A)', () => {
       () => stopAll(loops, running)
     );
 
-    // (1) Every message in both queues reached a terminal state, none dead.
     expect(drained).toBe(true);
     expect(events.deadSnapshot()).toHaveLength(0);
     expect(embedding.deadSnapshot()).toHaveLength(0);
 
-    // (2) Every WebEx event finished fast, despite >0.9s of serial
-    // embedding-queue work queued behind the same arrivals. (The all-spaces
-    // handler only fetches and fans out — no capture side effects.)
+    // why: fast despite more than 0.9s of serial embedding-queue work queued
+    // behind the same arrivals. The all-spaces handler only fetches and fans
+    // out, with no capture side effects.
     expect(handled).toHaveLength(5);
     for (const done of handled) {
       const insertedAt = insertTimes.get(done.messageId);
@@ -498,11 +480,10 @@ describe('multi-stream: saturated embedding queue (Scenario A)', () => {
       expect(done.at - (insertedAt ?? 0)).toBeLessThan(1_000);
     }
 
-    // (3) Fan-out accounting: 3 zoom ingests — all processed. Nothing else
-    // feeds the embedding queue: WebEx's bot capture pipeline is gone
-    // (webex_capture_message is a deliberate tool), and nothing in Outlook
-    // is indexed — the two Microsoft rounds published 2 × 2 mail.received
-    // triggers and enqueued nothing.
+    // why: 3 zoom ingests, and nothing else feeds the embedding queue. WebEx's
+    // bot capture pipeline is gone (webex_capture_message is a deliberate
+    // tool), and nothing in Outlook is indexed: the two Microsoft rounds
+    // published 2 × 2 mail.received triggers and enqueued nothing.
     const jobs = embedding.snapshot();
     const byType = (type: string) => jobs.filter((row) => row.type === type);
     expect(byType('ingest.object')).toHaveLength(3);
@@ -521,7 +502,6 @@ describe('multi-stream: hung embedding queue (Scenario B)', () => {
     const hung = hungEmbedder();
     mockResolveEmbeddingProvider.mockResolvedValue(hung.embedder);
 
-    // Seed the embedding queue directly with an ingest and let it wedge.
     await embedding.producer.enqueue({
       source: 'knowledge',
       type: 'ingest.object',
@@ -546,7 +526,6 @@ describe('multi-stream: hung embedding queue (Scenario B)', () => {
       );
       expect(claimed).toBe(true);
 
-      // The hang is in progress. Interactive traffic must be unaffected.
       const ticksAtHangStart = ticks;
       const insertTimes = new Map<string, number>();
       for (const id of ['msg-a', 'msg-b', 'msg-c']) {
@@ -558,29 +537,28 @@ describe('multi-stream: hung embedding queue (Scenario B)', () => {
         const insertedAt = insertTimes.get(done.messageId);
         expect(done.at - (insertedAt ?? 0)).toBeLessThan(1_000);
       }
-      // ...and the wedged job is STILL processing while all that happened.
+
       expect(embedding.snapshot()[0]?.status).toBe('processing');
 
-      // Timers kept their cadence during the hang: the 50ms probe keeps
-      // firing while the embedding job stays wedged — the drift the
-      // original incident showed cannot recur.
+      // why: the 50ms probe keeps firing while the embedding job stays wedged,
+      // so the timer drift the original incident showed cannot recur.
       const ticked = await waitUntil(() => ticks >= ticksAtHangStart + 3, 2_000);
       expect(ticked).toBe(true);
       expect(embedding.snapshot()[0]?.status).toBe('processing');
 
-      // Release the hang as a failure: the job lands back in 'pending'
-      // with the real policy's backoff, not lost and not stuck.
+      // invariant: released as a failure, the job lands back in 'pending' with
+      // the real policy's backoff, not lost and not stuck.
       hung.release({ ok: false, err: { type: 'EMBEDDING_FAILED' } });
       const failed = await waitUntil(() => embedding.snapshot()[0]?.status === 'pending', 2_000);
       expect(failed).toBe(true);
       const row = embedding.snapshot()[0]!;
       expect(row.attempts).toBe(1);
-      expect(row.runAfter).toBeGreaterThan(Date.now() + 20_000); // ≥30s backoff
+      expect(row.runAfter).toBeGreaterThan(Date.now() + 20_000); // why: ≥30s backoff
     } finally {
       stopSweep();
       await stopAll(loops, running);
     }
-    // Nothing left mid-flight after shutdown.
+
     expect(embedding.snapshot().filter((r) => r.status === 'processing')).toHaveLength(0);
   }, 15_000);
 });
@@ -589,8 +567,6 @@ describe('multi-stream: two embedding workers (Scenario C)', () => {
   it('keeps keyed jobs serial and in order across instances, while distinct keys overlap', async () => {
     mockResolveEmbeddingProvider.mockResolvedValue(slowEmbedder(100));
 
-    // Instrument the ingest mock: track in-flight jobs per ordering key
-    // and overall, and the completion order per key.
     const inFlightByKey = new Map<string, number>();
     let inFlight = 0;
     let maxInFlight = 0;
@@ -614,7 +590,6 @@ describe('multi-stream: two embedding workers (Scenario C)', () => {
       }
     );
 
-    // Two keyed sequences plus an unkeyed straggler.
     for (const refId of ['alpha/1', 'alpha/2', 'alpha/3']) {
       await embedding.producer.enqueue({
         source: 'knowledge',
@@ -638,7 +613,6 @@ describe('multi-stream: two embedding workers (Scenario C)', () => {
       orderingKey: null,
     });
 
-    // TWO embedding workers on the SAME queue — the horizontal-scale shape.
     const loops = [
       loopOn(embedding, 'worker/embeddings-loop-1'),
       loopOn(embedding, 'worker/embeddings-loop-2'),
@@ -649,11 +623,10 @@ describe('multi-stream: two embedding workers (Scenario C)', () => {
     );
     expect(drained).toBe(true);
 
-    // Per-key: strictly serial and in enqueue order, on both keys.
     expect(sameKeyOverlap).toBe(false);
     expect(completedByKey.get('alpha')).toEqual(['alpha/1', 'alpha/2', 'alpha/3']);
     expect(completedByKey.get('beta')).toEqual(['beta/1', 'beta/2', 'beta/3']);
-    // Cross-key: the two workers genuinely ran concurrently.
+
     expect(maxInFlight).toBeGreaterThanOrEqual(2);
   }, 15_000);
 });

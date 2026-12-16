@@ -1,8 +1,4 @@
-/**
- * The markdown round trip, proven end to end: export → extract → the
- * exact definition back — plus the extraction edge cases (no block, bad
- * JSON, quoted earlier blocks).
- */
+/** invariant: export then extract gives the exact definition back. */
 
 import type { TriggerDraft } from '@renkei/agents';
 import { agentMarkdown, type AgentExportInput } from './export-markdown';
@@ -30,9 +26,9 @@ describe('markdown round trip', () => {
   it('export → extract returns the exact definition, save-path parseable', () => {
     const extracted = extractAgentDefinition(agentMarkdown(agent));
     if (!extracted.ok) throw new Error(extracted.error);
-    // The prose above the block does not matter — the block is the
-    // source, byte-equal on every field the save path reads (instructions
-    // with a fenced example inside them included).
+    // invariant: the prose above the block does not matter. The block is the
+    // source, byte-equal on every field the save path reads, instructions
+    // with a fenced example inside them included.
     expect(extracted.definition.instructions).toBe(instructions);
     expect(extracted.definition.tools).toEqual(['jira_search_issues', 'jira_add_comment']);
     expect(extracted.definition.triggers).toEqual([{ draft: trigger, enabled: true }]);

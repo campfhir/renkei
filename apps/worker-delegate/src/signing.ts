@@ -1,15 +1,15 @@
 /**
- * The deployment's instance-list signing key (docs/delegate-key-design.md,
- * "Which delegate am I sealing to?"). A browser seals a person's key to the
- * instance public keys the web app hands it; to accept an instance it has
- * never seen without asking the person, it wants that list signed by a key
- * it already trusts. One Ed25519 keypair per deployment does that: made by
- * the first delegate to boot, the public half in `delegate_signing_keys`
- * in the clear, the private half sealed under TOKEN_ENCRYPTION_KEY (an
- * org-level secret, as the connector client secrets already are), loaded
- * by every instance at boot and used to sign `keys/instances`.
+ * why: a browser seals a person's key to the instance public keys the web app
+ * hands it (docs/delegate-key-design.md, "Which delegate am I sealing
+ * to?"). To accept an instance it has never seen without asking the
+ * person, it wants that list signed by a key it already trusts: one
+ * Ed25519 keypair per deployment, made by the first delegate to boot.
  *
- * Honest limit: TOKEN_ENCRYPTION_KEY is also on the web app, so a web app
+ * invariant: the public half is in `delegate_signing_keys` in the clear, the
+ * private half sealed under TOKEN_ENCRYPTION_KEY (an org-level secret, as
+ * the connector client secrets already are).
+ *
+ * security: TOKEN_ENCRYPTION_KEY is also on the web app, so a web app
  * compromised together with the database can sign a list of its own. The
  * signed list closes the plain "swap the public key in the response" case;
  * the browser's trust-on-first-use and its dialog on an unknown key stand
@@ -29,15 +29,14 @@ import {
 import type { DelegateLogger } from './grants';
 
 export interface InstanceSigner {
-  /** Raw Ed25519 public key, base64 — what a browser pins. */
+  /** invariant: raw Ed25519 public key, base64; what a browser pins. */
   publicKey: string;
-  /** A short fingerprint of it, the way the browser shows one, for the boot log. */
+  /** invariant: shortened the way the browser shows one; for the boot log. */
   fingerprint: string;
-  /** The signature, base64, over `instanceListMessage(instances)`. */
+  /** invariant: base64, over `instanceListMessage(instances)`. */
   sign(instances: readonly SignedInstance[]): string;
 }
 
-/** The deployment's signing key, made on the first boot and read on every later one. */
 export async function loadOrCreateSigningKey(
   encryptionKey: Buffer,
   logger: DelegateLogger
@@ -46,7 +45,7 @@ export async function loadOrCreateSigningKey(
   let row = await keys.find();
   if (!row) {
     const pair = generateEd25519KeyPair();
-    // Two instances booting at once: one row wins and both read it back.
+    // why: two instances booting at once: one row wins and both read it back.
     await keys.insertIfAbsent({
       publicKey: pair.publicKey.toString('base64'),
       sealedPrivateKey: encrypt(pair.privateKey.toString('base64'), encryptionKey),

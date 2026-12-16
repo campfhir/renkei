@@ -1,0 +1,426 @@
+'use client';
+
+import { useCallback, useEffect, useId, useReducer, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Icon, ICONS } from '@/components/icons';
+import { sendJsonFull } from '@/lib/fetch-json';
+import { chatClient } from '@/lib/chat/client';
+import type { SpaceView as SpaceViewData } from '@/lib/chat/space-view';
+import ShareModal from './share-modal';
+import ToolsDialog from './tools-dialog';
+import { lockedConnectors } from '@/lib/chat/tool-config';
+import { useCoachAnchor } from '@/components/coach-marks/anchor';
+import DownloadSpaceModal from '../../code/_components/download-space';
+import OverflowMenu, { type OverflowItem } from './overflow-menu';
+import SpaceChats, { type SpaceTokenUsage } from './space-chats';
+import SpaceKnowledge from './space-knowledge';
+import SpaceSettings from './space-settings';
+import {
+  aboutReducer,
+  canRefine,
+  canSave,
+  initialAbout,
+  refineBody,
+  saveBody,
+  shouldAskNow,
+  type AboutPart,
+  type RefineProposal,
+} from './space-about.model';
+import { spaceTabs, tabForKey, tabFromParam, tabQuery, type SpaceTab } from './space-page.model';
+import { buttonClass, iconButtonClass } from '@renkei/ui';
+
+const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
+
+export default function SpaceView({
+  initial,
+  variant = 'chat',
+  strip = null,
+  rail = null,
+  defaultInstructions = null,
+  readme = null,
+  usage = null,
+  download = null,
+  local = false,
+  files = null,
+}: {
+  initial: SpaceViewData;
+
+  variant?: 'chat' | 'code';
+  strip?: ReactNode;
+  rail?: ReactNode;
+
+  defaultInstructions?: string | null;
+
+  readme?: ReactNode;
+
+  usage?: SpaceTokenUsage | null;
+  download?: { repoFullName: string } | null;
+
+  local?: boolean;
+  files?: ReactNode;
+}) {
+  const router = useRouter();
+  const { space, role, chats } = initial;
+  const canEdit = role !== 'viewer';
+  const base = `/api/spaces/${space.id}`;
+  const indexHref = variant === 'code' ? `/code` : `/spaces`;
+
+  const tabs = spaceTabs({ variant, local });
+  const tab = tabFromParam(useSearchParams().get('tab'), tabs);
+  const tabsId = useId();
+  const showTab = (next: SpaceTab) => {
+    if (next === tab) return;
+    const { pathname, search } = window.location;
+    window.history.pushState(null, '', `${pathname}${tabQuery(next, search)}`);
+  };
+  const tabAnchors: Partial<Record<SpaceTab, ReturnType<typeof useCoachAnchor>>> = {
+    knowledge: useCoachAnchor('space-knowledge-tab'),
+    settings: useCoachAnchor('space-settings-tab'),
+  };
+
+  const [about, dispatchAbout] = useReducer(
+    aboutReducer,
+    { space, defaultInstructions },
+    initialAbout
+  );
+  const { name } = about.fields;
+  const { saving } = about;
+  const [renamingHeader, setRenamingHeader] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
+  const [share, setShare] = useState(false);
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const [downloadOpen, setDownloadOpen] = useState(false);
+  const [startingChat, setStartingChat] = useState(false);
+  const [newChatError, setNewChatError] = useState<string | null>(null);
+
+  const startNewChat = async () => {
+    setStartingChat(true);
+    setNewChatError(null);
+    const created = await chatClient.createChat({ spaceId: space.id });
+    setStartingChat(false);
+    if (created.error || !created.data) {
+      setNewChatError(created.error ?? 'A new chat could not be started.');
+      return;
+    }
+    router.push(`/chat/${created.data.chatId}`);
+  };
+
+  useEffect(() => {
+    if (renamingHeader) nameInputRef.current?.select();
+  }, [renamingHeader]);
+
+  const startRenaming = () => {
+    if (!canEdit) return;
+    dispatchAbout({ type: 'renameCancelled' });
+    setRenamingHeader(true);
+  };
+
+  const renameFromHeader = async () => {
+    const next = name.trim();
+    if (!next || next === about.saved.name) {
+      dispatchAbout({ type: 'renameCancelled' });
+      setRenamingHeader(false);
+      return;
+    }
+    dispatchAbout({ type: 'saveStarted' });
+    const result = await sendJsonFull(base, 'PATCH', { name: next });
+    setRenamingHeader(false);
+    if (result.error) {
+      dispatchAbout({ type: 'renameFailed', error: result.error });
+      return;
+    }
+    dispatchAbout({ type: 'renameSaved', name: next, at: Date.now() });
+    router.refresh();
+  };
+
+  const save = async (part: AboutPart) => {
+    if (!canSave(about, part)) return;
+    dispatchAbout({ type: 'saveStarted' });
+    const result = await sendJsonFull(base, 'PATCH', saveBody(about, part));
+    if (result.error) {
+      dispatchAbout({ type: 'saveFailed', error: result.error });
+      return;
+    }
+    dispatchAbout({ type: 'saved', part, at: Date.now() });
+    router.refresh();
+  };
+
+  const openRefine = async () => {
+    dispatchAbout({ type: 'refineOpened' });
+    if (about.refine.models) return;
+    const result = await chatClient.models();
+    dispatchAbout({ type: 'modelsLoaded', models: result.data?.models ?? [] });
+  };
+  const refine = useCallback(async () => {
+    if (!canRefine(about)) return;
+    dispatchAbout({ type: 'refineStarted' });
+    const result = await sendJsonFull<RefineProposal>(
+      `${base}/instructions/refine`,
+      'POST',
+      refineBody(about)
+    );
+    if (result.error || !result.data) {
+      dispatchAbout({
+        type: 'refineFailed',
+        error: result.error ?? 'The model could not refine the instructions. Try again.',
+      });
+      return;
+    }
+    dispatchAbout({ type: 'refineAnswered', proposal: result.data });
+  }, [about, base]);
+  const askNow = shouldAskNow(about);
+  useEffect(() => {
+    if (askNow) void refine();
+  }, [askNow, refine]);
+
+  return (
+    <div className="min-h-0 flex-1 overflow-y-auto">
+      <header className="flex h-12 shrink-0 items-center gap-2 px-4">
+        <Link
+          href={indexHref}
+          aria-label={variant === 'code' ? 'Back to Code' : 'Back to Spaces'}
+          title={variant === 'code' ? 'Back to Code' : 'Back to Spaces'}
+          className={`${iconButtonClass('sm')} shrink-0`}
+        >
+          <Icon path={ICONS.chevronLeft} className="h-5 w-5" />
+        </Link>
+        <div className="min-w-0 flex-1">
+          {renamingHeader ? (
+            <input
+              ref={nameInputRef}
+              value={name}
+              onChange={(event) =>
+                dispatchAbout({ type: 'fieldTyped', field: 'name', value: event.target.value })
+              }
+              onBlur={() => void renameFromHeader()}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  void renameFromHeader();
+                } else if (event.key === 'Escape') {
+                  dispatchAbout({ type: 'renameCancelled' });
+                  setRenamingHeader(false);
+                }
+              }}
+              maxLength={200}
+              aria-label="Space name"
+              disabled={saving}
+              className="w-full rounded-md border border-blue-400 bg-white px-1.5 py-0.5 text-sm font-semibold outline-none dark:border-blue-700 dark:bg-gray-900"
+            />
+          ) : (
+            <div className="group flex min-w-0 items-center gap-1.5">
+              <h1
+                className={`truncate text-sm font-semibold ${canEdit ? 'cursor-text' : ''}`}
+                onDoubleClick={startRenaming}
+                title={canEdit ? 'Double-click to rename' : undefined}
+              >
+                {space.name}
+              </h1>
+              {canEdit ? (
+                <button
+                  type="button"
+                  onClick={startRenaming}
+                  aria-label="Rename space"
+                  title="Rename"
+                  className={`${iconButtonClass('sm')} shrink-0 lg:opacity-0 lg:group-hover:opacity-100 lg:focus:opacity-100`}
+                >
+                  <Icon path={ICONS.pencil} className="h-3.5 w-3.5" />
+                </button>
+              ) : null}
+            </div>
+          )}
+          <p className="truncate text-xs text-gray-500">
+            {role === 'owner'
+              ? `Your ${variant === 'code' ? 'code ' : ''}space`
+              : `Shared by ${space.ownerName ?? 'its owner'} · you can ${canEdit ? 'edit' : 'view'}`}
+          </p>
+        </div>
+
+        {canEdit ? (
+          <span className="relative">
+            <ToolsDialog
+              selected={space.toolConfig?.connectors ?? null}
+              onChange={async (next) => {
+                await sendJsonFull(base, 'PATCH', {
+                  toolConfig: next ? { connectors: next } : null,
+                });
+                router.refresh();
+              }}
+              context="space"
+              kind={variant === 'code' ? 'code' : 'chat'}
+              locked={lockedConnectors(variant === 'code' && !local ? 'code' : 'chat')}
+              open={toolsOpen}
+              onOpenChange={setToolsOpen}
+              trigger={false}
+            />
+          </span>
+        ) : null}
+        <OverflowMenu
+          label="More"
+          anchored={false}
+          items={
+            [
+              ...(canEdit
+                ? [{ label: 'Tools', icon: ICONS.tool, onSelect: () => setToolsOpen(true) }]
+                : []),
+              ...(download
+                ? [
+                    {
+                      label: 'Download offline copy',
+                      icon: ICONS.download,
+                      onSelect: () => setDownloadOpen(true),
+                    },
+                  ]
+                : []),
+              ...(role === 'owner'
+                ? [{ label: 'Share', icon: ICONS.share, onSelect: () => setShare(true) }]
+                : []),
+            ] satisfies OverflowItem[]
+          }
+        />
+        {variant === 'code' ? (
+          <button
+            type="button"
+            onClick={() => void startNewChat()}
+            disabled={startingChat}
+            className={buttonClass()}
+          >
+            New chat
+          </button>
+        ) : (
+          <Link
+            href={`/chat/new?space=${space.id}`}
+
+            prefetch={false}
+            className={buttonClass()}
+          >
+            New chat
+          </Link>
+        )}
+      </header>
+      {newChatError || about.renameError ? (
+        <p
+          role="alert"
+          className="border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+        >
+          {newChatError ?? about.renameError}
+        </p>
+      ) : null}
+
+      <div
+        role="tablist"
+        aria-label="Space sections"
+        className="flex gap-5 overflow-x-auto overflow-y-hidden border-b border-gray-200 px-4 dark:border-gray-800"
+        onKeyDown={(event) => {
+          const next = tabForKey(event.key, tab, tabs);
+          if (!next) return;
+          event.preventDefault();
+          showTab(next);
+          document.getElementById(`${tabsId}-${next}`)?.focus();
+        }}
+      >
+        {tabs.map((item) => {
+          const current = item.id === tab;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              role="tab"
+              id={`${tabsId}-${item.id}`}
+              aria-selected={current}
+              aria-controls={`${tabsId}-panel`}
+              tabIndex={current ? 0 : -1}
+              onClick={() => showTab(item.id)}
+              className={`border-b-2 px-1 py-2.5 text-sm font-semibold whitespace-nowrap ${
+                current
+                  ? 'border-blue-600 text-blue-700 dark:text-blue-400'
+                  : 'border-transparent text-gray-600 hover:text-gray-900 dark:text-gray-400 dark:hover:text-gray-100'
+              }`}
+              {...tabAnchors[item.id]}
+            >
+              {item.label}
+              {item.id === 'chats' && chats.length > 0 ? (
+                <span className="ml-1.5 font-normal text-gray-500">{chats.length}</span>
+              ) : null}
+            </button>
+          );
+        })}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={`${tabsId}-panel`}
+        aria-labelledby={`${tabsId}-${tab}`}
+        className={`mx-auto space-y-4 p-4 ${variant === 'code' ? 'max-w-5xl' : 'max-w-3xl'}`}
+      >
+        {tab === 'chats' ? (
+          <>
+            {variant === 'code' ? <div className="min-w-0">{strip}</div> : null}
+            <SpaceChats
+              spaceId={space.id}
+              chats={chats}
+              variant={variant}
+              local={local}
+              usage={usage}
+              className={sectionClass}
+            />
+          </>
+        ) : null}
+        {tab === 'files' ? (
+          <>
+            <div className="min-w-0">{strip}</div>
+            {files}
+          </>
+        ) : null}
+        {tab === 'repository' ? (
+          <>
+            <div className="grid items-start gap-4 lg:grid-cols-2">{rail}</div>
+            {readme}
+          </>
+        ) : null}
+        {tab === 'knowledge' ? (
+          <SpaceKnowledge
+            initial={initial}
+            variant={variant}
+            about={about}
+            dispatchAbout={dispatchAbout}
+            onSave={() => void save('instructions')}
+            onOpenRefine={() => void openRefine()}
+            onRefine={() => void refine()}
+            briefUnsaved={
+              !space.instructions && !!defaultInstructions && !!about.fields.instructions.trim()
+            }
+            className={sectionClass}
+          />
+        ) : null}
+        {tab === 'settings' ? (
+          <SpaceSettings
+            initial={initial}
+            variant={variant}
+            about={about}
+            dispatchAbout={dispatchAbout}
+            onSave={() => void save('description')}
+            className={sectionClass}
+          />
+        ) : null}
+      </div>
+
+      {downloadOpen && download ? (
+        <DownloadSpaceModal
+          spaceId={space.id}
+          repoFullName={download.repoFullName}
+          onClose={() => setDownloadOpen(false)}
+        />
+      ) : null}
+      {share ? (
+        <ShareModal
+          kind="space"
+          resourceId={space.id}
+          title={`Share “${space.name}”`}
+          onClose={() => setShare(false)}
+        />
+      ) : null}
+    </div>
+  );
+}

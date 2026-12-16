@@ -1,8 +1,7 @@
 /**
- * The Atlassian implementation of ProviderAdapter — the first, and the
- * template for the next one. Everything Atlassian-specific about token
- * refresh lives here; the generic lifecycle neither knows nor cares that
- * the endpoint is auth.atlassian.com.
+ * why: everything Atlassian-specific about token refresh lives here, so the
+ * generic lifecycle does not know that the endpoint is auth.atlassian.com. The
+ * first adapter, and the template for the next.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -13,43 +12,43 @@ import { asRecord } from '@renkei/guards';
 
 export const ATLASSIAN = 'atlassian';
 /**
- * The second Atlassian app ("Renkei JSM"): JSM + Ops scopes live on their own
- * grant because Atlassian enforces every documented granular scope per
- * endpoint while its CDN 414s consent URLs past ~3.1k chars — the full
- * combined scope union cannot fit one app's authorize URL.
+ * vendor: Atlassian enforces every documented granular scope per endpoint while
+ * its CDN answers 414 to consent URLs past about 3.1k characters, so the full
+ * scope union cannot fit one app's authorize URL. JSM and Ops scopes live on
+ * this second app ("Renkei JSM") and its own grant.
  */
 export const ATLASSIAN_JSM = 'atlassian-jsm';
 /**
- * A third Atlassian app ("Renkei Confluence"): Confluence's own product API,
- * on its own dedicated grant. Unlike JSM (the same Jira site's API), this is
- * a separate product with its own gateway path — it doesn't share Jira's
- * context fields, just the same adapter and OAuth mechanics.
+ * why: a third app ("Renkei Confluence") on its own grant. Unlike JSM, which is
+ * the same Jira site's API, Confluence is a separate product with its own
+ * gateway path. It shares the adapter and OAuth mechanics, not Jira's context
+ * fields.
  */
 export const ATLASSIAN_CONFLUENCE = 'atlassian-confluence';
 /**
- * A fourth 3LO app ("Renkei Jira Admin"): Jira administration on its own
- * grant. It holds CLASSIC scopes (manage:jira-configuration and friends) —
- * the Plans and Forms APIs accept nothing else, and one Atlassian app cannot
- * mix classic with the granular scopes the Jira app carries — and only Jira
- * admins ever grant it.
+ * vendor: the Plans and Forms APIs accept only classic scopes
+ * (manage:jira-configuration and friends), and one Atlassian app cannot mix
+ * classic with the granular scopes the Jira app carries. Hence a fourth 3LO app
+ * ("Renkei Jira Admin") on its own grant, which only Jira admins ever grant.
  */
 export const ATLASSIAN_ADMIN = 'atlassian-admin';
 /**
- * Not an app at all: the person's own Atlassian API token, stored as a
- * grant beside their Jira Administration one, for the one Atlassian API
- * that refuses every OAuth app — Automation rules. The delegate attaches it
- * as HTTP Basic (email:token) rather than a bearer, never refreshes it, and
- * lets it reach api.atlassian.com only. Saved and removed from the Jira
- * Administration card (apps/web/app/api/atlassian-admin/token).
+ * vendor: Automation rules are the one Atlassian API that refuses every OAuth
+ * app, so this is not an app at all: it is the person's own Atlassian API
+ * token, stored as a grant beside their Jira Administration one. Saved and
+ * removed from the Jira Administration card
+ * (apps/web/app/api/atlassian-admin/token).
+ *
+ * security: the delegate attaches it as HTTP Basic (email:token) rather than a
+ * bearer, never refreshes it, and lets it reach api.atlassian.com only.
  */
 export const ATLASSIAN_ADMIN_TOKEN = 'atlassian-admin-token';
 
 const TOKEN_ENDPOINT = 'https://auth.atlassian.com/oauth/token';
 
 /**
- * Atlassian keeps its site identity in the grant's `metadata` jsonb. Read it
- * defensively: the column is provider-shaped, so nothing in the schema
- * guarantees these keys are present on a given row.
+ * why: read defensively. The `metadata` jsonb is provider-shaped, so nothing in
+ * the schema guarantees these keys are present on a given row.
  */
 export function readAtlassianMetadata(metadata: Record<string, unknown>): {
   cloudId: string;
@@ -61,7 +60,10 @@ export function readAtlassianMetadata(metadata: Record<string, unknown>): {
   };
 }
 
-/** The API token grant's metadata: whose token (the Basic username), and the site it was saved for. */
+/**
+ * invariant: `email` is whose token it is, the Basic username. The site is the
+ * one it was saved for.
+ */
 export function readAtlassianTokenMetadata(metadata: Record<string, unknown>): {
   email: string;
   cloudId: string;
@@ -74,11 +76,13 @@ export function readAtlassianTokenMetadata(metadata: Record<string, unknown>): {
 }
 
 export class AtlassianAdapter implements ProviderAdapter {
-  // client_secret is required for the refresh_token grant, same as the initial
-  // code exchange. Omitting it yields 401 access_denied / "Unauthorized".
-  // The provider key is a parameter because every 3LO Atlassian app
-  // (ATLASSIAN, ATLASSIAN_JSM, ATLASSIAN_CONFLUENCE, ATLASSIAN_ADMIN)
-  // refreshes identically — only the rows differ.
+  // vendor: client_secret is required for the refresh_token grant, as for the
+  // initial code exchange. Omitting it yields 401 access_denied /
+  // "Unauthorized".
+  //
+  // why: the provider key is a parameter because every 3LO Atlassian app
+  // (ATLASSIAN, ATLASSIAN_JSM, ATLASSIAN_CONFLUENCE, ATLASSIAN_ADMIN) refreshes
+  // identically. Only the rows differ.
   constructor(
     private readonly clientSecret: string,
     readonly provider: string = ATLASSIAN
@@ -105,8 +109,9 @@ export class AtlassianAdapter implements ProviderAdapter {
           client_secret: this.clientSecret,
           refresh_token: refreshToken,
         }),
-        // A stalled token endpoint must not hang the caller's whole request
-        // path — every connector client aborts at 15s, so refresh does too.
+        // why: a stalled token endpoint must not hang the caller's whole
+        // request path. Every connector client aborts at 15s, so refresh does
+        // too.
         signal: AbortSignal.timeout(15_000),
       });
     } catch (error) {
@@ -121,8 +126,8 @@ export class AtlassianAdapter implements ProviderAdapter {
     if (!response.ok) {
       const body: unknown = await response.json().catch(() => ({}));
       const record = asRecord(body);
-      // Only invalid_grant means the refresh token is genuinely dead. Every
-      // other failure (client auth, network, 5xx) is ours to fix — reporting
+      // invariant: only invalid_grant means the refresh token is dead. Every
+      // other failure (client auth, network, 5xx) is ours to fix, and reporting
       // it as revoked would make the orchestrator destroy a working grant.
       if (record.error === 'invalid_grant') {
         return err('GRANT_REVOKED' as const);

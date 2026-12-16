@@ -1,10 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The crawl tools against a scripted worker client: which are reads and
- * which acts, learning a scope from examples, starting / re-crawling /
- * resuming, the status list, and reads rendered as Markdown tables and
- * bounded by maxChars.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   clientFailure: jest.fn((error: { message?: string; type?: string }) => ({
@@ -37,7 +31,7 @@ const ORIGIN = 'https://hl7-definition.caristix.com';
 const SEGMENTS = `${ORIGIN}/v2/HL7v2.3/Segments`;
 const CRAWL_ID = '0b5f7c1e-2c1a-4c55-9a3e-2d3c4b5a6f70';
 
-/** Only the subject matters to these tools. */
+/** why: only the subject matters to these tools. */
 function asContext(fields: { subject?: string }): MCPToolContext {
   return fields as unknown as MCPToolContext;
 }
@@ -118,7 +112,8 @@ describe('crawl tools', () => {
       url: `${SEGMENTS}/{value}`,
       values: ['AIG', 'ACC'],
     });
-    // Named pages win over the learned template; the learned pattern still applies.
+    // invariant: named pages win over the learned template; the learned pattern
+    // still applies.
     const follow = planFromArgs({
       examples: [`${SEGMENTS}/AIG`, `${SEGMENTS}/ACC`],
       follow: { from: [SEGMENTS] },
@@ -266,7 +261,7 @@ describe('crawl tools', () => {
     expect(tableMarkdown({ headers: [], rows: [['a', 'b']] })).toBe(
       '| Column 1 | Column 2 |\n| --- | --- |\n| a | b |'
     );
-    // A trailing backslash cannot swallow the cell's closing pipe.
+    // why: a trailing backslash must not swallow the cell's closing pipe.
     expect(tableMarkdown({ headers: ['Path'], rows: [['C:\\dir\\']] })).toBe(
       '| Path |\n| --- |\n| C:\\\\dir\\\\ |'
     );

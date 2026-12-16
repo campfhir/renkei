@@ -1,20 +1,8 @@
 /**
- * The crawl verbs — `/v1/crawls/<op>`, one JSON POST each, the caller's
- * subject naming whose crawls they are (as it names their browser
- * session and staged files):
- *
- *   start   — validate a plan (or load a saved recipe), start the crawl in
- *             the background, answer at once; `saveAs` keeps the recipe.
- *   resume  — carry a stopped crawl (or a recipe's last crawl) on.
- *   stop    — stop a crawl after the page it is on.
- *   status  — one crawl and its page list, optionally waiting (≤45 s) for
- *             it to finish; with no crawl named, recent crawls and saved
- *             recipes.
- *   pages   — the pages' content: text and tables as rows.
- *
- * Gated like the browser: the organization's browser switch, and a worker
- * that has a browser and a sealing key (crawled pages are never stored in
- * the clear).
+ * security: the caller's subject names whose crawls they are, as it names
+ * their browser session and staged files. Gated like the browser: the
+ * organization's browser switch, and a worker that has a browser and a
+ * sealing key (crawled pages are never stored in the clear).
  */
 
 import type { ServerResponse } from 'node:http';
@@ -23,7 +11,7 @@ import { CrawlError, type Crawler } from './crawler';
 import type { CrawlRow, CrawlStore, CrawlTarget, RecipeRow, StoredPage } from './crawl-store';
 import { logErrorResponse } from './request-log';
 
-/** Longest a status call may wait — inside an agent's 60 s tool-call limit. */
+/** why: inside an agent's 60 s tool-call limit. */
 export const CRAWL_STATUS_MAX_WAIT_MS = 45_000;
 const STATUS_POLL_MS = 1_000;
 const MAX_PAGES_PER_READ = 50;
@@ -33,7 +21,7 @@ const RECIPE_NAME = /^[\w .:/()-]{1,100}$/;
 export interface CrawlHandlerDeps {
   crawler: Crawler | null;
   store: CrawlStore | null;
-  /** The organization's browser switch, asked per request. */
+  /** invariant: the organization's browser switch, asked per request. */
   enabledFor: () => Promise<boolean>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;
@@ -179,7 +167,7 @@ export function createCrawlHandlers(deps: CrawlHandlerDeps) {
               ...(num(body.maxPages) ? { maxPages: num(body.maxPages) } : {}),
             };
             recipeName = saveAs || saved.name;
-            // A one-off budget is this crawl's, not the recipe's.
+            // why: a one-off budget is this crawl's, not the recipe's.
             saveRecipe = saved.recipe;
           }
           const plan = planCrawl(input);

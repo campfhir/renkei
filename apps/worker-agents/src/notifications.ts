@@ -1,49 +1,39 @@
 /**
- * Writing down what a run did, for the person whose agent it was.
+ * why: best-effort, and never throws. The posture `webex/sent-ledger.ts`
+ * states and `agent-run-failed.ts` repeats: the thing already happened.
+ * An agent that filed a ticket has filed it whether or not we managed to
+ * record that, so a failed write here is a WARN and the run carries on.
+ * Notification is reach, never the record; the record is the run itself.
  *
- * ## Best-effort, and never throws
+ * invariant: preferences are applied at write time. A category somebody
+ * switched off produces no row at all, rather than a row the reader
+ * hides. So the table stays small, which is what makes a 14-day window
+ * generous rather than a storage problem, and turning a category on is
+ * not retroactive. The preferences page has to say so, or it reads as a
+ * bug the first time somebody flips a switch and yesterday stays empty.
  *
- * The posture `webex/sent-ledger.ts` states and `agent-run-failed.ts`
- * repeats: the thing already happened. An agent that filed a ticket has
- * filed it whether or not we managed to record that, so a failed write here
- * is a WARN and the run carries on. Notification is reach, never the record
- * — the record is the run itself.
+ * why: preferences are read once per run, beside the org settings, rather
+ * than per tool call. A foreach loop over forty issues should not be
+ * forty cache lookups and, on a cold cache, forty queries.
  *
- * ## Preferences are applied at WRITE time
+ * why: the row and the push are two different promises. The
+ * `agent_notifications` row is what the poll-based UI (the toast pile,
+ * the nav badge, the notifications page) reads, and it only updates while
+ * a tab is open and running. `@renkei/notifications`' `sendPush` wakes a
+ * device with nothing open, iOS chief among them, where a suspended tab
+ * cannot poll at all. Both come from this one write, and the push is
+ * fired without being awaited: a slow or unreachable push service must
+ * never add its latency to a run's step.
  *
- * A category somebody switched off produces no row at all, rather than a
- * row the reader hides. Two consequences worth being explicit about:
- *
- *   - the table stays small, which is what makes a 14-day window generous
- *     rather than a storage problem;
- *   - turning a category ON is NOT retroactive. The preferences page has to
- *     say so, or it reads as a bug the first time somebody flips a switch
- *     and yesterday stays empty.
- *
- * Preferences are read ONCE per run, beside the org settings, rather than
- * per tool call — a foreach loop over forty issues should not be forty
- * cache lookups and, on a cold cache, forty queries.
- *
- * ## The row and the push are two different promises
- *
- * The `agent_notifications` row is what the poll-based UI (the toast pile,
- * the nav badge, the notifications page) reads — it only ever updates while
- * a tab is open and running. `@renkei/notifications`' `sendPush` is the
- * other half: it wakes a device with NOTHING open, iOS chief among them,
- * where a suspended tab simply cannot poll at all. Both come from this one
- * write, and the push is fired without being awaited — a slow or
- * unreachable push service must never add its latency to a run's step.
- *
- * ## Batches are one row per run, tallied
- *
- * An act whose descriptor says `coalesce: 'run'` (see `act-tally.ts`) is
- * already a batch, and a loop over thirteen senders starting thirteen of
- * them is one piece of news, not thirteen. The first call writes the row,
- * sends the push and the email/WebEx copy; every later call with the same
- * headline in the same run re-headlines that row with a count — "×13" —
- * and sends nothing. The feed's `since` poll never re-fetches an updated
- * row, which is the point: nothing new arrives, the existing card is
- * simply right the next time it is read.
+ * why: batches are one row per run, tallied. An act whose descriptor says
+ * `coalesce: 'run'` (see `act-tally.ts`) is already a batch, and a loop
+ * over thirteen senders starting thirteen of them is one piece of news,
+ * not thirteen. The first call writes the row, sends the push and the
+ * email/WebEx copy; every later call with the same headline in the same
+ * run re-headlines that row with a count ("×13") and sends nothing. The
+ * feed's `since` poll never re-fetches an updated row, which is the
+ * point: nothing new arrives, the existing card is simply right the next
+ * time it is read.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -62,13 +52,12 @@ import type { McpClient, McpToolInfo } from './mcp-client';
 import { createRunTally, talliedHeadline } from './act-tally';
 
 /**
- * Best-effort owner notifications through the run's own MCP tools — the
- * shared arm behind every email/WebEx alert an agent sends its owner
- * (approval and question cards, run outcomes, individual acts). Reusing the
- * run's own tools rather than a bespoke Graph/WebEx client means org
- * read-only mode, redaction and scope-gated registration all apply for
- * free: an unconnected or under-scoped channel just isn't in `toolsByName`,
- * so it degrades to a note, never a failed run.
+ * why: owner alerts by email and WebEx (approval and question cards, run
+ * outcomes, individual acts) go through the run's own MCP tools rather
+ * than a bespoke Graph/WebEx client, so org read-only mode, redaction and
+ * scope-gated registration all apply for free. An unconnected or
+ * under-scoped channel just isn't in `toolsByName`, so it degrades to a
+ * note, never a failed run.
  */
 export interface DelivererToolCallRecord {
   tool: string;
@@ -89,10 +78,9 @@ function textOf(result: { content: { type: string; text?: string }[] }): string 
 }
 
 /**
- * The tools the notifier itself calls. A run's token is minted with
- * exactly the tools its steps name plus these (migration 096), so an
- * owner notification can go out even from a run whose steps never touch
- * mail or WebEx.
+ * invariant: a run's token is minted with exactly the tools its steps name
+ * plus these (migration 096), so an owner notification can go out even
+ * from a run whose steps never touch mail or WebEx.
  */
 export const NOTIFIER_TOOLS = ['outlook_send_mail', 'webex_note_to_self'] as const;
 
@@ -161,17 +149,19 @@ export function notificationDeliverer(mcp: McpClient, toolsByName: Map<string, M
 }
 
 export interface NotifierContext {
-  /** Who reads this: the run's owner. */
+  /**
+   * invariant: the run's owner, who reads the notification.
+   */
   subject: string;
   agentId: string;
   agentName: string;
   runId: string;
   prefs: NotificationPrefs;
   /**
-   * For firing email/WebEx alerts through the run's own tools. Absent on
-   * the paths that build a notifier without an active MCP session (a run
-   * that never got that far) — those never call `.act()`, the only method
-   * that needs them, so absence there is inert rather than a bug.
+   * invariant: absent on the paths that build a notifier without an active
+   * MCP session (a run that never got that far). Those never call
+   * `.act()`, the only method that needs them, so absence there is inert
+   * rather than a bug.
    */
   mcp?: McpClient;
   toolsByName?: Map<string, McpToolInfo>;
@@ -179,7 +169,9 @@ export interface NotifierContext {
 }
 
 export interface Notifier {
-  /** One act an agent performed. `kind` is the registration stamp. */
+  /**
+   * invariant: `kind` is the registration stamp.
+   */
   act(
     tool: string,
     kind: 'read' | 'act' | null,
@@ -191,17 +183,18 @@ export interface Notifier {
 }
 
 /**
- * The fields `write` actually touches — every caller of the exported
- * `writeNotificationRow` has these without necessarily having a full
- * `NotifierContext` (prefs, an MCP session): a card raised while pausing a
- * run, for instance, has the run's identity but no reason to carry those.
+ * why: every caller of the exported `writeNotificationRow` has these
+ * fields without necessarily having a full `NotifierContext` (prefs, an
+ * MCP session). A card raised while pausing a run, for instance, has the
+ * run's identity but no reason to carry those.
  */
 type NotificationRowContext = Pick<NotifierContext, 'subject' | 'agentId' | 'agentName' | 'runId'>;
 
 /**
- * The whole reason this never throws — one place, one swallow. Resolves
- * whether the row exists, which only the tally cares about: a repeat must
- * not try to re-headline a row that was never written.
+ * invariant: the one place a failed write is swallowed, which is why the
+ * notifier never throws. Resolves whether the row exists, which only the
+ * tally cares about: a repeat must not try to re-headline a row that was
+ * never written.
  */
 async function write(
   context: NotificationRowContext,
@@ -251,18 +244,18 @@ async function write(
     return false;
   }
 
-  // Fire-and-forget, deliberately not awaited: a push service's own latency
-  // must never add to a step's. The row above is the record; this is only
-  // reach, same distinction the file's own header draws.
+  // why: fire-and-forget, deliberately not awaited. A push service's own
+  // latency must never add to a step's. The row above is the record; this
+  // is only reach.
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (keyResult.ok) {
-    // A question or approval card is already rendered inline on the run's
-    // own page — the person parked there doesn't need a banner repeating
-    // it. `quiet` tells the service worker to skip the OS banner ONLY when
-    // that exact page is the one in front; an act (a ticket filed, a mail
+    // why: a question or approval card is already rendered inline on the run's
+    // own page, and the person parked there doesn't need a banner repeating
+    // it. `quiet` tells the service worker to skip the OS banner only when
+    // that exact page is the one in front. An act (a ticket filed, a mail
     // sent) is news regardless of what's on screen, so it stays unquiet.
     const quiet = row.kind === 'question' || row.kind === 'approval';
-    // Resolved here, where it can be awaited: the push's own log lines are
+    // why: resolved here, where it can be awaited. The push's own log lines are
     // written from a callback with no async context of its own.
     const agent = await agentOf(context);
     void sendPush(
@@ -283,7 +276,6 @@ async function write(
   return true;
 }
 
-/** The agent and its owner (who the notification is for), as log attributes. */
 function agentOf(context: NotificationRowContext) {
   return agentAttrsFor({
     agentId: context.agentId,
@@ -293,11 +285,11 @@ function agentOf(context: NotificationRowContext) {
 }
 
 /**
- * The app row (and the push it triggers) for an event with no per-channel
- * choice — an approval or question card is not optional in the app: the
- * run is physically parked behind it, so this always fires the moment the
- * card is raised. `raiseApprovalCard`/`raiseQuestionCard` in engine.ts call
- * this directly; only their email/WebEx copy is gated on a preference.
+ * why: an approval or question card is not optional in the app. The run is
+ * parked behind it, so the app row (and the push it triggers) always
+ * fires the moment the card is raised. `raiseApprovalCard` and
+ * `raiseQuestionCard` in engine.ts call this directly; only their
+ * email/WebEx copy is gated on a preference.
  */
 export async function writeNotificationRow(
   context: NotificationRowContext,
@@ -313,9 +305,9 @@ export async function writeNotificationRow(
 }
 
 /**
- * The tally's second write: the same row, a bigger number. No push and no
- * read_at reset — a person who already saw "×3" is not woken for "×4".
- * Same swallow as `write`; the act happened either way.
+ * why: the tally's second write sends no push and resets no read_at. A
+ * person who already saw "×3" is not woken for "×4". Same swallow as
+ * `write`; the act happened either way.
  */
 async function retally(context: NotifierContext, id: string, headline: string): Promise<void> {
   try {
@@ -339,7 +331,7 @@ export function createNotifier(context: NotifierContext): Notifier {
   return {
     async act(tool, kind, meta, stepId) {
       const resolved = resolveAct(tool, kind, meta);
-      // Null means the tool only read. Nothing to tell anyone.
+      // invariant: null means the tool only read. Nothing to tell anyone.
       if (!resolved) return;
 
       const wantsApp = wantsAct(context.prefs, resolved.connector, resolved.category, 'app');
@@ -360,11 +352,10 @@ export function createNotifier(context: NotifierContext): Notifier {
       };
 
       if (resolved.coalesce === 'run') {
-        // Keyed by headline as well as tool: a sweep that marks read and
-        // then archives is two different sentences, and gets two rows.
-        // Claimed even when App is off, so the email/WebEx copy below is
-        // also once per run — the tally is the rule, the row is one of
-        // its outlets.
+        // invariant: keyed by headline as well as tool. A sweep that marks read
+        // and then archives is two different sentences, and gets two rows.
+        // Claimed even when App is off, so the email/WebEx copy below is also
+        // once per run: the tally is the rule, the row is one of its outlets.
         const outcome = await tally.record(`${tool}\n${resolved.headline}`, randomUUID(), {
           insert: (id) => (wantsApp ? write(context, row, id) : Promise.resolve(false)),
           update: (id, count) => retally(context, id, talliedHeadline(resolved.headline, count)),
@@ -412,12 +403,12 @@ export function createNotifier(context: NotifierContext): Notifier {
     },
 
     async runFinished(status, error) {
-      // A failure's email/WebEx go out through the interactive worker's own
+      // why: a failure's email/WebEx go out through the interactive worker's own
       // run.failed handler (apps/worker/src/handlers/agent-run-failed.ts),
-      // fired from the queue event finalize.ts emits — so only the App
-      // channel is applied here for a failure, to avoid a duplicate
-      // mail/note. A successful run has no such queue event, so this is the
-      // only place its email/WebEx can go out.
+      // fired from the queue event finalize.ts emits. So only the App channel
+      // is applied here for a failure, to avoid a duplicate mail/note. A
+      // successful run has no such queue event, so this is the only place its
+      // email/WebEx can go out.
       const key = status === 'failed' ? 'runFailed' : 'runFinished';
       const wanted = effectiveDelivery(context.prefs, context.agentId, key);
       const headline =
@@ -452,7 +443,6 @@ export function createNotifier(context: NotifierContext): Notifier {
   };
 }
 
-/** Read one run's preferences once, beside the org settings. */
 export async function notifierFor(context: Omit<NotifierContext, 'prefs'>): Promise<Notifier> {
   const prefs = await getNotificationPrefs(context.subject);
   return createNotifier({ ...context, prefs });

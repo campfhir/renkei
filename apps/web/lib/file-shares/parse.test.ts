@@ -1,7 +1,6 @@
 /**
- * The payload parsers: server-side validation the UI preview merely
- * mirrors. The properties pinned are the ones that carry security weight —
- * Windows spellings normalize, traversal never survives, a partial
+ * security: these parsers are the server-side validation the UI preview merely
+ * mirrors. Windows spellings normalize, traversal never survives, a partial
  * credential is an error rather than a guess, and delete exposure never
  * survives without write.
  */
@@ -117,7 +116,7 @@ describe('parseConnectPayload', () => {
   it('the credential protocol is the SHARE protocol, never caller-chosen', () => {
     const parsed = parseConnectPayload('sftp', {
       toolAccess: 'read',
-      // A caller-supplied protocol field is simply ignored.
+      // invariant: a caller-supplied protocol field is ignored.
       protocol: 'smb',
       username: 'me',
       password: 'pw',

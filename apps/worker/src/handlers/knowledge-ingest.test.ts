@@ -1,9 +1,9 @@
 /**
- * The embedding queue's handlers: failure THROWS (these jobs own only
- * idempotent index writes, so retry is safe — the inversion of the old
- * inline log-and-continue), a missing provider completes quietly (knowledge
- * off is never an error), and the enrich.item back-fill touches only the
- * two enrichment keys and only while the item is still 'suggested'.
+ * invariant: failure THROWS (these jobs own only idempotent index writes,
+ * so retry is safe: the inversion of the old inline log-and-continue), a
+ * missing provider completes quietly (knowledge off is never an error), and
+ * the enrich.item back-fill touches only the two enrichment keys and only
+ * while the item is still 'suggested'.
  */
 
 jest.mock('@renkei/knowledge', () => ({
@@ -33,12 +33,12 @@ import {
 import type { ClaimedEvent } from '../queue';
 import { authedFetch } from '@renkei/delegate-client';
 
-/** A grant fetcher stand-in: the code under test only passes it through. */
+/** why: a grant fetcher stand-in; the code under test only passes it through. */
 const auth = authedFetch(async () => new Response(), 'webex:tenant-1:acct-1');
 
-// The handlers are strict about payload encryption, so the fixtures encrypt
-// the content-bearing fields exactly as enqueue.ts's producer does. Set at
-// module scope so the handlers' key resolution sees it.
+// why: the handlers are strict about payload encryption, so the fixtures
+// encrypt the content-bearing fields exactly as enqueue.ts's producer does.
+// Set at module scope so the handlers' key resolution sees it.
 const suiteKey = randomBytes(32);
 process.env.CONTENT_ENCRYPTION_KEY = suiteKey.toString('base64');
 const enc = (text: string): string => encryptContent(text, suiteKey);
@@ -66,7 +66,7 @@ function event(type: string, payload: Record<string, unknown>): ClaimedEvent {
     id: 'evt-1',
     source: 'knowledge',
     type,
-    // The same round-trip the real queue's jsonb column performs.
+    // why: the same round-trip the real queue's jsonb column performs.
     payload: JSON.parse(JSON.stringify(payload)),
     attempts: 1,
   };
@@ -140,7 +140,7 @@ describe('ingest.email', () => {
     refId: 'alice@example.com/msg/msg-1',
     ownerUpn: 'alice@example.com',
     accountId: 'acct-1',
-    // The producer rides the whole RawEmail as one encrypted JSON string.
+    // invariant: the producer rides the whole RawEmail as one encrypted JSON string.
     raw: enc(JSON.stringify(rawEmail)),
     metadata: { kind: 'msg', subject: 'Hello' },
     sourceAt: '2026-08-10T12:00:00Z',
@@ -216,7 +216,7 @@ describe('ingest.email', () => {
       event('ingest.email', { ...payload, override: { action: 'reclassify', category: 'human' } })
     );
 
-    // Near-duplicate dedup must not swallow a deliberate owner correction.
+    // invariant: near-duplicate dedup must not swallow a deliberate owner correction.
     expect(mockSanitizeEmailForTenant).toHaveBeenCalledWith(
       expect.objectContaining({
         embedder: undefined,
@@ -325,7 +325,7 @@ describe('enrich.item', () => {
         excludeRef: { provider: 'webex', refId: 'room-1:msg-1' },
       })
     );
-    // The related hits land beside the evidence already on the card.
+    // invariant: the related hits land beside the evidence already on the card.
     const card = await db.store.actionableItems.findVisible('alice', ITEM);
     expect(card?.evidence).toEqual({
       quote: 'the message text',

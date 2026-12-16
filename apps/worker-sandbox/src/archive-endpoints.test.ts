@@ -1,9 +1,3 @@
-/**
- * The archive on the wire: an orchestrated sandbox hands over what it
- * holds as one stream, and a new one takes it back; a shared worker does
- * neither.
- */
-
 import type { Server } from 'node:http';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
@@ -55,7 +49,6 @@ describe('an orchestrated sandbox', () => {
     expect(archived.headers.get('content-type')).toBe('application/zstd');
     const archive = new Uint8Array(await archived.arrayBuffer());
 
-    // The machine goes; a new one starts empty.
     for (const root of roots) {
       await rm(root, { recursive: true });
       await mkdir(root);
@@ -76,7 +69,7 @@ describe('an orchestrated sandbox', () => {
 
   it('cuts the stream short, rather than answer a whole archive of less, when a directory is missing', async () => {
     await rm(roots[0]!, { recursive: true });
-    // Cut before or after the headers left: either way no whole body arrives.
+    // why: cut before or after the headers left, either way no whole body arrives.
     await expect(
       post(base, 'archive').then((archived) => archived.arrayBuffer())
     ).rejects.toBeDefined();
@@ -89,7 +82,7 @@ describe('an orchestrated sandbox', () => {
         headers: { authorization: 'Bearer an-ingress-token', 'x-sandbox-key': key },
         body: 'not an archive',
       });
-    // Let in (and then told the body is no archive), or not let in at all.
+    // why: 500 is let in and then told the body is no archive; 401 is not let in at all.
     expect((await guarded(KEY)).status).toBe(500);
     expect((await guarded('wrong')).status).toBe(401);
   });

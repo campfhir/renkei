@@ -1,7 +1,7 @@
 /**
- * Git tickets (delegate_git_tickets): a short-lived credential bound to
- * one person, one provider's host and one direction, for a code
- * workspace's git through the delegate. The secret is stored hashed.
+ * security: a ticket is a short-lived credential bound to one person, one
+ * provider's host and one direction, for a code workspace's git through the
+ * delegate. The secret is stored hashed.
  */
 export interface DelegateGitTicketRecord {
   id: string;
@@ -15,8 +15,8 @@ export interface DelegateGitTicketRecord {
 
 export interface DelegateGitTicketStore {
   insert(ticket: DelegateGitTicketRecord): Promise<void>;
-  /** One ticket by id, expired or not; null when there is none. */
+  /** invariant: found whether expired or not; null when there is none. */
   find(id: string): Promise<DelegateGitTicketRecord | null>;
-  /** Delete the tickets that expired before `before`; how many went. */
+  /** invariant: goes by when a ticket expired; returns how many went. */
   deleteExpired(before: Date): Promise<number>;
 }

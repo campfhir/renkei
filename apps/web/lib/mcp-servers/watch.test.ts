@@ -26,7 +26,6 @@ const server = {
   enabled: true,
 } as McpServer;
 
-/** Let the watch loop run to its next await. */
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
 beforeEach(() => {

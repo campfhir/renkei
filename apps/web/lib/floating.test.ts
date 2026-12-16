@@ -67,8 +67,8 @@ describe('placeFloating', () => {
   });
 
   it('keeps a composer’s list above an iOS keyboard, cut to the room there', () => {
-    // A phone with the keyboard up: the page keeps its 844px, the person
-    // sees the top 400px, and the composer sits right above the keys.
+    // example: a phone with the keyboard up. The page keeps its 844px, the
+    // person sees the top 400px, and the composer sits right above the keys.
     const keyboardUp = { top: 0, left: 0, width: 390, height: 400 };
     const box = placeFloating(
       { top: 280, bottom: 380, left: 16, right: 374 },

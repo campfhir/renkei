@@ -1,6 +1,6 @@
 /**
- * Word extraction. Most of these tests exist for the SKIP rules — the cases
- * where a naive extractor produces text that looks fine and is wrong.
+ * why: most of these tests exist for the SKIP rules, the cases where a naive
+ * extractor produces text that looks fine and is wrong.
  */
 
 import { extractText } from './index';
@@ -19,8 +19,9 @@ describe('docx extraction', () => {
   });
 
   it('drops deleted revision text but keeps insertions', async () => {
-    // Indexing text the author explicitly removed is both a correctness and a
-    // governance problem — the deleted words are, by definition, not the doc.
+    // why: indexing text the author explicitly removed is both a correctness
+    // and a governance problem. The deleted words are, by definition, not the
+    // doc.
     const bytes = buildDocx(
       '<w:p><w:r><w:t xml:space="preserve">Ship </w:t></w:r>' +
         '<w:del><w:r><w:delText xml:space="preserve">never </w:delText></w:r></w:del>' +
@@ -30,8 +31,9 @@ describe('docx extraction', () => {
   });
 
   it('does not emit mc:Fallback content twice', async () => {
-    // The classic hand-rolled-docx bug: mc:Choice and mc:Fallback are two
-    // renderings of the SAME content, so taking both duplicates every run.
+    // why: the classic hand-rolled-docx bug. mc:Choice and mc:Fallback are
+    // two renderings of the SAME content, so taking both duplicates every
+    // run.
     const bytes = buildDocx(
       '<w:p><mc:AlternateContent xmlns:mc="mc">' +
         '<mc:Choice><w:r><w:t>Quarterly result</w:t></w:r></mc:Choice>' +
@@ -57,7 +59,7 @@ describe('docx extraction', () => {
   });
 
   it('handles nested deletions inside insertions without re-enabling output', async () => {
-    // A boolean skip flag would turn output back on at the inner close tag.
+    // why: a boolean skip flag would turn output back on at the inner close tag.
     const bytes = buildDocx(
       '<w:p><w:r><w:t xml:space="preserve">A </w:t></w:r>' +
         '<w:ins><w:del><w:r><w:delText>gone </w:delText></w:r></w:del></w:ins>' +

@@ -1,4 +1,4 @@
-/** One Jira space template (migration 124), as stored; the document is parsed JSON, unread. */
+/** invariant: the document is parsed JSON the store does not read (migration 124). */
 export interface JiraSpaceTemplateRecord {
   id: string;
   cloudId: string;
@@ -14,13 +14,13 @@ export interface JiraSpaceTemplateRecord {
   updatedAt: Date;
 }
 
-/** The organization's space templates, unique by (cloudId, nameKey). */
+/** invariant: unique by (cloudId, nameKey). */
 export interface JiraSpaceTemplateStore {
   /**
-   * Save under (cloudId, nameKey). Taken already: with `overwrite`, the
-   * row's name, description, source, site and document are replaced (its
-   * creation kept); without, nothing changes and the answer is null — even
-   * when two saves race.
+   * invariant: when (cloudId, nameKey) is taken, `overwrite` replaces the row's
+   * name, description, source, site and document and keeps its creation.
+   * Without it nothing changes and the answer is null, even when two saves
+   * race.
    */
   save(
     input: {
@@ -35,15 +35,12 @@ export interface JiraSpaceTemplateStore {
     },
     options: { overwrite: boolean }
   ): Promise<JiraSpaceTemplateRecord | null>;
-  /**
-   * The templates matching an id or a name key, this site's first, then by
-   * id. Several only by name: one per site.
-   */
+  /** invariant: this site's first, then by id. Several match only by name: one per site. */
   find(
     cloudId: string,
     reference: { id: string } | { nameKey: string }
   ): Promise<JiraSpaceTemplateRecord[]>;
-  /** Every template, by name key (ties by id), at most `limit`. */
+  /** invariant: by name key (ties by id), at most `limit`. */
   list(limit: number): Promise<JiraSpaceTemplateRecord[]>;
   delete(id: string): Promise<boolean>;
 }

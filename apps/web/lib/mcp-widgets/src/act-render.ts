@@ -1,13 +1,7 @@
 /**
- * The drawings behind act-preview: one layout per kind of act (act-card.ts
- * says why they are separate). Each renderer is handed the body its tool's
- * builder produced and draws it the way the thing looks in the system it
- * lives in — a comment bubble, a status moving between two lozenges, a
- * file list with what happens to each file.
- *
- * Everything is drawn with textContent and DOM calls; nothing a tool put in
- * a card is ever parsed as HTML. The one innerHTML here is the icon set,
- * which is this file's own constant strings.
+ * security: everything is drawn with textContent and DOM calls; nothing a
+ * tool put in a card is ever parsed as HTML. The one innerHTML here is the
+ * icon set, which is this file's own constant strings.
  */
 
 import type {
@@ -162,8 +156,6 @@ export function injectActStyle(): void {
   document.head.appendChild(style);
 }
 
-/* Pieces                                                               */
-
 const ICONS: Record<IconName, string> = {
   comment: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
@@ -198,7 +190,7 @@ const ICONS: Record<IconName, string> = {
 export function icon(name: IconName): HTMLElement {
   const holder = el('span', 'a-icon');
   holder.setAttribute('aria-hidden', 'true');
-  // Constant strings from ICONS above; no card data reaches this.
+  // security: constant strings from ICONS above; no card data reaches this.
   holder.innerHTML = `<svg viewBox="0 0 24 24">${ICONS[name]}</svg>`;
   return holder;
 }
@@ -257,16 +249,13 @@ function tableRow(label: string, ...content: Node[]): HTMLElement {
   return row;
 }
 
-/* The context a renderer draws in                                      */
-
 export interface RenderContext {
   /**
-   * Words the person wrote or the model drafted. Read-only unless the card
-   * lists `key` as editable, in which case it is a text box whose value
-   * replaces that argument on confirm.
+   * invariant: read-only unless the card lists `key` as editable; then it is
+   * a text box whose value replaces that argument on confirm.
    */
   words(key: string | undefined, text: string | undefined, label?: string): HTMLElement | null;
-  /** Open a link the card offers, in a new tab. */
+
   open(href: string): void;
 }
 
@@ -297,8 +286,6 @@ function wordsBlock(
 ) {
   return ctx.words(key, text, label);
 }
-
-/* Renderers                                                            */
 
 const COMMENT_HEAD: Record<CommentBody['mode'], string> = {
   add: 'You will post',
@@ -400,7 +387,7 @@ function renderVerdict(body: VerdictBody, ctx: RenderContext): HTMLElement {
   const verdict = VERDICTS[body.verdict];
   root.append(ref(body.pullRequest));
   const banner = el('div', `a-banner ${toneClass(verdict.tone)}`);
-  // The chip above already says the verb; the banner says what it means.
+  // why: the chip above already says the verb; the banner says what it means.
   const text = el('div');
   text.append(el('div', 'a-banner-title', verdict.line));
   banner.append(icon(verdict.icon), text);
@@ -633,7 +620,6 @@ function renderFileOp(body: FileOpBody): HTMLElement {
   return root;
 }
 
-/** A press that opens a document the card does not draw. */
 function docLink(link: DocLink, ctx: RenderContext): HTMLElement {
   const button = el('button', 'link a-more', link.label);
   button.type = 'button';
@@ -762,7 +748,7 @@ function renderSprint(body: SprintBody): HTMLElement {
   const root = el('div', 'a-body');
   const sprint = body.sprint;
   if (sprint && (sprint.name || sprint.id)) {
-    // The id is the confirm call's handle, never wording for a person.
+    // invariant: the id is the confirm call's handle, never wording for a person.
     const card = el('div', 'a-sprint-card');
     card.append(el('div', 'a-sprint-name', sprint.name || 'The sprint'));
     const dates = [
@@ -937,7 +923,7 @@ function renderMailbox(body: MailboxBody): HTMLElement {
   return root;
 }
 
-/** Draws one body. An unknown kind draws nothing — the shell shows the headline and buttons. */
+/** invariant: an unknown kind draws nothing; the shell still shows the headline and buttons. */
 export function renderBody(body: ActBody, ctx: RenderContext): HTMLElement | null {
   switch (body.kind) {
     case 'comment':

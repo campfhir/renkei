@@ -1,30 +1,27 @@
 /**
- * The card tools — how users and (mostly) agents put informational cards
- * on the Renkei feed, and manage them afterwards.
+ * why: a morning-summary agent that reads the owner's overnight mail and
+ * messages and leaves "here's what you missed" cards forced these. Before, an
+ * agent had no way to persist anything in Renkei; it could only mail or
+ * message its owner.
  *
- * The use case that forced these: a morning-summary agent that reads the
- * owner's overnight mail and messages and leaves "here's what you missed"
- * cards. Before this, an agent had no way to persist anything in Renkei —
- * it could only mail or message its owner.
+ * security: MCP-created cards are always `kind: 'info'` and always
+ * OWNER-SCOPED (`owner_subject` = the caller; for an agent run, its owner).
+ * Action cards stay the ambient pipeline's job: an agent must not be able to
+ * stage an executable suggestion on someone's feed.
  *
- * Ground rules, each load-bearing:
+ * invariant: only MCP-authored cards (`created_by IS NOT NULL`) can be
+ * updated, and only by their owner, and only while 'suggested'. Pipeline
+ * cards and decided cards are audit trail, immutable from here.
  *
- *  - MCP-created cards are always `kind: 'info'` and always OWNER-SCOPED
- *    (`owner_subject` = the caller; for an agent run, its owner). Action
- *    cards stay the ambient pipeline's job — an agent must not be able to
- *    stage an executable suggestion on someone's feed.
- *  - Only MCP-authored cards (`created_by IS NOT NULL`) can be updated,
- *    and only by their owner, and only while 'suggested'. Pipeline cards
- *    and decided cards are audit trail — immutable from here.
- *  - Lifecycle vocabulary is migration 015/024's, unchanged: an info card
- *    is born 'suggested' (= on the feed, awaiting acknowledgment);
- *    DISMISS is the acknowledgment and archives in the same stroke;
- *    ARCHIVE alone applies to already-decided cards. Guards live in the
- *    UPDATE's WHERE clause (the decision route's optimistic-claim idiom),
- *    so two racing calls cannot both win.
+ * invariant: the lifecycle vocabulary is migration 015/024's, unchanged. An
+ * info card is born 'suggested' (on the feed, awaiting acknowledgment);
+ * DISMISS is the acknowledgment and archives in the same stroke; ARCHIVE
+ * alone applies to already-decided cards. Guards live in the UPDATE's WHERE
+ * clause (the decision route's optimistic-claim idiom), so two racing calls
+ * cannot both win.
  *
- * No preview/confirm pair on purpose: the card feed IS the review
- * surface — a preview of a card would be a card about a card.
+ * why: no preview/confirm pair on purpose. The card feed IS the review
+ * surface; a preview of a card would be a card about a card.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -35,7 +32,6 @@ import type { MCPToolContext } from '../common';
 import { callerFields } from '../common';
 import { logger } from '@/lib/logger';
 
-/** The connector key the card capabilities register under. */
 export const CARDS_CONNECTOR = 'cards';
 
 const MAX_TITLE_CHARS = 200;
@@ -60,7 +56,7 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
         'Create an informational card on YOUR Renkei feed (e.g. a morning summary, a ' +
         'heads-up). The card is visible only to you, carries no executable action, and ' +
         'stays on the feed until you dismiss it. Returns the cardId.',
-      // Writes to Renkei's own feed, never to a provider — but it is a
+      // why: it writes to Renkei's own feed, never to a provider, but it is a
       // write, so readOnlyHint is false: org read-only mode disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
@@ -137,9 +133,10 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
         return errText('Nothing to update — pass a new title, summary, or evidence.');
       }
 
-      // Every guard is in the one write: zero rows means "not yours to
-      // change", whatever the exact reason — existence is not probed
-      // separately, so this tool cannot be used to test other people's card ids.
+      // security: every guard is in the one write. Zero rows means "not yours
+      // to change", whatever the exact reason; existence is not probed
+      // separately, so this tool cannot be used to test other people's card
+      // ids.
       const updated = await getDataStore().actionableItems.updateOwnCreated(subject, cardId, {
         title,
         summary,
@@ -173,8 +170,8 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
       const cardId = typeof args.cardId === 'string' ? args.cardId.trim() : '';
       if (!cardId) return errText('cardId is required.');
 
-      // Mirrors the decision route's dismiss branch, owner-scoped: the
-      // status guard is the optimistic claim, so a racing web dismissal
+      // invariant: owner-scoped, like the decision route's dismiss branch.
+      // The status guard is the optimistic claim, so a racing web dismissal
       // and this call cannot both record a decision.
       const updated = await getDataStore().actionableItems.dismissOwn(subject, cardId);
       if (updated === 0) {
@@ -243,9 +240,9 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
       const limit =
         typeof args.limit === 'number' ? Math.min(Math.max(Math.trunc(args.limit), 1), 50) : 20;
 
-      // The same visibility rule as the web feed: mine, or tenant-wide. An
-      // approval card names the run and agent it belongs to; an info card
-      // belongs to neither.
+      // invariant: the same visibility rule as the web feed: mine, or
+      // tenant-wide. An approval card names the run and agent it belongs to;
+      // an info card belongs to neither.
       const rows = await getDataStore().actionableItems.listVisible(subject, {
         limit,
         includeArchived: args.includeArchived === true,
@@ -257,12 +254,11 @@ export function registerCardTools(server: McpServer, context: MCPToolContext): v
       for (const row of rows) {
         const summary = row.summary ?? '';
         const excerpt = summary.length <= 200 ? summary : `${summary.slice(0, 199)}…`;
-        // An approval or question card is a run waiting on a person, and a
+        // why: an approval or question card is a run waiting on a person. A
         // caller that cannot tell it from a note treats a paused agent as
-        // something to acknowledge — or leaves it sitting, which is the
-        // same outcome. Its run is the context that makes it decidable,
-        // and `source` says who put the card here, which was fetched and
-        // then dropped.
+        // something to acknowledge, or leaves it sitting, which is the same
+        // outcome. Its run is the context that makes it decidable, and
+        // `source` says who put the card here.
         const pauseKind = row.kind === 'approval' || row.kind === 'question' ? row.kind : null;
         const decideWith =
           row.kind === 'approval' ? 'agent_approval_decide' : 'agent_question_answer';

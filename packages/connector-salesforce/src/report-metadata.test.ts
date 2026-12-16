@@ -81,7 +81,7 @@ describe('reportFileColumnsFromLayout', () => {
 });
 
 describe('reportFileColumnsFromLayout, a table joined down from the base', () => {
-  // Client Accounts with Referrals: Account, then Referral through
+  // example: Client Accounts with Referrals: Account, then Referral through
   // Referrals1__r. The describe names Referral's columns by the object.
   const layout = [
     { table: 'Account', field: 'Name' },
@@ -126,7 +126,7 @@ describe('reportFileColumnsFromLayout, a table joined down from the base', () =>
       undefined,
       () => 'Account'
     );
-    // Account.Name is the base table's own name, never the child's.
+    // invariant: Account.Name is the base table's own name, never the child's.
     expect(Object.fromEntries(names)).toEqual({ 'Account.Name': 'Account$Name' });
   });
 });
@@ -181,7 +181,8 @@ describe('checkReportTypeSpec', () => {
       /<join>\s*<outerJoin>true<\/outerJoin>\s*<relationship>Visit_Notes__r<\/relationship>\s*<\/join>/
     );
     expect(xml).toContain('<table>Site_Visit__c.Visit_Notes__r</table>');
-    // The schema's order: baseObject, category, deployed, description, join, label, sections.
+    // vendor: the schema's order: baseObject, category, deployed, description,
+    // join, label, sections.
     const order = [
       'baseObject',
       'category',
@@ -544,7 +545,7 @@ describe('mergeReportTypeColumns', () => {
       },
       { label: 'Section “Programs”', value: 'adds Program.Name' },
     ]);
-    // The read is untouched.
+    // invariant: the edit leaves what was read untouched.
     expect(live.sections[1].columns).not.toBeInstanceOf(Array);
   });
 
@@ -652,7 +653,7 @@ describe('editReportType', () => {
       description: 'Referrals with Medi-Cal status',
       deployed: 'false',
     });
-    // The elements stay in the order they were read in.
+    // invariant: the elements stay in the order they were read in.
     expect(Object.keys(edited.metadata)).toEqual(Object.keys(live));
     expect(edited.rows.map((row) => row.label)).toEqual([
       'Label',
@@ -754,7 +755,6 @@ describe('editReport', () => {
     });
     expect(edited.metadata.timeFrameFilter).toBeNull();
 
-    // A second change of the range takes the first one's place.
     const again = editReport(edited.metadata, {
       dateFilter: { column: 'Referral$CreatedDate', relative: 'LAST_N_MONTHS:12' },
     });
@@ -767,7 +767,6 @@ describe('editReport', () => {
       'LAST_N_MONTHS:12',
     ]);
 
-    // And fixed dates put the time frame back, the rolling filter gone.
     const fixed = editReport(edited.metadata, {
       dateFilter: { column: 'Referral$CreatedDate', start: '2026-01-01' },
     });

@@ -1,11 +1,13 @@
 /**
- * The delegate's error vocabulary: the generic worker tags plus every
- * verdict @renkei/user-keys can hand back, so a caller hears the same
- * word the key store said and can act on it. The three that matter to a
- * page: NEEDS_DELEGATION (the browser must seal the person's key to this
- * instance again), NEEDS_SESSION (only the automation key is delegated
- * and the operation needs the person present) and NOT_ENROLLED (their
- * next sign-in enrolls them).
+ * why: the generic worker tags plus every verdict @renkei/user-keys can
+ * hand back, so a caller hears the same word the key store said and can
+ * act on it.
+ *
+ * invariant: the three that matter to a page are NEEDS_DELEGATION (the
+ * browser must seal the person's key to this instance again),
+ * NEEDS_SESSION (only the automation key is delegated and the operation
+ * needs the person present) and NOT_ENROLLED (their next sign-in enrolls
+ * them).
  */
 
 import type { ServerResponse } from 'node:http';
@@ -14,25 +16,22 @@ import { sendJson } from '@renkei/worker-kit';
 
 export type DelegateErrorType =
   | GenericWorkerError
-  // @renkei/user-keys: KeyError
   | 'NO_USER_KEY'
   | 'NOT_ENROLLED'
   | 'NEEDS_DELEGATION'
   | 'NEEDS_SESSION'
   | 'NO_VAULT'
   | 'DECRYPTION_ERROR'
-  // OpenKeyError, ShareKeyError
   | 'NO_KEY'
   | 'NO_ACCESS'
   | 'GRANTEE_NOT_ENROLLED'
-  // enrollment, delegation, rotation
   | 'BAD_DELEGATION'
   | 'KEY_MISMATCH'
   | 'ALREADY_ENROLLED'
   | 'MIGRATION_UNAVAILABLE'
   | 'KEY_LOCKED'
   | 'WRONG_PASSPHRASE'
-  // the caller's binding (server.ts): the session or run named is not this person's
+  // invariant: the caller's binding (server.ts): the session or run named is not this person's
   | 'SESSION_MISMATCH'
   | 'RUN_MISMATCH';
 

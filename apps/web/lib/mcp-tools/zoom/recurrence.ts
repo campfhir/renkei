@@ -1,10 +1,11 @@
 /**
- * Recurrence for zoom_create_meeting: the shared repeat vocabulary
- * (../recurrence.ts) mapped onto Zoom's recurrence object for a meeting
- * of type 8 (recurring, fixed time). Zoom is the narrower calendar: it
- * repeats daily, weekly or monthly (never yearly), on ONE weekday for a
- * monthly "nth weekday", and caps the interval per frequency — each of
- * which is refused here by name rather than left to Zoom's own message.
+ * vendor: Zoom is the narrower calendar. A recurring, fixed-time meeting is
+ * type 8; it repeats daily, weekly or monthly (never yearly), on ONE weekday
+ * for a monthly "nth weekday", and caps the interval per frequency.
+ *
+ * why: each of those limits is refused here by name instead of being left to
+ * Zoom's own message. The repeat vocabulary is the shared one
+ * (../recurrence.ts).
  */
 
 import {
@@ -21,38 +22,39 @@ import {
 
 export const ZOOM_RECURRING_MEETING_TYPE = 8;
 
-/** Zoom's documented maximum repeat_interval per frequency. */
+/** vendor: Zoom's documented maximum repeat_interval per frequency. */
 const MAX_INTERVAL = { daily: 90, weekly: 12, monthly: 3 } as const;
 const UNITS = { daily: 'days', weekly: 'weeks', monthly: 'months' } as const;
 
 export interface ZoomRecurrence {
-  /** 1 daily, 2 weekly, 3 monthly. */
+  /** vendor: 1 daily, 2 weekly, 3 monthly. */
   type: 1 | 2 | 3;
   repeat_interval: number;
-  /** Weekly: "1,3,5" — Zoom counts Sunday as 1. */
+  /** vendor: weekly, as "1,3,5". Zoom counts Sunday as 1. */
   weekly_days?: string;
   monthly_day?: number;
-  /** -1 last, 1-4. */
+  /** vendor: -1 last, 1-4. */
   monthly_week?: -1 | 1 | 2 | 3 | 4;
   monthly_week_day?: number;
   end_times?: number;
-  /** UTC, yyyy-MM-ddTHH:mm:ssZ. */
+  /** vendor: UTC, yyyy-MM-ddTHH:mm:ssZ. */
   end_date_time?: string;
 }
 
 export interface ZoomRecurrenceValue {
-  /** What Zoom is sent. */
   recurrence: ZoomRecurrence;
-  /** The series in a person's words, for the reply and the preview card. */
+  /**
+   * invariant: the series in a person's words, for the reply and the preview
+   * card.
+   */
   description: string;
-  /** The checked input, as the preview card hands it on to confirm. */
+  /** invariant: the checked input, as the preview card hands it on to confirm. */
   input: Omit<RecurrenceInput, 'startDate'>;
 }
 
 export type ZoomRecurrenceResult =
   { ok: true; val: ZoomRecurrenceValue | null } | { ok: false; error: string };
 
-/** The tool's `recurrence` input — for the schema the model sees. */
 export const zoomRecurrenceFieldSchema = recurrenceFieldSchema({
   frequencies: ['daily', 'weekly', 'monthly'],
   note: 'Zoom repeats at most every 90 days, 12 weeks or 3 months.',
@@ -65,9 +67,8 @@ function fail(error: string): ZoomRecurrenceResult {
 }
 
 /**
- * Zoom's recurrence for the tool's `recurrence` argument, null when none
- * was given, or the complaint to hand back. `start` is the meeting's
- * start as the tool received it; the series begins on its date.
+ * invariant: null when no `recurrence` argument was given. `start` is the
+ * meeting's start as the tool received it; the series begins on its date.
  */
 export function parseZoomRecurrence(value: unknown, start: string): ZoomRecurrenceResult {
   const parsed = parseRecurrenceInput(value, start);
@@ -137,9 +138,8 @@ function weekdayAt(index: unknown): Weekday | null {
 }
 
 /**
- * A series as Zoom returns it (a meeting's `recurrence`), in a person's
- * words — for zoom_get_meeting. Null for a meeting that does not repeat
- * or a shape this cannot read. `start` is the meeting's start_time.
+ * invariant: null for a meeting that does not repeat or a shape this cannot
+ * read. `start` is the meeting's start_time.
  */
 export function describeZoomRecurrence(value: unknown, start: string): string | null {
   const recurrence = rec(value);

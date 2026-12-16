@@ -1,29 +1,24 @@
 /**
- * Recording that a tool ran — the third registerTool proxy, alongside the
- * capability and scope gates.
+ * why: a registerTool proxy, like the capability and scope gates, rather
+ * than a line in every handler. There are 200-odd tools across nine
+ * namespaces, and instrumentation that must be remembered per tool will be
+ * missing from the one that matters. Wrapping registration means a tool
+ * cannot be added without being measured.
  *
- * A proxy rather than a line in every handler, for the same reason those two
- * are: there are 200-odd tools across nine namespaces, and instrumentation
- * that must be remembered per tool is instrumentation that will be missing
- * from the one that matters. Wrapping registration means a tool cannot be
- * added without being measured.
+ * security: recorded are which tool, who, when, how long, whether it
+ * reported failure and, only on failure, a brief summary of the error text
+ * (migration 037), so the caller has something to quote at a helpdesk.
+ * Never recorded: arguments, or anything a successful call returned. Every
+ * argument this server takes is content (the JQL someone searched, the
+ * person they mailed, the document they opened), and the schema has nowhere
+ * to put it (migration 032). The error summary is shown only to the caller
+ * themselves on the usage API, because error text can quote inputs.
  *
- * WHAT IS RECORDED: which tool, who, when, how long, whether it reported
- * failure — and, ONLY on failure, a brief summary of the error text
- * (migration 037), so the caller has something to quote at a helpdesk
- * instead of "it keeps failing". WHAT IS NOT: arguments, or anything a
- * SUCCESSFUL call returned. Every argument this server takes is content —
- * the JQL someone searched, the person they mailed, the document they
- * opened — and usage telemetry has no business holding it; the schema has
- * nowhere to put it (migration 032). The error summary is projected only to
- * the caller themselves on the usage API — error text can quote inputs, and
- * content stays with its owner.
- *
- * Recording never blocks the caller and never breaks a call. The insert is
- * fired without awaiting, because the measurement exists to find latency
- * rather than to add it, and a failure to write is swallowed: a telemetry
- * outage must not become a tool outage. The cost is losing a few rows if the
- * process dies mid-flight, which is the right trade for counts.
+ * invariant: recording never blocks the caller and never breaks a call. The
+ * insert is fired without awaiting, because the measurement exists to find
+ * latency rather than to add it, and a failure to write is swallowed: a
+ * telemetry outage must not become a tool outage. The cost is losing a few
+ * rows if the process dies mid-flight, the right trade for counts.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -36,9 +31,9 @@ import { connectorKeyForTool } from './tool-connector';
 type RegisterToolArgs = Parameters<McpServer['registerTool']>;
 
 /**
- * MCP handlers signal failure with `isError` on the result rather than by
- * throwing, so a status read from the return value catches the ordinary
- * failure path; a throw is caught separately and re-thrown.
+ * vendor: MCP handlers signal failure with `isError` on the result rather
+ * than by throwing, so the ordinary failure path is read from the return
+ * value. A throw is caught separately and re-thrown.
  */
 function statusOf(result: unknown): 'ok' | 'error' {
   if (typeof result === 'object' && result !== null && 'isError' in result) {
@@ -49,16 +44,15 @@ function statusOf(result: unknown): 'ok' | 'error' {
 
 const ERROR_SUMMARY_MAX = 500;
 
-/** Collapse to one schema-capped line; error text is prose, not a payload. */
+/** why: one schema-capped line, because error text is prose, not a payload. */
 function briefly(text: string): string | null {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat ? flat.slice(0, ERROR_SUMMARY_MAX) : null;
 }
 
 /**
- * The first text block of a FAILED result — the message errText built for
- * the model. Reads nothing unless isError is true, so a successful result
- * cannot reach the summary column even if this function is miswired: the
+ * security: reads nothing unless isError is true, so a successful result
+ * cannot reach the summary column even if this function is miswired. The
  * status check lives inside the extractor, not only at its call site.
  */
 function errorSummaryOf(result: unknown): string | null {
@@ -75,12 +69,12 @@ function errorSummaryOf(result: unknown): string | null {
 }
 
 export interface UsageContext {
-  /** OIDC subject; usage is attributed deliberately (see migration 032). */
+  /** invariant: the OIDC subject; usage is attributed deliberately (see migration 032). */
   subject: string | null;
   /**
-   * The acting agent when the caller is an agent-runner token (migration
-   * 086) — the subject stays the OWNER's; this says which of their agents
-   * made the call. Absent or null for a person's own calls.
+   * invariant: the acting agent when the caller is an agent-runner token
+   * (migration 086). The subject stays the owner's; this says which of their
+   * agents made the call. Absent or null for a person's own calls.
    */
   agentId?: string | null;
 }
@@ -105,15 +99,15 @@ function record(
       startedAt,
       endedAt,
       durationMs: Math.max(0, endedAt.getTime() - startedAt.getTime()),
-      // Belt and braces with errorSummaryOf's own guard: a success row
-      // writes NULL here no matter what the extractor returned.
+      // security: belt and braces with errorSummaryOf's own guard. A success
+      // row writes NULL here no matter what the extractor returned.
       errorSummary: status === 'error' ? errorSummary : null,
     });
   } catch (error) {
     pending = Promise.reject(error);
   }
   void pending.catch(async (error: unknown) => {
-    // Debug, not warn: a busy server that cannot write telemetry would
+    // why: debug, not warn: a busy server that cannot write telemetry would
     // otherwise flood the log with a problem nobody can act on per-call.
     logger.debug(
       "{caller}'s call to {tool} was not recorded in tool usage (telemetry only; the call itself stands): {error}",
@@ -127,22 +121,9 @@ function record(
   });
 }
 
-/**
- * Every tool call, on the record — the thing the activity log was missing
- * entirely.
- *
- * Debug when it worked: successful calls are the highest-volume event here
- * and nobody goes looking for one. A FAILED call is precisely what someone
- * IS looking for, so it speaks up at warn.
- *
- * The sentence carries names — the person and a readable tool title —
- * because a log a human reads should not require them to decode
- * `confluence_update_blogpost` or an OIDC subject. Both exact values ride
- * along in the metadata, so grepping for either still works.
- */
 async function callerOf(context: UsageContext) {
-  // The shared, five-minute-cached lookups (docs/logging.md): the person,
-  // and the agent with its owner when an agent is calling. Neither throws.
+  // invariant: the shared, five-minute-cached lookups (docs/logging.md).
+  // Neither throws.
   const actor = await describeActor(context.subject);
   const agent = context.agentId ? await describeAgent(context.agentId) : null;
   return {
@@ -152,6 +133,16 @@ async function callerOf(context: UsageContext) {
   };
 }
 
+/**
+ * why: debug when it worked, because successful calls are the
+ * highest-volume event here and nobody goes looking for one. A failed call
+ * is what someone is looking for, so it speaks up at warn.
+ *
+ * why: the sentence carries the person's name and a readable tool title,
+ * because a log a human reads should not require them to decode
+ * `confluence_update_blogpost` or an OIDC subject. Both exact values ride
+ * along in the metadata, so grepping for either still works.
+ */
 async function logToolCall(
   context: UsageContext,
   tool: string,
@@ -160,10 +151,9 @@ async function logToolCall(
   startedAt: Date,
   errorSummary: string | null
 ): Promise<void> {
-  // Nothing in here may affect the tool call it describes. Resolving a
-  // name touches the database, and a log line is never worth failing real
-  // work for — so the whole body is defended, and an unresolvable name
-  // degrades to the subject rather than taking the line down with it.
+  // invariant: nothing in here may affect the tool call it describes.
+  // Resolving a name touches the database, and a log line is never worth
+  // failing real work for.
   const title = typeof config?.title === 'string' ? config.title : null;
   const fields = {
     component: 'mcp/tools',
@@ -192,11 +182,12 @@ export function withUsageTracking(server: McpServer, context: UsageContext): Mcp
 
           const timed = async (...handlerArgs: unknown[]) => {
             const startedAt = new Date();
-            // The SDK types a tool handler as a UNION of result shapes, so
-            // Parameters/ReturnType over it collapse to the wrong member and a
-            // generic cannot infer across the union. These two assertions
-            // restate what the wrapper already guarantees — same arguments in,
-            // same value out — rather than claiming anything new.
+            // vendor: the SDK types a tool handler as a union of result shapes,
+            // so Parameters/ReturnType over it collapse to the wrong member and
+            // a generic cannot infer across the union.
+            //
+            // why: the two assertions restate what the wrapper already
+            // guarantees, same arguments in and same value out.
             // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
             const forwarded = handlerArgs as Parameters<typeof handler>;
             try {
@@ -213,8 +204,8 @@ export function withUsageTracking(server: McpServer, context: UsageContext): Mcp
               ).catch(() => undefined);
               return result;
             } catch (error) {
-              // A throw is a failure that still happened, and its latency is
-              // the interesting kind. Record, then let it propagate untouched.
+              // why: a throw is a failure that still happened, and its
+              // latency is the interesting kind, so it is recorded too.
               const summary = briefly(error instanceof Error ? error.message : String(error));
               record(context, name, 'error', startedAt, new Date(), summary);
               void logToolCall(context, name, config, 'error', startedAt, summary).catch(

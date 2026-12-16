@@ -1,20 +1,19 @@
 /**
- * A repeat as a person says it — "weekly on Monday and Wednesday, every
- * other week, until June" — for the calendar tools that create a series
- * (outlook_create_event, zoom_create_meeting). One vocabulary, so the
- * model says it the same way whichever calendar it is scheduling on;
- * each connector maps the normalized result onto its own API and limits
- * (outlook/recurrence.ts, zoom/recurrence.ts).
+ * why: one vocabulary for the calendar tools that create a series
+ * (outlook_create_event, zoom_create_meeting), so the model says a repeat
+ * the same way whichever calendar it is scheduling on. Each connector maps
+ * the normalized result onto its own API and limits (outlook/recurrence.ts,
+ * zoom/recurrence.ts).
  *
- * Whatever the model leaves unsaid comes from the first occurrence's
- * date: a weekly repeat with no weekdays named falls on the start's
- * weekday, a monthly one on the start's day of month, a yearly one on
- * the start's date — so "every week" is just the frequency. What cannot
+ * invariant: whatever the model leaves unsaid comes from the first
+ * occurrence's date. A weekly repeat with no weekdays named falls on the
+ * start's weekday, a monthly one on the start's day of month, a yearly one
+ * on the start's date, so "every week" is just the frequency. What cannot
  * be derived is reported by field name, so the model's retry is made
  * against the complaint rather than from a guess.
  *
- * The handlers are reached without the schema in tests, and a model that
- * met the field without its schema sends the object as JSON text — so
+ * why: the handlers are reached without the schema in tests, and a model
+ * that met the field without its schema sends the object as JSON text. So
  * parseRecurrenceInput takes the raw argument and does its own checking,
  * and the zod field only pre-parses that JSON text on its way in.
  */
@@ -27,7 +26,7 @@ export type Frequency = (typeof FREQUENCIES)[number];
 export const WEEK_OF_MONTH = ['first', 'second', 'third', 'fourth', 'last'] as const;
 export type WeekOfMonth = (typeof WEEK_OF_MONTH)[number];
 
-/** Sunday first — the index is what both APIs count from. */
+/** vendor: Sunday first: the index is what both APIs count from. */
 export const WEEKDAYS = [
   'sunday',
   'monday',
@@ -43,30 +42,30 @@ export const MAX_INTERVAL = 999;
 export const MAX_OCCURRENCES = 999;
 
 export interface CalendarDate {
-  /** YYYY-MM-DD */
+  /** invariant: YYYY-MM-DD. */
   text: string;
   year: number;
   month: number;
   day: number;
 }
 
-/** A repeat, checked and with the start's defaults filled in. */
+/** invariant: a repeat here is checked, with the start's defaults filled in. */
 export interface RecurrenceInput {
   frequency: Frequency;
   interval: number;
-  /** Weekly: the days. Monthly/yearly: set only for the "nth weekday" form. */
+  /** invariant: weekly: the days. Monthly/yearly: set only for the "nth weekday" form. */
   daysOfWeek?: Weekday[];
-  /** Monthly/yearly on a date. */
+  /** invariant: set for monthly/yearly on a date. */
   dayOfMonth?: number;
-  /** Monthly/yearly on a weekday: which week. */
+  /** invariant: set for monthly/yearly on a weekday: which week. */
   weekOfMonth?: WeekOfMonth;
-  /** Yearly: 1-12. */
+  /** invariant: yearly only, 1-12. */
   month?: number;
-  /** The last date it may fall on, YYYY-MM-DD. */
+  /** invariant: the last date it may fall on, YYYY-MM-DD. */
   until?: string;
-  /** Stop after this many. */
+  /** invariant: the series stops after this many. */
   occurrences?: number;
-  /** The first occurrence's date. */
+  /** invariant: the first occurrence's date. */
   startDate: CalendarDate;
 }
 
@@ -82,11 +81,6 @@ function jsonIfText(value: unknown): unknown {
   }
 }
 
-/**
- * The tool's `recurrence` input, for the schema the model sees. Each
- * connector names the frequencies it can repeat at and whether a yearly
- * repeat can name its month.
- */
 export function recurrenceFieldSchema(options: {
   frequencies: readonly Frequency[];
   note?: string;
@@ -165,7 +159,6 @@ function rec(value: unknown): Record<string, unknown> | null {
   return out;
 }
 
-/** A whole number from a number or a numeric string; null when it is neither. */
 function integerOf(value: unknown): number | null {
   const parsed =
     typeof value === 'number' ? value : typeof value === 'string' ? Number(value.trim()) : NaN;
@@ -178,7 +171,6 @@ function weekdayOf(value: unknown): Weekday | null {
   return WEEKDAYS.find((day) => day === lower || day.slice(0, 3) === lower.slice(0, 3)) ?? null;
 }
 
-/** The calendar date (YYYY-MM-DD) at the front of an ISO-8601 time. */
 export function dateOf(start: string): CalendarDate | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(start.trim());
   if (!match) return null;
@@ -197,9 +189,8 @@ function blank(value: unknown): boolean {
 }
 
 /**
- * The tool's `recurrence` argument checked and completed from the first
- * occurrence's date; null when none was given; or the complaint to hand
- * back. `start` is the event's start as the tool received it.
+ * invariant: a null `val` means no recurrence was given. `start` is the
+ * event's start as the tool received it.
  */
 export function parseRecurrenceInput(value: unknown, start: string): RecurrenceInputResult {
   const raw = jsonIfText(value);
@@ -303,7 +294,7 @@ export function parseRecurrenceInput(value: unknown, start: string): RecurrenceI
     case 'monthly':
     case 'yearly': {
       const inMonth = frequency === 'yearly' ? { month: month ?? startDate.month } : {};
-      // "The last Friday": a week and a weekday. Weekdays alone mean the first.
+      // invariant: "the last Friday" is a week and a weekday. Weekdays alone mean the first.
       if (weekOfMonth || (daysOfWeek && dayOfMonth === undefined)) {
         if (!daysOfWeek) {
           return fail(
@@ -372,7 +363,7 @@ const MONTHS = [
   'December',
 ];
 
-/** The series in a person's words — "every other week on Monday and Wednesday until 2026-12-18". */
+/** example: "every other week on Monday and Wednesday until 2026-12-18". */
 export function describeRecurrence(input: RecurrenceInput): string {
   const unit = { daily: 'day', weekly: 'week', monthly: 'month', yearly: 'year' }[input.frequency];
   const every =

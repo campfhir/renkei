@@ -1,18 +1,12 @@
 /**
- * A fetched web page as text a model can read — the lightweight half of
- * "look at this URL", beside the browser (which is for pages that need a
- * script run, a login, or a click). No DOM here, the connector-onbase /
- * document-text discipline: a bounded pass of string work over the HTML
- * that keeps what a reader would see and drops what they would skip.
+ * why: the lightweight half of "look at this URL", beside the browser,
+ * which is for pages that need a script run, a login or a click. No DOM
+ * here: a bounded pass of string work over the HTML that keeps what a
+ * reader would see and drops what they would skip. Links come out as
+ * `text (absolute URL)` so the model can follow one with another fetch.
  *
- * What survives: the title; the main content region when the page marks
- * one (`<main>`, `<article>`, `role="main"`), else the body without its
- * navigation, header, footer and asides; headings as `#` lines; list
- * items as `-` lines; table cells separated by `|`; quotes as `>` lines;
- * preformatted blocks as they are; links as `text (absolute URL)` so the
- * model can follow one with another fetch; images as their alt text.
- * Scripts, styles, templates, SVG, iframes and comments never reach the
- * output. The result is capped and says when it was cut.
+ * invariant: scripts, styles, templates, SVG, iframes and comments never
+ * reach the output. The result is capped and says when it was cut.
  */
 
 export interface PageText {
@@ -22,9 +16,9 @@ export interface PageText {
 }
 
 export interface PageTextOptions {
-  /** Characters of text to keep (the cap is reported, never silent). */
+  /** invariant: in characters; a cut is reported in the text, never silent. */
   maxChars: number;
-  /** The page's own URL, for resolving relative links. */
+
   baseUrl?: string;
 }
 
@@ -104,7 +98,6 @@ function attribute(tag: string, name: string): string | null {
   return match[2] ?? match[3] ?? match[4] ?? null;
 }
 
-/** The text of the first `<title>` (or `<h1>`), decoded and squeezed. */
 export function pageTitle(html: string): string | null {
   const title = html.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i)?.[1];
   const heading = title ?? html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i)?.[1];
@@ -115,11 +108,6 @@ export function pageTitle(html: string): string | null {
   return text || null;
 }
 
-/**
- * The region a reader came for: the largest `<main>` / `<article>` /
- * `role="main"` element when the page marks one and it carries real text,
- * else the body stripped of its chrome, else the whole document.
- */
 function contentRegion(html: string): string {
   const candidates: string[] = [];
   for (const match of html.matchAll(/<(main|article)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi)) {
@@ -162,7 +150,6 @@ function tidy(text: string): string {
     .replace(/^\n+|\n+$/g, '');
 }
 
-/** Everything a `<pre>` holds, with tags gone but whitespace kept. */
 function preformatted(inner: string): string {
   return decodeEntities(inner.replace(/<br\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ''));
 }
@@ -171,8 +158,8 @@ export function pageToText(html: string, options: PageTextOptions): PageText {
   const title = pageTitle(html);
   const source = contentRegion(html.replace(COMMENTS, '').replace(INERT, ''));
 
-  // Preformatted blocks keep their whitespace; hold them aside while the
-  // rest is linearized, then put them back.
+  // why: preformatted blocks keep their whitespace, so they are held aside
+  // while the rest is linearized and put back after.
   const holds: string[] = [];
   const marker = (index: number) => `@@renkei-pre-${index}@@`;
   let work = source.replace(/<pre\b[^>]*>([\s\S]*?)<\/pre\s*>/gi, (_, inner: string) => {
@@ -236,7 +223,7 @@ export function pageToText(html: string, options: PageTextOptions): PageText {
   };
 }
 
-/** True when bytes that arrived without a usable content type read as HTML. */
+/** why: for bytes that arrived without a usable content type. */
 export function looksLikeHtml(head: string): boolean {
   return (
     /^\s*(<!doctype\s+html|<html\b|<head\b|<body\b)/i.test(head) ||

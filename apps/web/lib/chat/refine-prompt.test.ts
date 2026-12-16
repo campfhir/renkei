@@ -1,10 +1,3 @@
-/**
- * Refining a library prompt: what the model is sent, how its reply becomes a
- * proposal, and the pass that asks once more when the proposal's variables do
- * not read cleanly. The route that asks for one is tested beside it
- * (app/api/chat/prompt-libraries/[libraryId]/prompts/refine/route.test.ts).
- */
-
 jest.mock('@renkei/agent-llm', () => ({
   ...jest.requireActual('@renkei/agent-llm'),
   resolveAgentLlm: jest.fn(),

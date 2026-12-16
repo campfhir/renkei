@@ -1,25 +1,26 @@
 /**
- * find_tools — the model's way to reach the connectors a chat has enabled
- * beyond the core set (tool-surface.ts's `discoverable`), without every one
- * of them being declared on every turn. A keyword search over name,
- * connector and description; matches ride back as ordinary text AND as
- * `_meta.discoveredTools`, which turn-runner.ts reads to add them to the
- * turn's active tool set — callable from the very next model reply, no
- * different from a tool that was offered from the start. A discovery
- * outlives its turn: recallDiscoveredTools reads the chat's history for
- * what earlier turns surfaced and start-turn.ts offers those again, so a
- * tool the model found while planning is still callable, schema and all,
- * when the person answers its follow-up question a turn later.
+ * why: find_tools is the model's way to reach the connectors a chat has
+ * enabled beyond the core set (tool-surface.ts's `discoverable`) without
+ * every one of them being declared on every turn. Matches ride back as
+ * ordinary text and as `_meta.discoveredTools`, which turn-runner.ts reads to
+ * add them to the turn's active tool set, callable from the very next model
+ * reply.
  *
- * On a model that takes deferred tools (ResolvedLlm.deferTools) the tool
- * list is never grown: every discoverable tool is declared up front,
- * deferred, and a find_tools result surfaces its matches as
- * `tool_reference` blocks (referenceDiscoveries) — a thinking block is
- * signed against the tool list it was made under, so a list that grew
- * between two requests of a chat fails the check on the models that run it.
+ * invariant: a discovery outlives its turn. recallDiscoveredTools reads the
+ * chat's history for what earlier turns surfaced and start-turn.ts offers
+ * those again, so a tool the model found while planning is still callable,
+ * schema and all, when the person answers its follow-up question a turn
+ * later.
  *
- * Deliberately not an MCP tool and not backed by embeddings: the catalog is
- * small enough (per chat, at most a few hundred entries) that a plain
+ * vendor: on a model that takes deferred tools (ResolvedLlm.deferTools) the
+ * tool list is never grown. Every discoverable tool is declared up front,
+ * deferred, and a find_tools result surfaces its matches as `tool_reference`
+ * blocks (referenceDiscoveries). A thinking block is signed against the tool
+ * list it was made under, so a list that grew between two requests of a chat
+ * fails the check on the models that run it.
+ *
+ * why: deliberately not an MCP tool and not backed by embeddings. The catalog
+ * is small enough (per chat, at most a few hundred entries) that a plain
  * substring score is fast and legible, and it costs nothing to keep in the
  * request-scoped closure below.
  */
@@ -31,14 +32,14 @@ import { errorResult, textResult, type LocalTool } from './local-tools';
 
 export const FIND_TOOLS_NAME = 'find_tools';
 
-/** Enough to cover a real need without dumping the whole catalog back. */
+/** why: enough to cover a real need without dumping the whole catalog back. */
 const MAX_MATCHES = 12;
 
 /**
- * One matched tool as find_tools lists it, and the line's inverse. The
- * result is text on the transcript, so a later turn recovers the names
- * from that text (recallDiscoveredTools); keeping the two together is
- * what makes that recovery reliable.
+ * invariant: the line and its inverse stay together. The result is text on
+ * the transcript, so a later turn recovers the names from that text
+ * (recallDiscoveredTools); keeping the two together is what makes that
+ * recovery reliable.
  */
 function matchLine(tool: LlmToolDef): string {
   return `- ${tool.name}: ${tool.description}`;
@@ -68,13 +69,12 @@ function scoreOf(haystack: string, terms: string[]): number {
 
 const jsonObjectSchema = z.record(z.string(), z.unknown());
 
-/** A plain object view of an unknown value, or null — validated by zod, no type assertion needed. */
 function rec(value: unknown): Record<string, unknown> | null {
   const result = jsonObjectSchema.safeParse(value);
   return result.success ? result.data : null;
 }
 
-/** A JSON Schema node's type(s) as a short label — "number|string", "array", "any". */
+/** example: "number|string", "array", "any". */
 function jsonSchemaTypeLabel(schema: Record<string, unknown>): string {
   if (Array.isArray(schema.type)) {
     return schema.type.filter((entry): entry is string => typeof entry === 'string').join('|');
@@ -109,11 +109,10 @@ function summarizeProperty(
 }
 
 /**
- * A one-line parameter listing for a tool's JSON Schema — so a model that
- * just discovered a tool through find_tools sees its shape (name, type,
- * required-ness, description) right in the search result text, not only
- * through whatever native tool-calling schema the provider surfaces once
- * the tool joins the active set. Empty for a tool with no properties.
+ * why: a model that just discovered a tool through find_tools sees its shape
+ * (name, type, required-ness, description) right in the search result text,
+ * not only through whatever native tool-calling schema the provider surfaces
+ * once the tool joins the active set.
  */
 function summarizeInputSchema(schema: Record<string, unknown>): string {
   const properties = rec(schema.properties);
@@ -130,21 +129,19 @@ function summarizeInputSchema(schema: Record<string, unknown>): string {
     .join('; ');
 }
 
-/** What find_tools says when the chat has no connectors beyond its core tools. */
 const NOTHING_TO_FIND =
   'No connectors beyond the tools already offered are enabled on this chat. The person can turn ' +
   "more on from the chat's tools button.";
 
-/** What find_tools says when the tool service did not answer this turn. */
 const UNAVAILABLE =
   'The connector tools could not be loaded for this turn (the tool service did not respond), so nothing can be found right now. Tell the person this is a temporary fault, not that the connectors are missing, and suggest sending the message again.';
 
 /**
- * `find_tools`, or null when the chat has nothing beyond its core tools —
- * offering a search over an empty catalog would otherwise be a dead end.
- * `alwaysOffer` keeps it on regardless: a model asked about its tools should
- * find the tool and be told what is enabled, not report it missing (an
- * ordinary chat starts with only the core connectors, all offered up front).
+ * why: null when the chat has nothing beyond its core tools, since offering a
+ * search over an empty catalog would be a dead end. `alwaysOffer` keeps it on
+ * regardless: a model asked about its tools should find the tool and be told
+ * what is enabled, not report it missing (an ordinary chat starts with only
+ * the core connectors, all offered up front).
  */
 export function findToolsTool(
   discoverable: DiscoverableTool[],
@@ -182,8 +179,8 @@ export function findToolsTool(
         .map((entry) => ({
           entry,
           score: scoreOf(
-            // A remote MCP server is found by its name and by what its admin
-            // said it is for, as well as by its tools' own words.
+            // why: a remote MCP server is found by its name and by what its
+            // admin said it is for, as well as by its tools' own words.
             (
               `${entry.connector} ${entry.label ?? ''} ${entry.def.name} ${entry.def.description} ` +
               `${entry.server?.name ?? ''} ${entry.server?.context ?? ''}`
@@ -193,11 +190,11 @@ export function findToolsTool(
         }))
         .filter((row) => row.score > 0)
         .sort((a, b) => b.score - a.score || a.entry.def.name.localeCompare(b.entry.def.name));
-      // Past the cap, the rest are NAMED, not dropped. A broad query
+      // why: past the cap, the rest are named, not dropped. A broad query
       // ("sharepoint list") can match more tools than fit, and a cut that
-      // fell silently left the model sure a tool did not exist — it offered
-      // to delete and re-add 26 list rows because the update tool sorted
-      // past the cut. Names alone are cheap; a search by one makes it callable.
+      // fell silently left the model sure a tool did not exist: it offered to
+      // delete and re-add 26 list rows because the update tool sorted past
+      // the cut. Names alone are cheap; a search by one makes it callable.
       const overflow = all.slice(MAX_MATCHES).map((row) => row.entry.def.name);
       const scored = all.slice(0, MAX_MATCHES);
       if (scored.length === 0) {
@@ -206,8 +203,9 @@ export function findToolsTool(
         );
       }
       const matches: LlmToolDef[] = scored.map((row) => row.entry.def);
-      // What an admin wrote about each matched server, once per server, so
-      // the model knows what the server is for before it picks a tool.
+      // why: what an admin wrote about each matched server goes in once per
+      // server, so the model knows what the server is for before it picks a
+      // tool.
       const aboutServers = [
         ...new Map(
           scored.flatMap((row) =>
@@ -237,13 +235,12 @@ export function findToolsTool(
 }
 
 /**
- * The messages with each find_tools result marked with the tools it listed
- * (`toolReferences`), for a request to a model that takes deferred tools.
- * Derived from the result's text each time a request is built, so a chat
+ * why: derived from the result's text each time a request is built, so a chat
  * stored before references existed replays the same way as one made today,
- * and nothing about it is stored. Only names in `discoverable` count — the
- * text is never taken on trust. Messages without a find_tools result come
- * back as they are.
+ * and nothing about it is stored.
+ *
+ * security: only names in `discoverable` count; the text is never taken on
+ * trust.
  */
 export function referenceDiscoveries(
   messages: readonly LlmMessage[],
@@ -275,16 +272,17 @@ export function referenceDiscoveries(
 }
 
 /**
- * The discoverable tools this chat already surfaced on an earlier turn:
- * every one the model has called by name, and every one a find_tools
- * result listed — read back from the transcript, so nothing is stored
- * for it. Offered again from the start of the next turn.
+ * why: without this a discovery lasted one turn. The model, remembering the
+ * tool from the turn before, would still call it, and with its schema gone
+ * from the request it guessed the argument types, sending an array as its
+ * JSON text, a number as a numeric string.
  *
- * Without this a discovery lasted one turn. The model, remembering the
- * tool from the turn before, would still call it — and with its schema
- * gone from the request it guessed the argument types, sending an array
- * as its JSON text, a number as a numeric string. Names are matched
- * against `discoverable`, never taken on trust from the text.
+ * invariant: read back from the transcript (every tool the model has called
+ * by name, and every one a find_tools result listed), so nothing is stored
+ * for it.
+ *
+ * security: names are matched against `discoverable`, never taken on trust
+ * from the text.
  */
 export function recallDiscoveredTools(
   history: LlmMessage[],

@@ -46,8 +46,8 @@ describe('segment', () => {
   });
 
   it('folds a second sighting of the same call id into the first card', () => {
-    // The same tool_use id at two positions — the shape a streaming index
-    // that does not line up with the final response's would produce: a
+    // why: the same tool_use id at two positions is the shape a streaming
+    // index that does not line up with the final response's would produce: a
     // stale, still-empty copy beside the one the stream finished parsing.
     const messages = [
       assistantMessage('m1', [
@@ -203,7 +203,6 @@ describe('segment', () => {
       );
       expect(cards).toHaveLength(1);
       expect(cards[0]).toMatchObject({ request: { title: 'Sales by region', interactive: true } });
-      // A result with no chart in it stays an ordinary step in the fold.
       const plain = segment(messages, new Map([['k1', toolResult('k1', 'Showed it.')]]));
       expect(plain.some((part) => part.kind === 'mockup')).toBe(false);
     });

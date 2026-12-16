@@ -1,7 +1,7 @@
 /**
- * Issue history for Jira MCP: the changelog — every field change on an issue,
- * with when it happened and who made it. Comments and worklogs are not part
- * of the changelog; they have their own list tools.
+ * invariant: the changelog is every field change on an issue, with when it
+ * happened and who made it. Comments and worklogs are not part of the
+ * changelog; they have their own list tools.
  */
 
 import { z } from 'zod';
@@ -18,13 +18,17 @@ function errText(value: string) {
 
 const text = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/** Jira pages the changelog at 100 entries; this many pages is the most one call reads. */
+/**
+ * vendor: Jira pages the changelog at 100 entries.
+ *
+ * invariant: MAX_PAGES is the most one call reads.
+ */
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
 export const HISTORY_CEILING = PAGE_SIZE * MAX_PAGES;
 const DEFAULT_MAX_RESULTS = 100;
 
-/** One field's before/after value is capped so a description rewrite cannot swamp the list. */
+/** why: capped so a description rewrite cannot swamp the list. */
 const MAX_VALUE_CHARS = 200;
 
 export interface HistoryChange {
@@ -36,16 +40,16 @@ export interface HistoryChange {
 
 export interface HistoryEntry {
   id: string;
-  /** ISO 8601 UTC, or Jira's own string when it could not be parsed. */
+  /** invariant: ISO 8601 UTC, or Jira's own string when it could not be parsed. */
   at: string;
-  /** Epoch millis for ordering and the since/until window; NaN when unparseable. */
+  /** invariant: epoch millis for ordering and the since/until window; NaN when unparseable. */
   atMillis: number;
   author: string;
   changes: HistoryChange[];
 }
 
 function renderValue(item: Record<string, unknown>, key: 'from' | 'to'): string {
-  // fromString/toString carry the human name (status "In Progress"); from/to
+  // vendor: fromString/toString carry the human name (status "In Progress"); from/to
   // hold the id. Fall back to the id when a field has no display form.
   const value = text(item[`${key}String`]) || text(item[key]);
   if (!value) return '(none)';
@@ -53,7 +57,6 @@ function renderValue(item: Record<string, unknown>, key: 'from' | 'to'): string 
   return flat.length > MAX_VALUE_CHARS ? `${flat.slice(0, MAX_VALUE_CHARS)}…` : flat;
 }
 
-/** Who made the change: the author, else the automation/actor recorded in history metadata. */
 function authorOf(entry: Record<string, unknown>): string {
   const author = isRecord(entry.author) ? entry.author : null;
   if (author) {
@@ -74,7 +77,6 @@ function authorOf(entry: Record<string, unknown>): string {
   return 'Unknown';
 }
 
-/** Normalize one raw changelog record into a HistoryEntry. */
 export function parseHistoryEntry(raw: unknown): HistoryEntry | null {
   if (!isRecord(raw)) return null;
   const created = text(raw.created);
@@ -95,7 +97,10 @@ export function parseHistoryEntry(raw: unknown): HistoryEntry | null {
   };
 }
 
-/** Case-insensitive match on a change's field name or id, so "status" and "customfield_10020" both work. */
+/**
+ * example: "status" and "customfield_10020" both match, on the field name or
+ * the id, whatever the case.
+ */
 function matchesField(change: HistoryChange, wanted: string): boolean {
   const needle = wanted.trim().toLowerCase();
   return change.field.toLowerCase() === needle || change.fieldId.toLowerCase() === needle;
@@ -106,7 +111,6 @@ export async function registerHistoryTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_get_issue_history
   server.registerTool(
     'jira_get_issue_history',
     {
@@ -181,7 +185,7 @@ export async function registerHistoryTools(
         const since = bound('since');
         const until = bound('until');
 
-        // Jira serves the changelog oldest first, 100 per page, and the
+        // vendor: Jira serves the changelog oldest first, 100 per page, and the
         // newest N (or a date window) can only be known once every page is
         // in hand — so read them all, up to the ceiling, then filter.
         const entries: HistoryEntry[] = [];

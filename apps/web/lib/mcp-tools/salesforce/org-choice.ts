@@ -1,16 +1,12 @@
 /**
- * Which Salesforce connector (org) a tool call acts in.
+ * why: index.ts adds `org` to each tool's input and runs the handler inside
+ * `orgCall`, so resolving access is one place. Registration only knows the
+ * union across a person's connections, so a tool the chosen connection's
+ * own capabilities do not cover is refused here.
  *
- * Every salesforce_ tool takes an optional `org` — a connector's name or key
- * (Production, UAT…). index.ts adds it to each tool's input and runs the
- * handler inside `orgCall`, carrying the org asked for and the tool's name,
- * so resolving access is one place: pick the person's connection to that
- * connector, and refuse a tool the connection's own capabilities do not
- * cover (registration only knows the union across a person's connections).
- *
- * With no `org`: a person connected to one org gets it; connected to
- * several, production when exactly one is, and otherwise a refusal naming
- * them — never a guess about which org a write lands in.
+ * invariant: with no `org`, a person connected to one org gets it;
+ * connected to several, production when exactly one is, and otherwise a
+ * refusal naming them. Never a guess about which org a write lands in.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -31,7 +27,7 @@ export const orgField = z
       'name it to act in a sandbox.'
   );
 
-/** The admin connector's: no default between several orgs, since its proposals change an org. */
+/** why: the admin connector has no default between several orgs, since its proposals change an org. */
 export const adminOrgField = z
   .string()
   .min(1)
@@ -49,14 +45,13 @@ function names(orgs: readonly SalesforceOrg[]): string {
 }
 
 /**
- * The connection to use, from the switched-on connectors, the person's
- * connections, the org asked for and the capabilities the tool needs.
- * `label` names the connector type in what it says. With several
- * connections and no org named, the CRM takes the one production org; the
- * admin connector (`preferProduction: false`) always asks, since what it
- * proposes changes an org's setup. `tool` is the tool being called: one
- * set of tools serves every org, and which of them an org takes is its
- * admin's, checked here on every call rather than left to the model.
+ * invariant: with several connections and no org named, the CRM takes the
+ * one production org; the admin connector (`preferProduction: false`)
+ * always asks, since what it proposes changes an org's setup.
+ *
+ * security: one set of tools serves every org, and which of them an org
+ * takes is its admin's, checked here against `tool` on every call rather
+ * than left to the model.
  */
 export function chooseConnection(
   connectors: readonly SalesforceOrg[],
@@ -132,12 +127,9 @@ export function chooseConnection(
 type RegisterToolArgs = Parameters<McpServer['registerTool']>;
 
 /**
- * Every tool of a Salesforce connector type acts in one org (connector). This adds
- * the optional `org` to each tool's input and runs the handler inside
- * `orgCall` with it and the tool's name, so the access the handler resolves
- * is that org's connection, checked against the tool's capability
- * (above) — one place, rather than in 40 handlers. `listTool` (the tool that
- * lists the orgs) takes none.
+ * why: the access a handler resolves is checked against the tool's
+ * capability in one place, rather than in 40 handlers. `listTool` (the
+ * tool that lists the orgs) takes no `org`.
  */
 export function withOrgSelection(
   server: McpServer,
@@ -153,8 +145,8 @@ export function withOrgSelection(
             return target.registerTool(...args);
           }
           const schema = config.inputSchema;
-          // Every tool here declares a z.object; `org` joins its fields — the
-          // same config, one input field more.
+          // invariant: every tool here declares a z.object, which `org` joins as
+          // one input field more.
           const withOrg =
             schema instanceof z.ZodObject
               ? Object.assign({}, config, { inputSchema: schema.extend({ org: field }) })
@@ -168,9 +160,9 @@ export function withOrgSelection(
               typeof input.org === 'string'
                 ? input.org
                 : undefined;
-            // The same two assertions kind-stamp.ts documents: the SDK types a
+            // why: the same two assertions kind-stamp.ts documents: the SDK types a
             // handler as a union of result shapes, so a generic cannot infer
-            // across it; this restates what the wrapper guarantees — same
+            // across it; this restates what the wrapper guarantees, same
             // arguments in, same value out.
             // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
             const forwarded = handlerArgs as Parameters<typeof handler>;

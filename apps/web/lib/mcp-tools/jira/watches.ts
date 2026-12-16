@@ -1,16 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Standing indexing instructions for Jira projects.
+ * invariant: these tools do not fetch anything; they tell the worker's poller
+ * what to keep fresh.
  *
- * These do not fetch anything — they tell the worker's poller what to keep
- * fresh. Content then becomes findable through search_knowledge, still
- * gated live per read against the caller's own Jira permissions, so
- * watching a project never widens what anyone can see.
+ * security: content then becomes findable through search_knowledge, still gated
+ * live per read against the caller's own Jira permissions, so watching a
+ * project never widens what anyone can see.
  *
- * Polling rather than webhooks is a forced choice: Jira's dynamic webhooks
- * cap at five per user, expire monthly, and carry an undocumented
- * non-public-app delivery restriction. Confluence has no OAuth webhook at
- * all. One polling path for both keeps the two halves equally fresh.
+ * vendor: polling rather than webhooks is a forced choice. Jira's dynamic
+ * webhooks cap at five per user, expire monthly, and carry an undocumented
+ * non-public-app delivery restriction. Confluence has no OAuth webhook at all.
+ * One polling path for both keeps the two halves equally fresh.
  */
 
 import { z } from 'zod';
@@ -19,7 +19,7 @@ import type { MCPToolContext } from '../common';
 import { upsertWatch, disableWatch, listWatches, watchLine } from '../content-watches';
 import { granularJiraScopes, type JiraAuth } from './jira-auth';
 
-// common.ts's ok()/toolError() build a content ITEM, not a result — the
+// why: common.ts's ok()/toolError() build a content ITEM, not a result, and the
 // Jira tools each wrap them inline. These are the same two lines, named.
 function ok(text: string) {
   return { content: [{ type: 'text' as const, text }] };
@@ -29,24 +29,25 @@ function toolError(text: string) {
 }
 
 /**
- * Validate a project key with the SAME call the poller will make.
+ * vendor: the obvious check, GET /rest/api/3/project/{key}, needs
+ * read:project:jira, a different granular scope than the read:issue:jira this
+ * tool gates on and the poller uses. A token carrying one but not the other
+ * answers 401 "scope does not match", so validation could fail on a project the
+ * sync would have read perfectly well.
  *
- * The obvious check — GET /rest/api/3/project/{key} — needs
- * read:project:jira, a different granular scope than the read:issue:jira
- * this tool gates on and the poller uses. A token carrying one but not the
- * other answers 401 "scope does not match", so validation could fail on a
- * project the sync would have read perfectly well. Validating through the
- * search endpoint removes the extra scope from the picture entirely: if
- * this succeeds, polling will too, by construction.
+ * invariant: validation makes the SAME search call the poller will make, so if
+ * this succeeds, polling will too.
  */
 async function projectIsVisible(
   auth: JiraAuth,
   projectKey: string
 ): Promise<{ ok: true } | { ok: false; reason: string }> {
   try {
-    // maxResults 1, not 0: this only asks "does this JQL resolve", but Jira
-    // rejects 0 outright ("has to be between 1 and 5,000"). An empty project
-    // is still a valid thing to watch — zero issues back is a pass.
+    // vendor: maxResults 1, not 0. This only asks "does this JQL resolve", but
+    // Jira rejects 0 outright ("has to be between 1 and 5,000").
+    //
+    // invariant: an empty project is still a valid thing to watch, so zero
+    // issues back is a pass.
     const response = await auth.fetch(
       granularJiraScopes('jira_watch_project', true),
       '/rest/api/3/search/jql',
@@ -61,16 +62,16 @@ async function projectIsVisible(
     );
     return response.ok ? { ok: true } : { ok: false, reason: `Jira answered ${response.status}` };
   } catch (error) {
-    // jiraFetch THROWS on any non-2xx (see its doc comment) — an unknown
-    // project key arrives here as a 400, not as a falsy response.ok.
+    // invariant: jiraFetch THROWS on any non-2xx (see its doc comment), so an
+    // unknown project key arrives here as a 400, not as a falsy response.ok.
     return { ok: false, reason: error instanceof Error ? error.message : String(error) };
   }
 }
 
 /**
- * The project's display name for the watch label. Best-effort on purpose:
- * this is the read:project:jira call, and a missing label is cosmetic —
- * failing the whole watch over it would be the bug described above.
+ * why: best-effort on purpose. This is the read:project:jira call, and a
+ * missing label is cosmetic; failing the whole watch over it would be the scope
+ * bug projectIsVisible avoids.
  */
 async function projectName(auth: JiraAuth, projectKey: string): Promise<string | null> {
   try {
@@ -109,11 +110,11 @@ export async function registerWatchTools(
       const projectKey = String(args.projectKey ?? '').trim();
       if (!projectKey) return toolError('projectKey is required');
 
-      // Validate against Jira before storing: a typo'd key would otherwise
-      // become a watch that fails silently in the background forever.
+      // why: validated against Jira before storing. A typo'd key would
+      // otherwise become a watch that fails silently in the background forever.
       const visible = await projectIsVisible(auth, projectKey);
       if (!visible.ok) {
-        // The reconnect advice is conditional on purpose: appending it to
+        // why: the reconnect advice is conditional on purpose. Appending it to
         // every failure sent a caller chasing a scope problem when the real
         // answer was a malformed request on our side.
         const looksLikeAuth = /\b(401|403)\b/.test(visible.reason);

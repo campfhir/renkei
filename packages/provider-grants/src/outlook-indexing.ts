@@ -1,26 +1,24 @@
 /**
- * The per-user Outlook opt-ins, stored on the Microsoft grant's metadata
- * (`metadata.indexing`). Scopes alone are not consent: a user grants
- * Mail.Read to use the mail TOOLS, and that must not silently wire their
- * inbox to anything in the background — each category takes effect only
- * where scope AND this preference agree. Absent = off, which makes off the
- * default for every new (and every pre-existing) grant.
+ * security: scopes alone are not consent. A user grants Mail.Read to use the
+ * mail tools, and that must not silently wire their inbox to anything in the
+ * background. A category takes effect only where the scope and this preference
+ * (`metadata.indexing` on the Microsoft grant) agree. Absent means off, the
+ * default for every new and every pre-existing grant.
  *
- * The key is still called `indexing` for storage compatibility, but nothing
- * in Outlook is indexed any more; the one category means something else:
+ * invariant: the key is still called `indexing` for storage compatibility, but
+ * nothing in Outlook is indexed any more. `mail` means new mail may wake the
+ * user's agents: the inbox subscription publishes the `mail.received` domain
+ * event behind the "An email arrives" trigger. Mail is personal and never goes
+ * into the org knowledge index; subscribers read a message live under this
+ * grant.
  *
- * - `mail`: new mail may WAKE the user's agents — the inbox subscription
- *   publishes the `mail.received` domain event behind the "An email
- *   arrives" trigger. Mail is personal and is never indexed into the org
- *   knowledge index; subscribers read a message live under this grant.
+ * why: Calendar and To Do tasks used to be categories too. Everything in
+ * Outlook is personal and left out of the index (migrations 135 and 137 dropped
+ * what had been indexed), and a `calendar` or `tasks` flag still stored on an
+ * older grant is ignored rather than honoured.
  *
- * Calendar and To Do tasks used to be categories too. Both are gone —
- * everything in Outlook is personal and left out of the index (migrations
- * 135 and 137 dropped what had been indexed) — and a `calendar` or `tasks`
- * flag still stored on an older grant is ignored rather than honoured.
- *
- * Lives here so the web UI that writes the preference and the worker that
- * enforces it parse one shape — two parsers is how they would drift.
+ * why: lives here so the web UI that writes the preference and the worker that
+ * enforces it parse one shape. Two parsers is how they would drift.
  */
 
 export interface OutlookIndexingPrefs {

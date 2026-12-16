@@ -1,29 +1,23 @@
 /**
- * The sandbox worker's HTTP surface — how the web app reaches the agent
- * scratch space without a request handler ever touching the scratch disk
- * itself. Plain node:http, the worker-fileshares shape: a handful of POST
- * endpoints plus a health check, no framework.
+ * security: the bearer key is the trust boundary. Callers holding
+ * SANDBOX_WORKER_API_KEY are the web app, which has already authenticated its
+ * caller (`subject`); every operation is scoped to that person's own staged
+ * files. No key configured means no service: fail closed, never open.
  *
- * Two rules shape everything here, same as worker-fileshares:
+ * invariant: file bytes travel as raw request/response bodies (read answers
+ * octet-stream, write and fetch accept/produce it), never as JSON-wrapped
+ * base64.
  *
- *  - The bearer key is the trust boundary. Callers holding
- *    SANDBOX_WORKER_API_KEY are the web app, which has already
- *    authenticated its caller (`subject`) — every operation is scoped to
- *    that person's own staged files. No key configured means no service —
- *    fail closed, never open.
- *  - File bytes travel as raw request/response bodies (read answers
- *    octet-stream, write and fetch accept/produce it), never as
- *    JSON-wrapped base64.
+ * security: `/v1/fetch` and the `/v1/browser/*` verbs are the endpoints that
+ * reach outside this process. Fetch pulls a caller-supplied URL itself,
+ * through @renkei/connector-sandbox's SSRF guard, so the model never has to
+ * see or generate the bytes; the browser verbs drive this worker's own
+ * headless Chromium (browser.ts) behind an egress proxy that applies the same
+ * guard to every connection.
  *
- * `/v1/fetch` and the `/v1/browser/*` verbs are the endpoints that reach
- * outside this process: fetch pulls a caller-supplied URL itself (through
- * @renkei/connector-sandbox's SSRF guard) so the model never has to see or
- * generate the bytes, and the browser verbs drive this worker's own
- * headless Chromium (browser.ts — behind an egress proxy that applies the
- * same guard to every connection). Every write path — fetch, write, and a
- * browser screenshot alike — enforces the per-file cap AND the per-caller
- * quota, and aborts mid-stream rather than buffering an oversized source in
- * full.
+ * invariant: every write path (fetch, write, and a browser screenshot alike)
+ * enforces the per-file cap and the per-caller quota, and aborts mid-stream
+ * rather than buffering an oversized source in full.
  */
 
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -90,9 +84,8 @@ import { logErrorResponse, withRequestScope } from './request-log';
 import { isRecord } from '@renkei/guards';
 
 /**
- * The browser verbs the HTTP surface dispatches to — structurally the
- * BrowserSessions class, named as an interface so the server can be
- * exercised against a scripted double without launching anything.
+ * why: an interface, structurally the BrowserSessions class, so the server can
+ * be exercised against a scripted double without launching anything.
  */
 export interface BrowserVerbs {
   sessionCount(): number;
@@ -125,65 +118,78 @@ export interface BrowserVerbs {
 }
 
 export interface SandboxServerDeps {
-  /** Accepted bearer keys; empty means every request is refused. */
+  /** security: empty means every request is refused. */
   apiKeys: string[];
   /**
-   * Whether the orchestrator made this worker's machine for one scope.
-   * Only then does it pack and unpack what it holds (archive.ts): on a
-   * worker many callers share, that would be everyone's.
+   * security: only a worker the orchestrator made for one scope packs and
+   * unpacks what it holds (archive.ts): on a worker many callers share, that
+   * would be everyone's.
    */
   orchestrated?: boolean;
-  /** The directories an archive holds; the data and workspaces roots unless a test says otherwise. */
+  /** invariant: the data and workspaces roots unless a test says otherwise. */
   archiveRoots?: () => string[];
-  /** The per-tenant per-file ceiling (the org's attachment limit). */
+  /**
+   * invariant: the per-tenant per-file ceiling, in bytes: the org's attachment
+   * limit.
+   */
   maxFileBytes?: () => Promise<number>;
   /**
-   * What this worker CAN do (index.ts finds it once at boot; features.ts
-   * explains the two-part decision). Each is a capability, not a switch:
-   * whether an organization gets the feature is `orgFeatures` per request.
+   * invariant: the fields below are what this worker CAN do (worker-main.ts
+   * finds it once at boot; features.ts explains the two-part decision). Each
+   * is a capability, not a switch: whether an organization gets the feature is
+   * `orgFeatures` per request.
    */
-  /** The browser; null/absent answers every browser verb 503. */
+  /** invariant: null/absent answers every browser verb 503. */
   browser?: BrowserVerbs | null;
-  /** The secret vault; the server makes its own (in-memory) when not given (tests share one with the browser). */
+  /**
+   * invariant: the server makes its own (in-memory) when not given; tests
+   * share one with the browser.
+   */
   vault?: SecretVault;
-  /** The chart renderer; null/absent answers every chart verb 503. */
+  /** invariant: null/absent answers every chart verb 503. */
   charts?: ChartVerbs | null;
-  /** Commands can be run for a caller here (not root, or root that can drop to a uid); off answers every workspace and env verb 503. */
+  /**
+   * invariant: true when commands can be run for a caller here (not root, or
+   * root that can drop to a uid); off answers every workspace and env verb
+   * 503.
+   */
   workspaces?: boolean;
-  /** The previews (long-running servers in a checkout); the server makes its own when not given. */
+  /** invariant: the server makes its own when not given. */
   previews?: PreviewManager;
   /**
-   * The manager over the Docker engine, or null, which answers every
-   * service verb 503. A running service's variables join the environment
-   * of every command a space runs (workspace-endpoints.ts).
+   * invariant: null answers every service verb 503. A running service's
+   * variables join the environment of every command a space runs
+   * (workspace-endpoints.ts).
    */
   services?: ServiceManager | null;
-  /** The language server sessions behind `workspaces/lsp/*`; made here when not given (tests script one). */
+  /** invariant: made here when not given; tests script one. */
   lsp?: LspSessions;
-  /** The notebook kernels behind `workspaces/kernel/*`; made here when not given. */
+  /** invariant: made here when not given. */
   kernels?: KernelSessions;
-  /** This instance's note of what it is doing, for explaining an unannounced death (inflight.ts). */
+  /**
+   * why: what this instance notes it is doing explains an unannounced death
+   * (inflight.ts).
+   */
   inflight?: Inflight;
   /**
-   * The runner that copies a caller's files into a throwaway directory and
-   * runs their Python there as their own uid (scripts.ts), or null when
-   * this worker has no interpreter, which answers the script verb 503.
+   * invariant: null when this worker has no interpreter, which answers the
+   * script verb 503.
    */
   scripts?: ScriptRunner | null;
-  /** The background crawler and its store (`/v1/crawls/*`); absent answers 503. */
+  /** invariant: absent answers every `/v1/crawls/*` verb 503. */
   crawler?: Crawler | null;
   crawlStore?: CrawlStore | null;
-  /** How the runner starts a run with no network; null means every run would have this container's. */
+  /** invariant: null means every run would have this container's network. */
   scriptsNetworkIsolation?: NetworkIsolation | null;
   uidIsolation?: SandboxCapabilities['uidIsolation'];
-  /** Why a capability is missing, for /health and the 503s. */
+  /** invariant: why a capability is missing, as /health and the 503s say it. */
   capabilityProblems?: SandboxCapabilities['problems'];
-  /** The organization's switches; the real settings lookup unless a test stands one in. */
+  /** invariant: the real settings lookup unless a test stands one in. */
   orgFeatures?: OrgFeaturesLookup;
   /**
-   * How `/v1/fetch` reaches a URL: the guarded fetch by default — every
-   * redirect re-checked, every hop dialled at the address it verified
-   * (@renkei/connector-sandbox guarded-fetch.ts). Tests stand in one.
+   * security: the guarded fetch by default: every redirect re-checked, every
+   * hop dialled at the address it verified (@renkei/connector-sandbox
+   * guarded-fetch.ts). Tests stand in one.
    */
   fetchUrl?: (url: string, init: { signal: AbortSignal }) => Promise<Response>;
 }
@@ -195,7 +201,7 @@ const SWEEP_BATCH = 100;
 const SOURCE_PATTERN = /^[a-zA-Z0-9:_.-]{1,255}$/;
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** A batchId string from the wire, or null when absent/malformed. */
+/** invariant: null when absent or malformed. */
 function batchIdOf(value: unknown): string | null {
   return typeof value === 'string' && UUID_PATTERN.test(value) ? value : null;
 }
@@ -211,8 +217,8 @@ function str(value: unknown): string {
 
 function authorized(request: IncomingMessage, keys: string[]): boolean {
   if (keys.length === 0) return false;
-  // Behind an ingress that takes `authorization` for its own token and
-  // strips it (Entra, on an Azure sandbox's port), the key rides its own
+  // vendor: an ingress that takes `authorization` for its own token strips it
+  // (Entra, on an Azure sandbox's port), so behind one the key rides its own
   // header. Either is the same secret.
   const own = request.headers['x-sandbox-key'];
   const header = request.headers.authorization?.trim() ?? '';
@@ -324,12 +330,12 @@ function pageWire(state: BrowserPageState) {
 }
 
 /**
- * The server, plus how it stops: `startDraining` turns every request away
- * with 503 `shutting_down` and kills the commands in flight so their
- * callers get an `interrupted` answer instead of a dropped socket
- * (workspaces.ts's interruptRunningProcesses); `drain` does that and then
- * waits for the listener to close, forcing the last connections (a
- * language server's event stream, a stuck client) after `waitMs`.
+ * why: `startDraining` turns every request away with 503 `shutting_down` and
+ * kills the commands in flight so their callers get an `interrupted` answer
+ * instead of a dropped socket (workspaces.ts's interruptRunningProcesses).
+ * `drain` does that and then waits for the listener to close, forcing the last
+ * connections (a language server's event stream, a stuck client) after
+ * `waitMs`.
  */
 export interface SandboxServer extends Server {
   startDraining(): void;
@@ -372,14 +378,14 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   const workspaces = createWorkspaceHandlers({
     capable: capabilities.workspaces,
     enabledFor: async () => (await orgFeatures()).workspaces,
-    // A running service's variables join every command's environment.
+
     ...(deps.services ? { serviceEnv: (target) => deps.services!.environmentFor(target) } : {}),
     lsp: deps.lsp,
     kernels: deps.kernels,
     previews: previewManager,
   });
-  // Previews: a checkout's own server, under the workspaces switch (no
-  // engine needed — it is a command that keeps running).
+  // why: previews sit under the workspaces switch and need no engine: a
+  // preview is a command that keeps running.
   const previews = createPreviewHandlers({
     manager: previewManager,
     capable: capabilities.workspaces,
@@ -401,9 +407,9 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     if (!named.ok) return sendError(response, 400, 'bad_filename');
     const batchId = batchIdOf(body.batchId);
 
-    // The structural refusals (scheme, localhost, a private literal) are
-    // answered before the quota is touched; the resolution and the pinned
-    // connect — for this URL and for every redirect — happen inside
+    // invariant: the structural refusals (scheme, localhost, a private
+    // literal) are answered before the quota is touched; the resolution and
+    // the pinned connect, for this URL and for every redirect, happen inside
     // fetchUrl, which throws the same BlockedUrlError.
     let url: URL;
     try {
@@ -457,7 +463,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     }
 
     const storageKey = disk.newStorageKey(target.subject);
-    // Response.body is a WHATWG web ReadableStream; Readable.fromWeb bridges
+    // vendor: Response.body is a WHATWG web ReadableStream; Readable.fromWeb bridges
     // it to a Node Readable, which writeStream's AsyncIterable<Uint8Array>
     // parameter is built for.
     // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
@@ -599,11 +605,10 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   }
 
   /**
-   * Stage bytes this process is about to produce (a browser screenshot)
-   * under the same quota, cap, and TTL as any fetched or written file. The
-   * quota is checked BEFORE `produce` runs, so a full scratch space never
-   * costs a screenshot nobody can keep. Answers the response itself on
-   * refusal and returns null.
+   * why: the quota is checked BEFORE `produce` runs, so a full scratch space
+   * never costs a screenshot nobody can keep.
+   *
+   * invariant: on refusal it answers the response itself and returns null.
    */
   async function stageProduced(
     target: store.SandboxTarget,
@@ -645,10 +650,8 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   }
 
   /**
-   * The browser verbs: one JSON POST each, the caller's (tenantId, subject)
-   * naming the session exactly as it names their staged files. Every verb
-   * answers the page's new state; screenshot additionally stages a PNG,
-   * and run answers how far a list of steps got plus the page it ended on.
+   * invariant: the caller's (tenantId, subject) names the session exactly as
+   * it names their staged files.
    */
   async function handleBrowser(
     op: string,
@@ -753,7 +756,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
               try {
                 host = new URL(shot.url).hostname || host;
               } catch {
-                // about:blank and friends have no host worth naming.
+                // why: about:blank and friends have no host worth naming.
               }
               return { bytes: shot.bytes, source: `browser:${host}` };
             },
@@ -779,12 +782,13 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   }
 
   /**
-   * Charts: Mermaid text rendered in this worker's own Chromium
-   * (charts.ts). `render` answers the bytes themselves — the chat's
-   * chat_write_chart attaches them to the chat directly — and `stage`
-   * keeps them as a scratch-space file for sandbox_render_chart, under the
-   * same quota, cap and TTL as any other staged file. Both take the
-   * caller's (tenantId, subject) so a render is always somebody's.
+   * why: `render` answers the bytes themselves, since the chat's
+   * chat_write_chart attaches them to the chat directly; `stage` keeps them as
+   * a scratch-space file for sandbox_render_chart, under the same quota, cap
+   * and TTL as any other staged file.
+   *
+   * invariant: both take the caller's (tenantId, subject), so a render is
+   * always somebody's.
    */
   async function handleCharts(
     op: string,
@@ -863,13 +867,13 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   }
 
   /**
-   * Browser secrets: sealed here, under a passphrase this process sees
-   * only for the length of the request; the derived key is held by the
-   * vault until its window closes (on the shared disk, sealed, when the
-   * deployment has a key for that — secret-key-store.ts). Every operation is scoped to the
-   * caller's own (tenantId, subject), and no response ever carries a
-   * value — the one exception is the generated passphrase, returned from
-   * `create` exactly once, when the caller asked this worker to make one.
+   * security: secrets are sealed here, under a passphrase this process sees
+   * only for the length of the request; the derived key is held by the vault
+   * until its window closes (on the shared disk, sealed, when the deployment
+   * has a key for that: secret-key-store.ts). Every operation is scoped to the
+   * caller's own (tenantId, subject), and no response ever carries a value.
+   * The one exception is the generated passphrase, returned from `create`
+   * exactly once, when the caller asked this worker to make one.
    */
   async function handleSecrets(
     op: string,
@@ -990,8 +994,8 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://sandbox.internal');
 
-    // Stopping: nothing new starts here, the health check included, so a
-    // balancer stops routing and a client's retry lands on a replica or
+    // why: while stopping, nothing new starts here, the health check included,
+    // so a balancer stops routing and a client's retry lands on a replica or
     // on this worker once it is back.
     if (draining) {
       response.setHeader('connection', 'close');
@@ -1003,16 +1007,16 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       );
     }
     if (request.method === 'GET' && url.pathname === '/health') {
-      // What this worker can do, for the web app's feature resolution
-      // (@renkei/sandbox-client sandboxFeatures) and an operator's curl.
+      // why: read by the web app's feature resolution (@renkei/sandbox-client
+      // sandboxFeatures) and an operator's curl.
       return sendJson(response, 200, { ok: true, capabilities });
     }
     if (!authorized(request, deps.apiKeys)) {
       return sendError(response, 401, 'unauthorized');
     }
-    // A request relayed to a preview's server is whatever the browser
-    // sent — any method, the body as it is — so it is routed before the
-    // JSON verbs' POST-only rule.
+    // why: a request relayed to a preview's server is whatever the browser
+    // sent (any method, the body as it is), so it is routed before the JSON
+    // verbs' POST-only rule.
     if (
       url.pathname.startsWith('/v1/previews/proxy/') ||
       url.pathname.startsWith('/v1/previews/port/') ||
@@ -1026,9 +1030,8 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       return sendError(response, 405, 'method_not_allowed');
     }
 
-    // What this sandbox holds, out as one compressed stream and back in:
-    // the orchestrator's, when it evicts the sandbox and when it makes the
-    // scope a new one (archive.ts).
+    // why: these two are the orchestrator's, used when it evicts the sandbox
+    // and when it makes the scope a new one (archive.ts).
     if (url.pathname === '/v1/archive' || url.pathname === '/v1/restore') {
       if (!deps.orchestrated) return sendError(response, 404, 'unknown_operation');
       const roots = deps.archiveRoots?.() ?? [disk.getDataRoot(), getWorkspacesRoot()];
@@ -1053,7 +1056,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       try {
         await writeArchive(roots, response);
       } catch (error) {
-        // The headers are gone; a stream cut short is how the receiver
+        // why: the headers are gone; a stream cut short is how the receiver
         // learns this is not a whole archive.
         logger.error(
           'this sandbox could not be packed into an archive: {error}; the stream was cut short and nothing was archived',
@@ -1067,20 +1070,20 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       return;
     }
 
-    // Write is the one endpoint whose body IS the file: metadata rides the
-    // query string, matching the fileshare worker's /v1/write.
+    // why: write is the one endpoint whose body IS the file, so metadata rides
+    // the query string, matching the fileshare worker's /v1/write.
     if (url.pathname === '/v1/write') {
       return withRequestScope('write', url.searchParams.get('subject') ?? '', () =>
         handleWrite(request, url, response)
       );
     }
-    // A piece of a file of any size, written to the checkout's upload as it arrives.
+
     if (url.pathname === '/v1/workspaces/upload-part') {
       return withRequestScope('workspaces/upload-part', url.searchParams.get('subject') ?? '', () =>
         workspaces.handleUploadPart(request, url, response)
       );
     }
-    // So is a file uploaded into a code workspace's checkout.
+
     if (url.pathname === '/v1/workspaces/upload') {
       const bytes = await readBody(request, UPLOAD_MAX_BYTES);
       if (bytes === null) {
@@ -1120,7 +1123,7 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
     if (!prefixed && !jsonHandler) {
       return sendError(response, 404, 'unknown_operation');
     }
-    // An editor's message to a language server carries a whole file on
+    // why: an editor's message to a language server carries a whole file on
     // open and on every change, so that one verb takes a larger body.
     const raw = await readBody(
       request,
@@ -1147,8 +1150,8 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       if (crawlsOp !== null) return crawls.handleCrawls(crawlsOp, body, response);
       await jsonHandler!(body, response);
     };
-    // Noted before it is handled, struck when it has been answered: a death
-    // nobody announced is then explained by what was still on the list.
+    // why: noted before it is handled, struck when it has been answered: a
+    // death nobody announced is then explained by what was still on the list.
     const answered = deps.inflight?.begin(op, str(body.subject), body);
     try {
       return await withRequestScope(op, str(body.subject), dispatch);
@@ -1186,9 +1189,9 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       drain(waitMs = DRAIN_WAIT_MS): Promise<void> {
         server.startDraining();
         return new Promise<void>((resolve) => {
-          // What is still open past the wait is not going to finish on
-          // its own: a language server's event stream, a client that
-          // never read its answer.
+          // why: what is still open past the wait is not going to finish on
+          // its own: a language server's event stream, a client that never
+          // read its answer.
           const force = setTimeout(() => server.closeAllConnections(), waitMs);
           force.unref();
           server.close(() => {
@@ -1199,14 +1202,14 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       },
     }
   );
-  // The TTL sweep: expired rows lose their bytes, then their row. Errors on
-  // one file never stop the batch — a locked/already-gone file is logged and
+  // invariant: expired rows lose their bytes, then their row. An error on one
+  // file never stops the batch: a locked or already-gone file is logged and
   // skipped so the sweep keeps making progress.
   const sweep = setInterval(() => {
     void (async () => {
-      // Only a file on THIS instance's disk is this instance's to remove
-      // (several instances sweep the same rows); one elsewhere waits for
-      // its instance, until the grace after which the row alone goes.
+      // invariant: only a file on THIS instance's disk is this instance's to
+      // remove (several instances sweep the same rows); one elsewhere waits
+      // for its instance, until the grace after which the row alone goes.
       const expired = await store.listExpired(SWEEP_BATCH);
       for (const file of expired) {
         try {
@@ -1228,15 +1231,13 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
           );
         }
       }
-      // Workspaces past their lifetime: the checkout, then the row.
+
       await workspaces.sweep(SWEEP_BATCH);
-      // Services past theirs: the container, then the row; and any
-      // container of ours that no row claims.
+
       if (deps.services) await deps.services.sweep(SWEEP_BATCH);
-      // Previews nobody has asked for in a while: their process tree.
+
       await previewManager.sweep();
-      // Secrets past their lifetime: the key first, then the row; and
-      // held keys past their window, wherever they are kept.
+      // invariant: an expired secret loses its key first, then its row.
       await vault.sweepExpired();
       const expiredSecrets = await secretsStore.listExpiredSecrets(SWEEP_BATCH);
       for (const secret of expiredSecrets) {
@@ -1260,7 +1261,8 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
   server.on('close', () => {
     clearInterval(sweep);
     if (!deps.vault) vault.close();
-    // Language servers and previews are this process's children; none outlives it.
+    // invariant: language servers and previews are this process's children;
+    // none outlives it.
     void workspaces.lsp.closeAll();
     workspaces.kernels.closeAll();
     void previewManager.stopAll();

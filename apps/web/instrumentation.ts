@@ -5,10 +5,10 @@ import { developmentDelegateKeyRefusal } from '@renkei/delegate-client';
 import { publicBaseUrlRefusal, watchLogLevel } from '@renkei/settings';
 import type { LogCipher } from '@/lib/log-encryption';
 
-// register() re-runs on dev recompiles, and the logger it decorates is a
-// process-wide singleton — without this guard each recompile would attach
-// another PostgresAdapter and every log line would be written to the table
-// once per recompile.
+// why: register() re-runs on dev recompiles, and the logger it decorates is a
+// process-wide singleton. Without this guard each recompile would attach another
+// PostgresAdapter and every log line would be written to the table once per
+// recompile.
 // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
 const globalMarks = globalThis as unknown as { __renkeiPgLogAdapterAttached?: boolean };
 
@@ -16,15 +16,14 @@ export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     if (globalMarks.__renkeiPgLogAdapterAttached) return;
 
-    // application/version/commit ride on every line as global attrs (see
-    // lib/logger.ts) — this boot line just makes the plain-English
-    // announcement, first, before anything that could fail.
+    // why: first, before anything that could fail. application/version/commit
+    // ride on every line as global attrs (lib/logger.ts).
     logger.info('the web app is booting: {application} {version}', {
       component: 'web/instrumentation',
     });
 
-    // The delegate key is this process's identity to the key service; the
-    // compose file's development default is a key everyone has, so a
+    // security: the delegate key is this process's identity to the key service.
+    // The compose file's development default is a key everyone has, so a
     // production boot with it stops here (docs/delegate-key-design.md).
     const delegateKeyRefusal = developmentDelegateKeyRefusal();
     if (delegateKeyRefusal) {
@@ -32,13 +31,14 @@ export async function register() {
       process.exit(1);
     }
 
-    // The browser suite's servers (RENKEI_E2E=1 on a renkei_e2e_ database,
-    // playwright.config.ts): one server is the whole app a spec drives, so
-    // the delegate runs in this process (lib/embedded-delegate.ts), and so
-    // do the agents worker's consumer and the event dispatcher
-    // (lib/embedded-workers.ts), on the same database: imported only here,
-    // so nothing of them loads in a deployment. Specs stage their data
-    // through the app's own routes, signed in through app/api/test/session.
+    // why: in the browser suite (RENKEI_E2E=1 on a renkei_e2e_ database,
+    // playwright.config.ts) one server is the whole app a spec drives, so the
+    // delegate (lib/embedded-delegate.ts), the agents worker's consumer and the
+    // event dispatcher (lib/embedded-workers.ts) run in this process on the same
+    // database.
+    //
+    // invariant: they are imported only here, so nothing of them loads in a
+    // deployment.
     const e2e = e2eDatabaseActive();
     if (e2e) {
       const { startEmbeddedAppDelegate } = await import('@/lib/embedded-delegate');
@@ -51,22 +51,21 @@ export async function register() {
       );
     }
 
-    // The declared public origin: production never derives it from request
-    // headers (see getOrigin), so a boot without one stops here. Not asked
-    // of the browser suite's servers above, which answer on loopback only.
+    // security: production never derives the public origin from request headers
+    // (see getOrigin), so a boot without a declared one stops here. Not asked of
+    // the browser suite's servers above, which answer on loopback only.
     const originRefusal = e2e ? null : publicBaseUrlRefusal();
     if (originRefusal) {
       console.error(`FATAL [web/instrumentation]: ${originRefusal}`);
       process.exit(1);
     }
 
-    // Every adapter starts at info, which holds only for the few seconds
-    // before the database is reachable; once it is, the org `logLevel` dial
-    // (packages/settings) governs, polled and reapplied here so a saved
-    // change takes effect without a restart. Started here (real server
-    // boot, guarded above against re-running on a dev recompile) rather
-    // than at module load in lib/logger.ts, which hundreds of unit tests
-    // import without expecting a background DB-polling timer to start.
+    // why: every adapter starts at info, which holds only for the few seconds
+    // before the database is reachable; then the org `logLevel` dial
+    // (packages/settings) governs, polled and reapplied so a saved change takes
+    // effect without a restart. Started here rather than at module load in
+    // lib/logger.ts, which hundreds of unit tests import without expecting a
+    // background DB-polling timer to start.
     watchLogLevel(logger);
 
     const ready = checkDataStore();
@@ -81,10 +80,9 @@ export async function register() {
       return;
     }
 
-    // secure()-marked attributes (failed-request payloads) encrypt at rest
-    // with LOG_ENCRYPTION_KEY. Encryption is mandatory: a missing or malformed
-    // key is a fatal misconfiguration, not a silent downgrade to plaintext, so
-    // we crash the process rather than write sensitive bodies in the clear.
+    // security: secure()-marked attributes (failed-request payloads) encrypt at
+    // rest with LOG_ENCRYPTION_KEY. A missing or malformed key crashes the
+    // process rather than writing sensitive bodies in the clear.
     const { requireLogCipher } = await import('@/lib/log-encryption');
     let cipher: LogCipher;
     try {
@@ -96,11 +94,11 @@ export async function register() {
       process.exit(1);
     }
 
-    // The log table and the schema check need the database, and register()
-    // must finish before Next serves a single request — health checks
-    // included. So they run beside the server rather than ahead of it: a
-    // slow or locked database delays when log lines reach the table (they
-    // are on the console meanwhile), never when the app answers.
+    // why: the log table and the schema check need the database, and register()
+    // must finish before Next serves a single request, health checks included.
+    // So they run beside the server rather than ahead of it: a slow or locked
+    // database delays when log lines reach the table (they are on the console
+    // meanwhile), never when the app answers.
     globalMarks.__renkeiPgLogAdapterAttached = true;
     void attachLogTable(cipher)
       .catch((error: unknown) =>
@@ -123,11 +121,10 @@ export async function register() {
         )
       );
 
-    // Shutdown and recovery for the chat turns this process runs. Next's
-    // own SIGTERM/SIGINT handler stays: it waits for after() work, and
-    // this is what makes a turn's after() work end promptly — suspended,
-    // for any web process's recovery sweep (this one's, after a restart)
-    // to pick up where the rows say it was. See lib/shutdown.ts and
+    // why: Next's own SIGTERM/SIGINT handler stays, since it waits for after()
+    // work. This is what makes a chat turn's after() work end promptly,
+    // suspended, for any web process's recovery sweep (this one's, after a
+    // restart) to pick up where the rows say it was. See lib/shutdown.ts and
     // lib/chat/turn-recovery.ts.
     const { installShutdownHandlers } = await import('@/lib/shutdown');
     const { startTurnRecovery } = await import('@/lib/chat/turn-recovery');
@@ -142,31 +139,31 @@ export async function register() {
     );
     startTurnRecovery();
 
-    // The library's bulk acts (delete, OCR, add to a space) run the same
-    // way: started in after() by the route, picked up here when the process
-    // that took them went away. See lib/chat/artifact-bulk-job.ts.
+    // why: the library's bulk acts (delete, OCR, add to a space) are started in
+    // after() by the route, and picked up here when the process that took them
+    // went away. See lib/chat/artifact-bulk-job.ts.
     const { startBulkJobRecovery } = await import('@/lib/chat/artifact-bulk-job');
     startBulkJobRecovery();
 
-    // An upload in parts that nobody completed within a week is given up
-    // and its staged parts dropped. See lib/uploads/uploads.ts.
+    // invariant: an upload in parts that nobody completed within a week is given
+    // up and its staged parts dropped. See lib/uploads/uploads.ts.
     const { startUploadExpirySweep } = await import('@/lib/uploads/uploads');
     startUploadExpirySweep();
 
-    // A transfer nothing has moved for a week is cancelled and what it
-    // left in the workspace cleared. See lib/transfers/transfers.ts.
+    // invariant: a transfer nothing has moved for a week is cancelled and what
+    // it left in the workspace cleared. See lib/transfers/transfers.ts.
     const { startTransferExpirySweep } = await import('@/lib/transfers/transfers');
     startTransferExpirySweep();
   }
 }
 
 /**
- * Every error a page render, route handler or server action let escape,
- * on its way to the browser's error boundary (app/(app)/error.tsx). Next
- * prints these to the console only; this puts them in the log table too,
- * keyed by the digest the boundary shows the person, so an "it errored
- * again" report can be matched to its cause. Headers are left out: they
- * carry the session cookie.
+ * why: Next prints errors that escape a page render, route handler or server
+ * action to the console only. This puts them in the log table too, keyed by the
+ * digest the error boundary (app/(app)/error.tsx) shows the person, so an "it
+ * errored again" report can be matched to its cause.
+ *
+ * security: headers are left out, since they carry the session cookie.
  */
 export const onRequestError: Instrumentation.onRequestError = (error, request, context) => {
   const digest =
@@ -190,12 +187,8 @@ export const onRequestError: Instrumentation.onRequestError = (error, request, c
   );
 };
 
-/**
- * The bored-logs Postgres adapter, its tables brought current, added to the
- * logger. Throws when the tables cannot be brought current.
- */
 async function attachLogTable(cipher: LogCipher): Promise<void> {
-  // The adapter rides @renkei/db's own connection: this process never
+  // invariant: the adapter rides @renkei/db's own connection: this process never
   // holds the handle.
   const built = await createLogAdapter({
     level: 'info',
@@ -226,9 +219,9 @@ async function attachLogTable(cipher: LogCipher): Promise<void> {
   }
   const adapter = built.val;
 
-  // DDL only when a table or index is missing: the "idempotent" CREATE ...
-  // IF NOT EXISTS still queues for a table lock behind every other
-  // process's log inserts (see migrateLogTables).
+  // vendor: the "idempotent" CREATE ... IF NOT EXISTS still queues for a table
+  // lock behind every other process's log inserts, so migrateLogTables runs DDL
+  // only when a table or index is missing.
   await migrateLogTables(adapter);
   logger.addAdapter(adapter);
   logger.info('log lines are now written to the log table as well as the console', {
@@ -237,11 +230,9 @@ async function attachLogTable(cipher: LogCipher): Promise<void> {
 }
 
 /**
- * Say loudly, once, at startup if the schema is behind the code.
- *
- * Migrations are a separate deliberate step, so this only reports: an operator
- * who pulled new images and skipped it otherwise finds out when an MCP client
- * fails to register, several layers away from the cause.
+ * why: migrations are a separate deliberate step, so this only reports. An
+ * operator who pulled new images and skipped it otherwise finds out when an MCP
+ * client fails to register, several layers away from the cause.
  */
 async function reportSchemaDrift(): Promise<void> {
   const { getMigrationStatus, MIGRATION_COMMAND } = await import('@renkei/db');

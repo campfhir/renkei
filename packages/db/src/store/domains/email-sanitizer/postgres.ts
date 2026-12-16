@@ -3,7 +3,7 @@ import type { DB } from '../../../db.types';
 import { ruleFromRow, ruleValues, scriptFromRow, scriptValues, templateFromRow } from './record';
 import type { EmailSanitizerStore } from './types';
 
-/** The SQL twin of @renkei/agent-llm's chatModelsOnly (this package cannot import it). */
+/** invariant: must match @renkei/agent-llm's chatModelsOnly, which this package cannot import. */
 const chatModelsOnly = sql<SqlBool>`coalesce(settings->>'apiSurface', '') not in ('images', 'flux')`;
 
 export function postgresEmailSanitizer(db: () => Kysely<DB>): EmailSanitizerStore {
@@ -117,7 +117,7 @@ export function postgresEmailSanitizer(db: () => Kysely<DB>): EmailSanitizerStor
         .updateTable('email_cleaner_scripts')
         .set({
           ...scriptValues(script),
-          // An edited script starts with a clean bill of health — its old
+          // why: an edited script starts with a clean bill of health. Its old
           // error described code that no longer exists.
           last_error: null,
           updated_at: sql`now()`,

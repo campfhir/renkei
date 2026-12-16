@@ -1,9 +1,5 @@
 /**
- * A chat's background activity, read for the indicator above its message
- * box: the background sub-agents still working (chat_subagent_runs with
- * `background`, joined to the task each was handed), the ones that failed
- * in the last day, the chat's sleep, and the pull requests it is
- * watching. One read, small enough to ask for every few seconds: no
+ * invariant: one read, small enough to ask for every few seconds: no
  * transcripts, no reports.
  */
 
@@ -18,7 +14,7 @@ import { isSleep } from './tasks/graph';
 import { listTasks } from './tasks/store';
 import { getTaskWait } from './tasks/wake';
 
-/** How long a failed background sub-agent stays worth pointing at. */
+/** invariant: how long a failed background sub-agent stays worth pointing at. */
 export const BACKGROUND_FAILED_WINDOW_MS = 24 * 60 * 60 * 1000;
 const TITLE_MAX = 120;
 
@@ -54,7 +50,7 @@ export async function chatBackground(
     getTaskWait(chatId, cipher),
     chatWatches(chatId),
   ]);
-  // The task list is only opened when a run names a task.
+  // why: the task list is only opened when a run names a task.
   const tasks = runs.some((run) => run.taskId) ? await listTasks(chatId, cipher) : [];
   const agents: BackgroundAgentView[] = runs.map((run) => {
     const task = run.taskId ? tasks.find((t) => t.id === run.taskId) : undefined;
@@ -82,7 +78,6 @@ export async function chatBackground(
   };
 }
 
-/** The pull requests the chat is watching, by number. */
 async function chatWatches(chatId: string): Promise<BackgroundWatchView[]> {
   const subscriptions = await getDataStore().codeSpaces.listChatPrSubscriptions(chatId);
   return subscriptions.map((subscription) => ({

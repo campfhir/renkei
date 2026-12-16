@@ -1,5 +1,5 @@
 /**
- * The HTTP surface for code space previews — dispatched from server.ts:
+ * invariant: the verbs, dispatched from server.ts:
  *
  *   POST /v1/previews/start  { subject, id, name, command, ports: [{name, token?, url}], waitMs? }
  *   POST /v1/previews/list   { subject }
@@ -9,13 +9,13 @@
  *   ANY  /v1/previews/port/<name>/<port name>/<path>   x-sandbox-subject: <subject>   (a named port)
  *   ANY  /v1/previews/public/<token>/<path>                                           (a port's share token)
  *
- * The JSON verbs keep the workspace rules: the caller's own checkout
- * first (`loadWorkspace` is workspace-endpoints' own gate), text out
- * scrubbed of the caller's environment values. The proxy paths are the
- * one place this worker relays a request body and answer untouched:
- * they are reached only with the bearer key, by the web app, which has
- * already checked the person's session (or the share token's shape) and
- * names the subject in a header — the body is the request's own.
+ * security: the JSON verbs keep the workspace rules: the caller's own
+ * checkout first (`loadWorkspace` is workspace-endpoints' own gate), text
+ * out scrubbed of the caller's environment values. The proxy paths are the
+ * one place this worker relays a request body and answer untouched. They
+ * are reached only with the bearer key, by the web app, which has already
+ * checked the person's session (or the share token's shape) and names the
+ * subject in a header; the body is the request's own.
  */
 
 import type { IncomingMessage, ServerResponse } from 'node:http';
@@ -45,19 +45,19 @@ import { logErrorResponse } from './request-log';
 
 export interface PreviewHandlerDeps {
   manager: PreviewManager;
-  /** Whether this worker can run commands for a caller at all; off answers every verb 503. */
+  /** invariant: whether this worker can run commands for a caller at all; off answers every verb 503. */
   capable: boolean;
-  /** Whether the organization has code workspaces on, asked per request. */
+  /** invariant: whether the organization has code workspaces on, asked per request. */
   enabledFor: () => Promise<boolean>;
-  /** The caller's ready checkout by `body.id`, or null with the refusal already sent. */
+  /** invariant: the caller's ready checkout by `body.id`, or null with the refusal already sent. */
   loadWorkspace: (
     target: WorkspaceTarget,
     body: Record<string, unknown>,
     response: ServerResponse
   ) => Promise<StoredWorkspace | null>;
-  /** The caller's environment secrets, opened for one request. */
+  /** security: the caller's environment secrets, opened for one request. */
   openEnv: (target: WorkspaceTarget) => Promise<OpenedEnv>;
-  /** The running services' variables (SERVICE_<NAME>_HOST and friends); absent when services are off. */
+  /** invariant: the running services' variables (SERVICE_<NAME>_HOST and friends); absent when services are off. */
   serviceEnv?: (target: WorkspaceTarget) => Promise<Record<string, string>>;
 }
 
@@ -101,7 +101,7 @@ export function previewWire(manager: PreviewManager, preview: StoredPreview, env
     workspaceId: preview.workspaceId,
     command: scrub(preview.command),
     ports: preview.ports.map((binding: PreviewPortBinding) => ({ ...binding })),
-    // The first port's, for a reader that wants one number and one address.
+    // why: the first port's, for a reader that wants one number and one address.
     port: primary?.port ?? 0,
     token: primary?.token ?? null,
     url: primary?.url ?? '',
@@ -115,9 +115,9 @@ export function previewWire(manager: PreviewManager, preview: StoredPreview, env
 }
 
 /**
- * The ports a start asks for: `[{name, token?, url}]`, names validated as
- * a set, each with where the web app serves it and its share token when
- * public. Null with the refusal when any of it is off.
+ * invariant: `[{name, token?, url}]`, names validated as a set, each with
+ * where the web app serves it and its share token when public. Null with
+ * the refusal already sent when any of it is off.
  */
 function portsOf(body: Body, response: ServerResponse): PreviewPortRequest[] | null {
   const raw = Array.isArray(body.ports) ? body.ports : undefined;
@@ -191,8 +191,8 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
 
   async function handlePreviews(op: string, body: Body, response: ServerResponse): Promise<void> {
     if (op === 'holds-token') {
-      // A share link names no caller, so the app cannot tell which instance
-      // serves it: it asks each whether the token is one of theirs.
+      // why: a share link names no caller, so the app cannot tell which instance
+      // serves it. It asks each whether the token is one of theirs.
       if (!(await enabled(response))) return;
       const token = str(body.token);
       return sendJson(response, 200, {
@@ -223,7 +223,7 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
           if (!workspace) return;
           const env = await deps.openEnv(target);
           const serviceEnv = deps.serviceEnv ? await deps.serviceEnv(target) : {};
-          // The other previews' ports and addresses, so a UI finds its API.
+          // why: the other previews' ports and addresses, so a UI finds its API.
           const neighbours = manager.environmentFor(target, name.name);
           const started = await manager.start(target, {
             workspace: {
@@ -275,12 +275,12 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
   }
 
   /**
-   * `/v1/previews/proxy/<name>/…` for the first port and
-   * `/v1/previews/port/<name>/<port name>/…` for a named one, both for
-   * the web app's session-checked routes (the subject in
-   * `x-sandbox-subject`); `/v1/previews/public/<token>/…` for its share-
-   * link route, a token naming one port. What follows, query string
-   * included, is the path the preview's server gets.
+   * invariant: `/v1/previews/proxy/<name>/…` is the first port and
+   * `/v1/previews/port/<name>/<port name>/…` a named one, both for the web
+   * app's session-checked routes (the subject in `x-sandbox-subject`);
+   * `/v1/previews/public/<token>/…` is for its share-link route, a token
+   * naming one port. What follows, query string included, is the path the
+   * preview's server gets.
    */
   async function handleProxy(
     request: IncomingMessage,
@@ -292,7 +292,7 @@ export function createPreviewHandlers(deps: PreviewHandlerDeps) {
     const proxyPrefix = '/v1/previews/proxy/';
     const portPrefix = '/v1/previews/port/';
     let found: { preview: StoredPreview; port: PreviewPortBinding } | null = null;
-    // What followed the port's prefix, its slash included; null when nothing did.
+    // invariant: what followed the port's prefix, its slash included; null when nothing did.
     const restOf = (parts: string[]) => (parts.length ? `/${parts.join('/')}` : null);
     let rest: string | null = null;
     if (url.pathname.startsWith(publicPrefix)) {

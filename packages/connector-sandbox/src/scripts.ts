@@ -1,49 +1,46 @@
 /**
- * Scripts over staged files — the pure half of `sandbox_run_python`:
- * the bounds a run is held to, what a script may be called and handed,
- * and how the files it writes are named and typed on their way back
- * into the scratch space. The worker that copies the inputs in, drops
- * the interpreter to the caller's uid with no network, and stages the
- * outputs back is apps/worker-sandbox (src/scripts.ts); the tool is
- * apps/web's. Both go through exactly this code so a script is refused
- * the same way everywhere.
+ * why: the pure half of `sandbox_run_python`. The worker
+ * (apps/worker-sandbox, src/scripts.ts) and apps/web's tool both go
+ * through exactly this code, so a script is refused the same way
+ * everywhere.
  *
- * Why a script, after "curated verbs, not a shell": a spreadsheet of
- * five thousand rows matched against one of seventy thousand by MRN is
- * not a thing a model should do by reading text dumps and retyping —
- * at that scale the wrong phone number lands on the wrong patient and
+ * why: a script at all, after "curated verbs, not a shell": a spreadsheet
+ * of five thousand rows matched against one of seventy thousand by MRN is
+ * not a thing a model should do by reading text dumps and retyping. At
+ * that scale the wrong phone number lands on the wrong patient and
  * nothing looks wrong. The data-level step has to be a program, and the
- * program has to run where the files are. So, as with code workspaces,
- * the line moves from WHAT runs to WHO runs it and WHERE: a throwaway
- * directory holding copies of the caller's own staged files, the
- * caller's own unprivileged uid, no network, a memory and process
- * ceiling, a wall clock — and nothing it writes leaves except through
- * the same quota every other staged file is held to.
+ * program has to run where the files are.
+ *
+ * security: so the line moves from what runs to who runs it and where: a
+ * throwaway directory holding copies of the caller's own staged files,
+ * the caller's own unprivileged uid, no network, a memory and process
+ * ceiling, a wall clock. Nothing it writes leaves except through the same
+ * quota every other staged file is held to.
  */
 
 import { validateFilename } from './naming';
 
-/** Source text in one call; a script, not a program. */
+/** why: source text in one call; a script, not a program. */
 export const SCRIPT_CODE_MAX_CHARS = 64_000;
 export const SCRIPT_DEFAULT_TIMEOUT_MS = 60_000;
-/** The same ceiling as a workspace command: one tool call's wait. */
+/** why: the same ceiling as a workspace command: one tool call's wait. */
 export const SCRIPT_MAX_TIMEOUT_MS = 10 * 60_000;
-/** Staged files handed to one run, and files one run may hand back. */
+
 export const SCRIPT_MAX_INPUT_FILES = 50;
 export const SCRIPT_MAX_OUTPUT_FILES = 50;
-/** Bytes copied into a run's `in/` across every input. */
-export const SCRIPT_MAX_INPUT_BYTES = 1_073_741_824; // 1GB
-/** Address space one run may take (RLIMIT_AS); pandas on a 70k-row sheet sits well under it. */
-export const SCRIPT_MAX_MEMORY_BYTES = 2 * 1_073_741_824; // 2GB
-/** Processes one run may have at once (per uid, so a fork bomb stops here). */
+/** invariant: 1GB, counting the bytes copied into a run's `in/` across every input. */
+export const SCRIPT_MAX_INPUT_BYTES = 1_073_741_824;
+/** why: 2GB of address space (RLIMIT_AS); pandas on a 70k-row sheet sits well under it. */
+export const SCRIPT_MAX_MEMORY_BYTES = 2 * 1_073_741_824;
+/** security: counted per uid, so a fork bomb stops here. */
 export const SCRIPT_MAX_PROCESSES = 64;
-/** Output to the model: the workspace command's defaults. */
+/** why: output to the model, at the workspace command's defaults. */
 export const SCRIPT_OUTPUT_DEFAULT_CHARS = 30_000;
 export const SCRIPT_OUTPUT_MAX_CHARS = 100_000;
-/** Runs one worker process has going at once, and one caller at once. */
+/** invariant: runs one worker process has going at once, and one caller at once. */
 export const SCRIPT_MAX_CONCURRENT_RUNS = 4;
 
-/** The directories a script sees in its working directory. */
+/** invariant: the directories a script sees in its working directory. */
 export const SCRIPT_INPUT_DIR = 'in';
 export const SCRIPT_OUTPUT_DIR = 'out';
 export const SCRIPT_MAIN_FILE = 'main.py';
@@ -52,26 +49,26 @@ export const SCRIPT_LANGUAGES = ['python'] as const;
 export type ScriptLanguage = (typeof SCRIPT_LANGUAGES)[number];
 
 /**
- * The libraries the image's interpreter carries beside the standard
- * library (docker/Dockerfile, target sandbox): what a script imports it
- * as, what it is installed as, and what it is for. One list, three
- * readers — the worker's boot-time probe (which imports each and logs
- * what it found), the tool's description (which tells the model what it
- * may reach for, by package name) and the design doc — so none drifts
- * from the others.
+ * invariant: the libraries the image's interpreter carries beside the
+ * standard library (docker/Dockerfile, target sandbox).
  *
- * The data libraries came first (a spreadsheet matched against another).
- * The document libraries are what let a script author a Word document, a
- * slide deck, a PDF or a workbook richer than Markdown can express —
- * pictures and charts placed, a layout, a template filled — and UPDATE
- * an existing one in place, which the text renderers cannot do at all.
+ * why: one list, three readers, so none drifts from the others: the
+ * worker's boot-time probe (which imports each and logs what it found),
+ * the tool's description (which tells the model what it may reach for, by
+ * package name) and the design doc.
+ *
+ * why: the data libraries came first (a spreadsheet matched against
+ * another). The document libraries let a script author a Word document, a
+ * slide deck, a PDF or a workbook richer than Markdown can express, and
+ * update an existing one in place, which the text renderers cannot do at
+ * all.
  */
 export const SCRIPT_LIBRARIES: ReadonlyArray<{
-  /** The name `import` takes. */
+  /** invariant: the name `import` takes. */
   module: string;
-  /** The name pip installs. */
+  /** invariant: the name pip installs. */
   package: string;
-  /** What a script reaches for it to do. */
+
   use: string;
 }> = [
   { module: 'pandas', package: 'pandas', use: 'tables — read, join, filter, pivot, total, write' },
@@ -111,7 +108,6 @@ export const SCRIPT_LIBRARIES: ReadonlyArray<{
   { module: 'dateutil', package: 'python-dateutil', use: 'parse dates' },
 ];
 
-/** The libraries, one line, by the name a script installs and imports them under. */
 export function scriptLibrariesLine(): string {
   return SCRIPT_LIBRARIES.map((library) =>
     library.module === library.package.toLowerCase()
@@ -132,7 +128,6 @@ export function validateScriptCode(
   return { ok: true, code };
 }
 
-/** Bound a caller's timeout request to what one run may take. */
 export function scriptTimeoutMs(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value <= 0) {
     return SCRIPT_DEFAULT_TIMEOUT_MS;
@@ -143,8 +138,7 @@ export function scriptTimeoutMs(value: unknown): number {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 /**
- * The staged file ids a run is handed: each a UUID, no repeats, at most
- * SCRIPT_MAX_INPUT_FILES. Absent or empty means "every file I have staged",
+ * invariant: absent or empty (null ids) means "every file I have staged",
  * which the worker resolves and bounds the same way.
  */
 export function validateInputFileIds(
@@ -167,12 +161,11 @@ export function validateInputFileIds(
 }
 
 /**
- * The name each input file is copied in as, under `in/`. Staged files
- * are not unique by name (two pulls of `report.xlsx`), and a script reads
- * them by name, so a repeat gets a counter before its extension:
- * `report.xlsx`, `report (2).xlsx`. Names are already past
- * `validateFilename` (no separators, no traversal); a name that somehow
- * is not falls back to the file's own id so the run never fails on it.
+ * why: staged files are not unique by name (two pulls of `report.xlsx`),
+ * and a script reads them by name, so a repeat gets a counter before its
+ * extension: `report.xlsx`, `report (2).xlsx`. Names are already past
+ * `validateFilename`; one that somehow is not falls back to the file's
+ * own id so the run never fails on it.
  */
 export function inputNamesFor(
   files: ReadonlyArray<{ id: string; filename: string }>
@@ -195,11 +188,9 @@ export function inputNamesFor(
 }
 
 /**
- * What a file a script wrote is staged as. Extension-led, the common
- * data and document types; anything else is bytes. Kept here rather
- * than in @renkei/document-render because the worker does not carry
- * that package, and a model-facing list of what to name things is the
- * tool description's job, not this one's.
+ * why: kept here rather than in @renkei/document-render because the
+ * worker does not carry that package, and a model-facing list of what to
+ * name things is the tool description's job, not this one's.
  */
 const OUTPUT_MEDIA_TYPES: Record<string, string> = {
   csv: 'text/csv',
@@ -232,9 +223,8 @@ export function outputMediaType(filename: string): string {
 }
 
 /**
- * Whether a name a script gave a file under `out/` can be a staged
- * file's name: `validateFilename`'s rule, plus nothing hidden (a
- * `.cache` a library left behind is not a result).
+ * why: nothing hidden, on top of `validateFilename`'s rule: a `.cache` a
+ * library left behind under `out/` is not a result.
  */
 export function validateOutputName(name: string): { ok: true; filename: string } | { ok: false } {
   const checked = validateFilename(name);

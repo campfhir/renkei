@@ -1,9 +1,8 @@
 /**
- * A source's state is the source's, against a real database (skipped
- * without DATABASE_URL): whoever has it sees the same cursor and status,
- * so a person who adds a source another already indexed does not start a
- * full re-read, and a source whose first reader's grant died is healthy
- * again for everyone the moment another person's connection reads it.
+ * invariant: a source's state is the source's: whoever has it sees the same
+ * cursor and status. A person who adds a source another already indexed does
+ * not start a full re-read, and a source whose first reader's grant died is
+ * healthy again for everyone the moment another person's connection reads it.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -19,7 +18,6 @@ maybe('a source shared by its people', () => {
   const bob = `bob-${suiteId}`;
   const cursor = '2026-08-01T00:00:00.000Z';
 
-  /** One person's watch on the scope, and the source's state as their row has it. */
   const stateFor = async (subject: string) => {
     const watches = getDataStore().contentWatches;
     const watch = await watches.findForSubject(subject, 'jira', scopeKey);
@@ -28,9 +26,9 @@ maybe('a source shared by its people', () => {
   };
 
   beforeAll(async () => {
-    // A source reached the way the poller leaves one whose only reader
-    // left: watched by a since-departed subject, a round recorded
-    // mid-history, then nobody able to read it.
+    // why: this is how the poller leaves a source whose only reader left:
+    // watched by a since-departed subject, a round recorded mid-history, then
+    // nobody able to read it.
     const watches = getDataStore().contentWatches;
     await watches.watch(
       { subject: departed, accountId: 'dead-account' },

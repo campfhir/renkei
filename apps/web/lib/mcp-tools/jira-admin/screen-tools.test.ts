@@ -1,12 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_admin_get_space_screens and jira_admin_propose_screen_changes
- * against a fake Jira site and a stand-in change-request store. What must
- * hold: the read names each screen's tabs, fields and the other spaces
- * showing it; proposing only ever reads Jira; a screen shown by more than
- * one space is refused until told to, naming them; fields are resolved
- * against what the screen shows (to take off or move) or could show (to
- * put on), and a name that matches several is refused, not guessed.
+ * invariant: the read names each screen's tabs, fields and the other spaces
+ * showing it.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -73,7 +68,6 @@ async function call(name: string, args: Record<string, unknown> = {}): Promise<T
 }
 const text = (result: ToolResult) => result.content[0]?.text ?? '';
 
-/** The screens' fields, and the screen lookups by name and id. */
 function screenFields(): Record<string, [number, unknown]> {
   return {
     '/rest/api/3/screens/40/tabs/400/fields': [

@@ -1,25 +1,22 @@
 /**
- * What a chat has going on behind it, as the indicator above the message
- * box reads it (background-activity.model.ts): the sub-agents working in
- * the background, the ones that lately failed, the sleep the chat is in,
- * if any, and the pull requests it is watching. Types only — the server fills them (background.ts) and the
- * page's model decides what to show.
+ * invariant: types only. The server fills them (background.ts) and the
+ * page's model (background-activity.model.ts) decides what to show.
  */
 
 export interface BackgroundAgentView {
-  /** The delegating call that started it: the handle Stop and the transcript take. */
+  /** invariant: the delegating call that started it: the handle Stop and the transcript take. */
   toolUseId: string;
   taskId: string | null;
-  /** Its task's number in the chat's list; null once the task is gone. */
+  /** invariant: null once the task is gone. */
   taskNumber: number | null;
-  /** The task's title, or the first line of what it was asked when it has no task. */
+  /** invariant: the task's title, or the first line of what it was asked when it has no task. */
   title: string;
   status: 'running' | 'failed';
   readOnly: boolean;
   steps: number;
   maxSteps: number;
   toolCalls: number;
-  /** The tool it last reached for, by name. */
+
   lastTool: string | null;
   error: string | null;
   startedAt: string;
@@ -27,25 +24,25 @@ export interface BackgroundAgentView {
 }
 
 export interface BackgroundSleepView {
-  /** When the chat wakes on its own. */
+  /** invariant: when the chat wakes on its own. */
   deadlineAt: string;
-  /** What it is waiting for, in the assistant's words; null when it gave none. */
+  /** invariant: in the assistant's words; null when it gave none. */
   reason: string | null;
 }
 
-/** A pull request the chat is watching (code_pr_subscribe): what arrives on it wakes the chat. */
+/** invariant: a watch from code_pr_subscribe: what arrives on the pull request wakes the chat. */
 export interface BackgroundWatchView {
-  /** The watch's id: the handle Stop takes. */
+  /** invariant: the handle Stop takes. */
   id: string;
   prNumber: number;
   repoFullName: string;
-  /** The branch the pull request comes from; null when the watch never kept it. */
+  /** invariant: the branch the pull request comes from; null when the watch never kept it. */
   branch: string | null;
   pipelines: boolean;
   reviews: boolean;
-  /** It is merged the moment a pipeline passes. */
+  /** invariant: the pull request is merged the moment a pipeline passes. */
   mergeWhenGreen: boolean;
-  /** When the watch ends on its own if nothing more arrives. */
+  /** invariant: when the watch ends on its own if nothing more arrives. */
   expiresAt: string;
 }
 

@@ -1,8 +1,7 @@
 /**
- * The audience resolver's contract: no rules means nothing restricted; a
- * rule admits a person by any one matching group; and every failure —
- * settings unreadable, identity unreadable — closes the restricted
- * connectors rather than opening them.
+ * invariant: no rules means nothing restricted. A rule admits a person by any
+ * one matching group. Every failure (settings unreadable, identity unreadable)
+ * closes the restricted connectors rather than opening them.
  */
 
 jest.mock('@renkei/settings', () => ({ getOrgSettings: jest.fn() }));
@@ -37,7 +36,7 @@ describe('resolveAudience', () => {
     rules({ zoom: [] });
     const resolution = await resolveAudience('s');
     expect(resolution).toEqual({ restrictedConnectors: [], allowedConnectors: [] });
-    // No rules, so the identity is not even read.
+    // invariant: with no rules, the identity is not even read.
     expect(idpGroupsFor).not.toHaveBeenCalled();
   });
 
@@ -57,8 +56,8 @@ describe('resolveAudience', () => {
   });
 
   it('closes every connector when the rules cannot be read', async () => {
-    // Fail closed all the way: with the rules unknown, no connector can be
-    // assumed unrestricted.
+    // security: fail closed all the way. With the rules unknown, no connector
+    // can be assumed unrestricted.
     getOrgSettings.mockResolvedValue({ ok: false, err: 'DB_ERROR' });
     const resolution = await resolveAudience('s');
     expect(resolution.allowedConnectors).toEqual([]);

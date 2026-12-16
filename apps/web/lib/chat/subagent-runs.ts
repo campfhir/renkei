@@ -1,14 +1,8 @@
 /**
- * What a code chat's sub-agents did — `chat_subagent_runs` (migration 112).
- *
- * `code_delegate` (lib/code/delegate.ts) runs a model loop of its own
- * and hands the orchestrating chat one report; only that report enters
- * the chat's transcript and, from then on, its context. The sub-agent's
- * own transcript — every model reply, every tool call and result — is
- * kept HERE instead, sealed like a chat's messages, keyed by the
- * tool_use id of the delegating call: a person opens the call in the
- * thread and sees the steps; a run still going is followed by its
- * counters. Nothing here is ever read back into a model's context.
+ * invariant: only a sub-agent's report enters the chat's transcript and, from
+ * then on, its context. Its own transcript is kept here, sealed like a chat's
+ * messages and keyed by the tool_use id of the delegating call, and is never
+ * read back into a model's context.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -20,7 +14,6 @@ import { toChatBlocks, type ChatBlock } from './views';
 
 export type SubagentRunStatus = 'running' | 'completed' | 'failed' | 'interrupted';
 
-/** How a run reads in the browser: the sealed columns opened, the transcript as chat blocks. */
 export interface SubagentRunView {
   id: string;
   toolUseId: string;
@@ -30,10 +23,10 @@ export interface SubagentRunView {
   instructions: string | null;
   readOnly: boolean;
   /**
-   * The model the sub-agent ran on (migration 118): the provider and
-   * model name as resolved at the time, and the config's label as it is
-   * now — null when the config has since been removed. Null altogether
-   * on a run recorded before models were, which ran on its turn's.
+   * invariant: the provider and model name are as resolved at the time; the
+   * label is the config's as it is now, null when the config has since been
+   * removed. Null altogether on a run recorded before models were, which ran
+   * on its turn's.
    */
   model: { provider: string; model: string; label: string | null } | null;
   steps: number;
@@ -41,10 +34,9 @@ export interface SubagentRunView {
   toolCalls: number;
   lastTool: string | null;
   /**
-   * The sub-agent's own conversation, in order: the model's rows and the
-   * results fed back. An assistant row carries how long its model call
-   * took (delegate.ts stamps it on the message it keeps); a tool result's
-   * own duration rides on the block, as in a chat.
+   * invariant: an assistant row carries how long its model call took
+   * (delegate.ts stamps it on the message it keeps); a tool result's own
+   * duration rides on the block, as in a chat.
    */
   transcript: { role: 'user' | 'assistant'; blocks: ChatBlock[]; durationMs?: number }[];
   report: string | null;
@@ -55,38 +47,37 @@ export interface SubagentRunView {
   finishedAt: string | null;
 }
 
-/**
- * What the delegate loop tells while it runs, and the turn store wires
- * to the table and the stream (start-turn.ts). Absent from a context,
- * the loop simply does not record — a test against fakes, say.
- */
+/** invariant: absent from a context, the loop does not record, as in a test against fakes. */
 export interface SubagentRecorder {
-  /** The run row for this delegation; null when it could not be written (the loop goes on). */
+  /** invariant: null when the row could not be written; the loop goes on. */
   start(input: {
     toolUseId: string;
     task: string;
     instructions: string | null;
     readOnly: boolean;
     maxSteps: number;
-    /** What the sub-agent runs on — the turn's own model, or the one the orchestrator picked. */
+
     model: LlmCallModel | null;
-    /** The task of the chat's list it was handed, if any (subagent-tasks.ts). */
+
     taskId?: string | null;
-    /** Its call answered at once and left it working: it shows in the chat's background activity. */
+    /**
+     * invariant: its call answered at once and left it working; it shows in
+     * the chat's background activity.
+     */
     background?: boolean;
   }): Promise<string | null>;
-  /** After each model call: how far it is and what it last reached for. */
+
   progress(
     runId: string,
     state: { steps: number; toolCalls: number; lastTool: string | null; usage: LlmUsage }
   ): Promise<void>;
   /**
-   * Whether the run was stopped from outside since it started — the
-   * person's Stop on it (subagent-stops.ts), or its turn ending — and
-   * why; null while it is still its own to run. Asked before each model call.
+   * invariant: why the run was stopped from outside since it started (the
+   * person's Stop on it, subagent-stops.ts, or its turn ending); null while
+   * it is still its own to run. Asked before each model call.
    */
   stopped?(runId: string): Promise<string | null>;
-  /** The end: the whole transcript, the report the chat gets, and how it ended. */
+
   finish(
     runId: string,
     outcome: {
@@ -104,13 +95,11 @@ function statusOf(value: string): SubagentRunStatus {
   return value === 'completed' || value === 'failed' || value === 'interrupted' ? value : 'running';
 }
 
-/** A transcript as stored: role and blocks per message, sealed as one JSON text. */
 function sealTranscript(messages: LlmMessage[], cipher: ContentCipher): string | null {
   const sealed = sealText(JSON.stringify(messages), cipher);
   return sealed.ok ? sealed.val : null;
 }
 
-/** The stored transcript, opened and parsed block by block; anything unreadable is dropped. */
 export function parseTranscript(json: string): SubagentRunView['transcript'] {
   let parsed: unknown;
   try {
@@ -148,14 +137,15 @@ export async function createSubagentRun(input: {
   model: LlmCallModel | null;
   taskId?: string | null;
   background?: boolean;
-  /** The chat's cipher: a run's rows are sealed like the chat's own. */
+  /** invariant: the chat's cipher; a run's rows are sealed like the chat's own. */
   cipher: ContentCipher;
 }): Promise<string | null> {
   const task = sealText(input.task, input.cipher);
   if (!task.ok) return null;
   const instructions = input.instructions ? sealText(input.instructions, input.cipher) : null;
   if (instructions && !instructions.ok) return null;
-  // A tool_use id is unique per chat; a retry of the same call replaces its row.
+  // invariant: a tool_use id is unique per chat; a retry of the same call
+  // replaces its row.
   return getDataStore().chatThreads.startSubagentRun({
     chatId: input.chatId,
     turnId: input.turnId,
@@ -208,7 +198,7 @@ export async function finishSubagentRun(
   });
 }
 
-/** A turn that ends takes any run of its still marked running with it: nothing is coming back. */
+/** why: nothing is coming back from a run whose turn has ended. */
 export async function interruptSubagentRunsOfTurn(turnId: string): Promise<void> {
   await getDataStore().chatThreads.interruptSubagentRuns(
     turnId,
@@ -216,7 +206,6 @@ export async function interruptSubagentRunsOfTurn(turnId: string): Promise<void>
   );
 }
 
-/** One run by the call that made it, as the browser sees it; null when there is none. */
 export async function getSubagentRunByCall(
   chatId: string,
   toolUseId: string,
@@ -251,7 +240,6 @@ export async function getSubagentRunByCall(
   };
 }
 
-/** The recorder over the real table and the turn's stream (start-turn.ts wires it). */
 export function createSubagentRecorder(
   scope: { chatId: string; turnId: string; cipher: ContentCipher },
   emit: (event: {
@@ -266,7 +254,6 @@ export function createSubagentRecorder(
   }) => void,
   log: (message: string, fields: Record<string, unknown>) => void = () => {}
 ): SubagentRecorder {
-  // What each run id was started with, for the stream's events.
   const known = new Map<string, { toolUseId: string; maxSteps: number; startedAt: number }>();
   const quietly = async (what: string, work: () => Promise<void>) => {
     try {

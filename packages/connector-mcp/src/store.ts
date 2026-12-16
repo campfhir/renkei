@@ -1,12 +1,9 @@
 /**
- * MCP servers and each person's cached tool list, through the data store
- * (`getDataStore().mcpServers`): the store keeps and returns rows, this
- * file narrows them into the connector's vocabulary. Everything returns a
- * Result; a storage error is an error, never "no servers".
+ * invariant: a storage error is an error, never "no servers".
  *
- * An admin's registration holds no per-person secret. The OAuth client
- * secret, when the server issued one, is sealed with the deployment key
- * (the `encrypted_secrets` idiom) and only ever opened by the delegate,
+ * security: an admin's registration holds no per-person secret. The OAuth
+ * client secret, when the server issued one, is sealed with the deployment
+ * key (the `encrypted_secrets` idiom) and only ever opened by the delegate,
  * which performs the token exchange and refresh.
  */
 
@@ -36,22 +33,22 @@ export interface McpServer {
   url: string;
   transport: McpTransport;
   authMode: McpAuthMode;
-  /** The admin's additional context, searched and shown with the server's tools. */
+  /** invariant: the admin's additional context, searched and shown with the server's tools. */
   context: string;
   oauth: McpOAuthMetadata | null;
   clientId: string | null;
   hasClientSecret: boolean;
   scopes: string | null;
   enabled: boolean;
-  /** A picture kept somewhere else (https); shown where it loads. */
+  /** invariant: a picture kept somewhere else (https); shown where it loads. */
   iconUrl: string | null;
-  /** Whether a picture was uploaded: shown where there is no reference, or it does not load. */
+  /** invariant: the uploaded picture is shown where there is no reference, or it does not load. */
   hasIcon: boolean;
-  /** With `authMode: 'org'`: what the organization's credential is. */
+  /** invariant: set with `authMode: 'org'`. */
   orgAuthKind: McpOrgAuthKind | null;
-  /** With `orgAuthKind: 'header'`: the header the key is sent in. */
+  /** invariant: set with `orgAuthKind: 'header'`; the header the key is sent in. */
   orgAuthHeader: string | null;
-  /** Whether the organization's credential is stored (a key typed in, or a sign-in completed). */
+  /** invariant: stored means a key typed in, or a sign-in completed. */
   hasOrgCredential: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -96,7 +93,7 @@ export async function getServerBySlug(slug: string): Promise<Result<McpServer | 
   return row.ok ? ok(row.val ? fromRecord(row.val) : null) : row;
 }
 
-/** The sealed client secret, for the delegate alone. */
+/** security: for the delegate alone. */
 export async function getSealedClientSecret(
   id: string
 ): Promise<Result<string | null, StoreError>> {
@@ -104,7 +101,7 @@ export async function getSealedClientSecret(
   return row.ok ? ok(row.val?.encryptedClientSecret ?? null) : row;
 }
 
-/** The organization's sealed credential and what kind it is, for the delegate alone. */
+/** security: for the delegate alone. */
 export async function getSealedOrgCredential(
   id: string
 ): Promise<
@@ -127,13 +124,13 @@ export interface NewServer {
   context: string;
   scopes: string | null;
   clientId: string | null;
-  /** Already sealed; null leaves a public client. */
+  /** invariant: already sealed; null leaves a public client. */
   encryptedClientSecret: string | null;
   enabled: boolean;
   iconUrl?: string | null;
   orgAuthKind?: McpOrgAuthKind | null;
   orgAuthHeader?: string | null;
-  /** Already sealed with the deployment key; null when there is none yet. */
+  /** invariant: already sealed with the deployment key; null when there is none yet. */
   encryptedOrgCredential?: string | null;
 }
 
@@ -162,14 +159,14 @@ export interface ServerPatch {
   scopes?: string | null;
   enabled?: boolean;
   clientId?: string | null;
-  /** `undefined` keeps the stored secret; `null` clears it. */
+  /** invariant: `undefined` keeps the stored secret; `null` clears it. */
   encryptedClientSecret?: string | null;
-  /** Discovery's answer; `null` clears it (the URL changed). */
+  /** invariant: `null` clears it (the URL changed). */
   oauth?: McpOAuthMetadata | null;
   iconUrl?: string | null;
   orgAuthKind?: McpOrgAuthKind | null;
   orgAuthHeader?: string | null;
-  /** `undefined` keeps the stored credential; `null` clears it. */
+  /** invariant: `undefined` keeps the stored credential; `null` clears it. */
   encryptedOrgCredential?: string | null;
 }
 
@@ -195,7 +192,7 @@ export interface ServerIcon {
   bytes: Uint8Array;
 }
 
-/** Store the uploaded picture, or with null remove it. */
+/** invariant: null removes the picture. */
 export async function setServerIcon(
   id: string,
   icon: ServerIcon | null
@@ -215,7 +212,6 @@ export async function setServerIcon(
   return row.val ? ok(fromRecord(row.val)) : err('NOT_FOUND' as const);
 }
 
-/** The uploaded picture's bytes and media type; null when there is none. */
 export async function getServerIcon(
   id: string
 ): Promise<Result<{ contentType: string; bytes: Uint8Array } | null, StoreError>> {
@@ -246,7 +242,6 @@ export async function saveToolList(
   return saved.ok ? ok(undefined) : saved;
 }
 
-/** The person's cached lists for every server, keyed by server id. */
 export async function getToolLists(
   subject: string
 ): Promise<Result<Map<string, CachedToolList>, StoreError>> {
@@ -276,7 +271,7 @@ export async function clearToolList(
   return deleted.ok ? ok(undefined) : deleted;
 }
 
-/** Server ids this person holds a grant on — "connected". */
+/** invariant: holding a grant on a server is what "connected" means. */
 export async function connectedServerIds(subject: string): Promise<Result<string[], StoreError>> {
   const rows = await wrapAsync(
     () => getDataStore().providerGrants.listForSubject(subject, { providerPrefix: 'mcp:' }),

@@ -1,18 +1,16 @@
 /**
- * Jira Administration MCP tools (jira_admin_*), over the caller's own grant
- * on the fifth Atlassian app ("Renkei Jira Admin"). Its own connector and
- * capability key — the onbase-admin arrangement — so an org admin can switch
- * it off or limit its audience without touching anyone's everyday Jira, and
- * a tool whose classic scope the grant lacks is never registered
- * (jiraAdminScopeFor in ./scopes.ts).
+ * why: Jira Administration is its own connector and capability key (the
+ * onbase-admin arrangement), over the caller's own grant on the fifth
+ * Atlassian app ("Renkei Jira Admin"), so an org admin can switch it off or
+ * limit its audience without touching anyone's everyday Jira.
  *
- * Everything here reads: Renkei makes no Jira configuration change itself.
+ * invariant: a tool whose classic scope the grant lacks is never registered
+ * (jiraAdminScopeFor in ./scopes.ts). Everything here reads: Renkei makes no
+ * Jira configuration change itself.
  *
- * Automation rules stand on a credential of their own: Atlassian's
- * Automation API refuses OAuth apps, so the person saves an API token
- * beside this grant (./automation-client.ts), and the automation tools
- * register only once one is there.
- *
+ * vendor: Atlassian's Automation API refuses OAuth apps, so the person saves
+ * an API token beside this grant (./automation-client.ts), and the
+ * automation tools register only once one is there.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -45,8 +43,9 @@ export async function registerJiraAdminTools(
   await registerPlanTools(server, context, auth);
   await registerTemplateTools(server, context, auth);
   await registerScreenTools(server, context, auth);
-  // Automation rules take the person's own Atlassian API token (the API
-  // refuses OAuth apps): offered once one is saved beside this grant.
+  // vendor: the Automation API refuses OAuth apps, so automation rules take
+  // the person's own Atlassian API token, offered once one is saved beside
+  // this grant.
   if (context.jiraAdminTokenAvailable === true) {
     await registerAutomationTools(server, context, auth);
   }

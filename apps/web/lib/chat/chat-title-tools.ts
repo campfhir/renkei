@@ -1,13 +1,13 @@
 /**
- * chat_rename — the model's handle on the chat's title. Offered in every
- * chat: a title is the chat's own metadata, never an organization system,
- * so it is not gated by space membership or read-only mode.
+ * why: chat_rename is offered in every chat. A title is the chat's own
+ * metadata, never an organization system, so it is not gated by space
+ * membership or read-only mode.
  *
- * The first prompt also gets one automatic title (autoTitleChat). It runs
- * beside the reply, is asked for once per chat (`chats.auto_title_asked`),
- * and writes no rows of its own: the person never sees the request or the
- * call, only the title in the sidebar. A rename the person asks for later
- * is an ordinary tool call in the thread.
+ * invariant: the first prompt also gets one automatic title
+ * (autoTitleChat), asked for once per chat (`chats.auto_title_asked`). It
+ * runs beside the reply and writes no message row: the person never sees
+ * the request or the call, only the title in the sidebar. A rename the
+ * person asks for later is an ordinary tool call in the thread.
  */
 
 import type { ResolvedLlm } from '@renkei/agent-llm';
@@ -18,7 +18,6 @@ import { errorResult, textResult, type LocalTool } from './local-tools';
 import { claimAutoTitle, renameChatIfTitledAs, updateChat } from './store';
 import { CHAT_RENAME_TOOL, cleanTitle } from './titles';
 
-/** The first prompt, cut before it is sent to the title call. */
 const TITLE_PROMPT_CHARS = 2_000;
 
 export function chatRenameTool(): LocalTool {
@@ -50,11 +49,11 @@ const AUTO_TITLE_SYSTEM_PROMPT =
   'You title a chat from the first message someone sent in it. Call the chat_rename tool once with a short title — a few words, sentence case, naming what the chat is about, with no quotes and no trailing punctuation. Do not write anything else.';
 
 /**
- * The chat's one automatic title, asked of the model right after its first
- * prompt. Runs beside the reply and never throws: a title that fails to
- * come back leaves the placeholder the send wrote, and the reply goes on.
+ * invariant: runs beside the reply and never throws. A title that fails
+ * to come back leaves the placeholder the send wrote, and the reply goes
+ * on.
  *
- * Its tokens go to the usage ledger under purpose `context_window`, not
+ * why: its tokens go to the usage ledger under purpose `context_window`, not
  * `chat`: the call is not a turn, and writes no message row, so the
  * auto-compaction budget (compaction.ts reads the stored replies' usage)
  * never counts it.

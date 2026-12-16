@@ -41,7 +41,7 @@ const fixture = {
   ],
 };
 
-/** A row without what the database stamps, so the answer is the same every run. */
+/** why: without what the database stamps, the answer is the same every run. */
 function plain<T extends { updatedAt: Date; createdAt: Date; id: string }>(row: T | null) {
   if (!row) return null;
   const { updatedAt: _updatedAt, createdAt: _createdAt, id: _id, ...rest } = row;

@@ -1,11 +1,10 @@
 /**
- * The per-caller capability projection, built one way.
- *
- * Two places build it — the MCP endpoint and the tool catalog that feeds
- * the tools page, the chat and the agent builder — and they used to build
- * it separately, which is how the catalog came to omit roles while the
- * endpoint honoured them. One constructor, so the list a person is shown
- * and the list their client is served cannot drift again.
+ * why: two places build the per-caller capability projection, the MCP
+ * endpoint and the tool catalog that feeds the tools page, the chat and the
+ * agent builder. They used to build it separately, which is how the catalog
+ * came to omit roles while the endpoint honoured them. One constructor, so
+ * the list a person is shown and the list their client is served cannot
+ * drift again.
  */
 
 import { createProjection, type CapabilityProjection } from '@renkei/capability-registry';
@@ -17,37 +16,37 @@ import { provisionedConnectorsFor, type ConnectorAvailability } from './registry
 export function buildProjection(input: {
   settings: Pick<OrgSettings, 'readOnly' | 'disabledConnectors' | 'disabledTools'>;
   availability: ConnectorAvailability;
-  /** The caller's renkei roles; empty when unknown, which hides role-gated tools. */
+  /** invariant: empty when the roles are unknown, which hides role-gated tools. */
   roles: readonly string[];
   audience: AudienceResolution;
-  /** The only servers and orgs the caller's token may reach; absent = every one. */
+  /** invariant: the only servers and orgs the caller's token may reach; absent means every one. */
   connectorInstances?: readonly string[];
 }): CapabilityProjection {
   return createProjection(
     {
       readOnly: input.settings.readOnly,
-      // The org-admin's org-wide off switch (Connector setup). Unlike
+      // why: the org admin's org-wide off switch (Connector setup). Unlike
       // narrowing the scope ceiling, this touches no grant, so flipping it
       // back restores the tools without anyone reconnecting.
       disabledConnectors: input.settings.disabledConnectors,
-      // Single tools an admin unticked on a connector's setup page. A tool's
-      // capability id is its name.
+      // invariant: a tool's capability id is its name, so the tools an admin
+      // unticked on a connector's setup page go in as they are.
       disabledCapabilities: input.settings.disabledTools,
-      // Connectors scoped to an audience; the caller's share is resolved
-      // from their recorded identity, never their token.
+      // security: the caller's share of a connector scoped to an audience is
+      // resolved from their recorded identity, never their token.
       restrictedConnectors: input.audience.restrictedConnectors,
     },
     {
-      // A server the token was not given is as good as not connected: a
-      // call naming it is refused (registry.ts instanceAllowed).
+      // security: a server the token was not given is as good as not
+      // connected: a call naming it is refused (registry.ts instanceAllowed).
       provisionedConnectors: provisionedConnectorsFor(input.availability).filter((key) =>
         withinInstances(key, input.connectorInstances)
       ),
-      // Per-capability user expose/hide choices arrive with the preferences UI.
+      // todo: per-capability user expose/hide choices arrive with the preferences UI.
       hiddenCapabilities: [],
       roles: input.roles,
       allowedConnectors: input.audience.allowedConnectors,
-      // An organization account's ceiling: reading only, where it says so.
+      // invariant: an organization account's ceiling: reading only, where it says so.
       readOnlyConnectors: input.availability.readOnlyConnectors ?? [],
     }
   );

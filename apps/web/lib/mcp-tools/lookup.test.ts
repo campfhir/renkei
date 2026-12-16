@@ -12,7 +12,6 @@ type Handler = (...args: unknown[]) => Promise<{ structuredContent?: Card }>;
 
 const context = () => ({}) as MCPToolContext;
 
-/** Register a Jira act through the wrapper, flush, and run its generated preview. */
 async function previewOf(ctx: MCPToolContext, tool: string, args: Record<string, unknown>) {
   const tools = new Map<string, Handler>();
   const target = {
@@ -96,7 +95,7 @@ describe('preview name lookups', () => {
       '2h by Ann'
     );
     expect(build('jira_delete_issue_link', { linkId: '8' })).toContain('PROJ-1 blocks PROJ-2');
-    // No answer: nothing reads as an id.
+
     expect(
       build('jira_delete_filter', { filterId: '11' }).replace(/"filterId":"11"/g, '')
     ).toBeTruthy();

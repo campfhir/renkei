@@ -1,14 +1,9 @@
 /**
- * The report step for a pipeline written by hand: what a person copies
- * into the step that deploys an environment so that Renkei shows what
- * runs there, as it does for a pipeline built from blocks
- * (@renkei/ci-blocks report.ts writes both).
- *
- * A report carries no secret — the host signs a token for the step — so
- * all Renkei needs is to know which space a repository's reports are
- * for. Taking the step records that: how the host's tokens name the
- * repository (GitHub's `owner/name`; Bitbucket's repository UUID, read
- * with the person's own grant), kept for the space.
+ * why: a report carries no secret (the host signs a token for the step), so
+ * all Renkei needs is to know which space a repository's reports are for.
+ * Taking the step records that: how the host's tokens name the repository
+ * (GitHub's `owner/name`; Bitbucket's repository UUID, read with the
+ * person's own grant), kept for the space.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -21,9 +16,9 @@ import { bareUuid } from './oidc';
 import { reportTo, type CodeRepoSpace } from './pipeline-builder';
 
 export interface ReportStep {
-  /** YAML to copy into the pipeline file. */
+  /** invariant: YAML to copy into the pipeline file. */
   snippet: string;
-  /** Where it goes, in a sentence. */
+  /** invariant: where it goes, in a sentence. */
   where: string;
   environment: string;
 }

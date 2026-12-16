@@ -1,16 +1,13 @@
 /**
- * GitHub MCP tools, over the caller's own delegated grant on Renkei's
- * GitHub App. Split by resource area — repositories & code, pull
- * requests, Actions, repository access — mirroring the Bitbucket
- * directory's split.
+ * vendor: a GitHub App's real permissions are fixed on the App's own
+ * registration, not requested at authorize time, so the token always
+ * carries whatever the App was configured with.
  *
- * A tool whose required capability(ies) the connection does not carry is
- * not registered at all. The gated set is requested ∩ granted (computed
- * in registry.ts): a GitHub App's real permissions are fixed on the
- * App's own registration, not requested at authorize time, so the token
- * always carries whatever the App was configured with and only the
- * user's requested narrowing can shrink what Renkei uses — the
- * Zoom/Bitbucket arrangement, not the Atlassian one.
+ * invariant: a tool whose required capabilities the connection does not
+ * carry is not registered at all. The gated set is requested ∩ granted
+ * (computed in registry.ts), so only the user's requested narrowing can
+ * shrink what Renkei uses: the Zoom/Bitbucket arrangement, not the
+ * Atlassian one.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';

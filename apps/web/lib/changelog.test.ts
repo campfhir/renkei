@@ -1,7 +1,6 @@
 /**
- * The changelog behind About: every release is headed by its calendar date
- * (what about-changelog-dates.spec.ts read off the page before; the spec
- * keeps only the phone-width fit of those headings).
+ * why: this is what about-changelog-dates.spec.ts read off the page before;
+ * the spec keeps only the phone-width fit of those headings.
  */
 
 import { CHANGELOG, releaseDate } from './changelog';

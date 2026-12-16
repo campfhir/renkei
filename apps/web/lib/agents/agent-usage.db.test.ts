@@ -1,10 +1,11 @@
 /**
- * The per-model and per-run token reads against a real database
- * (skipped without DATABASE_URL), end to end from `recordLlmCall` — the
- * grouped SQL with its conditional agent filter is the part a unit test
- * cannot see. The models are named per run, so the organization-wide
- * split is exact however many runs share the database; the ledger keeps
- * its rows, as it does in production.
+ * why: run against a real database (skipped without DATABASE_URL), end to end
+ * from `recordLlmCall`: the grouped SQL with its conditional agent filter is
+ * the part a unit test cannot see.
+ *
+ * invariant: the models are named per run, so the organization-wide split is
+ * exact however many runs share the database; the ledger keeps its rows, as it
+ * does in production.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -49,7 +50,8 @@ maybe('token usage by model and by run', () => {
     await recordLlmCall({
       ...base,
       purpose: 'run',
-      // 1,100 read in total, 900 of them from the cache (a portion, per LlmUsage).
+      // invariant: 1,100 read in total, 900 of them from the cache (a portion,
+      // per LlmUsage).
       inputTokens: 1_100,
       outputTokens: 20,
       cacheReadInputTokens: 900,
@@ -64,7 +66,7 @@ maybe('token usage by model and by run', () => {
       outputTokens: 50,
       model: small,
     });
-    // A chat turn: the person's own spend, no agent.
+    // invariant: a chat turn is the person's own spend, with no agent.
     await recordLlmCall({
       subject,
       agentId: null,
@@ -73,7 +75,7 @@ maybe('token usage by model and by run', () => {
       outputTokens: 500,
       model: big,
     });
-    // A row from before the model was recorded.
+    // example: a row from before the model was recorded.
     await recordLlmCall({ ...base, purpose: 'run', inputTokens: 7, outputTokens: 3 });
   });
 
@@ -83,7 +85,7 @@ maybe('token usage by model and by run', () => {
   });
 
   it('splits the whole org by model, chat and optimizer spend included', async () => {
-    // Organization-wide, so other suites' rows in a shared database sit
+    // why: organization-wide, so other suites' rows in a shared database sit
     // beside these; the two models only this suite records are exact.
     const rows = await getTokenUsageByModel(null, new Date());
     const shaped = rows.map((row) => [

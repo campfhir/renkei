@@ -1,7 +1,6 @@
 /**
- * A card's confirm runs in the chat's own sandbox scratch space: a Mirth
- * import card names a file the chat's tools staged, and the token the
- * confirm call runs under has to carry the scope it was staged in
+ * why: a Mirth import card names a file the chat's tools staged, and the token
+ * the confirm call runs under has to carry the scope it was staged in
  * (sandbox-scope.ts), or the file is "no such staged file".
  */
 

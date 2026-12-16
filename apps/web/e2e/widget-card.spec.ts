@@ -1,30 +1,18 @@
 /**
- * A chat reply whose tool call is bound to an MCP Apps widget card
- * (`_meta.ui.resourceUri`, lib/mcp-tools/widgets.ts): the thread renders
- * the real widget bundle in a sandboxed iframe (widget-card.tsx) instead
- * of the raw JSON `structuredContent` a plain tool result would show.
+ * why: the reply is a real turn (e2e/support/preview-cards.ts), the widget HTML
+ * is the real built bundle served by the real widgets route, and the
+ * `ui/update-model-context` a decision sends is a real write that opens a real
+ * turn. Only the confirm button's `tools/call` is answered at the browser edge,
+ * since for real it would reach Jira.
  *
- * The reply is a real turn (e2e/support/preview-cards.ts): the stand-in
- * model calls jira_create_issue_preview for a person who connected Jira.
- * The widget HTML is the real built bundle, served by the real widgets
- * route, and the `ui/update-model-context` a decision sends is a real
- * write that opens a real turn — the model's reply to the decision is
- * what a person waits for after the card. Only the confirm button's
- * `tools/call` is answered at the browser edge, since for real it would
- * reach Jira.
- *
- * What is left here is what only a browser shows: the one press through
- * the real frame to the server and back (the @smoke test), and the card
- * at a phone's width. The rules moved:
- *   - the host protocol (handshake, tools/call, the decision a receipt
- *     maps to, the model's note, the frame's height, re-posting a later
- *     `resolved`): app/(app)/chat/_components/widget-card.model.test.ts;
- *   - what the card shows and sends, Cancel's local receipt and note, the
- *     refusal's words, a decision already made: lib/mcp-widgets/src/
- *     issue-preview.model.test.ts;
- *   - a stale card refusing to re-run its confirm tool: widget/tool-call/
- *     route.test.ts; two cards from one reply opening exactly one turn:
- *     widget/model-context/route.test.ts (both on Postgres).
+ * why: what is left here is what only a browser shows: the one press through
+ * the real frame to the server and back (the @smoke test), and the card at a
+ * phone's width. The rules moved. The host protocol:
+ * app/(app)/chat/_components/widget-card.model.test.ts. What the card shows and
+ * sends: lib/mcp-widgets/src/issue-preview.model.test.ts. A stale card refusing
+ * to re-run its confirm tool: widget/tool-call/route.test.ts. Two cards from
+ * one reply opening exactly one turn: widget/model-context/route.test.ts (both
+ * on Postgres).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -36,13 +24,16 @@ import { addStubModel, removeModel, type StubStep } from './support/stub-model';
 import { ISSUE_INPUT, preview, previewChat, turnsOf } from './support/preview-cards';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is an operator's to put on the roster.
+// why: the stand-in model is an operator's to put on the roster.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** First hits compile routes in `next dev`: the iframe, the model-context route, the stream. */
+/**
+ * why: first hits compile routes in `next dev`: the iframe, the model-context
+ * route, the stream.
+ */
 const COLD = { timeout: 30_000 };
-/** The model's answer once the person has decided. */
+
 const ANSWER = 'Noted — that is settled on the card.';
 
 let modelId = '';
@@ -61,7 +52,6 @@ test.afterEach(async ({ page }, testInfo) => {
   await removeModel(page.request, modelId);
 });
 
-/** The preview, its reply, and the answer to the decision a card opens. */
 function steps(previews: Record<string, unknown>[], said: string): StubStep[] {
   return [
     { text: said, tools: previews.map(preview) },
@@ -96,19 +86,21 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 }
 
 /**
- * The note line the decision became (message-list.tsx's PersonNote): a
- * small `<p>` carrying the whole text as its title.
+ * invariant: the note line the decision became (message-list.tsx's PersonNote)
+ * is a small `<p>` carrying the whole text as its title.
  */
 function noteLine(page: Page, text: string) {
   return page.locator('p[title]', { hasText: text }).filter({ visible: true });
 }
 
-/** The card's frame, in the main column (a streamed render can hold a hidden copy). */
+/**
+ * why: scoped to the main column, since a streamed render can hold a hidden
+ * copy.
+ */
 function cardFrame(page: Page) {
   return page.getByRole('main').frameLocator('iframe[title="Preview card"]');
 }
 
-/** The turn a decision opened has run its course: the decision row on it, and nothing running. */
 async function decided(page: Page, chatId: string): Promise<void> {
   await expect
     .poll(async () => {
@@ -133,7 +125,7 @@ test('a preview tool renders its card, and confirming it runs the real tool call
           content: [
             {
               type: 'text',
-              // A blank line before the link, matching the real confirm
+              // why: a blank line before the link, matching the real confirm
               // tools' shape (jira/write.ts).
               text: 'Created issue OPS-99.\n\n[Open in Jira](https://example.atlassian.net/browse/OPS-99)',
             },
@@ -148,7 +140,6 @@ test('a preview tool renders its card, and confirming it runs the real tool call
   await page.goto(`/chat/${chatId}`);
   await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
 
-  // The card, not a folded raw-JSON block.
   const frame = cardFrame(page);
   await expect(frame.locator('.card-title')).toHaveText('Create Jira issue');
   await expect(frame.locator('.card-subtitle').first()).toHaveText('OPS · Task');
@@ -170,10 +161,10 @@ test('a preview tool renders its card, and confirming it runs the real tool call
     summary: 'Rotate the Zoom webhook secret',
   });
 
-  // ui/update-model-context is not mocked: a real decision row that is also
-  // the user row of a new turn, so the model answers the decision at once.
-  // The row itself draws no line: the card's receipt above already shows
-  // what was done.
+  // why: ui/update-model-context is not mocked. It writes a real decision row
+  // that is also the user row of a new turn, so the model answers the decision
+  // at once. The row itself draws no line: the card's receipt above already
+  // shows what was done.
   await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
   await expect(
     noteLine(page, 'The user confirmed "Create Jira issue" on the preview card')
@@ -182,8 +173,8 @@ test('a preview tool renders its card, and confirming it runs the real tool call
   await decided(page, chatId);
   await expect(page.getByRole('button', { name: 'Send', exact: true })).toBeVisible();
 
-  // The decision is durable (/widget/decision, a real write): a reload
-  // shows the receipt instead of live buttons.
+  // invariant: the decision is durable (/widget/decision, a real write): a
+  // reload shows the receipt instead of live buttons.
   await page.reload();
   await expect(frame.locator('.done-headline')).toHaveText('Created issue OPS-99.');
   await expect(frame.getByRole('link', { name: 'Open in Jira' })).toHaveAttribute(
@@ -197,8 +188,8 @@ test('a preview tool renders its card, and confirming it runs the real tool call
     noteLine(page, 'The user confirmed "Create Jira issue" on the preview card')
   ).toHaveCount(0);
 
-  // A second device (no localStorage, and no tools/call answer wired up):
-  // the same durable decision resolves it there too.
+  // invariant: a second device, with no localStorage and no tools/call answer
+  // wired up, resolves from the same durable decision.
   const cookies = await page.context().cookies();
   const fresh = await browser.newContext({ reducedMotion: 'reduce' });
   try {
@@ -241,7 +232,6 @@ test('ui/open-link opens https, mailto and webexteams links and nothing else', a
     };
   });
 
-  // What the widget bundle itself would send, from inside its own frame.
   const frame = page
     .getByRole('main')
     .locator('iframe[title="Preview card"]')

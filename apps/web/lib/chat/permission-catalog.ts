@@ -1,17 +1,16 @@
 /**
- * Every act tool a chat of this person's could call, grouped the way the
- * Preferences page lists them: one fold per connector, plus the chat's
- * own tools and a code space's. The list a person decides against
- * ahead of time (permission-prefs.ts) — allow or block a tool before it
- * has ever been called, rather than only at the card.
+ * why: listing every act tool lets a person allow or block a tool before it has
+ * ever been called, rather than only at the card.
  *
- * Connector tools come from the catalog, past every gate the person is
- * subject to (org policy, provisioning, roles), so a tool they could not
- * call is not offered to decide about. Read tools are left out: reading
- * never asks. The chat's own tools and the code tools are not in the
- * catalog (they run in-process, never over MCP), so their factories are
- * called with nothing behind them purely to read the names off — none of
- * them does anything until executed.
+ * invariant: connector tools come from the catalog, past every gate the person
+ * is subject to (org policy, provisioning, roles), so a tool they could not
+ * call is not offered to decide about. Read tools are left out: reading never
+ * asks.
+ *
+ * why: the chat's own tools and the code tools are not in the catalog (they run
+ * in-process, never over MCP), so their factories are called with nothing
+ * behind them purely to read the names off. None of them does anything until
+ * executed.
  */
 
 import { friendlyToolName } from '@renkei/agents';
@@ -54,9 +53,9 @@ function actNamesOf(tools: LocalTool[], reads = false): ActToolEntry[] {
     }));
 }
 
-/** The chat's in-process act tools — and its read tools too, with `reads` — : files, memory, compaction, staging, and Renkei's own (platform-tools/). */
 export function chatOwnActTools(reads = false): ActToolEntry[] {
-  // Listed by name whether or not this org has an image model: the catalog is of tools that exist.
+  // why: listed by name whether or not this org has an image model: the catalog
+  // is of tools that exist.
   const imageTool = imageGenerationTool({ models: [{ id: '', label: '', model: '' }] });
   return dedupe([
     ...actNamesOf(compactionTools(), reads),
@@ -66,12 +65,13 @@ export function chatOwnActTools(reads = false): ActToolEntry[] {
     ...actNamesOf(imageTool ? [imageTool] : [], reads),
     ...actNamesOf(memoryTools(), reads),
     ...actNamesOf(userMemoryTools(), reads),
-    // Handing one of the person's agents a task (agent-asks.ts).
+
     ...actNamesOf(
       chatBotTools({ chat: { id: '', title: null, spaceId: null }, addressedAgentId: null }),
       reads
     ),
-    // Listed whether or not this person has a git host connected: the catalog is of tools that exist.
+    // why: listed whether or not this person has a git host connected: the
+    // catalog is of tools that exist.
     ...actNamesOf(
       platformToolsFor({ operator: false, codeHosts: CODE_HOSTS, briefing: true }),
       reads
@@ -79,7 +79,6 @@ export function chatOwnActTools(reads = false): ActToolEntry[] {
   ]);
 }
 
-/** A code space's act tools, delegation included (and its read tools, with `reads`). */
 export function codeActTools(reads = false): ActToolEntry[] {
   const bound = codeTools({
     target: { subject: '' },
@@ -98,7 +97,7 @@ function dedupe(entries: ActToolEntry[]): ActToolEntry[] {
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-/** The connector's name as the catalog shows it; the key itself when unknown. */
+/** invariant: the key itself when the connector is unknown. */
 function connectorLabel(key: string): string {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === key)?.label ?? key;
 }
@@ -116,9 +115,8 @@ export async function listChatActToolGroups(
 }
 
 /**
- * Every tool a chat can be offered, reading ones included and flagged
- * (`read`): what Preferences › Tool permissions and a chat's Tools dialog
- * list, since a reading tool can be blocked too even though it never asks.
+ * why: reading tools are listed too, flagged `read`, since a reading tool can
+ * be blocked even though it never asks.
  */
 export async function listChatToolGroups(
   subject: string,
@@ -133,14 +131,11 @@ export async function listChatToolGroups(
 }
 
 /**
- * The tools a high-risk list is about (@renkei/user-prefs' high-risk.ts):
- *
- *  - 'agents': what an agent can stage — every connector's act tools,
- *    preview tools included (an agent stages a directory write through its
- *    preview), and none of a chat's own;
- *  - 'code': what a code space's chat can call — the chat's own list
- *    (connectors without previews, the chat's own tools, the checkout's);
- *  - 'org': everything either can, for the organization's locked list.
+ * invariant: 'agents' is what an agent can stage: every connector's act tools,
+ * preview tools included (an agent stages a directory write through its
+ * preview), and none of a chat's own. 'code' is what a code space's chat can
+ * call: connectors without previews, the chat's own tools, the checkout's.
+ * 'org' is everything either can, for the organization's locked list.
  */
 export async function listHighRiskToolGroups(
   subject: string,

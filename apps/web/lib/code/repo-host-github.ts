@@ -1,10 +1,8 @@
 /**
- * The GitHub half of RepoHostAdapter (repo-host.ts) — the same core
- * calls github_list_pull_requests/github_get_pull_request/etc. make
- * (lib/mcp-tools/github/pullrequests.ts, repositories.ts, actions.ts),
- * lifted into plain functions callable outside the MCP tool wrapper —
- * the same move lib/code/github-browse.ts already made for repo/README
- * reads.
+ * why: the same calls the github_* MCP tools make
+ * (lib/mcp-tools/github/pullrequests.ts, repositories.ts, actions.ts), as
+ * plain functions, so code outside the MCP tool wrapper can make them.
+ * lib/code/github-browse.ts did the same for repo and README reads.
  */
 
 import { githubAuthOf } from './github-browse';
@@ -51,7 +49,6 @@ function pullRequestOf(owner: string, repo: string, pr: Record<string, unknown>)
   };
 }
 
-/** GitHub Actions' status/conclusion pair, folded into one normalized state. */
 function runState(status: string, conclusion: string): HostPipelineState {
   if (status && status !== 'completed') return 'running';
   if (conclusion === 'success') return 'success';
@@ -63,7 +60,10 @@ function runState(status: string, conclusion: string): HostPipelineState {
 
 export function githubHostAdapter(
   context: RepoHostContext,
-  /** An auth already in hand, for a caller that reads more than runs with it. */
+  /**
+   * why: a caller that reads more than runs with it passes the auth it
+   * already has in hand.
+   */
   given?: GitHubAuth
 ): RepoHostAdapter {
   const auth: GitHubAuth = given ?? githubAuthOf(context);

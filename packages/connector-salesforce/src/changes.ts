@@ -1,9 +1,9 @@
 /**
- * Changes to what already exists, and new custom objects — the proposals
- * that read a live definition and send it back whole (an existing field
- * deploys as its whole definition), or build a new object with its first
- * fields and tab. Each check refuses what would lose data or that this
- * version cannot make safely, in words the model can act on. Pure.
+ * vendor: an existing field deploys as its whole definition, so a change reads
+ * the live definition and sends it back whole.
+ *
+ * invariant: pure. Each check refuses what would lose data or what this version
+ * cannot make safely, in words the model can act on.
  */
 
 import {
@@ -29,7 +29,6 @@ type Json = Record<string, unknown>;
 
 const str = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
-/** One line of a change for the review page: what it is now, and what it becomes. */
 export interface ChangeRow {
   label: string;
   value: string;
@@ -48,11 +47,17 @@ export interface FieldChanges {
   visibleLines?: number;
   precision?: number;
   scale?: number;
-  /** A formula or literal, as Salesforce takes it (`'Open'`, `TODAY()`, `true`). */
+  /** example: a formula or literal as Salesforce takes it: `'Open'`, `TODAY()`, `true`. */
   defaultValue?: string;
-  /** Formula fields only: the new expression, as Setup takes it. Salesforce compiles it in the check-only deploy. */
+  /**
+   * vendor: formula fields only. The expression is as Setup takes it;
+   * Salesforce compiles it in the check-only deploy.
+   */
   formula?: string;
-  /** Formula fields only: whether a blank field in the formula counts as zero or stays blank. */
+  /**
+   * invariant: formula fields only: whether a blank field in the formula counts
+   * as zero or stays blank.
+   */
   blanksAs?: 'BlankAsZero' | 'BlankAsBlank';
 }
 
@@ -60,12 +65,11 @@ const TYPES_WITH_LENGTH = new Set(['Text', 'LongTextArea', 'Html', 'EncryptedTex
 const TYPES_WITH_PRECISION = new Set(['Number', 'Currency', 'Percent']);
 
 /**
- * An existing custom field's metadata with the changes merged in, and its
- * rows old → new — or why not. Shrinking a length or a number's digits
- * would cut existing values, and changing a stored field's type is not
- * something this does, so both are refused. A formula field holds nothing:
- * its formula, its blank handling, what it returns and its digits change
- * freely, and Salesforce compiles the result in the check-only deploy.
+ * why: shrinking a length or a number's digits would cut existing values, and
+ * changing a stored field's type is not something this does, so both are
+ * refused. A formula field holds nothing: its formula, its blank handling, what
+ * it returns and its digits change freely, and Salesforce compiles the result
+ * in the check-only deploy.
  */
 export function mergeFieldChanges(
   metadata: Json,
@@ -95,7 +99,7 @@ export function mergeFieldChanges(
   if (retyped) {
     set('type', 'Returns', returnType);
     if (TYPES_WITH_PRECISION.has(returnType)) {
-      // A number needs its digits; the ones given below win over these.
+      // why: a number needs its digits; the ones given below win over these.
       if (next.precision === undefined || next.precision === null) next.precision = 18;
       if (next.scale === undefined || next.scale === null) next.scale = 2;
     } else {
@@ -149,7 +153,7 @@ export function mergeFieldChanges(
     if (!TYPES_WITH_PRECISION.has(nextType))
       errors.push(`A ${nextType} field has no digits to change.`);
     else if (isFormula) {
-      // Calculated: nothing stored to cut or round.
+      // why: calculated, so nothing stored to cut or round.
       const precision = changes.precision ?? Number(next.precision ?? 18);
       const scale = changes.scale ?? Number(next.scale ?? 0);
       if (precision < 1 || precision > 18 || scale < 0 || scale > precision) {
@@ -202,10 +206,10 @@ export function mergeFieldChanges(
 }
 
 /**
- * A picklist field's metadata with value changes merged in, and its rows —
- * or why not. A picklist on a global value set changes there, not here
+ * invariant: a picklist on a global value set changes there, not here
  * (picklists.ts mergeGlobalValueSetChanges).
- * Values are never deleted: deactivating keeps them on the records that
+ *
+ * why: values are never deleted. Deactivating keeps them on the records that
  * hold them, the way Setup does.
  */
 export function mergePicklistChanges(
@@ -245,7 +249,6 @@ export function mergePicklistChanges(
   return errors.length > 0 ? { ok: false, errors } : { ok: true, metadata: next, rows };
 }
 
-/** A whole existing field as a deployable `<fields>` element. */
 export function existingFieldXml(fullName: string, metadata: Json): string {
   return `    <fields>\n        <fullName>${xmlEscape(fullName)}</fullName>\n${metadataBody(metadata, '        ')}    </fields>\n`;
 }
@@ -254,7 +257,7 @@ export const SHARING_MODELS = ['ReadWrite', 'Read', 'Private'] as const;
 export type SharingModel = (typeof SHARING_MODELS)[number];
 
 export interface ObjectSpec {
-  /** With `__c`. */
+  /** invariant: with `__c`. */
   apiName: string;
   label: string;
   pluralLabel: string;
@@ -267,12 +270,11 @@ export interface ObjectSpec {
   history: boolean;
   reports: boolean;
   search: boolean;
-  /** The tab's icon (a Salesforce `motif` such as `Custom18: Form`). */
+  /** example: a Salesforce `motif` such as `Custom18: Form`. */
   tabMotif: string;
   fields: FieldSpec[];
 }
 
-/** A proposed custom object, checked: names, the name field, sharing, and its first fields. */
 export function checkObjectSpec(
   input: unknown,
   existingObjects: readonly string[]
@@ -348,10 +350,6 @@ export function checkObjectSpec(
   };
 }
 
-/**
- * The files of a new object: the object with its name field, features and
- * first fields, and a tab for it.
- */
 export function buildObjectPackage(spec: ObjectSpec): {
   files: Record<string, string>;
   members: PackageMember[];

@@ -1,8 +1,7 @@
 /**
- * The "someone shared an agent with you" ping — written when a grant lands
- * through the agent's own access route. `edit-notification.ts`'s sibling:
- * same write-time preference rule (read fresh, a suppressed channel never
- * fires retroactively) and the same fire-and-forget posture.
+ * invariant: the same write-time preference rule as its sibling
+ * `edit-notification.ts` (read fresh; a suppressed channel never fires
+ * retroactively) and the same fire-and-forget posture.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -18,15 +17,13 @@ import { logger } from '@/lib/logger';
 import { whoIs, whichAgent } from '@/lib/log-actor';
 
 export function notifyAgentShared(input: {
-  /** Who now has access — the notification's reader. */
+  /** invariant: who now has access; the notification's reader. */
   granteeSubject: string;
-  /** Who shared it. */
+
   actorSubject: string;
   agentId: string;
   agentName: string;
 }): void {
-  // The sharer as {actor}, the agent with its {owner}, and the person it
-  // was shared with as {grantee}: who the line is about.
   const about = async () => {
     const grantee = await whoIs(input.granteeSubject);
     return {
@@ -66,7 +63,7 @@ export function notifyAgentShared(input: {
         meta: null,
       });
 
-      // Fire-and-forget, same as the row above it.
+      // why: fire-and-forget, same as the row above it.
       const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
       if (keyResult.ok) {
         void sendPush(

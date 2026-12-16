@@ -1,9 +1,3 @@
-/**
- * The lines every chat route starts with, once: the session and a JSON
- * error shape the client helpers understand. Routes read through the data
- * store (`getDataStore()`).
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getSessionFromRequest, type Session } from '@/lib/session';
@@ -45,7 +39,6 @@ export function optionalString(value: unknown, maxChars: number): string | null 
   return trimmed.slice(0, maxChars);
 }
 
-/** Why the bytes could not be served, as the download, preview and copy routes all say it. */
 export function readBytesError(error: ReadBytesError): Response {
   switch (error) {
     case 'UNCONFIGURED':

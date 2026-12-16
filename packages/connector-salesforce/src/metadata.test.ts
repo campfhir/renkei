@@ -171,7 +171,7 @@ describe('XML', () => {
       scale: 0,
       blanksAs: 'BlankAsBlank',
     });
-    // Salesforce stores a formula field under the type it calculates.
+    // vendor: Salesforce stores a formula field under the type it calculates.
     const xml = fieldXml(years.value);
     expect(xml).toContain(
       '<formula>IF(ISBLANK(Enrollment_Date__c), null, FLOOR((TODAY() - Enrollment_Date__c) / 365.25))</formula>'

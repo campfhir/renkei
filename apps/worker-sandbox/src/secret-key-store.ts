@@ -1,19 +1,20 @@
 /**
- * An unlocked browser secret's key, kept on the shared data disk for the
- * length of its unlock window so that every sandbox replica — and this
- * one after a restart — can type the secret, not only the replica that
- * saw the passphrase.
+ * why: an unlocked browser secret's key is kept on the shared data disk for
+ * the length of its unlock window so that every sandbox replica, and this one
+ * after a restart, can type the secret, not only the replica that saw the
+ * passphrase.
  *
- * This is a deliberate widening of the vault's original promise that an
+ * security: this deliberately widens the vault's original promise that an
  * unlocked key exists in one process's memory and nowhere else. What is
- * written is the passphrase-derived key (never the passphrase, never a
- * field value), sealed with AES-GCM under a key HKDF-derived from the
- * worker's env-secrets key and the secret's owner (tenant, subject) and
- * id — so for the window, the deployment's key plus the disk opens the
- * secret, and nothing else does; a wrong key, a moved file or a past
- * window reads as locked. Locking deletes the file, so a lock on any
- * replica locks all. Without an env-secrets key there is no store, and
- * the vault keeps keys in memory as before.
+ * written is the passphrase-derived key (never the passphrase, never a field
+ * value), sealed with AES-GCM under a key HKDF-derived from the worker's
+ * env-secrets key and the secret's owner (tenant, subject) and id. So for the
+ * window, the deployment's key plus the disk opens the secret, and nothing
+ * else does.
+ *
+ * invariant: a wrong key, a moved file or a past window reads as locked.
+ * Locking deletes the file, so a lock on any replica locks all. Without an
+ * env-secrets key there is no store, and the vault keeps keys in memory.
  */
 
 import { createHash, hkdfSync } from 'node:crypto';
@@ -36,13 +37,19 @@ export interface HeldKey {
 export interface SecretKeyStore {
   load(owner: SecretOwner, secretId: string, now: number): Promise<HeldKey | null>;
   save(owner: SecretOwner, secretId: string, held: HeldKey): Promise<void>;
-  /** Forget the key; true when one was on disk. */
+  /** invariant: true when a key was on disk. */
   remove(secretId: string): Promise<boolean>;
-  /** Drop files past their window (each carries it sealed; the file's age is the bound used here). */
+  /**
+   * why: each file carries its window sealed, so the file's age is the bound
+   * used here.
+   */
   sweep(now?: number): Promise<number>;
 }
 
-/** The longest unlock window the UI allows (24h), plus slack: a file older than this is stale whatever it says. */
+/**
+ * why: the longest unlock window the UI allows (24h), plus slack: a file older
+ * than this is stale whatever it says.
+ */
 const FILE_MAX_AGE_MS = 25 * 60 * 60_000;
 const PREFIX = 'skey1.';
 const DIRECTORY = 'secret-keys';
@@ -64,9 +71,8 @@ function fileNameFor(secretId: string): string {
 }
 
 /**
- * The sealing key for one secret's held key: the deployment's key narrowed
- * to this owner and secret. `domain` is the key domain (@renkei/settings
- * getKeyDomain) the held keys were first sealed under.
+ * invariant: `domain` is the key domain (@renkei/settings getKeyDomain) the
+ * held keys were first sealed under.
  */
 export function secretKeySealingKey(
   rootKey: Buffer,
@@ -166,7 +172,7 @@ export function createSecretKeyStore(
             removed += 1;
           }
         } catch {
-          // Gone between readdir and stat — another replica's sweep.
+          // why: gone between readdir and stat: another replica's sweep.
         }
       }
       return removed;

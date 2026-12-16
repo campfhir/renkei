@@ -1,9 +1,6 @@
 /**
- * The names behind the ids a Jira Service Management act's preview card
- * carries (see ../lookup.ts): the service desk, the alert, the on-call
- * schedule and rotation, the integrations a maintenance window silences,
- * the people an accountId stands for. Each lookup only reads; a failure
- * just leaves the name out and the card says "the alert" rather than an id.
+ * invariant: each lookup only reads (see ../lookup.ts). A failure just leaves
+ * the name out, and the card says "the alert" rather than an id.
  */
 
 import type { MCPToolContext } from '../common';
@@ -35,7 +32,7 @@ export function registerJsmPreviewLookups(
   };
   const id = (value: unknown) => encodeURIComponent(text(value));
 
-  /** A person by Atlassian accountId; an email or a name is already readable and left alone. */
+  /** invariant: an email or a name is already readable and left alone. */
   const user = async (accountId: unknown): Promise<Names> => {
     const value = text(accountId);
     if (!value || value.includes('@')) return {};
@@ -80,7 +77,7 @@ export function registerJsmPreviewLookups(
   };
 
   const participant = async (args: Args): Promise<Names> => {
-    // A removal can read the name off the request's own participant list.
+    // why: a removal can read the name off the request's own participant list.
     const list = record(
       await readJsm(`/rest/servicedeskapi/request/${id(args.issueKey)}/participant`)
     );

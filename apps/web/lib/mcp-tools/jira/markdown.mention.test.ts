@@ -27,8 +27,8 @@ describe('Markdown mentions', () => {
   });
 
   it("converts Jira Cloud's documented [~accountid:ID] syntax", () => {
-    // The exact text a real jira_add_comment call posted, which came out as
-    // literal characters: no chip, nobody notified.
+    // why: the exact text a real jira_add_comment call posted, which came out
+    // as literal characters: no chip, nobody notified.
     const doc = markdownToAdf(
       '[~accountid:5b21a397a6d3c211bbc5f967] testing mention via jira_add_comment.'
     );
@@ -53,12 +53,12 @@ describe('Markdown mentions', () => {
     const doc = markdownToAdf('[~5b21a397a6d3c211bbc5f967] please review before Friday.');
     const text = collectText(doc.content);
     expect(text).toContain('please review before Friday.');
-    // ...and the id must not also survive as literal characters.
+    // invariant: the id must not also survive as literal characters.
     expect(text).not.toContain('5b21a397a6d3c211bbc5f967');
   });
 
   it('leaves text around an unresolvable bracket intact', () => {
-    // The skipped match must not swallow the words after it.
+    // invariant: the skipped match must not swallow the words after it.
     const doc = markdownToAdf('Ask [~username] about [~5b21a397a6d3c211bbc5f967] later');
     const text = collectText(doc.content);
     expect(text).toContain('Ask [~username] about');

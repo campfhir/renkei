@@ -1,23 +1,16 @@
 /**
- * The connector events an agent can be triggered by — the contract between
- * the builder (which offers them by name) and the worker (which emits them
- * from its pipeline call sites).
+ * invariant: an entry here is a promise that a call site in the interactive
+ * worker actually emits it. Adding an event means adding both: the catalog row
+ * for the builder and the `fanOutAgentEvents(...)` call where the pipeline sees
+ * the thing happen.
  *
- * Deliberately tiny and curated: an entry here is a promise that a call
- * site in the interactive worker actually emits it. Adding an event means
- * adding both — the catalog row for the builder and the
- * `fanOutAgentEvents(...)` call where the pipeline sees the thing happen.
+ * invariant: `provides` is the `trigger.*` names a step can reference when this
+ * trigger is attached. The fan-out call site must put exactly these keys,
+ * without the `trigger.` prefix, into the run's initial_state.
  *
- * `provides` is the trigger's contribution to the variable namespace: the
- * `trigger.*` chips a step can reference when this trigger is attached.
- * The fan-out call site must put exactly these keys (under `trigger.`-less
- * names) into the run's initial_state.
- *
- * `filters` is the deterministic narrowing a person may apply to the event
- * before any run exists — and because a filter compares a payload key, the
- * two lists are bound: a filter's `payloadKey` must be one of that entry's
- * `provides` names minus the `trigger.` prefix. Adding a connector's
- * filters is entries here, never a branch in the matcher.
+ * invariant: a filter's `payloadKey` must be one of that entry's `provides`
+ * names minus the `trigger.` prefix, because a filter compares a payload key.
+ * Adding a connector's filters is entries here, never a branch in the matcher.
  */
 
 import type { VariableDescriptor } from './variables';
@@ -34,17 +27,22 @@ import {
 } from './trigger-filters';
 
 export interface TriggerEventDescriptor {
-  /** `${source}/${type}` — the id stored on drafts and matched at fan-out. */
+  /**
+   * invariant: `${source}/${type}`, stored on drafts and matched at fan-out.
+   */
   id: string;
-  /** Queue-source namespace the emitting call site uses. */
+  /** invariant: the queue-source namespace the emitting call site uses. */
   source: string;
   type: string;
-  /** Connector catalog key, for grouping and logos in the builder. */
+  /**
+   * invariant: a connector catalog key; the builder groups and picks logos by
+   * it.
+   */
   connector: string;
   label: string;
   description: string;
   provides: VariableDescriptor[];
-  /** Deterministic narrowing offered for this event; [] means none yet. */
+
   filters: TriggerFilterField[];
 }
 
@@ -56,9 +54,9 @@ const trigger = (name: string, label: string, description: string): VariableDesc
 });
 
 /**
- * A list of exact addresses. Shared because "only from these people" reads
- * the same whether the address came from a mailbox, a WebEx space or a Zoom
- * host — only the payload key and the wording differ.
+ * why: shared because "only from these people" reads the same whether the
+ * address came from a mailbox, a WebEx space or a Zoom host; only the payload
+ * key and the wording differ.
  */
 const addressList = (
   id: string,
@@ -78,15 +76,14 @@ const addressList = (
   maxEntries: 25,
   pattern: EMAIL_PATTERN,
   invalidMessage: `${label} takes email addresses`,
-  // A search, not a source: colleagues are worth not having to spell, but
-  // plenty of addresses worth filtering on — a customer, a vendor, an
-  // alias — are in nobody's directory. Typed values are always accepted.
+  // why: a search, not a source. Colleagues are worth not having to spell, but
+  // plenty of addresses worth filtering on (a customer, a vendor, an alias) are
+  // in nobody's directory. Typed values are always accepted.
   suggest: 'microsoft-people',
   describeOne: one,
   describeMany: many,
 });
 
-/** A case-insensitive substring of a title-ish payload field. */
 const containsField = (
   id: string,
   payloadKey: string,
@@ -105,7 +102,7 @@ const containsField = (
   describeOne: one,
 });
 
-// Both Zoom events carry the same host and topic, so they filter alike.
+// why: both Zoom events carry the same host and topic, so they filter alike.
 const zoomHostEmails = addressList(
   'hostEmails',
   'hostEmail',
@@ -124,15 +121,14 @@ const zoomTopicContains = containsField(
 );
 
 /*
- * Batch jobs (packages/batch-jobs-store, run by apps/worker's batch-jobs
- * worker). Both events are published by that worker at the moment a batch
- * changes state — see apps/worker/src/batch-jobs/lifecycle.ts — and scoped
- * to the batch's OWNER, so a nightly schedule's batches wake the agents of
- * whoever owns the schedule.
+ * invariant: both batch events are published by apps/worker's batch-jobs worker
+ * at the moment a batch changes state (apps/worker/src/batch-jobs/lifecycle.ts)
+ * and scoped to the batch's owner, so a nightly schedule's batches wake the
+ * agents of whoever owns the schedule.
  *
- * The kind filter is a fixed choice rather than free text: a kind is a
- * handler's registered name, not something a person would guess the
- * spelling of. Adding a batch kind means adding an option here.
+ * why: the kind filter is a fixed choice rather than free text: a kind is a
+ * handler's registered name, not something a person would guess the spelling
+ * of. Adding a batch kind means adding an option here.
  */
 const batchKindFilter: TriggerFilterField = {
   id: 'kinds',
@@ -161,7 +157,6 @@ const batchNameContains = containsField(
   'the batch name contains "{value}"'
 );
 
-/** What a deployment or health change says about where it happened, shared by both events. */
 const deploymentIdentity = [
   trigger(
     'changeId',
@@ -200,7 +195,6 @@ const deploymentSpaceContains = containsField(
   'the space name contains "{value}"'
 );
 
-/** What a finished batch says about itself, shared by both batch events. */
 const batchIdentity = [
   trigger(
     'batchId',
@@ -253,7 +247,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         'from any of {count} senders'
       ),
       {
-        // Id and regex are the ones that shipped with the original filter,
+        // why: id and regex are the ones that shipped with the original filter,
         // kept verbatim so every saved trigger keeps working untouched.
         id: 'fromDomain',
         payloadKey: 'from',
@@ -318,9 +312,9 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
     ],
     filters: [
       {
-        // One field rather than an include/exclude pair: WebEx has exactly
-        // two room types, so "only direct messages" and "keep direct
-        // messages out" are the same choice seen from opposite ends.
+        // why: one field rather than an include/exclude pair. WebEx has exactly
+        // two room types, so "only direct messages" and "keep direct messages
+        // out" are the same choice seen from opposite ends.
         id: 'spaceType',
         payloadKey: 'roomType',
         match: 'equals-any',
@@ -347,7 +341,7 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         label: 'Only these spaces',
         hint: 'Pick from your spaces, or paste a space id. Spaces with no recent activity may not be listed.',
         maxEntries: 25,
-        // No pattern: a WebEx room id is base64 of a URN and its alphabet
+        // why: no pattern. A WebEx room id is base64 of a URN and its alphabet
         // is the provider's business, not ours to police.
         invalidMessage: 'That does not look like a space id.',
         picker: 'webex-rooms',
@@ -355,9 +349,9 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         describeMany: 'in {count} chosen spaces',
       },
       {
-        // The mirror of roomIds. Both can be set: "only these ten spaces,
-        // except the noisy one" is a real thing to want, and since fields
-        // AND together it already reads correctly with no special case.
+        // why: the mirror of roomIds. Both can be set: "only these ten spaces,
+        // except the noisy one" is a real thing to want, and since fields AND
+        // together it already reads correctly with no special case.
         id: 'exceptRoomIds',
         payloadKey: 'roomId',
         match: 'id-equals-any',
@@ -380,10 +374,9 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         'posted by any of {count} people'
       ),
       {
-        // Named separately from senderAddresses rather than sharing a
-        // field with a toggle: the two compose, and the commonest use is
-        // "everyone except the build bot", which needs no positive list at
-        // all.
+        // why: named separately from senderAddresses rather than sharing a
+        // field with a toggle. The two compose, and the commonest use is
+        // "everyone except the build bot", which needs no positive list at all.
         id: 'exceptSenderAddresses',
         payloadKey: 'sender',
         match: 'equals-any',
@@ -400,12 +393,14 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         describeMany: 'but not from {count} people',
       },
       {
-        // The message text really is the message, unlike mail's body, which
-        // reaches the fan-out as Outlook's short preview — which is why this
-        // filter exists on WebEx and not there. Long messages are still
-        // truncated to BODY_PREVIEW_CHARS before the event is published, so
-        // a keyword past ~1000 characters will not be seen; the hint says so
-        // rather than leaving a silently-never-firing agent to explain.
+        // why: on WebEx the message text really is the message, unlike mail's
+        // body, which reaches the fan-out as Outlook's short preview. That is
+        // why this filter exists here and not there.
+        //
+        // invariant: long messages are truncated to BODY_PREVIEW_CHARS before
+        // the event is published, so a keyword past ~1000 characters will not
+        // be seen. The hint says so rather than leaving a silently never-firing
+        // agent to explain.
         id: 'textKeywords',
         payloadKey: 'text',
         match: 'contains',
@@ -415,8 +410,8 @@ export const TRIGGER_EVENT_CATALOG: TriggerEventDescriptor[] = [
         placeholder: 'deploy',
         maxEntries: 25,
         maxLength: 100,
-        // No pattern: a keyword is whatever somebody types, punctuation and
-        // spaces included — "on call" is a legitimate phrase to watch for.
+        // why: no pattern. A keyword is whatever somebody types, punctuation
+        // and spaces included; "on call" is a legitimate phrase to watch for.
         invalidMessage: 'That keyword cannot be used.',
         modeKey: 'textKeywordsMode',
         describeOne: 'mentioning "{value}"',
@@ -676,20 +671,18 @@ export function triggerEventById(id: string): TriggerEventDescriptor | undefined
 }
 
 /**
- * The filter fields an event offers. An unknown event id yields none, which
- * makes every wrapper below degrade to "no filters" rather than throw — see
- * the fail-open note in `trigger-filters.ts`.
+ * why: an unknown event id yields no fields, so every wrapper below degrades to
+ * "no filters" rather than throws. See the fail-open note in
+ * `trigger-filters.ts`.
  */
 export function triggerFilterFields(eventId: string): TriggerFilterField[] {
   return triggerEventById(eventId)?.filters ?? [];
 }
 
 /**
- * The event-id-shaped wrappers. They live here rather than in
- * `trigger-filters.ts` because that module must not import this one — the
- * catalog depends on the filter TYPES, so the dependency can only run one
- * way. Callers that hold an event id use these; callers that already hold a
- * field list use the primitives directly.
+ * why: these wrappers live here rather than in `trigger-filters.ts` because
+ * that module must not import this one. The catalog depends on the filter
+ * types, so the dependency can only run one way.
  */
 export function normalizeMatchForEvent(eventId: string, raw: unknown): TriggerMatch {
   return normalizeMatch(triggerFilterFields(eventId), raw);
@@ -700,8 +693,8 @@ export function validateMatchForEvent(eventId: string, raw: unknown): string[] {
 }
 
 /**
- * The one call the fan-out makes. `eventId` is `${source}/${type}`, which
- * is what `agent_triggers` denormalizes into its indexed columns.
+ * invariant: `eventId` is `${source}/${type}`, which is what `agent_triggers`
+ * denormalizes into its indexed columns.
  */
 export function matchesTriggerEvent(
   eventId: string,

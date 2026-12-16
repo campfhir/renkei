@@ -1,33 +1,29 @@
 /**
- * The Power BI delegated scopes Renkei's Power BI connector uses — all of
- * them to READ: reports, dashboards, apps, and the semantic models behind
- * them. Grouped checkboxes via ScopePicker, the fabric-scopes.ts shape.
- * Pure data, importable from client components; the server config reader
- * re-exports the default.
+ * invariant: every scope here is to read: reports, dashboards, apps, and
+ * the semantic models behind them. Pure data, importable from client
+ * components.
  *
- * Power BI is its own resource in Entra (https://analysis.windows.net/powerbi/api),
- * so its scopes are named with the resource in front and a token minted
- * for them carries no Graph scope at all — which is why the required set
- * below has no User.Read, as Fabric's has none. Who connected is read
- * from the id_token instead.
+ * vendor: Power BI is its own resource in Entra
+ * (https://analysis.windows.net/powerbi/api), so its scopes are named with
+ * the resource in front and a token minted for them carries no Graph scope
+ * at all. That is why the required set below has no User.Read, as Fabric's
+ * has none; who connected is read from the id_token instead.
  *
- * Power BI's tokens name their scopes without the resource prefix (scp:
- * "Report.Read.All Dashboard.Read.All"); `shortPowerBiScope` makes the two
- * spellings comparable wherever a grant is checked.
+ * vendor: Power BI's tokens name their scopes without the resource prefix
+ * (scp: "Report.Read.All Dashboard.Read.All"); `shortPowerBiScope` makes
+ * the two spellings comparable wherever a grant is checked.
  *
- * Reading a model's data is off unless an org admin ticks it: a DAX query
- * returns rows, and what a tool returns goes to the model the person is
- * talking to.
+ * security: reading a model's data is off unless an org admin ticks it: a
+ * DAX query returns rows, and what a tool returns goes to the model the
+ * person is talking to.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
 export const POWERBI_RESOURCE = 'https://analysis.windows.net/powerbi/api/';
 
-/** A Power BI scope as the API names it, with the resource in front. */
 export const powerbiScope = (name: string): string => `${POWERBI_RESOURCE}${name}`;
 
-/** A scope as Power BI's tokens name it: the resource prefix dropped. */
 export function shortPowerBiScope(scope: string): string {
   return scope.startsWith(POWERBI_RESOURCE) ? scope.slice(POWERBI_RESOURCE.length) : scope;
 }
@@ -117,12 +113,12 @@ export const POWERBI_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * Always requested, never a choice: identity claims for the callback and
- * offline_access for a refresh token. No User.Read — see the header.
+ * why: always requested, never a choice: identity claims for the callback
+ * and offline_access for a refresh token. No User.Read (see the header).
  */
 export const POWERBI_REQUIRED_SCOPES = ['openid', 'profile', 'email', 'offline_access'];
 
-/** The ceiling a registration starts with: every option ticked by default. */
+/** invariant: the ceiling a registration starts with: every option ticked by default. */
 export const DEFAULT_POWERBI_SCOPES = [
   ...new Set([
     ...POWERBI_SCOPE_OPTIONS.filter((option) => option.defaultChecked).flatMap(

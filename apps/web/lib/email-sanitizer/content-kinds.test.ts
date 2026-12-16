@@ -1,8 +1,7 @@
 /**
- * These are the guards on a script's REACH, parsed from a request body.
- * Getting them wrong in the permissive direction means a script written for
- * mail quietly starts rewriting invites, so the tests are mostly about what
- * must NOT widen.
+ * why: these guard a script's reach, parsed from a request body. Getting them
+ * wrong in the permissive direction means a script written for mail quietly
+ * starts rewriting invites, so the tests are mostly about what must not widen.
  */
 
 import { describeKinds, isContentKind, parseContentKinds } from './content-kinds';
@@ -13,7 +12,7 @@ describe('parseContentKinds', () => {
   });
 
   it('falls back to mail when the field is missing or malformed', () => {
-    // A client that predates this field must not have its scripts widened,
+    // why: a client that predates this field must not have its scripts widened,
     // and garbage must not either.
     expect(parseContentKinds(undefined)).toEqual(['msg']);
     expect(parseContentKinds('evt')).toEqual(['msg']);
@@ -25,7 +24,7 @@ describe('parseContentKinds', () => {
   });
 
   it('falls back to mail rather than accepting an empty reach', () => {
-    // "Runs on nothing" is a disabled script; the enabled flag says that.
+    // why: "runs on nothing" is a disabled script; the enabled flag says that.
     expect(parseContentKinds([])).toEqual(['msg']);
     expect(parseContentKinds(['nonsense'])).toEqual(['msg']);
   });

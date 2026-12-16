@@ -1,7 +1,7 @@
 /**
- * Parsing/validating a document-ocr-pipeline grouping strategy from an
- * untrusted JSON body — shared by the one-off start route and the schedule
- * CRUD routes so the paths cannot drift on what's accepted.
+ * why: shared by the one-off start route and the schedule CRUD routes, so
+ * the paths cannot drift on what grouping strategy an untrusted JSON body
+ * may carry.
  */
 
 import type { DocumentGrouping } from './start-document-ocr-pipeline';

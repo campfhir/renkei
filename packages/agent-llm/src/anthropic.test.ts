@@ -1,10 +1,8 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The adapter's promises: request translation matches the Messages API,
- * response blocks come back typed, and HTTP statuses land in the error
- * taxonomy exactly — the engine's retry/abort behavior keys on the kind,
- * so a 429 mapped to provider_error would burn a user-visible attempt on
- * something backoff should have absorbed.
+ * why: the engine's retry and abort behavior keys on the error kind, so HTTP
+ * statuses must land in the taxonomy exactly. A 429 mapped to provider_error
+ * would burn a user-visible attempt on something backoff should have absorbed.
  */
 
 import { AnthropicProvider, anthropicGeneration, anthropicSupportsToolSearch } from './anthropic';
@@ -42,29 +40,34 @@ beforeEach(() => {
 
 describe('anthropicGeneration', () => {
   it.each([
-    // The budget generation: enabled + budget_tokens, sampling allowed.
+    // vendor: the budget generation takes enabled + budget_tokens and allows
+    // sampling.
     ['claude-haiku-4-5', 'budget', false, true],
     ['claude-sonnet-4-5-20250929', 'budget', false, true],
     ['claude-opus-4-5@20251101', 'budget', false, true],
     ['claude-opus-4-1-20250805', 'budget', false, true],
-    // A date suffix right after the major is not a minor version.
+    // invariant: a date suffix right after the major is not a minor version.
     ['claude-sonnet-4-20250514', 'budget', false, true],
     ['claude-3-5-sonnet-20241022', 'budget', false, true],
-    // 4.6: adaptive, but sampling still allowed and text summarized by default.
+    // vendor: 4.6 is adaptive, but sampling is still allowed and text is
+    // summarized by default.
     ['claude-opus-4-6', 'adaptive', false, true],
     ['claude-sonnet-4-6', 'adaptive', false, true],
-    // 4.7 and later: adaptive only, display needed, no sampling.
+    // vendor: 4.7 and later are adaptive only, need display, and take no
+    // sampling.
     ['claude-opus-4-7', 'adaptive', true, false],
     ['claude-opus-4-8', 'adaptive', true, false],
     ['claude-opus-5', 'adaptive', true, false],
     ['claude-sonnet-5', 'adaptive', true, false],
     ['claude-fable-5-1', 'adaptive', true, false],
     ['claude-mythos-5-1', 'adaptive', true, false],
-    // Vendor prefixes and context-window suffixes around the id.
+    // invariant: vendor prefixes and context-window suffixes around the id are
+    // tolerated.
     ['anthropic.claude-sonnet-5', 'adaptive', true, false],
     ['claude-opus-5[1m]', 'adaptive', true, false],
     ['Claude-Sonnet-5', 'adaptive', true, false],
-    // A gateway deployment name that names no family: the oldest shape.
+    // invariant: a gateway deployment name that names no family gets the oldest
+    // shape.
     ['my-chat-deployment', 'budget', false, true],
   ])('%s', (model, thinking, thinkingDisplay, sampling) => {
     expect(anthropicGeneration(model)).toEqual({ thinking, thinkingDisplay, sampling });
@@ -95,7 +98,7 @@ describe('AnthropicProvider thinking by generation', () => {
     );
     const body = bodyOf();
     expect(body.thinking).toEqual({ type: 'enabled', budget_tokens: 4_000 });
-    // Thinking runs at temperature 1 only.
+    // vendor: thinking runs at temperature 1 only.
     expect(body.temperature).toBeUndefined();
   });
 
@@ -110,8 +113,8 @@ describe('AnthropicProvider thinking by generation', () => {
   });
 
   it('sends adaptive + summarized display on Sonnet 5, and no budget', async () => {
-    // Without `display`, Sonnet 5 streams thinking blocks with empty text
-    // and the chat shows an empty "Thought"; with a budget it 400s.
+    // vendor: without `display`, Sonnet 5 streams thinking blocks with empty
+    // text and the chat shows an empty "Thought"; with a budget it 400s.
     fetchSpy.mockResolvedValue(okResponse());
     await new AnthropicProvider({ apiKey: 'k', model: 'claude-sonnet-5' }).complete(
       thinkingRequest
@@ -207,7 +210,8 @@ describe('AnthropicProvider.complete', () => {
     expect(url).toBe('https://api.anthropic.com/v1/messages');
     const headers = init.headers as Record<string, string>;
     expect(headers['x-api-key']).toBe('sk-test');
-    // Anthropic-direct gets ONLY its own auth header — no Bearer, no api-key.
+    // invariant: Anthropic-direct gets only its own auth header, no Bearer and
+    // no api-key.
     expect(headers.authorization).toBeUndefined();
     expect(headers['api-key']).toBeUndefined();
     expect(headers['anthropic-version']).toBeDefined();
@@ -308,7 +312,7 @@ describe('AnthropicProvider.complete', () => {
     expect(result.val.content).toEqual([
       { type: 'text', text: 'Calling now.' },
       { type: 'tool_use', id: 'tu_9', name: 'finish_step', input: { outcome: 'success' } },
-      // Thinking survives the wire now that the chat renders it; the
+      // why: thinking survives the wire now that the chat renders it; the
       // engine ignores block types it has no use for.
       { type: 'thinking', thinking: 'kept', signature: 'sig_1' },
     ]);
@@ -320,7 +324,7 @@ describe('AnthropicProvider.complete', () => {
       jsonResponse(200, {
         content: [{ type: 'text', text: 'ok' }],
         stop_reason: 'end_turn',
-        // Anthropic's input_tokens is the uncached remainder only.
+        // vendor: Anthropic's input_tokens is the uncached remainder only.
         usage: {
           input_tokens: 30,
           output_tokens: 7,
@@ -360,8 +364,8 @@ describe('AnthropicProvider.complete', () => {
     [400, 'invalid_request'],
     [413, 'invalid_request'],
     [529, 'overloaded'],
-    // A gateway between us and the model (Azure, a proxy) speaks these, and
-    // they mean the same thing 529 does: try again shortly.
+    // vendor: a gateway between us and the model (Azure, a proxy) speaks these,
+    // and they mean the same thing 529 does: try again shortly.
     [502, 'overloaded'],
     [503, 'overloaded'],
     [504, 'overloaded'],
@@ -374,10 +378,12 @@ describe('AnthropicProvider.complete', () => {
   });
 
   it('reads a credential failure as auth even when dressed as a 503', async () => {
-    // The real shape of a broken org API key behind a gateway: the status
-    // says "retry me", the body says the key is no good. Retrying a dead
-    // credential burns one run per triggering event forever, and the run
-    // blames the agent's step rather than the org's model settings.
+    // vendor: the real shape of a broken org API key behind a gateway: the
+    // status says "retry me", the body says the key is no good.
+    //
+    // why: retrying a dead credential burns one run per triggering event
+    // forever, and the run blames the agent's step rather than the org's model
+    // settings.
     fetchSpy.mockResolvedValue(
       jsonResponse(503, { error: { message: 'credential validation failed' } })
     );
@@ -387,7 +393,7 @@ describe('AnthropicProvider.complete', () => {
   });
 
   it('still treats a plain 503 as retryable — the sniff is narrow on purpose', async () => {
-    // The inverse mistake matters just as much: calling a transient fault
+    // why: the inverse mistake matters just as much. Calling a transient fault
     // "auth" would abort runs that should have been retried.
     fetchSpy.mockResolvedValue(
       jsonResponse(503, { error: { message: 'upstream temporarily unavailable' } })
@@ -426,8 +432,8 @@ describe('AnthropicProvider.complete', () => {
     expect(url).toBe(
       'https://myresource.services.ai.azure.com/anthropic/v1/messages?api-version=2023-05-01'
     );
-    // Azure hosts get EXACTLY Foundry's curl headers — Bearer alone. Extra
-    // credential headers make its gateway fail validation.
+    // vendor: Azure hosts get exactly Foundry's curl headers, Bearer alone.
+    // Extra credential headers make its gateway fail validation.
     const headers = init.headers as Record<string, string>;
     expect(headers.authorization).toBe('Bearer azure-key');
     expect(headers['api-key']).toBeUndefined();
@@ -495,11 +501,13 @@ describe('anthropicSupportsToolSearch', () => {
     ['claude-sonnet-4-5-20250929', true],
     ['claude-haiku-5-5', true],
     ['claude-haiku-4-5', true],
-    // Opus 4.1 and earlier take no deferred tools; a date suffix is not a minor.
+    // vendor: Opus 4.1 and earlier take no deferred tools. A date suffix is not
+    // a minor.
     ['claude-opus-4-1-20250805', false],
     ['claude-sonnet-4-20250514', false],
     ['claude-3-5-sonnet-20241022', false],
-    // A deployment name that names no family is switched on in settings, not guessed.
+    // invariant: a deployment name that names no family is switched on in
+    // settings, not guessed.
     ['my-foundry-deployment', false],
   ])('%s → %s', (model, expected) => {
     expect(anthropicSupportsToolSearch(model)).toBe(expected);
@@ -527,7 +535,7 @@ describe('AnthropicProvider deferred tools', () => {
     });
     const tools: Record<string, unknown>[] = bodyOf().tools;
     expect(tools.map((t) => t.defer_loading)).toEqual([undefined, true, true]);
-    // A deferred tool cannot carry a cache marker; the API answers 400.
+    // vendor: a deferred tool cannot carry a cache marker; the API answers 400.
     expect(tools.map((t) => 'cache_control' in t)).toEqual([true, false, false]);
   });
 
@@ -565,9 +573,7 @@ describe('AnthropicProvider deferred tools', () => {
     expect(bodyOf().messages[0].content[0]).toEqual({
       type: 'tool_result',
       tool_use_id: 'tu_1',
-      content: [
-        { type: 'tool_reference', tool_name: 'jira_search' },
-      ],
+      content: [{ type: 'tool_reference', tool_name: 'jira_search' }],
     });
   });
 });

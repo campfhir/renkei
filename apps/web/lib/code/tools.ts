@@ -1,25 +1,22 @@
 /**
- * The code_* tools — how a chat inside a code space works in the
- * space's repository: look around, search, read, edit, run the
- * space's own commands, commit, push, pull. Local tools (run in this
- * process, lib/chat/local-tools.ts) rather than MCP ones, because they
- * are bound to ONE checkout — the space's — and exist nowhere else: a
- * chat outside a code space never sees them, an MCP client never sees
- * them, and no tool argument names a workspace.
+ * why: local tools (run in this process, lib/chat/local-tools.ts) rather than
+ * MCP ones, because they are bound to one checkout, the space's, and exist
+ * nowhere else: a chat outside a code space never sees them, an MCP client
+ * never sees them, and no tool argument names a workspace.
  *
- * Every verb is one bounded thing the sandbox worker does inside that
- * checkout (apps/worker-sandbox/src/workspaces.ts). `code_run` is the one
- * verb that is a shell — deliberately, because a space's own commands
- * are the point — and the worker runs it as the space's own
- * unprivileged uid, in the checkout, with an environment built from
- * nothing plus the variables the space's `.env` supplied. Those are
- * the one thing a model never sees: `code_env_names` answers names, and
- * the worker masks every value out of every output before it comes back.
+ * security: every verb is one bounded thing the sandbox worker does inside
+ * that checkout (apps/worker-sandbox/src/workspaces.ts). `code_run` is the
+ * one verb that is a shell, deliberately, because a space's own commands are
+ * the point; the worker runs it as the space's own unprivileged uid, in the
+ * checkout, with an environment built from nothing plus the variables the
+ * space's `.env` supplied. Those values are the one thing a model never sees:
+ * `code_env_names` answers names, and the worker masks every value out of
+ * every output before it comes back.
  *
- * Git credentials never appear here either: a push or pull asks the
- * chatting person's own grant on the project's git host (Bitbucket or
- * GitHub) for a token, hands the worker a header for that one call, and
- * keeps nothing (lib/sandbox/workspace-git.ts).
+ * security: git credentials never appear here either. A push or pull asks the
+ * chatting person's own grant on the project's git host (Bitbucket or GitHub)
+ * for a token, hands the worker a header for that one call, and keeps nothing
+ * (lib/sandbox/workspace-git.ts).
  */
 
 import {
@@ -93,83 +90,104 @@ import { salesforcePullTools } from './salesforce-pull';
 import { DIFF_FENCE_CLOSE, DIFF_FENCE_OPEN } from './diff';
 import { isRecord } from '@renkei/guards';
 
-/** How much of a file's diff rides back on a write or edit, for the model and the page. */
+/**
+ * invariant: how much of a file's diff rides back on a write or edit, for the
+ * model and the page.
+ */
 const TOOL_DIFF_MAX_CHARS = 24_000;
 
-/** A checkout made usable again mid-turn: the id to work in from now on, or why not. */
 export type CheckoutRecovery =
   | { ok: true; workspaceId: string; seconds: number; how: 'cloned' | 'adopted' }
   | { ok: false; message: string };
 
-/** What binds the tools to one space's checkout. */
 export interface CodeToolBinding {
-  /** The worker target the space's checkout and environment live under (lib/code/scope.ts). */
+  /**
+   * invariant: the worker target the space's checkout and environment live
+   * under (lib/code/scope.ts).
+   */
   target: SandboxTarget;
   workspaceId: string;
   /**
-   * Where the tools read the checkout from, when it is not known yet at
-   * construction — a worktree made by the turn's first step, after the base
-   * clone settles. Absent, `workspaceId` is it.
+   * why: the checkout is not always known at construction: a worktree is made
+   * by the turn's first step, after the base clone settles. Absent,
+   * `workspaceId` is it.
    */
   workspaceRef?: { id: string };
   repoFullName: string;
-  /** ATLASSIAN_BITBUCKET or GITHUB (@renkei/provider-grants) — which grant a push/pull asks. */
+  /**
+   * invariant: ATLASSIAN_BITBUCKET or GITHUB (@renkei/provider-grants); it
+   * decides which grant a push or pull asks.
+   */
   repoProvider: string;
-  /** The deployment's origin, for the host's app reader when a token needs refreshing. */
+  /**
+   * why: the host's app reader needs the deployment's origin when a token
+   * needs refreshing.
+   */
   origin: string;
-  /** The organization's preview host, when previews are served on one (preview-host.ts). */
+  /**
+   * invariant: set when the organization serves previews on a host of their
+   * own (preview-host.ts).
+   */
   previewHost?: string;
   /**
-   * Bring the checkout back when the worker says it is gone (lib/code/turn.ts):
-   * clone it again, or adopt one another turn already cloned. Absent, a
-   * lost checkout is simply the error the worker gave.
+   * invariant: brings the checkout back when the worker says it is gone
+   * (lib/code/turn.ts): clone it again, or adopt one another turn already
+   * cloned. Absent, a lost checkout is simply the error the worker gave.
    */
   recover?: (lostWorkspaceId: string) => Promise<CheckoutRecovery>;
   /**
-   * The org's enabled models, for the orchestrator to pick a sub-agent's
-   * from per task (lib/code/delegate.ts). Absent, a sub-agent runs on the
-   * turn's own model.
+   * invariant: the org's enabled models, for the orchestrator to pick a
+   * sub-agent's from per task (lib/code/delegate.ts). Absent, a sub-agent
+   * runs on the turn's own model.
    */
   subagentModels?: SubagentModelChoice[];
-  /** The chat is in auto mode: its sub-agents run under auto mode's long limits (delegate.ts). */
+  /**
+   * invariant: in auto mode the chat's sub-agents run under auto mode's long
+   * limits (delegate.ts).
+   */
   auto?: boolean;
   /**
-   * Whether the organization lets a space start services — containers
-   * beside the checkout (its Settings → Sandbox switch). Off,
-   * the code_service_* tools do not exist in the turn.
+   * invariant: whether the organization lets a space start services,
+   * containers beside the checkout (its Settings → Sandbox switch). Off, the
+   * code_service_* tools do not exist in the turn.
    */
   servicesEnabled?: boolean;
   /**
-   * The chatting person has a Salesforce Admin connection: the
-   * code_salesforce_* tools are in the turn. Without one they do not
-   * exist — a space that has nothing to do with Salesforce never sees
-   * them.
+   * invariant: the chatting person has a Salesforce Admin connection. Without
+   * one the code_salesforce_* tools do not exist in the turn, so a space that
+   * has nothing to do with Salesforce never sees them.
    */
   salesforce?: boolean;
   /**
-   * These are a sub-agent's tools, bound to its own worktree
-   * (`subagentCheckout` below): no delegating from here, so none is built.
+   * invariant: these are a sub-agent's tools, bound to its own worktree
+   * (`subagentCheckout` below). There is no delegating from here, so no
+   * delegate tool is built.
    */
   subagent?: boolean;
 }
 
 /**
- * Times in one turn the checkout may be lost and brought back before the
- * tools stop trying: a checkout that keeps vanishing is a deployment
- * problem (its volume, its worker), not something another clone fixes.
+ * why: a checkout that keeps vanishing is a deployment problem (its volume,
+ * its worker), not something another clone fixes, so the tools stop trying
+ * after this many losses in one turn.
  */
 export const MAX_CHECKOUT_RECOVERIES_PER_TURN = 2;
 
 /**
- * How long the turn waits on one `code_run` before abandoning the call:
- * the longest a command may be allowed to run, plus the margin the
+ * why: the longest a command may be allowed to run, plus the margin the
  * sandbox client itself waits for the worker's answer after the kill.
  */
 export const EXEC_TOOL_TIMEOUT_MS = EXEC_MAX_TIMEOUT_MS + 60_000;
-/** Likewise for `code_service_start`, over the client's own six-minute wait. */
+/**
+ * why: likewise for `code_service_start`, over the client's own six-minute
+ * wait.
+ */
 export const SERVICE_START_TOOL_TIMEOUT_MS = 7 * 60_000;
 
-/** The worker's word for a checkout that is not there to work in — never for a missing file. */
+/**
+ * invariant: the worker's word for a checkout that is not there to work in,
+ * never for a missing file.
+ */
 function checkoutLost(error: SandboxClientError): boolean {
   if (error.kind !== 'op') return false;
   if (error.type === 'not_ready') return true;
@@ -179,14 +197,14 @@ function checkoutLost(error: SandboxClientError): boolean {
 const CHECKOUT_LOST_META = 'checkoutLost';
 
 /**
- * The tool, with its checkout brought back when the worker says it is
- * gone. A verb that answers "not ready" (the checkout vanished from the
+ * invariant: a verb that answers "not ready" (the checkout vanished from the
  * worker's disk, its row was retired, or another turn's clone is still
- * running) recovers it once — one clone, shared by every tool that hits
- * the same wall at the same time — and runs again against the new
- * checkout, saying so at the top of its answer. Past the per-turn limit,
- * every tool refuses with the same words, so the model stops rather
- * than looping on a checkout that will not stay.
+ * running) recovers it once, with one clone shared by every tool that hits
+ * the same wall at the same time, and runs again against the new checkout,
+ * saying so at the top of its answer.
+ *
+ * why: past the per-turn limit every tool refuses with the same words, so the
+ * model stops rather than looping on a checkout that will not stay.
  */
 function withCheckoutRecovery(
   tool: LocalTool,
@@ -233,7 +251,7 @@ function withCheckoutRecovery(
       }
       state.adopt(recovered.workspaceId);
       const second = await tool.execute(input, context);
-      // Brought back and gone again at once: the limit is on consecutive
+      // why: brought back and gone again at once: the limit is on consecutive
       // losses, and this is one.
       if (second.meta[CHECKOUT_LOST_META] === true) {
         return state.attempts >= MAX_CHECKOUT_RECOVERIES_PER_TURN ? giveUp() : second;
@@ -255,9 +273,9 @@ function withCheckoutRecovery(
 }
 
 /**
- * The tool name that opens a pull request on the space's git host, with
- * the preview a chat that shows a card first offers in its place (an
- * auto-mode code chat is offered the plain tool; any other the preview).
+ * why: a chat that shows a card first is offered the preview in the tool's
+ * place: an auto-mode code chat is offered the plain tool, any other the
+ * preview. So the name is given with both.
  */
 function prTool(provider: string): string {
   const tool = provider === GITHUB ? 'github_create_pull_request' : 'bitbucket_create_pull_request';
@@ -279,7 +297,7 @@ function bytes(value: number): string {
   return `${(value / 1_073_741_824).toFixed(2)} GB`;
 }
 
-/** A file's text with line numbers, the shape an edit can be aimed from. */
+/** why: numbered lines are the shape an edit can be aimed from. */
 export function numberedLines(text: string, startLine: number): string {
   const width = String(startLine + text.split('\n').length).length;
   return text
@@ -288,7 +306,7 @@ export function numberedLines(text: string, startLine: number): string {
     .join('\n');
 }
 
-/** How a command's answer reads to the model: the verdict first, then both streams. */
+/** invariant: the verdict comes first, then both streams. */
 export function renderRun(
   result: {
     exitCode: number | null;
@@ -296,7 +314,7 @@ export function renderRun(
     stdout: string;
     stderr: string;
     timedOut: boolean;
-    /** Absent on an older worker's answer; read as false. */
+    /** vendor: absent on an older worker's answer; read as false. */
     interrupted?: boolean;
     truncated: boolean;
     durationMs: number;
@@ -337,7 +355,6 @@ const pathProperty = (description: string) => ({
   description,
 });
 
-/** How a service reads to the model: one line each, its address and what it exports. */
 export function renderService(service: {
   name: string;
   image: string;
@@ -358,10 +375,9 @@ export function renderService(service: {
 }
 
 /**
- * The code_service_* tools: containers beside the checkout, from the
- * images the organization allows. The worker decides what may run; here
- * the shape is the model's — a name, an image, the container's own
- * variables, and what to export into the space's commands.
+ * security: the worker decides what may run, from the images the organization
+ * allows. Here the shape is the model's: a name, an image, the container's
+ * own variables, and what to export into the space's commands.
  */
 function serviceTools(
   target: SandboxTarget,
@@ -433,8 +449,8 @@ function serviceTools(
           required: ['name', 'image'],
         },
       },
-      // The worker pulls the image and waits for the container's port; the
-      // client waits up to six minutes for that (sbServiceStart).
+      // why: the worker pulls the image and waits for the container's port;
+      // the client waits up to six minutes for that (sbServiceStart).
       timeoutMs: SERVICE_START_TOOL_TIMEOUT_MS,
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
@@ -562,7 +578,7 @@ function stringRecord(value: Record<string, unknown>): Record<string, string> {
 
 export function codeTools(binding: CodeToolBinding): LocalTool[] {
   const { target } = binding;
-  // Read at call time, not bound at construction: a recovery moves every
+  // why: read at call time, not bound at construction: a recovery moves every
   // tool to the new checkout at once.
   const ref = binding.workspaceRef ?? { id: binding.workspaceId };
   const failed = (error: Parameters<typeof clientFailure>[0]): McpToolResult => ({
@@ -571,9 +587,9 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
   });
 
   /**
-   * The file's diff against HEAD after a write or edit, fenced so the chat
-   * renders it as one and the model sees exactly what changed. Best
-   * effort: a diff that cannot be had leaves the result as it was.
+   * why: fenced so the chat renders it as a diff and the model sees exactly
+   * what changed. Best effort: a diff that cannot be had leaves the result as
+   * it was.
    */
   const fencedDiffOf = async (path: string): Promise<string> => {
     const diff = await sbWorkspaceGitDiff(target, { id: ref.id, paths: [path] });
@@ -582,7 +598,10 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
     return `\n\n${DIFF_FENCE_OPEN}${clipped.text}${DIFF_FENCE_CLOSE}`;
   };
 
-  /** Who a commit made here is by: the person chatting, as their git host knows them. */
+  /**
+   * invariant: a commit made here is by the person chatting, as their git
+   * host knows them.
+   */
   const authorOf = async (context: LocalToolContext) => {
     const credential = await resolveWorkspaceGitAccess(
       {
@@ -602,14 +621,15 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
   };
 
   /**
-   * A worktree of its own for a sub-agent that changes things
-   * (delegate.ts): a sibling of the chat's, on a branch started at the
-   * chat's branch's last commit, with these same tools bound to it. When
-   * the run ends, anything left uncommitted is committed on that branch
-   * so it is not lost with the worktree, the worktree is removed, and the
-   * orchestrator is told which branch to merge. The branch — in the
-   * space's clone, which every worktree shares — is what carries the
-   * work back, as it does between chats.
+   * invariant: a sub-agent that changes things (delegate.ts) gets a worktree
+   * of its own: a sibling of the chat's, on a branch started at the chat's
+   * branch's last commit, with these same tools bound to it. When the run
+   * ends, anything left uncommitted is committed on that branch so it is not
+   * lost with the worktree, the worktree is removed, and the orchestrator is
+   * told which branch to merge.
+   *
+   * why: the branch, in the space's clone which every worktree shares, is
+   * what carries the work back, as it does between chats.
    */
   const subagentCheckout: OpenSubagentCheckout = async (_context, key) => {
     const current = await sbWorkspaceGet(target, ref.id);
@@ -671,7 +691,6 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
     };
   };
 
-  /** What the working tree now has changed, after a command that may have changed it. */
   const changedFilesNote = async (): Promise<string> => {
     const diff = await sbWorkspaceGitDiff(target, { id: ref.id, statOnly: true });
     if (!diff.ok || diff.val.files.length === 0) return '';
@@ -697,7 +716,7 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
         inputSchema: { type: 'object', properties: {} },
       },
       async execute() {
-        // A probe, nothing more: the recovery wrapper around every tool
+        // why: a probe, nothing more: the recovery wrapper around every tool
         // turns a "gone" answer into a clone and a second run of this.
         const listed = await sbWorkspaceLs(target, { id: ref.id, path: '' });
         if (!listed.ok) return failed(listed.err);
@@ -1002,11 +1021,11 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
           required: ['command'],
         },
       },
-      // The turn's own local-tool budget (two minutes) is shorter than a
-      // command's allowed timeoutSeconds; without this a test suite told it
-      // may take five minutes was abandoned by the runner at two, and read
-      // as "could not be reached". The worker kills the command at its own
-      // limit and still answers; the client waits a little past that.
+      // why: the turn's own local-tool budget (two minutes) is shorter than a
+      // command's allowed timeoutSeconds. Without this a test suite told it
+      // may take five minutes was abandoned by the runner at two, and read as
+      // "could not be reached". The worker kills the command at its own limit
+      // and still answers; the client waits a little past that.
       timeoutMs: EXEC_TOOL_TIMEOUT_MS,
       async execute(input, context) {
         if (context.readOnly) return errorResult('The organization is in read-only mode.');
@@ -1018,8 +1037,8 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
             command: str(input.command),
             ...(timeout !== undefined ? { timeoutMs: timeout * 1000 } : {}),
           },
-          // Stop reaches the command itself: the worker kills it when this
-          // call goes away, rather than letting it run to its timeout.
+          // why: Stop reaches the command itself: the worker kills it when
+          // this call goes away, rather than letting it run to its timeout.
           { ...(context.signal ? { signal: context.signal } : {}) }
         );
         if (!ran.ok) return failed(ran.err);
@@ -1267,8 +1286,8 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
     );
   }
   if (binding.servicesEnabled) tools.push(...serviceTools(target, failed));
-  // One recovery state for the whole turn: the tools share the clone
-  // that brings the checkout back, the count of times it was lost, and
+  // invariant: one recovery state for the whole turn: the tools share the
+  // clone that brings the checkout back, the count of times it was lost, and
   // the refusal once that count is spent.
   const recover = binding.recover;
   const recovery = recover
@@ -1285,9 +1304,10 @@ export function codeTools(binding: CodeToolBinding): LocalTool[] {
     : null;
   const recovering = recovery ? tools.map((tool) => withCheckoutRecovery(tool, recovery)) : tools;
   if (binding.subagent) return recovering;
-  // The sub-agent gets these same tools (minus delegating and what
+  // invariant: the sub-agent gets these same tools (minus delegating and what
   // delegate.ts withholds), bound to a worktree of its own when it changes
-  // things, on whichever of the org's models the orchestrator picks for its task.
+  // things, on whichever of the org's models the orchestrator picks for its
+  // task.
   return [
     ...recovering,
     codeDelegateTool(recovering, {

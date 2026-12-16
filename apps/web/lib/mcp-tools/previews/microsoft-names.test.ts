@@ -12,7 +12,7 @@ const card = (table: Table, tool: string) => {
     JSON.stringify(build(args, names));
 };
 
-// Ids shaped like the ones Graph hands out.
+// vendor: ids shaped like the ones Graph hands out.
 const DRIVE_ITEM = '01BYE5RZ6QN3ZWBTUFOFD3GSPGOHDJD36K';
 const FOLDER = '01BYE5RZ5MYLM2SMX75ZBIPQZIHT6OAYPB';
 const PERMISSION = 'aTowIy5mfG1lbWJlcnNoaXB8YWxpY2VAZXhhbXBsZS5jb20';
@@ -131,7 +131,7 @@ describe('OneDrive and SharePoint cards', () => {
     expect(changed).toContain('Done');
     clean(update({ ...args, fields: { Status: 'Done' } }));
 
-    // A title the caller typed is what a person calls the list already.
+    // why: a title the caller typed is what a person calls the list already.
     expect(
       card(
         DOCUMENT_PREVIEWS,

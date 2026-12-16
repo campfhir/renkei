@@ -1,24 +1,13 @@
 /**
- * The model's hands on a space's artifacts beyond reading one
- * (attachment-tools.ts, chat_read_attachment):
+ * why: artifact_search lets a 48-page guide be consulted, not read end to end.
+ * It is lexical: each file's extracted text is cut into windows and scored by
+ * the query's terms, and the best windows come back with where they sit, so a
+ * follow-up chat_read_attachment can read on from there. No index to build and
+ * nothing to be out of date; the org's knowledge index is for connector content
+ * and stays separate.
  *
- *   - artifact_search: the passages across the space's on-demand
- *     artifacts (and the chat's own files) that match a question, so a
- *     48-page guide is consulted, not read end to end. Lexical: each
- *     file's extracted text is cut into windows and scored by the query's
- *     terms; the best windows come back with where they sit, so a follow-up
- *     chat_read_attachment can read on from there. No index to build and
- *     nothing to be out of date; the org's knowledge index is for
- *     connector content and stays separate.
- *   - artifact_attach: keeps a file of this chat — one the person dropped,
- *     or one a tool wrote — as a space artifact, so every chat in the
- *     space has it from now on.
- *   - artifact_share: lets a person use an artifact the chat's owner owns.
- *   - artifact_rename, artifact_delete: the owner's changes to a file of
- *     this chat, refused while anyone else uses it (artifactDeleteTool).
- *
- * Attaching and sharing are the person's acts done on their say-so; both
- * refuse under read-only mode, and both go through artifact-library.ts
+ * security: attaching and sharing are the person's acts done on their say-so;
+ * both refuse under read-only mode, and both go through artifact-library.ts
  * exactly as the page's buttons do.
  */
 
@@ -47,10 +36,9 @@ const WINDOW_STEP = 600;
 const DEFAULT_HITS = 6;
 const MAX_HITS = 12;
 /**
- * How many files one search opens before the rest are left for a
- * narrower call. A batch dropped into a space can run to hundreds; the
- * model is told how many were not reached, never shown a subset as if
- * it were the whole.
+ * why: a batch dropped into a space can run to hundreds, so one search opens
+ * this many files and leaves the rest for a narrower call. The model is told
+ * how many were not reached, never shown a subset as if it were the whole.
  */
 const MAX_FILES = 120;
 
@@ -62,7 +50,7 @@ export interface Passage {
   score: number;
 }
 
-/** The query's terms: lower-cased words of two or more characters, de-duplicated. */
+/** invariant: terms are lower-cased words of two or more characters, de-duplicated. */
 export function termsOf(query: string): string[] {
   return [
     ...new Set(
@@ -76,10 +64,9 @@ export function termsOf(query: string): string[] {
 }
 
 /**
- * The best windows of one text for the terms: a window scores by how
- * many distinct terms it holds (weighted most), then by how often, with a
- * small bonus for the exact phrase. Overlapping windows collapse to the
- * better one.
+ * invariant: a window scores by how many distinct terms it holds (weighted
+ * most), then by how often, with a small bonus for the exact phrase.
+ * Overlapping windows collapse to the better one.
  */
 export function scoreText(
   text: string,
@@ -120,12 +107,12 @@ export function scoreText(
   return kept;
 }
 
-/** The files a search covers: the space's on-demand artifacts, then the chat's own files. */
 async function searchableFiles(context: LocalToolContext): Promise<AttachmentRow[]> {
   const own = await listAttachments({ chatId: context.chatId });
   if (!context.spaceId) return own;
   const held = await listSpaceArtifacts(context.spaceId);
-  // "Always" artifacts are in the prompt already; searching them again adds nothing.
+  // why: "always" artifacts are in the prompt already; searching them again
+  // adds nothing.
   return [
     ...held.filter((row) => row.mode !== 'always'),
     ...own.filter((row) => !held.some((h) => h.id === row.id)),
@@ -337,12 +324,12 @@ export function artifactShareTool(): LocalTool {
 }
 
 /**
- * artifact_rename and artifact_delete: the owner's two changes to a file of
- * this chat, through the same library calls the Artifacts page makes. The
- * page's delete dialog warns who loses the file and offers a hand-over; a
- * chat cannot hold that conversation, so delete refuses while a space or a
- * colleague still uses the file and says who, and the person finishes it on
- * the Artifacts page. Both are asked of the person first, as any change is.
+ * why: the page's delete dialog warns who loses the file and offers a
+ * hand-over; a chat cannot hold that conversation, so delete refuses while a
+ * space or a colleague still uses the file and says who, and the person
+ * finishes it on the Artifacts page.
+ *
+ * security: both are asked of the person first, as any change is.
  */
 export function artifactRenameTool(): LocalTool {
   return {
@@ -425,12 +412,11 @@ export function artifactDeleteTool(): LocalTool {
 }
 
 /**
- * artifact_describe — the model's summary and keywords for a file of this
- * chat it did not hand over itself (a screenshot, a download, a file
- * another tool brought back), or one it wrote before descriptions were
- * taken beside the file. Stored as given for the Artifacts search
- * (artifact-digest.ts), with no model call: this model holds the file
- * and the conversation around it, which is the better digest.
+ * why: for a file of this chat the model did not hand over itself (a
+ * screenshot, a download, a file another tool brought back), or one it wrote
+ * before descriptions were taken beside the file. Stored as given for the
+ * Artifacts search (artifact-digest.ts), with no model call: this model holds
+ * the file and the conversation around it, which is the better digest.
  */
 export function artifactDescribeTool(): LocalTool {
   return {

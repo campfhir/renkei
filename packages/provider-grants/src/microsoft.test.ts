@@ -1,8 +1,9 @@
 /**
- * The adapter's contract with the orchestrator: GRANT_REVOKED exactly when
- * Microsoft says invalid_grant, REFRESH_FAILED for everything else — and,
- * because Microsoft rotates refresh tokens, the successor token must come
- * back out of a successful refresh or the grant dies on the next round.
+ * invariant: GRANT_REVOKED exactly when Microsoft says invalid_grant,
+ * REFRESH_FAILED for everything else.
+ *
+ * vendor: Microsoft rotates refresh tokens, so the successor must come back out
+ * of a successful refresh or the grant dies on the next round.
  */
 
 import { ENTRA_DEVELOPER, MICROSOFT, MicrosoftAdapter } from './microsoft';
@@ -20,7 +21,7 @@ afterEach(() => {
 
 describe('MicrosoftAdapter provider key', () => {
   it('defaults to the Microsoft 365 rows, and takes the Entra Developer key for that app', () => {
-    // One adapter for every Entra app registration Renkei holds: the key
+    // why: one adapter for every Entra app registration Renkei holds. The key
     // decides which provider_grants rows a refresh writes back to.
     expect(new MicrosoftAdapter('secret', 'tenant-1').provider).toBe(MICROSOFT);
     expect(new MicrosoftAdapter('secret', 'tenant-1', ENTRA_DEVELOPER).provider).toBe(

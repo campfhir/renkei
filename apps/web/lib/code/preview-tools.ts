@@ -1,12 +1,9 @@
 /**
- * The code_preview_* tools: the space's own server started in the
- * chat's worktree and served by this app, so the person can open what
- * the chat built. The worker runs the process and relays requests
- * (apps/worker-sandbox/src/previews.ts); this app's routes check the
- * session or the share token (lib/code/previews.ts). The address the
- * model answers with is built here from the deployment's origin, the
- * space, the chat and the name — and, for a public preview, from the
- * share token minted here.
+ * invariant: the worker runs the process and relays requests
+ * (apps/worker-sandbox/src/previews.ts); this app's routes check the session or
+ * the share token (lib/code/previews.ts). The address the model answers with is
+ * built here from the deployment's origin, the space, the chat and the name,
+ * and for a public preview from the share token minted here.
  */
 
 import {
@@ -39,14 +36,17 @@ import {
 export interface PreviewToolDeps {
   target: SandboxTarget;
   ref: { id: string };
-  /** The deployment's origin, which the addresses hang off. */
+  /** invariant: the deployment's origin, which the addresses hang off. */
   origin: string;
-  /** The organization's preview host, when previews are served on one (preview-host.ts). */
+  /**
+   * invariant: the organization's preview host, when previews are served on one
+   * (preview-host.ts).
+   */
   previewHost?: string;
   failed: (error: SandboxClientError) => McpToolResult;
 }
 
-/** How long the turn waits on a start: the worker's longest wait, plus the client's margin. */
+/** why: the worker's longest wait, plus the client's margin. */
 export const PREVIEW_START_TOOL_TIMEOUT_MS = PREVIEW_START_WAIT_MAX_MS + 60_000;
 
 function str(value: unknown): string {
@@ -57,7 +57,7 @@ function num(value: unknown): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
-/** One preview as the model reads it: name, state, each port's number and address — never a token on its own. */
+/** security: the model reads a token only inside an address, never on its own. */
 export function renderPreview(preview: WirePreview, addresses: PreviewAddresses): string {
   const state =
     preview.status === 'exited'
@@ -69,7 +69,7 @@ export function renderPreview(preview: WirePreview, addresses: PreviewAddresses)
   const lines = addresses.ports.map((port, index) => {
     const bound = preview.ports[index];
     const head = `  ${port.name} (port ${bound?.port ?? '?'}${index === 0 ? ', PORT' : ''}): open ${port.url}`;
-    // Kept as the app's base path: the one address it is served under.
+    // why: kept as the app's base path: the one address it is served under.
     if (bound?.basePath) {
       return `${head}\n    served under base path ${bound.basePath}${port.publicUrl ? ' — a share link, no sign-in' : ''}`;
     }

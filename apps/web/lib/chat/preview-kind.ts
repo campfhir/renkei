@@ -1,9 +1,8 @@
 /**
- * How a stored file can be shown in the app before anyone downloads it.
- * Decided from the content type, falling back to the extension (a tool's
- * file often arrives as application/octet-stream), and from whether text
- * was extracted at upload. Pure — the thread, the preview window and their
- * tests share it.
+ * why: decided from the content type, falling back to the extension, because
+ * a tool's file often arrives as application/octet-stream.
+ *
+ * invariant: what each kind shows.
  *
  *   image   the bytes as an <img>
  *   pdf     every page drawn with pdf.js
@@ -11,13 +10,13 @@
  *   pptx    the first slide drawn by pptx-preview, in a sandboxed frame
  *   text    the bytes as text (Markdown rendered, anything else verbatim)
  *   sheet   a workbook or CSV as tables, parsed on the server
- *   extract the text extracted at upload — a legacy Office file, say
+ *   extract the text extracted at upload (a legacy Office file, say)
  *   null    nothing to show; download it
  */
 
 export type PreviewKind = 'image' | 'pdf' | 'docx' | 'pptx' | 'text' | 'sheet' | 'extract';
 
-/** Past this, a preview is more wait than help; download instead. */
+/** why: past this, a preview is more wait than help; download instead. */
 export const PREVIEW_MAX_BYTES = 25 * 1024 * 1024;
 
 const IMAGE = /^image\/(png|jpeg|gif|webp)$/;

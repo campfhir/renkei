@@ -17,10 +17,10 @@ import {
 } from './atlassian-scopes';
 
 /**
- * The catalog and docs/atlassian-granular-scopes.md are two renderings of one
- * derivation (spec endpoints → granular scopes). A scope string typo'd in the
- * catalog silently breaks its whole bundle at the consent screen, so the two
- * must stay identical — this is the tripwire.
+ * why: the catalog and docs/atlassian-granular-scopes.md are two renderings
+ * of one derivation (spec endpoints to granular scopes). A scope string
+ * mistyped in the catalog silently breaks its whole bundle at the consent
+ * screen, so the two must stay identical.
  */
 describe('atlassian scope catalog', () => {
   const doc = readFileSync(join(__dirname, '../../../docs/atlassian-granular-scopes.md'), 'utf8');
@@ -70,26 +70,27 @@ describe('atlassian scope catalog', () => {
 
 describe('two-app split invariants', () => {
   it('keeps the catalogs disjoint, except the documented shared scopes', () => {
-    // read:user:jira rides both apps: JSM payloads embed user objects and
-    // all-of enforcement demands it on most servicedeskapi endpoints. The
-    // rest of JIRA_USER_SEARCH_SCOPES rides with it: a JSM tool given an
-    // email for an assignee or a participant looks the person up on the
-    // platform's user search, which answers 401 unless it has all five.
+    // vendor: read:user:jira rides both apps: JSM payloads embed user
+    // objects and all-of enforcement demands it on most servicedeskapi
+    // endpoints. The rest of JIRA_USER_SEARCH_SCOPES rides with it: a JSM
+    // tool given an email for an assignee or a participant looks the person
+    // up on the platform's user search, which answers 401 unless it has all
+    // five.
     //
-    // read:project.component:jira is the second, and for the same shape of
-    // reason: the servicedeskapi has no components endpoint at all, so
-    // jsm_list_components has to ask the platform for the desk's project.
+    // vendor: read:project.component:jira is the second. The servicedeskapi
+    // has no components endpoint at all, so jsm_list_components has to ask
+    // the platform for the desk's project.
     //
-    // write:issue:jira and read:issue:jira are the third and fourth: the
-    // servicedeskapi cannot set an assignee at all, nor a priority, story
+    // vendor: write:issue:jira and read:issue:jira are the third and fourth.
+    // The servicedeskapi cannot set an assignee at all, nor a priority, story
     // points, an estimate, or a custom field the request form does not
     // carry, so jsm_create_request finishes them with one platform edit
     // right after the create (write), resolving field names against the
-    // platform field schema (read) — without them, agents filed every
+    // platform field schema (read). Without them, agents filed every
     // request unassigned and unestimated.
-    // All are DELIBERATE — this list is the record that somebody weighed
-    // each one, which is why the invariant is an allowlist rather than a
-    // count.
+    //
+    // why: an allowlist rather than a count, because this list is the record
+    // that somebody weighed each one.
     const shared = new Set<string>([
       ...JIRA_USER_SEARCH_SCOPES,
       'read:project.component:jira',
@@ -104,8 +105,8 @@ describe('two-app split invariants', () => {
   });
 
   it('gives every bundle that names a person the whole user search set', () => {
-    // A bundle travels alone, so each one that carries read:user:jira must
-    // carry the rest, or its lookups 401 with "scope does not match".
+    // why: a bundle travels alone, so each one that carries read:user:jira
+    // must carry the rest, or its lookups 401 with "scope does not match".
     const bundles = [...ATLASSIAN_SCOPE_OPTIONS, ...ATLASSIAN_JSM_SCOPE_OPTIONS].filter((option) =>
       option.scopes.includes('read:user:jira')
     );
@@ -118,8 +119,8 @@ describe('two-app split invariants', () => {
   });
 
   it('keeps each app comfortably under the consent-URL cliff', () => {
-    // The split exists because the combined union could not fit; each half
-    // must never grow back over it. 2900 mirrors the connect-card warning.
+    // why: the split exists because the combined union could not fit; each
+    // half must never grow back over it. 2900 mirrors the connect-card warning.
     for (const scopes of [ALL_ATLASSIAN_SCOPES, ALL_ATLASSIAN_JSM_SCOPES]) {
       const est = 250 + encodeURIComponent([...scopes, 'offline_access'].join(' ')).length;
       expect(est).toBeLessThan(2900);
@@ -128,10 +129,9 @@ describe('two-app split invariants', () => {
 });
 
 /**
- * The third app ("Renkei Confluence") — a genuinely separate product
- * surface, not a shared-site sibling like JSM, so its own doc
- * (docs/atlassian-confluence-granular-scopes.md) is the source of truth
- * and gets the same tripwire treatment.
+ * why: Confluence is a separate product surface, not a shared-site sibling
+ * like JSM, so its own doc (docs/atlassian-confluence-granular-scopes.md)
+ * is the source of truth and is held to the catalog the same way.
  */
 describe('confluence scope catalog', () => {
   const doc = readFileSync(
@@ -193,8 +193,8 @@ describe('confluence scope catalog', () => {
 });
 
 /**
- * The fifth app ("Renkei Jira Admin") — the one CLASSIC catalog, so the
- * classic/granular tripwire runs the other way here: one app cannot mix the
+ * why: the Jira Admin app has the one classic catalog, so the
+ * classic/granular check runs the other way here: one app cannot mix the
  * two, and the Plans and Forms APIs take classic scopes only. Its own doc
  * (docs/atlassian-admin-scopes.md) is the source of truth.
  */
@@ -246,8 +246,9 @@ describe('jira admin scope catalog', () => {
     expect(usableAtlassianAdminCeiling('read:jira-work read:issue:jira')).toEqual([
       'read:jira-work',
     ]);
-    // A ceiling holding nothing this catalog knows (granular scopes pasted in
-    // from the Jira app, say) degrades to the defaults rather than to nothing.
+    // why: a ceiling holding nothing this catalog knows (granular scopes
+    // pasted in from the Jira app, say) degrades to the defaults rather than
+    // to nothing.
     expect(usableAtlassianAdminCeiling('read:issue:jira')).toEqual(
       DEFAULT_ATLASSIAN_ADMIN_SCOPES.split(' ')
     );

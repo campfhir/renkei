@@ -1,12 +1,9 @@
-/** Preview cards for Confluence: pages, blog posts, comments, labels, spaces. */
-
 import type { Names, PreviewBuilder, PreviewSpec } from './card';
 import { named, nameOr, ref, text, yes } from './card';
 
 const CONF = 'Confluence';
 const CONTENT: Record<string, string> = { page: 'Page', blogpost: 'Blog post' };
 
-/** “Title” when the lookup found it, else the generic phrase ("the page"). */
 const called = (names: Names, kind: string, id: unknown, generic: string): string =>
   named(names, kind, id) ? `${generic} “${named(names, kind, id)}”` : generic;
 
@@ -327,7 +324,6 @@ export const CONFLUENCE_PREVIEWS: Record<string, PreviewBuilder> = {
   confluence_unwatch_space: (args) => watch(args, false),
 };
 
-/** "the task on “Page”" when the page is known; "a task" otherwise. */
 function taskName(names: Names, id: unknown, capital = false): string {
   const page = named(names, 'task', id);
   if (page) return `${capital ? 'The' : 'the'} task on “${page}”`;

@@ -1,8 +1,4 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/consistent-type-assertions */
-/**
- * Project structure tools for Jira MCP.
- * Discover components, fields, versions, and users.
- */
 
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -24,17 +20,15 @@ function errText(value: string) {
 }
 
 /**
- * How many people one `jira_search_users` call may look up.
- *
- * A cap rather than unbounded fan-out: past a couple of dozen the caller
- * wants a group (`jira_list_group_members`) or a project role, not a list
- * of names, and an unbounded batch is an easy way to spend a site's whole
+ * why: a cap rather than unbounded fan-out: past a couple of dozen the caller
+ * wants a group (`jira_list_group_members`) or a project role, not a list of
+ * names, and an unbounded batch is an easy way to spend a site's whole
  * rate-limit budget in one tool call.
  */
 const MAX_USER_QUERIES = 25;
 
 /**
- * Jira's user search is rate limited per site. A batch naming a dozen
+ * vendor: Jira's user search is rate limited per site. A batch naming a dozen
  * people would otherwise open a dozen sockets at once and start collecting
  * 429s, which costs more wall clock than the queueing ever saved.
  */
@@ -44,11 +38,9 @@ type UserSearchResult =
   { ok: true; query: string; users: any[] } | { ok: false; query: string; reason: string };
 
 /**
- * One directory search, with the term it was for kept alongside the answer.
- *
- * Nothing escapes as a rejection: a batch runs these concurrently, and one
- * name that times out or answers unparseable JSON must cost that name only
- * — not the matches already found for everyone else.
+ * invariant: nothing escapes as a rejection. A batch runs these concurrently,
+ * and one name that times out or answers unparseable JSON must cost that name
+ * only, not the matches already found for everyone else.
  */
 async function searchUsersOnce(
   auth: JiraAuth,
@@ -68,7 +60,7 @@ async function searchUsersOnce(
   }
 }
 
-/** Run `work` over `items` at most `limit` at a time, preserving order. */
+/** invariant: the results keep the order of `items`. */
 async function mapWithLimit<T, R>(
   items: T[],
   limit: number,
@@ -85,22 +77,18 @@ async function mapWithLimit<T, R>(
   return results;
 }
 
-/** How many of a field's options one line of the field list spells out. */
 const OPTIONS_SHOWN = 25;
 
 /**
- * What each option field in `shown` actually accepts, keyed by field id.
- *
- * A field id is only half an answer. "Project Health is customfield_12180"
+ * why: a field id is only half an answer. "Project Health is customfield_12180"
  * still leaves a caller guessing whether it wants "Green", "On track" or an
- * option id, and Jira answers a wrong guess with a 400 that names nothing —
- * so the model that looked the field up gets to discover the vocabulary by
- * failing at it. The values are configured per project, which is what
- * `projectKey` is for: this tool has accepted one since it was written and,
- * until now, never read it.
+ * option id, and Jira answers a wrong guess with a 400 that names nothing, so
+ * the model that looked the field up discovers the vocabulary by failing at it.
+ * The values are configured per project, which is what `projectKey` is for:
+ * this tool accepted one from the start and at first never read it.
  *
- * Skipped entirely when nothing shown is option-bearing, so looking up what
- * Story Points is called here still costs exactly one round trip.
+ * invariant: skipped entirely when nothing shown is option-bearing, so looking
+ * up what Story Points is called here still costs exactly one round trip.
  */
 async function optionValuesFor(
   context: MCPToolContext,
@@ -112,7 +100,7 @@ async function optionValuesFor(
   const wanted = new Map(shown.filter(isOptionBearing).map((field) => [field.id, field]));
   if (wanted.size === 0 || !projectKey) return values;
 
-  // Fails open by contract: a site whose createmeta this caller cannot read
+  // invariant: fails open: a site whose createmeta this caller cannot read
   // still gets the field list, just without the options.
   const enriched = await enrichFieldsWithAllowedValues(context, auth, [...wanted.values()], {
     projectKey,
@@ -130,7 +118,6 @@ export async function registerProjectTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_list_projects
   server.registerTool(
     'jira_list_projects',
     {
@@ -204,7 +191,6 @@ export async function registerProjectTools(
     }
   );
 
-  // jira_list_components
   server.registerTool(
     'jira_list_components',
     {
@@ -242,9 +228,9 @@ export async function registerProjectTools(
 
         const lines = [
           `Project ${projectKey} has ${components.length} components:`,
-          // The lead is the hint's own second column, and the description is
-          // what tells two similarly named components apart — both arrive in
-          // this response and were being read past.
+          // why: the lead is the hint's own second column, and the description
+          // is what tells two similarly named components apart. Both arrive in
+          // this response and were once read past.
           ...components.map((c: any) => {
             const lead = c.lead?.displayName || c.lead?.name || '';
             const description = typeof c.description === 'string' ? c.description.trim() : '';
@@ -281,7 +267,6 @@ export async function registerProjectTools(
     }
   );
 
-  // jira_list_fields
   server.registerTool(
     'jira_list_fields',
     {
@@ -325,7 +310,7 @@ export async function registerProjectTools(
 
         const fields = (await response.json()) as any[];
 
-        // 378 fields on a real site makes unfiltered paging blind — a
+        // why: 378 fields on a real site makes unfiltered paging blind; a
         // substring filter turns this into a usable lookup.
         const requested = Array.isArray(args.query) ? args.query : [args.query];
         const queries: string[] = [];
@@ -352,8 +337,8 @@ export async function registerProjectTools(
           );
         };
 
-        // Everything the answer will print, decided before a line of it is
-        // rendered so the option lookup happens once for the whole call
+        // why: everything the answer will print is decided before a line of it
+        // is rendered, so the option lookup happens once for the whole call
         // rather than once per filter.
         const projectKey = typeof args.projectKey === 'string' ? args.projectKey.trim() : '';
         const shownRaw = queries.length === 0 ? fields : queries.flatMap(matches);
@@ -365,11 +350,9 @@ export async function registerProjectTools(
         const options = await optionValuesFor(context, auth, [...parsed.values()], projectKey);
 
         /**
-         * What a field accepts, for the fields where that is a closed set.
-         *
-         * An option field with no values to show still says so: silence
-         * reads as "this field takes anything", which is the belief that
-         * sends a made-up value and gets a 400 back.
+         * why: an option field with no values to show still says so. Silence
+         * reads as "this field takes anything", which is the belief that sends
+         * a made-up value and gets a 400 back.
          */
         const optionsLine = (id: string): string | null => {
           const field = parsed.get(id);
@@ -399,7 +382,7 @@ export async function registerProjectTools(
           `a table (Field name, id, Type${[...parsed.values()].some(isOptionBearing) ? ', Options' : ''}) ` +
           'usually scans faster than this flat list — there can be dozens of custom fields.';
 
-        // No filter, or one: the original shape, unchanged.
+        // invariant: no filter, or one: the original shape, unchanged.
         if (queries.length <= 1) {
           const query = queries[0];
           const matching = query ? matches(query) : fields;
@@ -419,8 +402,8 @@ export async function registerProjectTools(
           };
         }
 
-        // Several filters: one section each, so a caller reading back the
-        // answer can tell which field came from which question.
+        // why: several filters get one section each, so a caller reading back
+        // the answer can tell which field came from which question.
         const sections = queries.map((query) => {
           const found = matches(query);
           if (found.length === 0) return `"${query}" — no match`;
@@ -452,7 +435,6 @@ export async function registerProjectTools(
     }
   );
 
-  // jira_search_users
   server.registerTool(
     'jira_search_users',
     {
@@ -485,8 +467,8 @@ export async function registerProjectTools(
         const { query, maxResults = 10 } = args;
         const limit = Math.min(Math.max(Number(maxResults) || 10, 1), 50);
 
-        // The same person named twice — "amanda@nems.org" in a list that also
-        // carries "Amanda@nems.org" — is one search, not two.
+        // why: the same person named twice ("amanda@nems.org" in a list that
+        // also carries "Amanda@nems.org") is one search, not two.
         const requested = Array.isArray(query) ? query : [query];
         const queries: string[] = [];
         const seen = new Set<string>();
@@ -513,9 +495,9 @@ export async function registerProjectTools(
           searchUsersOnce(auth, one, limit)
         );
 
-        // One name keeps the original shape: a bare list, and an outright
-        // error when the search itself failed. Callers that have always
-        // passed a string see nothing new.
+        // invariant: one name keeps the original shape: a bare list, and an
+        // outright error when the search itself failed. Callers that have
+        // always passed a string see nothing new.
         if (results.length === 1) {
           const only = results[0];
           if (!only.ok) return errText(only.reason);
@@ -541,8 +523,8 @@ export async function registerProjectTools(
           };
         }
 
-        // A batch reports per name. One name failing must not lose the
-        // matches found for the others — the caller can retry that one.
+        // why: a batch reports per name. One name failing must not lose the
+        // matches found for the others; the caller can retry that one.
         const blocks = results.map((result) => {
           if (!result.ok) return `${result.query} — search failed: ${result.reason}`;
           if (result.users.length === 0) return `${result.query} — no match`;
@@ -572,7 +554,7 @@ export async function registerProjectTools(
               ),
             },
           ],
-          // Only a wholly failed batch is an error; a partial one carries
+          // why: only a wholly failed batch is an error; a partial one carries
           // results worth reading.
           ...(results.every((r) => !r.ok) ? { isError: true as const } : {}),
         };
@@ -587,7 +569,6 @@ export async function registerProjectTools(
     }
   );
 
-  // jira_list_transitions
   server.registerTool(
     'jira_list_transitions',
     {

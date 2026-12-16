@@ -1,14 +1,8 @@
 /**
- * The Bitbucket half of RepoHostAdapter (repo-host.ts) — the same core
- * calls bitbucket_list_pull_requests/bitbucket_get_pull_request/etc.
- * make (lib/mcp-tools/bitbucket/pullrequests.ts, repositories.ts) and
- * the pipeline-run listing bitbucket-pipelines.ts already reads,
- * lifted into plain functions the way lib/code/bitbucket-browse.ts
- * already does for repo/README reads. Bitbucket Pipelines' own
- * configuration (the switch, the YAML, variables, deployment
- * environments) stays entirely in bitbucket-pipelines.ts — that's a
- * person's own gesture on the Pipelines page, not part of this
- * host-agnostic read surface — only the run list normalizes here.
+ * why: Bitbucket Pipelines' own configuration (the switch, the YAML, variables,
+ * deployment environments) stays entirely in bitbucket-pipelines.ts: that is a
+ * person's own gesture on the Pipelines page, not part of this host-agnostic
+ * read surface. Only the run list normalizes here.
  */
 
 import { bitbucketAuthOf } from './bitbucket-browse';
@@ -40,7 +34,11 @@ function prState(pr: Record<string, unknown>): HostPullRequestState {
   return 'open';
 }
 
-function pullRequestOf(workspace: string, repoSlug: string, pr: Record<string, unknown>): HostPullRequest {
+function pullRequestOf(
+  workspace: string,
+  repoSlug: string,
+  pr: Record<string, unknown>
+): HostPullRequest {
   const id = Number(num(pr.id)) || 0;
   return {
     number: id,
@@ -55,7 +53,6 @@ function pullRequestOf(workspace: string, repoSlug: string, pr: Record<string, u
   };
 }
 
-/** A Bitbucket pipeline run's result/stage, folded into one normalized state. */
 function runState(raw: Record<string, unknown>): HostPipelineState {
   const state = rec(raw.state);
   const result = str(rec(state.result).name).toUpperCase();
@@ -92,7 +89,8 @@ export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter 
       const target = workspaceRepo(fullName);
       if (!target) return { ok: false, error: 'The repository name is not usable.' };
       const max = options?.max ?? 20;
-      const state = options?.state === 'closed' ? 'MERGED' : options?.state === 'all' ? undefined : 'OPEN';
+      const state =
+        options?.state === 'closed' ? 'MERGED' : options?.state === 'all' ? undefined : 'OPEN';
       const parts = [`pagelen=${max}`, 'sort=-updated_on', ...(state ? [`state=${state}`] : [])];
       const result = await bbJson(
         auth,
@@ -116,8 +114,8 @@ export function bitbucketHostAdapter(context: RepoHostContext): RepoHostAdapter 
       const pullRequest: HostPullRequestDetail = {
         ...pullRequestOf(target.workspace, target.repoSlug, pr),
         description: str(pr.description),
-        // Bitbucket reports per-commit build status, not one combined
-        // state on the PR itself — left null rather than guessed.
+        // vendor: Bitbucket reports per-commit build status, not one combined
+        // state on the PR itself, so this is left null rather than guessed.
         checksState: null,
       };
       return { ok: true, pullRequest };

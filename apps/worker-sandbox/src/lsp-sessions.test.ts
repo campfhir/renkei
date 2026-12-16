@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * Language server sessions against a scripted server (test-support/
- * fake-language-server.mjs): the framing, the worker-owned handshake,
- * what is answered here and what is relayed, the buffer while no editor
- * listens, the scrub on the way out, ownership, reuse, a server that
- * dies, and the ends — close, idle, all.
- */
 
 import { spawn } from 'node:child_process';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -50,7 +43,6 @@ function input(overrides: Partial<OpenSessionInput> = {}): OpenSessionInput {
   };
 }
 
-/** Collect what a listener gets until `count` messages, or time runs out. */
 function collector(count: number, timeoutMs = 5_000) {
   const got: Record<string, unknown>[] = [];
   let resolveDone: () => void;
@@ -106,7 +98,7 @@ describe('LspSessions', () => {
     expect(opened.session.server).toBe('typescript');
     expect(opened.session.rootUri).toBe(`file://${root}`);
     expect((opened.session.capabilities as { hoverProvider: boolean }).hoverProvider).toBe(true);
-    // No pid in initialize: a server running as another uid cannot signal
+    // why: no pid in initialize. A server running as another uid cannot signal
     // this process, and would take the failed check as its cue to exit.
     expect(opened.session.serverInfo).toEqual({
       name: 'fake-ls',
@@ -114,7 +106,6 @@ describe('LspSessions', () => {
       processId: null,
     });
 
-    // Spoken to before any editor listens: buffered, then delivered first.
     const uri = `${opened.session.rootUri}/src/a.ts`;
     expect(
       sessions.send(opened.session.id, OWNER, {
@@ -131,10 +122,9 @@ describe('LspSessions', () => {
       method: 'textDocument/publishDiagnostics',
       params: { uri, diagnostics: [{ message: 'opened typescript' }] },
     });
-    // The server's `workspace/configuration` was the worker's to answer: never relayed.
+
     expect(first.got.some((message) => message.method === 'workspace/configuration')).toBe(false);
 
-    // Live: a hover answer, scrubbed, and a server request the editor answers.
     const next = collector(2);
     if (subscribed.ok) subscribed.detach();
     const again = sessions.subscribe(opened.session.id, OWNER, next.listener, scrub);
@@ -152,7 +142,7 @@ describe('LspSessions', () => {
     expect(contents).toContain('token=•••');
     expect(contents).not.toContain('hunter2');
     expect(next.got[1]).toMatchObject({ method: 'window/showDocument', params: { uri } });
-    // An editor's answer to that request goes back as any message does.
+
     expect(
       sessions.send(opened.session.id, OWNER, {
         jsonrpc: '2.0',
@@ -202,7 +192,6 @@ describe('LspSessions', () => {
     expect(opened.message).toMatch(/crashing as asked|did not answer|refused/);
     expect(sessions.count()).toBe(0);
 
-    // Alive, then killed underneath: the editor hears of it and a send says so.
     sessions = new LspSessions({ spawnServer: fakeSpawn() });
     const live = await sessions.open(input());
     if (!live.ok) throw new Error(live.message);
@@ -216,7 +205,7 @@ describe('LspSessions', () => {
       status: 409,
       type: 'session_gone',
     });
-    // The reaper lets an exited session go.
+
     expect(await sessions.reapIdle()).toBe(1);
     expect(sessions.count()).toBe(0);
   });

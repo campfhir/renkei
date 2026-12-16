@@ -1,9 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Attachments: v2 for list/delete, v1 for upload — confirmed the v2
- * attachment group has no create endpoint at all, so upload has to go
- * through the legacy multipart content-child-attachment route regardless
- * of how "v2" the rest of this connector is.
+ * vendor: v2 for list/delete, v1 for upload. The v2 attachment group has no
+ * create endpoint at all (confirmed), so upload has to go through the legacy
+ * multipart content-child-attachment route.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -15,21 +14,27 @@ import type { ConfluenceAccess } from './client';
 import type { AttachedFiles } from './markdown';
 import { createUploadSlot, throughAccount } from '../upload-slots';
 
-/** Fallback when no limit is on the context; matches the org-settings default. */
-const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // 20MB
+/**
+ * invariant: the fallback when no limit is on the context: 20MB, matching the
+ * org-settings default.
+ */
+const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520;
 
 const CONTENT_TYPE_PATH: Record<string, string> = { page: 'pages', blogpost: 'blogposts' };
 
-/** The files on a page or blog post, for its images: by name and by media file id. */
+/**
+ * invariant: the files on a page or blog post, by name and by media file id.
+ */
 export interface ContentFiles extends AttachedFiles {
   byId: ReadonlyMap<string, string>;
 }
 
 /**
- * The files attached to a page or blog post, for writing and reading its
- * images. One page of 250, the most v2 gives at once: a page holding more
- * attachments than that has its later ones read as `[attachment: …]`, and
- * an image naming one of them is refused as not attached.
+ * vendor: one page of 250, the most v2 gives at once.
+ *
+ * invariant: a page holding more attachments than that has its later ones
+ * read as `[attachment: …]`, and an image naming one of them is refused as
+ * not attached.
  */
 export async function listAttachmentFiles(
   context: MCPToolContext,
@@ -130,7 +135,7 @@ export async function registerAttachmentTools(
       const slot = await createUploadSlot(
         context,
         'confluence-attachment',
-        // Through the organization's account, when the caller has no
+        // why: through the organization's account, when the caller has no
         // Confluence of their own: the file goes out on it when it arrives.
         throughAccount(
           { contentId, ...(str(args.comment) ? { comment: str(args.comment) } : {}) },

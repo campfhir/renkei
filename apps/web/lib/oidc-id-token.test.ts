@@ -6,7 +6,7 @@ const EXPECTED = {
   nonce: 'nonce-abc',
 };
 
-// A fixed "now" so exp math is deterministic.
+// why: a fixed "now" so exp math is deterministic.
 const NOW = 1_000_000_000;
 
 function claims(overrides: Record<string, unknown> = {}) {
@@ -31,7 +31,9 @@ describe('verifyIdTokenClaims', () => {
 
   it('rejects a missing or mismatched nonce', () => {
     expect(verifyIdTokenClaims(claims({ nonce: undefined }), EXPECTED, NOW)).toMatch(/no nonce/);
-    expect(verifyIdTokenClaims(claims({ nonce: 'other' }), EXPECTED, NOW)).toMatch(/nonce mismatch/);
+    expect(verifyIdTokenClaims(claims({ nonce: 'other' }), EXPECTED, NOW)).toMatch(
+      /nonce mismatch/
+    );
   });
 
   it('rejects a mismatched issuer', () => {
@@ -64,7 +66,7 @@ describe('verifyIdTokenClaims', () => {
 
   it('rejects an expired token but tolerates small clock skew', () => {
     expect(verifyIdTokenClaims(claims({ exp: NOW - 3600 }), EXPECTED, NOW)).toMatch(/expired/);
-    // Within the leeway window it is still accepted.
+    // invariant: within the leeway window an expired token is still accepted.
     expect(verifyIdTokenClaims(claims({ exp: NOW - 30 }), EXPECTED, NOW)).toBeNull();
   });
 

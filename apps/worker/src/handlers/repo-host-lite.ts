@@ -1,15 +1,13 @@
 /**
- * The minimal GitHub/Bitbucket REST calls the PR-pipeline-events worker
- * needs: re-fetch a run/pipeline's authoritative conclusion (never trust
- * the webhook payload's own — apps/web/app/api/webhooks/*'s same
- * rationale) and merge a pull request. A small, self-contained subset
- * of apps/web/lib/code/repo-host.ts's RepoHostAdapter — this worker
- * cannot import apps/web's Next.js internals, so this is its own copy
- * of just what it needs, against the same REST APIs.
+ * security: a run's or pipeline's conclusion is re-fetched from the host,
+ * never taken from the webhook payload (the same rationale as
+ * apps/web/app/api/webhooks/*). Every call rides the subscriber's grant
+ * fetcher: the delegate behind it attaches the credential
+ * (docs/delegate-key-design.md), so no header here carries one.
  *
- * Every call rides the subscriber's grant fetcher: the delegate behind it
- * attaches the credential (docs/delegate-key-design.md), so no header
- * here carries one.
+ * why: a small copy of part of apps/web/lib/code/repo-host.ts's
+ * RepoHostAdapter, against the same REST APIs, because this worker cannot
+ * import apps/web's Next.js internals.
  */
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -48,7 +46,6 @@ function runConclusion(status: string, conclusion: string): PipelineConclusion {
   return 'other';
 }
 
-/** A workflow run as GitHub reports it: its conclusion, the workflow's name, the run's page and which attempt it is. */
 export async function readGitHubWorkflowRun(
   auth: AuthedFetch,
   target: RepoTarget,
@@ -57,7 +54,7 @@ export async function readGitHubWorkflowRun(
   conclusion: PipelineConclusion;
   name: string;
   url: string;
-  /** 1 for a first run; a re-run keeps the run's id and counts up. */
+  /** vendor: 1 for a first run; a re-run keeps the run's id and counts up. */
   attempt: number;
 } | null> {
   const response = await auth(
@@ -85,7 +82,7 @@ export async function getGitHubWorkflowRunConclusion(
   return (await readGitHubWorkflowRun(auth, target, runId))?.conclusion ?? null;
 }
 
-/** A review as the host keeps it: lower-cased state (approved, changes_requested, commented, …). */
+/** invariant: the state is lower-cased (approved, changes_requested, commented, …). */
 export interface HostReview {
   state: string;
   reviewer: string;
@@ -93,7 +90,7 @@ export interface HostReview {
   url: string;
 }
 
-/** One submitted review of a pull request, read back from GitHub rather than taken from a delivery. */
+/** security: read back from GitHub rather than taken from a delivery. */
 export async function getGitHubReview(
   auth: AuthedFetch,
   target: RepoTarget,
@@ -135,22 +132,19 @@ export async function mergeGitHubPullRequest(
 const BITBUCKET_HEADERS: Record<string, string> = { Accept: 'application/json' };
 
 /**
- * Bitbucket has no single "get this pipeline" call keyed by commit —
- * pipelines are their own resource, keyed by uuid, and a webhook
- * delivery about a PR names a commit, not a pipeline uuid. Build
- * statuses (what Pipelines itself posts back to the commit as it runs)
- * are the resource actually keyed by commit, so this reads those
- * instead: any INPROGRESS status keeps the PR "running"; failing that,
- * any FAILED status is the conclusion; failing that, one or more
- * SUCCESSFUL statuses (and none pending) is "success". No statuses at
- * all reads as "pending" rather than guessing.
+ * vendor: Bitbucket has no single "get this pipeline" call keyed by commit.
+ * Pipelines are their own resource, keyed by uuid, and a webhook delivery
+ * about a PR names a commit, not a pipeline uuid. Build statuses (what
+ * Pipelines itself posts back to the commit as it runs) are the resource
+ * actually keyed by commit, so those are read instead.
+ *
+ * why: no statuses at all reads as "pending" rather than guessing.
  */
-/** Where a commit's build statuses stand, and when the last of them changed. */
 export interface BitbucketCommitStatus {
   conclusion: PipelineConclusion;
   /**
-   * The latest `updated_on` among the statuses ('' with none): what tells
-   * a second run on the same commit from the first.
+   * invariant: the latest `updated_on` among the statuses ('' with none). It
+   * tells a second run on the same commit from the first.
    */
   updatedOn: string;
 }
@@ -168,7 +162,7 @@ export async function readBitbucketCommitStatus(
   const body: unknown = await response.json().catch(() => null);
   const statuses = arr(rec(body).values).map(rec);
   const states = statuses.map((status) => text(status.state).toUpperCase());
-  // ISO timestamps from one host compare as text.
+  // why: ISO timestamps from one host compare as text.
   const updatedOn =
     statuses
       .map((status) => text(status.updated_on))
@@ -178,7 +172,6 @@ export async function readBitbucketCommitStatus(
   return { conclusion, updatedOn };
 }
 
-/** The states of a commit's build statuses, folded into one conclusion. */
 export function bitbucketConclusion(states: string[]): PipelineConclusion {
   if (states.length === 0) return 'pending';
   if (states.some((state) => state === 'INPROGRESS')) return 'running';
@@ -204,9 +197,11 @@ export async function mergeBitbucketPullRequest(
 }
 
 /**
- * Where one reviewer stands on a Bitbucket pull request, from the pull
- * request's own participants (Bitbucket keeps no review object): approved,
- * changes_requested, or null when they are not (or no longer) either.
+ * vendor: Bitbucket keeps no review object, so this reads the pull request's
+ * own participants.
+ *
+ * invariant: null when the reviewer has neither approved nor requested
+ * changes, or no longer does.
  */
 export async function getBitbucketReview(
   auth: AuthedFetch,
@@ -239,17 +234,16 @@ export async function getBitbucketReview(
   };
 }
 
-/** Where a pull request stands on its host, and who closed it. */
 export interface HostPullRequestState {
   state: 'open' | 'merged' | 'declined';
-  /** Who merged or declined it; empty while it is open or when the host does not say. */
+  /** invariant: empty while it is open or when the host does not say. */
   by: string;
-  /** Why it was declined, in the words of whoever declined it; empty when none were given. */
+  /** invariant: in the words of whoever declined it; empty when none were given. */
   reason: string;
   url: string;
 }
 
-/** A Bitbucket pull request's state, read back rather than taken from a delivery. */
+/** security: read back rather than taken from a delivery. */
 export async function readBitbucketPullRequestState(
   auth: AuthedFetch,
   target: RepoTarget,
@@ -264,7 +258,8 @@ export async function readBitbucketPullRequestState(
   const raw = text(record.state).toUpperCase();
   if (!raw) return null;
   return {
-    // A superseded pull request is closed without merging, as a declined one is.
+    // vendor: a superseded pull request is closed without merging, as a
+    // declined one is.
     state: raw === 'MERGED' ? 'merged' : raw === 'OPEN' ? 'open' : 'declined',
     by: text(rec(record.closed_by).display_name),
     reason: text(record.reason),
@@ -273,8 +268,7 @@ export async function readBitbucketPullRequestState(
 }
 
 /**
- * One comment on a Bitbucket pull request, read back, as the review it
- * is to a watching chat; null when it is gone or cannot be read.
+ * invariant: null when the comment is gone or cannot be read.
  */
 export async function getBitbucketComment(
   auth: AuthedFetch,

@@ -1,9 +1,3 @@
-/**
- * The bounds and names a script run is held to: what is refused before
- * anything is copied or spawned, how two inputs with one name are told
- * apart, and what a file a script wrote is staged as.
- */
-
 import {
   SCRIPT_CODE_MAX_CHARS,
   SCRIPT_DEFAULT_TIMEOUT_MS,

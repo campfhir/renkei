@@ -1,26 +1,16 @@
 /**
- * The chat's task tools — built in, offered in every chat and never
- * turned off: they act only on the chat's own task list (store.ts), never
- * an organization system, so they never ask for permission, are not on
- * the Preferences page's list of tools to allow or block, and work in a
- * temporary chat and under org read-only mode alike, as chat_compact does.
+ * why: built in, offered in every chat and never turned off. They act only on
+ * the chat's own task list (store.ts), never an organization system, so they
+ * never ask for permission, are not on the Preferences page's list of tools
+ * to allow or block, and work in a temporary chat and under org read-only
+ * mode alike, as chat_compact does.
  *
- *   chat_task_create    plan a task (optionally under a parent, after others)
- *   chat_task_update    progress, a note, a status, wording, dependencies
- *   chat_task_complete  finish one — completed, or failed — with its result
- *   chat_task_cancel    drop one (its open subtasks with it)
- *   chat_task_list      the plan as a tree
- *   chat_task_get       one task in full, result included
- *   chat_task_delete    remove one and its subtree
- *   chat_task_wait      suspend: end this turn, wake when tasks finish —
- *                       or, with no task to watch, when the time has passed
- *   chat_sleep          the same sleep under the name a model looks for
+ * invariant: a sub-agent gets all but the two that suspend
+ * (`subagentTaskTools`). It reports progress on the task it was given,
+ * records its steps as subtasks, and its report completes the task
+ * (chat-delegate.ts).
  *
- * A sub-agent gets all but the two that suspend (`subagentTaskTools`): it
- * reports progress on the task it was given, records its steps as
- * subtasks, and its report completes the task (chat-delegate.ts).
- *
- * The runner treats them as reads (`readOnly`) only in the sense that
+ * why: the runner treats them as reads (`readOnly`) only in the sense that
  * matters to it: they never ask and may run beside other calls.
  */
 
@@ -69,7 +59,7 @@ export const TASK_TOOL_NAMES = {
   sleep: 'chat_sleep',
 } as const;
 
-/** Whether a tool is one of these — the thread and the delegate tell them apart by name. */
+/** why: the thread and the delegate tell these tools apart by name. */
 export function isTaskTool(name: string): boolean {
   return Object.values(TASK_TOOL_NAMES).some((tool) => tool === name);
 }
@@ -85,7 +75,6 @@ const REF_LIST_SCHEMA = {
 
 const now = () => new Date();
 
-/** After a change: the task's line, what it unblocked, and a ping to any wait. */
 function changed(outcome: TaskOutcome, context: LocalToolContext, verb: string) {
   if (!outcome.ok) return errorResult(outcome.reason);
   if (outcome.finished.length > 0) wakeSoon(context.chatId);
@@ -382,7 +371,7 @@ function deleteTool(): LocalTool {
     async execute(input, context) {
       const deleted = await deleteTask(context.chatId, context.cipher, input.task);
       if (!deleted.ok) return errorResult(deleted.reason);
-      // A wait on these tasks now watches nothing: it fires as 'gone'.
+      // why: a wait on these tasks now watches nothing; it fires as 'gone'.
       wakeSoon(context.chatId);
       return textResult(`Deleted ${deleted.deleted.map(taskRef).join(', ')}.`);
     },
@@ -396,12 +385,11 @@ function eventsOf(value: unknown): WaitEvent[] | null {
   return events.length > 0 ? events : null;
 }
 
-/** A number the model gave, or null when it gave none. */
 function minutesOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-/** Minutes as the wait's seconds: a minute at least, a day at most. */
+/** invariant: a minute at least, a day at most. */
 function waitSeconds(minutes: number): number {
   return Math.round(Math.max(60, Math.min(WAIT_MAX_SECONDS, minutes * 60)));
 }
@@ -411,7 +399,6 @@ function minutesText(seconds: number): string {
   return `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
 }
 
-/** What the model said it is waiting for, as one short line; null when it said nothing. */
 function reasonOf(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const line = value.replace(/\s+/g, ' ').trim();
@@ -426,7 +413,7 @@ const REASON_SCHEMA = {
     'What you are waiting for, in a few words the person reads beside the sleep ("the staging pipeline", "the deployment to finish").',
 };
 
-/** Suspend on the clock alone: a wait that watches no task, so only its deadline wakes the chat. */
+/** invariant: a sleep watches no task, so only its deadline wakes the chat. */
 async function sleep(context: LocalToolContext, minutes: number, reason: string | null) {
   const timeoutSeconds = waitSeconds(minutes);
   await suspendOnTasks({
@@ -534,7 +521,10 @@ function waitTool(): LocalTool {
   };
 }
 
-/** chat_task_wait's sleep under its own name: a model that wants to sleep looks for one. */
+/**
+ * why: chat_task_wait's sleep under its own name, because a model that wants
+ * to sleep looks for one.
+ */
 function sleepTool(): LocalTool {
   return {
     def: {
@@ -561,7 +551,6 @@ function sleepTool(): LocalTool {
   };
 }
 
-/** Every task tool, for the chat's own turn. */
 export function taskTools(): LocalTool[] {
   return [
     createTool(),
@@ -576,7 +565,7 @@ export function taskTools(): LocalTool[] {
   ];
 }
 
-/** What a sub-agent gets: all but the two that suspend — a sub-agent has no turn to suspend. */
+/** why: a sub-agent has no turn to suspend, so it gets all but the two that suspend. */
 export function subagentTaskTools(): LocalTool[] {
   return taskTools().filter(
     (tool) => tool.def.name !== TASK_TOOL_NAMES.wait && tool.def.name !== TASK_TOOL_NAMES.sleep

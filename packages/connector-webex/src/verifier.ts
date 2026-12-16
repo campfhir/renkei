@@ -1,16 +1,14 @@
 /**
- * The WebEx connector's verifyAccess implementation (connector data
- * contract item #5; RENKEI.md Decision #18).
- *
- * A WebEx message's access rule IS its room's membership, so the ref
- * encodes the room — `${roomId}/${messageId}` — and verification asks
- * WebEx, live, whether the requesting user is currently a member. One
- * membership call covers every ref in the same room: that is deduplication
- * of identical object-level checks, not a weakening of them, since every
+ * security: a WebEx message's access rule is its room's membership
+ * (connector data contract item #5; RENKEI.md Decision #18), so the ref
+ * encodes the room, `${roomId}/${messageId}`, and verification asks WebEx,
+ * live, whether the requesting user is currently a member. One membership
+ * call covers every ref in the same room: that is deduplication of
+ * identical object-level checks, not a weakening of them, since every
  * message in a room shares exactly this rule.
  *
- * Everything unresolvable — a malformed ref, an API failure — denies, per
- * the gate's default-deny contract.
+ * security: everything unresolvable (a malformed ref, an API failure)
+ * denies, per the gate's default-deny contract.
  */
 
 import type { AccessVerifier, SourceRef, VerifyContext } from '@renkei/gates';
@@ -46,7 +44,7 @@ export function createWebexAccessVerifier(
       const allowedRooms = new Set<string>();
       await Promise.all(
         [...rooms].map(async (roomId) => {
-          // Unverifiable room → its messages stay denied.
+          // security: an unverifiable room's messages stay denied.
           try {
             const member = await client.isRoomMember(roomId, userEmail);
             if (member.ok && member.val) allowedRooms.add(roomId);
@@ -75,9 +73,9 @@ export function createWebexAccessVerifier(
 }
 
 /**
- * The user-token variant: no bot exists, so membership is asked with the
- * REQUESTING user's own client, resolved per call by email. No grant on
- * file → no client → every webex ref stays denied, the gate's default.
+ * security: no bot exists, so membership is asked with the requesting
+ * user's own client, resolved per call by email. No grant on file means no
+ * client, and every webex ref stays denied, the gate's default.
  */
 export function createWebexUserAccessVerifier(
   clientFor: (userEmail: string) => Promise<Pick<WebexClient, 'isRoomMember'> | null>

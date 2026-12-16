@@ -1,25 +1,20 @@
 /**
- * renkei_get_preferences and renkei_set_preferences — the person's own
- * preferences, read and changed from a chat: appearance (theme, the
- * line-number gutter), voice, the image model, the tours, chat archiving,
- * notifications, and the toolsets a new chat and a new code space start
- * with.
+ * security: strictly the person's own: the subject is the turn's, never an
+ * input.
  *
- * Strictly the person's own: the subject is the turn's, never an input.
- * A change goes through the same reader and writer the Preferences page
- * uses (lib/preferences/documents.ts, tool-prefs.ts), so nothing can be
- * saved here that the page would refuse, and it is an act — the chat asks
- * before it runs unless the person said always.
+ * invariant: a change goes through the same reader and writer the Preferences
+ * page uses, so nothing can be saved here that the page would refuse. It is an
+ * act: the chat asks before it runs unless the person said always.
  *
- * One document is read here and never written: which tools a chat may run
- * without asking (permission-prefs.ts). A model that could put itself on
- * that list would be answering its own permission question; that choice
- * stays on the Preferences page and the permission card.
+ * security: which tools a chat may run without asking (permission-prefs.ts) is
+ * read here and never written. A model that could put itself on that list would
+ * be answering its own permission question; that choice stays on the
+ * Preferences page and the permission card.
  *
- * A change is announced on the turn's stream (emitPreferencesChanged), so
- * the page the person is looking at re-renders what the preference
- * decides — dark mode, the gutter, the default toolset — as the tool
- * returns (lib/preferences-events.ts), not on their next full load.
+ * why: a change is announced on the turn's stream (emitPreferencesChanged), so
+ * the page the person is looking at re-renders what the preference decides
+ * (dark mode, the gutter, the default toolset) as the tool returns, not on
+ * their next full load.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -38,7 +33,7 @@ import { markdownLink } from './shared';
 export const GET_PREFERENCES_TOOL = 'renkei_get_preferences';
 export const SET_PREFERENCES_TOOL = 'renkei_set_preferences';
 
-/** The name the default toolsets go by, here and in the change event. */
+/** invariant: the same name here and in the change event. */
 export const DEFAULT_TOOLS_DOCUMENT = 'defaultTools';
 
 const DEFAULTS_KINDS: readonly ToolDefaultsKind[] = ['chat', 'code'];
@@ -59,7 +54,7 @@ async function getPreferences(input: Record<string, unknown>, context: LocalTool
     readDefaultTools(context.subject),
     getChatToolPermissionPrefs(context.subject, { fresh: true }),
   ]);
-  // The notification grid is long; it rides along only when asked for.
+  // why: the notification grid is long; it rides along only when asked for.
   const { notifications, ...rest } = documents;
   const shown = {
     ...rest,
@@ -81,7 +76,6 @@ async function getPreferences(input: Record<string, unknown>, context: LocalTool
 
 type DefaultsChange = { kind: ToolDefaultsKind; connectors: string[] | null };
 
-/** The `defaultTools` part of a change, checked against what this person can offer a chat. */
 async function readDefaultsChange(
   raw: unknown,
   subject: string
@@ -145,7 +139,7 @@ async function setPreferences(input: Record<string, unknown>, context: LocalTool
       'Which tools run without asking is not changed from a chat. The person sets it on the Preferences page, or with "Always allow" on a permission card.'
     );
   }
-  // Everything is read and checked before anything is written.
+  // invariant: everything is read and checked before anything is written.
   const defaults =
     defaultsRaw === undefined ? null : await readDefaultsChange(defaultsRaw, context.subject);
   if (defaults && !defaults.ok) return errorResult(`${defaults.error} Nothing was saved.`);
@@ -169,7 +163,8 @@ async function setPreferences(input: Record<string, unknown>, context: LocalTool
         change.kind
       );
       if (!written.ok) {
-        // What the earlier documents saved still moved: say so on the stream.
+        // why: what the earlier documents saved still moved, so the stream says
+        // so.
         if (changed.length > 0) context.emitPreferencesChanged?.({ documents: changed });
         return errorResult(
           `The default tools for ${change.kind === 'code' ? 'code spaces' : 'new chats'} could not be saved. Tell the person it failed${changed.length > 0 ? `; ${changed.join(', ')} was saved` : ''}.`

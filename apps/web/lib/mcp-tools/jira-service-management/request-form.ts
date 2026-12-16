@@ -1,24 +1,21 @@
 /**
- * A request type's form, as the create card and the create tool both need it.
+ * vendor: `GET …/requesttype/{id}/field` is the authority on which fields a
+ * `jsm_create_request` can carry and which of them it must carry.
  *
- * `GET …/requesttype/{id}/field` is the authority on which fields a
- * `jsm_create_request` can carry and which of them it MUST carry. The
- * preview reads it to decide which rows the card shows (every required
- * field, plus any optional one the caller supplied or that is a pick list
- * worth offering), and the create handler reads it again to shape what the
- * card handed back.
- *
- * People never see ids. A pick list's rows carry `{ label, value: id }`; the
- * card shows the label and the card's hidden state (`confirmArgs`) holds the
- * id the API wants. The tool also accepts a label where an id belongs (a
- * model that read `jsm_get_request_type_fields` says "High", not "3"), and
- * `shapeFormValue` resolves it, the way components already were.
+ * invariant: people never see ids. A pick list's rows carry `{ label, value: id
+ * }`; the card shows the label and the card's hidden state (`confirmArgs`)
+ * holds the id the API wants. The tool also accepts a label where an id belongs
+ * (a model that read `jsm_get_request_type_fields` says "High", not "3"), and
+ * `shapeFormValue` resolves it.
  */
 
 import { matchComponents, type ComponentOption } from './components';
 import { isRecord } from '@renkei/guards';
 
-/** Fields the create already has an argument of its own for, or cannot take. */
+/**
+ * invariant: fields the create already has an argument of its own for, or
+ * cannot take.
+ */
 const HANDLED_ELSEWHERE = new Set([
   'summary',
   'description',
@@ -34,9 +31,15 @@ export interface FormField {
   fieldId: string;
   name: string;
   required: boolean;
-  /** `jiraSchema.type`: string, number, date, option, array, user, priority, … */
+  /**
+   * vendor: `jiraSchema.type`: string, number, date, option, array, user,
+   * priority, …
+   */
   type: string;
-  /** `jiraSchema.items` for an array: option, component, version, user, string. */
+  /**
+   * vendor: `jiraSchema.items` for an array: option, component, version, user,
+   * string.
+   */
   itemType: string;
   options: ComponentOption[];
 }
@@ -45,7 +48,7 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** The form's fields in the shape this module works with; invisible ones dropped. */
+/** invariant: invisible fields are dropped. */
 export function describeForm(fields: readonly unknown[]): FormField[] {
   const out: FormField[] = [];
   for (const entry of fields) {
@@ -73,7 +76,6 @@ export function formFieldOf(form: readonly FormField[], fieldId: string): FormFi
   return form.find((field) => field.fieldId === fieldId);
 }
 
-/** True when the value is something a person or model actually filled in. */
 export function isFilled(value: unknown): boolean {
   if (value === undefined || value === null) return false;
   if (typeof value === 'string') return value.trim() !== '';
@@ -82,10 +84,10 @@ export function isFilled(value: unknown): boolean {
 }
 
 /**
- * Required fields the form insists on that nothing supplied. `supplied`
- * holds the ids of fields the handler has a value for from any source
- * (its own arguments included), so summary/description/components/priority
- * and the like are judged by the caller rather than guessed at here.
+ * invariant: `supplied` holds the ids of fields the handler has a value for
+ * from any source (its own arguments included), so summary, description,
+ * components, priority and the like are judged by the caller rather than
+ * guessed at here.
  */
 export function missingRequired(
   form: readonly FormField[],
@@ -119,10 +121,8 @@ export function describeMissing(fields: readonly FormField[]): string {
 export type Shaped = { ok: true; value: unknown } | { ok: false; reason: string };
 
 /**
- * One form value, shaped the way `requestFieldValues` wants it.
- *
- * `value` may be a label or an id (the card sends ids; a model may send
- * either). `resolveUser` turns an email or name into an accountId.
+ * invariant: `value` may be a label or an id (the card sends ids; a model may
+ * send either). `resolveUser` turns an email or name into an accountId.
  */
 export async function shapeFormValue(
   field: FormField,
@@ -135,7 +135,8 @@ export async function shapeFormValue(
   const options = async (): Promise<Shaped> => {
     const matched = matchComponents(given, field.options);
     if (field.options.length === 0) {
-      // No list to check against: trust a numeric id, otherwise send a name.
+      // why: with no list to check against, a numeric id is trusted and
+      // anything else is sent as a name.
       const items = given.map((entry) => (/^\d+$/.test(entry) ? { id: entry } : { name: entry }));
       return { ok: true, value: items };
     }
@@ -187,14 +188,13 @@ export async function shapeFormValue(
       }
       return { ok: true, value: given };
     default:
-      // A string-ish field with a closed list (a select the schema calls
-      // string) still takes the option's id.
+      // vendor: a string-ish field with a closed list (a select the schema
+      // calls string) still takes the option's id.
       if (field.options.length > 0) return single(await options());
       return { ok: true, value: typeof value === 'string' ? value : given.join(', ') };
   }
 }
 
-/** What the card edits a field with: a pick list, a checkbox group, or text. */
 export function controlFor(field: FormField): {
   kind: 'select' | 'chips' | 'number' | 'text' | 'text-array';
   options: { label: string; value: string }[];
@@ -209,7 +209,7 @@ export function controlFor(field: FormField): {
   return { kind: 'text', options: [] };
 }
 
-/** The ids behind what was supplied, so the card's controls start on them. */
+/** why: the card's controls start on the ids behind what was supplied. */
 function initialValue(field: FormField, raw: unknown): string | string[] {
   const list = (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw]).map(
     (entry) => String(entry).trim()
@@ -231,7 +231,6 @@ export interface CardRow {
   };
 }
 
-/** The label a card shows for what was supplied for a field. */
 function shown(field: FormField, raw: unknown): string {
   const list = (Array.isArray(raw) ? raw : raw === undefined || raw === null ? [] : [raw])
     .map((entry) => String(entry).trim())
@@ -242,14 +241,12 @@ function shown(field: FormField, raw: unknown): string {
 }
 
 /**
- * The card rows the form asks for.
- *
- * Shown: every required field the create has no argument for; components and
- * priority whenever the form carries them (a pick list, so the person can
- * choose even when nobody asked); and any other optional field the caller
- * already supplied. Each is editable, with its path into `confirmArgs` —
- * `components`/`priority` are their own arguments, everything else lives
- * under `formFields`.
+ * invariant: shown are every required field the create has no argument for;
+ * components and priority whenever the form carries them (a pick list, so the
+ * person can choose even when nobody asked); and any other optional field the
+ * caller already supplied. Each is editable, with its path into `confirmArgs`:
+ * `components`/`priority` are their own arguments, everything else lives under
+ * `formFields`.
  */
 export function formCardRows(
   form: readonly FormField[],

@@ -51,7 +51,7 @@ const fixture = {
   ],
 };
 
-/** A schedule without its created_at, which a fresh row takes from now(). */
+/** why: a fresh row takes its created_at from now(). */
 function settled(record: BatchJobScheduleRecord | undefined) {
   if (!record) return record;
   const { createdAt: _createdAt, ...rest } = record;

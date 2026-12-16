@@ -1,11 +1,9 @@
 import { adfToMarkdown } from './adf';
 import { isBlankMarkdown, markdownToAdf } from './markdown';
 
-/** The node types in document order, for asserting block structure. */
 const blockTypes = (markdown: string): string[] =>
   markdownToAdf(markdown).content.map((node) => node.type);
 
-/** First paragraph's inline nodes, as `[text, marks]` pairs. */
 const inlineOf = (markdown: string) => {
   const [first] = markdownToAdf(markdown).content;
   return (first?.content ?? []).map((node) => [
@@ -52,9 +50,10 @@ describe('markdownToAdf', () => {
   });
 
   it('restores an escape inside a fence to the bare character', () => {
-    // Masking happens before blocks are split, so a backslash-escape inside a
-    // fence yields the character it escaped rather than both. Only the escapable
-    // set is affected — `C:\path` survives intact, as the test above shows.
+    // why: masking happens before blocks are split, so a backslash-escape
+    // inside a fence yields the character it escaped rather than both. Only the
+    // escapable set is affected: `C:\path` survives intact, as the test above
+    // shows.
     const [block] = markdownToAdf('```\nselect \\* from t;\n```').content;
     expect(block?.content?.[0]?.text).toBe('select * from t;');
   });
@@ -85,8 +84,8 @@ describe('markdownToAdf', () => {
     });
 
     it('closes on the last delimiter of a run', () => {
-      // The bug the negative lookahead exists for: without it this captures
-      // "bold *and italic" and leaves a stray asterisk behind.
+      // why: the bug the negative lookahead exists for: without it this
+      // captures "bold *and italic" and leaves a stray asterisk behind.
       expect(inlineOf('**bold *and italic***')).toEqual([
         ['bold ', ['strong']],
         ['and italic', ['strong', 'em']],
@@ -123,7 +122,7 @@ describe('markdownToAdf', () => {
     });
 
     it('survives recursion into a blockquote', () => {
-      // Restoring is positional, not sequential: an earlier implementation
+      // why: restoring is positional, not sequential: an earlier implementation
       // desynchronised here and restored the wrong characters.
       const [quote] = markdownToAdf('> \\*one\\* and \\_two\\_').content;
       expect(quote?.content?.[0]?.content?.[0]?.text).toBe('*one* and _two_');
@@ -153,8 +152,8 @@ describe('markdownToAdf', () => {
     });
 
     it('collapses an empty wrapper item into its nested list', () => {
-      // A model faking a section label. Rendered literally this is an empty
-      // numbered row with "Request" demoted a level — Jira shows "1." over
+      // why: a model faking a section label. Rendered literally this is an
+      // empty numbered row with "Request" demoted a level: Jira shows "1." over
       // "a. Request".
       const [list] = markdownToAdf('1. \n   1. Request').content;
       expect(list?.type).toBe('orderedList');

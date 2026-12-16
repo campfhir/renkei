@@ -1,13 +1,11 @@
 /**
- * One delta round's routing, per resource kind.
- *
- * The inbox row is a trigger feed, not an index: a 'msg' entry publishes
- * the `mail.received` domain event (and only for genuinely new mail) and
- * writes nothing anywhere else, with or without an embedding provider. A
- * lingering `me/events` or To Do row is never polled: calendar and tasks
- * left the index (migrations 135 and 137). Nothing in this handler may
- * touch the embedding queue or the embeddings endpoint — the module does
- * not even import them.
+ * invariant: the inbox row is a trigger feed, not an index: a 'msg' entry
+ * publishes the `mail.received` domain event (and only for genuinely new
+ * mail) and writes nothing anywhere else, with or without an embedding
+ * provider. A lingering `me/events` or To Do row is never polled: calendar
+ * and tasks left the index (migrations 135 and 137). Nothing in this
+ * handler may touch the embedding queue or the embeddings endpoint; the
+ * module does not even import them.
  */
 
 jest.mock('@renkei/connector-microsoft', () => ({
@@ -47,7 +45,6 @@ const {
 const ROW_ID = '00000000-0000-4000-8000-000000000001';
 const TODO_ROW_ID = '00000000-0000-4000-8000-000000000002';
 
-/** The test's database, holding the subscription rows a round writes its cursor to. */
 const db = useTestDataStore();
 
 async function seedRows(): Promise<void> {
@@ -147,7 +144,7 @@ describe('runSubscriptionSync — the inbox is a trigger feed, not an index', ()
   });
 
   it('wakes bots without consulting the knowledge layer at all', async () => {
-    // The trigger used to ride the indexing path and died with it when the
+    // why: the trigger used to ride the indexing path and died with it when the
     // knowledge layer was off. Mail is not indexed, so the handler no longer
     // imports the embedding provider or the embedding queue: the round
     // publishes and nothing else.
@@ -159,7 +156,7 @@ describe('runSubscriptionSync — the inbox is a trigger feed, not an index', ()
   });
 
   it('publishes nothing on a cursorless (rebuild) round, and never purges', async () => {
-    // A fresh series replays the whole mailbox: none of it "arrives".
+    // why: a fresh series replays the whole mailbox: none of it "arrives".
     mockRunDeltaRound.mockResolvedValue(ok({ items: [messageEntry()], deltaLink: 'delta-1' }));
 
     await runSubscriptionSync(access(), { ...inboxRow(), delta_link: null });

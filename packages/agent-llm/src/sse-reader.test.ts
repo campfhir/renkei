@@ -1,10 +1,3 @@
-/**
- * The reader's promises: framing survives arbitrary chunk boundaries
- * (including a multi-byte character split in two), multi-line data joins
- * with newlines, comments are dropped, and a silent stream is reported as
- * idle rather than waited on forever.
- */
-
 import { IdleTimeoutError, readSseEvents, type SseEvent } from './sse-reader';
 
 function streamOf(chunks: (string | Uint8Array)[]): ReadableStream<Uint8Array> {
@@ -48,7 +41,7 @@ describe('readSseEvents', () => {
 
   it('decodes a multi-byte character split between chunks', async () => {
     const bytes = new TextEncoder().encode('data: héllo\n\n');
-    const cut = 8; // inside the two-byte "é"
+    const cut = 8; // why: inside the two-byte "é"
     const events = await collect(streamOf([bytes.slice(0, cut), bytes.slice(cut)]));
     expect(events[0].data).toBe('héllo');
   });
@@ -56,7 +49,7 @@ describe('readSseEvents', () => {
   it('throws IdleTimeoutError when no chunk arrives within idleMs', async () => {
     const stream = new ReadableStream<Uint8Array>({
       start() {
-        // Never enqueues, never closes.
+        // why: never enqueues, never closes, so the stream stays silent.
       },
     });
     await expect(collect(stream, 20)).rejects.toBeInstanceOf(IdleTimeoutError);

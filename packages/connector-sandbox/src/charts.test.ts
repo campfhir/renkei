@@ -1,9 +1,3 @@
-/**
- * The chart request vocabulary: defaults filled in, every field bounded
- * to its known words or range, a PDF never transparent, and a filename
- * that always ends in the format's own extension.
- */
-
 import { CHART_SOURCE_MAX_CHARS, chartFilename, chartMediaType, parseChartRequest } from './charts';
 
 describe('parseChartRequest', () => {

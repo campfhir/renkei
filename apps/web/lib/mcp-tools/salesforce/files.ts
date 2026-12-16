@@ -1,18 +1,15 @@
 /**
- * The salesforce_ file tools: a record's files to and from the caller's
- * sandbox scratch space, server to server — the bytes never pass through
- * the model (the WebEx/OnBase attachment shape; docs/sandbox-connector-design.md).
+ * security: a record's files go to and from the caller's sandbox scratch
+ * space server to server, and the bytes never pass through the model
+ * (docs/sandbox-connector-design.md). A file linked to a record of an
+ * object the connector hides is refused, whichever way it is reached.
  *
- * Salesforce Files: a ContentDocument is the file, each ContentVersion one
- * version of it (VersionData the bytes), and ContentDocumentLink ties a
- * document to the records it is shared with. salesforce_download_file
- * stages a file's latest version — one named by id, or each file on a
- * record — and salesforce_attach_file inserts a ContentVersion from a
- * staged file, published to the first record named and linked to the rest.
+ * vendor: a ContentDocument is the file, each ContentVersion one version
+ * of it (VersionData the bytes), and ContentDocumentLink ties a document
+ * to the records it is shared with.
  *
- * A file linked to a record of an object the connector hides is refused,
- * whichever way it is reached. Registered only where the deployment runs a
- * sandbox worker: without one there is nowhere to put the bytes.
+ * why: registered only where the deployment runs a sandbox worker, since
+ * without one there is nowhere to put the bytes.
  */
 
 import { z } from 'zod';
@@ -47,8 +44,8 @@ import { resolveRef } from './records';
 import { limitField, objectField, recordField, recordRefField } from './fields';
 
 /**
- * Salesforce's REST insert takes VersionData as base64 inside JSON, whose
- * request limit puts the file itself at about 37.5 MB.
+ * vendor: Salesforce's REST insert takes VersionData as base64 inside JSON,
+ * whose request limit puts the file itself at about 37.5 MB.
  */
 export const MAX_SALESFORCE_UPLOAD_BYTES = 37_500_000;
 
@@ -72,7 +69,7 @@ function versionOf(row: Record<string, unknown>): FileVersion {
 
 const VERSION_FIELDS = 'Id, ContentDocumentId, Title, FileExtension, ContentSize';
 
-/** A file's latest version, by a ContentDocument (069) or ContentVersion (068) id. */
+/** vendor: a ContentDocument id starts 069, a ContentVersion id 068. */
 async function versionById(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -96,7 +93,6 @@ async function versionById(
   return row ? versionOf(row) : `No file ${id} is visible to your Salesforce user.`;
 }
 
-/** Why the policy keeps a file away (it is linked to a hidden object's record), or null. */
 async function hiddenByLinks(
   context: MCPToolContext,
   access: SalesforceAccess,
@@ -119,7 +115,6 @@ async function hiddenByLinks(
   return null;
 }
 
-/** A name the scratch space accepts, from the file's title and extension. */
 function stagedName(version: FileVersion, ordinal: number): string {
   const base = version.title.replace(/[/\\\0]/g, '_');
   const named =
@@ -150,8 +145,8 @@ export function registerFileTools(
         'files on it, newest first. Each staged file answers with an id: sandbox_read_file ' +
         'extracts its text, sandbox_send_to_upload forwards it to another connector, and ' +
         'salesforce_attach_file attaches it to another record. Staged files expire after a day.',
-      // Writes to the caller's scratch space, never to Salesforce — but it
-      // is a write, so org read-only mode disables it.
+      // why: it writes to the caller's scratch space, never to Salesforce, but
+      // that is a write, so org read-only mode disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         file: z

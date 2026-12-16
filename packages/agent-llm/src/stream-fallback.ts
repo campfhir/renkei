@@ -1,10 +1,8 @@
 /**
- * One call site for "give me the answer as it arrives": uses the
- * provider's `stream()` when it has one and otherwise runs `complete()`
- * and replays the finished response as the same events. The chat's turn
- * runner only ever calls this, so a provider without streaming (a test
- * double, a future adapter landed request/response first) still produces
- * a correct — merely unanimated — turn.
+ * why: the chat's turn runner only ever calls this, so a provider without
+ * streaming (a test double, a future adapter landed request/response first)
+ * still produces a correct, merely unanimated, turn: `complete()` runs and the
+ * finished response is replayed as the same events.
  */
 
 import { ok } from '@campfhir/safe-functions/helpers';
@@ -42,8 +40,8 @@ export async function streamOrComplete(
         }
         break;
       default:
-        // tool_use (input already parsed), redacted_thinking, documents:
-        // the skeleton IS the block.
+        // invariant: for tool_use (input already parsed), redacted_thinking and
+        // documents the skeleton is the whole block.
         onEvent({ type: 'block_start', index, block });
     }
     onEvent({ type: 'block_stop', index });

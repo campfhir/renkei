@@ -1,6 +1,6 @@
 /**
- * The projection's contract: five gates, applied org → roles → audience →
- * provisioning → user, each only ever narrowing. These tests are the registry's spec.
+ * invariant: five gates, applied org → roles → audience → provisioning → user,
+ * each only ever narrowing.
  */
 
 import { createProjection, spaceCapabilities, OPEN_ORG_POLICY } from './index';
@@ -136,8 +136,8 @@ describe('spaceCapabilities', () => {
   });
 
   it('a restricted connector exposes nothing to a caller outside its audience', () => {
-    // The gate that turns "hide the card" into a real restriction: outside
-    // the audience, reads and acts alike are never registered.
+    // security: the gate that turns "hide the card" into a real restriction:
+    // outside the audience, reads and acts alike are never registered.
     const projection = createProjection(
       { ...OPEN_ORG_POLICY, restrictedConnectors: ['webex'] },
       { ...EVERYTHING, allowedConnectors: [] }
@@ -158,7 +158,7 @@ describe('spaceCapabilities', () => {
   });
 
   it('omitting allowedConnectors closes every restricted connector', () => {
-    // The fail-closed default: a caller whose audience could not be
+    // security: the fail-closed default: a caller whose audience could not be
     // resolved is outside every audience.
     const projection = createProjection(
       { ...OPEN_ORG_POLICY, restrictedConnectors: ['webex'] },

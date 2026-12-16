@@ -1,6 +1,6 @@
 /**
- * Utility functions for working with OIDC roles.
- * Roles are stored as comma-separated strings in cookies but used as Sets in code.
+ * invariant: roles are stored as a comma-separated string in the cookie but
+ * used as a Set in code.
  */
 
 export function parseRolesFromCookie(rolesStr: string | undefined): Set<string> {
@@ -13,16 +13,11 @@ export function parseRolesFromCookie(rolesStr: string | undefined): Set<string> 
   );
 }
 
-/**
- * Check if a role set has any of the required roles.
- */
 export function hasAnyRole(userRoles: Set<string>, requiredRoles: string[]): boolean {
   return requiredRoles.some((role) => userRoles.has(role));
 }
 
-/**
- * Get the primary role from a set (for display purposes).
- */
+/** invariant: the primary role is for display purposes. */
 export function getPrimaryRole(userRoles: Set<string>): string | null {
   return userRoles.size > 0 ? Array.from(userRoles)[0] : null;
 }

@@ -1,32 +1,24 @@
 /**
- * The sandbox_browser_* tools — a headless browser an agent drives from
- * inside its scratch space (apps/worker-sandbox/src/browser.ts), for the
- * pages no Renkei connector reaches: a vendor portal, a public status
- * page, a form that only exists on the web.
+ * why: a headless browser an agent drives from inside its scratch space, for
+ * the pages no Renkei connector reaches: a vendor portal, a public status page,
+ * a form that only exists on the web. sandbox_browser_run folds several actions
+ * into one call when the model already has every ref it needs, so a form is one
+ * round trip instead of five.
  *
- * The shape is deliberately the same as every other sandbox verb — one
- * named, bounded thing the WORKER does — applied to a page:
+ * invariant: a snapshot is not HTML: it is the headings, text and interactive
+ * elements a person would see, each control carrying a short [eN] ref the
+ * worker stamped on the live page. Each caller gets their own isolated browser
+ * context (cookies, storage, tabs) scoped by (tenantId, subject) exactly like
+ * their staged files; it closes itself after ten idle minutes. Screenshots are
+ * staged as ordinary scratch-space files (same TTL, same quota), so they can be
+ * sent onward with sandbox_send_to_upload.
  *
- *   navigate → read the snapshot → act on an element by its [eN] ref →
- *   read the snapshot the action answers with → ...
- *
- * sandbox_browser_run folds several of those actions into one call (fill,
- * select, scroll, wait, submit) when the model already has every ref it
- * needs, so a form is one round trip instead of five.
- *
- * A snapshot is not HTML: it is the headings, text and interactive
- * elements a person would see, each control carrying a short ref the
- * worker stamped on the live page. Every action takes a ref, never a CSS
- * selector and never a script, so nothing the model writes is ever
- * evaluated in the page. Each caller gets their own isolated browser
- * context (cookies, storage, tabs) scoped by (tenantId, subject) exactly
- * like their staged files; it closes itself after ten idle minutes.
- *
- * Egress is the worker's concern, not this file's: Chromium runs behind a
- * loopback proxy that refuses private and internal addresses for every
- * connection a page makes, and top-level navigation is https-only.
- * Screenshots are staged as ordinary scratch-space files (same TTL, same
- * quota), so they can be sent onward with sandbox_send_to_upload.
+ * security: every action takes a ref, never a CSS selector and never a script,
+ * so nothing the model writes is ever evaluated in the page. Egress is the
+ * worker's concern (apps/worker-sandbox/src/browser.ts), not this file's:
+ * Chromium runs behind a loopback proxy that refuses private and internal
+ * addresses for every connection a page makes, and top-level navigation is
+ * https-only.
  */
 
 import { z } from 'zod';
@@ -108,7 +100,7 @@ const typeFields = {
   submit: z.boolean().optional().describe('Press Enter after typing (default false).'),
 };
 
-/** One sandbox_browser_run step; mirrors the single verbs one for one. */
+/** invariant: mirrors the single verbs one for one. */
 const stepSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('navigate'), url: z.string().url() }),
   z.object({ kind: z.literal('click'), ref: refField }),
@@ -402,7 +394,7 @@ export function registerSandboxBrowserTools(server: McpServer, context: MCPToolC
     async (args: Record<string, unknown>) => {
       const target = targetOf(context);
       if (typeof target === 'string') return errText(target);
-      // Cast: the zod schema above already validated the shape.
+      // why: the zod schema above already validated the shape.
       // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
       const steps = (Array.isArray(args.steps) ? args.steps : []) as WireBrowserStep[];
       const ran = await sbBrowserRun(target, { steps, maxChars: maxCharsOf(args) });

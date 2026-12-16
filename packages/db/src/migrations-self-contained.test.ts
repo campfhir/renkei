@@ -1,13 +1,14 @@
 /**
- * A migration runs where the workspace does not: scripts/build-migrations.js
- * compiles each numbered migration on its own (`bundle: false`), and the
- * migrate image (docker/Dockerfile, `migrate`) ships those files with the
- * database package's installed dependencies and nothing else. A
- * `@renkei/*` workspace package is TypeScript source the image does not
- * hold, so a migration importing one fails to start with "Cannot find
- * module" — after every test passed. Migrations import `kysely`, Node
- * built-ins, or a published package @renkei/db depends on; anything shared
- * they need, they keep a copy of.
+ * why: a migration runs where the workspace does not:
+ * scripts/build-migrations.js compiles each numbered migration on its own
+ * (`bundle: false`), and the migrate image (docker/Dockerfile, `migrate`) ships
+ * those files with the database package's installed dependencies and nothing
+ * else. A `@renkei/*` workspace package is TypeScript source the image does not
+ * hold, so a migration importing one fails to start with "Cannot find module",
+ * after every test passed.
+ *
+ * invariant: migrations import `kysely`, Node built-ins, or a published package
+ * @renkei/db depends on; anything shared they need, they keep a copy of.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';

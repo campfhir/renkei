@@ -1,14 +1,11 @@
 /**
- * What a reply's Copy puts on the clipboard. Pure; the button lives in
- * message-list.tsx.
+ * why: by default only the prose is copied: what most people copy a reply for
+ * is the answer, not the work behind it. With `toolCalls` the calls the reply
+ * made are copied too, in order between the prose, so a person can paste the
+ * whole exchange into a bug report or another chat.
  *
- * By default only the prose: what most people copy a reply for is the
- * answer, not the work behind it. With `toolCalls` the calls the reply
- * made are copied too, in order between the prose, each as its name, its
- * input and its result in fences — so a person can paste the whole
- * exchange into a bug report or another chat; with context, the prompt
- * that asked for the reply comes first. Thinking is never copied: it is
- * the model's scratch work, folded away on screen for that reason.
+ * invariant: thinking is never copied. It is the model's scratch work, folded
+ * away on screen for that reason.
  */
 
 import type { Segment, WorkStep } from './segment';
@@ -20,7 +17,6 @@ export interface CopyOptions {
   toolCalls?: boolean;
 }
 
-/** The reply's calls, in order, wherever segment() put them. */
 export function replyCalls(segments: Segment[]): Call[] {
   const calls: Call[] = [];
   for (const part of segments) {
@@ -66,7 +62,7 @@ function inputText(input: unknown): string {
   }
 }
 
-/** A fence one backtick longer than any run inside, so content can't close it early. */
+/** why: one backtick longer than any run inside, so content cannot close the fence early. */
 function fence(text: string, lang: string): string {
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   const ticks = '`'.repeat(Math.max(3, longest + 1));
@@ -74,9 +70,8 @@ function fence(text: string, lang: string): string {
 }
 
 /**
- * A prompt's text as the person wrote it: the attachment excerpts that
- * ride inside it for the model are left out — the person sees chips for
- * those, and a copy is of what they typed.
+ * why: the attachment excerpts that ride inside a prompt for the model are left
+ * out. The person sees chips for those, and a copy is of what they typed.
  */
 export function promptText(message: ChatMessageView): string {
   return message.blocks
@@ -87,12 +82,13 @@ export function promptText(message: ChatMessageView): string {
 }
 
 /**
- * The Home briefing a prompt took with it, when it was sent from Home
- * (lib/briefing/read.ts's `briefingPromptBlocks` writes the block this
- * reads). The person did not type it and the thread does not show it as
- * their words, so the thread says it was there and lets them open it:
- * `written` is when the briefing was put together, `text` what the model
- * was given. Null for a prompt that carried none.
+ * why: the person did not type the Home briefing a prompt took with it, and the
+ * thread does not show it as their words, so the thread says it was there and
+ * lets them open it.
+ *
+ * invariant: reads the block lib/briefing/read.ts's `briefingPromptBlocks`
+ * writes. `written` is when the briefing was put together, `text` what the
+ * model was given. Null for a prompt that carried none.
  */
 export function briefingCarried(
   message: ChatMessageView
@@ -104,23 +100,20 @@ export function briefingCarried(
         block.text
       );
     if (!found) continue;
-    // The first paragraph is a note to the model on what this is; the briefing follows it.
+    // invariant: the first paragraph is a note to the model on what this is;
+    // the briefing follows it.
     const body = found[2];
     const gap = body.indexOf('\n\n');
     return {
       written: found[1] || null,
-      // A closing tag inside the briefing was escaped so it could not end the block early.
+      // why: a closing tag inside the briefing was escaped so it could not end
+      // the block early.
       text: (gap === -1 ? body : body.slice(gap + 2)).replace(/<\\\//g, '</').trim(),
     };
   }
   return null;
 }
 
-/**
- * The reply with its context: the prompt that asked for it, then the
- * reply with its tool calls — the whole exchange, ready to paste
- * somewhere that never saw the chat.
- */
 export function contextCopyText(prompts: ChatMessageView[], segments: Segment[]): string {
   const prompt = prompts.map(promptText).filter(Boolean).join('\n\n');
   const reply = replyCopyText(segments, { toolCalls: true });

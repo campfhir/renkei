@@ -1,9 +1,10 @@
 /**
- * next_run_at for a batch-job schedule — the same computation
- * apps/web/lib/agents/store.ts's trigger reconcile does for an agent
- * schedule trigger, applied to batch_job_schedules. A calendarId the
- * tenant does not own resolves to no calendar (dropped, never looked up
- * cross-tenant) rather than an error.
+ * invariant: the same computation apps/web/lib/agents/store.ts's trigger
+ * reconcile does for an agent schedule trigger, applied to
+ * batch_job_schedules.
+ *
+ * security: a calendarId the tenant does not own resolves to no calendar
+ * (dropped, never looked up cross-tenant) rather than an error.
  */
 
 import { getDataStore } from '@renkei/db';

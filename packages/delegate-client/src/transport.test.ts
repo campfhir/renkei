@@ -1,8 +1,3 @@
-/**
- * The boot-time read of the delegate's address: both variables or
- * nothing, and a production process with nothing says so once.
- */
-
 import { delegateConfigFromEnv, resetDelegateUnconfiguredReportForTests } from './transport';
 
 describe('delegateConfigFromEnv', () => {

@@ -1,9 +1,11 @@
 /**
- * The browser-safe slice of the package: the domain types and the pure API
- * helpers — nothing that touches a socket, the database, or a credential.
- * Client components import THIS entry ('@renkei/connector-mirth/pure') so
- * their bundles never walk into kysely; the full barrel (index.ts) is for
- * server code and the Mirth worker.
+ * invariant: the browser-safe slice of the package. Nothing here touches a
+ * socket, the database or a credential.
+ *
+ * why: client components import this entry
+ * ('@renkei/connector-mirth/pure') so their bundles never walk into
+ * kysely. The full barrel (index.ts) is for server code and the Mirth
+ * worker.
  */
 
 export {

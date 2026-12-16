@@ -1,25 +1,14 @@
 /**
- * A branch's pipeline builder (the Pipeline tab of a code space's
- * Environments page). A pipeline file lives on a branch, so there is one
- * pipeline per branch: the pull-request checks, and the steps that deploy
- * the environment the branch is assigned to (lib/ci/environments.ts).
- * Every function here takes the space *on that branch* (`onBranch`).
+ * invariant: a pipeline file lives on a branch, so there is one pipeline per
+ * branch. Every function here takes the space on that branch (`onBranch`).
  *
- * The page's data: the organization's published blocks, its targets with
- * the runners each host reports, what the repository's host says (its
- * variables, deployment environments, branches, the branch's top-level
- * files and the pipeline file already on it), the pipeline saved for the
- * branch or one suggested from those files, and opening the pull request
- * that carries the file. @renkei/ci-blocks renders the file and checks
- * it; the page runs the same checks as the person edits.
+ * security: Renkei never deploys and never commits to the branch here. The
+ * file goes on a `renkei/pipeline` branch and into a pull request against
+ * the branch, with the person's own grant on the host, so the repository's
+ * branch rules and reviews apply. While that pull request is open, opening
+ * it again adds a commit to it rather than starting another.
  *
- * Renkei never deploys and never commits to the branch here: the file
- * goes on a `renkei/pipeline` branch and into a pull request against the
- * branch, with the person's own grant on the host, so the repository's
- * branch rules and reviews apply. While that pull request is open,
- * opening it again adds a commit to it rather than starting another.
- *
- * A code chat has a second way (code_pipeline_write): the same file,
+ * why: a code chat has a second way (code_pipeline_write): the same file,
  * written into the chat's own checkout and left uncommitted, so it travels
  * with the chat's other changes on its working branch and reaches the
  * branch through that work's pull request (builtPipelineFile).
@@ -70,7 +59,6 @@ import { listTargets, targetsPage } from './targets';
 
 export type CodeRepoSpace = SpaceRow & { repo: NonNullable<SpaceRow['repo']> };
 
-/** The branch the builder's pull requests come from. */
 export const PIPELINE_BRANCH = 'renkei/pipeline';
 const WORKFLOW_NAME = 'pipeline.yml';
 
@@ -81,31 +69,34 @@ export interface BuilderBlock extends PipelineBlock {
 export interface BuilderPage {
   host: Host;
   file: string;
-  /** The environment the branch is assigned to: what its merges deploy. */
+  /** invariant: the environment the branch is assigned to, which its merges deploy. */
   environment: string;
   spec: PipelineSpec;
-  /** True when nothing is saved yet and the spec was suggested from the repository. */
+  /** invariant: true when nothing is saved yet and the spec was suggested from the repository. */
   suggested: boolean;
-  /** What was found in the repository, for the page's header. */
+  /** invariant: what was found in the repository, for the page's header. */
   found: string[];
-  /** Every published block at its latest version, and any older version the spec still uses. */
+  /**
+   * invariant: every published block at its latest version, and any older version the spec
+   * still uses.
+   */
   blocks: BuilderBlock[];
   targets: CheckTarget[];
   facts: HostFacts;
-  /** What could not be read from the host, in its words. */
+  /** invariant: what could not be read from the host, in the host's words. */
   unread: string[];
   pullRequestUrl: string | null;
-  /** Where each deploy step reports; null when Renkei's own address is unknown. */
+  /** invariant: null when Renkei's own address is unknown. */
   report: ReportTo | null;
   /**
-   * The pipeline files on the branch that the builder did not write — a
-   * `bitbucket-pipelines.yml` made elsewhere, GitHub workflows — by name.
-   * A branch that has some and no pipeline saved here opens on them.
+   * invariant: the names of the pipeline files on the branch that the builder
+   * did not write (a `bitbucket-pipelines.yml` made elsewhere, GitHub
+   * workflows). A branch that has some and no pipeline saved here opens on
+   * them.
    */
   handwritten: string[];
 }
 
-/** Where a pipeline's deploy steps report: this Renkei's report endpoint, and its address as the audience. */
 export function reportTo(origin: string): ReportTo | null {
   const base = origin.replace(/\/+$/, '');
   return /^https?:\/\/[^/\s]+$/.test(base)
@@ -113,16 +104,16 @@ export function reportTo(origin: string): ReportTo | null {
     : null;
 }
 
-/** The space as it is on one branch: what every builder call is about. */
 export function onBranch(space: CodeRepoSpace, branch: string): CodeRepoSpace {
   return { ...space, repo: { ...space.repo, branch } };
 }
 
 /**
- * A pipeline as one branch holds it: the checks, and one environment —
- * the one the branch is assigned to — deployed by merges to the branch.
- * The steps are those the spec had for the branch (else for the
- * environment's name), so a stored pipeline follows its branch when the
+ * invariant: a branch's pipeline holds the checks and one environment, the
+ * one the branch is assigned to.
+ *
+ * why: the steps are those the spec had for the branch, else for the
+ * environment's name, so a stored pipeline follows its branch when the
  * environment is renamed or the branch moves to another.
  */
 export function specForBranch(
@@ -143,9 +134,6 @@ export function hostOf(provider: string): Host | null {
   return provider === GITHUB ? 'github' : provider === ATLASSIAN_BITBUCKET ? 'bitbucket' : null;
 }
 
-// ——— blocks and targets ———
-
-/** Published blocks at their latest version, plus the versions a spec pins. */
 export async function builderBlocks(spec: PipelineSpec | null): Promise<BuilderBlock[]> {
   const store = getDataStore().ciBlocks;
   const records = (await store.list()).filter((record) => record.latestVersion > 0);
@@ -173,7 +161,6 @@ export async function builderBlocks(spec: PipelineSpec | null): Promise<BuilderB
   return out;
 }
 
-/** Targets with the runners the service accounts read; without them when those cannot be read. */
 export async function builderTargets(): Promise<CheckTarget[]> {
   const page = await targetsPage();
   if ('error' in page) {
@@ -186,14 +173,12 @@ export async function builderTargets(): Promise<CheckTarget[]> {
   }));
 }
 
-// ——— what the host says ———
-
 interface HostRead {
   facts: HostFacts;
   files: string[];
   unread: string[];
   branches: HostBranch[];
-  /** The pipeline files on the branch, by name: Bitbucket's one, GitHub's workflows. */
+  /** invariant: by name: Bitbucket's one file, GitHub's workflows. */
   pipelineFiles: string[];
 }
 
@@ -300,8 +285,8 @@ function readHost(host: Host, caller: Caller, space: CodeRepoSpace, lastWritten:
 }
 
 /**
- * The branch's pipeline files the builder did not write: every one but
- * the builder's own file while that is still as it last wrote it.
+ * invariant: the builder's own file is left out only while it is still as the
+ * builder last wrote it.
  */
 export function handwrittenFiles(
   host: Host,
@@ -367,14 +352,13 @@ export async function savePipeline(
     spec,
     updatedBy: subject,
   });
-  // GitHub's tokens name the repository as owner/name; Bitbucket's by a UUID
+  // vendor: GitHub's tokens name the repository as owner/name; Bitbucket's by a UUID
   // only Bitbucket knows, read when the pull request opens (openBitbucket).
   if (host === 'github') {
     await getDataStore().ciPipelines.setRepoKey(space.id, space.repo.fullName.toLowerCase());
   }
 }
 
-/** The pull request's title and description: what deploys where once it merges. */
 export function pullRequestText(
   spec: PipelineSpec,
   blockName: (key: string) => string,
@@ -405,7 +389,6 @@ export type OpenOutcome =
   | { ok: true; url: string; branch: string; updated: boolean; text: string }
   | { ok: false; status: number; error: string; problems?: string[] };
 
-/** A branch name not taken yet: renkei/pipeline, else with the minute it was made. */
 export function freshBranch(taken: string[], now: Date): string {
   if (!taken.includes(PIPELINE_BRANCH)) return PIPELINE_BRANCH;
   const stamp = now.toISOString().slice(0, 16).replace(/[-:T]/g, '');
@@ -425,7 +408,9 @@ interface HostWrite {
   now: Date;
 }
 
-/** How Bitbucket's step tokens will name this repository, kept for the deploy reports. */
+/**
+ * why: this is how Bitbucket's step tokens will name the repository, kept for the deploy reports.
+ */
 async function rememberBitbucketRepo(caller: Caller, space: CodeRepoSpace): Promise<void> {
   const base = repoBase(space.repo.fullName);
   if (!base) return;
@@ -457,7 +442,7 @@ async function openBitbucket(write: HostWrite): Promise<OpenOutcome> {
   form.set(PIPELINE_FILE.bitbucket, write.text);
   form.set('message', write.message);
   form.set('branch', branch);
-  // A new branch starts from the space's branch; an open pull request's gains a commit.
+  // why: a new branch starts from the space's branch; an open pull request's only gains a commit.
   if (!existing) form.set('parents', write.baseSha);
   const committed = await auth.fetch(['repository:write'], `${base}/src`, { method: 'POST', form });
   if (!committed.ok) {
@@ -567,7 +552,6 @@ async function openGithub(write: HostWrite): Promise<OpenOutcome> {
   };
 }
 
-/** The file for a pipeline, from the blocks and targets as they are now, reporting to this Renkei. */
 async function renderBuilt(spec: PipelineSpec, host: Host, origin: string) {
   const [blocks, targets] = await Promise.all([builderBlocks(spec), builderTargets()]);
   const rendered = renderPipeline(spec, {
@@ -583,10 +567,8 @@ export type BuiltFile =
   { ok: true; path: string; text: string } | { ok: false; error: string; problems?: string[] };
 
 /**
- * The file for the pipeline saved for the branch, and where it goes in
- * the repository: what a chat writes into its checkout. Nothing is
- * written or recorded here; `markPipelineWritten` records it once the
- * file is in the checkout.
+ * invariant: nothing is written or recorded here; `markPipelineWritten`
+ * records the file once it is in the checkout.
  */
 export async function builtPipelineFile(caller: Caller, space: CodeRepoSpace): Promise<BuiltFile> {
   const host = hostOf(space.repo.provider);
@@ -607,7 +589,6 @@ export async function builtPipelineFile(caller: Caller, space: CodeRepoSpace): P
   return { ok: true, path: PIPELINE_FILE[host], text: rendered.value };
 }
 
-/** Record the file a chat wrote into its checkout as the builder's last, keeping its pull request. */
 export async function markPipelineWritten(
   caller: Caller,
   space: CodeRepoSpace,
@@ -622,11 +603,7 @@ export async function markPipelineWritten(
   if (hostOf(space.repo.provider) === 'bitbucket') await rememberBitbucketRepo(caller, space);
 }
 
-/**
- * Save the branch's pipeline, render it, and put the file in a pull
- * request against the branch — a new one, or a commit on the builder's own
- * while it is open. Nothing is written when the file cannot be rendered.
- */
+/** invariant: nothing is written when the file cannot be rendered. */
 export async function openPipelinePullRequest(
   caller: Caller,
   space: CodeRepoSpace,

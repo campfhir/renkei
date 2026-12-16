@@ -1,30 +1,24 @@
 /**
- * renkei_create_space and renkei_create_code_space — a space
- * made from a chat, for the person in it, the way the Spaces and Code
- * pages make one.
+ * why: renkei_list_spaces lets the model see a space is already there instead
+ * of making a second one. It lists spaces only, never the chats inside.
  *
- * renkei_list_spaces is the look before either: every chat space and
- * code space the person can open — their own and the ones shared with
- * them, never the chats inside — with each code space's repository, so
- * the model can see a space is already there instead of making a second
- * one. The create tools hold the same line themselves: a code space on a
- * repository the person already has one on, or a chat space under a name
- * they already use, is refused with the existing space's link unless the
- * call says `allowDuplicate` — which is for the person asking for a second
- * one on purpose, not for retrying.
+ * invariant: a code space on a repository the person already has one on, or a
+ * chat space under a name they already use, is refused with the existing
+ * space's link unless the call says `allowDuplicate`. That is for the person
+ * asking for a second one on purpose, not for retrying.
  *
- * Both create tools go through the functions those pages' routes call
- * (spaces.ts's createSpace, lib/code/create-space.ts), so a space
- * made here is owned by the person, sealed under its own key and audited
- * exactly as one made by hand. Both act, so the chat asks first.
+ * invariant: both create tools go through the functions the Spaces and Code
+ * pages' routes call, so a space made here is owned by the person, sealed under
+ * its own key and audited exactly as one made by hand. Both act, so the chat
+ * asks first.
  *
- * The code space tool exists only where it can work (index.ts): the
- * deployment runs code workspaces AND the person has a Bitbucket or GitHub
- * connection that can clone, push and open pull requests
- * (lib/code/access.ts) — the bar the Code page holds "New code space"
- * to. Its `provider` is one of the hosts that clear it. A `.env` is never
- * taken here: secrets do not belong in a chat, and the space's page has
- * the field for it.
+ * invariant: the code space tool exists only where it can work: the deployment
+ * runs code workspaces and the person has a Bitbucket or GitHub connection that
+ * can clone, push and open pull requests, the bar the Code page holds "New code
+ * space" to. Its `provider` is one of the hosts that clear it.
+ *
+ * security: a `.env` is never taken here. Secrets do not belong in a chat, and
+ * the space's page has the field for it.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -47,18 +41,16 @@ export const CREATE_SPACE_TOOL = 'renkei_create_space';
 export const CREATE_CODE_SPACE_TOOL = 'renkei_create_code_space';
 export const LIST_SPACES_TOOL = 'renkei_list_spaces';
 
-/** A space the person can open, with who shares it when it is not theirs. */
 export interface OpenSpace {
   space: SpaceRow;
-  /** Null when the space is the person's own; else its owner's name, or their subject. */
+  /**
+   * invariant: null when the space is the person's own; else its owner's name,
+   * or their subject.
+   */
   sharedBy: string | null;
 }
 
-/**
- * Every chat space and code space this person can open — the ones
- * they own and the ones shared with them — by name. Spaces only: no
- * chat is read.
- */
+/** invariant: spaces only; no chat is read. */
 export async function listOpenSpaces(subject: string): Promise<OpenSpace[]> {
   const spaces = await listSpacesById(await listAccessibleSpaceIds(subject), {
     orderBy: 'name',
@@ -84,7 +76,7 @@ const spacePath = (space: SpaceRow) =>
 const hostLabel = (provider: string) =>
   CODE_HOSTS.find((host) => host.provider === provider)?.label ?? provider;
 
-/** `workspace/repo`, compared the way the hosts do: without regard to case. */
+/** vendor: the hosts compare `workspace/repo` without regard to case. */
 const sameRepo = (left: string, right: string) =>
   left.trim().toLowerCase() === right.trim().toLowerCase();
 
@@ -125,7 +117,6 @@ async function listSpaces(input: Record<string, unknown>, context: LocalToolCont
   );
 }
 
-/** The duplicate a create would make, said with where the existing one is. */
 function alreadyThere(context: LocalToolContext, existing: OpenSpace, what: string): string {
   const { space, sharedBy } = existing;
   return (
@@ -184,7 +175,6 @@ async function createChatSpace(input: Record<string, unknown>, context: LocalToo
   );
 }
 
-/** One host that clears the Code page's bar for this person. */
 export interface CodeHost {
   provider: string;
   label: string;
@@ -215,7 +205,7 @@ export function spaceTool(): LocalTool {
   };
 }
 
-/** `hosts` are the git hosts this person's connections can make a code space on; never empty. */
+/** invariant: `hosts` is never empty. */
 export function codeSpaceTool(hosts: readonly CodeHost[]): LocalTool {
   const labels = hosts.map((host) => host.label).join(' or ');
   return {
@@ -279,7 +269,8 @@ export function codeSpaceTool(hosts: readonly CodeHost[]): LocalTool {
           );
         }
       }
-      // Only what this tool's schema names reaches the creator: no .env, no toolset.
+      // security: only what this tool's schema names reaches the creator: no
+      // .env, no toolset.
       const body: Record<string, unknown> = {
         provider: host.provider,
         repository: input.repository,
@@ -301,7 +292,6 @@ export function codeSpaceTool(hosts: readonly CodeHost[]): LocalTool {
   };
 }
 
-/** Found through find_tools, beside the tools that make a space. */
 export function listSpacesTool(): LocalTool {
   return {
     readOnly: true,

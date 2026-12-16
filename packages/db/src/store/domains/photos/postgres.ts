@@ -35,7 +35,7 @@ export function postgresPhotos(db: () => Kysely<DB>): PhotoStore {
           .execute();
         return true;
       }
-      // The bot is looked for in the same statement, so a photo for one
+      // why: the bot is looked for in the same statement, so a photo for one
       // that is gone is a quiet "no" rather than a foreign key's error.
       const written = await db()
         .insertInto('agent_photos')

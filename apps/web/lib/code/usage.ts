@@ -1,11 +1,11 @@
 /**
- * Token spend for a code space: the space's total and each of its
- * chats' own, read from `chat_turns` (092) — the same per-turn tallies
- * `lib/usage/org-usage.ts` already reads for the chat/space split,
- * since `llm_calls` (085) carries no chat id of its own. One row per
- * chat, summed across every turn including archived chats' and chats
- * past the space page's own list limit, so the total is the space's
- * real spend, not just what the visible chat list adds up to.
+ * why: read from `chat_turns` (092), the same per-turn tallies
+ * `lib/usage/org-usage.ts` reads for the chat/space split, since `llm_calls`
+ * (085) carries no chat id of its own.
+ *
+ * invariant: one row per chat, summed across every turn, including archived
+ * chats' and chats past the space page's own list limit, so the total is the
+ * space's real spend, not just what the visible chat list adds up to.
  */
 
 import { getDataStore } from '@renkei/db';

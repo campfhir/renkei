@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * Whether Monaco should be dark right now. Driven as a PROP, not by
- * monaco.editor.setTheme: the Editor component applies its own `theme` at
- * mount (defaulting to light), so an imperative call made beforehand is
- * overwritten and the editor comes up white inside a dark page. The page
- * has three theme states — explicit dark, explicit light, and system —
- * so both the data-theme attribute and the media query matter, and
+ * vendor: driven as a prop, not by monaco.editor.setTheme. The Editor component
+ * applies its own `theme` at mount (defaulting to light), so an imperative call
+ * made beforehand is overwritten and the editor comes up white inside a dark
+ * page.
+ *
+ * invariant: the page has three theme states (explicit dark, explicit light,
+ * system), so both the data-theme attribute and the media query matter, and
  * either can change while an editor is open.
  */
 

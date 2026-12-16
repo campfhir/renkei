@@ -1,17 +1,12 @@
 /**
- * Finding a chat by what was said in it, not only by its title.
- *
- * Message content is sealed at rest (092-chat: one `renc1` envelope per
- * row), so SQL cannot match it — the search opens rows server-side and
- * scans the text. That is bounded three ways: only the chats the viewer
- * already sees in the sidebar are read; only prompts and replies are
- * opened (tool results are the bulk of a chat and nobody remembers a
- * chat by its JSON); and the scan walks newest chat first in pages,
- * stopping at a hit ceiling or a row ceiling, whichever comes first, so a
- * common word over a long history costs a few pages, not the table.
- *
- * A hit names the chat and carries a short window of text around the
- * first match, for the sidebar to show under the title.
+ * why: message content is sealed at rest (092-chat: one `renc1` envelope
+ * per row), so SQL cannot match it; the search opens rows server-side and
+ * scans the text. That is bounded three ways. Only the chats the viewer
+ * already sees in the sidebar are read. Only prompts and replies are opened
+ * (tool results are the bulk of a chat and nobody remembers a chat by its
+ * JSON). And the scan walks newest chat first in pages, stopping at a hit
+ * ceiling or a row ceiling, whichever comes first, so a common word over a
+ * long history costs a few pages, not the table.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -38,16 +33,13 @@ export {
   snippetAround,
 } from './search-text';
 
-/** Rows fetched per round trip while scanning. */
 const PAGE_SIZE = 500;
 
 /**
- * The chats among `chatIds` whose prompts or replies contain `query`,
- * newest chat first, one hit each. `chatIds` is the caller's statement
- * of what the viewer may read — pass the sidebar's list, nothing wider —
- * and `ciphers` how each of those chats opens for the viewer
- * (chat-keys.ts's `chatCiphersFor`); a chat with no entry has no key here
- * and matches nothing.
+ * security: `chatIds` is the caller's statement of what the viewer may
+ * read: pass the sidebar's list, nothing wider. `ciphers` is how each of
+ * those chats opens for the viewer (chat-keys.ts's `chatCiphersFor`); a
+ * chat with no entry has no key here and matches nothing.
  */
 export async function searchChatMessages(
   chatIds: string[],
@@ -68,7 +60,7 @@ export async function searchChatMessages(
       offset,
     });
     for (const row of rows) {
-      // Newest message first within a chat: the first match is the one kept.
+      // invariant: rows come newest message first within a chat, so the first match is the one kept.
       if (hits.has(row.chatId)) continue;
       const snippet = snippetAround(
         searchableText(openBlocks(row.content, ciphers.get(row.chatId) ?? noKey)),

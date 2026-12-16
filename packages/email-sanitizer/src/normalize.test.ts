@@ -1,8 +1,9 @@
 /**
- * The HTML linearizer's scanners, which replaced two regexes CodeQL flagged
- * as quadratic on hostile input: their behaviour on the ordinary shapes and
- * on the edge cases the regexes defined (an unclosed element, `<>`, an
- * unclosed `<`), and that a pathological body finishes at once.
+ * why: the HTML linearizer's scanners replaced two regexes CodeQL flagged as
+ * quadratic on hostile input. They must keep the regexes' behaviour on the
+ * ordinary shapes and on the edge cases the regexes defined (an unclosed
+ * element, `<>`, an unclosed `<`), and a pathological body must finish at
+ * once.
  */
 
 import { htmlToText, stripTags } from './normalize';
@@ -10,7 +11,9 @@ import { htmlToText, stripTags } from './normalize';
 describe('htmlToText', () => {
   it('drops script and style elements whole, in any case, and strips the rest of the tags', () => {
     expect(
-      htmlToText('<p>Hello</p><STYLE type="text/css">p { color: red }</STYLE><script>alert(1)</script><b>there</b>')
+      htmlToText(
+        '<p>Hello</p><STYLE type="text/css">p { color: red }</STYLE><script>alert(1)</script><b>there</b>'
+      )
     ).toBe('Hello\nthere');
   });
 

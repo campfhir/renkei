@@ -1,27 +1,17 @@
 /**
- * Web crawls: many pages of one site read by ONE approved call, instead of
- * a staged sandbox_browser_navigate per page.
+ * why: many pages of one site are read by ONE approved call, instead of a
+ * staged sandbox_browser_navigate per page. An agent stages the crawl once, a
+ * person (or auto-accept) approves its scope once, and the worker reads every
+ * page in the background.
  *
- *  - sandbox_crawl_plan (read): check a crawl's scope, or learn it from two
- *    or more example URLs, and see exactly which pages it would read —
- *    nothing is fetched.
- *  - sandbox_browser_crawl (act): start the crawl. Its scope is the
- *    approval: one https origin, the pages it names (a list, a {value}
- *    template, start pages whose links are followed) and a path pattern a
- *    followed link must match — so an agent stages it once, a person (or
- *    auto-accept) approves that scope once, and the worker reads every
- *    page in the background. A page can never steer it elsewhere
- *    (@renkei/connector-sandbox crawl.ts). `saveAs` keeps the recipe by
- *    name; `recipe` re-crawls one; `resume` carries a stopped crawl on.
- *  - sandbox_crawl_status (read): progress and the page list, waiting up
- *    to 45 s for the crawl to finish; with nothing named, recent crawls
- *    and saved recipes.
- *  - sandbox_crawl_read (read): pages' content — the main text and every
- *    table as a Markdown table, several pages per call.
- *  - sandbox_crawl_stop (act): stop a crawl after its current page.
+ * security: a crawl's scope is the approval: one https origin, the pages it
+ * names (a list, a {value} template, start pages whose links are followed) and
+ * a path pattern a followed link must match. A page can never steer it
+ * elsewhere (@renkei/connector-sandbox crawl.ts). sandbox_crawl_plan fetches
+ * nothing.
  *
- * Registered with the browser tools: the organization's browser switch
- * and a worker with a browser gate both.
+ * invariant: registered with the browser tools: the organization's browser
+ * switch and a worker with a browser gate both.
  */
 
 import { z } from 'zod';
@@ -49,7 +39,6 @@ import {
   type WireCrawlTable,
 } from '@/lib/sandbox/service-client';
 
-/** The most a read hands back, and its default. */
 const READ_MAX_CHARS = 30_000;
 const READ_DEFAULT_CHARS = 20_000;
 const READ_MAX_PAGES = 20;
@@ -121,10 +110,9 @@ const planFields = {
 type PlanArgs = Record<string, unknown>;
 
 /**
- * The plan a call describes: fields given outright, gaps filled from
- * `examples` — the origin and pattern always, and the pages themselves
- * when none were named (the learned template over the examples' values,
- * else the examples as a list).
+ * invariant: fields given outright stand; gaps are filled from `examples`: the
+ * origin and pattern always, and the pages themselves when none were named (the
+ * learned template over the examples' values, else the examples as a list).
  */
 export function planFromArgs(args: PlanArgs): CrawlPlanResult & { learned?: string } {
   const input: Record<string, unknown> = {
@@ -194,7 +182,7 @@ function pageLine(page: WireCrawlPage): string {
     : `${page.seq}. FAILED ${page.url} — ${page.error ?? 'no reason given'}`;
 }
 
-/** A table cell for Markdown: backslashes first, so an escaped pipe stays one. */
+/** why: backslashes first, so an escaped pipe stays one. */
 function cell(value: string): string {
   return value
     .replace(/\\/g, '\\\\')
@@ -202,7 +190,6 @@ function cell(value: string): string {
     .replace(/\s*\n\s*/g, ' ');
 }
 
-/** A crawled table as Markdown: header row (or Column N), then its rows. */
 export function tableMarkdown(table: WireCrawlTable): string {
   const width = Math.max(table.headers.length, ...table.rows.map((row) => row.length), 1);
   const headers = Array.from(

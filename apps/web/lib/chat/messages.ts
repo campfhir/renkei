@@ -1,10 +1,10 @@
 /**
- * chat_messages: read with the envelope opened, written sealed — under
- * the chat's own cipher (content-crypto.ts, chat-keys.ts), which every
- * caller passes: there is no default, so a row cannot be written under
- * the wrong key by omission. `seq` is allocated by the store at the
- * chat's next place (the unique constraint catches two writers that
- * collide); rows go through `getDataStore().chatThreads`.
+ * invariant: rows are read with the envelope opened and written sealed under
+ * the chat's own cipher, which every caller passes. There is no default, so a
+ * row cannot be written under the wrong key by omission.
+ *
+ * invariant: `seq` is allocated by the store at the chat's next place; the
+ * unique constraint catches two writers that collide.
  */
 
 import { getDataStore, type ChatMessageInsert, type ChatMessageRecord } from '@renkei/db';
@@ -36,7 +36,7 @@ export interface StoredMessage {
   usage: LlmUsage | null;
   timing: MessageTiming | null;
   error: string | null;
-  /** The compaction pass that folded this message, if any (compaction.ts). */
+  /** invariant: the compaction pass that folded this message; null when none has. */
   summaryId: string | null;
   createdAt: Date;
   updatedAt: Date;
@@ -183,7 +183,7 @@ export interface NewMessage {
   llmModelId?: string | null;
   provider?: string | null;
   model?: string | null;
-  /** The chat's cipher (access.cipher, or chat-keys.ts for a process acting as the owner). */
+
   cipher: ContentCipher;
 }
 
@@ -193,7 +193,7 @@ export interface InsertedMessage {
   createdAt: Date;
 }
 
-/** The row as the store takes it, its blocks sealed; null when the chat's key is unavailable. */
+/** invariant: null when the chat's key is unavailable. */
 export function sealedMessage(input: NewMessage): ChatMessageInsert | null {
   const sealed = sealBlocks(input.blocks, input.cipher);
   if (!sealed.ok) return null;
@@ -211,9 +211,9 @@ export function sealedMessage(input: NewMessage): ChatMessageInsert | null {
 }
 
 /**
- * Appends at the next seq. The turn runner is the only writer while a
- * turn runs, so it appends without a lock; a writer that could race a
- * turn uses `insertMessageWhenIdle`.
+ * invariant: the turn runner is the only writer while a turn runs, so it
+ * appends without a lock. A writer that could race a turn uses
+ * `insertMessageWhenIdle`.
  */
 export async function insertMessage(input: NewMessage): Promise<InsertedMessage | null> {
   const message = sealedMessage(input);
@@ -222,11 +222,10 @@ export async function insertMessage(input: NewMessage): Promise<InsertedMessage 
 }
 
 /**
- * Appends at the next seq only while no turn of the chat runs: the runner
- * is the only writer then, and a user-role row landing between a reply's
- * rows would sit where the provider expects a tool result. The store
- * locks the chat row for the check and the insert together, so a turn
- * starting in the same instant waits its turn.
+ * why: a user-role row landing between a reply's rows would sit where the
+ * provider expects a tool result, so this appends only while no turn of the
+ * chat runs. The store locks the chat row for the check and the insert
+ * together, so a turn starting in the same instant waits its turn.
  */
 export async function insertMessageWhenIdle(
   input: NewMessage

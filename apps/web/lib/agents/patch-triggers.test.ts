@@ -1,7 +1,4 @@
-/**
- * The trigger patch: what a caller can change one trigger at a time, and
- * what it refuses so an edit never becomes a delete nobody asked for.
- */
+/** invariant: an edit never becomes a delete nobody asked for. */
 
 import { applyTriggerPatch, toTriggerOperations, type ExistingTrigger } from './patch-triggers';
 
@@ -18,7 +15,7 @@ const event: ExistingTrigger = {
 
 describe('applyTriggerPatch', () => {
   it('retimes one trigger and leaves the others byte-identical', () => {
-    // The case the tool exists for: changing the schedule used to mean
+    // why: the case the tool exists for: changing the schedule used to mean
     // echoing every other trigger back, where a forgotten one is a delete.
     const result = applyTriggerPatch(
       [schedule, event],
@@ -81,7 +78,7 @@ describe('applyTriggerPatch', () => {
   });
 
   it('refuses to change a trigger’s kind in place', () => {
-    // reconcileTriggers would drop the row and insert a new one: the
+    // why: reconcileTriggers would drop the row and insert a new one: the
     // firings and the API key would go with it, silently.
     const result = applyTriggerPatch(
       [schedule],

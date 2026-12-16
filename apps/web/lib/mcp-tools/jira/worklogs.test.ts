@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jira_bulk_get_worklogs: one search/jql call covers a whole selection (the
- * 50-issue sprint that used to cost 50 jira_list_worklogs calls), the org's
- * maxJqlResults cap is respected (the old bulk tools hardcoded 100), and
- * per-issue overflow (>20 embedded worklogs) points at jira_list_worklogs.
+ * why: one search/jql call covers a whole selection; the 50-issue sprint used
+ * to cost 50 jira_list_worklogs calls. The old bulk tools hardcoded 100 where
+ * the org's maxJqlResults cap applies.
+ *
+ * vendor: an issue embeds at most 20 worklogs; past that the answer points at
+ * jira_list_worklogs.
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
@@ -11,7 +13,6 @@ import type { MCPToolContext } from '../common';
 
 const jiraFetchMock = jest.fn();
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',

@@ -1,24 +1,23 @@
 /**
- * The Microsoft Teams MCP namespace.
+ * why: Teams is a separate capability connector from Outlook, SharePoint
+ * and OneDrive even though all four ride the one Microsoft grant: an org
+ * admin switching Teams off must not take mail down with it, and "this
+ * person has Teams" is a question about the Chat and Channel scopes on
+ * their grant, not about a second connection (registry.ts,
+ * `teamsAvailable`).
  *
- * A separate capability connector from Outlook, SharePoint and OneDrive
- * even though all four ride the one Microsoft grant: an org admin switching
- * Teams off must not take mail down with it, and "this person has Teams" is
- * a question about the Chat and Channel scopes on their grant, not about a
- * second connection (registry.ts, `teamsAvailable`).
- *
- * Nothing here is indexed. Chats and channel conversations are personal or
- * membership-scoped, so they are read live through the person's own grant
- * — the Outlook rule — and the two tools that write (a chat message, a
+ * security: nothing here is indexed. Chats and channel conversations are
+ * personal or membership-scoped, so they are read live through the person's
+ * own grant, the Outlook rule. The two tools that write (a chat message, a
  * channel post) speak AS the person, so they run behind a preview card and
  * sit on the agents' always-approve list.
  *
- * How each call authenticates is an injected `GraphAuth` (graph/graph-auth.ts):
- * production passes `oauthGraphAuth`; the "no-sandbox" suite passes
- * `deniedGraphAuth`, since Graph is delegated-OAuth-only with nothing to
- * test against for real yet.
+ * why: how each call authenticates is an injected `GraphAuth`
+ * (graph/graph-auth.ts): production passes `oauthGraphAuth`; the
+ * "no-sandbox" suite passes `deniedGraphAuth`, since Graph is
+ * delegated-OAuth-only with nothing to test against for real yet.
  *
- * Message bodies come back from Graph as HTML (mentions as `<at>`,
+ * vendor: message bodies come back from Graph as HTML (mentions as `<at>`,
  * attachments as placeholders); they are flattened to text here, the same
  * flattening the SharePoint page reader uses. Outgoing text is Markdown,
  * rendered to the same safe HTML subset the Outlook composer sends.
@@ -41,7 +40,7 @@ import { teamsScopeFor } from './scopes';
 
 export const TEAMS_MCP_CONNECTOR = 'teams';
 
-/** The most a listing asks Graph for in one page: Teams' own ceiling. */
+/** vendor: Teams' own ceiling for one page of a listing. */
 const PAGE_MAX = 50;
 
 const MARKDOWN_HINT =
@@ -53,7 +52,6 @@ function when(value: unknown): string {
   return text ? text.replace('T', ' ').slice(0, 16) : '';
 }
 
-/** A message body as a person would read it: text, with mentions kept as names. */
 function bodyText(body: Record<string, unknown>, maxChars = 2000): string {
   const content = str(body.content);
   if (!content) return '';
@@ -82,7 +80,6 @@ function attachmentNames(message: Record<string, unknown>): string[] {
     .filter(Boolean);
 }
 
-/** One message, for a listing: who, when, the text, and the id a reply needs. */
 function messageLine(message: Record<string, unknown>, maxChars = 1200): string {
   const text = bodyText(rec(message.body), maxChars) || '(no text)';
   const attachments = attachmentNames(message);
@@ -96,7 +93,7 @@ function messageLine(message: Record<string, unknown>, maxChars = 1200): string 
   );
 }
 
-/** Messages a person would read: real posts, not "X joined the chat" events. */
+/** vendor: Graph returns "X joined the chat" events among a chat's messages; only real posts are kept. */
 function conversationMessages(body: Record<string, unknown>): Record<string, unknown>[] {
   return values(body).filter((message) => {
     const type = str(message.messageType);
@@ -117,7 +114,6 @@ function memberNames(chat: Record<string, unknown>, selfUpn: string | null): str
     .filter(Boolean);
 }
 
-/** How a chat is named: its topic, else the other people in it. */
 function chatTitle(chat: Record<string, unknown>, selfUpn: string | null): string {
   const topic = str(chat.topic);
   if (topic) return topic;
@@ -141,7 +137,6 @@ function chatLine(chat: Record<string, unknown>, selfUpn: string | null): string
   );
 }
 
-/** The signed-in user's own object id, for the member list of a new chat. */
 async function selfId(
   context: GraphCallContext,
   auth: AuthedFetch
@@ -154,9 +149,8 @@ async function selfId(
 }
 
 /**
- * The 1:1 chat with one colleague, found among the user's chats; created
- * when there is none. Graph has no "chat with this person" lookup, so the
- * 1:1 chats are listed with their members and matched on the address.
+ * vendor: Graph has no "chat with this person" lookup, so the 1:1 chats are
+ * listed with their members and matched on the address.
  */
 async function chatWith(
   context: GraphCallContext,
@@ -460,8 +454,6 @@ export async function registerTeamsTools(
     }
   );
 
-  // ——— teams and channels ———
-
   server.registerTool(
     'teams_list_teams',
     {
@@ -668,8 +660,6 @@ export async function registerTeamsTools(
     }
   );
 
-  // ——— presence ———
-
   server.registerTool(
     'teams_get_presence',
     {
@@ -701,7 +691,7 @@ export async function registerTeamsTools(
         return textResult(presenceLine('You', mine.body));
       }
 
-      // Presence is looked up by object id, so each address is resolved
+      // vendor: presence is looked up by object id, so each address is resolved
       // first; one person who cannot be found does not sink the rest.
       const people: { name: string; id: string }[] = [];
       const missing: string[] = [];

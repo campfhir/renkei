@@ -1,14 +1,12 @@
 /**
- * Renkei's own capability bundles for the GitHub App connector, grouped
- * into checkboxes via ScopePicker — the Bitbucket shape, not Atlassian's:
- * a GitHub App's real PERMISSIONS are fixed on the App's registration
- * (contents, pull_requests, actions, metadata, …) and are never requested
- * as an authorize-URL parameter, so these "scopes" name nothing GitHub
- * itself reads. They are Renkei's own bookkeeping — what requested_scopes
- * records and what the tool gate (github/scopes.ts) and
- * resolveWorkspaceGitAccess narrow by, exactly the role Bitbucket's
- * fixed-consumer scopes play (see atlassian-scopes.ts's header and
- * narrowedScopes).
+ * vendor: a GitHub App's real permissions are fixed on the App's registration
+ * (contents, pull_requests, actions, metadata, …) and are never requested as an
+ * authorize-URL parameter, so these "scopes" name nothing GitHub itself reads.
+ *
+ * invariant: they are Renkei's own bookkeeping: what requested_scopes records
+ * and what the tool gate (lib/mcp-tools/github/scopes.ts) and
+ * resolveWorkspaceGitAccess narrow by, the role Bitbucket's fixed-consumer
+ * scopes play (see atlassian-scopes.ts's header and narrowedScopes).
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
@@ -74,8 +72,8 @@ export const GITHUB_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Configure Actions',
     hint: 'Turn Actions on or off for a repository, and read and set its Actions variables (secrets are listed by name only; values stay on GitHub)',
     group: 'actions',
-    // Variables are where a deploy target or an account id lives: present
-    // in the catalog, but never granted by silence.
+    // security: variables are where a deploy target or an account id lives:
+    // present in the catalog, but never granted by silence.
     defaultChecked: false,
     scopes: ['actions:configure'],
   },
@@ -84,14 +82,13 @@ export const GITHUB_SCOPE_OPTIONS: ScopeOption[] = [
     label: 'Manage repository access',
     hint: 'List and change a repository’s collaborators and their permission level',
     group: 'admin',
-    // Admin powers: present in the catalog so an org can offer them, but
-    // never granted by silence.
+    // security: admin powers: present in the catalog so an org can offer them,
+    // but never granted by silence.
     defaultChecked: false,
     scopes: ['repository:admin'],
   },
 ];
 
-/** Every scope this catalog knows, across its bundles. */
 export const ALL_GITHUB_SCOPES = [...new Set(GITHUB_SCOPE_OPTIONS.flatMap((o) => o.scopes))];
 
 export const DEFAULT_GITHUB_SCOPES = [
@@ -102,10 +99,7 @@ export const DEFAULT_GITHUB_SCOPES = [
   ),
 ].join(' ');
 
-/**
- * The org's usable ceiling from a stored scopes string, the same
- * fall-back-to-defaults-on-drift shape as usableAtlassianCeiling.
- */
+/** why: falls back to the defaults on drift, the same shape as usableAtlassianCeiling. */
 export function usableGitHubCeiling(stored: string | null | undefined): string[] {
   const known = new Set(ALL_GITHUB_SCOPES);
   const kept = (stored ?? '')

@@ -1,4 +1,3 @@
-/** One row of the tenant audit trail, with the actor's recorded identity when there is one. */
 export interface AuditEventRecord {
   id: string;
   actorSubject: string | null;
@@ -7,9 +6,9 @@ export interface AuditEventRecord {
   targetLabel: string | null;
   details: unknown;
   createdAt: Date;
-  /** identities.display_name of the actor, when they have an identity row. */
+  /** invariant: identities.display_name of the actor; null when they have no identity row. */
   actorDisplayName: string | null;
-  /** identities.email of the actor, when they have an identity row. */
+  /** invariant: identities.email of the actor; null when they have no identity row. */
   actorEmail: string | null;
 }
 
@@ -19,14 +18,14 @@ export interface NewAuditEvent {
   action: string;
   targetKind: string | null;
   targetLabel: string | null;
-  /** Stored as jsonb; null for none. */
+  /** invariant: stored as jsonb; null for none. */
   details: Record<string, unknown> | null;
-  /** Defaults to now. */
+  /** invariant: defaults to now. */
   createdAt?: Date;
 }
 
 /**
- * One row of the deployment-scoped platform log (platform_audit_log): the
+ * invariant: the platform log (platform_audit_log) is deployment-scoped: the
  * installation's own record of operator acts, beside the tenant trail.
  */
 export interface PlatformAuditEventRecord {
@@ -43,17 +42,17 @@ export interface NewPlatformAuditEvent {
   eventType: string;
   actorId: string | null;
   resourceId: string | null;
-  /** Stored as jsonb; null for none. */
+  /** invariant: stored as jsonb; null for none. */
   details: Record<string, unknown> | null;
 }
 
 export interface AuditEventStore {
-  /** Append one event; a duplicate id is refused (23505). */
+  /** vendor: a duplicate id is refused (23505). */
   record(event: NewAuditEvent): Promise<void>;
-  /** The newest `limit` events, newest first, ties by id descending. */
+  /** invariant: newest first, ties by id descending. */
   listRecent(limit: number): Promise<AuditEventRecord[]>;
-  /** Append one platform-log row; a duplicate id is refused (23505). */
+  /** vendor: a duplicate id is refused (23505). */
   recordPlatform(event: NewPlatformAuditEvent): Promise<void>;
-  /** The platform-log rows about one resource, newest first, ties by id descending. */
+  /** invariant: newest first, ties by id descending. */
   listPlatformFor(resourceId: string): Promise<PlatformAuditEventRecord[]>;
 }

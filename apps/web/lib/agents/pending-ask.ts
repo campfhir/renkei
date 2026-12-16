@@ -1,13 +1,12 @@
 /**
- * What a waiting task is asking a person, read for whoever is looking at
- * it (lib/bots/pending-ask.ts says how it reads).
+ * invariant: a paused task's card belongs to whoever decides it: the bot's
+ * owner; for an organization's bot the person who asked it, or any
+ * administrator when nobody did (lib/bots/pending-ask.ts says how it reads).
+ * The viewer is looked for first, since their own card is the one they may
+ * press.
  *
- * A paused task's card belongs to whoever decides it: the bot's owner; for
- * an organization's bot the person who asked it, or any administrator
- * when nobody did. The viewer is looked for first, since their own card
- * is the one they may press. Failing that the card is somebody else's,
- * and the viewer is told who it waits for and what is asked, without the
- * changes in full.
+ * security: failing that the card is somebody else's, and the viewer is told
+ * who it waits for and what is asked, without the changes in full.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -18,7 +17,7 @@ import { isOrganizationAdmin } from './organization-bots';
 export async function readPendingAsk(
   runId: string,
   viewer: string,
-  /** The bot's owner, and what the viewer would call them. */
+  /** invariant: `name` is what the viewer would call them. */
   owner: { subject: string; name: string }
 ): Promise<PendingAsk | null> {
   const store = getDataStore().agentRuns;
@@ -34,8 +33,7 @@ export async function readPendingAsk(
 }
 
 /**
- * What each of a bot's waiting tasks asks, by task, for its list of
- * tasks. The cards are the owner's; `viewerIsOwner` says whether the
+ * invariant: the cards are the owner's; `viewerIsOwner` says whether the
  * person looking may decide them or only read what is asked.
  */
 export async function listPendingAsks(

@@ -27,14 +27,13 @@ import type { MCPToolContext } from '../common';
 import type { ConfluenceAuth } from './confluence-auth';
 
 /**
- * The receipt for a page Confluence just handed back: its title, and an
- * absolute link to it.
+ * vendor: `_links.webui` is a site-relative path
+ * ('/spaces/ENG/pages/123/Title'); Confluence's v2 responses carry
+ * `_links.base` beside it for the join.
  *
- * `_links.webui` is a SITE-RELATIVE path ('/spaces/ENG/pages/123/Title'),
- * which is useless on its own in a notification — a link has to survive
- * being clicked from an email or a toast. Confluence's v2 responses carry
- * `_links.base` alongside it for exactly this join. When either half is
- * missing the receipt simply carries no link rather than a broken one.
+ * why: a link in a notification has to survive being clicked from an email or
+ * a toast, so when either half is missing the receipt carries no link rather
+ * than a broken one.
  */
 export function pageReceipt(page: Record<string, unknown>): Record<string, unknown> {
   const links = rec(page._links);
@@ -67,10 +66,9 @@ interface PageForUpdate {
 }
 
 /**
- * Confluence's v2 update endpoint wants the full page representation, not
- * a partial patch — title/body/status/spaceId/version are all required
- * even when only one is changing. Every mutating page tool below fetches
- * this baseline first, then overrides just the field it's changing.
+ * vendor: Confluence's v2 update endpoint wants the full page representation,
+ * not a partial patch: title, body, status, spaceId and version are all
+ * required even when only one is changing.
  */
 async function fetchPageForUpdate(
   context: MCPToolContext,
@@ -287,8 +285,8 @@ export async function registerPageTools(
         ...textResult(
           `Updated "${str(args.title) || current.title}" — now v${current.versionNumber + 1}.`
         ),
-        // The PUT answers with the page it just wrote, links and all — so
-        // an edit gets the same "open it" a creation does.
+        // vendor: the PUT answers with the page it just wrote, links and all,
+        // so an edit gets the same "open it" a creation does.
         _meta: pageReceipt(result.body ?? {}),
       };
     }
@@ -581,7 +579,8 @@ export async function registerPageTools(
       try {
         value = JSON.parse(str(args.value));
       } catch {
-        // Not JSON — store the raw string, same as a plain-text property value.
+        // why: not JSON; the raw string is stored, as a plain-text property
+        // value is.
       }
 
       const existing = await confluenceGet(

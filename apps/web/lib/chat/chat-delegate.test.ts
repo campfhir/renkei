@@ -1,12 +1,3 @@
-/**
- * An ordinary chat's sub-agent against a fake model and a fake MCP
- * surface: it reads through the chat's connector tools and its own
- * read-only local tools, keeps their results out of the report, finds
- * more connector reads through its own find_tools, and can never reach
- * a tool that acts — not one offered to the chat, not one it names from
- * memory. The delegation itself is read-only, so it never asks.
- */
-
 import { ok } from '@campfhir/safe-functions/helpers';
 import type { LlmProvider, LlmResponse, LlmToolDef, ResolvedLlm } from '@renkei/agent-llm';
 import type { McpClient, McpToolResult } from '@renkei/mcp-client';
@@ -20,7 +11,7 @@ import {
 } from './chat-delegate';
 import { resourceCipher } from './content-crypto';
 
-/** A chat key for the fixtures: the ciphers under test only care that one is there. */
+/** why: the ciphers under test only care that a chat key is there. */
 const testCipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
@@ -29,7 +20,7 @@ const testCipher = resourceCipher({
 function provider(replies: LlmResponse[]): {
   provider: LlmProvider;
   requests: LlmToolDef[][];
-  /** The text of every tool result the sub-agent was handed, per request. */
+  /** invariant: the text of every tool result the sub-agent was handed, per request. */
   handed: string[][];
 } {
   let index = 0;
@@ -86,7 +77,6 @@ const def = (name: string): LlmToolDef => ({
   inputSchema: { type: 'object' },
 });
 
-/** The chat's connector surface: a Jira read and a Jira write up front, an Outlook read behind find_tools. */
 function surface(mcp: McpClient | null) {
   return {
     tools: [def('jira_get_issue'), def('jira_create_issue'), def('jira_create_issue_preview')],
@@ -152,12 +142,12 @@ describe('chat_delegate', () => {
     expect(tool?.readOnly).toBe(true);
     expect(tool?.timeoutMs).toBe(CHAT_DELEGATE_TOOL_TIMEOUT_MS);
     expect(CHAT_DELEGATE_TOOL_TIMEOUT_MS).toBeGreaterThan(CHAT_DELEGATE_WALL_CLOCK_MS);
-    // No readOnly argument: there is nothing else it could be.
+    // why: no readOnly argument: there is nothing else it could be.
     expect(Object.keys(tool?.def.inputSchema.properties ?? {})).toEqual([
       'task',
       'instructions',
       'maxSteps',
-      // The chat's task list (tasks/tools.ts): the task it works, and whether it works in the background.
+      // why: these two are the chat's task list's (tasks/tools.ts): the task it works, and whether it works in the background.
       'task_id',
       'background',
     ]);
@@ -168,7 +158,7 @@ describe('chat_delegate', () => {
     const lookup = { connector: 'mcp-acme', server, def: def('acme__lookup') };
     const file = { connector: 'mcp-acme', server, def: def('acme__file') };
     const { client } = mcpClient();
-    // Only an MCP read behind find_tools is enough to have an errand to hand off.
+    // why: only an MCP read behind find_tools is enough to have an errand to hand off.
     expect(
       chatDelegateTool({
         surface: {
@@ -180,7 +170,7 @@ describe('chat_delegate', () => {
         localTools: [],
       })
     ).not.toBeNull();
-    // An MCP server that only has acts gives a sub-agent nothing to read with.
+    // why: an MCP server that only has acts gives a sub-agent nothing to read with.
     expect(
       chatDelegateTool({
         surface: { tools: [], discoverable: [file], readOnlyTools: new Set(), mcp: client },
@@ -233,10 +223,10 @@ describe('chat_delegate', () => {
     expect(text).not.toContain('result of jira_get_issue');
     expect(text).not.toContain('attachment a1');
     expect(calls).toEqual(['jira_get_issue:{"key":"OPS-41"}']);
-    // Offered: the connector reads, the local read, and find_tools for the rest — never a write.
+
     const offered = fake.requests[0]?.map((entry) => entry.name).sort();
     expect(offered).toEqual(['chat_read_attachment', 'find_tools', 'jira_get_issue']);
-    // Recorded as a read-only run, with the default step budget.
+
     expect(recorded).toEqual(['start:d1:true:15', 'finish:run-1:completed:2:2']);
   });
 
@@ -245,7 +235,7 @@ describe('chat_delegate', () => {
     const fake = provider([
       calling([{ id: 'u1', name: 'jira_get_issue', input: { key: 'OPS-1' } }]),
       calling([{ id: 'u2', name: 'jira_get_issue', input: { key: 'OPS-2' } }]),
-      // Would keep reading; the last step offers no tools, so this is a report.
+      // why: the model would keep reading, but the last step offers no tools, so this is a report.
       done('OPS-1 and OPS-2 are both open; OPS-3 not reached.'),
     ]);
     const tool = chatDelegateTool({ surface: surface(client), localTools: [] });
@@ -281,7 +271,7 @@ describe('chat_delegate', () => {
     );
     expect(result.isError).toBe(false);
     expect(calls).toEqual([]);
-    // Each refusal reached the sub-agent as an error result — and never the chat.
+
     expect(fake.handed[1]).toHaveLength(3);
     for (const handed of fake.handed[1] ?? []) {
       expect(handed).toContain('not available to a helper bot');
@@ -303,7 +293,7 @@ describe('chat_delegate', () => {
     );
     expect(result.isError).toBe(false);
     expect(calls).toEqual(['outlook_list_messages:{"top":5}']);
-    // Before the discovery the Outlook read was not offered; after it, it is — and the write never is.
+
     expect(fake.requests[0]?.map((entry) => entry.name)).not.toContain('outlook_list_messages');
     expect(fake.requests[1]?.map((entry) => entry.name)).toContain('outlook_list_messages');
     expect(fake.requests[1]?.map((entry) => entry.name)).not.toContain('outlook_send_mail');

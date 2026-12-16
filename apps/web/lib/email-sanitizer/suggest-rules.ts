@@ -1,15 +1,15 @@
 /**
- * Org-model-drafted classifier rules, from the evidence the pipeline
- * already collects: rows users CORRECTED on their Mail review page (the
- * classifier was wrong — the strongest signal there is) and rows the
- * classifier flagged as unsure.
+ * why: the evidence is what the pipeline already collects: rows users corrected
+ * on their Mail review page (the classifier was wrong, the strongest signal
+ * there is) and rows the classifier flagged as unsure.
  *
- * The model reads message excerpts SERVER-SIDE only. What comes back is
- * rules — sender domains, addresses, subject phrases — which is exactly
- * the vocabulary the admin page already manages; no excerpt, and no other
- * message content, ever reaches the admin UI through this path. Nothing is
- * persisted here either: every suggestion is added (or ignored) by the
- * operator through the ordinary rules API, one deliberate click each.
+ * security: the model reads message excerpts server-side only. What comes back
+ * is rules (sender domains, addresses, subject phrases), the vocabulary the
+ * admin page already manages. No excerpt, and no other message content, reaches
+ * the admin UI through this path.
+ *
+ * invariant: nothing is persisted here. Every suggestion is added or ignored by
+ * the operator through the ordinary rules API, one deliberate click each.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -28,7 +28,7 @@ export interface RuleSuggestion {
   matchType: ClassifierRule['matchType'];
   matchValue: string;
   senderKey: string | null;
-  /** One sentence the operator decides from. */
+  /** invariant: one sentence the operator decides from. */
   rationale: string;
 }
 
@@ -82,7 +82,7 @@ export async function suggestSanitizerRules(): Promise<
   }
   const llm = llmResult.val;
 
-  // Corrections first (the classifier was WRONG), unsure rows to fill.
+  // why: corrections first (the classifier was wrong), unsure rows to fill.
   const store = getDataStore();
   const { corrected, unsure } = await store.mailReview.suggestionEvidence(MAX_EXAMPLES);
 
@@ -107,7 +107,7 @@ export async function suggestSanitizerRules(): Promise<
     existing.map((rule) => `${rule.matchType}:${rule.matchValue.toLowerCase()}`)
   );
 
-  // The timer is cleared after the race — left running it would hold the
+  // why: the timer is cleared after the race. Left running it would hold the
   // process (and jest) open for the full timeout after a fast answer.
   let timer: ReturnType<typeof setTimeout> | undefined;
   const completion = await Promise.race([
@@ -188,7 +188,7 @@ export async function suggestSanitizerRules(): Promise<
       typeof rule.senderKey === 'string' && rule.senderKey.trim()
         ? rule.senderKey.trim().toLowerCase().replace(/\s+/g, '_').slice(0, 64)
         : null;
-    // The rules API requires a senderKey on system_notification; a
+    // why: the rules API requires a senderKey on system_notification; a
     // suggestion that cannot be added as-is is noise.
     if (rule.category === 'system_notification' && !senderKey) continue;
 

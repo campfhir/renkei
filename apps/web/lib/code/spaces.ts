@@ -1,13 +1,11 @@
 /**
- * What makes a space a code space, on top of lib/chat/spaces.ts:
- * the checkout on the sandbox worker and the environment its commands
- * run with. Both live on the worker under the SPACE's scope
- * (lib/code/scope.ts), so this module is where the space row and the
- * worker are kept in step — a clone started and recorded, an `.env`
- * replaced, a space deleted with its checkout and variables.
+ * invariant: a code space's checkout and the environment its commands run
+ * with both live on the sandbox worker under the space's scope
+ * (lib/code/scope.ts), so this module is where the space row and the worker
+ * are kept in step.
  *
- * A clone spends the person's own grant on the space's git host
- * (Bitbucket or GitHub): the caller resolves the credential
+ * security: a clone spends the person's own grant on the space's git host
+ * (Bitbucket or GitHub). The caller resolves the credential
  * (lib/sandbox/workspace-git.ts) and hands it here for one worker call;
  * nothing keeps it.
  */
@@ -35,20 +33,19 @@ import { codeSpaceTarget } from './scope';
 export type CodeOutcome<T> = { ok: true; val: T } | { ok: false; status: number; message: string };
 
 /**
- * How long another request's clone of the same repository and branch is
+ * why: how long another request's clone of the same repository and branch is
  * taken to be in flight, and joined rather than started again. Past this a
  * row still `cloning` is one its worker never finished.
  */
 export const CLONE_IN_FLIGHT_MS = 10 * 60_000;
 
 /**
- * Clone the space's repository into a fresh checkout on the worker and
- * record it on the row. One space, one checkout: every other clone the
- * worker holds for the space is dropped first — the one on the row, and
- * any left behind by a request that started one and never recorded it —
- * so they cannot add up to the worker's limit. A clone of the same
- * repository and branch that another request has just started is joined
- * instead, so two requests arriving together make one clone.
+ * invariant: one space, one checkout. Every other clone the worker holds for
+ * the space is dropped first (the one on the row, and any left behind by a
+ * request that started one and never recorded it), so they cannot add up to
+ * the worker's limit. A clone of the same repository and branch that another
+ * request has just started is joined instead, so two requests arriving
+ * together make one clone.
  */
 export async function startSpaceClone(
   space: SpaceRow,
@@ -69,8 +66,9 @@ export async function startSpaceClone(
   const branch = space.repo.branch || '(default)';
   const now = options.now ?? Date.now();
 
-  // Best effort throughout: a checkout the sweep already retired is simply
-  // gone, and a worker that cannot list answers the clone below the same way.
+  // why: best effort throughout: a checkout the sweep already retired is
+  // simply gone, and a worker that cannot list answers the clone below the
+  // same way.
   const listed = await sbWorkspaceList(target);
   const clones = listed.ok ? listed.val.filter((workspace) => workspace.parentId === null) : [];
   const inFlight = clones.find(
@@ -106,19 +104,21 @@ export async function startSpaceClone(
   return { ok: true, val: cloned.val };
 }
 
-/** The branch a chat's worktree starts on, named for the chat so it can be found again. */
+/** why: named for the chat so the branch can be found again. */
 export function chatBranchName(chatId: string): string {
-  // The id's last group: 48 random bits in a v4 UUID, so no two chats share a branch
-  // (the worker answers the same worktree for the same branch).
+  // why: the id's last group is 48 random bits in a v4 UUID, so no two chats
+  // share a branch (the worker answers the same worktree for the same
+  // branch).
   return `renkei/${chatId.slice(-12)}`;
 }
 
 /**
- * Give a chat its own worktree of the space's base clone and record it on
- * the chat. Several chats in one space each work in one of these at the
+ * why: several chats in one space each work in a worktree of their own at the
  * same time, so none of them sees another's uncommitted files or branch
- * switches. Asked again for a chat that has one, the worker answers the
- * same worktree.
+ * switches.
+ *
+ * invariant: asked again for a chat that has one, the worker answers the same
+ * worktree.
  */
 export async function startChatWorktree(
   space: SpaceRow,
@@ -140,7 +140,6 @@ export async function startChatWorktree(
   return { ok: true, val: made.val };
 }
 
-/** The chat's worktree as the worker sees it now, or null when it has none. */
 export async function chatWorkspace(
   space: SpaceRow,
   chat: { workspaceId: string | null }
@@ -151,8 +150,8 @@ export async function chatWorkspace(
 }
 
 /**
- * A checkout as the worker sees it now, or null when there is none to see:
- * the space's base clone, or — named — a chat's worktree.
+ * invariant: the space's base clone, or, named, a chat's worktree. Null when
+ * there is none to see.
  */
 export async function spaceWorkspace(
   space: SpaceRow,
@@ -170,10 +169,11 @@ export async function spaceEnv(space: SpaceRow): Promise<WireEnvVariable[]> {
 }
 
 /**
- * Replace the space's environment from the text of a `.env` file. The
- * text is parsed here and only the name/value pairs travel to the
- * worker, which seals them; lines that were not variables are reported
- * back so the person sees what did not take.
+ * security: the text is parsed here and only the name/value pairs travel to
+ * the worker, which seals them.
+ *
+ * invariant: lines that were not variables are reported back, so the person
+ * sees what did not take.
  */
 export async function replaceSpaceEnv(
   space: SpaceRow,
@@ -195,7 +195,7 @@ export async function replaceSpaceEnv(
   return { ok: true, val: { variables: replaced.val, problems: parsed.problems } };
 }
 
-/** A chat's worktree taken away with the chat — best effort, the worker's sweep gets what this misses. */
+/** why: best effort; the worker's sweep gets what this misses. */
 export async function deleteChatWorktree(
   spaceId: string,
   workspaceId: string | null
@@ -204,16 +204,15 @@ export async function deleteChatWorktree(
   await sbWorkspaceDelete(codeSpaceTarget(spaceId), workspaceId);
 }
 
-/** The space row, its checkout and its variables gone together. */
 export async function deleteCodeSpace(ownerSubject: string, spaceId: string): Promise<boolean> {
   const space = await getSpaceRow(spaceId);
   if (!space || space.ownerSubject !== ownerSubject) return false;
   const deleted = await deleteSpace(ownerSubject, spaceId);
   if (!deleted) return false;
-  // A local space holds nothing on the sandbox worker.
+  // invariant: a local space holds nothing on the sandbox worker.
   if (!space.local && (await sandboxWorkspacesEnabled())) {
     const target = codeSpaceTarget(spaceId);
-    // Best effort, after the row: what the worker still holds expires on
+    // why: best effort, after the row: what the worker still holds expires on
     // its own if this does not reach it.
     if (space.workspaceId) await sbWorkspaceDelete(target, space.workspaceId);
     await sbEnvReplace(target, {});

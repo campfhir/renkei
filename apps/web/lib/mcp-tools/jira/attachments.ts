@@ -1,17 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Attachment tools for Jira MCP — deliberately WITHOUT a base64 content
- * parameter. A tool argument is text the calling model must generate, and
- * megabytes of base64 is hundreds of thousands of output tokens that read
- * as the tool "hanging" while the server never sees a request. Bytes reach
- * an issue two ways instead:
- *
- *   - jira_request_attachment_upload → an out-of-band endpoint the client
- *     POSTs the RAW file to (upload-slots.ts + /api/upload/[slotId]).
- *   - jira_add_attachment → server-side sources: a OneDrive/SharePoint
- *     item, or an attachment on an Outlook message — fetched under the
- *     user's own Microsoft grant, then forwarded to Jira; no bytes ever
- *     transit the model.
+ * why: no tool here takes a base64 content parameter. A tool argument is text
+ * the calling model must generate, and megabytes of base64 is hundreds of
+ * thousands of output tokens that read as the tool "hanging" while the server
+ * never sees a request. Bytes reach an issue two ways instead.
+ * jira_request_attachment_upload gives an out-of-band endpoint the client
+ * POSTs the raw file to (upload-slots.ts and /api/upload/[slotId]).
+ * jira_add_attachment takes server-side sources, a OneDrive/SharePoint item
+ * or an attachment on an Outlook message, fetched under the user's own
+ * Microsoft grant and forwarded to Jira, so no bytes transit the model.
  */
 
 import { z } from 'zod';
@@ -25,8 +22,11 @@ import { graphDownload } from '@renkei/connector-microsoft';
 import { graphGet, resolveGraphAccess, str, rec } from '../graph/client';
 import { createUploadSlot } from '../upload-slots';
 
-/** Fallback when no limit is on the context; matches the org-settings default. */
-const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520; // 20MB
+/**
+ * invariant: 20MB in bytes, matching the org-settings default; used when no
+ * limit is on the context.
+ */
+const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520;
 
 export async function registerAttachmentTools(
   server: McpServer,
@@ -50,7 +50,7 @@ export async function registerAttachmentTools(
     const copy = new Uint8Array(bytes.byteLength);
     copy.set(bytes);
     formData.append('file', new Blob([copy]), filename);
-    // Through auth.fetch, not bare fetch: an expired token gets refreshed
+    // why: through auth.fetch, not bare fetch: an expired token gets refreshed
     // and retried instead of failing the upload, and a refusal surfaces
     // Jira's actual reason rather than a bare status text.
     const response = await auth.fetch(
@@ -66,7 +66,6 @@ export async function registerAttachmentTools(
     return { ok: true };
   };
 
-  // jira_add_attachment — server-side sources only.
   server.registerTool(
     'jira_add_attachment',
     {
@@ -206,7 +205,6 @@ export async function registerAttachmentTools(
     }
   );
 
-  // jira_request_attachment_upload — the new-file path.
   server.registerTool(
     'jira_request_attachment_upload',
     {

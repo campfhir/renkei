@@ -1,5 +1,3 @@
-/** XML documents cross in staged files: what counts as one, and what a file is called. */
-
 import { memoryXmlFiles } from './memory-xml-files';
 import { stagedLine, xmlArg, xmlFilename, xmlOf } from './staged-xml';
 

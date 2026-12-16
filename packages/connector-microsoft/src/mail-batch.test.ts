@@ -1,13 +1,6 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The batch engine's load-bearing behavior, ported from the retired web-side
- * bulk tools' suite: Graph's hard 20-per-batch limit, sequential (not
- * concurrent) chunk dispatch so a large action doesn't throttle itself,
- * bounded 429 retries honoring Retry-After, and per-item failure reporting.
- */
-
-// The engine's transport is graphRequest (which carries its own rate
-// limiter and timers); stub it here so the tests drive the ENGINE — the
+// why: the engine's transport is graphRequest, which carries its own rate
+// limiter and timers. It is stubbed so the tests drive the engine: the
 // limiter's token-bucket timers don't survive a collapsed setTimeout.
 jest.mock('./client', () => ({
   graphRequest: jest.fn(),
@@ -17,7 +10,7 @@ import type { AuthedFetch } from '@renkei/delegate-client';
 import { graphRequest } from './client';
 import { graphBatch, summarizeBatch, withCategoryChanges, BATCH_CHUNK_SIZE } from './mail-batch';
 
-/** Never called: graphRequest is mocked, so this only has to type as a grant's fetcher. */
+/** why: never called, since graphRequest is mocked; it only has to type as a grant's fetcher. */
 const auth: AuthedFetch = Object.assign(
   async () => {
     throw new Error('graphRequest is mocked');
@@ -31,12 +24,12 @@ interface BatchPost {
   requests: { id: string; method: string; url: string; body?: unknown }[];
 }
 
-/** Every $batch payload the engine sent, in dispatch order. */
+/** invariant: in dispatch order. */
 let batches: BatchPost[] = [];
-/** True while a fetch is in flight — proves chunks are not fired concurrently. */
+/** why: true while a fetch is in flight, which shows whether chunks are fired concurrently. */
 let inFlight = false;
 let sawConcurrentCalls = false;
-/** Per-item status queue the fake Graph returns, defaulting to 200. */
+/** invariant: a queue of statuses per item id; an item with none answers 200. */
 let statusById: Map<string, number[]> = new Map();
 
 function nextStatusFor(id: string): number {
@@ -51,8 +44,8 @@ beforeEach(() => {
   sawConcurrentCalls = false;
   statusById = new Map();
   jest.spyOn(global, 'setTimeout').mockImplementation(((callback: () => void) => {
-    // Retry backoff is real time in production; collapse it here so a
-    // throttling test doesn't actually sleep for seconds.
+    // why: retry backoff is real time in production. Collapsed here so a
+    // throttling test doesn't sleep for seconds.
     callback();
     return 0 as unknown as NodeJS.Timeout;
   }) as unknown as typeof setTimeout);
@@ -100,7 +93,7 @@ describe('graphBatch', () => {
   });
 
   it('dispatches chunks sequentially, not all at once', async () => {
-    // Concurrent chunks are how a 200-message action throttles itself.
+    // why: concurrent chunks are how a 200-message action throttles itself.
     await graphBatch(auth, markRequests(60));
     expect(sawConcurrentCalls).toBe(false);
   });
@@ -112,7 +105,7 @@ describe('graphBatch', () => {
     expect(throttled?.ok).toBe(false);
     expect(throttled?.error).toContain('rate limiting');
     expect(results.find((result) => result.id === 'msg-1')?.ok).toBe(true);
-    // 1 initial + 3 retry rounds for msg-0, bounded.
+    // why: 1 initial + 3 retry rounds for msg-0, bounded.
     expect(batches.length).toBeLessThanOrEqual(5);
   });
 

@@ -1,8 +1,3 @@
-/**
- * Read-only tool implementations for Jira MCP.
- * Adapted from renkei for Next.js.
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type { MCPToolContext } from '../common';
@@ -28,14 +23,13 @@ function isNumber(value: unknown): value is number {
   return typeof value === 'number';
 }
 
-/** A single field's value is capped so one long field cannot crowd out the rest. */
+/** why: capped so one long field cannot crowd out the rest. */
 const MAX_FIELD_VALUE_CHARS = 1500;
 
 /**
- * Format the fields a caller asked for as `Name (id): value` lines.
- *
- * The id is kept alongside the name because it is what a follow-up JQL filter
- * needs, and because two custom fields are allowed to share a display name.
+ * why: the id is kept alongside the name because it is what a follow-up JQL
+ * filter needs, and because two custom fields are allowed to share a display
+ * name.
  */
 function renderExtraFields(
   fields: Record<string, unknown>,
@@ -56,8 +50,9 @@ function renderExtraFields(
     : requestedFields.filter((id) => id !== '*all');
 
   return ids.map((id) => {
-    // Distinguish "Jira has no such field" from "the field is empty here": the
-    // first means the caller should check the id, the second is an answer.
+    // why: "Jira has no such field" is told apart from "the field is empty
+    // here": the first means the caller should check the id, the second is an
+    // answer.
     if (!(id in fields)) {
       return `${label(id)} (${id}): not present on this issue`;
     }
@@ -70,7 +65,8 @@ function renderExtraFields(
         ? `${value.slice(0, MAX_FIELD_VALUE_CHARS)}… (truncated)`
         : value;
 
-    // Indent wrapped lines so a multi-line value stays visibly one field.
+    // why: wrapped lines are indented so a multi-line value stays visibly one
+    // field.
     return `${label(id)} (${id}): ${capped.replace(/\n/g, '\n  ')}`;
   });
 }
@@ -91,7 +87,6 @@ export async function registerReadTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // whoami
   server.registerTool(
     'whoami',
     {
@@ -145,7 +140,7 @@ export async function registerReadTools(
         const accountId = String(me.accountId || 'unknown');
         const displayName = String(me.displayName || 'unknown');
 
-        // Cache the displayName for logging
+        // why: the displayName is cached for logging.
         if (me.accountId && me.displayName) {
           cacheUserDisplayName(String(me.accountId), String(me.displayName));
         }
@@ -180,7 +175,6 @@ export async function registerReadTools(
     }
   );
 
-  // jira_search_issues
   server.registerTool(
     'jira_search_issues',
     {
@@ -222,9 +216,9 @@ export async function registerReadTools(
             isError: true,
           };
         }
-        // Structural mistakes are answered here rather than forwarded, so the
-        // caller gets a sentence it can act on instead of Jira's character
-        // offset. Never rewritten — see jql.ts.
+        // why: structural mistakes are answered here rather than forwarded, so
+        // the caller gets a sentence it can act on instead of Jira's character
+        // offset. Never rewritten, see jql.ts.
         const malformed = isString(jql) ? checkJql(jql) : null;
         if (malformed) return errText(describeJqlProblem(malformed));
 
@@ -232,8 +226,8 @@ export async function registerReadTools(
           ? args.fields.filter((field): field is string => typeof field === 'string' && !!field)
           : [];
 
-        // /rest/api/3/search was removed by Atlassian (CHANGE-2046). Its
-        // replacement pages by cursor rather than offset and, critically,
+        // vendor: /rest/api/3/search was removed by Atlassian (CHANGE-2046).
+        // Its replacement pages by cursor rather than offset and, critically,
         // returns only issue ids unless `fields` is given explicitly.
         const response = await auth.fetch(
           granularJiraScopes('jira_search_issues', true),
@@ -281,15 +275,14 @@ export async function registerReadTools(
               return null;
             }
             const fields = issue.fields;
-            // Caller-requested extras render as text the way jira_get_issue
-            // renders them: an ADF description becomes markdown, an option
-            // its value, a user their name. They used to be compact JSON cut
-            // at 500 chars, so a description arrived as the head of an ADF
-            // tree — "{"type":"doc","version":1,"content":[{"type":"paragr…"
-            // — with the words buried in node wrappers and the tail gone.
-            // Rendered whole, uncapped: the caller named the field because
-            // they want its contents, and the markdown is a fraction of the
-            // JSON's size once the node wrappers are gone.
+            // why: caller-requested extras render as text the way
+            // jira_get_issue renders them. They used to be compact JSON cut at
+            // 500 chars, so a description arrived as the head of an ADF tree
+            // ("{"type":"doc","version":1,"content":[{"type":"paragr…") with
+            // the words buried in node wrappers and the tail gone. Rendered
+            // whole, uncapped: the caller named the field because they want its
+            // contents, and the markdown is a fraction of the JSON's size once
+            // the node wrappers are gone.
             const extras = extraFields
               .filter((field) => fields[field] !== undefined && fields[field] !== null)
               .map((field) => ({
@@ -311,8 +304,8 @@ export async function registerReadTools(
           })
           .filter((issue): issue is NonNullable<typeof issue> => issue !== null);
 
-        // The replacement response has no `total` — it is cursor-paged, and an
-        // exact count needs a separate /search/approximate-count call.
+        // vendor: the replacement response has no `total`: it is cursor-paged,
+        // and a count needs a separate /search/approximate-count call.
         const more = typeof data.nextPageToken === 'string' && data.nextPageToken.length > 0;
         const lines = [
           `Showing ${issues.length} issue${issues.length === 1 ? '' : 's'}` +
@@ -322,9 +315,9 @@ export async function registerReadTools(
             const head =
               `• ${i.key}: ${i.summary} [${i.status}] (${i.priority}) assigned to ${i.assignee}` +
               (i.reporter ? `, reported by ${i.reporter}` : '');
-            // A one-line value rides the bullet; a multi-line one (a
-            // description, a list of components that wrapped) goes beneath
-            // it, indented, so its lines are not read as further issues.
+            // why: a one-line value rides the bullet; a multi-line one (a
+            // description, a list of components that wrapped) goes beneath it,
+            // indented, so its lines are not read as further issues.
             const inline = i.extras.filter((extra) => !extra.text.includes('\n'));
             const block = i.extras.filter((extra) => extra.text.includes('\n'));
             return [
@@ -360,10 +353,10 @@ export async function registerReadTools(
     }
   );
 
-  // The read-side card: same search as jira_search_issues, rendered as a
-  // clickable list instead of flat text the model has to re-format. The text
-  // result carries only keys, so the model can chain into other tools
-  // without the full rows entering its context.
+  // why: the same search as jira_search_issues, rendered as a clickable list
+  // instead of flat text the model has to re-format. The text result carries
+  // only keys, so the model can chain into other tools without the full rows
+  // entering its context.
   server.registerTool(
     'jira_search_issues_preview',
     {
@@ -416,10 +409,10 @@ export async function registerReadTools(
         const data = await response.json();
         if (!isRecord(data) || !isArray(data.issues)) return errText('Invalid API response');
 
-        // Jira's own board semantics ride along: chips take their tone from
-        // the status CATEGORY (To Do / In Progress / Done render right in
-        // both themes without hardcoding per-status colors), groups follow
-        // board order, and priority gets its own chip on the row.
+        // why: chips take their tone from the status category (To Do / In
+        // Progress / Done render right in both themes without hardcoding
+        // per-status colors), groups follow board order, and priority gets its
+        // own chip on the row.
         const categoryTone = (key: string) =>
           key === 'new'
             ? 'todo'
@@ -519,11 +512,11 @@ export async function registerReadTools(
             title: 'Jira issues',
             subtitle: String(jql),
             groups,
-            // Duplicates the group rows flat, deliberately: hosts cache
+            // why: duplicates the group rows flat, deliberately. Hosts cache
             // templates aggressively (a whole conversation can hold the
             // previous bundle), and a template that predates `groups` falls
-            // back to this and still shows the data — ungrouped beats an
-            // empty card lying "No results."
+            // back to this and still shows the data: ungrouped beats an empty
+            // card lying "No results."
             rows: groups.flatMap((group) => group.rows),
             ...(more ? { footer: 'More issues match this query than shown here.' } : {}),
           },
@@ -534,7 +527,6 @@ export async function registerReadTools(
     }
   );
 
-  // jira_count_issues
   server.registerTool(
     'jira_count_issues',
     {
@@ -565,9 +557,10 @@ export async function registerReadTools(
         const malformed = checkJql(jql);
         if (malformed) return errText(describeJqlProblem(malformed));
 
-        // The endpoint that replaced the removed /search's `total` (CHANGE-2046).
-        // Its answer is an estimate by design — Jira does not count exactly on a
-        // large result set — so it is reported as one rather than as a fact.
+        // vendor: the endpoint that replaced the removed /search's `total`
+        // (CHANGE-2046). Its answer is an estimate by design (Jira does not
+        // count exactly on a large result set), so it is reported as one rather
+        // than as a fact.
         const response = await auth.fetch(
           granularJiraScopes('jira_count_issues', true),
           '/rest/api/3/search/approximate-count',
@@ -603,7 +596,6 @@ export async function registerReadTools(
     }
   );
 
-  // jira_get_issue
   server.registerTool(
     'jira_get_issue',
     {
@@ -647,9 +639,9 @@ export async function registerReadTools(
         );
         const wantEveryField = requestedFields.includes('*all');
 
-        // Naming any field restricts the response to that list, so the standard
-        // set has to be asked for alongside it. `expand=names` carries the
-        // human-readable field names in the same round trip, which is what
+        // vendor: naming any field restricts the response to that list, so the
+        // standard set has to be asked for alongside it. `expand=names` carries
+        // the human-readable field names in the same round trip, which is what
         // turns `customfield_12013` into "Decision of Change Request".
         const query = new URLSearchParams();
         if (wantEveryField) {
@@ -691,9 +683,9 @@ export async function registerReadTools(
           `Updated: ${fields.updated}`,
         ];
 
-        // Issue links as a readable section — the phrase, the other end and
-        // its status, and the link id jira_delete_issue_link needs — instead of
-        // the raw JSON dump the generic field renderer produced.
+        // why: issue links get a readable section (the phrase, the other end
+        // and its status, and the link id jira_delete_issue_link needs) instead
+        // of the raw JSON dump the generic field renderer produced.
         const linkLines: string[] = [];
         if (Array.isArray(fields.issuelinks)) {
           for (const link of fields.issuelinks) {
@@ -721,9 +713,9 @@ export async function registerReadTools(
           lines.push('', 'Fields:', ...extras);
         }
 
-        // The description is ADF, so it needs the same flattening as any other
-        // rich-text field — printing the node tree is where [object Object] came
-        // from.
+        // vendor: the description is ADF, so it needs the same flattening as
+        // any other rich-text field. Printing the node tree is where [object
+        // Object] came from.
         const description = renderFieldValue(fields.description);
         if (description) {
           lines.push(`\nDescription:\n${description}`);
@@ -743,7 +735,6 @@ export async function registerReadTools(
     }
   );
 
-  // jira_list_boards
   server.registerTool(
     'jira_list_boards',
     {
@@ -827,7 +818,6 @@ export async function registerReadTools(
     }
   );
 
-  // jira_list_sprints
   server.registerTool(
     'jira_list_sprints',
     {
@@ -879,13 +869,14 @@ export async function registerReadTools(
               startDate: typeof s.startDate === 'string' ? s.startDate : undefined,
               endDate: typeof s.endDate === 'string' ? s.endDate : undefined,
             };
-            // "How long is left" only means something for the sprint that is
-            // running; on fourteen closed ones it is fourteen lines of noise.
+            // why: "how long is left" only means something for the sprint that
+            // is running; on fourteen closed ones it is fourteen lines of
+            // noise.
             const progress = s.state === 'active' ? sprintProgress(dates, now) : '';
-            // The id feeds jira_move_issue_to_sprint / jira_complete_sprint — the
-            // last member of the ids-missing-from-list-output family. The dates
-            // ride along because Jira sent them and the question after "which
-            // sprint is active" is always "and when does it end".
+            // why: the id feeds jira_move_issue_to_sprint /
+            // jira_complete_sprint. The dates ride along because Jira sent them
+            // and the question after "which sprint is active" is always "and
+            // when does it end".
             return (
               `• ${s.name} (${s.state}) — sprintId: ${s.id} — ` +
               `${sprintWindow(dates)}${progress ? `, ${progress}` : ''}`

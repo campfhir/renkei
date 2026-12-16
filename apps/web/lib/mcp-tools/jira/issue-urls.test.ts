@@ -1,5 +1,5 @@
 /**
- * The failure this guards is a link that looks right and is unusable: a
+ * why: the failure this guards is a link that looks right and is unusable: a
  * portal URL for a normal project 404s, and a browse URL sent to a
  * customer asks them to log into a Jira they have no licence for.
  */
@@ -31,7 +31,7 @@ beforeEach(() => clearProjectTypeCache());
 describe('projectKeyOf', () => {
   it('takes the project prefix off an issue key', () => {
     expect(projectKeyOf('ENG-789')).toBe('ENG');
-    // Keys can contain digits and hyphens; the LAST hyphen is the split.
+    // invariant: keys can contain digits and hyphens; the LAST hyphen is the split.
     expect(projectKeyOf('ABC-DEF-12')).toBe('ABC-DEF');
     expect(projectKeyOf('ENG')).toBe('ENG');
   });
@@ -51,7 +51,7 @@ describe('issueLinkTargets', () => {
   });
 
   it('gives an ordinary project the browse link only', async () => {
-    // A portal URL here would 404 — worse than no link at all.
+    // why: a portal URL here would 404 — worse than no link at all.
     serveProject('software');
     const links = await issueLinkTargets(SITE, auth, 'SCRUM-1');
     expect(links).toHaveLength(1);

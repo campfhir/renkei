@@ -10,20 +10,20 @@ import { logger } from '@/lib/logger';
 import type { LogCipher } from '@/lib/log-encryption';
 
 /**
- * The server half of e2e-encrypted log shipping: other applications (the
- * worker first) POST their logs to /api/logs, sealed with the bored-logs v1
- * suite (ECDH P-256 → AES-256-GCM body, ECDSA-signed envelope), and they land
- * in the same logs table the viewer reads — each record keeping its shipper's
- * application/version identity.
+ * vendor: other applications (the worker first) POST their logs to
+ * /api/logs sealed with the bored-logs v1 suite (ECDH P-256 → AES-256-GCM
+ * body, ECDSA-signed envelope). They land in the same logs table the
+ * viewer reads, each record keeping its shipper's application/version
+ * identity.
  *
- * One shared E2E context feeds both handlers (ingest verifies/decrypts with
- * the key material registration stored), so the pair is built together and
- * anchored on globalThis — the same multi-graph reality that motivates the
- * logger anchor applies to any module the routes share.
+ * why: one shared E2E context feeds both handlers (ingest verifies and
+ * decrypts with the key material registration stored), so the pair is
+ * built together and anchored on globalThis. The same multi-graph reality
+ * that motivates the logger anchor applies to any module the routes share.
  *
- * Encryption is REQUIRED: this endpoint exists for e2e shipping, so a
- * plaintext POST is a misconfigured shipper, answered 400 rather than
- * silently accepted.
+ * security: encryption is required. This endpoint exists for e2e
+ * shipping, so a plaintext POST is a misconfigured shipper, answered 400
+ * rather than silently accepted.
  */
 type LogShippingHandlers = {
   ingest: (request: Request) => Promise<Response>;
@@ -54,15 +54,17 @@ async function build(): Promise<LogShippingHandlers | null> {
     return null;
   }
 
-  // A dedicated sink with ONLY the log-table adapter: shipped records are
-  // already printed on their own application's console, so echoing them
+  // why: a dedicated sink with only the log-table adapter. Shipped records
+  // are already printed on their own application's console, so echoing them
   // through this app's ConsoleAdapter would double every line in
   // `docker logs`. ingest() preserves the shipper's application/version, so
   // this logger's own identity never stamps a shipped record.
-  // Shipped secure() values arrive tagged and encrypt at rest here — the
-  // shipper needs no key material (worker payload bodies included). Encryption
-  // is mandatory: a missing or malformed key is fatal, never a silent plaintext
-  // downgrade, so the process crashes rather than persisting bodies in the clear.
+  //
+  // security: shipped secure() values arrive tagged and encrypt at rest
+  // here, so the shipper needs no key material (worker payload bodies
+  // included). Encryption is mandatory: a missing or malformed key is fatal,
+  // never a silent plaintext downgrade, so the process crashes rather than
+  // persist bodies in the clear.
   const { requireLogCipher } = await import('@/lib/log-encryption');
   let cipher: LogCipher;
   try {
@@ -78,8 +80,8 @@ async function build(): Promise<LogShippingHandlers | null> {
   sink.addAdapter(store.activityLogs.writer({ level: 'info', cipher }));
 
   const context = createE2EServerContext({
-    // Durable registrations (migration 004_e2e_clients, applied by
-    // adapter.migrate() at boot): shippers survive a server bounce without
+    // why: durable registrations (migration 004_e2e_clients, applied by
+    // adapter.migrate() at boot), so shippers survive a server bounce without
     // re-registering, and multiple web instances share one registry.
     store: store.activityLogs.shippingRegistrations(),
     keys: parseServerKeys(),
@@ -111,10 +113,11 @@ async function build(): Promise<LogShippingHandlers | null> {
 }
 
 /**
- * The server's static ECDH keypair, from LOG_E2E_SERVER_KEYS (the JSON that
- * `pnpm --filter renkei generate:log-ship-keys` prints). Absent, a fresh pair
- * is generated per boot — correct but noisier: every restart makes shippers
- * hit `decrypt-failed` once and transparently re-register.
+ * why: LOG_E2E_SERVER_KEYS holds the server's static ECDH keypair (the
+ * JSON that `pnpm --filter renkei generate:log-ship-keys` prints). Absent,
+ * a fresh pair is generated per boot, which is correct but noisier: every
+ * restart makes shippers hit `decrypt-failed` once and transparently
+ * re-register.
  */
 function parseServerKeys(): E2EKeyPairJwk | undefined {
   const raw = process.env.LOG_E2E_SERVER_KEYS;

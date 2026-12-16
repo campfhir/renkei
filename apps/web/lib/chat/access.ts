@@ -1,8 +1,6 @@
 /**
- * Who may see what in the chat, in one place — the agent access-grants
- * pattern (064) generalized over resource_access_grants (092).
- *
- * The rules:
+ * security: who may see what in the chat is decided here, over
+ * resource_access_grants.
  *   - The owner of a chat, space or library always resolves as owner.
  *   - A named grantee resolves with the grant's role while the grant has
  *     not expired. Chat grants are viewer-only: sharing a chat means
@@ -14,11 +12,12 @@
  *   - A chat inside a space the viewer can access resolves as viewer
  *     (members chat with the same context and can read each other's
  *     chats), unless the viewer owns it.
- *   - Nobody else resolves: null, which callers surface as 404 — never
- *     403, matching the structural-ownership rule everywhere else.
+ *   - A viewer who does not resolve gets null, which callers surface as
+ *     404, never 403, matching the structural-ownership rule everywhere
+ *     else.
  *
- * Grant management is owner-only, enforced structurally: every mutation
- * is keyed by the owner's subject.
+ * security: grant management is owner-only, enforced structurally: every
+ * mutation is keyed by the owner's subject.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -34,7 +33,7 @@ export type ResourceRole = 'owner' | GrantRole;
 export interface ResourceAccess {
   role: ResourceRole;
   ownerSubject: string;
-  /** How a non-owner got in. */
+
   via: 'owner' | 'grant' | 'space' | 'project';
 }
 
@@ -42,14 +41,13 @@ export interface ChatAccess extends ResourceAccess {
   chat: ChatRow;
   role: 'owner' | 'viewer';
   /**
-   * How this viewer opens the chat's content (chat-keys.ts): under the
-   * chat's key as themselves, or — a space member — as its owner. Every
-   * read and write of the chat's rows goes through it.
+   * invariant: every read and write of the chat's rows goes through it. It
+   * opens under the chat's key as the viewer, or, for a space member, as
+   * the chat's owner (chat-keys.ts).
    */
   cipher: ContentCipher;
 }
 
-/** A space's access with the cipher for its instructions, memory and files. */
 export interface SpaceAccess extends ResourceAccess {
   cipher: ContentCipher;
 }
@@ -104,7 +102,6 @@ export async function activeGrant(
   return isGrantRole(role) ? role : 'viewer';
 }
 
-/** Spaces and libraries: owner or grantee; nobody else. */
 export async function resolveResourceAccess(
   viewerSubject: string,
   kind: 'space' | 'prompt_library',
@@ -120,7 +117,6 @@ export async function resolveResourceAccess(
   return null;
 }
 
-/** A space, with the cipher its content opens under (chat-keys.ts). */
 export async function resolveSpaceAccess(
   viewerSubject: string,
   spaceId: string
@@ -138,10 +134,6 @@ export async function resolveSpaceAccess(
   };
 }
 
-/**
- * Chats: owner, named viewer, a fellow member of the chat's space, or
- * the project manager of the project a kept chat asks about.
- */
 export async function resolveChatAccess(
   viewerSubject: string,
   chatId: string
@@ -171,7 +163,7 @@ export async function resolveChatAccess(
     const space = await resolveResourceAccess(viewerSubject, 'space', chat.spaceId);
     if (space) return grant('viewer', 'space');
   }
-  // A quick question (a temporary chat) is never anyone's but the asker's.
+  // security: a quick question (a temporary chat) is never anyone's but the asker's.
   if (chat.projectId && !chat.temporary) {
     const member = await getDataStore().projects.member(chat.projectId, viewerSubject);
     if (member?.role === 'manager') return grant('viewer', 'project');
@@ -179,7 +171,6 @@ export async function resolveChatAccess(
   return null;
 }
 
-/** The space ids this viewer may open, for listing "chats in my spaces". */
 export async function listAccessibleSpaceIds(viewerSubject: string): Promise<string[]> {
   const [owned, granted] = await Promise.all([
     getDataStore().spaces.listOwned(viewerSubject),
@@ -188,10 +179,7 @@ export async function listAccessibleSpaceIds(viewerSubject: string): Promise<str
   return [...new Set([...owned.map((row) => row.id), ...granted.map((row) => row.resourceId)])];
 }
 
-/**
- * Owner grants (or re-grants — the row is upserted, so sharing again just
- * refreshes the role and expiry) access to one person.
- */
+/** invariant: the row is upserted, so sharing again refreshes the role and expiry. */
 export async function grantResourceAccess(
   ownerSubject: string,
   kind: ResourceKind,
@@ -199,7 +187,7 @@ export async function grantResourceAccess(
   input: { granteeSubject: string; role: GrantRole; expiresAt: Date | null }
 ): Promise<'OK' | 'NOT_FOUND' | 'SELF' | 'INVALID_ROLE'> {
   if (input.granteeSubject === ownerSubject) return 'SELF';
-  // A chat is shared to read; an artifact to use. Neither is ever shared to edit.
+  // invariant: a chat is shared to read; an artifact to use. Neither is ever shared to edit.
   if ((kind === 'chat' || kind === 'artifact') && input.role !== 'viewer') return 'INVALID_ROLE';
   const found = await ownerOf(kind, resourceId);
   if (!found || found.ownerSubject !== ownerSubject) return 'NOT_FOUND';
@@ -214,7 +202,7 @@ export async function grantResourceAccess(
   return 'OK';
 }
 
-/** The owner's "who has access" list; lapsed rows stay until deleted. */
+/** invariant: lapsed rows stay on the owner's list until deleted. */
 export async function listResourceGrants(
   ownerSubject: string,
   kind: ResourceKind,
@@ -235,7 +223,10 @@ export async function listResourceGrants(
   }));
 }
 
-/** Returns the revoked grantee's subject (so a chat's key wrapping can follow), or null when nothing matched. */
+/**
+ * why: the revoked grantee's subject comes back so a chat's key wrapping can
+ * follow. Null when nothing matched.
+ */
 export async function revokeResourceGrant(
   ownerSubject: string,
   kind: ResourceKind,
@@ -246,7 +237,7 @@ export async function revokeResourceGrant(
   return getDataStore().resourceGrants.revoke(ownerSubject, kind, resourceId, grantId);
 }
 
-/** Everything of one kind shared with this person, unexpired. */
+/** invariant: unexpired grants only. */
 export async function listGrantedResources(
   granteeSubject: string,
   kind: ResourceKind

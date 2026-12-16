@@ -1,8 +1,8 @@
 /**
- * Jest stand-in for src/logger.ts, wired via moduleNameMapper. The real
- * module imports the bored-logs Postgres adapter, which reaches ESM-only
- * kysely helpers jest cannot parse — and tests assert on behavior, not log
- * output, so a silent logger is the honest substitute.
+ * why: stands in for src/logger.ts through moduleNameMapper. The real module
+ * imports the bored-logs Postgres adapter, which reaches ESM-only kysely
+ * helpers jest cannot parse. Tests assert on behavior, not log output, so a
+ * silent logger is the honest substitute.
  */
 
 const noop = (): void => undefined;

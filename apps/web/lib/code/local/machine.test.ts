@@ -1,9 +1,8 @@
 /**
- * A machine's promises, on a test database: a turn's call waits for the
- * machine and reads its answer back under the chat's key; Stop and a
- * deadline give the call up and tell the machine; a machine that went
- * away refuses what was in flight; and a turn that starts with nobody
- * connected has no code tools and says why.
+ * invariant: a turn's call waits for the machine and reads its answer back
+ * under the chat's key. Stop and a deadline give the call up and tell the
+ * machine. A machine that went away refuses what was in flight. A turn that
+ * starts with nobody connected has no code tools and says why.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -51,7 +50,6 @@ async function world() {
   return { spaceId, chatId, machine, connection };
 }
 
-/** The CLI's side: the next call the machine is handed, opened as its stream opens it. */
 async function nextCall(machineId: string) {
   const store = getDataStore().codeMachines;
   for (;;) {
@@ -92,10 +90,11 @@ describe('a local code space’s machine', () => {
     });
     const call = await nextCall(machine.id);
     expect(call).toMatchObject({ chatId, tool: 'code_read_file', input: { path: 'README.md' } });
-    // In flight, the row holds ciphertext, not the file's text. It is read
-    // the moment the answer wakes the call, before the waiting turn can:
-    // read after the answer returns, the turn may already have taken the
-    // row and deleted it.
+    // security: in flight, the row holds ciphertext, not the file's text.
+    //
+    // why: it is read the moment the answer wakes the call, before the
+    // waiting turn can. Read after the answer returns, the turn may already
+    // have taken the row and deleted it.
     let inFlight: Promise<string | null | undefined> | null = null;
     const stopListening = onWake(call.id, () => {
       inFlight ??= getDataStore()
@@ -118,7 +117,8 @@ describe('a local code space’s machine', () => {
     const result = await asked;
     expect(result.isError).toBe(false);
     expect(text(result)).toContain('hello');
-    // Read, the call is gone: the transcript keeps it from here.
+    // invariant: once read, the call is gone; the transcript keeps it from
+    // here.
     expect(await getDataStore().codeMachines.getCall(call.id)).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe('a local code space’s machine', () => {
     expect(
       await answerMachineCall({ machine, callId: call.id, cipher, text: 'late', isError: false })
     ).toBe(false);
-    // What the stream sends down as `cancel`.
+    // invariant: this is what the stream sends down as `cancel`.
     expect(await getDataStore().codeMachines.takeCanceled(machine.id)).toEqual([call.id]);
   });
 
@@ -177,7 +177,7 @@ describe('a local code space’s machine', () => {
 
   it('refuses what was in flight when the machine goes away', async () => {
     const { chatId, machine, connection } = await world();
-    // Nothing wakes the call when its machine goes: it finds out at its
+    // why: nothing wakes the call when its machine goes. It finds out at its
     // next look, a second on, which the fake clock brings at once.
     jest.useFakeTimers({ doNotFake: ['nextTick', 'setImmediate', 'queueMicrotask'] });
     const asked = callMachine({
@@ -206,7 +206,7 @@ describe('a local code space’s machine', () => {
       waitMs: 5_000,
     });
     const first = await nextCall(machine.id);
-    // The line dropped before the CLI answered; it connects again.
+
     const again = await getDataStore().codeMachines.connect({
       spaceId,
       subject: ADA,
@@ -238,7 +238,7 @@ describe('a local code space’s machine', () => {
     const context = await localCodeContext(space, ADA);
     const names = context.tools.map((tool) => tool.def.name);
     expect(names).toEqual(machineToolNames());
-    // Files, commands and git; nothing that only a sandbox has.
+    // invariant: files, commands and git; nothing that only a sandbox has.
     expect(names).toEqual(
       expect.arrayContaining(['code_read_file', 'code_run', 'code_git_status', 'code_git_push'])
     );

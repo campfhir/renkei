@@ -1,12 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * The HTTP seam's own contract: bearer auth fails closed, the api op
- * resolves the caller's OWN credential and sends it as the Authorization
- * header with no session to hold, test-connection validates an unsaved
- * authtoken against a stored instance, probe treats a 401 as reachable,
- * and the envelope carries the upstream status verbatim. The upstream
- * dialer and the store are injected — the subject is the wire, not
- * ADManager Plus.
+ * why: the upstream dialer and the store are injected, because the subject is
+ * the wire, not ADManager Plus.
  */
 
 import type { Server } from 'node:http';
@@ -150,11 +145,11 @@ describe('api', () => {
   });
 
   it('encodes spaces in query values as %20, not the form-encoded +', async () => {
-    // A confirmed production caller of this same API builds its query
-    // strings with qs (default RFC 3986: spaces as %20). URLSearchParams'
-    // own default (+) would reach ADManager Plus as a literal plus sign
-    // rather than a space in any value that has one — a template name, a
-    // filter on a display name, a group name.
+    // vendor: a confirmed production caller of this same API builds its query
+    // strings with qs (default RFC 3986: spaces as %20). URLSearchParams' own
+    // default (+) would reach ADManager Plus as a literal plus sign rather than
+    // a space in any value that has one: a template name, a filter on a display
+    // name, a group name.
     script = [ok('{"data":[]}')];
     await post('/v1/api', {
       instanceId: INSTANCE_ID,

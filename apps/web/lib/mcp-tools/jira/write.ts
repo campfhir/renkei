@@ -1,8 +1,3 @@
-/**
- * Write tool implementations for Jira MCP.
- * Adapted from renkei for Next.js.
- */
-
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { actMeta } from '@renkei/tool-outcomes';
@@ -41,13 +36,10 @@ function errText(value: string) {
   return { content: [{ type: 'text' as const, text: value }], isError: true };
 }
 
-// Type guard functions
 /**
- * Resolve an assignee argument to an Atlassian accountId.
- *
- * Delegates to the shared resolver so assignee and every other user field
- * behave identically — this used to be its own copy, and the copy was the
- * only path that did a lookup at all.
+ * why: delegates to the shared resolver so assignee and every other user field
+ * behave identically. This used to be its own copy, and the copy was the only
+ * path that did a lookup at all.
  */
 async function resolveAssigneeId(
   auth: JiraAuth,
@@ -65,24 +57,23 @@ function isNumber(value: unknown): value is number {
 }
 
 /**
- * The extra-field arguments jira_create_issue and jira_update_issue both
- * accept — and jsm_create_request, which finishes them with a platform edit
- * right after the create (a service desk request IS a Jira issue; its form
- * just cannot carry these).
+ * vendor: jsm_create_request accepts these too and finishes them with a
+ * platform edit right after the create. A service desk request IS a Jira issue;
+ * its form just cannot carry these.
  */
 export const extraFieldSchema = {
   /*
-    First-class, next to `labels`, rather than left to the `fields` escape
-    hatch below. It WAS reachable there — `{"fields": {"Components": [...]}}`
-    resolves — but a model choosing between a named `labels` parameter and a
-    generic map it has to know the field name for will take the named one
-    and simply not set components at all. Which is what happened.
-
-    Names, not ids, because a person asking for a ticket says "put it under
-    Billing". The name is resolved against the project's real component list
-    before the write, so a near miss comes back as a sentence naming the
-    real ones instead of being dropped after Jira's 400.
-  */
+   * why: first-class, next to `labels`, rather than left to the `fields` escape
+   * hatch below. It WAS reachable there (`{"fields": {"Components": [...]}}`
+   * resolves), but a model choosing between a named `labels` parameter and a
+   * generic map it has to know the field name for will take the named one and
+   * simply not set components at all. Which is what happened.
+   *
+   * why: names, not ids, because a person asking for a ticket says "put it
+   * under Billing". The name is resolved against the project's real component
+   * list before the write, so a near miss comes back as a sentence naming the
+   * real ones instead of being dropped after Jira's 400.
+   */
   components: z
     .array(z.string())
     .describe(
@@ -113,23 +104,24 @@ export const extraFieldSchema = {
 };
 
 export interface ExtraFields {
-  /** Resolved and shaped, keyed by field id. Droppable. */
+  /** invariant: keyed by field id, resolved and shaped. Droppable. */
   fields: Record<string, unknown>;
-  /** Field id -> `Story Points → 5`. */
+  /** example: field id -> `Story Points → 5`. */
   labels: Record<string, string>;
-  /** Field id -> valid options, for refusal messages the caller can act on. */
+  /** why: field id -> valid options, for refusal messages the caller can act on. */
   hints: Record<string, string>;
-  /** Values that never reached a request: unresolvable names, bad formats. */
+  /**
+   * invariant: values that never reached a request: unresolvable names, bad
+   * formats.
+   */
   unwritten: UnwrittenField[];
 }
 
 /**
- * Turn the extra-field arguments into something sendable.
- *
- * Nothing here can fail the call. A name this site does not have, or a duration
- * Jira would not parse, becomes an unwritten value to record rather than a
- * refusal — the issue is worth creating either way, and the reply says plainly
- * what did not land.
+ * invariant: nothing here can fail the call. A name this site does not have, or
+ * a duration Jira would not parse, becomes an unwritten value to record rather
+ * than a refusal. The issue is worth creating either way, and the reply says
+ * plainly what did not land.
  */
 export async function collectExtraFields(
   context: MCPToolContext,
@@ -144,7 +136,8 @@ export async function collectExtraFields(
 
   if (isNumber(args.storyPoints)) {
     const label = `Story points → ${args.storyPoints}`;
-    // The id differs per site, so it is looked up by name rather than assumed.
+    // vendor: the id differs per site, so it is looked up by name rather than
+    // assumed.
     const lookup = findStoryPointsField(await loadFieldSchema(context, auth));
     if (lookup.ok) {
       fields[lookup.field.id] = args.storyPoints;
@@ -157,8 +150,8 @@ export async function collectExtraFields(
   if (isString(args.originalEstimate)) {
     const label = `Original estimate → ${args.originalEstimate}`;
     if (isJiraDuration(args.originalEstimate)) {
-      // A partial timetracking object leaves the remaining estimate alone,
-      // which is what setting only the original is meant to do.
+      // vendor: a partial timetracking object leaves the remaining estimate
+      // alone, which is what setting only the original is meant to do.
       fields.timetracking = { originalEstimate: args.originalEstimate };
       labels.timetracking = label;
     } else {
@@ -170,17 +163,17 @@ export async function collectExtraFields(
   }
 
   /*
-    `components` rides the SAME path as an entry in `fields`, rather than
-    getting a resolver of its own. That is the whole reason it is folded in
-    here: it inherits the name lookup, the allowed-value check, the applied
-    label, the option hint on refusal and the unwritten-value comment,
-    without a second implementation of any of them to drift.
-
-    Spread first so an explicit `components` argument wins over a
-    `{"fields": {"Components": …}}` saying something different — both
-    resolve to the same field id, and the named parameter is the more
-    deliberate of the two.
-  */
+   * why: `components` rides the SAME path as an entry in `fields`, rather than
+   * getting a resolver of its own. It inherits the name lookup, the
+   * allowed-value check, the applied label, the option hint on refusal and the
+   * unwritten-value comment, without a second implementation of any of them to
+   * drift.
+   *
+   * why: spread first so an explicit `components` argument wins over a
+   * `{"fields": {"Components": …}}` saying something different. Both resolve to
+   * the same field id, and the named parameter is the more deliberate of the
+   * two.
+   */
   const requested: Record<string, unknown> = { ...(isRecord(args.fields) ? args.fields : {}) };
   if (isArray(args.components)) {
     requested.components = args.components.map((entry) => String(entry)).filter(Boolean);
@@ -192,10 +185,10 @@ export async function collectExtraFields(
     Object.assign(hints, updates.optionHints);
     for (const [id, value] of Object.entries(updates.fields)) {
       const applied = updates.applied.find((entry) => entry.includes(id));
-      // The rendered text, not the JSON. When a write is refused this label is
-      // what the fallback comment carries, and it recorded "[object Object]"
-      // for every rich-text field — losing exactly the value the comment
-      // exists to preserve.
+      // why: the rendered text, not the JSON. When a write is refused this
+      // label is what the fallback comment carries, and it recorded "[object
+      // Object]" for every rich-text field, losing exactly the value the
+      // comment exists to preserve.
       labels[id] = `${applied ?? id} → ${preview(value)}`;
     }
     for (const problem of updates.problems) {
@@ -207,10 +200,8 @@ export async function collectExtraFields(
 }
 
 /**
- * Leave the unwritten values on the issue as a comment.
- *
- * A failure here is reported but never raised: the issue was written, and losing
- * the note is not worth undoing that.
+ * invariant: a failure here is reported but never raised. The issue was
+ * written, and losing the note is not worth undoing that.
  */
 export async function recordUnwritten(
   context: MCPToolContext,
@@ -245,14 +236,15 @@ export async function recordUnwritten(
   }
 }
 
-/** How long a value may run before the reply and the comment truncate it. */
+/**
+ * invariant: how long a value may run, in characters, before the reply and the
+ * comment truncate it.
+ */
 const PREVIEW_CHARS = 300;
 
 /**
- * A readable one-line rendering of a value about to be written.
- *
- * Goes through the same renderer the read path uses, so an Atlassian Document
- * shows its text rather than its node tree.
+ * why: goes through the same renderer the read path uses, so an Atlassian
+ * Document shows its text rather than its node tree.
  */
 function preview(value: unknown): string {
   const text = renderFieldValue(value)
@@ -262,7 +254,6 @@ function preview(value: unknown): string {
   return text.length > PREVIEW_CHARS ? `${text.slice(0, PREVIEW_CHARS)}…` : text;
 }
 
-/** The trailing section of a reply: what was set, and what was not. */
 function describeOutcome(
   applied: readonly string[],
   unwritten: readonly UnwrittenField[],
@@ -292,7 +283,7 @@ export async function registerWriteTools(
   context: MCPToolContext,
   auth: JiraAuth
 ): Promise<void> {
-  // jira_create_issue — schema and handler shared with the card-invoked
+  // invariant: schema and handler are shared with the card-invoked
   // jira_create_issue_confirm below, so the confirm path IS the create path.
   const createIssueSchema = z.object({
     projectKey: z.string().describe('Project key, e.g. SCRUM'),
@@ -331,10 +322,10 @@ export async function registerWriteTools(
         issueType: issueTypeStr,
       });
 
-      // The issue's identity is what cannot be given up. Everything else,
+      // why: the issue's identity is what cannot be given up. Everything else,
       // including the built-in optional fields, is droppable if the project
-      // refuses it — a create that fails because priority is off the screen
-      // has lost the whole issue for nothing.
+      // refuses it. A create that fails because priority is off the screen has
+      // lost the whole issue for nothing.
       const plan: FieldWritePlan = {
         required: {
           project: { key: projectKeyStr },
@@ -380,8 +371,8 @@ export async function registerWriteTools(
         return response.json();
       });
 
-      // `sent` is always true here: the mandatory fields are never droppable,
-      // so the loop cannot empty the payload out.
+      // invariant: `sent` is always true here. The mandatory fields are never
+      // droppable, so the loop cannot empty the payload out.
       if (!isRecord(outcome.result)) {
         return {
           content: [{ type: 'text' as const, text: 'Invalid response from API' }],
@@ -404,7 +395,7 @@ export async function registerWriteTools(
         `Created issue ${resultKey}` +
         describeOutcome(applied, unwritten, commented) +
         `\n\n${await issueLinksMarkdown(context.siteUrl, auth, resultKey)}`;
-      // The receipt turns the owner's notification from "Created a Jira
+      // why: the receipt turns the owner's notification from "Created a Jira
       // issue" into "Created a Jira issue SCRUM-42", with a link. Only the
       // handler ever sees the key, which is why it has to be attached here.
       return {
@@ -441,7 +432,8 @@ export async function registerWriteTools(
     createIssueHandler
   );
 
-  // jira_update_issue — same sharing as create above.
+  // invariant: schema and handler are shared with jira_update_issue_confirm, as
+  // for create above.
   const updateIssueSchema = z.object({
     issueKey: z.string().describe('Issue key, e.g. PROJ-123'),
     summary: z.string().describe('New title (optional)').optional(),
@@ -467,12 +459,13 @@ export async function registerWriteTools(
         };
       }
 
-      // An update knows its issue, so allowed values come from editmeta —
-      // the answer for this exact issue, no issue type needed.
+      // vendor: an update knows its issue, so allowed values come from
+      // editmeta, the answer for this exact issue, no issue type needed.
       const extra = await collectExtraFields(context, auth, args, { issueKey });
 
-      // Nothing is mandatory on an update: every field is droppable, so a
-      // refused custom field costs that field rather than the summary next to it.
+      // why: nothing is mandatory on an update. Every field is droppable, so a
+      // refused custom field costs that field rather than the summary next to
+      // it.
       const plan: FieldWritePlan = {
         required: {},
         optional: { ...extra.fields },
@@ -506,8 +499,9 @@ export async function registerWriteTools(
         plan.labels.labels = `Labels → ${labels.join(', ')}`;
       }
 
-      // Everything the caller asked for turned out to be unwritable, so there
-      // is no request to make. The comment is then the whole point of the call.
+      // why: everything the caller asked for turned out to be unwritable, so
+      // there is no request to make. The comment is then the whole point of the
+      // call.
       if (Object.keys(plan.optional).length === 0) {
         if (extra.unwritten.length === 0) {
           return {
@@ -595,13 +589,14 @@ export async function registerWriteTools(
     updateIssueHandler
   );
 
-  // Like the WebEx/Zoom previews and unlike Outlook's, nothing is created at
-  // preview time — Jira has no draft concept worth simulating when the
-  // create/update handlers already degrade gracefully field by field. The
-  // card holds the request; its confirm button runs the SAME handler the
-  // direct tools run, via the app-only *_confirm twins above each pair.
+  // why: like the WebEx/Zoom previews and unlike Outlook's, nothing is created
+  // at preview time. Jira has no draft concept worth simulating when the
+  // create/update handlers already degrade gracefully field by field.
+  //
+  // invariant: the card holds the request; its confirm button runs the SAME
+  // handler the direct tools run, via the app-only *_confirm twins above each
+  // pair.
 
-  /** The card's field rows, with an assignee given as an accountId shown by name. */
   const previewRows = async (args: Record<string, unknown>) => {
     const rows = jiraIssueFieldRows(args);
     return Promise.all(
@@ -707,9 +702,9 @@ export async function registerWriteTools(
         return errText(`Nothing to update on ${issueKey}`);
       }
 
-      // Best-effort current values, so the card can show what changes rather
-      // than only the end state. A failed read costs the "was:" lines, not
-      // the preview.
+      // why: best-effort current values, so the card can show what changes
+      // rather than only the end state. A failed read costs the "was:" lines,
+      // not the preview.
       let current: Record<string, unknown> = {};
       try {
         const response = await auth.fetch(
@@ -719,13 +714,13 @@ export async function registerWriteTools(
         const body: unknown = response.ok ? await response.json().catch(() => null) : null;
         if (isRecord(body) && isRecord(body.fields)) current = body.fields;
       } catch {
-        // preview renders without old values
+        // why: the preview renders without old values.
       }
       const priorityOld = isRecord(current.priority) ? current.priority.name : undefined;
       const assigneeOld = isRecord(current.assignee) ? current.assignee.displayName : undefined;
       const labelsOld = isArray(current.labels) ? current.labels.map(String).join(', ') : '';
-      // Components come back as objects; the card wants the names a person
-      // would recognise, not `[object Object]`.
+      // vendor: components come back as objects; the card wants the names a
+      // person would recognise, not `[object Object]`.
       const componentsOld = isArray(current.components)
         ? current.components
             .map((entry) => (isRecord(entry) && isString(entry.name) ? entry.name : ''))
@@ -781,7 +776,6 @@ export async function registerWriteTools(
     updateIssueHandler
   );
 
-  // jira_add_comment
   server.registerTool(
     'jira_add_comment',
     {
@@ -845,7 +839,6 @@ export async function registerWriteTools(
     }
   );
 
-  // jira_update_comment
   server.registerTool(
     'jira_update_comment',
     {
@@ -889,12 +882,14 @@ export async function registerWriteTools(
           `/rest/api/3/issue/${encodeURIComponent(issueKey)}` +
           `/comment/${encodeURIComponent(commentId)}`;
 
-        // Read the comment first. Two reasons: the reply hands back the body
-        // being overwritten so the edit is reversible, and a JSM internal
-        // note or a role-restricted comment must stay that way — the update
-        // endpoint takes visibility and the sd.public.comment property
-        // afresh, and an edit that silently made an internal note visible on
-        // the customer portal would be far worse than no edit.
+        // why: the comment is read first so the reply can hand back the body
+        // being overwritten, which makes the edit reversible.
+        //
+        // security: a JSM internal note or a role-restricted comment must stay
+        // that way. The update endpoint takes visibility and the
+        // sd.public.comment property afresh, and an edit that silently made an
+        // internal note visible on the customer portal would be far worse than
+        // no edit.
         const current = await auth.fetch(
           granularJiraScopes('jira_update_comment', false),
           commentPath
@@ -944,7 +939,6 @@ export async function registerWriteTools(
     }
   );
 
-  // jira_transition_issue
   server.registerTool(
     'jira_transition_issue',
     {
@@ -977,7 +971,6 @@ export async function registerWriteTools(
           };
         }
 
-        // First, get available transitions
         const transResponse = await auth.fetch(
           granularJiraScopes('jira_transition_issue', true),
           `/rest/api/3/issue/${issueKey}/transitions`
@@ -991,7 +984,6 @@ export async function registerWriteTools(
           };
         }
 
-        // Find the matching transition
         const transitionNameStr = transitionName;
         const transitions = isArray(transData.transitions) ? transData.transitions : [];
         const transition = transitions.find((t: unknown) => {
@@ -1017,7 +1009,6 @@ export async function registerWriteTools(
           };
         }
 
-        // Execute the transition
         if (!isRecord(transition)) {
           return {
             content: [{ type: 'text' as const, text: 'Invalid transition object' }],
@@ -1069,7 +1060,6 @@ export async function registerWriteTools(
     }
   );
 
-  // jira_log_work
   server.registerTool(
     'jira_log_work',
     {
@@ -1130,7 +1120,7 @@ export async function registerWriteTools(
     }
   );
 
-  // jira_delete_issue — schema and handler shared with the card-invoked
+  // invariant: schema and handler are shared with the card-invoked
   // jira_delete_issue_confirm below, so the confirm path IS the delete path.
   const deleteIssueSchema = z.object({
     issueKey: z.string().describe('Issue key, e.g. PROJ-123'),
@@ -1208,8 +1198,8 @@ export async function registerWriteTools(
       const { issueKey } = args;
       if (!isString(issueKey) || !issueKey) return errText('issueKey is required');
 
-      // Best-effort context so the card names what dies: summary, type, and
-      // the subtask count that decides whether deleteSubtasks matters. A
+      // why: best-effort context so the card names what dies: summary, type,
+      // and the subtask count that decides whether deleteSubtasks matters. A
       // failed read costs the labels, never the preview.
       let summary = '';
       let issueType = '';
@@ -1228,7 +1218,7 @@ export async function registerWriteTools(
           if (isArray(body.fields.subtasks)) subtaskCount = body.fields.subtasks.length;
         }
       } catch {
-        // preview renders with the key alone
+        // why: the preview renders with the key alone.
       }
 
       return {
@@ -1276,7 +1266,6 @@ export async function registerWriteTools(
     deleteIssueHandler
   );
 
-  // jira_delete_comment
   server.registerTool(
     'jira_delete_comment',
     {

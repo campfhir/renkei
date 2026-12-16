@@ -1,9 +1,8 @@
 /**
- * The SQL half of knowledge search's `key:value` filters: what the store's
- * Postgres side compiles a filter to. Nothing a user types reaches the SQL
- * as anything but a parameter, and a negated filter still matches rows
- * missing the key. (Which words become filters is @renkei/knowledge's
- * splitQuery, tested there.)
+ * security: nothing a user types reaches the SQL as anything but a parameter.
+ *
+ * invariant: a negated filter still matches rows missing the key. Which words
+ * become filters is @renkei/knowledge's splitQuery, tested there.
  */
 
 import { Kysely, PostgresDialect } from 'kysely';
@@ -26,7 +25,7 @@ const filter = (
   filter: { key, value, operator: extra.operator ?? 'contains', ...extra },
 });
 
-/** The parsed shape bored-logs actually emits for a bare word. */
+/** vendor: the parsed shape bored-logs emits for a bare word. */
 const bare = (value: string): MetadataFilterExpr => filter('$message', value);
 
 describe('compileMetadataFilter', () => {
@@ -44,7 +43,8 @@ describe('compileMetadataFilter', () => {
   it('parameterises the key and the value — never interpolates them', () => {
     const built = compiled(filter('reporter', "Robert'); DROP TABLE knowledge_chunks;--"));
     expect(built).not.toBeNull();
-    // Both sides arrive as bound parameters; the SQL text carries neither.
+    // security: both sides arrive as bound parameters; the SQL text carries
+    // neither.
     expect(built!.sql).not.toContain('DROP TABLE');
     expect(built!.sql).not.toContain('reporter');
     expect(built!.parameters).toContain('reporter');
@@ -52,7 +52,7 @@ describe('compileMetadataFilter', () => {
 
   it('matches a negated filter against rows that lack the key at all', () => {
     const built = compiled(filter('from', 'evan', { negated: true }));
-    // "not from Evan" is true of a document with no sender; SQL NULL would
+    // why: "not from Evan" is true of a document with no sender; SQL NULL would
     // otherwise quietly exclude it.
     expect(built!.sql).toContain('IS NULL');
   });

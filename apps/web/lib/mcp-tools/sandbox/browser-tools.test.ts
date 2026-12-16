@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The sandbox_browser_* tools against a scripted worker client: they
- * register only when the deployment enables the browser, each verb hands
- * the worker the caller's own target plus its arguments and answers with
- * the snapshot, a worker refusal becomes a clean errText(), and a caller
- * with no identity is refused before any call.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: jest.fn(() => ({ url: 'http://sandbox.internal:8092', key: 'k' })),
@@ -47,7 +40,6 @@ import type { MCPToolContext } from '../common';
 
 const client = jest.requireMock<Record<string, jest.Mock>>('@/lib/sandbox/service-client');
 
-/** The org's sandbox features as the mock answers them, overrides applied. */
 function features(overrides: Partial<Record<string, boolean>> = {}) {
   return {
     browser: false,
@@ -120,7 +112,7 @@ describe('registration', () => {
     expect(tools.has('sandbox_download_url')).toBe(true);
     expect(tools.get('sandbox_browser_snapshot')?.config.annotations?.readOnlyHint).toBe(true);
     expect(tools.get('sandbox_browser_navigate')?.config.annotations?.readOnlyHint).toBe(false);
-    // The crawl tools come with the browser (./crawl.ts).
+    // why: the crawl tools come with the browser (./crawl.ts).
     expect(tools.has('sandbox_crawl_read')).toBe(true);
   });
 

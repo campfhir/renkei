@@ -1,11 +1,11 @@
 /**
- * The WebEx user-integration app registration, from the database.
- *
- * Connector 'webex-user' — deliberately separate from 'webex', the org bot.
- * The bot ingests what it is invited to see; this is the Integration
+ * why: connector 'webex-user' is deliberately separate from 'webex', the org
+ * bot. The bot ingests what it is invited to see; this is the Integration
  * (developer.webex.com → Create an Integration) through which a user grants
- * Renkei their own read access. Client id and scopes are settings; the
- * client secret is sealed with the deployment key.
+ * Renkei their own read access.
+ *
+ * security: client id and scopes are settings; the client secret is sealed
+ * with the deployment key.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -14,9 +14,9 @@ import { logger } from '@/lib/logger';
 
 export const WEBEX_USER_CONNECTOR = 'webex-user';
 
-// The scope catalog lives in webex-scopes.ts (pure data, client-importable —
-// the admin form renders it as checkboxes); re-exported here for the server
-// routes that already import it from this module.
+// why: the scope catalog lives in webex-scopes.ts (pure data, client-importable,
+// because the admin form renders it as checkboxes). It is re-exported here
+// for the server routes that already import it from this module.
 import { DEFAULT_WEBEX_USER_SCOPES } from '@/lib/webex-scopes';
 export { DEFAULT_WEBEX_USER_SCOPES };
 
@@ -27,7 +27,7 @@ export interface WebexUserApp {
   redirectUri: string;
 }
 
-/** The tenant's WebEx integration, or null when not (fully) configured. */
+/** invariant: null when the tenant's integration is not (fully) configured. */
 export async function getWebexUserApp(origin: string): Promise<WebexUserApp | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {

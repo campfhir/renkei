@@ -1,14 +1,12 @@
 /**
- * Calendar and unread mail for the period.
+ * why: calendar and unread mail are two sections rather than one, because
+ * they answer different questions ("what am I walking into" and "what is
+ * waiting for me") and a reader scans for one or the other.
  *
- * Two sections rather than one, because they answer different questions —
- * "what am I walking into" and "what is waiting for me" — and a reader scans
- * for one or the other.
- *
- * The unread COUNT is fetched separately from the messages themselves, and
- * that separation is the point: a summary that lists five previews from an
- * inbox of ninety and reports "5 unread" is worse than useless. The count is
- * exact and the previews are a sample, and the section says which is which.
+ * why: the unread COUNT is fetched separately from the messages themselves.
+ * A summary that lists five previews from an inbox of ninety and reports
+ * "5 unread" is worse than useless. The count is exact and the previews are
+ * a sample, and the section says which is which.
  */
 
 import { resolveGraphAccess, graphGet, values, str, rec } from '../graph/client';
@@ -21,7 +19,7 @@ import {
   type SummarySection,
 } from './types';
 
-/** Graph wants unquoted ISO in $filter, and rejects the trailing Z on some paths. */
+/** vendor: Graph wants unquoted ISO in $filter, and rejects the trailing Z on some paths. */
 function graphInstant(iso: string): string {
   return iso.replace(/\.\d{3}Z$/, 'Z');
 }
@@ -33,9 +31,9 @@ export async function collectCalendar(
   const access = await resolveGraphAccess(context);
   if (typeof access === 'string') return null;
 
-  // calendarView, not /events: it expands recurring series into the actual
-  // occurrences in the window, where /events would return the series master
-  // and miss today's instance entirely.
+  // vendor: calendarView, not /events: it expands recurring series into the
+  // actual occurrences in the window, where /events would return the series
+  // master and miss today's instance entirely.
   const result = await graphGet(
     context,
     access.auth,
@@ -83,9 +81,10 @@ export async function collectUnreadMail(
   const access = await resolveGraphAccess(context);
   if (typeof access === 'string') return null;
 
-  // receivedDateTime leads the filter because it is also the $orderby, and
-  // Exchange rejects the combination otherwise with InefficientFilter — a
-  // clause-order rule that only bites once the restriction gets complex.
+  // vendor: receivedDateTime leads the filter because it is also the
+  // $orderby, and Exchange rejects the combination otherwise with
+  // InefficientFilter, a clause-order rule that only bites once the
+  // restriction gets complex.
   const filter =
     `receivedDateTime ge ${graphInstant(period.start)} and ` +
     `receivedDateTime lt ${graphInstant(period.end)} and isRead eq false`;
@@ -96,7 +95,7 @@ export async function collectUnreadMail(
     `/me/mailFolders('inbox')/messages?$filter=${encodeURIComponent(filter)}` +
       `&$orderby=receivedDateTime desc&$top=${MAX_ITEMS_PER_SECTION}&$count=true` +
       `&$select=subject,from,receivedDateTime,bodyPreview,importance,hasAttachments`,
-    // $count on a filtered mail query needs the eventual-consistency header.
+    // vendor: $count on a filtered mail query needs the eventual-consistency header.
     { ConsistencyLevel: 'eventual' }
   );
   if (!result.ok) {
@@ -106,8 +105,8 @@ export async function collectUnreadMail(
   const messages = values(result.body);
   if (messages.length === 0) return null;
 
-  // The exact figure, not the page size — a sample described as the whole is
-  // the failure this guards against.
+  // why: the exact figure, not the page size. A sample described as the
+  // whole is the failure this guards against.
   const total =
     typeof result.body['@odata.count'] === 'number' ? result.body['@odata.count'] : messages.length;
 

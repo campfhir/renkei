@@ -1,14 +1,15 @@
 /**
- * Mapping a Zoom webhook delivery back to a user grant. Zoom deliveries
- * carry the meeting HOST's zoom user id (host_id) — which is exactly the
- * provider_account_id the OAuth callback stored — so the host's own grant
- * is the credential every re-fetch runs under. No grant means the host
- * never connected Zoom: their meetings are not ours to ingest, and the
- * caller skips WITHOUT failing (a retry cannot conjure a grant).
+ * vendor: Zoom deliveries carry the meeting host's zoom user id (host_id),
+ * which is exactly the provider_account_id the OAuth callback stored, so the
+ * host's own grant is the credential every re-fetch runs under.
  *
- * The worker holds no token (docs/delegate-key-design.md, "Phase 1 as
- * built"): the fetcher rides the grant at the delegate, which refreshes
- * and deletes a revoked grant itself — so "revoked" reads as NO_GRANT here.
+ * invariant: no grant means the host never connected Zoom. Their meetings are
+ * not ours to ingest, and the caller skips without failing (a retry cannot
+ * conjure a grant).
+ *
+ * security: the worker holds no token (docs/delegate-key-design.md, "Phase 1
+ * as built"). The fetcher rides the grant at the delegate, which refreshes it
+ * and deletes a revoked grant itself, so "revoked" reads as NO_GRANT here.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -17,13 +18,14 @@ import { ZOOM } from '@renkei/provider-grants';
 import { logger } from '../logger';
 
 export interface ZoomHostAccess {
-  /** The host's grant fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
   accountId: string;
-  /** Lowercased — the refId owner segment. */
+  /** invariant: lowercased; the refId owner segment. */
   hostEmail: string;
-  /** The grant owner's subject — the ownerSubject for domain events.
-   * Nullable in the schema; a grant without one cannot fire agents. */
+  /**
+   * invariant: the grant owner's subject, the ownerSubject for domain events.
+   * Nullable in the schema; a grant without one cannot fire agents.
+   */
   subject: string | null;
 }
 
@@ -32,14 +34,14 @@ function describeHost(accountId: string) {
 }
 
 /**
- * The host's live Zoom access, or null when the host has no grant (skip).
- * Delegate problems still throw — those belong on last_error.
+ * invariant: null when the host has no grant (skip). Delegate problems still
+ * throw: those belong on last_error.
  */
 export async function resolveZoomHostAccess(
   hostId: string | null,
   hostEmail: string | null
 ): Promise<ZoomHostAccess | null> {
-  // host_id is the stored provider_account_id; email is the fallback for
+  // why: host_id is the stored provider_account_id; email is the fallback for
   // deliveries that carry only host_email (or whose host_id has no grant).
   let described = hostId ? await describeHost(hostId) : null;
   if ((!described || (!described.ok && described.err.type === 'NO_GRANT')) && hostEmail) {

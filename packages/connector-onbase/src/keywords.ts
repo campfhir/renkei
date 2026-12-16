@@ -1,17 +1,13 @@
 /**
- * Keyword-type name resolution and keyword merging — the two pieces of
- * OnBase-specific logic dangerous enough to want tests.
+ * why: the query API speaks numeric type ids while a caller holds words
+ * ("Vendor", "Invoice Amount"). The tools resolve names so the model never has
+ * to run a lookup first.
  *
- * Resolution exists because the query API speaks numeric type ids while a
- * caller holds words ("Vendor", "Invoice Amount"); the tools resolve names
- * so the model never has to run a lookup errand first (the Jira
- * custom-field answer, applied here).
- *
- * Merging exists because `PUT /documents/{id}/keywords` REPLACES every
- * keyword value on the document. A caller that sent only the field it
- * wanted to change would silently erase the rest — and the API reports
- * success either way. So updates are expressed as per-type value lists,
- * merged into the current collection read moments before.
+ * vendor: `PUT /documents/{id}/keywords` replaces every keyword value on the
+ * document. A caller that sent only the field it wanted to change would
+ * silently erase the rest, and the API reports success either way. So updates
+ * are per-type value lists, merged into the current collection read moments
+ * before.
  */
 
 import { ok, err } from '@campfhir/safe-functions/helpers';
@@ -29,19 +25,17 @@ export type KeywordMergeError = 'AMBIGUOUS_KEYWORD_GROUP';
 const CANDIDATE_LIMIT = 15;
 
 /**
- * Resolve one keyword-type reference — an id or a name — to its id.
+ * invariant: an exact id match wins outright. Ids are what the API hands back,
+ * so a caller echoing one is never second-guessed.
  *
- * An exact id match wins outright (ids are what the API hands back, so a
- * caller echoing one must never be second-guessed). Otherwise the localized
- * and system names are matched case-insensitively; zero or multiple matches
- * are errors that NAME the alternatives, so the caller's retry can be exact
- * instead of a guess.
+ * why: zero or several name matches are errors that name the alternatives, so
+ * the caller's retry can be exact instead of a guess.
  */
 export function resolveKeywordTypeRef(
   catalog: readonly OnBaseKeywordType[],
   ref: string,
-  // The same resolution serves document types, groups, custom queries and
-  // note types — everything OnBase names with {id, name, systemName}.
+  // why: the same resolution serves document types, groups, custom queries and
+  // note types: everything OnBase names with {id, name, systemName}.
   noun = 'keyword type'
 ): Result<string, KeywordResolveError> {
   const trimmed = ref.trim();
@@ -73,19 +67,15 @@ function describe(types: readonly OnBaseKeywordType[]): string {
 }
 
 /**
- * Merge per-type value updates into a document's current keyword
- * collection, producing the complete payload the PUT demands.
+ * invariant: per update, in order. A type in exactly one group has its values
+ * replaced there (an empty list blanks the keyword, the API's own convention).
+ * A type that appears nowhere is appended as a new standalone entry. Everything
+ * no update names is carried through untouched, including the keywordGuid the
+ * server uses to check restricted-keyword integrity.
  *
- * Rules, in order per update:
- *   - the type appears in exactly one group → its values are replaced there
- *     (an empty list blanks the keyword, per the API's own convention);
- *   - the type appears in multiple groups (MultiInstance keyword groups) →
- *     refused: which instance to change is not inferable, and guessing
- *     would corrupt business data;
- *   - the type appears nowhere → appended as a new standalone entry.
- *
- * Everything not named by an update is carried through untouched, including
- * the keywordGuid the server uses to check restricted-keyword integrity.
+ * why: a type in several groups (MultiInstance keyword groups) is refused.
+ * Which instance to change cannot be inferred, and guessing would corrupt
+ * business data.
  */
 export function mergeKeywordCollections(
   current: OnBaseKeywordCollection,
@@ -125,9 +115,8 @@ export function mergeKeywordCollections(
 }
 
 /**
- * Flatten a keyword collection to `type id → values` for display. Reading
- * is forgiving where writing is strict: formattedValue is preferred when
- * the server provides one.
+ * why: reading is forgiving where writing is strict: formattedValue is
+ * preferred when the server provides one.
  */
 export function flattenKeywordValues(
   collection: Pick<OnBaseKeywordCollection, 'items'>

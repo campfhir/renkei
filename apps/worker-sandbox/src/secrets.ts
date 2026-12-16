@@ -1,13 +1,12 @@
 /**
- * Where the store and the vault meet the browser: resolving a `secret`
- * reference in a type step into the value to type — or a refusal the
- * model can act on — without the value ever leaving this process.
+ * security: a `secret` reference in a type step is resolved into the value to
+ * type without the value ever leaving this process. A secret is typed only
+ * when it exists for THIS caller, is currently unlocked (the person supplied
+ * the passphrase within its window), names a field it has, and the page the
+ * browser is on belongs to a host the secret was scoped to.
  *
- * The refusals are the design: a secret is typed only when it exists for
- * THIS caller, is currently unlocked (the person supplied the passphrase
- * within its window), names a field it has, and the page the browser is
- * on belongs to a host the secret was scoped to. Each refusal says which,
- * because the model's only remedy is to tell the person.
+ * why: each refusal says which of those failed, because the model's only
+ * remedy is to tell the person.
  */
 
 import {
@@ -19,7 +18,6 @@ import { BrowserOpError, type BrowserTarget } from './browser';
 import { getSecretByName, touchSecretUsed, type StoredSecret } from './secrets-store';
 import type { SecretVault } from './secret-vault';
 
-/** What the browser asks of the secrets subsystem. */
 export type SecretResolver = (
   target: BrowserTarget,
   ref: SecretRef,
@@ -66,7 +64,6 @@ export function createSecretResolver(vault: SecretVault): SecretResolver {
   };
 }
 
-/** A stored row as every listing describes it, with the vault's word on its lock state. */
 export async function secretSummary(
   secret: StoredSecret,
   vault: SecretVault

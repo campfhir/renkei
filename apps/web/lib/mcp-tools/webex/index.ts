@@ -1,31 +1,27 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * WebEx MCP tools over the caller's own user grant ("Renkei reads WebEx as
- * me") — the second WebEx integration, deliberately separate from the org
- * bot. The bot sees what spaces invite it to see; these tools see what the
- * connected user can see, because every call runs with that user's token.
+ * why: a second WebEx integration, deliberately separate from the org bot. The
+ * bot sees what spaces invite it to see; these tools see what the connected
+ * user can see, because every call runs with that user's token.
  *
- * How each call authenticates is an injected `WebexAuth` (see
- * webex-auth.ts), not something this file resolves itself. Production
- * always passes `oauthWebexAuth`; `webex.no-sandbox.test.ts` passes
- * `deniedWebexAuth` instead, since no WebEx sandbox exists yet to test
- * against for real — see that file and webex-auth.ts for why.
+ * why: how each call authenticates is an injected `WebexAuth` (webex-auth.ts).
+ * Production passes `oauthWebexAuth`; `webex.no-sandbox.test.ts` passes
+ * `deniedWebexAuth`, since no WebEx sandbox exists yet to test against for
+ * real.
  *
- * Read-and-capture only: list rooms, read messages, turn one into an
- * actionable item, stage a message's attachments in the caller's sandbox
- * scratch space. Nothing here posts to WebEx as the user except
- * webex_send_message, on explicit request — and webex_note_to_self, which
+ * invariant: read and capture only. Nothing here posts to WebEx as the user
+ * except webex_send_message, on explicit request, and webex_note_to_self, which
  * prefers to post as the org's bot (lib/webex-bot.ts) so the note arrives
- * unread, and only speaks as the user when there is no bot.
+ * unread, and speaks as the user only when there is no bot.
  *
- * Every send path shares the same length-limit workaround: markdown/text
- * over WebEx's MESSAGE_TEXT_LIMIT_BYTES is sent as a message.md attachment
- * instead of failing outright (see postMessage/overLongMarkdown below). To
- * attach a NEW file the model has no bytes for yet — not overflow text —
- * webex_request_attachment_upload mints an out-of-band upload slot, the
- * same pattern jira_request_attachment_upload uses; a file already staged
- * in the sandbox (from webex_download_attachments, or another connector's
- * own download tool) forwards there with sandbox_send_to_upload instead.
+ * vendor: WebEx rejects markdown or text over MESSAGE_TEXT_LIMIT_BYTES, so
+ * every send path sends the overflow as a message.md attachment instead of
+ * failing (postMessage, overLongMarkdown).
+ *
+ * why: a NEW file the model has no bytes for goes through
+ * webex_request_attachment_upload, an out-of-band upload slot as
+ * jira_request_attachment_upload does; a file already staged in the sandbox
+ * forwards there with sandbox_send_to_upload.
  */
 
 import { z } from 'zod';
@@ -53,19 +49,20 @@ import { resolveWebexAccess, type WebexAuth } from './webex-auth';
 import { webexBotClient } from '@/lib/webex-bot';
 
 /**
- * The capability key the WebEx user tools register under. 'webex' — the same
- * key the connector catalog, the org's disabledConnectors and usage rows
- * (connectorKeyForTool) use. It was 'webex-user' (the CONFIG key) for a
- * while, which made the admin off switch a no-op: the switch wrote 'webex'
- * and the gate looked for 'webex-user'.
+ * invariant: 'webex' is the key the connector catalog, the org's
+ * disabledConnectors and usage rows (connectorKeyForTool) use.
+ *
+ * why: it was 'webex-user' (the CONFIG key) for a while, which made the admin
+ * off switch a no-op: the switch wrote 'webex' and the gate looked for
+ * 'webex-user'.
  */
 export const WEBEX_USER_MCP_CONNECTOR = 'webex';
 
 async function describeWebexFailure(response: Response): Promise<string> {
-  // Reads the body's `message` field either way: a real WebEx error carries
-  // one, and so does every synthetic Response WebexAuth.fetch() returns for
-  // a local failure (no connection, missing scope) — one interpretation
-  // path covers both, the same way describeOpsFailure does for JSM Ops.
+  // why: a real WebEx error carries a `message` field, and so does every
+  // synthetic Response WebexAuth.fetch() returns for a local failure (no
+  // connection, missing scope), so one path reads both, as describeOpsFailure
+  // does for JSM Ops.
   const body = await response.text().catch(() => '');
   let detail = '';
   try {
@@ -86,7 +83,6 @@ async function describeWebexFailure(response: Response): Promise<string> {
   return text;
 }
 
-/** GET a path and parse its JSON body, translating a non-OK response uniformly. */
 async function webexGet(
   auth: WebexAuth,
   scopes: string[],
@@ -102,7 +98,6 @@ async function webexGet(
   return { ok: true, body: body as Record<string, unknown> };
 }
 
-/** GET one page of a list endpoint: its items plus the path of the page after it. */
 async function webexGetPage(
   auth: WebexAuth,
   scopes: string[],
@@ -121,24 +116,24 @@ async function webexGetPage(
   return { ok: true, items: page, next: webexNextPagePath(response.headers.get('link')) };
 }
 
-/** Default and largest page webex_list_rooms hands back per call. */
 const ROOMS_LIMIT_DEFAULT = 30;
 const ROOMS_LIMIT_CAP = 100;
-/** The largest page WebEx serves for /rooms. */
+/** vendor: the largest page WebEx serves for /rooms. */
 const ROOMS_PAGE_SIZE = 100;
 /**
- * How many pages to walk before stopping. 20 × 100 = 2,000 spaces, sorted
- * most recently active first — past that the tail is dormant rooms nobody
- * is looking for, and every page is one more round trip on the user's turn.
+ * why: 20 × 100 = 2,000 spaces, most recently active first. Past that the tail
+ * is dormant rooms nobody is looking for, and every page is one more round trip
+ * on the user's turn.
  */
 const ROOMS_PAGE_CAP = 20;
 
 /**
- * Every room the user is in, most recently active first, walked page by
- * page. The Rooms API has no search parameter and no offset — `max` and
- * `sortBy` are all it takes — so search and paging in webex_list_rooms are
- * done here, over the full list, not by WebEx. `truncated` says the walk hit
- * ROOMS_PAGE_CAP with more pages still unread.
+ * vendor: the Rooms API has no search parameter and no offset; `max` and
+ * `sortBy` are all it takes. So search and paging in webex_list_rooms are done
+ * here, over the full list.
+ *
+ * invariant: `truncated` means the walk hit ROOMS_PAGE_CAP with more pages
+ * still unread.
  */
 async function listAllRooms(
   auth: WebexAuth,
@@ -160,10 +155,9 @@ async function listAllRooms(
 }
 
 /**
- * For callers that need the raw Response — a POST, or a non-JSON body like a
- * transcript download. `body` (a FormData, for a multipart send carrying a
- * file) and `json` are mutually exclusive; WebexAuth.fetch itself decides
- * the Content-Type from which one shows up.
+ * invariant: `body` (a FormData, for a multipart send carrying a file) and
+ * `json` are mutually exclusive; WebexAuth.fetch decides the Content-Type from
+ * which one shows up.
  */
 async function webexCall(
   auth: WebexAuth,
@@ -181,20 +175,18 @@ async function webexCall(
 }
 
 /**
- * WebEx rejects markdown/text outright past MESSAGE_TEXT_LIMIT_BYTES (UTF-8
- * bytes, not characters — a caller composing a digest or a pasted log has no
- * way to know the cap without measuring the same way).
+ * vendor: WebEx rejects markdown or text outright past
+ * MESSAGE_TEXT_LIMIT_BYTES, counted in UTF-8 bytes, not characters.
  */
 function overLongMarkdown(markdown: string): boolean {
   return Buffer.byteLength(markdown, 'utf8') > MESSAGE_TEXT_LIMIT_BYTES;
 }
 
-/** What a send says in place of the body when it had to go to an attachment instead. */
 const OVERFLOW_NOTICE =
   `Message exceeds WebEx's ${MESSAGE_TEXT_LIMIT_BYTES}-byte limit — the full text is attached ` +
   'as message.md instead of being sent inline.';
 
-/** The overflow itself, as the one file WebEx allows per message. */
+/** vendor: WebEx allows one file per message. */
 function overflowFile(markdown: string): {
   filename: string;
   contentType: string;
@@ -207,7 +199,6 @@ function overflowFile(markdown: string): {
   };
 }
 
-/** A multipart body for POST /messages: the same fields JSON would carry, plus one file. */
 function messageForm(
   fields: Record<string, string | undefined>,
   file: { filename: string; contentType?: string; bytes: Uint8Array }
@@ -227,11 +218,9 @@ function messageForm(
 }
 
 /**
- * POST /messages, composing the body: plain JSON when markdown fits WebEx's
- * limit, otherwise a multipart send that swaps the body for OVERFLOW_NOTICE
- * and carries the full markdown as message.md — the length-limit workaround
- * every send-message path shares, so a long digest or pasted log fails
- * nowhere it didn't have to.
+ * why: markdown over WebEx's limit goes as a multipart send that swaps the body
+ * for OVERFLOW_NOTICE and carries the full markdown as message.md, so a long
+ * digest or pasted log does not fail. Every send-message path shares this.
  */
 async function postMessage(
   auth: WebexAuth,
@@ -275,7 +264,6 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** The content URLs a message carries — WebEx's `files` array, strings only. */
 function messageFiles(message: Record<string, unknown>): string[] {
   return Array.isArray(message.files)
     ? message.files.filter((file): file is string => typeof file === 'string' && file !== '')
@@ -286,12 +274,13 @@ function messageLine(message: Record<string, unknown>): string {
   const files = messageFiles(message);
   const text =
     str(message.text) || (files.length ? '(no text)' : '(no text — possibly a card or attachment)');
-  // WebEx threads reply under the ROOT message's id, so a reply's parentId is
-  // the one identifier that lets a caller answer in the same thread.
+  // vendor: WebEx threads reply under the ROOT message's id, so a reply's
+  // parentId is the one identifier that lets a caller answer in the same
+  // thread.
   const thread = str(message.parentId) ? ` — in thread ${str(message.parentId)}` : '';
-  // The URLs are opaque (no filename until fetched), but their presence is
-  // what tells a reader to reach for webex_download_attachments; listing
-  // them also gives fileUrl something exact to name.
+  // why: the URLs are opaque (no filename until fetched), but their presence is
+  // what tells a reader to reach for webex_download_attachments, and listing
+  // them gives fileUrl something exact to name.
   const attachments = files.length
     ? `\n  attachments (${files.length}, stage with webex_download_attachments): ${files.join(', ')}`
     : '';
@@ -299,12 +288,13 @@ function messageLine(message: Record<string, unknown>): string {
 }
 
 /**
- * The API path behind a message's content URL, when it IS one. WebEx hands
- * attachments out as `https://webexapis.com/v1/contents/<id>`; the token
- * only ever goes to that host and that endpoint — a `files` entry pointing
- * anywhere else (a malformed message, a spoofed webhook replay) is refused
- * rather than fetched with the user's bearer token attached. Null for
- * anything that isn't exactly that shape.
+ * vendor: WebEx hands attachments out as
+ * `https://webexapis.com/v1/contents/<id>`.
+ *
+ * security: the token only ever goes to that host and that endpoint. A `files`
+ * entry pointing anywhere else (a malformed message, a spoofed webhook replay)
+ * gets null here and is refused, not fetched with the user's bearer token
+ * attached.
  */
 export function contentPathOf(fileUrl: string): string | null {
   let url: URL;
@@ -319,9 +309,8 @@ export function contentPathOf(fileUrl: string): string | null {
 }
 
 /**
- * The filename a `Content-Disposition` header names, RFC 5987 form first
- * (`filename*=UTF-8''…`, the one that survives non-ASCII), then the plain
- * quoted or bare `filename=`. Empty when the header names none.
+ * vendor: the RFC 5987 form (`filename*=UTF-8''…`) is read first because it is
+ * the one that survives non-ASCII; then the plain quoted or bare `filename=`.
  */
 export function filenameOfDisposition(header: string | null): string {
   if (!header) return '';
@@ -330,7 +319,7 @@ export function filenameOfDisposition(header: string | null): string {
     try {
       return decodeURIComponent(extended[1].trim());
     } catch {
-      // Fall through to the plain form.
+      // why: an undecodable extended name falls through to the plain form.
     }
   }
   const plain = /filename\s*=\s*(?:"((?:[^"\\]|\\.)*)"|([^;]+))/.exec(header);
@@ -339,10 +328,8 @@ export function filenameOfDisposition(header: string | null): string {
 }
 
 /**
- * A name the scratch space accepts: what the header said when that is
- * usable, else `attachment-<n>` with the extension a media type implies.
- * Path separators are replaced rather than refused — the name is only a
- * label here; the worker validates it again.
+ * why: path separators are replaced, not refused. The name is only a label
+ * here; the worker validates it again.
  */
 function stagedFilename(disposition: string | null, contentType: string, ordinal: number): string {
   const named = filenameOfDisposition(disposition).replace(/[/\\\0]/g, '_');
@@ -360,42 +347,36 @@ function stagedFilename(disposition: string | null, contentType: string, ordinal
   return `attachment-${ordinal}${extension}`;
 }
 
-/** How the markdown field explains itself everywhere a message is composed. */
 const MARKDOWN_HINT =
   'Message body, WebEx markdown. Tag a person with <@personEmail:their.email@org.com>; ' +
   '<@all> tags everyone in a group space.';
 
-/** How the parentId field explains itself everywhere a message is composed. */
 const PARENT_ID_HINT =
   'Thread root to reply under — the id in "in thread <id>" from webex_list_messages, or a ' +
   "top-level message's own id. Omitted = new top-level message.";
 
-/** How the since field explains itself on both message-listing tools. */
 const SINCE_HINT =
   'Only messages created at or after this ISO 8601 timestamp, e.g. 2026-09-08T00:00:00Z. ' +
   'WebEx cannot filter by this itself, so the tool walks the room newest-first and stops at ' +
   'the start of the window; limit caps how many come back and keep picks which end of the ' +
   'window survives when it holds more.';
 
-/** How the keep field explains itself on both message-listing tools. */
 const KEEP_HINT =
   'Which end of the since window survives when it holds more than limit: "newest" (default) ' +
   'reads only as far as limit needs; "oldest" first walks back to since, then keeps the ' +
   'earliest — more calls, so only ask for it when the start of the window matters. Needs since.';
 
-/** Messages one webex_list_messages / webex_bulk_list_messages call returns per room, at most. */
 const ROOM_LIMIT_CAP = 200;
-/** Messages one webex_bulk_list_messages call may return across all its rooms, at most. */
+
 const BULK_MESSAGES_CAP = 600;
-/** Messages per page while walking a room back; WebEx's own ceiling for /messages. */
+/** vendor: 100 is WebEx's own ceiling for a /messages page. */
 const WALK_PAGE_SIZE = 100;
-/** Pages one walk may read before giving up on reaching the window's start. */
+
 const WALK_PAGE_CAP = 10;
 
 /**
- * Parses the optional `since` argument. Absent → null (no window); present
- * but not a date → an error string for the caller, since a silently ignored
- * window would return messages the caller explicitly asked not to see.
+ * why: a `since` that is not a date is an error for the caller; a silently
+ * ignored window would return messages the caller explicitly asked not to see.
  */
 function parseSince(value: unknown): number | null | { error: string } {
   if (value === undefined || value === null || value === '') return null;
@@ -407,7 +388,6 @@ function parseSince(value: unknown): number | null | { error: string } {
 
 type Keep = 'newest' | 'oldest';
 
-/** What both message-listing tools take, parsed once and shared by every room they read. */
 interface WindowArgs {
   limit: number;
   sinceMs: number | null;
@@ -416,11 +396,9 @@ interface WindowArgs {
 }
 
 /**
- * The listing arguments common to webex_list_messages and
- * webex_bulk_list_messages, validated the same way in both: a `since` that
- * is not a date, or `keep: "oldest"` with no `since` (which would mean
- * walking the room's entire history to find its oldest messages) are
- * errors the caller must see, not filters silently dropped.
+ * why: a `since` that is not a date, or `keep: "oldest"` with no `since` (which
+ * would mean walking the room's entire history to find its oldest messages),
+ * are errors the caller must see, not filters silently dropped.
  */
 function parseWindowArgs(args: Record<string, any>): WindowArgs | { error: string } {
   const limit = typeof args.limit === 'number' ? args.limit : 20;
@@ -438,27 +416,30 @@ function parseWindowArgs(args: Record<string, any>): WindowArgs | { error: strin
 }
 
 interface WindowRead {
-  /** Newest first, at most `limit` of them. */
+  /** invariant: newest first, at most `limit` of them. */
   messages: Record<string, unknown>[];
-  /** The window holds more than `limit` — the other end was cut. */
+  /** invariant: the window holds more than `limit`; the other end was cut. */
   more: boolean;
-  /** The walk gave up before reaching the window's start — the earliest shown may not be the earliest. */
+  /**
+   * invariant: the walk gave up before reaching the window's start; the
+   * earliest shown may not be the earliest.
+   */
   unreached: boolean;
 }
 
 /**
- * Reads one room's messages within the window, walking back page by page
- * with `beforeMessage` — WebEx's /messages takes `before` but has no
- * `since`, so the window's start is found by reading until a message
- * falls before it.
+ * vendor: WebEx's /messages takes `before` but has no `since`, so the window's
+ * start is found by walking back with `beforeMessage` until a message falls
+ * before it.
  *
- * `keep: "newest"` stops as soon as `limit` messages are in hand: with
- * no `since` and a limit within one page that is the single call it
- * always was. `keep: "oldest"` has to reach the start of the window
- * before it knows which messages are the earliest, so it walks the whole
- * window (up to WALK_PAGE_CAP pages) and then keeps the last `limit`.
- * A message whose created stamp does not parse is kept: dropping it
- * would hide it for a reason unrelated to the window.
+ * why: `keep: "newest"` stops as soon as `limit` messages are in hand; with no
+ * `since` and a limit within one page that is a single call. `keep: "oldest"`
+ * has to reach the start of the window before it knows which messages are the
+ * earliest, so it walks the whole window (up to WALK_PAGE_CAP pages) and then
+ * keeps the last `limit`.
+ *
+ * why: a message whose created stamp does not parse is kept; dropping it would
+ * hide it for a reason unrelated to the window.
  */
 async function readWindow(
   auth: WebexAuth,
@@ -471,8 +452,8 @@ async function readWindow(
   const collected: Record<string, unknown>[] = [];
   let before: string | null = null;
   let pages = 0;
-  // True once the room has no more messages inside the window: either it
-  // ran out, or a message before `since` was reached.
+  // invariant: true once the room has no more messages inside the window:
+  // either it ran out, or a message before `since` was reached.
   let exhausted = false;
   while (pages < WALK_PAGE_CAP && !(keep === 'newest' && collected.length >= limit)) {
     const cursor = before ? `&beforeMessage=${encodeURIComponent(before)}` : '';
@@ -497,8 +478,9 @@ async function readWindow(
       break;
     }
     const lastId = str(page[page.length - 1].id);
-    // No id to page from, or the API handed the same page back: stop rather
-    // than loop; the walk is then reported as not having reached the start.
+    // why: no id to page from, or the API handed the same page back. Stop
+    // instead of looping; the walk is then reported as not having reached the
+    // start.
     if (!lastId || lastId === before) break;
     before = lastId;
   }
@@ -522,14 +504,13 @@ async function readWindow(
   };
 }
 
-/** The one text block for a room's window: its messages, then how it was cut, if it was. */
 function renderWindow(read: WindowRead, window: WindowArgs): string {
   const { since, keep, limit } = window;
   if (read.messages.length === 0) return since ? `(No messages since ${since}.)` : '(No messages.)';
   const notes: string[] = [];
-  // Without a window, "the room has older messages than these" goes without
-  // saying; with one, a cut is the difference between "that was everything
-  // since Monday" and "that was the latest 20 since Monday".
+  // why: without a window, "the room has older messages than these" goes
+  // without saying; with one, a cut is the difference between "that was
+  // everything since Monday" and "that was the latest 20 since Monday".
   if (since && read.more) {
     notes.push(
       keep === 'oldest'
@@ -548,13 +529,12 @@ function renderWindow(read: WindowRead, window: WindowArgs): string {
   return [read.messages.map(messageLine).join('\n\n'), ...notes].join('\n\n');
 }
 
-/** The title webex_note_to_self creates — and finds first on every later run. */
 /**
- * Decodes a WebEx API id — base64 of a `ciscospark://…/<TYPE>/<uuid>` URI —
- * to the uuid, when it matches the given type. Room and message ids share
- * this exact shape, one per resource type. Null when the id doesn't decode
- * to that shape, or decodes to a different type — a caller asking for a
- * ROOM must never get a MESSAGE's uuid back.
+ * vendor: a WebEx API id is base64 of a `ciscospark://…/<TYPE>/<uuid>` URI;
+ * room and message ids share this shape, one per resource type.
+ *
+ * invariant: null when the id decodes to a different type. A caller asking for
+ * a ROOM must never get a MESSAGE's uuid back.
  */
 function decodeSparkId(id: string, type: 'ROOM' | 'MESSAGE'): string | null {
   try {
@@ -567,16 +547,16 @@ function decodeSparkId(id: string, type: 'ROOM' | 'MESSAGE'): string | null {
 }
 
 /**
- * A `webexteams://` deep link to a WebEx space, straight to one message
- * within it when the message id is known — opens the native app directly,
- * never a browser tab landing on the generic web client shell.
+ * why: a `webexteams://` deep link opens the native app directly, not a browser
+ * tab landing on the generic web client shell.
  *
- * `im?space=<uuid>` is the one documented way to open an existing space
+ * vendor: `im?space=<uuid>` is the one documented way to open an existing space
  * (alongside `im?email=` for a 1:1); `&message=<uuid>` is undocumented but
- * does the job of scrolling straight to that message, both uuids decoded
- * from the API's own room/message ids the same way. Null when the room id
- * doesn't decode to a ROOM uri — a receipt with no link beats a link to the
- * wrong place; a message id that doesn't decode just drops the param.
+ * scrolls straight to that message.
+ *
+ * why: null when the room id does not decode to a ROOM uri, since a receipt
+ * with no link beats a link to the wrong place. A message id that does not
+ * decode just drops the param.
  */
 function webexSpaceUrl(roomId: string, messageId?: string): string | null {
   const spaceId = decodeSparkId(roomId, 'ROOM');
@@ -586,16 +566,18 @@ function webexSpaceUrl(roomId: string, messageId?: string): string | null {
 }
 
 const NOTE_TO_SELF_TITLE = 'Note to Self';
-/** Membership probes before concluding no solo space exists and creating one. */
+
 const SOLO_PROBE_CAP = 20;
-/** Rooms one webex_bulk_list_messages call fans out over. */
+
 const BULK_ROOMS_CAP = 25;
 
 /**
- * WebEx cannot create a 1:1 room between an account and itself — POST
- * /messages with the caller's own email answers an opaque 400 "Failed to
- * create room", every time. Caught up front so the caller is redirected to
- * webex_note_to_self instead of burning the attempt.
+ * vendor: WebEx cannot create a 1:1 room between an account and itself. POST
+ * /messages with the caller's own email answers an opaque 400 "Failed to create
+ * room", every time.
+ *
+ * why: caught up front so the caller is redirected to webex_note_to_self
+ * instead of burning the attempt.
  */
 async function selfDmError(context: MCPToolContext, toPersonEmail: string): Promise<string | null> {
   if (!(await isOwnAddress(context, toPersonEmail))) return null;
@@ -605,19 +587,18 @@ async function selfDmError(context: MCPToolContext, toPersonEmail: string): Prom
   );
 }
 
-/** Is this address the caller's own WebEx account? False when the identity is unknown. */
 async function isOwnAddress(context: MCPToolContext, email: string): Promise<boolean> {
   const access = await resolveWebexAccess(context);
-  // Identity unknown (unresolved grant, no recorded email): let WebEx answer.
+  // why: identity unknown (unresolved grant, no recorded email): let WebEx
+  // answer.
   if (typeof access === 'string' || !access.personEmail) return false;
   return access.personEmail.toLowerCase() === email.trim().toLowerCase();
 }
 
-/** Which WebEx scope each tool stands on; used at both registration and call time. */
 export function webexScopeFor(toolName: string): string[] {
   switch (toolName) {
-    // The preview/confirm pair stands on the same scope as the send it
-    // gates; webex_request_attachment_upload only mints an upload slot (no
+    // why: the preview/confirm pair stands on the same scope as the send it
+    // gates. webex_request_attachment_upload only mints an upload slot (no
     // WebEx call happens at registration or request time) but stands on the
     // same permission as the send it completes, so a grant without it never
     // sees the tool at all.
@@ -626,8 +607,8 @@ export function webexScopeFor(toolName: string): string[] {
     case 'webex_send_message_confirm':
     case 'webex_request_attachment_upload':
       return ['spark:messages_write'];
-    // Reads rooms and their memberships to find a space holding only the
-    // user, may create one, then posts — four scopes, all load-bearing.
+    // why: reads rooms and their memberships to find a space holding only the
+    // user, may create one, then posts. All four scopes are needed.
     case 'webex_note_to_self':
       return [
         'spark:messages_write',
@@ -644,12 +625,11 @@ export function webexScopeFor(toolName: string): string[] {
       return ['meeting:recordings_read'];
     case 'webex_list_rooms':
       return ['spark:rooms_read'];
-    // /contents/<id> is served under the same scope as the message that
-    // carries the file — no separate files scope exists.
+    // vendor: /contents/<id> is served under the same scope as the message that
+    // carries the file; no separate files scope exists.
     case 'webex_download_attachments':
       return ['spark:messages_read'];
     default:
-      // list/get/capture message tools
       return ['spark:messages_read'];
   }
 }
@@ -659,8 +639,8 @@ export async function registerWebexUserTools(
   context: MCPToolContext,
   auth: WebexAuth
 ): Promise<void> {
-  // A tool whose scope this user's grant does not carry is not registered at
-  // all — the org may have narrowed the checkboxes, or the user connected
+  // why: a tool whose scope this user's grant does not carry is not registered
+  // at all. The org may have narrowed the checkboxes, or the user connected
   // before a scope was added.
   const server = withScopeGate(rawServer, context.webexScopes, (name) => webexScopeFor(name));
   server.registerTool(
@@ -835,7 +815,7 @@ export async function registerWebexUserTools(
       const unique = [...new Set(roomIds)].slice(0, BULK_ROOMS_CAP);
       const window = parseWindowArgs(args);
       if ('error' in window) return errText(window.error);
-      // The cap protects the reader's context, not the API: 25 rooms × 200
+      // why: the cap protects the reader's context, not the API. 25 rooms × 200
       // messages is a wall of text no one can act on in one turn.
       if (unique.length * window.limit > BULK_MESSAGES_CAP) {
         return errText(
@@ -845,9 +825,11 @@ export async function registerWebexUserTools(
         );
       }
 
-      // WebEx rate-limits per user and per app; a bounded window keeps 25
-      // rooms polite while still finishing in a few round trips. Each room's
-      // own walk is sequential — page N+1 needs page N's last id.
+      // vendor: WebEx rate-limits per user and per app; a bounded window keeps
+      // 25 rooms polite while still finishing in a few round trips.
+      //
+      // invariant: each room's own walk is sequential, since page N+1 needs
+      // page N's last id.
       const CONCURRENCY = 4;
       const sections: string[] = new Array<string>(unique.length);
       const failedIds: string[] = [];
@@ -864,9 +846,9 @@ export async function registerWebexUserTools(
             roomId,
             window
           );
-          // The id is labelled `roomId` — the exact parameter name
-          // webex_list_messages and webex_send_message take — so the
-          // follow-up call is a copy, not a guessing game.
+          // why: the id is labelled `roomId`, the exact parameter name
+          // webex_list_messages and webex_send_message take, so the follow-up
+          // call is a copy, not a guessing game.
           const heading = `## roomId: ${roomId}`;
           if (!result.ok) {
             failedIds.push(roomId);
@@ -880,7 +862,7 @@ export async function registerWebexUserTools(
         Array.from({ length: Math.min(CONCURRENCY, unique.length) }, () => fetchOne())
       );
 
-      // Partial failure is a report; TOTAL failure (revoked scope, dead
+      // why: partial failure is a report; TOTAL failure (revoked scope, dead
       // credential) is an error the caller must see as one.
       if (failedIds.length === unique.length) {
         return errText(`None of the ${unique.length} room(s) could be read:\n\n${sections[0]}`);
@@ -919,7 +901,7 @@ export async function registerWebexUserTools(
     }
   );
 
-  // Registered only where this deployment runs a sandbox worker — the same
+  // why: registered only where this deployment runs a sandbox worker, the same
   // env check registry.ts makes for sandbox_* itself. Without one there is
   // nowhere to put the bytes, and a tool that can only ever answer "not
   // configured" is noise in the model's catalog.
@@ -936,8 +918,9 @@ export async function registerWebexUserTools(
           'sandbox_read_file extracts its text, sandbox_send_to_upload forwards it into a ' +
           'Jira, OnBase or Confluence upload. Staged files expire after a day and count ' +
           'against a per-caller quota; sandbox_delete_file removes one early.',
-        // Writes to the caller's scratch space, never to WebEx — but it is a
-        // write, so org read-only mode disables it, like sandbox_download_url.
+        // why: it writes to the caller's scratch space, never to WebEx, but it
+        // is a write, so org read-only mode disables it, like
+        // sandbox_download_url.
         annotations: { readOnlyHint: false },
         inputSchema: z.object({
           messageId: z.string().min(1).describe('Message id whose attachments to stage'),
@@ -970,10 +953,10 @@ export async function registerWebexUserTools(
         }
         const selected = wanted ? [wanted] : files;
 
-        // The org's attachment cap is the ceiling the worker's own limit
-        // sits under; either refusal reads the same to the caller. Checked
-        // on the declared length first so an oversized file is never held
-        // in memory, then on the bytes, since Content-Length is optional.
+        // why: the org's attachment cap is the ceiling the worker's own limit
+        // sits under; either refusal reads the same to the caller. Checked on
+        // the declared length first so an oversized file is never held in
+        // memory, then on the bytes, since Content-Length is optional.
         const maxBytes = context.maxAttachmentBytes ?? DEFAULT_MAX_FILE_BYTES;
         const lines: string[] = [];
         let staged = 0;
@@ -1042,7 +1025,7 @@ export async function registerWebexUserTools(
           staged,
           attempted: selected.length,
         });
-        // Partial failure is a report; TOTAL failure (revoked scope, full
+        // why: partial failure is a report; TOTAL failure (revoked scope, full
         // quota) is an error the caller must see as one.
         if (staged === 0) return errText(lines.join('\n'));
         return textResult(
@@ -1061,8 +1044,8 @@ export async function registerWebexUserTools(
         'Turn a WebEx message into an actionable item on the Renkei card feed, where a human ' +
         'approves or dismisses it. Nothing is executed and nothing is posted to WebEx — this ' +
         'only records a suggestion.',
-      // Writes to Renkei's own feed, never to the provider — but it is a
-      // write, so readOnlyHint is false: org read-only mode disables it.
+      // why: it writes to Renkei's own feed, never to the provider, but it is a
+      // write, so readOnlyHint is false and org read-only mode disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         messageId: z.string().min(1).describe('Message id to capture'),
@@ -1083,11 +1066,11 @@ export async function registerWebexUserTools(
       const text = str(message.text);
       if (!text) return errText('That message has no text to capture.');
 
-      // Resolved separately from the auth wrapper's own call: `capturedBy`
+      // why: resolved separately from the auth wrapper's own call. `capturedBy`
       // wants the WebEx account's own email, which only resolveWebexAccess
-      // exposes — WebexAuth.fetch() deliberately returns a bare Response,
-      // with no side channel for it, so as not to leak WebEx-specific
-      // metadata onto an interface every connector shares the same shape of.
+      // exposes; WebexAuth.fetch() returns a bare Response with no side channel
+      // for it, so WebEx-specific metadata does not leak onto an interface
+      // every connector shares.
       const access = await resolveWebexAccess(context);
       const personEmail = typeof access === 'string' ? null : access.personEmail;
 
@@ -1108,13 +1091,14 @@ export async function registerWebexUserTools(
           capturedBy: personEmail ?? context.subject ?? 'unknown',
           ...(note ? { note } : {}),
         },
-        // The same shape the ambient pipeline writes, so the card's approve
-        // flow (jira_create_issue with a human-chosen project) works unchanged.
+        // invariant: the same shape the ambient pipeline writes, so the card's
+        // approve flow (jira_create_issue with a human-chosen project) works
+        // unchanged.
         suggestedAction: {
           tool: 'jira_create_issue',
           args: { summary: title, description: text, issueType: 'Task' },
         },
-        // Tenant-wide, as the ambient pipeline's cards are.
+        // why: tenant-wide, as the ambient pipeline's cards are.
         ownerSubject: null,
         createdBy: null,
         createdByAgentId: null,
@@ -1141,7 +1125,8 @@ export async function registerWebexUserTools(
         `WebEx rejects a 1:1 to your own address. Markdown over WebEx's ${MESSAGE_TEXT_LIMIT_BYTES}-` +
         'byte limit is sent as an attachment automatically, rather than failing. To attach a ' +
         'NEW file instead (an image, a PDF, a document), use webex_request_attachment_upload.',
-      // The one acting tool: readOnlyHint false, so org read-only mode disables it.
+      // why: the one acting tool. readOnlyHint is false so org read-only mode
+      // disables it.
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         roomId: z.string().describe('Destination room id (from webex_list_rooms)').optional(),
@@ -1177,8 +1162,8 @@ export async function registerWebexUserTools(
           ? // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
             (body as Record<string, unknown>)
           : {};
-      // Recorded BEFORE the tool answers, so the ledger row is in place well
-      // ahead of the webhook round-trip that will ask about it.
+      // invariant: recorded BEFORE the tool answers, so the ledger row is in
+      // place well ahead of the webhook round trip that will ask about it.
       await recordSentWebexMessage(str(sent.id), context.accountId);
       logger.info('{caller} sent a WebEx message to {to}', {
         component: 'mcp/tool',
@@ -1186,10 +1171,10 @@ export async function registerWebexUserTools(
         roomId: str(sent.roomId),
         to: toPersonEmail || `space ${str(sent.roomId) || roomId}`,
       });
-      // Room id included so a 1:1 send's room is addressable afterward —
-      // follow-ups and thread replies need it, and only this response has it.
-      // The message id takes the link straight to this message, not just
-      // the space it landed in.
+      // why: the room id is included so a 1:1 send's room is addressable
+      // afterward. Follow-ups and thread replies need it, and only this
+      // response has it. The message id takes the link straight to this
+      // message, not just the space it landed in.
       const sentRoomUrl = str(sent.roomId) ? webexSpaceUrl(str(sent.roomId), str(sent.id)) : null;
       return {
         content: [
@@ -1201,7 +1186,7 @@ export async function registerWebexUserTools(
               (result.overflowed ? ` ${OVERFLOW_NOTICE}` : ''),
           },
         ],
-        // The receipt gives the owner's "Posted a WebEx message"
+        // why: the receipt gives the owner's "Posted a WebEx message"
         // notification a link to the space it landed in. No id: a base64
         // message id in a headline is noise, not a name.
         ...(sentRoomUrl ? { _meta: actMeta({ url: sentRoomUrl }) } : {}),
@@ -1231,13 +1216,14 @@ export async function registerWebexUserTools(
       if (!markdown) return errText('markdown is required');
       const scopes = webexScopeFor('webex_note_to_self');
 
-      // The bot first, when the org has one: a note the user posts to
-      // themself is read the instant it lands (it is theirs), and the API
-      // cannot mark it unread; a direct message FROM the bot arrives unread
-      // with WebEx's own notification. The bot needs the user's address,
-      // which their grant recorded; a bot that cannot deliver (revoked
-      // token, an org policy on bots) falls through to the solo space
-      // below rather than losing the note.
+      // vendor: a note the user posts to themself is read the instant it lands,
+      // and the API cannot mark it unread; a direct message FROM the bot
+      // arrives unread with WebEx's own notification.
+      //
+      // why: so the bot goes first, when the org has one. It needs the user's
+      // address, which their grant recorded. A bot that cannot deliver (revoked
+      // token, an org policy on bots) falls through to the solo space below so
+      // the note is not lost.
       const bot = await webexBotClient();
       const overflowed = overLongMarkdown(markdown);
       if (bot) {
@@ -1282,10 +1268,12 @@ export async function registerWebexUserTools(
         );
       }
 
-      // Only group rooms can hold a single person — a direct room always has
-      // two. Title matches are probed first, so the space this tool creates
-      // is found on the first probe of every later run; the cap bounds only
-      // the first-ever scan of a member-heavy account.
+      // vendor: only group rooms can hold a single person; a direct room always
+      // has two.
+      //
+      // why: title matches are probed first, so the space this tool creates is
+      // found on the first probe of every later run. The cap bounds only the
+      // first-ever scan of a member-heavy account.
       const roomsResult = await webexGet(
         auth,
         scopes,
@@ -1364,7 +1352,7 @@ export async function registerWebexUserTools(
               (sendResult.overflowed ? ` ${OVERFLOW_NOTICE}` : ''),
           },
         ],
-        // The receipt gives the owner's "Left you a WebEx note"
+        // why: the receipt gives the owner's "Left you a WebEx note"
         // notification a link straight to the note-to-self space.
         ...(noteRoomUrl ? { _meta: actMeta({ url: noteRoomUrl }) } : {}),
       };
@@ -1416,8 +1404,9 @@ export async function registerWebexUserTools(
       const named = [roomId, toPersonEmail, args.toSelf === true].filter(Boolean).length;
       if (named === 0) return errText('Provide roomId, toPersonEmail, or toSelf: true.');
       if (named > 1) return errText('Provide only one of roomId, toPersonEmail, or toSelf.');
-      // WebEx cannot open a 1:1 with yourself, so the user's own address can
-      // only ever mean a note to self — routed there rather than refused.
+      // vendor: WebEx cannot open a 1:1 with yourself, so the user's own
+      // address can only ever mean a note to self. It is routed there, not
+      // refused.
       const toSelf =
         args.toSelf === true || (!!toPersonEmail && (await isOwnAddress(context, toPersonEmail)));
       const parentId = str(args.parentId);
@@ -1427,10 +1416,9 @@ export async function registerWebexUserTools(
       const filename = str(args.filename);
       if (!filename) return errText('filename is required');
       const markdown = str(args.markdown);
-      // Combining an over-limit markdown with a NEW file would need two
-      // files on one message (the overflow's own message.md plus this
-      // one) — WebEx allows only one, so this is refused rather than
-      // silently dropping either.
+      // vendor: WebEx allows only one file per message. An over-limit markdown
+      // with a NEW file would need two (the overflow's own message.md plus this
+      // one), so it is refused instead of silently dropping either.
       if (markdown && overLongMarkdown(markdown)) {
         return errText(
           `markdown alone is over WebEx's ${MESSAGE_TEXT_LIMIT_BYTES}-byte limit — shorten it, ` +
@@ -1463,10 +1451,12 @@ export async function registerWebexUserTools(
     }
   );
 
-  // WebEx has no draft concept, so unlike the Outlook previews nothing is
-  // created server-side: the preview resolves the destination to something a
-  // human recognizes (a room title rather than an opaque id) and the card
-  // holds the message until its Send button runs the confirm tool below.
+  // vendor: WebEx has no draft concept, so unlike the Outlook previews nothing
+  // is created server-side.
+  //
+  // why: the preview resolves the destination to something a human recognizes
+  // (a room title, not an opaque id) and the card holds the message until its
+  // Send button runs the confirm tool below.
 
   server.registerTool(
     'webex_send_message_preview',
@@ -1501,9 +1491,9 @@ export async function registerWebexUserTools(
       const markdown = str(args.markdown);
       if (!markdown) return errText('markdown is required');
 
-      // Best-effort: the card should say "Renkei team" rather than a base64
-      // room id. A grant without rooms_read (or a stale id) falls back to
-      // "a WebEx room" — the preview still works, it just reads worse.
+      // why: best-effort. The card should say "Renkei team", not a base64 room
+      // id. A grant without rooms_read (or a stale id) falls back to "a WebEx
+      // room"; the preview still works, it just reads worse.
       let roomTitle = '';
       if (roomId) {
         const room = await webexGet(
@@ -1693,7 +1683,7 @@ export async function registerWebexUserTools(
       if (!result.ok) return errText(result.error);
       const content = await result.response.text().catch(() => '');
       if (!content) return errText('Transcript came back empty.');
-      // A long meeting can be megabytes of text; cap what one tool call returns.
+      // why: a long meeting can be megabytes of text.
       const MAX = 80_000;
       const capped =
         content.length > MAX

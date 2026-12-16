@@ -1,18 +1,21 @@
 /**
- * The shape of a requested picture, shared by the image tool (what to ask
- * the model for, and what to fall back to when it will not draw that) and
- * the chat's loading skeleton (what outline to show while it is drawn).
- * Pure — no database, no browser — so both can import it.
+ * why: pure, with no database and no browser, so the image tool (what to ask
+ * the model for, and what to fall back to) and the chat's loading skeleton
+ * (what outline to show) can both import it.
  *
- * The model chooses the shape: `size` as pixels ("1792x1024"), or
- * `aspectRatio` as a ratio ("16:9"). Image models differ in what they
- * accept — gpt-image-1 takes three sizes, gpt-image-2 and FLUX any
- * multiple of 16 within limits — so a size one rejects is retried at the
- * nearest size every model takes (STANDARD_SIZES), then left to the model
- * to choose ('auto').
+ * example: the model chooses the shape, `size` as pixels ("1792x1024") or
+ * `aspectRatio` as a ratio ("16:9").
+ *
+ * vendor: image models differ in what they accept. gpt-image-1 takes three
+ * sizes, gpt-image-2 and FLUX any multiple of 16 within limits. So a size one
+ * rejects is retried at the nearest size every model takes (STANDARD_SIZES),
+ * then left to the model to choose ('auto').
  */
 
-/** The image tool's name; here, not in image-tools.ts, so the thread (a client bundle) can know it. */
+/**
+ * why: the image tool's name is here, not in image-tools.ts, so the thread (a
+ * client bundle) can know it.
+ */
 export const IMAGE_TOOL = 'chat_generate_image';
 
 export interface Dimensions {
@@ -20,24 +23,27 @@ export interface Dimensions {
   height: number;
 }
 
-/** The sizes every gpt-image and FLUX model accepts: square, portrait, landscape. */
+/** vendor: the sizes every gpt-image and FLUX model accepts: square, portrait, landscape. */
 export const STANDARD_SIZES = ['1024x1024', '1024x1536', '1536x1024'] as const;
 
-/** A side a model could plausibly draw; past these the request is refused before it costs anything. */
+/**
+ * why: a side a model could plausibly draw; past these the request is refused
+ * before it costs anything.
+ */
 const MIN_SIDE = 64;
 const MAX_SIDE = 8192;
-/** What a ratio becomes in pixels: about one megapixel, a size every model handles. */
+/** why: a ratio becomes about one megapixel in pixels, a size every model handles. */
 const TARGET_AREA = 1024 * 1024;
 const DERIVED_MIN_SIDE = 256;
 const DERIVED_MAX_SIDE = 3840;
-/** The widest or tallest a ratio may be; the models' own limit is 3:1. */
+/** vendor: the models' own limit on how wide or tall a picture may be is 3:1. */
 const MAX_RATIO = 3;
 
 export function formatSize({ width, height }: Dimensions): string {
   return `${width}x${height}`;
 }
 
-/** "1792x1024" (or "1792×1024") as pixels; null when it is not that or is out of range. */
+/** example: "1792x1024" (or "1792×1024"). Null when it is not that or is out of range. */
 export function parseSize(raw: unknown): Dimensions | null {
   if (typeof raw !== 'string') return null;
   const match = /^\s*(\d{2,5})\s*[x×]\s*(\d{2,5})\s*$/i.exec(raw);
@@ -48,7 +54,10 @@ export function parseSize(raw: unknown): Dimensions | null {
   return { width, height };
 }
 
-/** "16:9" (or "16/9", "1.5:1") as width over height; null when it is not a positive ratio. */
+/**
+ * example: "16:9" (or "16/9", "1.5:1"), as width over height. Null when it is
+ * not a positive ratio.
+ */
 export function parseAspectRatio(raw: unknown): number | null {
   if (typeof raw !== 'string') return null;
   const match = /^\s*(\d+(?:\.\d+)?)\s*[:/]\s*(\d+(?:\.\d+)?)\s*$/.exec(raw);
@@ -60,7 +69,6 @@ export function parseAspectRatio(raw: unknown): number | null {
 const toMultipleOf16 = (value: number, min: number, max: number) =>
   Math.min(max, Math.max(min, Math.round(value / 16) * 16));
 
-/** A ratio as about a megapixel of pixels, multiples of 16, within the 3:1 every model allows. */
 export function sizeFromRatio(ratio: number): Dimensions {
   const clamped = Math.min(MAX_RATIO, Math.max(1 / MAX_RATIO, ratio));
   const height = Math.sqrt(TARGET_AREA / clamped);
@@ -70,7 +78,6 @@ export function sizeFromRatio(ratio: number): Dimensions {
   };
 }
 
-/** The standard size closest in shape to this one: landscape, portrait, or square. */
 export function nearestStandardSize({
   width,
   height,
@@ -82,16 +89,14 @@ export function nearestStandardSize({
 }
 
 /**
- * The longest side of an animated GIF's frames. Each frame is a separate
- * picture the image model is paid to draw, so they are kept small: a
- * smaller picture costs fewer tokens (gpt-image) or megapixels (FLUX).
+ * why: each frame of an animated GIF is a separate picture the image model is
+ * paid to draw, so the frames' longest side is kept small: a smaller picture
+ * costs fewer tokens (gpt-image) or megapixels (FLUX).
  */
 export const GIF_MAX_SIDE = 512;
 
 /**
- * The size an animation's frames are kept at: the shape asked for (square
- * when none was), shrunk to fit GIF_MAX_SIDE, in multiples of 16 (what the
- * models that take any size want), never under MIN_SIDE.
+ * vendor: the models that take any size want multiples of 16.
  */
 export function animationSize(requested: Dimensions | null): Dimensions {
   const { width, height } = requested ?? { width: GIF_MAX_SIDE, height: GIF_MAX_SIDE };
@@ -103,9 +108,8 @@ export function animationSize(requested: Dimensions | null): Dimensions {
 export type RequestedShape = { ok: true; size: Dimensions | null } | { ok: false; reason: string };
 
 /**
- * What the model asked for: `size` wins when both are given; neither is
- * "let the model choose". A value that is not understood is refused with
- * the formats that are.
+ * invariant: `size` wins when both are given; neither means "let the model
+ * choose". A value that is not understood is refused with the formats that are.
  */
 export function requestedShape(input: { size?: unknown; aspectRatio?: unknown }): RequestedShape {
   const hasSize = typeof input.size === 'string' && input.size.trim() !== '';
@@ -133,9 +137,9 @@ export function requestedShape(input: { size?: unknown; aspectRatio?: unknown })
 }
 
 /**
- * The sizes to try in order: the one asked for; then the nearest standard
- * size, if it differs; then — for a model that can choose for itself —
- * `null`, which means "auto". Starts with `null` alone when none was asked.
+ * invariant: the sizes to try, in order: the one asked for; then the nearest
+ * standard size, if it differs; then, for a model that can choose for itself,
+ * `null`, which means "auto". `null` alone when none was asked.
  */
 export function sizeLadder(requested: Dimensions | null, canChoose: boolean): (string | null)[] {
   if (!requested) return [null];
@@ -148,9 +152,9 @@ export function sizeLadder(requested: Dimensions | null, canChoose: boolean): (s
 }
 
 /**
- * The outline's shape while a picture is drawn, from the tool's input as
- * it stands — complete JSON, or the half-streamed text of one: width over
- * height, or the square it falls back to when nothing was asked.
+ * invariant: width over height, read from the tool's input as it stands,
+ * complete JSON or the half-streamed text of one. The square when nothing was
+ * asked.
  */
 export function skeletonRatio(input: unknown, partialJson?: string): number {
   let record: { size?: unknown; aspectRatio?: unknown } = {};
@@ -158,7 +162,8 @@ export function skeletonRatio(input: unknown, partialJson?: string): number {
     record = { size: Reflect.get(input, 'size'), aspectRatio: Reflect.get(input, 'aspectRatio') };
   }
   if (partialJson) {
-    // The input is still arriving: read what has landed of the two fields.
+    // why: the input is still arriving, so read what has landed of the two
+    // fields.
     const size = /"size"\s*:\s*"([^"]*)"/.exec(partialJson)?.[1];
     const aspect = /"aspectRatio"\s*:\s*"([^"]*)"/.exec(partialJson)?.[1];
     record = { size: size ?? record.size, aspectRatio: aspect ?? record.aspectRatio };
@@ -169,8 +174,8 @@ export function skeletonRatio(input: unknown, partialJson?: string): number {
 }
 
 /**
- * Whether the call asks for an animation — a .gif filename — from its
- * input as it stands, complete or half-streamed; for the card's wording.
+ * invariant: a call asks for an animation when its filename is a .gif, read
+ * from its input as it stands, complete or half-streamed.
  */
 export function isAnimationCall(input: unknown, partialJson?: string): boolean {
   let filename: unknown =

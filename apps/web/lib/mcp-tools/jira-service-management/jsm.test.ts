@@ -1,21 +1,20 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * jsm_create_request against a stubbed JsmAuth — the desk-id resolution
- * seam. The GET endpoints take the project KEY in their URL path, so a
- * model that used "CAS" for jsm_get_request_type_fields naturally passes
- * it to create too — but POST /request wants the NUMERIC id in the body
- * and answers a bare 400 for a key, an error that reads like the fields
- * were wrong. The handler must resolve the key, not forward it.
+ * vendor: the GET endpoints take the project key in their URL path, but POST
+ * /request wants the numeric id in the body and answers a bare 400 for a key,
+ * an error that reads like the fields were wrong.
+ *
+ * why: a model that used "CAS" for jsm_get_request_type_fields passes it to
+ * create too, so the handler must resolve the key, not forward it.
  */
 
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
 }));
-// jsm.ts imports helpers from ../common, which transitively pulls in
+// why: jsm.ts imports helpers from ../common, which transitively pulls in
 // @renkei/db (ESM-only kysely) for exports this suite never touches.
 jest.mock('../common', () => ({
-  // The caller's log attributes (docs/logging.md), as the real helper shapes them.
   callerFields: () => ({
     subject: 'tester',
     user: 'Tester',
@@ -62,10 +61,15 @@ interface Route {
   match: string;
   status?: number;
   body?: unknown;
-  /** Throw JiraApiError with this status instead of answering — how the
-   *  real jiraFetch reports a genuine API rejection. */
+  /**
+   * invariant: throws JiraApiError with this status instead of answering, which
+   * is how the real jiraFetch reports a genuine API rejection.
+   */
   throwStatus?: number;
-  /** Consume this route on first match, for first-call-fails sequences. */
+  /**
+   * invariant: the route is consumed on its first match, for first-call-fails
+   * sequences.
+   */
   once?: boolean;
 }
 
@@ -117,7 +121,7 @@ beforeEach(() => {
 
 describe('jsm_list_request_types', () => {
   it('says what each request type is for, not just its name and id', async () => {
-    // Choosing between "Report a problem" and "Request something" off the
+    // why: choosing between "Report a problem" and "Request something" off the
     // names alone is a guess this response was already answering.
     routes = [
       {
@@ -142,7 +146,7 @@ describe('jsm_list_request_types', () => {
 
     expect(text).toContain('• Report a problem (ID: 165) — Something is broken');
     expect(text).toContain('    Include the ward and the device number.');
-    // A type with neither reads exactly as it did.
+
     expect(text).toContain('• Request something (ID: 166)');
   });
 });
@@ -180,7 +184,7 @@ describe('jsm_create_request desk-id resolution', () => {
     });
 
     expect(result.isError).not.toBe(true);
-    // Only the form read (for required fields) and the create itself.
+
     expect(requests.map((r) => r.method)).toEqual(['GET', 'POST']);
     expect(requests[0]?.path).toContain('/requesttype/165/field');
   });
@@ -202,8 +206,9 @@ describe('jsm_create_request desk-id resolution', () => {
       isAdfRequest?: boolean;
       requestFieldValues?: { description?: { type?: string; content?: { type: string }[] } };
     };
-    // A raw string is read as wiki markup, where "##" is a NESTED NUMBERED
-    // LIST — headings written in markdown came out as "1. / 1. Summary".
+    // vendor: a raw string is read as wiki markup, where "##" is a nested
+    // numbered list. Headings written in markdown came out as "1. / 1.
+    // Summary".
     expect(body.isAdfRequest).toBe(true);
     expect(body.requestFieldValues?.description?.type).toBe('doc');
     expect(body.requestFieldValues?.description?.content?.[0]?.type).toBe('heading');
@@ -221,17 +226,18 @@ describe('jsm_create_request desk-id resolution', () => {
 
     expect(result.isError).toBe(true);
     expect(result.content[0]?.text).toContain('could not be resolved');
-    // The bare key must never reach the create endpoint.
+
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
   });
 });
 
 /**
- * The request type, by NAME. jsm_list_request_types shows "Application
- * Error (ID: 42)" and a model passes the name it just read; every
- * request-type endpoint answers a name with "Failed to convert
- * 'requestTypeId'" — the form lookup first, before the create is even
- * attempted. Same rule as the desk key: resolve, never forward.
+ * vendor: every request-type endpoint answers a name with "Failed to convert
+ * 'requestTypeId'", the form lookup first, before the create is even attempted.
+ *
+ * why: jsm_list_request_types shows "Application Error (ID: 42)" and a model
+ * passes the name it just read. Same rule as the desk key: resolve, never
+ * forward.
  */
 describe('jsm_create_request request-type resolution', () => {
   const desk = { match: '/servicedesk/ENG', body: { id: '244', projectKey: 'ENG' } };
@@ -344,7 +350,7 @@ describe('jsm_create_request request-type resolution', () => {
     expect(result.content[0]?.text).toContain('"Application Errr"');
     expect(result.content[0]?.text).toContain('Application Error (42)');
     expect(result.content[0]?.text).toContain('Access request (41)');
-    // The bare name must never reach the create endpoint.
+
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
   });
 });
@@ -372,19 +378,18 @@ describe('jsm_create_request_preview request-type labels', () => {
     };
 
     expect(result.structuredContent?.subtitle).toBe('Engineering · Application Error');
-    // Nothing was created at preview time.
+
     expect(requests.some((r) => r.method === 'POST')).toBe(false);
   });
 });
 
 /**
- * Components on a request, end to end through the handler.
+ * invariant: an unusable component costs the component and says so, never the
+ * request.
  *
- * The rule every case here defends: an unusable component costs the
- * COMPONENT and says so, never the request. The servicedeskapi rejects a
- * whole payload for a field the request form does not declare, so sending
- * one blindly would turn "the component did not stick" into "nothing was
- * created" — strictly worse than the silence being fixed.
+ * vendor: the servicedeskapi rejects a whole payload for a field the request
+ * form does not declare, so sending one blindly would turn "the component did
+ * not stick" into "nothing was created".
  */
 describe('jsm_create_request components', () => {
   const fieldRoute = (validValues: { value: string; label: string }[] | null) => ({
@@ -423,11 +428,11 @@ describe('jsm_create_request components', () => {
 
     expect(result.isError).not.toBe(true);
     expect(result.content[0]?.text).toContain('CAS-200');
-    // Said out loud — this is the silence the whole change is about.
+    // why: saying nothing here was the silence the change fixed.
     expect(result.content[0]?.text).toContain('no components field');
     const post = requests.find((r) => r.method === 'POST');
     const body = JSON.parse(post?.body ?? '{}') as { requestFieldValues?: Record<string, unknown> };
-    // And crucially NOT sent: that would have cost the request itself.
+    // why: sending it would have cost the request itself.
     expect(body.requestFieldValues?.components).toBeUndefined();
   });
 
@@ -446,7 +451,7 @@ describe('jsm_create_request components', () => {
     const body = JSON.parse(post?.body ?? '{}') as { requestFieldValues?: Record<string, unknown> };
     expect(body.requestFieldValues?.components).toEqual([{ id: '10042' }]);
     expect(result.content[0]?.text).toContain('"Billling"');
-    // The reply answers "then what?" rather than only "no".
+    // why: the reply answers "then what?" rather than only "no".
     expect(result.content[0]?.text).toContain('Billing (10042)');
   });
 
@@ -465,7 +470,6 @@ describe('jsm_create_request components', () => {
   });
 });
 
-/** The form's other fields: required ones are checked, values shaped by schema. */
 describe('jsm_create_request form fields', () => {
   const form = {
     match: '/requesttype/165/field',
@@ -612,10 +616,11 @@ describe('jsm_create_request_preview form rows', () => {
 });
 
 /**
- * Reporter, assignee, and priority — the fields the ticket-creating agents
- * kept describing in prose because the tool had no input for them. The rule
- * is the components rule: a value that cannot land costs itself and a note,
- * never the request.
+ * why: the ticket-creating agents kept describing these fields in prose because
+ * the tool had no input for them.
+ *
+ * invariant: as with components, a value that cannot land costs itself and a
+ * note, never the request.
  */
 describe('jsm_create_request reporter, assignee, and priority', () => {
   const create = async (extra: Record<string, unknown>) => {
@@ -653,7 +658,8 @@ describe('jsm_create_request reporter, assignee, and priority', () => {
         },
       },
     ];
-    // Sent as an accountId — the reply must still read as a person, not an id.
+    // why: sent as an accountId, the reply must still read as a person, not an
+    // id.
     const result = await create({ reporter: 'acc-scott' });
 
     expect(result.isError).not.toBe(true);
@@ -666,7 +672,7 @@ describe('jsm_create_request reporter, assignee, and priority', () => {
         match: '/rest/servicedeskapi/request',
         body: {
           issueKey: 'CAS-300',
-          // Jira accepted the payload but left the CALLER as reporter.
+          // why: Jira accepted the payload but left the caller as reporter.
           reporter: {
             accountId: 'acc-caller',
             emailAddress: 'owner@nems.org',
@@ -772,7 +778,7 @@ describe('jsm_create_request reporter, assignee, and priority', () => {
     const postBody = JSON.parse(post?.body ?? '{}') as {
       requestFieldValues?: Record<string, unknown>;
     };
-    // Never sent through the form it is not on — that would cost the request.
+    // why: sending it through a form it is not on would cost the request.
     expect(postBody.requestFieldValues?.priority).toBeUndefined();
     const put = requests.find((r) => r.method === 'PUT');
     expect(put?.path).toContain('/rest/api/3/issue/CAS-305');
@@ -841,7 +847,7 @@ describe('jsm_create_request reporter, assignee, and priority', () => {
 
 describe('jsm_list_components', () => {
   it('answers from the request type when given one, with no project call', async () => {
-    // Most specific FIRST: the stub matches by substring in order, and the
+    // why: most specific first. The stub matches by substring in order, and the
     // desk route's match is a prefix of the field URL.
     routes = [
       {
@@ -862,13 +868,13 @@ describe('jsm_list_components', () => {
     });
 
     expect(result.content[0]?.text).toContain('Billing (id 10042)');
-    // The path that needs no Jira project scope must not touch the
-    // platform API — that is the entire reason it is preferred.
+    // why: this path is preferred because it needs no Jira project scope, so it
+    // must not touch the platform API.
     expect(requests.some((r) => r.path.includes('/rest/api/3/project'))).toBe(false);
   });
 
   it('accepts the request type by name and answers from its form', async () => {
-    // Most specific first: the stub matches by substring, in order.
+    // why: most specific first. The stub matches by substring, in order.
     routes = [
       {
         match: '/servicedesk/7/requesttype?',
@@ -930,8 +936,8 @@ describe('jsm_list_components', () => {
     const result = await tools.get('jsm_list_components')!({ serviceDeskId: '7' });
 
     expect(result.content[0]?.text).toContain('Project CAS has 1 components');
-    // And it still points at the narrower question, because having a
-    // component is not the same as being able to set one.
+    // why: having a component is not the same as being able to set one, so the
+    // reply still points at the narrower question.
     expect(result.content[0]?.text).toContain('requestTypeId');
   });
 });

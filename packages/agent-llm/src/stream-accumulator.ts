@@ -1,24 +1,23 @@
 /**
- * Folds a stream of `LlmStreamEvent`s back into the `LlmResponse` that a
- * request/response call would have returned. Both adapters build their
- * `stream()` result from this, and the chat's turn runner mirrors the
- * same events into its own live view — so "what the model said" is
- * computed by exactly one piece of code whichever way it was received.
+ * why: both adapters build their `stream()` result from this, and the chat's
+ * turn runner mirrors the same events into its own live view, so "what the
+ * model said" is computed by exactly one piece of code whichever way it was
+ * received.
  *
- * Tool input arrives as fragments of JSON text; they are concatenated per
- * block and parsed when the block closes. A block that never closes (the
- * stream was cut) is parsed on demand by `response()`, and unparseable
- * or empty input becomes `{}` — the same leniency `fromWireToolCall` in
- * the OpenAI adapter already applies to a model that emits broken JSON.
+ * invariant: tool input arrives as fragments of JSON text, concatenated per
+ * block and parsed when the block closes. A block that never closes (the stream
+ * was cut) is parsed on demand by `response()`, and unparseable or empty input
+ * becomes `{}`: the same leniency `fromWireToolCall` in the OpenAI adapter
+ * applies to a model that emits broken JSON.
  */
 
 import type { LlmContentBlock, LlmResponse, LlmStreamEvent, LlmUsage } from './contract';
 
 export interface StreamAccumulator {
   apply(event: LlmStreamEvent): void;
-  /** The blocks so far, in content-index order, tool input parsed. */
+  /** invariant: in content-index order, tool input parsed. */
   blocks(): LlmContentBlock[];
-  /** The assembled response; `stopReason` defaults to end_turn if unset. */
+  /** invariant: `stopReason` defaults to end_turn if unset. */
   response(): LlmResponse;
 }
 

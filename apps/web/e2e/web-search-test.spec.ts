@@ -1,15 +1,11 @@
 /**
- * The web-search connector's "Test search", end to end: the configuration
- * saved through the admin form's own route, pointed at the sandbox stub's
- * stand-in Responses API (e2e/sandbox-stub.mjs), then a query typed on the
- * connector page, the search run on the real server, and its answer drawn
- * — and a refused key drawn as a failure with the endpoint it went to.
+ * why: the panel's rules are web-search-test.model.test.ts's and the route's
+ * are its route.test.ts; this is the one path end to end, against the sandbox
+ * stub's stand-in Responses API (e2e/sandbox-stub.mjs).
  *
- * The panel's rules (when it runs, the summary line, the warnings, a hint
- * per failure) are web-search-test.model.test.ts's; the route's are its
- * route.test.ts. The connector is org-wide: it is saved switched off, so
- * `web_search` registers for no other spec's chat, and one test writes it
- * in both states in turn so no two tests race over the row.
+ * invariant: the connector is org-wide. It is saved switched off, so
+ * `web_search` registers for no other spec's chat, and one test writes it in
+ * both states in turn so no two tests race over the row.
  */
 
 import { randomUUID } from 'node:crypto';

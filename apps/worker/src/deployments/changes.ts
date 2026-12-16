@@ -1,29 +1,19 @@
 /**
- * Telling people, and their agents, that a deployment or a deployed
- * application's health changed.
+ * why: people without a Bitbucket or GitHub connection are left alone.
+ * Deployments are part of working on a repository, and someone who cannot
+ * reach one is not shown its pipeline either.
  *
- * The web app enqueues a change when a pipeline's deploy step reports
- * (lib/ci/deployment-reports.ts) or an application's check-in says
- * something new (lib/ci/health.ts); the sweep beside this file enqueues
- * one when an application goes quiet. This handler takes each off the
- * events queue (`deployments/deployment.changed`, `…/health.changed`) and,
- * for the code space's owner and everyone it is shared with:
+ * invariant: failed deployments and applications that failed, stopped or
+ * report a problem notify unless switched off; the rest only when switched
+ * on (the Deployments card in Preferences). Agents that listen for the
+ * change are woken whatever the person's notification settings.
  *
- *   - leaves them alone unless they have a Bitbucket or GitHub connection —
- *     deployments are part of working on a repository, and someone who
- *     cannot reach one is not shown its pipeline either;
- *   - notifies them as their Preferences say (the Deployments card): a
- *     feed row and a push in the app, Outlook and WebEx if asked. Failed
- *     deployments and applications that failed, stopped or report a
- *     problem are on unless switched off; the rest are off unless
- *     switched on;
- *   - wakes their agents that listen for the change (the trigger catalog's
- *     `deployments/*` events), whatever their notification settings.
+ * invariant: one person failing to be reached never costs the others: each is
+ * tried on their own. The change's own name (`changeId`) keeps an agent from
+ * being woken twice if the message is delivered again.
  *
- * One person failing to be reached never costs the others: each is tried
- * on their own, and the change's own name (`changeId`) keeps an agent from
- * being woken twice if the message is delivered again. What a change
- * carries is in @renkei/ci-blocks (changes.ts): never a variable or token.
+ * security: a change never carries a variable or token (@renkei/ci-blocks,
+ * changes.ts).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -54,12 +44,11 @@ import { logger } from '../logger';
 import { whoIs } from '../log-actor';
 
 const COMPONENT = 'deployments/changes';
-/** The `connector` a deployment notification row wears, and the tools' key. */
+/** invariant: also the tools' key. */
 export const DEPLOYMENTS_CONNECTOR = 'deployments';
 
 const queue = agentJobsQueue();
 
-/** Whether this person has a code host connected: Bitbucket or GitHub. */
 export async function hasCodeHost(subject: string): Promise<boolean> {
   const grants = getDataStore().providerGrants;
   for (const provider of [ATLASSIAN_BITBUCKET, GITHUB]) {
@@ -68,7 +57,7 @@ export async function hasCodeHost(subject: string): Promise<boolean> {
   return false;
 }
 
-/** The space's owner and everyone it is shared with, each once, the owner first. */
+/** invariant: each person once, the owner first. */
 export async function peopleOf(spaceId: string, ownerSubject: string): Promise<string[]> {
   const shared = await getDataStore().resourceGrants.activeGrantees('space', spaceId);
   return [...new Set([ownerSubject, ...shared])];
@@ -170,18 +159,18 @@ async function notify(
 }
 
 export interface Announced {
-  /** People with a code host connection: who the change was for. */
+  /** invariant: people with a code host connection, who the change was for. */
   people: number;
   notified: number;
-  /** Agent runs started. */
+
   runs: number;
 }
 
-/** Tell everyone the change is for, and wake their agents. Never throws for one person's sake. */
+/** invariant: never throws for one person's sake. */
 export async function announceChange(change: DeploymentsChange): Promise<Announced | null> {
   const store = getDataStore();
   const space = await store.spaces.get(change.spaceId);
-  // The space went between the change and now: nobody is left to tell.
+  // why: the space went between the change and now, so nobody is left to tell.
   if (!space) return null;
   const variables = changeVariables(change, {
     name: space.name,

@@ -1,10 +1,3 @@
-/**
- * The shape of a requested picture: pixels and ratios are read strictly, a
- * ratio becomes about a megapixel of multiples of 16, a size a model
- * rejects falls back to the nearest one every model takes, and the loading
- * outline is the shape asked for even from half-arrived JSON.
- */
-
 import {
   animationSize,
   isAnimationCall,

@@ -1,9 +1,3 @@
-/**
- * The sweep that notices an application gone quiet: it reads every
- * environment that has checked in, and queues a change once per state the
- * clock moves it into.
- */
-
 const enqueue = jest.fn(async (_message: unknown) => ({ ok: true as const, val: 'id' }));
 jest.mock('../queue', () => ({ eventsQueue: { producer: { enqueue } } }));
 jest.mock('../logger', () => ({
@@ -15,12 +9,10 @@ import { useTestDataStore } from '@renkei/db/testing';
 import { asRecord } from '@renkei/guards';
 import { createDeploymentHealthSweep } from './deployment-health';
 
-/** The code space the environments belong to, made for each test. */
 let SPACE: string;
 const AT = Date.parse('2026-11-24T10:00:00Z');
 const MINUTE = 60_000;
 
-/** An environment whose application checked in at AT, due again in a minute. */
 async function checkedIn(status: string, environment = 'production'): Promise<void> {
   const store = getDataStore().ciHealth;
   const hash = `hash-${environment}`;
@@ -38,7 +30,8 @@ async function checkedIn(status: string, environment = 'production'): Promise<vo
     receivedAt: new Date(AT),
     intervalSeconds: 60,
   });
-  // What the check-in itself announced (the web app does this as it arrives).
+  // why: what the check-in itself announced; the web app does this as it
+  // arrives.
   await store.announce(SPACE, environment, null, status);
 }
 

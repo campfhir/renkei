@@ -1,9 +1,6 @@
 /**
- * The batch rule's bookkeeping, with no database: one insert per key per
- * run, every repeat an in-order update, and nothing after a failed insert.
- * The engine fires acts without awaiting them, so the case that matters is
- * the CONCURRENT one — thirteen claims in flight at once must still be one
- * row.
+ * why: the engine fires acts without awaiting them, so the case that matters is
+ * the concurrent one: thirteen claims in flight at once must still be one row.
  */
 
 import { createRunTally, talliedHeadline } from './act-tally';
@@ -20,8 +17,8 @@ function fakes() {
     updates,
     release: () => release(),
     writes: {
-      // The insert does not resolve until released: everything claimed in
-      // the meantime is a repeat that has to wait for it.
+      // why: the insert does not resolve until released, so everything claimed
+      // in the meantime is a repeat that has to wait for it.
       insert: async (id: string) => {
         inserts.push(id);
         await gate;
@@ -40,7 +37,7 @@ describe('createRunTally', () => {
     const { inserts, updates, release, writes } = fakes();
 
     const pending = ['a', 'b', 'c', 'd'].map((id) => tally.record('k', id, writes));
-    // All four claimed while the insert is still in flight.
+
     expect(inserts).toEqual(['a']);
     expect(updates).toEqual([]);
     release();
@@ -53,7 +50,7 @@ describe('createRunTally', () => {
       { first: false, count: 4 },
     ]);
     expect(inserts).toEqual(['a']);
-    // Updates land on the FIRST call's id, after its insert, counting up.
+
     expect(updates).toEqual([
       ['a', 2],
       ['a', 3],

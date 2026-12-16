@@ -1,8 +1,6 @@
 /**
- * The composer's queue, kept server-side (`chat_queued_sends`): messages
- * (and compaction requests) held behind a running turn. The page rewrites
- * the whole list on every change and reads it back with the chat, so a
- * reload or a second tab sees what is still waiting.
+ * why: the page rewrites the whole list on every change and reads it back with
+ * the chat, so a reload or a second tab sees what is still waiting.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -35,7 +33,7 @@ function parseAttachment(value: unknown): AttachmentView | null {
   };
 }
 
-/** The queue a request or a stored row describes, or null when any item is malformed. */
+/** invariant: null when any item is malformed. */
 export function parseQueue(value: unknown): QueuedSend[] | null {
   if (!Array.isArray(value) || value.length > MAX_ITEMS) return null;
   const queue: QueuedSend[] = [];

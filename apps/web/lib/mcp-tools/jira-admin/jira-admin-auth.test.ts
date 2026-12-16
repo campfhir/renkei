@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * `oauthJiraAdminAuth` in isolation — the confluence-auth.test.ts shape:
- * resolve() asks the delegate for the caller's own grant on the fifth
- * Atlassian app and hands back its fetcher, and every way it can come up
- * empty is a sentence, never a throw.
+ * invariant: every way resolve() can come up empty is a sentence, never a
+ * throw.
  */
 
 let describeResult: unknown;
@@ -63,7 +61,7 @@ describe('oauthJiraAdminAuth', () => {
     expect(typeof access === 'string' ? '' : access.auth.grantKey).toBe(
       'atlassian-admin:subject-1'
     );
-    // The admin grant, never the everyday Jira one.
+    // invariant: the admin grant, never the everyday Jira one.
     expect(describeMock).toHaveBeenCalledWith({
       provider: 'atlassian-admin',
       subject: 'subject-1',

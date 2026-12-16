@@ -1,18 +1,12 @@
 /**
- * A Jupyter notebook (`.ipynb`, nbformat 4) read for the code pane: the
- * file's JSON turned into the cells a person sees — markdown, code with
- * its execution count, and each code cell's outputs reduced to the one
- * thing to draw (text, a table's HTML, an image, a traceback) — and
- * changed for it: a cell's text, a run's outputs, a cell added, moved or
- * taken out, each as the file's new text with everything else in it left
- * as it was. Pure, so the pane's model and its tests work on notebooks
- * with it; drawing is notebook-view.tsx, running is the sandbox's kernel
- * (`…/notebook/kernel`).
+ * invariant: every change answers the file's new text with everything else in
+ * it left as it was. Pure, so the pane's model and its tests work on notebooks
+ * with it; running is the sandbox's kernel (`…/notebook/kernel`).
  *
- * What a cell shows of a rich output is the richest form the pane can
- * draw, in `RICH_ORDER`; forms it cannot (widgets, JavaScript, Plotly's
- * own JSON) fall back to the output's `text/plain`. Terminal colour
- * codes are taken out of streams and tracebacks rather than drawn.
+ * invariant: what a cell shows of a rich output is the richest form the pane
+ * can draw, in `RICH_ORDER`; forms it cannot (widgets, JavaScript, Plotly's own
+ * JSON) fall back to the output's `text/plain`. Terminal colour codes are taken
+ * out of streams and tracebacks rather than drawn.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -31,7 +25,10 @@ export type NotebookCell =
   | {
       type: 'code';
       index: number;
-      /** Its place among the code cells, from 1: the "cell 3" a failed run names. */
+      /**
+       * invariant: its place among the code cells, from 1: the "cell 3" a
+       * failed run names.
+       */
       number: number;
       source: string;
       executionCount: number | null;
@@ -40,37 +37,36 @@ export type NotebookCell =
 
 export interface Notebook {
   cells: NotebookCell[];
-  /** The cells' language, for colouring: 'python' unless the notebook says otherwise. */
+  /** invariant: 'python' unless the notebook says otherwise. */
   language: string;
-  /** The kernel as the notebook names it ("Python 3 (ipykernel)"), when it does. */
+  /** example: "Python 3 (ipykernel)", as the notebook names its kernel. */
   kernelName: string | null;
   codeCells: number;
-  /** Code cells that carry any output. */
+  /** invariant: counts the code cells that carry any output. */
   withOutput: number;
 }
 
 export type NotebookParse = { ok: true; notebook: Notebook } | { ok: false; message: string };
 
-/** Whether the code pane draws this file as a notebook. */
 export function isNotebookPath(path: string): boolean {
   return path.toLowerCase().endsWith('.ipynb');
 }
 
-/** nbformat's "multiline string": one string, or its lines as a list. */
+/** vendor: nbformat's "multiline string" is one string, or its lines as a list. */
 function multiline(value: unknown): string {
   if (isString(value)) return value;
   if (Array.isArray(value)) return value.filter(isString).join('');
   return '';
 }
 
-/** A terminal's escape sequence: ESC, `[`, parameters, a final letter. */
+/** vendor: a terminal's escape sequence is ESC, `[`, parameters, a final letter. */
 const ESCAPE_SEQUENCE = new RegExp(`${String.fromCharCode(27)}\\[[0-9;?]*[ -/]*[@-~]`, 'g');
 
-/** Terminal escape sequences (colour, cursor) taken out, and a `\r` rewrite resolved to its last text. */
 export function plainTerminalText(text: string): string {
   const stripped = text.replace(ESCAPE_SEQUENCE, '').replace(/\r\n/g, '\n');
   if (!stripped.includes('\r')) return stripped;
-  // A progress bar rewrites its line with carriage returns: keep what was left showing.
+  // vendor: a progress bar rewrites its line with carriage returns: keep what
+  // was left showing.
   return stripped
     .split('\n')
     .map((line) => line.slice(line.lastIndexOf('\r') + 1))
@@ -89,7 +85,8 @@ function richOutput(data: unknown): NotebookOutput | null {
   }
   const svg = multiline(data['image/svg+xml']);
   if (svg.trim()) {
-    // As an image, never as markup: an SVG drawn through <img> runs no script.
+    // security: as an image, never as markup: an SVG drawn through <img> runs
+    // no script.
     return {
       kind: 'image',
       mime: 'image/svg+xml',
@@ -147,9 +144,9 @@ function outputsOf(value: unknown): NotebookOutput[] {
   return outputs;
 }
 
-/** Read a notebook's text; a file that is not one says why in a sentence. */
 export function parseNotebook(text: string): NotebookParse {
-  // A new, empty .ipynb: a notebook with no cells yet, to add the first to.
+  // why: a new, empty .ipynb is a notebook with no cells yet, to add the first
+  // to.
   if (!text.trim()) {
     return {
       ok: true,
@@ -222,12 +219,14 @@ export function parseNotebook(text: string): NotebookParse {
   };
 }
 
-/** Written as Jupyter writes a notebook: one-space indent, a final newline. */
+/**
+ * vendor: Jupyter writes a notebook with a one-space indent and a final
+ * newline.
+ */
 function serialize(value: unknown): string {
   return `${JSON.stringify(value, null, 1)}\n`;
 }
 
-/** What a new, empty notebook file holds. */
 function emptyDocument(): Record<string, unknown> {
   return {
     cells: [],
@@ -240,7 +239,6 @@ function emptyDocument(): Record<string, unknown> {
   };
 }
 
-/** The file as a document whose cells can be changed; null when it is not a notebook. */
 function documentOf(text: string): { document: Record<string, unknown>; cells: unknown[] } | null {
   let value: unknown;
   if (!text.trim()) value = emptyDocument();
@@ -255,12 +253,12 @@ function documentOf(text: string): { document: Record<string, unknown>; cells: u
   return { document: value, cells: value.cells };
 }
 
-/** A cell's text as nbformat stores it: its lines, each keeping its newline. */
+/** vendor: nbformat stores a cell's text as its lines, each keeping its newline. */
 function sourceLines(source: string): string[] {
   return source ? source.split(/(?<=\n)/) : [];
 }
 
-/** The text of the cell at `index` (its place in the file's cells), or null. */
+/** invariant: `index` is the cell's place in the file's cells. */
 export function cellSource(text: string, index: number): string | null {
   const opened = documentOf(text);
   const cell = opened?.cells[index];
@@ -268,10 +266,9 @@ export function cellSource(text: string, index: number): string | null {
 }
 
 /**
- * The notebook with the cell at `index` given new text. Everything else
- * in the file stays as it was — a code cell keeps its outputs, which are
- * then of an earlier text until it is run again, as in Jupyter. Null
- * when the file is not a notebook or has no such cell.
+ * invariant: everything else in the file stays as it was. A code cell keeps its
+ * outputs, which are then of an earlier text until it is run again, as in
+ * Jupyter.
  */
 export function setCellSource(text: string, index: number, source: string): string | null {
   const opened = documentOf(text);
@@ -281,7 +278,6 @@ export function setCellSource(text: string, index: number, source: string): stri
   return serialize(opened.document);
 }
 
-/** The notebook with a code cell's outputs and execution count replaced by a run's. */
 export function setCellRun(
   text: string,
   index: number,
@@ -297,9 +293,10 @@ export function setCellRun(
 }
 
 /**
- * The notebook with a new, empty cell after the one at `after` (-1 puts
- * it first). `id` names the cell where the notebook's format has cell
- * ids (nbformat 4.5 on); the caller draws it, so this stays pure.
+ * invariant: `after` of -1 puts the cell first.
+ *
+ * vendor: a notebook's format has cell ids from nbformat 4.5 on; `id` names the
+ * cell there. The caller draws it, so this stays pure.
  */
 export function insertCell(
   text: string,
@@ -324,7 +321,6 @@ export function insertCell(
   return serialize(document);
 }
 
-/** The notebook without the cell at `index`. */
 export function deleteCell(text: string, index: number): string | null {
   const opened = documentOf(text);
   if (!opened || index < 0 || index >= opened.cells.length) return null;
@@ -332,7 +328,7 @@ export function deleteCell(text: string, index: number): string | null {
   return serialize(opened.document);
 }
 
-/** The notebook with the cell at `index` moved one place up (-1) or down (1). */
+/** invariant: `by` moves the cell one place up (-1) or down (1). */
 export function moveCell(text: string, index: number, by: -1 | 1): string | null {
   const opened = documentOf(text);
   if (!opened) return null;
@@ -343,11 +339,6 @@ export function moveCell(text: string, index: number, by: -1 | 1): string | null
   return serialize(opened.document);
 }
 
-/**
- * The notebook's text with every code cell's outputs and execution count
- * taken out, written as Jupyter writes a notebook (one-space indent, a
- * final newline). Null when the text is not a notebook.
- */
 export function clearNotebookOutputs(text: string): string | null {
   if (!text.trim()) return null;
   const opened = documentOf(text);

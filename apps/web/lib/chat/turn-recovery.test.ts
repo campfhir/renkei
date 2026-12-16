@@ -1,8 +1,6 @@
 /**
- * The pure half of turn recovery: what the turn's rows say the loop was
- * doing when its process went (planResume), and the counters read back
- * off them (resumeSeedOf). The rows are the whole record — no channel,
- * no process state — so this is where the resume's correctness lives.
+ * why: the rows are the whole record of a turn (no channel, no process
+ * state), so this is where the resume's correctness lives.
  */
 
 import type { LlmContentBlock } from '@renkei/agent-llm';
@@ -115,7 +113,7 @@ describe('resumeSeedOf', () => {
     const startedAt = new Date('2026-09-28T10:00:00Z');
     const rows = [
       prompt(),
-      // The clone step: the runner's own row, not a model call.
+      // why: the clone step is the runner's own row, not a model call.
       reply([use('prelude_1', 'code_clone')], { usage: null }),
       row({ role: 'user', kind: 'tool_results', blocks: [result('prelude_1')] }),
       reply([use('tu_1', 'code_delegate')]),
@@ -124,7 +122,7 @@ describe('resumeSeedOf', () => {
       row({ role: 'user', kind: 'nudge', blocks: [{ type: 'text', text: 'carry on' }] }),
       reply([use('tu_2', 'task_complete')]),
       row({ role: 'user', kind: 'tool_results', blocks: [result('tu_2')] }),
-      // Streaming when the process went: not a completed call.
+      // why: streaming when the process went, so not a completed call.
       reply([], { status: 'streaming', usage: null }),
     ];
     expect(resumeSeedOf(rows, startedAt)).toEqual({

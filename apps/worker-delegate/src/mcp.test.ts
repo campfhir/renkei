@@ -1,8 +1,6 @@
 /**
- * Discovery never follows a redirect into an address the guard refuses: a
- * hostile public MCP server that answers 30x (to the cloud metadata
- * address, localhost) is stopped before the delegate dials it. Test
- * database, scripted network.
+ * security: a hostile public MCP server that answers 30x (to the cloud
+ * metadata address, localhost) is stopped before the delegate dials it.
  */
 
 import type { ServerResponse } from 'node:http';
@@ -14,7 +12,6 @@ import { McpPreparer } from './mcp';
 const ORIGIN = 'https://mcp.example.test';
 const REDIRECT = 'https://renkei.example.test/api/oauth/callback';
 
-/** A ServerResponse that only remembers what sendJson wrote. */
 function capture(): { response: ServerResponse; answer: () => { status: number; body: string } } {
   let status = 0;
   let payload = '';

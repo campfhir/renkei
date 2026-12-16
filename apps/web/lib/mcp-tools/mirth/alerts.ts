@@ -1,15 +1,12 @@
 /**
- * Mirth alert models, read for a person rather than dumped: which
- * channels an alert watches (whole, or some connectors of), what it sends
- * where, and — across every alert — which channels no enabled alert
- * watches at all. Pure: the tools in index.ts fetch, this file reads.
- *
- * Mirth's coverage rule (AlertChannels.isChannelEnabled): a channel named
- * in `enabledChannels` is watched; one in `partialChannels` is watched on
- * the connectors listed; one in `disabledChannels` is not; any other
- * channel — created after the alert was saved — is watched when the
+ * vendor: Mirth's coverage rule (AlertChannels.isChannelEnabled): a channel
+ * named in `enabledChannels` is watched; one in `partialChannels` is
+ * watched on the connectors listed; one in `disabledChannels` is not. Any
+ * other channel, created after the alert was saved, is watched when the
  * alert's `newChannelSource`/`newChannelDestination` flags say new
  * channels are, the default on a fresh alert.
+ *
+ * invariant: pure. The tools in index.ts fetch, this file reads.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -17,7 +14,7 @@ import { textOf } from '@renkei/connector-mirth';
 
 export interface PartialChannel {
   channelId: string;
-  /** metaDataIds (0 = source) the alert watches on this channel. */
+  /** invariant: metaDataIds (0 = source) the alert watches on this channel. */
   enabledConnectors: number[];
   disabledConnectors: number[];
 }
@@ -42,16 +39,16 @@ export interface AlertSummary {
   enabledChannels: string[];
   disabledChannels: string[];
   partialChannels: PartialChannel[];
-  /** "ANY", or the error event types named. */
+  /** invariant: "ANY", or the error event types named. */
   errorEventTypes: string[];
   regex: string;
   actionGroups: AlertActionGroup[];
 }
 
 /**
- * The values inside an XStream collection as JSON writes it: a scalar
+ * vendor: an XStream collection as JSON writes it is a scalar
  * (`{"string": "id"}`), a list (`{"string": ["a","b"]}`), or several typed
- * keys at once (`{"int": [0,1], "null": null}` — a Java null element).
+ * keys at once (`{"int": [0,1], "null": null}`, a Java null element).
  */
 function values(collection: unknown): unknown[] {
   if (Array.isArray(collection)) return collection;
@@ -62,7 +59,10 @@ function values(collection: unknown): unknown[] {
   );
 }
 
-/** One element or a list of them (`"entry": {…}` vs `"entry": [{…}, {…}]`), as a list. */
+/**
+ * vendor: one element arrives bare, several as a list (`"entry": {…}` or
+ * `"entry": [{…}, {…}]`).
+ */
 const asList = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : value === null || value === undefined ? [] : [value];
 
@@ -76,7 +76,6 @@ const ints = (collection: unknown): number[] =>
 
 const flag = (value: unknown): boolean => value === true || value === 'true';
 
-/** One `<entry>` of partialChannels: the channel id and its connector lists. */
 function partialOf(entry: unknown): PartialChannel | null {
   if (!isRecord(entry)) return null;
   const channelId = strings(entry.string)[0] ?? '';
@@ -89,7 +88,10 @@ function partialOf(entry: unknown): PartialChannel | null {
   };
 }
 
-/** The alert models in a GET /alerts answer (`{"list": {"alertModel": [...]}}`), or one GET /alerts/{id}. */
+/**
+ * vendor: GET /alerts answers `{"list": {"alertModel": [...]}}`; GET
+ * /alerts/{id} answers one model.
+ */
 export function alertModelsOf(body: unknown): AlertSummary[] {
   const root = isRecord(body) && isRecord(body.list) ? body.list : body;
   const models = isRecord(root) && 'alertModel' in root ? root.alertModel : root;
@@ -100,7 +102,6 @@ export function alertModelsOf(body: unknown): AlertSummary[] {
   });
 }
 
-/** One alert model as read from Mirth's JSON; null when it is not one. */
 export function alertSummaryOf(model: unknown): AlertSummary | null {
   const root = isRecord(model) && isRecord(model.alertModel) ? model.alertModel : model;
   if (!isRecord(root) || !isString(root.id)) return null;
@@ -148,7 +149,6 @@ export type Coverage =
   | { kind: 'new-channel' }
   | { kind: 'none' };
 
-/** How one alert watches one channel, by Mirth's rule. */
 export function coverageOf(alert: AlertSummary, channelId: string): Coverage {
   if (alert.enabledChannels.includes(channelId)) return { kind: 'whole' };
   const partial = alert.partialChannels.find((entry) => entry.channelId === channelId);
@@ -159,7 +159,10 @@ export function coverageOf(alert: AlertSummary, channelId: string): Coverage {
     : { kind: 'none' };
 }
 
-/** True when some action of the alert sends to this channel (a "Channel" protocol action). */
+/**
+ * invariant: true when some "Channel" protocol action of the alert sends to
+ * this channel.
+ */
 export function sendsToChannel(alert: AlertSummary, channelId: string): boolean {
   return alert.actionGroups.some((group) =>
     group.actions.some(
@@ -170,11 +173,10 @@ export function sendsToChannel(alert: AlertSummary, channelId: string): boolean 
 
 export interface ChannelCoverage {
   channelId: string;
-  /** Each alert that watches the channel, and how. */
+
   watchedBy: { alert: AlertSummary; coverage: Exclude<Coverage, { kind: 'none' }> }[];
 }
 
-/** For every channel id given, the alerts (of those given) that watch it. */
 export function channelCoverage(
   alerts: readonly AlertSummary[],
   channelIds: readonly string[]
@@ -188,7 +190,7 @@ export function channelCoverage(
   }));
 }
 
-/** What a coverage reads as, after a channel's name: "whole", "connectors 1, 2", "as a new channel". */
+/** example: "whole", "connectors 1, 2", "as a new channel". */
 export function coverageLabel(coverage: Coverage): string {
   switch (coverage.kind) {
     case 'whole':

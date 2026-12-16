@@ -1,10 +1,7 @@
 /**
- * Event → run fan-out against a real database (skipped without
- * DATABASE_URL). What must hold: only the event owner's enabled agents
- * fire, match filters filter, the event payload arrives as the run's
- * initial state, and the firing lock (agent_trigger_firings) makes a
- * repeated delivery of the SAME source event a no-op — that is the
- * multi-worker-process duplicate-run guard.
+ * why: the firing lock (agent_trigger_firings) is what keeps several worker
+ * processes from starting the same run twice, so a repeated delivery of the
+ * SAME source event must be a no-op.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -24,7 +21,7 @@ function stateOf(initialState: Json | null | undefined): Record<string, unknown>
 maybe('bot event fan-out', () => {
   jest.setTimeout(20_000);
 
-  // Every suite run seeds under its own owners and ids, so nothing needs
+  // why: every suite run seeds under its own owners and ids, so nothing needs
   // deleting afterwards and a shared database never collides.
   const suiteId = randomUUID();
   const owner = `owner-${suiteId.slice(0, 8)}`;
@@ -98,8 +95,8 @@ maybe('bot event fan-out', () => {
 
   it('fires only the owner’s enabled bots, with the payload as state', async () => {
     const ownersAgent = await seedEventAgent(owner);
-    await seedEventAgent(stranger); // someone else's — must not fire
-    await seedEventAgent(owner, { enabled: false }); // switched off — must not fire
+    await seedEventAgent(stranger);
+    await seedEventAgent(owner, { enabled: false });
 
     const queue = new InMemoryQueue();
     const { started } = await fanOutAgentEvents(queue.producer, mailEvent(owner));
@@ -112,11 +109,11 @@ maybe('bot event fan-out', () => {
   });
 
   /**
-   * The negative direction, end to end. The unit tests in
-   * packages/agents/src/trigger-filters.test.ts cover the matcher itself;
-   * these prove the stored jsonb, the catalog lookup and the fan-out query
-   * agree — a filter that fails to narrow here looks exactly like no filter,
-   * and the run row is the only place that shows the difference.
+   * why: the unit tests in packages/agents/src/trigger-filters.test.ts cover
+   * the matcher itself. These prove that the stored jsonb, the catalog lookup
+   * and the fan-out query agree: a filter that fails to narrow here looks
+   * exactly like no filter, and the run row is the only place that shows the
+   * difference.
    */
   async function firedAgentsFor(event: Parameters<typeof fanOutAgentEvents>[1]): Promise<string[]> {
     const queue = new InMemoryQueue();
@@ -161,7 +158,7 @@ maybe('bot event fan-out', () => {
     });
 
     expect(await firedAgentsFor(webexEvent('ROOM-A', 'wx-1'))).toContain(scoped);
-    // The case the whole feature exists for: a message in a space nobody
+    // why: the case the whole feature exists for: a message in a space nobody
     // opted into must cost no run and no model call.
     expect(await firedAgentsFor(webexEvent('ROOM-Z', 'wx-2'))).not.toContain(scoped);
   });
@@ -173,7 +170,7 @@ maybe('bot event fan-out', () => {
   });
 
   it('ignores an unknown filter id but still applies its siblings', async () => {
-    // The rollback case, against a real row: deploy N-1 reading a filter
+    // why: the rollback case, against a real row: deploy N-1 reading a filter
     // that deploy N wrote. Silencing the agent would be the worse outcome.
     const scoped = await seedEventAgent(owner, {
       match: { somethingNewer: 'x', subjectContains: 'PROJ-42' },
@@ -185,7 +182,7 @@ maybe('bot event fan-out', () => {
   });
 
   it('fires a source event at most once per trigger, however often it is delivered', async () => {
-    // A fresh owner so earlier tests' lingering agents cannot muddy counts.
+    // why: a fresh owner so earlier tests' lingering agents cannot muddy counts.
     const soloOwner = `solo-${randomUUID().slice(0, 8)}`;
     const agentId = await seedEventAgent(soloOwner);
     const queue = new InMemoryQueue();
@@ -193,7 +190,7 @@ maybe('bot event fan-out', () => {
     const event = mailEvent(soloOwner, { messageId });
 
     const first = await fanOutAgentEvents(queue.producer, event);
-    // The duplicate-webhook / replay case: same message, second delivery.
+    // why: the duplicate-webhook / replay case: same message, second delivery.
     const second = await fanOutAgentEvents(queue.producer, event);
     const fresh = await fanOutAgentEvents(
       queue.producer,
@@ -203,11 +200,11 @@ maybe('bot event fan-out', () => {
     expect(first.started).toHaveLength(1);
     expect(second.started).toHaveLength(0);
     expect(fresh.started).toHaveLength(1);
-    // A lost firing lock is not a filter — nothing turned this event away,
+    // why: a lost firing lock is not a filter — nothing turned this event away,
     // another delivery simply got there first.
     expect(second.filtered).toBe(0);
 
-    // The winner's run is recorded on the firing row.
+    // invariant: the winner's run is recorded on the firing row.
     const [trigger] = await getDataStore().agents.listTriggers(agentId);
     const firing = await getDataStore().agentTriggerFirings.find(trigger.id, `msg:${messageId}`);
     expect(firing?.runId).toBe(first.started[0]);
@@ -217,7 +214,8 @@ maybe('bot event fan-out', () => {
     const soloOwner = `solo-${randomUUID().slice(0, 8)}`;
     await seedEventAgent(soloOwner);
     const queue = new InMemoryQueue();
-    // No messageId/meetingUuid in the payload — the queue-row id is the key.
+    // why: no messageId/meetingUuid in the payload, so the queue-row id is the
+    // key.
     const bare = (eventId?: string) => ({
       ...mailEvent(soloOwner, { messageId: '' }),
       eventId,
@@ -227,7 +225,8 @@ maybe('bot event fan-out', () => {
     expect((await fanOutAgentEvents(queue.producer, bare(deliveryId))).started).toHaveLength(1);
     expect((await fanOutAgentEvents(queue.producer, bare(deliveryId))).started).toHaveLength(0);
 
-    // No key derivable anywhere → pre-lock behavior (fires every time).
+    // invariant: with no key derivable anywhere, it behaves as before the lock
+    // and fires every time.
     expect((await fanOutAgentEvents(queue.producer, bare(undefined))).started).toHaveLength(1);
     expect((await fanOutAgentEvents(queue.producer, bare(undefined))).started).toHaveLength(1);
   });

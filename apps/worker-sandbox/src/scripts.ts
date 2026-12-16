@@ -1,9 +1,6 @@
 /**
- * Scripts over staged files — the I/O half behind `sandbox_run_python`
- * (the pure half is @renkei/connector-sandbox's scripts.ts; the HTTP
- * verb is script-endpoints.ts).
- *
- * A run is a throwaway directory under SANDBOX_RUNS_DIR (default /runs):
+ * invariant: a run is a throwaway directory under SANDBOX_RUNS_DIR (default
+ * /runs), made for the run and removed when it ends, however it ends:
  *
  *   <root>/<uuid>/            the run, mode 0700, the caller's uid
  *   <root>/<uuid>/main.py     the script, read-only
@@ -11,29 +8,29 @@
  *   <root>/<uuid>/out/        where it writes; staged back when it exits
  *   <root>/<uuid>/home/       its HOME and TMPDIR, so nothing lands in a shared /tmp
  *
- * made for the run and removed when it ends, however it ends. Staged
- * files are this process's alone on disk (the data root is root's), so
- * the inputs are COPIED in, owned by the caller's uid, rather than the
- * script being pointed at them; and what it writes comes back through
- * the same quota, cap and TTL every other staged file is held to
- * (staging.ts) — a script cannot stage more than a person could.
+ * security: staged files are this process's alone on disk (the data root is
+ * root's), so the inputs are copied in, owned by the caller's uid, rather than
+ * the script being pointed at them. What it writes comes back through the same
+ * quota, cap and TTL every other staged file is held to (staging.ts): a script
+ * cannot stage more than a person could.
  *
- * WHO runs it is workspaces.ts's arrangement, narrowed further: the
- * caller's own unprivileged uid with no groups, caps or new privileges;
- * an environment built from nothing (no secrets, no variables of this
- * process); a process ceiling, an address-space ceiling and a file-size
- * ceiling; a wall clock that kills the whole process group; and — the
- * gap a workspace command has to leave open and a script over a
- * person's data does not — NO NETWORK: the interpreter starts in its own
- * empty network namespace (workspaces.ts, NetworkIsolation). When the
- * kernel lets this worker make none, scripts are CLOSED rather than
- * quietly run on the container's network — unless the operator opted in
- * with the organization's "allow scripts on the worker's network" switch
- * (features.ts, decideScriptsFor), and then every
- * result says the script had the network. The interpreter runs in
- * isolated mode (-I: no PYTHON* variables, no user site, no script
- * directory on the path) with bytecode writing off, so what runs is the
- * script and the image's own libraries, nothing it finds beside itself.
+ * security: a run is workspaces.ts's arrangement, narrowed further: the
+ * caller's own unprivileged uid with no groups, caps or new privileges; an
+ * environment built from nothing (no secrets, no variables of this process); a
+ * process ceiling, an address-space ceiling and a file-size ceiling; a wall
+ * clock that kills the whole process group; and no network, the gap a
+ * workspace command has to leave open and a script over a person's data does
+ * not. The interpreter starts in its own empty network namespace
+ * (workspaces.ts, NetworkIsolation). When the kernel lets this worker make
+ * none, scripts are closed rather than quietly run on the container's network,
+ * unless the operator opted in with the organization's "allow scripts on the
+ * worker's network" switch (features.ts, decideScriptsFor), and then every
+ * result says the script had the network.
+ *
+ * why: the interpreter runs in isolated mode (-I: no PYTHON* variables, no
+ * user site, no script directory on the path) with bytecode writing off, so
+ * what runs is the script and the image's own libraries, nothing it finds
+ * beside itself.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -79,25 +76,40 @@ import {
 import { actorAttrs } from '@renkei/db';
 import { logger } from './logger';
 
-/** Where the image keeps the interpreter with the data libraries (docker/Dockerfile, target sandbox). */
+/**
+ * invariant: where the image keeps the interpreter with the data libraries
+ * (docker/Dockerfile, target sandbox).
+ */
 export const DEFAULT_PYTHON = '/opt/sandbox-python/bin/python3';
 
 export interface ScriptRunnerDeps {
-  /** The directory runs are made under; its own, apart from the data and workspaces roots. */
+  /**
+   * invariant: a directory of its own, apart from the data and workspaces
+   * roots.
+   */
   runsRoot: string;
-  /** The interpreter's path (resolvePython). */
+
   python: string;
-  /** How a run is started with no network (verifyNetworkIsolation's finding at boot); null runs it on the container's network. */
+  /**
+   * invariant: verifyNetworkIsolation's finding at boot; null runs it on the
+   * container's network.
+   */
   networkIsolation: NetworkIsolation | null;
-  /** RLIMIT_AS for a run, in bytes, read as the run starts: the organization's setting. */
+  /**
+   * invariant: RLIMIT_AS for a run, in bytes, read as the run starts: the
+   * organization's setting.
+   */
   memoryBytes: () => Promise<number>;
-  /** The per-tenant per-file ceiling for what a run stages back. */
+  /**
+   * invariant: the per-tenant per-file ceiling, in bytes, for what a run
+   * stages back.
+   */
   maxFileBytes: () => Promise<number>;
 }
 
 export interface ScriptRunInput {
   code: string;
-  /** Staged file ids to copy in; null means every file the caller has staged. */
+  /** invariant: null means every file the caller has staged. */
   fileIds: string[] | null;
   timeoutMs: number;
   signal?: AbortSignal;
@@ -106,7 +118,7 @@ export interface ScriptRunInput {
 export interface ScriptInputSummary {
   id: string;
   filename: string;
-  /** The path the script saw it at, relative to its working directory. */
+  /** invariant: relative to the script's working directory. */
   path: string;
   sizeBytes: number;
 }
@@ -121,9 +133,12 @@ export interface ScriptRunOutcome extends RunResult {
   inputs: ScriptInputSummary[];
   outputs: SandboxFileSummary[];
   skippedOutputs: SkippedOutput[];
-  /** Whether the run had no network; false only where the operator opted in to runs on the container's network. */
+  /**
+   * invariant: false only where the operator opted in to runs on the
+   * container's network.
+   */
   networkIsolated: boolean;
-  /** Whether the run was dropped to the caller's own uid; false on an unprivileged worker. */
+  /** invariant: false on an unprivileged worker. */
   uidIsolated: boolean;
 }
 
@@ -140,18 +155,18 @@ export class ScriptRunError extends Error {
 }
 
 /**
- * The interpreter a run gets: SANDBOX_PYTHON when set, else the image's
- * own environment when it is there, else whatever `python3` the PATH
- * finds (a developer's machine). Null when none is executable.
+ * invariant: SANDBOX_PYTHON when set, else the image's own environment when it
+ * is there, else whatever `python3` the PATH finds (a developer's machine).
+ * Null when none is executable.
  */
 export async function resolvePython(configured: string | undefined): Promise<string | null> {
   const candidates = [DEFAULT_PYTHON, 'python3'];
   const explicit = configured?.trim();
   if (explicit) {
-    // An interpreter path is spawned as the command of every run, so it is
-    // held to a plain shape: a bare command name (`python3`), or an absolute
-    // path (`/opt/sandbox-python/bin/python3`) of letters, digits and
-    // `_ . + -` — nothing a shell or `ps` would misread.
+    // security: an interpreter path is spawned as the command of every run, so
+    // it is held to a plain shape: a bare command name (`python3`), or an
+    // absolute path (`/opt/sandbox-python/bin/python3`) of letters, digits and
+    // `_ . + -`, nothing a shell or `ps` would misread.
     if (/^(?:[A-Za-z0-9_.+-]+|\/[A-Za-z0-9_.+/-]*)$/.test(explicit)) candidates.unshift(explicit);
     else
       throw new Error(
@@ -164,19 +179,17 @@ export async function resolvePython(configured: string | undefined): Promise<str
       await access(candidate, fsConstants.X_OK);
       return candidate;
     } catch {
-      // The next one.
+      // why: this one is not executable; the next one is tried.
     }
   }
   return null;
 }
 
 /**
- * What `python3 --version` and the libraries say, for the boot log: each
- * of SCRIPT_LIBRARIES is imported under its module name and reported
- * under its package name with its version, so an operator reading the
- * log sees the toolkit a script actually has — and a library the image
- * should carry but does not (a stale image, SANDBOX_PYTHON pointed at
- * another interpreter) is missing from the line.
+ * why: for the boot log, so an operator reading it sees the toolkit a script
+ * actually has, and a library the image should carry but does not (a stale
+ * image, SANDBOX_PYTHON pointed at another interpreter) is missing from the
+ * line.
  */
 export async function probePython(
   python: string
@@ -217,11 +230,9 @@ function shellQuote(value: string): string {
 }
 
 /**
- * The prelude a script runs behind: its process, file-size and
- * address-space ceilings (per uid, so a fork bomb or an allocation loop
- * stops at the caller's own), no core dumps, then the interpreter in
- * isolated mode. `exec`, so the limits apply to the interpreter itself,
- * not a shell around it.
+ * why: the ceilings are per uid, so a fork bomb or an allocation loop stops at
+ * the caller's own. `exec`, so the limits apply to the interpreter itself, not
+ * a shell around it.
  */
 export function scriptCommand(python: string, memoryBytes: number): string {
   const fileKb = Math.floor(EXEC_MAX_FILE_BYTES / 1024);
@@ -232,18 +243,20 @@ export function scriptCommand(python: string, memoryBytes: number): string {
   );
 }
 
-/** The environment a script starts with: Python's own switches and nothing of this process. */
+/** security: Python's own switches and nothing of this process. */
 export function scriptEnvironment(home: string): Record<string, string> {
   return {
     PYTHONDONTWRITEBYTECODE: '1',
     PYTHONUNBUFFERED: '1',
     PYTHONNOUSERSITE: '1',
     PYTHONIOENCODING: 'utf-8',
-    // A plotting library imported out of habit must not look for a display.
+    // why: a plotting library imported out of habit must not look for a
+    // display.
     MPLBACKEND: 'Agg',
-    // Temporary files under the run's own HOME, never a shared /tmp.
+    // why: temporary files go under the run's own HOME, never a shared /tmp.
     TMPDIR: join(home, 'tmp'),
-    // Numeric libraries default to every core; a run shares the container.
+    // why: numeric libraries default to every core; a run shares the
+    // container.
     OMP_NUM_THREADS: '2',
     OPENBLAS_NUM_THREADS: '2',
     MKL_NUM_THREADS: '2',
@@ -255,14 +268,12 @@ function targetKey(target: store.SandboxTarget): string {
 }
 
 /**
- * Remove a run directory however the run left it. `in/` is made
- * read-only for the script (0500), and a script may leave read-only
- * directories of its own under `out/` or `home/`; root removes those
- * regardless, but an unprivileged worker (a developer's checkout, CI)
- * cannot unlink from a directory it may not write to. So every
- * directory is reopened on the way down first — they are this
- * process's own, or the caller's uid's which root may chmod — and only
- * then removed.
+ * why: `in/` is made read-only for the script (0500), and a script may leave
+ * read-only directories of its own under `out/` or `home/`. Root removes those
+ * regardless, but an unprivileged worker (a developer's checkout, CI) cannot
+ * unlink from a directory it may not write to. So every directory is reopened
+ * on the way down first (they are this process's own, or the caller's uid's
+ * which root may chmod) and only then removed.
  */
 export async function removeRunDir(dir: string): Promise<void> {
   await reopenDirectories(dir);
@@ -275,7 +286,7 @@ async function reopenDirectories(dir: string): Promise<void> {
     await chmod(dir, 0o700);
     entries = await readdir(dir, { withFileTypes: true });
   } catch {
-    // Already gone, or not ours to open: rm says so if it matters.
+    // why: already gone, or not ours to open: rm says so if it matters.
     return;
   }
   for (const entry of entries) {
@@ -295,17 +306,17 @@ export class ScriptRunner {
 
   constructor(private readonly deps: ScriptRunnerDeps) {}
 
-  /** Runs in flight on this worker right now. */
   get running(): number {
     return this.inFlight;
   }
 
   /**
-   * The runs root, traversable by everyone and listable by nobody but
-   * root (0711 under the worker's 0077 umask, so set again with chmod —
-   * workspaces.ts explains the umask hazard), with whatever a previous
-   * process left behind removed: a run that died with the worker is
-   * nobody's to resume.
+   * invariant: the runs root is traversable by everyone and listable by nobody
+   * but root (0711 under the worker's 0077 umask, so set again with chmod;
+   * workspaces.ts explains the umask hazard).
+   *
+   * why: whatever a previous process left behind is removed: a run that died
+   * with the worker is nobody's to resume.
    */
   async prepare(): Promise<number> {
     await mkdir(this.deps.runsRoot, { recursive: true, mode: 0o711 });
@@ -391,9 +402,9 @@ export class ScriptRunner {
       await mkdir(dir, { mode: 0o700 });
     }
 
-    // The inputs, copied in under the caller's uid and made read-only —
-    // a script that rewrites `in/report.xlsx` has changed its copy, not
-    // the staged file. Their total is bounded before the copy of the file
+    // security: the inputs are copied in under the caller's uid and made
+    // read-only: a script that rewrites `in/report.xlsx` has changed its copy,
+    // not the staged file. Their total is bounded before the copy of the file
     // that would cross it finishes.
     const names = inputNamesFor(files);
     const inputs: ScriptInputSummary[] = [];
@@ -427,9 +438,9 @@ export class ScriptRunner {
     }
     await writeFile(join(runDir, SCRIPT_MAIN_FILE), input.code, { mode: 0o400 });
 
-    // Ownership last, leaves first: the caller's uid must own every
-    // directory it writes to and be able to read every file, and the
-    // input directory itself is read-only to it once the copies are in.
+    // why: ownership last, leaves first: the caller's uid must own every
+    // directory it writes to and be able to read every file, and the input
+    // directory itself is read-only to it once the copies are in.
     for (const path of [join(home, 'tmp'), home, outDir, join(runDir, SCRIPT_MAIN_FILE)]) {
       await chownIf(path, identity);
     }
@@ -437,7 +448,7 @@ export class ScriptRunner {
     await chmod(inDir, 0o500);
     await chownIf(runDir, identity);
 
-    // `netns` is made as root before the drop, so it needs an identity;
+    // why: `netns` is made as root before the drop, so it needs an identity;
     // `userns` is the caller's own and works either way.
     const networkIsolation =
       this.deps.networkIsolation === 'netns' && identity === null
@@ -470,11 +481,12 @@ export class ScriptRunner {
   }
 
   /**
-   * What the script left in `out/`, staged back: regular files only (a
-   * symlink out of the run directory is not followed, a directory is not
-   * descended), with a name a staged file may carry, up to the count
-   * ceiling, each under the caller's quota and cap. What is not staged
-   * is named with why, so the model can say so rather than guess.
+   * security: regular files only: a symlink out of the run directory is not
+   * followed, a directory is not descended. Each file is staged under the
+   * caller's quota and cap, up to the count ceiling.
+   *
+   * why: what is not staged is named with why, so the model can say so rather
+   * than guess.
    */
   private async stageOutputs(
     target: store.SandboxTarget,

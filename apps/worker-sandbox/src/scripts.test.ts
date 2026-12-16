@@ -1,14 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * The script runner against a real interpreter and a real temporary
- * disk: inputs copied in by name and read-only, outputs staged back under
- * the quota with what could not be named with why, the run directory
- * gone afterwards, a missing input refused before anything runs, the wall
- * clock and the memory ceiling honoured, one run per caller at a time —
- * and, where this process is root and the kernel allows it, no network
- * and no reach into the staged-file disk. The store is mocked; the disk
- * is real.
- */
 
 jest.mock('./store', () => ({
   insertFile: jest.fn(),
@@ -47,7 +37,10 @@ import { appears } from './test-support/appears';
 
 const store = jest.requireMock<Record<string, jest.Mock>>('./store');
 
-/** Decided when the file loads, since `it.skip` must be chosen before any hook runs. */
+/**
+ * why: decided when the file loads, since `it.skip` must be chosen before any
+ * hook runs.
+ */
 const PYTHON_AVAILABLE =
   existsSync(DEFAULT_PYTHON) || spawnSync('python3', ['--version']).status === 0;
 const itWithPython = PYTHON_AVAILABLE ? it : it.skip;
@@ -76,14 +69,14 @@ async function stage(id: string, filename: string, content: string): Promise<voi
 }
 
 beforeAll(async () => {
-  // The worker raises its umask before it stages anything (index.ts), so
-  // the staged-file disk is root's alone; the same here, or the "cannot
-  // reach the staged bytes" property below would be the test's umask
-  // rather than the worker's.
+  // why: the worker raises its umask before it stages anything
+  // (worker-main.ts), so the staged-file disk is root's alone; the same here,
+  // or the "cannot reach the staged bytes" property below would be the test's
+  // umask rather than the worker's.
   previousUmask = process.umask(0o077);
   root = await mkdtemp(join(tmpdir(), 'renkei-scripts-'));
-  // A dropped uid must be able to walk through to its run directory,
-  // as it can through /runs on the image; mkdtemp makes the root 0700.
+  // why: a dropped uid must be able to walk through to its run directory, as
+  // it can through /runs on the image; mkdtemp makes the root 0700.
   await chmod(root, 0o711);
   disk.setDataRootForTests(join(root, 'data'));
   await disk.ensureDataRoot();
@@ -103,7 +96,6 @@ beforeAll(async () => {
   await runner.prepare();
 });
 
-/** A runner like the suite's, in one isolation mode. */
 function runnerIn(mode: NetworkIsolation | null): ScriptRunner {
   return new ScriptRunner({
     runsRoot,
@@ -114,7 +106,6 @@ function runnerIn(mode: NetworkIsolation | null): ScriptRunner {
   });
 }
 
-/** Python that reports whether a socket can leave and what uid it runs as. */
 const NETWORK_PROBE = [
   'import os, socket',
   'print("uid", os.getuid())',
@@ -156,8 +147,8 @@ describe('the configured interpreter', () => {
   it('accepts a command name or a plain absolute path', async () => {
     expect(await resolvePython('python3')).toBe('python3');
     expect(await resolvePython('  python3.12  ')).toBe('python3.12');
-    // A path is only returned when it is executable; a plain one that is
-    // not falls through to the defaults rather than being refused.
+    // invariant: a path is only returned when it is executable; a plain one
+    // that is not falls through to the defaults rather than being refused.
     const fallback = await resolvePython('/opt/no-such-python/bin/python3');
     expect(fallback === null || !fallback.startsWith('/opt/no-such')).toBe(true);
   });
@@ -225,11 +216,11 @@ describe('a run', () => {
       expect(outcome.skippedOutputs).toEqual([]);
       expect(outcome.uidIsolated).toBe(canIsolateByUid());
       expect(outcome.networkIsolated).toBe(networkIsolated);
-      // The staged bytes are the file the script wrote.
+
       const storageKey = (store.insertFile.mock.calls[0]![0] as { storageKey: string }).storageKey;
       const bytes = await disk.readFile(storageKey);
       expect(bytes?.toString('utf8')).toContain('1002,Grace,,N');
-      // Nothing of the run is left behind.
+
       expect(await readdir(runsRoot)).toEqual([]);
     }
   );
@@ -251,7 +242,7 @@ describe('a run', () => {
       });
       expect(outcome.exitCode).toBe(0);
       expect(outcome.stdout).toContain('2\n');
-      // Root may write to a read-only file; a dropped uid may not.
+      // why: root may write to a read-only file; a dropped uid may not.
       if (canIsolateByUid()) expect(outcome.stdout).toContain('read-only: PermissionError');
       const original = await disk.readFile(staged.get(REPORT_ID)!.storageKey);
       expect(original?.toString('utf8')).toContain('1001,Ada');
@@ -294,9 +285,9 @@ describe('a run', () => {
   });
 
   itWithPython('kills a run at its wall clock and says so', async () => {
-    // The wall clock is the runner's own timer, so it runs on the fake clock
-    // (the child's pipes and the disk stay real). The script marks once it
-    // has printed, where any uid can write, and the clock is moved past the
+    // why: the wall clock is the runner's own timer, so it runs on the fake
+    // clock (the child's pipes and the disk stay real). The script marks once
+    // it has printed, where any uid can write, and the clock is moved past the
     // limit from there.
     const marks = join(root, 'marks');
     await mkdir(marks, { recursive: true });
@@ -342,9 +333,9 @@ describe('a run', () => {
   });
 
   itWithPython('runs one script per caller at a time', async () => {
-    // The caller's slot is taken the moment a run is asked for, before
-    // anything is awaited, so the second ask meets the first in flight
-    // without waiting on the clock for it.
+    // why: the caller's slot is taken the moment a run is asked for, before
+    // anything is awaited, so the second ask meets the first in flight without
+    // waiting on the clock for it.
     const first = runner.run(TARGET, {
       code: 'print(1)',
       fileIds: [],
@@ -384,7 +375,7 @@ describe('a run', () => {
     async () => {
       const identity = canIsolateByUid() ? { uid: 65_534, gid: 65_534 } : null;
       for (const mode of NETWORK_ISOLATION_MODES) {
-        if (mode === 'netns' && !identity) continue; // needs root; never chosen without it
+        if (mode === 'netns' && !identity) continue; // why: netns needs root; it is never chosen without it
         const works = (await probeNetworkIsolation(mode, identity)) === null;
         const outcome = await runnerIn(mode).run(TARGET, {
           code: NETWORK_PROBE,
@@ -392,7 +383,8 @@ describe('a run', () => {
           timeoutMs: 30_000,
         });
         if (!works) {
-          // The kernel or seccomp said no: the run fails plainly rather than running with a network.
+          // invariant: where the kernel or seccomp said no, the run fails
+          // plainly rather than running with a network.
           expect(outcome.exitCode).not.toBe(0);
           continue;
         }

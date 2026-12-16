@@ -1,19 +1,15 @@
 /**
- * ADManager Plus instances and per-user connections, through the data store
- * (`getDataStore().adManagerInstances`): the store keeps and returns rows, this file
- * validates them into the connector's types. Everything returns Result and
- * every uncertain outcome denies: a storage error is an error (not "no
- * instances"), and a row that fails validation poisons the read rather
- * than being skipped.
+ * security: everything returns Result and every uncertain outcome denies.
+ * A storage error is an error (not "no instances"), and a row that fails
+ * validation poisons the read rather than being skipped.
  *
- * There is no authorization model here. Operators register an instance's
- * connection details; each person stores their OWN ADManager Plus
- * authtoken for it (the connection row), and ADManager Plus's own
+ * invariant: there is no authorization model here. Operators register an
+ * instance's connection details; each person stores their OWN ADManager
+ * Plus authtoken for it (the connection row), and ADManager Plus's own
  * authtoken scope plus the technician's delegated rights are the sole
- * authority on what that account may do. What a connection row does carry
- * besides the sealed credential is the person's LLM-exposure choice,
- * which the tool layer reads and the worker's request path deliberately
- * does not.
+ * authority on what that account may do. A connection row also carries the
+ * person's LLM-exposure choice, which the tool layer reads and the
+ * worker's request path deliberately does not.
  */
 
 import { getDataStore, type AdManagerInstanceRecord } from '@renkei/db';
@@ -28,7 +24,7 @@ export type StoreError = 'DB_ERROR' | 'MALFORMED_ROW';
 
 export interface InstanceRow {
   summary: AdManagerInstanceSummary;
-  /** The pinned CA certificate (PEM), when one is registered. */
+  /** invariant: the pinned CA certificate (PEM); null when none is registered. */
   caPem: string | null;
   settings: Record<string, unknown>;
   createdAt: Date;
@@ -54,8 +50,8 @@ function connectionFromRecord(row: {
   permissions: unknown;
 }): Result<InstanceConnection, StoreError> {
   if (!Array.isArray(row.permissions)) return err('MALFORMED_ROW' as const);
-  // Unknown ids (a permission removed from the catalog) are dropped rather
-  // than poisoning the row: less access, never more.
+  // security: unknown ids (a permission removed from the catalog) are dropped
+  // rather than poisoning the row: less access, never more.
   return ok({
     technicianName: row.technicianName,
     permissions: normalizePermissions(row.permissions),
@@ -72,29 +68,24 @@ function rowFromRecord(row: AdManagerInstanceRecord): InstanceRow {
   };
 }
 
-/** The data store's name-uniqueness refusal (the only unique key a write here can hit). */
+/** invariant: the name is the only unique key a write here can hit. */
 function isDuplicateName(cause: unknown): boolean {
   return isRecord(cause) && cause.code === '23505';
 }
-
-// Per-user connections — the caller's own credential + exposure choice.
 
 export interface ConnectedInstance {
   instance: AdManagerInstanceSummary;
   connection: InstanceConnection;
 }
 
-/** Every enabled instance, with this subject's connection where one exists. */
 export interface InstanceWithConnection {
   instance: AdManagerInstanceSummary;
   connection: InstanceConnection | null;
 }
 
 /**
- * The connectors-page view: all enabled instances an operator has
- * registered, marked with whether THIS person has connected each.
- * Listing an instance's existence to everyone is deliberate — discovery
- * is not a secret in this model, credentials are the gate.
+ * security: listing an instance's existence to everyone is deliberate.
+ * Discovery is not a secret in this model, credentials are the gate.
  */
 export async function listInstancesWithConnection(
   subject: string
@@ -119,7 +110,6 @@ export async function listInstancesWithConnection(
   return ok(instances);
 }
 
-/** The instances this subject has connected — what the tools list. */
 export async function listConnectedInstances(
   subject: string
 ): Promise<Result<ConnectedInstance[], StoreError>> {
@@ -132,7 +122,7 @@ export async function listConnectedInstances(
   );
 }
 
-/** One connection's exposure row (no credential), or null if not connected. */
+/** invariant: the exposure row holds no credential; null if not connected. */
 export async function getConnection(
   instanceId: string,
   subject: string
@@ -146,7 +136,6 @@ export async function getConnection(
   return connectionFromRecord(row.val);
 }
 
-/** The sealed credential for one connection — only the worker decrypts it. */
 export async function readConnectionCiphertext(
   instanceId: string,
   subject: string
@@ -160,14 +149,13 @@ export async function readConnectionCiphertext(
 }
 
 export interface ConnectionInput {
-  /** The sealed credential document (encryptCredentials output). */
+  /** invariant: the sealed credential document, never the plain token. */
   encryptedCredentials: string;
-  /** The technician name, for display on the connectors card. */
+
   technicianName: string;
   permissions: readonly AdManagerPermission[];
 }
 
-/** Store or replace this subject's connection to an instance. */
 export async function upsertConnection(
   instanceId: string,
   subject: string,
@@ -186,7 +174,6 @@ export async function upsertConnection(
   return ok();
 }
 
-/** Change only the permissions, keeping the stored credential. */
 export async function updateConnectionPermissions(
   instanceId: string,
   subject: string,
@@ -203,7 +190,6 @@ export async function updateConnectionPermissions(
   return ok(updated.val > 0);
 }
 
-/** Remove this subject's connection (credential included). */
 export async function deleteConnection(
   instanceId: string,
   subject: string
@@ -216,19 +202,16 @@ export async function deleteConnection(
   return ok(deleted.val > 0);
 }
 
-/** The permissions this subject holds across every enabled instance — see registry. */
 export interface ToolExposure {
-  /** Any connection at all: the instance list and the lookups register. */
+  /** invariant: any connection at all. The instance list and the lookups register on it. */
   connected: boolean;
-  /** The union of the permissions granted on any connected, enabled instance. */
+  /** invariant: the union of the permissions granted on any connected, enabled instance. */
   permissions: AdManagerPermission[];
 }
 
 /**
- * The availability question the MCP transport asks per connection setup:
- * which ADManager Plus tools should register for this subject? A tool
- * registers when SOME connected instance grants its permission; the
- * per-instance check happens again on every call.
+ * invariant: a tool registers when SOME connected instance grants its
+ * permission; the per-instance check happens again on every call.
  */
 export async function resolveToolExposure(
   subject: string
@@ -247,7 +230,7 @@ export async function resolveToolExposure(
   return ok({ connected: rows.val.length > 0, permissions: normalizePermissions(granted) });
 }
 
-// Admin accessors — used only behind ROLE_OPERATOR routes.
+// security: the admin accessors below are used only behind ROLE_OPERATOR routes.
 
 export async function listInstances(): Promise<Result<InstanceRow[], StoreError>> {
   const rows = await wrapAsync(() => getDataStore().adManagerInstances.list(), 'DB_ERROR' as const);
@@ -271,19 +254,19 @@ export interface InstanceInput {
   environment: string;
   baseUrl: string;
   tlsVerify: boolean;
-  /** Null clears a pinned CA; undefined keeps whatever is stored. */
+  /** invariant: null clears a pinned CA; undefined keeps whatever is stored. */
   caPem: string | null | undefined;
   allowInsecureHttp: boolean;
-  /** Null records "no template" — the reset tool then cannot force a change at next logon. */
+  /** invariant: null records "no template"; the reset tool then cannot force a change at next logon. */
   resetPasswordTemplateName: string | null;
   enabled: boolean;
 }
 
 /**
- * The `settings` keys this input owns. Written as a whole object on
- * create; merged over the stored JSON on update (a key set to null is
- * removed rather than stored as null) so any setting a later migration
- * adds under the same column survives an edit from an older form.
+ * why: written as a whole object on create, but merged over the stored
+ * JSON on update (a key set to null is removed rather than stored as
+ * null), so any setting a later migration adds under the same column
+ * survives an edit from an older form.
  */
 const SETTINGS_KEYS = ['resetPasswordTemplateName'] as const;
 
@@ -293,7 +276,6 @@ function settingsFromInput(input: InstanceInput): Record<string, string> {
     : { resetPasswordTemplateName: input.resetPasswordTemplateName };
 }
 
-/** What the store writes under `settings`: these keys, owned by this form. */
 function settingsOf(input: InstanceInput) {
   return { ownedKeys: [...SETTINGS_KEYS], values: settingsFromInput(input) };
 }

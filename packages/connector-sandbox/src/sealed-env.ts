@@ -1,20 +1,18 @@
 /**
- * What a sandbox's worker is started with, sealed under the sandbox's own
- * key (docs/sandbox-orchestrator-design.md).
- *
- * A sandbox's secrets — its key for the delegate, the key its workspace
- * secrets are sealed with — are not put in its environment, where the
- * platform's own tooling, a process listing or a data-loss scanner on the
- * way would read them in the clear. The one thing a sandbox is created
+ * security: a sandbox's secrets (its key for the delegate, the key its
+ * workspace secrets are sealed with) are not put in its environment, where
+ * the platform's own tooling, a process listing or a data-loss scanner on
+ * the way would read them in the clear. The one thing a sandbox is created
  * with is its own bearer key. Its worker asks the orchestrator for the
- * rest at boot, and the orchestrator answers it SEALED: AES-256-GCM under
+ * rest at boot, and the orchestrator answers it sealed: AES-256-GCM under
  * a key derived from that sandbox's key, bound to the sandbox's id. So
  * what crosses the network, and what any inspector between the two sees,
- * is ciphertext only the sandbox it was made for can open — and the
- * answer for one sandbox is noise to every other.
+ * is ciphertext only the sandbox it was made for can open, and the answer
+ * for one sandbox is noise to every other
+ * (docs/sandbox-orchestrator-design.md).
  *
- * Shared by the orchestrator (which seals) and the sandbox worker (which
- * opens); node:crypto only.
+ * invariant: shared by the orchestrator (which seals) and the sandbox
+ * worker (which opens); node:crypto only.
  */
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';
@@ -23,14 +21,12 @@ const INFO = 'renkei-sandbox-sealed-env-v1';
 const IV_BYTES = 12;
 const TAG_BYTES = 16;
 
-/** The sealing key of one sandbox, from its bearer key. */
 function sealingKey(sandboxKey: string): Buffer {
   return Buffer.from(
     hkdfSync('sha256', Buffer.from(sandboxKey, 'utf8'), Buffer.alloc(0), INFO, 32)
   );
 }
 
-/** Seal an environment for the sandbox that holds `sandboxKey`. */
 export function sealSandboxEnv(
   sandboxKey: string,
   sandboxId: string,
@@ -44,9 +40,8 @@ export function sealSandboxEnv(
 }
 
 /**
- * Open what `sealSandboxEnv` made for this sandbox. Null when it was not
- * sealed for this key and id, was changed on the way, or is not an
- * environment — never a partial answer.
+ * invariant: null when it was not sealed for this key and id, was changed
+ * on the way, or is not an environment. Never a partial answer.
  */
 export function openSandboxEnv(
   sandboxKey: string,

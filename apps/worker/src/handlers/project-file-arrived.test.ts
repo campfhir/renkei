@@ -1,9 +1,3 @@
-/**
- * A project's file arriving in its SharePoint folder: the project points
- * at it there once SharePoint holds every byte, and the library file is
- * deleted unless something else still uses it.
- */
-
 const deleteResourceKey = jest.fn(async (_ref: unknown) => ({ ok: true }));
 jest.mock('@renkei/delegate-client', () => ({
   delegateClient: () => ({ deleteResourceKey }),
@@ -47,7 +41,6 @@ async function project(name: string): Promise<string> {
   });
 }
 
-/** A library file of Bob's on Ann's project, and the transfer Ann moved it with. */
 async function moved(): Promise<{
   projectId: string;
   artifactId: string;
@@ -110,7 +103,8 @@ describe('a project’s file arriving in SharePoint', () => {
       {
         driveId: 'd1',
         itemId: 'item-1',
-        // The name SharePoint gave it: one of that name was there already.
+        // why: the name SharePoint gave it, because one of that name was there
+        // already.
         filename: 'brief 1.pdf',
         contentType: 'application/pdf',
         sizeBytes: BYTES.byteLength,

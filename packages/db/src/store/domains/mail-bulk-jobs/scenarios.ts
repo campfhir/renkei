@@ -32,7 +32,7 @@ const fixture = {
 
 type Job = Awaited<ReturnType<DataStore['mailBulkJobs']['get']>>;
 
-/** started/finished are now() after a write: compare whether they are set. */
+/** why: started/finished are now() after a write, so only whether they are set is compared. */
 const jobView = (job: Job) =>
   job ? { ...job, startedAt: job.startedAt !== null, finishedAt: job.finishedAt !== null } : null;
 
@@ -53,7 +53,6 @@ function job(n: number, subject: string, extra: Record<string, unknown>) {
   };
 }
 
-/** Stalled, live and finished jobs, old and new, for the hourly sweep. */
 const housekeeping = {
   mail_bulk_jobs: [
     job(31, 'ann', { status: 'running' }),

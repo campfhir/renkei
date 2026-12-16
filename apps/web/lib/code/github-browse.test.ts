@@ -1,10 +1,8 @@
 /**
- * The Code pages' GitHub readers against a stubbed GitHubAuth — the same
- * seam the github_ tool suite uses. What earns a pin: the README read is
- * ONE call to GitHub's README endpoint (it used to probe the contents
- * endpoint name by name, up to six round trips through the delegate on
- * every space page open), and it falls back to a raw read only when
- * the JSON answer carries no content.
+ * why: the README read is pinned as ONE call to GitHub's README endpoint. It
+ * used to probe the contents endpoint name by name, up to six round trips
+ * through the delegate on every space page open. It falls back to a raw read
+ * only when the JSON answer carries no content.
  */
 
 jest.mock('@/lib/logger', () => ({
@@ -80,7 +78,8 @@ describe('readReadme', () => {
     ];
     const readme = await readReadme(stubAuth, 'acme/billing', '');
     expect(readme?.text).toBe(text);
-    // No branch given: the endpoint's own default-branch behaviour, no ?ref.
+    // vendor: with no branch given the endpoint reads the default branch
+    // itself, so no ?ref is sent.
     expect(requests[0]?.path).toBe('/repos/acme/billing/readme');
   });
 

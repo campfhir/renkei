@@ -1,6 +1,6 @@
 /**
- * What a dynamic client registration (RFC 7591) may say about itself,
- * judged the same way at both registration endpoints. The redirect URIs
+ * security: what a dynamic client registration (RFC 7591) may say about itself
+ * is judged the same way at both registration endpoints. The redirect URIs
  * carry the policy that matters (lib/oauth-redirect-uri.ts); the rest is
  * bounded so a registration cannot be a free-text store.
  */
@@ -22,7 +22,7 @@ export interface Registration {
 }
 
 export interface RegistrationProblem {
-  /** The RFC 7591 section 3.2.2 error code. */
+  /** vendor: the RFC 7591 section 3.2.2 error code. */
   error: 'invalid_redirect_uri' | 'invalid_client_metadata';
   problem: string;
 }
@@ -58,7 +58,7 @@ export function readRegistration(body: unknown): Registration | RegistrationProb
     if (typeof fields.client_name !== 'string') {
       return { error: 'invalid_client_metadata', problem: 'client_name must be a string' };
     }
-    // Shown on the consent page, so one line, trimmed, bounded.
+    // why: shown on the consent page, so one line, trimmed, bounded.
     clientName = fields.client_name.replace(/\s+/g, ' ').trim().slice(0, MAX_CLIENT_NAME_CHARS);
     if (!clientName) clientName = null;
   }
@@ -84,7 +84,7 @@ export function readRegistration(body: unknown): Registration | RegistrationProb
   };
 }
 
-/** `fallback` when absent; null when present but not a list of strings. */
+/** invariant: `fallback` when absent; null when present but not a list of strings. */
 function stringList(value: unknown, fallback: string[]): string[] | null {
   if (value === undefined || value === null) return [...fallback];
   if (!Array.isArray(value)) return null;

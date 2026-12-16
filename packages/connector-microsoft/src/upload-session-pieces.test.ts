@@ -1,10 +1,3 @@
-/**
- * An upload session worked a piece at a time: a piece goes out with its
- * range and no Authorization header, Graph's own count of what it holds
- * is the answer, a piece that starts in the wrong place is told where
- * the session is, and a session Graph forgot says so.
- */
-
 jest.mock('./client', () => ({ graphRequest: jest.fn() }));
 
 import type { AuthedFetch } from '@renkei/delegate-client';
@@ -32,7 +25,7 @@ interface Call {
   auth: string | null;
 }
 let calls: Call[] = [];
-/** What the session answers, per call in order. */
+/** invariant: one answer per call, in order. */
 let answers: Response[] = [];
 
 const json = (status: number, body: unknown): Response =>

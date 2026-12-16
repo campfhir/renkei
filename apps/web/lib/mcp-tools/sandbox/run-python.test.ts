@@ -1,11 +1,4 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
-/**
- * sandbox_run_python against a scripted worker client: registered only
- * where scripts are enabled, an act tool, an empty script refused before
- * the worker is asked, the run's exit and streams and staged outputs
- * rendered for the model, a non-zero exit or a timeout answered as the
- * error, and the worker's own refusals passed on.
- */
 
 jest.mock('@/lib/sandbox/service-client', () => ({
   sandboxConfig: jest.fn(() => ({ url: 'http://sandbox.internal:8092', key: 'k' })),
@@ -36,7 +29,6 @@ import type { MCPToolContext } from '../common';
 
 const client = jest.requireMock<Record<string, jest.Mock>>('@/lib/sandbox/service-client');
 
-/** The org's sandbox features as the mock answers them, overrides applied. */
 function features(overrides: Partial<Record<string, boolean>> = {}) {
   return {
     browser: false,

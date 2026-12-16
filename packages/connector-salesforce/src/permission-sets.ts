@@ -1,10 +1,10 @@
 /**
- * Permission sets: the rights an object access implies, and a new
- * permission set's metadata file. A new set deploys as metadata, with its
- * access inside it — nothing exists yet for a whole-set deploy to replace.
- * Access added to an existing set is written row by row as data instead
- * (apps/web lib/salesforce-admin/plan.ts), because deploying a set
- * replaces everything in it. Pure.
+ * vendor: deploying a permission set replaces everything in it.
+ *
+ * why: a new set deploys as metadata with its access inside it, since
+ * nothing exists yet for a whole-set deploy to replace. Access added to an
+ * existing set is written row by row as data instead
+ * (apps/web/lib/salesforce-admin/plan.ts).
  */
 
 import { developerNameOf, isDeveloperName } from './metadata';
@@ -20,9 +20,9 @@ export interface ObjectRights {
 }
 
 /**
- * Rights with what each needs added, the way Setup ticks them: create and
- * edit need read; delete needs edit; view all needs read; modify all needs
- * everything else.
+ * vendor: Setup ticks what each right needs with it: create and edit need
+ * read; delete needs edit; view all needs read; modify all needs everything
+ * else.
  */
 export function impliedRights(rights: Partial<ObjectRights>): ObjectRights {
   const modifyAll = rights.modifyAll === true;
@@ -34,7 +34,7 @@ export function impliedRights(rights: Partial<ObjectRights>): ObjectRights {
   return { read, create, edit, delete: del, viewAll, modifyAll };
 }
 
-/** Rights in words: "read, create, edit". */
+/** example: "read, create, edit". */
 export function rightsLabel(rights: ObjectRights): string {
   return (
     [
@@ -50,7 +50,7 @@ export function rightsLabel(rights: ObjectRights): string {
   );
 }
 
-/** Each right either side has: access added never takes any away. */
+/** invariant: access added never takes any away. */
 export function unionRights(a: ObjectRights, b: ObjectRights): ObjectRights {
   return {
     read: a.read || b.read,
@@ -67,15 +67,14 @@ export interface NewPermissionSetSpec {
   label: string;
   description?: string;
   objects: ({ object: string } & ObjectRights)[];
-  /** `Object.Field`. */
+  /** invariant: `Object.Field`. */
   fields: { field: string; edit: boolean }[];
-  /** Tab names (a custom object's tab is its API name), shown in the app's navigation. */
+  /** invariant: tab names; a custom object's tab is its API name. */
   tabs: string[];
-  /** Record types (`Object.RecordType`) people with the set can use. */
+  /** invariant: `Object.RecordType`. */
   recordTypes?: string[];
 }
 
-/** A new permission set's name and label, checked. */
 export function checkPermissionSetName(
   input: { label?: string; name?: string },
   existing: readonly { name: string; label: string }[]
@@ -98,7 +97,6 @@ export function checkPermissionSetName(
   return errors.length > 0 ? { ok: false, errors } : { ok: true, name, label };
 }
 
-/** The `permissionsets/<name>.permissionset` file. */
 export function permissionSetFile(spec: NewPermissionSetSpec): string {
   return metadataFile('PermissionSet', {
     description: spec.description ?? null,
@@ -127,9 +125,9 @@ export function permissionSetFile(spec: NewPermissionSetSpec): string {
 }
 
 /**
- * The rights left once some are taken away. A right goes with what it
- * stands on, the reverse of impliedRights: nothing without read, no delete
- * without edit, no modify all without every other right.
+ * invariant: a right goes with what it stands on, the reverse of
+ * impliedRights: nothing without read, no delete without edit, no modify all
+ * without every other right.
  */
 export function withoutRights(
   now: ObjectRights,
@@ -162,22 +160,22 @@ const entries = (value: unknown): Json[] =>
 const named = (entry: Json, key: string, name: string): boolean =>
   typeof entry[key] === 'string' && entry[key].toLowerCase() === name.toLowerCase();
 
-/** Access to write into a permission set's whole definition; `null` takes the entry out. */
+/** invariant: `null` takes the entry out. */
 export interface PermissionSetAccessChanges {
-  /** `Object.Field` → what it may do, or null for no access. */
+  /** invariant: `Object.Field`. */
   fields?: { field: string; access: { read: boolean; edit: boolean } | null }[];
   objects?: { object: string; rights: ObjectRights | null }[];
-  /** A tab by its name (a custom object's API name), shown or not. */
+  /** invariant: a tab's name; a custom object's is its API name. */
   tabs?: { tab: string; shown: boolean }[];
-  /** Record types to make usable, as `Object.RecordType`. */
+  /** invariant: `Object.RecordType`. */
   recordTypes?: string[];
 }
 
 /**
- * A permission set's whole definition (as readMetadata gives it) with
- * access changed in place: for the sets Salesforce will not take a row at
- * a time — one in a permission set group — and for what has no row
- * (record types). Everything not named stays exactly as read. Pure.
+ * why: for the sets Salesforce will not take a row at a time (one in a
+ * permission set group) and for what has no row (record types).
+ *
+ * invariant: everything not named stays exactly as read (readMetadata).
  */
 export function mergePermissionSetAccess(
   metadata: Json,
@@ -231,7 +229,6 @@ export function mergePermissionSetAccess(
   return next;
 }
 
-/** How many field and object entries of a set's whole definition grant something. */
 export function permissionSetGrantCounts(metadata: Json): { fields: number; objects: number } {
   const on = (value: unknown) => value === true || value === 'true';
   return {

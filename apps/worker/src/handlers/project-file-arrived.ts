@@ -1,15 +1,14 @@
 /**
- * A project's file has arrived in its SharePoint folder: the last step
- * of the move a project manager starts by choosing the folder
- * (apps/web/lib/projects/moving.ts starts one transfer per file, and
- * the transfer handler calls this when Graph says the file is whole).
+ * why: the last step of the move a project manager starts by choosing the
+ * folder. apps/web/lib/projects/moving.ts starts one transfer per file, and
+ * the transfer handler calls this when Graph says the file is whole.
  *
- * The copy is checked first — SharePoint must hold every byte — and
- * only then does the project point at it there instead of at the
- * library file. The library file is then deleted, unless something
- * other than this project still uses it: a chat it was sent in, a space
- * it is attached to, a person it is shared with, or another project.
- * Then it stays in its owner's library and only leaves the project.
+ * invariant: the copy is checked first (SharePoint must hold every byte), and
+ * only then does the project point at it there instead of at the library file.
+ * The library file is then deleted, unless something other than this project
+ * still uses it: a chat it was sent in, a space it is attached to, a person it
+ * is shared with, or another project. Then it stays in its owner's library and
+ * only leaves the project.
  */
 
 import { getDataStore, type ArtifactRecord, type FileTransferRecord } from '@renkei/db';
@@ -24,13 +23,16 @@ const COMPONENT = 'projects/file-moves';
 export interface ProjectFileArrival {
   projectId: string;
   driveId: string;
-  /** The transfer that carried it; its owner is who moved it. */
+  /** invariant: the transfer's owner is who moved the file. */
   transfer: FileTransferRecord;
-  /** The file as Graph answered the last piece with it. */
+  /** invariant: the file as Graph answered the last piece with it. */
   item: Record<string, unknown>;
 }
 
-/** What besides this project still uses a library file, in words; null when nothing does. */
+/**
+ * invariant: null when nothing besides this project uses the file; otherwise
+ * what does, in words.
+ */
 export async function stillUsed(artifact: ArtifactRecord): Promise<string | null> {
   const store = getDataStore();
   if (artifact.chatId !== null) return 'it was sent in a chat';
@@ -45,7 +47,6 @@ export async function stillUsed(artifact: ArtifactRecord): Promise<string | null
   return null;
 }
 
-/** The library file, for everyone: its row, its bytes, its shares and its key. */
 async function deleteLibraryFile(artifact: ArtifactRecord, blobs: BlobStore): Promise<void> {
   const store = getDataStore();
   if (!(await store.artifacts.delete(artifact.id))) return;

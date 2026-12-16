@@ -1,7 +1,4 @@
-/**
- * The browser suite's database gate: the flag alone opens nothing, nor
- * does the name alone; both together do.
- */
+/** security: the flag alone opens nothing, nor does the name alone; both together do. */
 
 import { e2eDatabaseActive } from './e2e';
 

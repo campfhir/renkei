@@ -1,9 +1,8 @@
 /**
- * The sandbox worker's entry. In a sandbox the orchestrator made, the
- * worker's secrets and its data store are fetched and set up first
- * (sealed-boot.ts) — before the worker's own modules, which read the
- * environment as they load, are loaded at all. Then the worker itself
- * starts (worker-main.ts, which says what it is and what it reads).
+ * why: in a sandbox the orchestrator made, the worker's secrets and its
+ * data store are fetched and set up first (sealed-boot.ts), before the
+ * worker's own modules, which read the environment as they load, are
+ * loaded at all. Then worker-main.ts starts the worker.
  */
 
 import { sealedBoot } from './sealed-boot';

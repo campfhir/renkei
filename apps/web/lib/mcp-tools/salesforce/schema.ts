@@ -1,17 +1,15 @@
 /**
- * The org's schema as the tools see it — describe-global and per-object
- * describes, cached per person and org for ten minutes (a person's describe
- * reflects their own field-level security, so it is never shared between
- * people) — and turning what a person said into ids: an object by API name
- * or label, a record by id, external id or name, a user or queue for an
- * owner. Ambiguity is refused with the candidates named, never guessed.
+ * security: describes are cached per person and org for ten minutes, never
+ * shared between people, since a person's describe reflects their own
+ * field-level security. Both describes come back through the connector's
+ * data policy (policy.ts): a hidden object is not listed and cannot be
+ * described, and a described object has its hidden fields and its child
+ * relationships to hidden objects taken out, so no tool that works from a
+ * describe can name them.
  *
- * Both describes come back through the connector's data policy (policy.ts):
- * a hidden object is not listed and cannot be described, and a described
- * object has its hidden fields and its child relationships to hidden
- * objects taken out — so no tool that works from a describe can name them.
- * The cache holds Salesforce's answer; the policy is applied on every read,
- * so an admin's change applies at once.
+ * invariant: the cache holds Salesforce's answer and the policy is applied
+ * on every read, so an admin's change applies at once. Ambiguity in what a
+ * person said is refused with the candidates named, never guessed.
  */
 
 import {
@@ -42,7 +40,7 @@ const TTL_MS = 10 * 60_000;
 interface Cached<T> {
   value: T;
   at: number;
-  /** The org it describes, so a deploy there can drop it for everyone. */
+  /** why: the org it describes, so a deploy there can drop it for everyone. */
   org: string;
 }
 
@@ -51,10 +49,10 @@ interface DescribeCaches {
   describes: Map<string, Cached<DescribeSObject>>;
 }
 
-// One cache for the process, not one per server bundle (Next's separate
-// module graphs): the job that deploys an approved change and the tools
-// that read the schema afterwards are bundled apart, and the job's "the
-// schema moved" has to reach them.
+// why: one cache for the process, not one per server bundle (Next's
+// separate module graphs). The job that deploys an approved change and the
+// tools that read the schema afterwards are bundled apart, and the job's
+// "the schema moved" has to reach them.
 declare global {
   var __renkeiSalesforceDescribes: DescribeCaches | undefined;
 }
@@ -67,7 +65,6 @@ function cacheKey(access: SalesforceAccess, object = ''): string {
   return `${access.accountId}|${object.toLowerCase()}`;
 }
 
-/** Forget one object's describe for this connection (a write said the schema moved), or everything. */
 export function invalidateDescribe(access?: SalesforceAccess, object?: string): void {
   if (!access) {
     globals.clear();
@@ -84,8 +81,8 @@ export function invalidateDescribe(access?: SalesforceAccess, object?: string): 
 }
 
 /**
- * Forget every describe of one org, whoever's it is: a deploy changed the
- * org's schema for everyone connected to it, not only for who approved it.
+ * why: a deploy changed the org's schema for everyone connected to it, not
+ * only for who approved it.
  */
 export function invalidateOrgDescribes(orgId: string): void {
   for (const cache of [globals, describes]) {
@@ -95,7 +92,6 @@ export function invalidateOrgDescribes(orgId: string): void {
   }
 }
 
-/** The org's objects visible to the person, less those the connector hides. */
 export async function globalDescribe(
   context: SalesforceCallContext,
   access: SalesforceAccess
@@ -130,7 +126,6 @@ async function fetchGlobalDescribe(
   return objects;
 }
 
-/** An object's describe, less what the connector hides; a hidden object is refused. */
 export async function describeObject(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -139,7 +134,8 @@ export async function describeObject(
   if (isObjectHidden(access.policy, apiName)) return objectRefusal(apiName);
   const describe = await fetchDescribe(context, access, apiName);
   if (typeof describe === 'string') return describe;
-  // The describe's own name, not what was asked: Salesforce resolves case.
+  // vendor: Salesforce resolves case, so the describe's own name is checked,
+  // not what was asked.
   if (isObjectHidden(access.policy, describe.name)) return objectRefusal(describe.name);
   const hidden = await hiddenFields(context, access, describe.name);
   if (typeof hidden === 'string') return hidden;
@@ -149,8 +145,8 @@ export async function describeObject(
   if (hidden.size === 0 && children.length === (describe.childRelationships ?? []).length) {
     return describe;
   }
-  // A compound field (BillingAddress) goes with any of its parts, and its
-  // parts with it.
+  // invariant: a compound field (BillingAddress) is hidden with any of its
+  // parts, and its parts with it.
   const compounds = new Set(
     describe.fields
       .filter((field) => field.compoundFieldName && hidden.has(field.name.toLowerCase()))
@@ -179,8 +175,8 @@ async function fetchDescribe(
   const result = await sfGet(context, access, `/sobjects/${encodeURIComponent(apiName)}/describe`);
   if (!result.ok) return result.error;
   const body = rec(result.body);
-  // The describe is Salesforce's documented shape; the package's types name
-  // the subset the tools read, and every read of it is defensive.
+  // vendor: the describe is Salesforce's documented shape; the package's
+  // types name the subset the tools read, and every read of it is defensive.
   const describe: DescribeSObject = {
     name: str(body.name),
     label: str(body.label),
@@ -249,7 +245,7 @@ async function fetchDescribe(
   return describe;
 }
 
-/** An object by API name, label or plural label — refusing a label two objects share. */
+/** invariant: a label two objects share is refused. */
 export async function resolveObject(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -280,8 +276,8 @@ export async function resolveObject(
 }
 
 /**
- * The hidden object an id belongs to, or null — for ids that arrive from
- * Salesforce rather than through a describe (a file's linked records).
+ * why: for ids that arrive from Salesforce rather than through a describe
+ * (a file's linked records).
  */
 export async function hiddenObjectOfId(
   context: SalesforceCallContext,
@@ -296,7 +292,7 @@ export async function hiddenObjectOfId(
   return match && isObjectHidden(access.policy, match.name) ? match.name : null;
 }
 
-/** The object an id belongs to, from its key prefix. */
+/** vendor: an id's key prefix names its object. */
 export async function objectOfId(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -315,7 +311,7 @@ export interface ResolvedRecord {
   name: string;
 }
 
-/** The identifying fields of an object: its name field, then compact layout text fields. */
+/** invariant: an object's identifying fields are its name field, then its compact layout's text fields. */
 async function identifyingFields(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -348,9 +344,8 @@ async function identifyingFields(
 }
 
 /**
- * A record of `describe` from what a person said: an id (15 or 18), an
- * exact name, or text matching its name or identifying fields. One match is
- * the answer; several are refused with their ids.
+ * invariant: one match is the answer; several are refused with their ids.
+ * An id may be 15 or 18 characters.
  */
 export async function resolveRecord(
   context: SalesforceCallContext,
@@ -394,9 +389,9 @@ export async function resolveRecord(
       return { id: str(exact.records[0].Id), name: nameOf(exact.records[0]) };
     if (exact.records.length > 1) return ambiguous(describe, input, exact.records, fields);
   }
-  // Every word must appear in one of the identifying fields — "the site
+  // why: every word must appear in one of the identifying fields ("the site
   // visit for Acme in March" against an auto-numbered object's compact
-  // layout — which works whether or not the object allows search.
+  // layout), which works whether or not the object allows search.
   const words = input.split(/\s+/).filter(Boolean).slice(0, 6);
   const filterable = fields.filter(
     (name) => describe.fields.find((f) => f.name === name)?.filterable !== false
@@ -439,10 +434,7 @@ function ambiguous(
   ].join('\n');
 }
 
-/**
- * A user (active) or a queue, for an owner or assignee: an id, an exact
- * name, a username or an email.
- */
+/** invariant: only an active user or a queue can be an owner or assignee. */
 export async function resolveOwner(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -522,10 +514,7 @@ export async function resolveOwner(
   ].join('\n');
 }
 
-/**
- * The picklist values a record type allows, per field, from
- * describe/layouts/<recordTypeId> — what the person's page offers.
- */
+/** vendor: describe/layouts/<recordTypeId> holds what the person's page offers. */
 export async function recordTypePicklists(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -550,7 +539,6 @@ export async function recordTypePicklists(
   return Object.keys(picklists).length > 0 ? picklists : undefined;
 }
 
-/** A record type by id, name or developer name, among those available to the person. */
 export function resolveRecordType(
   describe: DescribeSObject,
   input: string

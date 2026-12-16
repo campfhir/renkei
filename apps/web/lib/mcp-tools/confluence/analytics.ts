@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Confluence has no space-level analytics API at all (confirmed via
- * research, not assumed) — only this v1, per-page view/viewer count
- * endpoint. "Analytics of a space" in practice means calling this once
- * per page and aggregating client-side; the tool description says so
- * rather than implying a space-wide rollup that doesn't exist.
+ * vendor: Confluence has no space-level analytics API at all (confirmed via
+ * research, not assumed), only this v1, per-page view/viewer count endpoint.
+ * "Analytics of a space" in practice means calling this once per page and
+ * aggregating client-side; the tool description says so rather than implying
+ * a space-wide rollup that doesn't exist.
  */
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/server';

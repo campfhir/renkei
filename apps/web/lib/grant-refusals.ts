@@ -1,15 +1,14 @@
 /**
- * The delegate's verdicts on a grant, in the words the per-connector
- * resolvers used to say them. Before the delegate, each resolver read the
- * grant row, refreshed the token and phrased its own refusal ("WebEx is
- * not connected…", "Could not refresh the Zoom token…"); now the delegate
- * does the reading and refreshing and answers a tag, and this is the one
- * place the tag becomes a sentence a person (or a model) can act on.
+ * why: before the delegate, each resolver read the grant row, refreshed the
+ * token and phrased its own refusal ("WebEx is not connected…", "Could not
+ * refresh the Zoom token…"). Now the delegate does the reading and refreshing
+ * and answers a tag, and this is the one place the tag becomes a sentence a
+ * person (or a model) can act on.
  */
 
 import { delegateRefusal } from '@renkei/delegate-client';
 
-/** The sentence for a grant-op or proxy refusal tag; `label` names the connector ("WebEx"). */
+/** example: `label` names the connector ("WebEx"). */
 export function grantRefusalText(error: string, label: string): string {
   switch (error) {
     case 'NO_GRANT':
@@ -41,9 +40,9 @@ export function grantRefusalText(error: string, label: string): string {
 }
 
 /**
- * The refusal text when the delegate answered a proxied request itself
- * (never reached the provider); null for a real provider answer, which
- * the caller reads as it always did.
+ * invariant: null for a real provider answer, which the caller reads as it
+ * always did. A text means the delegate answered the proxied request itself and
+ * never reached the provider.
  */
 export function refusalTextOf(response: Response, label: string): string | null {
   const refusal = delegateRefusal(response);

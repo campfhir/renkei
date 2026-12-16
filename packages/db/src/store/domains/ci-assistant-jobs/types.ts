@@ -1,10 +1,9 @@
 import type { Json } from '../../../db.types';
 
 /**
- * The pipeline builder's assistant answering one question in the
- * background (ci_assistant_jobs): owned by the person who asked, about one
- * code space. `step` is what it is doing now; `updatedAt` moves with
- * every write, the heartbeat a reader judges a silent job by.
+ * invariant: owned by the person who asked, about one code space. `step` is
+ * what it is doing now; `updatedAt` moves with every write, the heartbeat a
+ * reader judges a silent job by.
  */
 export interface CiAssistantJobRecord {
   id: string;
@@ -23,17 +22,17 @@ export type CiAssistantJobOutcome =
   { status: 'succeeded'; result: Json } | { status: 'failed'; error: string };
 
 export interface CiAssistantJobStore {
-  /** Start one, running, at `at`; reads back as stored. */
+  /** invariant: starts running, at `at`. */
   create(
     job: { id: string; subject: string; spaceId: string; step: string | null },
     at: Date
   ): Promise<CiAssistantJobRecord>;
-  /** One of this person's jobs; null when it is not theirs or does not exist. */
+  /** invariant: null when it is not theirs or does not exist. */
   find(subject: string, id: string): Promise<CiAssistantJobRecord | null>;
-  /** Say what a running job is doing now (its heartbeat); false when it is no longer running. */
+  /** invariant: this is its heartbeat; false when it is no longer running. */
   progress(id: string, step: string, at: Date): Promise<boolean>;
-  /** End a running job; false when it had ended already (or does not exist). */
+  /** invariant: false when it had ended already or does not exist. */
   finish(id: string, outcome: CiAssistantJobOutcome, at: Date): Promise<boolean>;
-  /** Retention: delete every job created before `before`, whatever its status; how many went. */
+  /** invariant: retention deletes every job created before `before`, whatever its status. */
   pruneBefore(before: Date): Promise<number>;
 }

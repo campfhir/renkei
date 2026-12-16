@@ -1,20 +1,18 @@
 /**
- * The owner's "someone changed your agent" ping — written when a save
- * lands through an access grant (access-grants.ts) rather than from the
- * owner themself.
- *
- * Same write-time preference rule as the worker's notifier: `effectiveDelivery`
- * (the agent's own override when it set one, else the owner's
+ * invariant: sent only when a save lands through an access grant
+ * (access-grants.ts), not from the owner themself. `effectiveDelivery` (the
+ * agent's own override when it set one, else the owner's
  * `agentEditedByOthers`, on by default for App) is consulted when the edit
- * happens, and a suppressed channel is never fired retroactively. The audit
- * trail does NOT go through here — an edit by a non-owner is always
- * audited; only this courtesy notification is optional, on any channel.
+ * happens, as in the worker's notifier, and a suppressed channel is never
+ * fired retroactively. The audit trail does not go through here: an edit by a
+ * non-owner is always audited, and only this courtesy notification is
+ * optional.
  *
- * Fire-and-forget like recordAuditEvent: a notification must never fail or
- * slow the save it describes. There is no run-scoped MCP session to lean
- * on here (unlike the agent engine's own notifier), so email and WebEx go
- * out over each provider's direct API, gated on the owner's own grant —
- * same pattern as the worker's run.failed handler.
+ * why: fire-and-forget like recordAuditEvent, because a notification must
+ * never fail or slow the save it describes. There is no run-scoped MCP
+ * session to lean on (unlike the agent engine's own notifier), so email and
+ * WebEx go out over each provider's direct API, gated on the owner's own
+ * grant, as the worker's run.failed handler does.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -30,14 +28,12 @@ import { logger } from '@/lib/logger';
 import { whoIs, whichAgentOf } from '@/lib/log-actor';
 
 export function notifyAgentEdited(input: {
-  /** Whose agent it is — the notification's reader. */
   ownerSubject: string;
-  /** Who saved the change. */
+
   actorSubject: string;
   agentId: string;
   agentName: string;
 }): void {
-  // The editor as {actor}, the agent with its {owner}: who the line is about.
   const about = async () => ({
     component: 'agents/edit-notification',
     ...(await whoIs(input.actorSubject)),
@@ -48,8 +44,9 @@ export function notifyAgentEdited(input: {
     })),
   });
   void (async () => {
-    // fresh: the preferences page saves through a different module graph,
-    // and "I just turned this off" must hold for the very next edit.
+    // why: fresh, because the preferences page saves through a different
+    // module graph, and "I just turned this off" must hold for the very next
+    // edit.
     const prefs = await getNotificationPrefs(input.ownerSubject, { fresh: true });
     const wanted = effectiveDelivery(prefs, input.agentId, 'agentEditedByOthers');
     if (!wanted.app && !wanted.email && !wanted.webex) return;
@@ -77,7 +74,7 @@ export function notifyAgentEdited(input: {
         meta: null,
       });
 
-      // Fire-and-forget, same as the row above it.
+      // why: fire-and-forget, same as the row above it.
       const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
       if (keyResult.ok) {
         void sendPush(

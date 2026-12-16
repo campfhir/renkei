@@ -1,18 +1,16 @@
 /**
- * The WebEx window sweep: turns dirty (room, day) marks into rebuild jobs,
- * and gives a newly opted-in watcher their recent history.
+ * why: coalescing is the point. Dispatch marks a window on every message; this
+ * sweep waits for a window to have been quiet for a moment, then enqueues one
+ * `ingest.webex-window` job for it, so a lively conversation is rebuilt once
+ * per lull rather than once per message.
  *
- * Coalescing is the point. Dispatch marks a window on every message; this
- * sweep waits for a window to have been quiet for a moment, then enqueues
- * ONE `ingest.webex-window` job for it — so a lively conversation is
- * rebuilt once per lull rather than once per message. The mark is deleted
- * only if nothing re-marked it meanwhile (the `marked_at` guard), so a
- * message that lands during the sweep is not lost.
+ * invariant: the mark is deleted only if nothing re-marked it meanwhile (the
+ * `marked_at` guard), so a message that lands during the sweep is not lost.
  *
- * Backfill runs here too, once per opted-in grant: list the watcher's
- * rooms, look at each room's most recent page of messages, and mark the
- * days those cover. One list call per room plus one per active day, rather
- * than thirty days times every room, most of which would be empty.
+ * why: backfill, once per opted-in grant, looks at each room's most recent page
+ * of messages and marks the days those cover. That is one list call per room
+ * plus one per active day, rather than thirty days times every room, most of
+ * which would be empty.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -27,13 +25,13 @@ import { whoHas, whoIs } from '../log-actor';
 const COMPONENT = 'webex/window-sweep';
 
 export const WEBEX_WINDOW_SWEEP_INTERVAL_MS = 2 * 60_000;
-/** A window must have been quiet this long before it is rebuilt. */
+/** invariant: a window must have been quiet this long before it is rebuilt. */
 const QUIET_MS = 60_000;
-/** Windows enqueued per pass. */
+
 const MAX_WINDOWS_PER_PASS = 50;
-/** Grants backfilled per pass — each is a room listing plus a page per room. */
+/** why: few per pass, because each is a room listing plus a page per room. */
 const MAX_BACKFILLS_PER_PASS = 3;
-/** Rooms considered per backfill, most recently active first. */
+/** invariant: rooms considered per backfill, most recently active first. */
 const BACKFILL_ROOMS = 100;
 
 export interface WindowSweepDeps {
@@ -43,7 +41,7 @@ export interface WindowSweepDeps {
   now?: () => Date;
 }
 
-/** Any opted-in watcher of the tenant, for marks that did not record one. */
+/** why: for marks that did not record a watcher. */
 async function anyWatcherSubject(): Promise<string | null> {
   const [grant] = await getDataStore().providerGrants.listWithMetadata(
     'webex',
@@ -63,8 +61,8 @@ async function enqueueDirtyWindows(deps: WindowSweepDeps): Promise<void> {
   for (const row of rows) {
     const subject = row.subject ?? (await anyWatcherSubject());
     if (!subject) {
-      // Nobody in this org can read the room any more. Drop the mark:
-      // keeping it would re-select it every pass forever.
+      // why: nobody in this org can read the room any more. Keeping the mark
+      // would re-select it every pass forever.
       await windows.delete(row.roomId, row.day);
       logger.info(
         'nobody in this org watches WebEx any more; the transcript rebuild of room {roomId} for {day} was dropped',
@@ -81,7 +79,8 @@ async function enqueueDirtyWindows(deps: WindowSweepDeps): Promise<void> {
       await enqueue(
         'ingest.webex-window',
         { provider: 'webex', roomId: row.roomId, day: row.day, subject },
-        // Rebuilds of one room stay serial; different rooms embed in parallel.
+        // why: the ordering key keeps rebuilds of one room serial; different
+        // rooms embed in parallel.
         `webex/${row.roomId}`,
         { strict: true }
       );
@@ -96,10 +95,10 @@ async function enqueueDirtyWindows(deps: WindowSweepDeps): Promise<void> {
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      continue; // the mark stays; next pass retries
+      continue; // why: the mark stays; next pass retries
     }
-    // Only the mark we read: a message that arrived meanwhile re-marked
-    // the row with a newer marked_at, and that rebuild is still owed.
+    // invariant: only the mark we read. A message that arrived meanwhile
+    // re-marked the row with a newer marked_at, and that rebuild is still owed.
     await windows.delete(row.roomId, row.day, { markedAt: row.markedAt });
   }
 }
@@ -118,7 +117,7 @@ async function backfillNewWatchers(deps: WindowSweepDeps): Promise<void> {
 
   for (const grant of grants) {
     const access = await resolveAccess(grant.accountId);
-    if (!access) continue; // token trouble; the webhook sweep will say so
+    if (!access) continue; // why: token trouble; the webhook sweep will say so
     const client = makeClient(access.auth);
 
     const rooms = await client.listRooms(BACKFILL_ROOMS);
@@ -132,7 +131,7 @@ async function backfillNewWatchers(deps: WindowSweepDeps): Promise<void> {
           error: rooms.err.message ?? 'unknown',
         }
       );
-      continue; // not marked done; retried next pass
+      continue; // why: not marked done; retried next pass
     }
 
     let marked = 0;

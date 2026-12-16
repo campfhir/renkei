@@ -1,17 +1,17 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * Async Outlook bulk mail actions: the submit/status pair that replaced the
- * synchronous outlook_bulk_* act tools. A 100-message archive under Graph
- * throttling can run for minutes — past any request budget and past every
- * MCP client's patience — so the submit tool writes ONE mail_bulk_jobs row,
- * enqueues a bare { jobId } pointer (Decision #17: the web app is a queue
- * producer only), and returns immediately; apps/worker executes; the status
- * tool reads the row back.
+ * why: a 100-message archive under Graph throttling can run for minutes,
+ * past any request budget and past every MCP client's patience. So the
+ * submit tool writes one mail_bulk_jobs row, enqueues a bare { jobId }
+ * pointer and returns at once; apps/worker executes, and the status tool
+ * reads the row back. The web app is a queue producer only (Decision #17).
  *
- * The status lookup is scoped by tenant_id AND subject — a job id alone
- * never reads another user's mailbox activity. Registration stays I/O-free
- * (the tool catalog re-runs registration through a collector): the database
- * and queue are touched only inside handler bodies.
+ * security: the status lookup is scoped by tenant_id and subject. A job id
+ * alone never reads another user's mailbox activity.
+ *
+ * invariant: registration stays I/O-free, because the tool catalog re-runs
+ * registration through a collector. The database and queue are touched
+ * only inside handler bodies.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -49,16 +49,14 @@ function strings(value: unknown): string[] {
 }
 
 /**
- * What the owner is told the job DID, by action — the receipt label that
- * replaces the descriptor's generic "Started a bulk mail job".
+ * why: one tool, five acts, and the difference matters to the person
+ * reading the feed: "archiving" is the news, "started a job" is not.
  *
- * One tool, five acts, and the difference matters to the person reading
- * the feed: "archiving" is the news, "started a job" is not. The selection
- * (a sender, a folder) stays OUT of the sentence on purpose — a sweep over
- * thirteen senders is thirteen identical sentences the feed folds into one
- * tallied row, and a sender-per-headline would defeat that fold while
- * putting a model-chosen argument in a headline. The run record keeps the
- * arguments for anyone who wants them.
+ * why: the selection (a sender, a folder) stays out of the sentence on
+ * purpose. A sweep over thirteen senders is thirteen identical sentences
+ * the feed folds into one tallied row; a sender per headline would defeat
+ * that fold and put a model-chosen argument in a headline. The run record
+ * keeps the arguments.
  */
 export function bulkJobLabel(action: string, params: Record<string, unknown>): string {
   switch (action) {
@@ -79,7 +77,7 @@ export function bulkJobLabel(action: string, params: Record<string, unknown>): s
   }
 }
 
-/** A flag job's stored params as followUpPatch takes them; the worker reads the same keys. */
+/** invariant: the worker reads the same keys. */
 function flagParams(params: Record<string, unknown>) {
   return {
     status: str(params.flagStatus) || 'flagged',
@@ -90,7 +88,7 @@ function flagParams(params: Record<string, unknown>) {
   };
 }
 
-/** A rough happy-path ETA; throttling can stretch it well past this. */
+/** invariant: a rough happy-path figure; throttling can stretch it well past this. */
 function etaSecondsFor(count: number, twoPass: boolean): number {
   const chunks = Math.ceil(count / BATCH_CHUNK_SIZE) * (twoPass ? 2 : 1);
   return Math.ceil(chunks * 1.5 + 5);
@@ -239,7 +237,7 @@ export function registerBulkJobTools(
         for (const key of ['startDate', 'dueDate', 'timezone', 'reminderAt']) {
           if (str(args[key])) params[key] = str(args[key]);
         }
-        // Refused here, while the person is still looking, not on every
+        // why: refused here, while the person is still looking, not on every
         // message once the job runs.
         const followUp = followUpPatch(flagParams(params));
         if (!followUp.ok) return errText(followUp.error);
@@ -286,11 +284,11 @@ export function registerBulkJobTools(
         source: 'mailjobs',
         type: 'bulk-action',
         payload: { jobId },
-        // Jobs for one mailbox stay serial; different mailboxes run freely.
+        // invariant: jobs for one mailbox stay serial; different mailboxes run freely.
         orderingKey: `mailjob:${access.accountId}`,
       });
       if (!enqueued.ok) {
-        // Don't leave a zombie 'queued' row nothing will ever pick up.
+        // why: otherwise a zombie 'queued' row is left that nothing will ever pick up.
         await jobs.markFailed(jobId, 'could not enqueue the job');
         return errText('The job could not be queued — try again.');
       }
@@ -317,8 +315,8 @@ export function registerBulkJobTools(
             ` Rough ETA ~${eta}s — longer if Outlook throttles.` +
             ` Poll outlook_get_bulk_mail_job with this jobId for progress.`
         ),
-        // No `id`: the job id is a uuid, and a headline reads "PROJ-1234",
-        // never "345bb9ca-…". The label is the whole receipt.
+        // why: no `id`, because the job id is a uuid and a headline reads
+        // "PROJ-1234", never "345bb9ca-…". The label is the whole receipt.
         _meta: actMeta({ label: bulkJobLabel(action, params) }),
       };
     }
@@ -343,8 +341,8 @@ export function registerBulkJobTools(
       const jobId = str(args.jobId);
       if (!jobId) return errText('jobId is required');
 
-      // The subject is the security boundary: a job id alone must never
-      // read someone else's mailbox activity. A foreign id is
+      // security: the subject is the boundary. A job id alone must never
+      // read someone else's mailbox activity, and a foreign id is
       // indistinguishable from a nonexistent one.
       const job = await getDataStore().mailBulkJobs.getOwned(jobId, context.subject);
       if (!job) return errText('No such job.');

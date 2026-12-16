@@ -1,36 +1,36 @@
 /**
- * One call to the Responses API with the built-in `web_search` tool — the
- * wire shape Azure AI Foundry documents (and OpenAI's own surface shares):
+ * example: the wire shape Azure AI Foundry documents (and OpenAI's own
+ * surface shares):
  *
  *   POST {baseUrl}/responses
  *   { model, input, tools: [{ type: 'web_search', user_location?, filters? }] }
  *
- * The answer's `output` array is parsed BY TYPE, never by position — a
- * reasoning model puts a `reasoning` item first, and a model that decided
+ * vendor: the answer's `output` array is parsed by type, never by position.
+ * A reasoning model puts a `reasoning` item first, and a model that decided
  * not to search omits the `web_search_call` item altogether. Both headers
  * are sent (Bearer and api-key): OpenAI reads the first, classic Azure
- * surfaces the second, and each ignores the other — the same rule as
- * packages/agent-llm's OpenAI adapter, for the same reason.
+ * surfaces the second, and each ignores the other, the same rule as
+ * packages/agent-llm's OpenAI adapter.
  *
- * Dependency-free on purpose (plain fetch, injected for tests), so the tool
- * module can be unit-tested without a network and this file can be read as
- * the complete contract with the provider.
+ * why: dependency-free on purpose (plain fetch, injected for tests), so the
+ * tool module can be unit-tested without a network and this file can be
+ * read as the complete contract with the provider.
  */
 
 import { weekdayOf } from '@renkei/agents';
 import type { WebSearchConfig, WebSearchLocation } from './config';
 import { isRecord } from '@renkei/guards';
 
-/** A search can be agentic (several searches, page opens) — well past the 15s read budget. */
+/** why: a search can be agentic (several searches, page opens), well past the 15s read budget. */
 export const WEB_SEARCH_TIMEOUT_MS = 90_000;
 
 export interface WebSearchRequest {
   query: string;
-  /** Overrides the org's configured location for this one search. */
+
   location?: WebSearchLocation | null;
-  /** Already intersected with the org allowlist by the caller. */
+  /** invariant: already intersected with the org allowlist by the caller. */
   allowedDomains?: string[];
-  /** ISO date the model is told is "today", so "latest" means latest. */
+  /** why: an ISO date the model is told is "today", so "latest" means latest. */
   today?: string;
 }
 
@@ -40,17 +40,17 @@ export interface WebSearchCitation {
 }
 
 export interface WebSearchResult {
-  /** The grounded answer text, citations inline where the model put them. */
+  /** invariant: citations are inline where the model put them. */
   text: string;
-  /** Distinct cited URLs, in first-appearance order. */
+  /** invariant: distinct cited URLs, in first-appearance order. */
   citations: WebSearchCitation[];
-  /** The queries the tool actually ran, in order. */
+
   queries: string[];
-  /** Source URLs the search consulted (only when the provider returns them). */
+  /** vendor: source URLs the search consulted, only when the provider returns them. */
   sources: string[];
-  /** False when the model answered without calling the tool at all. */
+  /** invariant: false when the model answered without calling the tool at all. */
   searched: boolean;
-  /** The provider's status when it was not `completed` (e.g. incomplete). */
+  /** invariant: the provider's status when it was not `completed` (such as incomplete); else null. */
   status: string | null;
 }
 
@@ -74,9 +74,8 @@ export type WebSearchOutcome =
 type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
- * Tolerate a pasted FULL endpoint: the base may already end in /responses
- * (or the chat surface's path, copied from the LLM-models page), and the
- * client appends /responses itself.
+ * why: tolerates a pasted full endpoint. The base may already end in
+ * /responses (or the chat surface's path, copied from the LLM-models page).
  */
 export function responsesEndpoint(config: Pick<WebSearchConfig, 'baseUrl' | 'apiVersion'>): string {
   const base = config.baseUrl
@@ -87,7 +86,7 @@ export function responsesEndpoint(config: Pick<WebSearchConfig, 'baseUrl' | 'api
   return `${base}/responses${version}`;
 }
 
-/** The request body, exported so a test can pin the wire shape. */
+/** why: exported so a test can pin the wire shape. */
 export function buildRequestBody(
   config: WebSearchConfig,
   request: WebSearchRequest
@@ -103,12 +102,12 @@ export function buildRequestBody(
   if (Object.keys(filters).length > 0) tool.filters = filters;
 
   const today = request.today ?? new Date().toISOString().slice(0, 10);
-  // Named so the search model need not work it out (and get it wrong).
+  // why: named so the search model need not work it out (and get it wrong).
   const noon = new Date(`${today}T12:00:00Z`);
   const dated = Number.isNaN(noon.getTime()) ? today : `${weekdayOf(noon)}, ${today}`;
   return {
     model: config.model,
-    // A search query is a person's own words; the provider is not to keep it.
+    // security: a search query is a person's own words; the provider is not to keep it.
     store: false,
     ...(config.reasoningEffort ? { reasoning: { effort: config.reasoningEffort } } : {}),
     instructions:
@@ -119,15 +118,15 @@ export function buildRequestBody(
     input: request.query,
     tools: [tool],
     tool_choice: 'auto',
-    // Sources ride on the web_search_call item when the surface supports
-    // the include; a surface that does not simply omits them.
+    // vendor: sources ride on the web_search_call item when the surface
+    // supports the include; a surface that does not simply omits them.
     include: ['web_search_call.action.sources'],
   };
 }
 
 function errorKindOf(status: number, body: string): WebSearchErrorKind {
   if (status === 401 || status === 403) return 'auth';
-  // On Azure a 404 means "no such deployment" — retrying never fixes it.
+  // vendor: on Azure a 404 means "no such deployment"; retrying never fixes it.
   if (status === 404) return 'not_found';
   if (status === 429) return 'rate_limit';
   if (status === 400 || status === 413 || status === 422) return 'invalid_request';
@@ -135,7 +134,6 @@ function errorKindOf(status: number, body: string): WebSearchErrorKind {
   return 'provider_error';
 }
 
-/** The provider's own error message out of a JSON error body, else the raw text. */
 function providerMessage(body: string): string {
   try {
     const parsed: unknown = JSON.parse(body);
@@ -146,12 +144,11 @@ function providerMessage(body: string): string {
       if (typeof parsed.message === 'string') return parsed.message;
     }
   } catch {
-    // Not JSON — the raw text is the message.
+    // why: not JSON, so the raw text is the message.
   }
   return body.slice(0, 500);
 }
 
-/** The response's `output` array → the parts a caller renders. */
 export function parseResponseOutput(raw: unknown): WebSearchResult {
   const payload: { output?: unknown; status?: unknown } = isRecord(raw) ? raw : {};
   const texts: string[] = [];
@@ -246,7 +243,7 @@ export async function runWebSearch(
   }
 
   const raw: unknown = await response.json().catch(() => null);
-  // A 200 can still carry an error object (the streaming-style shape).
+  // vendor: a 200 can still carry an error object (the streaming-style shape).
   if (isRecord(raw) && isRecord(raw.error) && typeof raw.error.message === 'string') {
     return {
       ok: false,
