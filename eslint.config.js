@@ -3,26 +3,13 @@ import tseslint from 'typescript-eslint';
 import safeFunctions from '@campfhir/safe-functions';
 import logTemplateFields from './scripts/eslint-rules/log-template-fields.js';
 import commentTags from './scripts/eslint-rules/comment-tags.js';
-import { readFileSync } from 'node:fs';
-
-// How many untagged comments each file had when `renkei/comment-tags` was
-// turned on; a file may keep that many and no more. Lowered by
-// `pnpm comment-tags:baseline`, which reads every file with none allowed.
-const untaggedComments =
-  process.env.COMMENT_TAGS_BASELINE === 'none'
-    ? {}
-    : JSON.parse(
-        readFileSync(
-          new URL('./scripts/eslint-rules/comment-tags-baseline.json', import.meta.url),
-          'utf8'
-        )
-      );
 
 export default [
   {
     ignores: [
       '**/.next/**',
       '**/dist/**',
+      '**/next-env.d.ts',
       '**/node_modules/**',
       '.claude/worktrees/**',
       '**/*.config.js',
@@ -120,7 +107,7 @@ export default [
       ],
       // A comment starts with what kind of comment it is (`why:`,
       // `invariant:`, `security:`, `vendor:`, `example:`, `todo:`).
-      'renkei/comment-tags': ['error', { baseline: untaggedComments }],
+      'renkei/comment-tags': 'error',
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-assertions': [
         'error',

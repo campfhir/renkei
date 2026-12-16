@@ -6,46 +6,45 @@ import type { WorkerLogger } from './logger';
 import { parseNamedApiKeys, type NamedApiKey } from './http';
 
 /**
- * Every egress worker's `main()`: read the bearer keys and encryption key
- * off env, reach the shared Postgres, pick a port, build the server, listen,
- * and drain on SIGTERM/SIGINT. Hand-copied into worker-mirth, worker-onbase,
- * worker-admanager and worker-fileshares before this, differing only in the
- * worker's name, its env var prefix, and its default port — `runWorker` is
- * that same body taking those three as parameters.
+ * why: every egress worker's `main()` was hand-copied into worker-mirth,
+ * worker-onbase, worker-admanager and worker-fileshares, differing only in
+ * the worker's name, its env var prefix and its default port. `runWorker`
+ * is that body taking those three as parameters.
  *
- * What stays in each worker's own index.ts: the doc comment explaining
- * what THIS worker dials and why, the `createXServer` import, and the
- * `logger`/`attachPersistentLogging` pair from that worker's own thin
- * `./logger.ts` (itself a `createWorkerLogger` call) — kept as real,
- * separate files rather than re-exported through here so each worker's
- * jest config can go on mapping the relative `./logger` import to its
- * silent test-support mock, unchanged.
+ * Each worker's own thin `./logger.ts` stays a real, separate file rather
+ * than being re-exported through here, so its jest config can go on mapping
+ * the relative `./logger` import to its silent test-support mock.
  */
 export interface WorkerServerDeps {
   encryptionKey: Buffer;
-  /** Every accepted bearer key, flat — for a worker that does not tell its callers apart. */
+  /** why: flat, for a worker that does not tell its callers apart. */
   apiKeys: string[];
   /**
-   * The same keys with the caller each was issued to: `${envPrefix}_API_KEYS`
-   * as `name=key,…`, and `${envPrefix}_API_KEY` under `defaultCallerName`.
+   * invariant: the same keys with the caller each was issued to:
+   * `${envPrefix}_API_KEYS` as `name=key,…`, and `${envPrefix}_API_KEY`
+   * under `defaultCallerName`.
    */
   namedApiKeys: NamedApiKey[];
 }
 
 export interface RunWorkerOptions {
-  /** e.g. 'worker-admanager' — stamped on log lines and fatal-error prefixes. */
+  /** example: 'worker-admanager', stamped on log lines and fatal-error prefixes. */
   name: string;
-  /** e.g. 'ADMANAGER_WORKER' — this worker's env var prefix: `${envPrefix}_API_KEY`, `${envPrefix}_PORT`. */
+  /** example: 'ADMANAGER_WORKER', read as `${envPrefix}_API_KEY`, `${envPrefix}_PORT`. */
   envPrefix: string;
   defaultPort: number;
   /**
-   * The caller name the plain `${envPrefix}_API_KEY` keys carry, for a worker
-   * that authorizes per caller (the delegate names it `web`). Default `default`.
+   * invariant: the caller name the plain `${envPrefix}_API_KEY` keys carry,
+   * for a worker that authorizes per caller (the delegate names it `web`).
+   * Default `default`.
    */
   defaultCallerName?: string;
-  /** The exact object `createWorkerLogger` returned — bound to THIS worker's
-   *  own `application`/`version` attributes, so `logger.info('… {application}
-   *  {version} …', …)` below doesn't need to repeat them per call. */
+  /**
+   * invariant: the exact object `createWorkerLogger` returned. It is bound
+   * to this worker's own `application`/`version` attributes, so the
+   * `logger.info('… {application} {version} …', …)` below need not repeat
+   * them per call.
+   */
   logger: WorkerLogger['logger'];
   attachPersistentLogging: () => Promise<void>;
   createServer: (deps: WorkerServerDeps) => Server;
@@ -60,8 +59,8 @@ export async function runWorker(options: RunWorkerOptions): Promise<void> {
   }
 
   await options.attachPersistentLogging();
-  // Every adapter starts at info, which holds only for the few seconds
-  // before the database is reachable; once it is, the org `logLevel` dial
+  // why: every adapter starts at info, which holds only for the few seconds
+  // before the database is reachable. Once it is, the org `logLevel` dial
   // (packages/settings) governs, polled and reapplied here so a saved
   // change takes effect without restarting this process.
   watchLogLevel(logger);
@@ -112,9 +111,9 @@ export async function runWorker(options: RunWorkerOptions): Promise<void> {
         process.exit(0);
       })();
     });
-    // In-flight requests are bounded by this server's own upstream
-    // timeouts; if close() cannot drain within that horizon something is
-    // wedged and the container's stop timeout should win.
+    // why: no forced exit. In-flight requests are bounded by this server's
+    // own upstream timeouts; if close() cannot drain within that horizon
+    // something is wedged and the container's stop timeout should win.
   };
   process.on('SIGTERM', () => shutdown('SIGTERM'));
   process.on('SIGINT', () => shutdown('SIGINT'));

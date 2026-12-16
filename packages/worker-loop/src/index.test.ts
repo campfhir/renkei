@@ -1,12 +1,3 @@
-/**
- * The loop's release path: a handler that throws MessageReleased hands
- * the message back through `release` — no fail, no attempt spent — and
- * a loop without `release` falls back to failing it. `stopping` is what
- * a handler polls to decide to do that. And lease renewal: the loop keeps
- * a running handler's claim alive, and stops once it settles, loses the
- * lease, or has held the message past `maxHoldMs`.
- */
-
 import {
   createEventLoop,
   MessageReleased,
@@ -70,12 +61,11 @@ describe('createEventLoop release', () => {
   it('reports stopping once stop() was called, and run() then winds down', async () => {
     let claims = 0;
     const stops: boolean[] = [];
-    // claim() reads `loop` only once the loop is running, well after this binding exists.
+    // why: claim() reads `loop` only once the loop is running, well after this binding exists.
     const loop: EventLoop = createEventLoop<LoopMessage>({
       claim: async () => {
         claims += 1;
         stops.push(loop.stopping);
-        // The third idle pass is where the signal lands.
         if (claims === 3) loop.stop();
         return null;
       },
@@ -98,7 +88,6 @@ describe('createEventLoop lease renewal', () => {
     jest.useRealTimers();
   });
 
-  /** A handler that stays in flight until `finish` is called. */
   function heldHandler() {
     let finish: () => void = () => {};
     const done = new Promise<void>((resolve) => {
@@ -107,7 +96,7 @@ describe('createEventLoop lease renewal', () => {
     return { handler: async () => done, finish: () => finish() };
   }
 
-  /** Let the renewal timer's promise chain settle after advancing time. */
+  /** why: lets the renewal timer's promise chain settle after advancing time. */
   async function advance(ms: number) {
     await jest.advanceTimersByTimeAsync(ms);
   }
@@ -186,7 +175,7 @@ describe('createEventLoop lease renewal', () => {
     });
     const processing = loop.processOne();
     await advance(10_000);
-    // Renewed at 1s and 2s; the 3s tick is past the hold and ends renewal.
+    // why: renewed at 1s and 2s; the 3s tick is past the hold and ends renewal.
     expect(calls).toBe(2);
     held.finish();
     await processing;
@@ -260,7 +249,7 @@ describe('wakeOnSignal', () => {
   it('waits on the version read just before the claim that found nothing', async () => {
     const { wake, waits } = fakeWake();
     const wakeable = wakeOnSignal(wake, async () => {
-      // A message lands while the claim is in flight.
+      // why: stands for a message landing while the claim is in flight.
       wake.version = 7;
       return null;
     });
@@ -284,7 +273,6 @@ describe('createEventLoop giving up', () => {
     jest.useRealTimers();
   });
 
-  /** A handler that stays in flight until `finish` or `fail` is called. */
   function heldHandler() {
     let finish: () => void = () => {};
     let fail: (error: Error) => void = () => {};
@@ -324,12 +312,10 @@ describe('createEventLoop giving up', () => {
     await advance(2_000);
     expect(returned).toBe(false);
     await advance(1_000);
-    // The loop moved on without the handler, saying so, and did not ack.
     expect(returned).toBe(true);
     expect(await processing).toBe(true);
     expect(errors.some((text) => text.includes('held past'))).toBe(true);
     expect(completed).toEqual([]);
-    // The handler's eventual outcome still reaches the queue.
     held.finish();
     await advance(0);
     expect(completed).toEqual(['m1']);
@@ -404,10 +390,8 @@ describe('createEventLoop giving up', () => {
     });
     const processing = loop.processOne();
     await advance(5_000);
-    // An idle pass, said out loud: the loop will claim again.
     expect(await processing).toBe(false);
     expect(errors.some((text) => text.includes('has not answered a claim'))).toBe(true);
-    // The claim answering afterwards is not run here; the message goes back.
     answer(message('late'));
     await advance(0);
     expect(handled).toEqual([]);

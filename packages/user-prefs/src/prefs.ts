@@ -1,24 +1,19 @@
 /**
- * What a notification preference IS, and how to read one — with no database
- * anywhere in sight.
- *
- * Split from the accessors so this half stays pure: the preferences page
- * renders it in the browser, the worker consults it before writing a row,
- * and a test can exercise the precedence table without a Postgres client
- * being pulled in behind it.
+ * why: split from the accessors so this half stays pure. The preferences
+ * page renders it in the browser, the worker consults it before writing a
+ * row, and a test can exercise the precedence table without a Postgres
+ * client being pulled in behind it.
  */
 
-/** One key per preference namespace (see CONNECTORS_KEY below). Add a namespace, not a column. */
+/** invariant: one key per preference namespace. Add a namespace, not a column. */
 export const NOTIFICATIONS_KEY = 'notifications';
 
-/** Where a toast appears, for someone whose eyes live in one corner. */
 export type ToastCorner = 'bottom-left' | 'bottom-right';
 
 /**
- * The categories a person can have an opinion about come from the acts
- * themselves (@renkei/tool-outcomes), re-exported here so a preferences UI
- * needs only one import. Defining them twice would eventually mean a switch
- * for a category nothing emits, or a category with no switch.
+ * why: the categories come from the acts themselves (@renkei/tool-outcomes).
+ * Defining them twice would eventually mean a switch for a category nothing
+ * emits, or a category with no switch.
  */
 export { ACT_CATEGORIES, type ActCategory } from '@renkei/tool-outcomes';
 
@@ -30,13 +25,12 @@ import {
   type CodeThemeRule,
 } from './code-themes';
 
-/** Code themes are part of the theme preferences; one import serves a page that needs both. */
+/** why: code themes are part of the theme preferences; one import serves a page that needs both. */
 export * from './code-themes';
 
 /**
- * One event, three places it can reach someone: the in-app feed (and the
- * push it triggers while Renkei is closed), an email, a WebEx message. Not
- * every event offers all three — see `PauseDelivery` below.
+ * invariant: `app` is the in-app feed, and the push it triggers while Renkei
+ * is closed.
  */
 export interface DeliveryPrefs {
   app: boolean;
@@ -45,9 +39,9 @@ export interface DeliveryPrefs {
 }
 
 /**
- * An approval or a question is not really optional in the app: the run is
- * physically parked behind that card, so there is nothing to turn off —
- * only whether it ALSO reaches you by email or WebEx while it waits.
+ * why: no `app` switch. The run is parked behind the approval or question
+ * card, so there is nothing to turn off, only whether it also reaches you
+ * by email or WebEx while it waits.
  */
 export interface PauseDeliveryPrefs {
   email: boolean;
@@ -55,10 +49,8 @@ export interface PauseDeliveryPrefs {
 }
 
 /**
- * The events an AGENT can be overridden on — the same five that carry a
- * real DeliveryPrefs/PauseDeliveryPrefs shape at the general-preference
- * level. `acts` is deliberately excluded: connector × category × channel ×
- * agent is a combinatorial size no table could stay scannable at.
+ * why: `acts` is excluded. Connector × category × channel × agent is a size
+ * no table could stay scannable at.
  */
 export interface AgentNotificationOverride {
   runStarted?: DeliveryPrefs;
@@ -69,137 +61,123 @@ export interface AgentNotificationOverride {
   questionAsked?: PauseDeliveryPrefs;
 }
 
-/** The five keys `AgentNotificationOverride` and the run/edit events share. */
 export type OverridableEvent = keyof AgentNotificationOverride;
 
 export interface NotificationPrefs {
   /**
-   * Off by default. An agent starting is not news — it is the most frequent
-   * thing that happens and the least informative, and defaulting it on
-   * would teach people to ignore the whole feed in week one.
+   * why: off by default. An agent starting is the most frequent thing that
+   * happens and the least informative, and defaulting it on would teach
+   * people to ignore the whole feed in week one.
    */
   runStarted: DeliveryPrefs;
   runFinished: DeliveryPrefs;
   runFailed: DeliveryPrefs;
   /**
-   * On by default: when someone the agent was shared with saves a change
-   * to it, the owner hears about it. The audit trail records the edit
-   * either way — this switch only controls the notification.
+   * invariant: someone the agent was shared with saved a change to it, and
+   * the owner hears about it. The audit trail records the edit either way;
+   * this switch only controls the notification.
    */
   agentEditedByOthers: DeliveryPrefs;
-  /** A run pausing for a decision. The card is fixed on; email/WebEx are not. */
   approvalNeeded: PauseDeliveryPrefs;
-  /** A run pausing for an answer. Same shape, same reasoning. */
   questionAsked: PauseDeliveryPrefs;
   /**
-   * Batch jobs (a document OCR pipeline over a folder of files, and
-   * whatever kinds follow). Addressed to the batch's owner — for a
-   * scheduled batch, whoever owns the schedule. Same three channels as a
-   * run event, the same "started is off, finished and failed are on"
-   * defaults, and NOT per-agent overridable: a batch has no agent.
+   * invariant: addressed to the batch's owner; for a scheduled batch,
+   * whoever owns the schedule. Not per-agent overridable: a batch has no
+   * agent.
    */
   batchStarted: DeliveryPrefs;
   batchFinished: DeliveryPrefs;
   batchFailed: DeliveryPrefs;
   /**
-   * A Microsoft Fabric definition the person asked for (a notebook's or a
-   * pipeline's) has arrived — or failed — after they left the page that was
-   * waiting for it. Never sent while that page is open: it shows the
-   * arrival itself. On in the app by default, like a batch finishing.
+   * invariant: a Microsoft Fabric definition the person asked for (a
+   * notebook's or a pipeline's) arrived, or failed, after they left the page
+   * that was waiting for it. Never sent while that page is open: it shows
+   * the arrival itself.
    */
   fabricDefinitionReady: DeliveryPrefs;
   /**
-   * Deployments and application health, for the code spaces a person
-   * owns or was given: a pipeline's deploy step reporting how it went, and
-   * a deployed application's health check-ins. Sent only to someone with a
-   * Bitbucket or GitHub connection. On by default for what needs someone —
-   * a deploy that failed, an application that stopped checking in, said it
-   * was stopping, or reports a problem — and off for the rest.
+   * invariant: deployments and application health are for the code spaces a
+   * person owns or was given, and are sent only to someone with a Bitbucket
+   * or GitHub connection.
+   *
+   * why: on by default for what needs someone (a deploy that failed, an
+   * application that stopped checking in, said it was stopping, or reports
+   * a problem) and off for the rest.
    */
   deploymentFailed: DeliveryPrefs;
   deploymentSucceeded: DeliveryPrefs;
-  /** Three check-ins missed in a row. */
+  /** invariant: three check-ins missed in a row. */
   appFailed: DeliveryPrefs;
-  /** It said it was stopping, and has not checked in since. */
+  /** invariant: it said it was stopping, and has not checked in since. */
   appStopped: DeliveryPrefs;
-  /** It checked in as `error` or `degraded`. */
+  /** invariant: it checked in as `error` or `degraded`. */
   appUnhealthy: DeliveryPrefs;
-  /** A check-in is overdue: potentially failing. */
+  /** invariant: a check-in is overdue, so it is potentially failing. */
   appLate: DeliveryPrefs;
-  /** Healthy again after any of the above. */
+  /** invariant: healthy again after any of the above. */
   appRecovered: DeliveryPrefs;
-  /**
-   * On by default: someone shares a chat of theirs with you. Not
-   * per-agent overridable — a chat has no agent.
-   */
+  /** why: not per-agent overridable, since a chat has no agent. */
   chatShared: DeliveryPrefs;
-  /** On by default: someone shares an agent of theirs with you. */
   agentShared: DeliveryPrefs;
   /**
-   * Off by default. A desktop pop-up when an agent's reply lands in one of
-   * your chats while this tab isn't the one in front — the in-app feed and
-   * the pop-up pile already cover a tab that IS in front (see
-   * `apps/web/public/sw.js`'s own focus check), so this is reach only, the
-   * same role `sendPush` plays for every other event. Email and WebEx make
-   * no sense for a single chat reply the way they do for a run finishing,
-   * so unlike the events above this is a plain switch rather than a
-   * three-channel triple.
+   * invariant: a desktop pop-up when an agent's reply lands in one of your
+   * chats while this tab is not the one in front.
+   *
+   * why: the in-app feed and the pop-up pile already cover a tab that is in
+   * front (see the focus check in `apps/web/public/sw.js`), so this is reach
+   * only, the role `sendPush` plays for every other event. Email and WebEx
+   * make no sense for a single chat reply, so this is a plain switch rather
+   * than a three-channel triple.
    */
   chatReplyDesktop: boolean;
   /**
-   * On by default. Where a click on a system notification (the OS banner
-   * `sendPush` raises) lands when the notification is about something
-   * that lives in another application — a Jira issue, a WebEx space: with
-   * this on, that application; off, Renkei's own notifications page, from
-   * which the link is still one tap away. Either way the click marks the
-   * notification read. A notification about something inside Renkei (a
-   * chat reply, a permission a chat is waiting on) opens that thing in
-   * Renkei regardless.
+   * invariant: where a click on a system notification (the OS banner
+   * `sendPush` raises) lands when it is about something that lives in
+   * another application, such as a Jira issue or a WebEx space. On, that
+   * application; off, Renkei's own notifications page, from which the link
+   * is one tap away. Either way the click marks the notification read. A
+   * notification about something inside Renkei (a chat reply, a permission
+   * a chat is waiting on) opens that thing in Renkei regardless.
    */
   openInSourceApp: boolean;
   /**
-   * connector → category → delivery. Absent = the category default for
-   * `app`, off for `email`/`webex`. Category, not per-act: an act-by-act
-   * grid times three channels was tried (see the preferences form's own
-   * history) and it does not survive contact with eleven connectors and a
-   * couple hundred acts between them.
+   * invariant: connector → category → delivery. Absent means the category
+   * default for `app`, off for `email`/`webex`.
+   *
+   * why: category, not per-act. An act-by-act grid times three channels was
+   * tried and does not survive eleven connectors and a couple hundred acts
+   * between them.
    */
   acts: Record<string, Record<string, DeliveryPrefs>>;
   /**
-   * agentId → the events THIS agent overrides. Still one person's own
-   * document — an override is a field the person themself chose, for a
-   * moment they read as belonging to that specific agent ("page me for
-   * Sunday Sweep even though I don't want that in general"), not a second,
-   * disconnected preference system: it fills in from, and is read
-   * alongside, everything above rather than replacing it (see
-   * `effectiveDelivery`/`effectivePauseDelivery`).
+   * invariant: agentId → the events this agent overrides. An override fills
+   * in from, and is read alongside, the general preferences rather than
+   * replacing them (see `effectiveDelivery`/`effectivePauseDelivery`).
    */
   agentOverrides: Record<string, AgentNotificationOverride>;
-  /** Whether anything pops up in the corner; the page always fills. */
+  /** invariant: off stops the pop-ups in the corner only; the notifications page always fills. */
   toastsEnabled: boolean;
   toastCorner: ToastCorner;
 }
 
 /*
-  Native browser notifications (the OS banner for a background tab) are
-  deliberately NOT in here. `Notification.permission` is per-origin and
-  per-BROWSER — granting it on a laptop says nothing about a phone, and a
-  synced "on" from the database would claim a state that browser has never
-  actually agreed to. That preference lives in this browser's own
-  localStorage instead (apps/web/lib/desktop-notifications-storage.ts),
-  scoped by tenant, next to the permission it can only ever describe
-  locally.
+  why: native browser notifications (the OS banner for a background tab) are
+  not in here. `Notification.permission` is per origin and per browser:
+  granting it on a laptop says nothing about a phone, and a synced "on" from
+  the database would claim a state that browser has never agreed to. That
+  preference lives in the browser's own localStorage instead
+  (apps/web/lib/desktop-notifications-storage.ts), scoped by tenant.
 */
 
 export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
-  // App defaults match the old plain booleans; email/WebEx start off for
-  // everyone until turned on, same as every other channel in this file.
+  // why: app defaults match the old plain booleans. Email and WebEx start
+  // off for everyone until turned on.
   runStarted: { app: false, email: false, webex: false },
   runFinished: { app: true, email: false, webex: false },
   runFailed: { app: true, email: false, webex: false },
   agentEditedByOthers: { app: true, email: false, webex: false },
-  // Off for everyone until turned on by hand — an approval or question
-  // already shows in the app regardless, so this is purely "also page me".
+  // why: off until turned on by hand. An approval or question already shows
+  // in the app regardless, so this is purely "also page me".
   approvalNeeded: { email: false, webex: false },
   questionAsked: { email: false, webex: false },
   batchStarted: { app: false, email: false, webex: false },
@@ -224,13 +202,11 @@ export const DEFAULT_NOTIFICATION_PREFS: NotificationPrefs = {
 };
 
 /**
- * Whether a category is wanted, on the App channel, when nobody has said
- * otherwise. Email and WebEx have no such default — they start off for
+ * invariant: the App channel's default only. Email and WebEx start off for
  * every category, every connector, until someone turns one on.
  *
- * 'other' is OFF even on App: it is the uncurated majority — every act tool
- * with no declared outcome — and switching it on is one control for
- * somebody who wants everything. Defaulting it on would bury the five
+ * why: 'other' is off even on App. It is the uncurated majority, every act
+ * tool with no declared outcome, and defaulting it on would bury the five
  * categories that carry a real sentence under a hundred that say "ran a
  * tool".
  */
@@ -238,15 +214,10 @@ export function defaultForCategory(category: string): boolean {
   return category !== 'other';
 }
 
-/** The three channels' defaults for one category, before anyone has chosen. */
 function defaultDelivery(category: string): DeliveryPrefs {
   return { app: defaultForCategory(category), email: false, webex: false };
 }
 
-/**
- * The effective app/email/webex delivery for one connector's category —
- * defaults filled in wherever the person hasn't chosen.
- */
 export function deliveryForCategory(
   prefs: NotificationPrefs,
   connector: string | null,
@@ -256,7 +227,6 @@ export function deliveryForCategory(
   return stored ?? defaultDelivery(category);
 }
 
-/** Does this person want to hear about this category of act, on this channel? */
 export function wantsAct(
   prefs: NotificationPrefs,
   connector: string | null,
@@ -267,11 +237,9 @@ export function wantsAct(
 }
 
 /**
- * The delivery that actually applies to one run/edit event — the agent's
- * own override when it set one for this event, otherwise the general
- * preference. `agentId` is optional because not every caller has one yet
- * (a run whose agent was deleted mid-flight, a path with no agent context
- * at all); no id or no override both mean "just the general preference".
+ * invariant: no `agentId` (a run whose agent was deleted mid-flight, a path
+ * with no agent context at all) and no override both mean the general
+ * preference.
  */
 export function effectiveDelivery(
   prefs: NotificationPrefs,
@@ -282,20 +250,18 @@ export function effectiveDelivery(
   return override ?? prefs[key];
 }
 
-/** The three batch-job events, in the order a preferences page lists them. */
+/** invariant: in the order a preferences page lists them. */
 export const BATCH_EVENTS = ['batchStarted', 'batchFinished', 'batchFailed'] as const;
 export type BatchEvent = (typeof BATCH_EVENTS)[number];
 
 /**
- * Which batch event a batch's terminal status is news for. 'partial' counts
- * as finished, not failed: the batch did its job for most of its items,
- * and the failed count is in the notification either way.
+ * why: 'partial' counts as finished, not failed. The batch did its job for
+ * most of its items, and the failed count is in the notification either way.
  */
 export function batchEventForStatus(status: string): 'batchFinished' | 'batchFailed' {
   return status === 'failed' ? 'batchFailed' : 'batchFinished';
 }
 
-/** Same idea as `effectiveDelivery`, for the two pause events. */
 export function effectivePauseDelivery(
   prefs: NotificationPrefs,
   agentId: string | null | undefined,
@@ -310,15 +276,11 @@ function boolOr(current: unknown, fallback: boolean): boolean {
 }
 
 /**
- * One channel triple, with anything unrecognized falling back per-key.
- *
- * A bare boolean is also accepted, and treated as the App channel alone
- * (email/webex default to off, same as they would for a fresh entry):
+ * why: a bare boolean is accepted as the App channel alone.
  * `runStarted`/`runFinished`/`runFailed`/`agentEditedByOthers` and every
- * `acts[connector][category]` entry used to BE a plain boolean before this
- * shape existed, so a person's saved "off" from before that migration must
- * still read as off, not silently reset to the default the moment they
- * load this page again.
+ * `acts[connector][category]` entry were plain booleans before this shape
+ * existed, so a person's saved "off" from then must still read as off, not
+ * reset to the default.
  */
 function deliveryPrefs(current: unknown, fallback: DeliveryPrefs): DeliveryPrefs {
   if (typeof current === 'boolean') return { ...fallback, app: current };
@@ -340,7 +302,6 @@ function pauseDeliveryPrefs(current: unknown, fallback: PauseDeliveryPrefs): Pau
   };
 }
 
-/** connector → category → DeliveryPrefs, dropping anything malformed. */
 function actsMap(current: unknown): Record<string, Record<string, DeliveryPrefs>> {
   if (typeof current !== 'object' || current === null || Array.isArray(current)) return {};
   const out: Record<string, Record<string, DeliveryPrefs>> = {};
@@ -350,10 +311,10 @@ function actsMap(current: unknown): Record<string, Record<string, DeliveryPrefs>
     }
     const inner: Record<string, DeliveryPrefs> = {};
     for (const [category, entry] of Object.entries(categories)) {
-      // A boolean is the pre-migration shape (see deliveryPrefs) and a real
-      // choice someone made — kept. Anything else that isn't a valid triple
-      // was never a real choice, and storing one anyway would invent a
-      // preference nobody set, so THAT is dropped rather than defaulted.
+      // why: a boolean is the pre-migration shape (see deliveryPrefs) and a
+      // real choice someone made, so it is kept. Anything else that is not a
+      // valid triple was never a real choice, and defaulting it would invent
+      // a preference nobody set.
       const isBoolean = typeof entry === 'boolean';
       if (!isBoolean && (typeof entry !== 'object' || entry === null || Array.isArray(entry))) {
         continue;
@@ -365,7 +326,6 @@ function actsMap(current: unknown): Record<string, Record<string, DeliveryPrefs>
   return out;
 }
 
-/** One agent's override — every key optional, dropped rather than defaulted when malformed. */
 function agentOverrideOf(entry: unknown): AgentNotificationOverride | null {
   if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) return null;
   const raw: Record<string, unknown> = { ...entry };
@@ -383,11 +343,10 @@ function agentOverrideOf(entry: unknown): AgentNotificationOverride | null {
       out[key] = pauseDeliveryPrefs(value, DEFAULT_NOTIFICATION_PREFS[key]);
     }
   }
-  // An override with nothing valid in it isn't an override at all.
+  // why: an override with nothing valid in it is not an override at all.
   return Object.keys(out).length > 0 ? out : null;
 }
 
-/** agentId → override, dropping any agent id whose entry has nothing usable. */
 function agentOverridesMap(current: unknown): Record<string, AgentNotificationOverride> {
   if (typeof current !== 'object' || current === null || Array.isArray(current)) return {};
   const out: Record<string, AgentNotificationOverride> = {};
@@ -398,7 +357,6 @@ function agentOverridesMap(current: unknown): Record<string, AgentNotificationOv
   return out;
 }
 
-/** Parse a stored value into the typed shape, defaults filling any gap. */
 export function parseNotificationPrefs(stored: unknown): NotificationPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_NOTIFICATION_PREFS;
@@ -449,16 +407,12 @@ export function parseNotificationPrefs(stored: unknown): NotificationPrefs {
   };
 }
 
-/** A patch of one preferences document, or why it was refused. */
 export type PrefsPatch<T> = { ok: true; patch: Partial<T> } | { ok: false; error: string };
 
 /**
- * A change to some fields of one preferences document (PATCH
- * /api/preferences): the fields sent, each normalised exactly as a whole
- * document would be (`parse` falls an unrecognised value back to its
- * default), and nothing else. A field the document does not have is
- * refused rather than dropped, and so is an empty patch: either is a
- * caller's mistake, and silently saving nothing would look like success.
+ * why: a field the document does not have is refused rather than dropped,
+ * and so is an empty patch. Either is a caller's mistake, and silently
+ * saving nothing would look like success.
  */
 function parsePrefsPatch<T extends object>(
   raw: unknown,
@@ -480,7 +434,6 @@ function parsePrefsPatch<T extends object>(
   return { ok: true, patch };
 }
 
-/** Some notification preferences (see parsePrefsPatch). */
 export function parseNotificationPatch(raw: unknown): PrefsPatch<NotificationPrefs> {
   return parsePrefsPatch(
     raw,
@@ -491,28 +444,25 @@ export function parseNotificationPatch(raw: unknown): PrefsPatch<NotificationPre
 }
 
 /**
- * The connectors a person has added to their own connectors page.
- *
- * A second key rather than a field on the notification preferences: they are
- * read on different pages by different code, and one growing JSON blob would
- * mean the notification worker parsing catalog choices it has no use for.
+ * why: a second key rather than a field on the notification preferences.
+ * They are read on different pages by different code, and one growing JSON
+ * blob would mean the notification worker parsing catalog choices it has no
+ * use for.
  */
 export const CONNECTORS_KEY = 'connectors';
 
 export interface ConnectorPrefs {
   /**
-   * Capability keys the person chose to show on their connectors page.
-   * A layout preference and nothing more: it never widens or narrows which
-   * tools register — that is provisioning and org policy — so a person who
-   * connected something without "adding" it keeps their tools, and the page
-   * shows the card anyway (added ∪ connected).
+   * invariant: capability keys, and a layout preference only. It never
+   * widens or narrows which tools register (that is provisioning and org
+   * policy), so a person who connected something without adding it keeps
+   * their tools, and the page shows the card anyway (added ∪ connected).
    */
   added: string[];
 }
 
 export const DEFAULT_CONNECTOR_PREFS: ConnectorPrefs = { added: [] };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseConnectorPrefs(stored: unknown): ConnectorPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_CONNECTOR_PREFS;
@@ -528,50 +478,43 @@ export function parseConnectorPrefs(stored: unknown): ConnectorPrefs {
 }
 
 /**
- * Which look the UI renders in — a third scope, next to notifications and
- * connectors, for the same reason CONNECTORS_KEY is its own key rather than
- * a field on NotificationPrefs: read by different code (the theme script
- * that runs before first paint, rather than the notification worker), so
- * one growing JSON blob would mean that code parsing preferences it has no
- * use for.
+ * why: its own key for the same reason as CONNECTORS_KEY. The theme script
+ * that runs before first paint reads it, and has no use for the other
+ * preferences.
  */
 export const THEME_KEY = 'theme';
 
 /**
- * 'auto' follows the browser's `prefers-color-scheme` and updates live if it
- * changes (a laptop's scheduled night mode, say); 'light'/'dark' pin the UI
- * regardless of the system setting.
+ * invariant: 'auto' follows the browser's `prefers-color-scheme` and updates
+ * live if it changes (a laptop's scheduled night mode, say); 'light'/'dark'
+ * pin the UI regardless of the system setting.
  */
 export type ThemeMode = 'auto' | 'light' | 'dark';
 
 export interface ThemePrefs {
   mode: ThemeMode;
   /**
-   * Off by default: a fenced code block is already legible without a
-   * gutter, and turning it on for everyone would print a column of digits
-   * across every short snippet a reply happens to include. The gutter is
-   * pure CSS (a counter, incremented per line) rather than text the
-   * markup carries, so it never rides along when a block's code is
-   * copied — see apps/web/app/(app)/chat/_components/markdown.tsx.
+   * why: off by default. A fenced code block is already legible without a
+   * gutter, and on for everyone would print a column of digits across every
+   * short snippet.
+   *
+   * invariant: the gutter is pure CSS (a counter, incremented per line), not
+   * text in the markup, so it is never copied with a block's code. See
+   * apps/web/app/(app)/chat/_components/markdown.tsx.
    */
   codeLineNumbers: boolean;
-  /**
-   * VS Code themes this person imported (code-themes.ts), beside the
-   * organization's and the predefined ones. Empty by default.
-   */
   codeThemes: ImportedCodeTheme[];
   /**
-   * The theme code is drawn in on a light page and on a dark one:
-   * `builtin:<id>` for a predefined theme, `org:<id>` for one of the
-   * organization's, `own:<id>` for one of `codeThemes`. Null, the default, follows the organization's default
-   * for that scheme, as does a pick whose theme has since been deleted.
+   * invariant: `builtin:<id>` for a predefined theme, `org:<id>` for one of
+   * the organization's, `own:<id>` for one of `codeThemes`. Null follows the
+   * organization's default for that scheme, as does a pick whose theme has
+   * since been deleted.
    */
   lightCodeTheme: string | null;
   darkCodeTheme: string | null;
   /**
-   * A different theme for files of some extensions (`.sql` in one theme,
-   * the rest in the usual one), each named as a pick is. Empty by
-   * default; the organization's rules apply where these say nothing.
+   * invariant: each theme is named as a pick is. The organization's rules
+   * apply where these say nothing.
    */
   codeThemeRules: CodeThemeRule[];
 }
@@ -585,7 +528,6 @@ export const DEFAULT_THEME_PREFS: ThemePrefs = {
   codeThemeRules: [],
 };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is 'auto'/off. */
 export function parseThemePrefs(stored: unknown): ThemePrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_THEME_PREFS;
@@ -603,48 +545,45 @@ export function parseThemePrefs(stored: unknown): ThemePrefs {
 }
 
 /**
- * How the chat sounds to this person — a fourth scope, for the same reason
- * as the others: the chat page reads it on every load and the preferences
- * page writes it, and neither has any use for the notification grid.
+ * why: its own key, as the others are. The chat page reads it on every load
+ * and the preferences page writes it, and neither has any use for the
+ * notification grid.
  *
- * Only ever consulted when the org has a voice service configured; an
- * unconfigured org stores nothing and shows nothing. The voice id is the
- * vendor's (`en-US-JennyNeural`) and is checked against the org's live
- * voice list where it is used, never here — a voice the vendor retired
- * simply falls back to the org default.
+ * invariant: only consulted when the org has a voice service configured.
+ * The voice id is the vendor's (`en-US-JennyNeural`) and is checked against
+ * the org's live voice list where it is used, never here: a voice the
+ * vendor retired falls back to the org default.
  */
 export const VOICE_KEY = 'voice';
 
 export interface VoicePrefs {
-  /** A vendor voice id; null means the org's default voice. */
+  /** invariant: a vendor voice id; null means the org's default voice. */
   voice: string | null;
-  /** 1 is the voice's natural pace; kept within 0.5–2. */
+  /** invariant: 1 is the voice's natural pace; kept within 0.5–2. */
   rate: number;
-  /** Read every reply aloud as it arrives, without pressing anything. */
   autoPlay: boolean;
   /**
-   * The language replies are spoken in, and the one voice mode listens for
-   * when it is not detecting; null means the org's default.
+   * invariant: the language replies are spoken in, and the one voice mode
+   * listens for when it is not detecting; null means the org's default.
    */
   locale: string | null;
   /**
-   * Hear which language was spoken rather than assume `locale`: an
-   * utterance in any language comes back as said. On by default, so nobody
-   * has to name their language before they can be understood; off pins
-   * recognition to `locale`, for a vendor or a room where detection
-   * misfires.
+   * why: on by default, so nobody has to name their language before they
+   * can be understood. Off pins recognition to `locale`, for a vendor or a
+   * room where detection misfires.
    */
   detectLanguage: boolean;
   /**
-   * Voice mode as a walkie-talkie: a press starts a recording and a press
-   * ends it, instead of the microphone deciding from a pause. Off by
-   * default; for people whose pauses mid-thought were being sent as
-   * messages, and for noisy rooms.
+   * invariant: a press starts a recording and a press ends it, instead of
+   * the microphone deciding from a pause.
+   *
+   * why: for people whose pauses mid-thought were being sent as messages,
+   * and for noisy rooms.
    */
   pushToTalk: boolean;
-  /** The colour of the assistant's wave — a reply being read: a rainbow, or one hue. */
+  /** invariant: the colour of the assistant's wave, drawn while a reply is read. */
   accent: VoiceAccent;
-  /** The colour of the person's own wave — listening, dictating — distinct from the assistant's. */
+  /** invariant: the colour of the person's own wave, drawn while listening or dictating. */
   userAccent: VoiceAccent;
 }
 
@@ -665,7 +604,6 @@ export const DEFAULT_VOICE_PREFS: VoicePrefs = {
 export const MIN_VOICE_RATE = 0.5;
 export const MAX_VOICE_RATE = 2;
 
-/** A vendor voice id as stored: letters, digits, dashes and underscores only. */
 function voiceIdOr(value: unknown, fallback: string | null): string | null {
   if (value === null) return null;
   if (typeof value !== 'string') return fallback;
@@ -673,7 +611,6 @@ function voiceIdOr(value: unknown, fallback: string | null): string | null {
   return trimmed && /^[A-Za-z0-9_-]{1,120}$/.test(trimmed) ? trimmed : fallback;
 }
 
-/** A BCP-47 tag such as `en-US`, canonicalised; anything else is the fallback. */
 function localeOr(value: unknown, fallback: string | null): string | null {
   if (value === null) return null;
   if (typeof value !== 'string') return fallback;
@@ -690,7 +627,6 @@ function rateOr(value: unknown, fallback: number): number {
   return Math.min(MAX_VOICE_RATE, Math.max(MIN_VOICE_RATE, Math.round(value * 100) / 100));
 }
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseVoicePrefs(stored: unknown): VoicePrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_VOICE_PREFS;
@@ -709,12 +645,11 @@ export function parseVoicePrefs(stored: unknown): VoicePrefs {
 }
 
 /**
- * Which image generation model a person's chats draw with, when the org has
- * several (the model rows whose API surface is an image one). A model row
- * id; null means "no preference" and the chat takes the org's first image
- * model by name. Checked against the org's live image models where it is
- * used, never here — a model the admin has since disabled or removed just
- * falls back to the first, so a stale pick can never block a picture.
+ * invariant: a model row id; null means no preference, and the chat takes
+ * the org's first image model by name. Checked against the org's live image
+ * models where it is used, never here: a model the admin has since disabled
+ * or removed falls back to the first, so a stale pick can never block a
+ * picture.
  */
 export const IMAGE_KEY = 'image';
 
@@ -724,7 +659,6 @@ export interface ImagePrefs {
 
 export const DEFAULT_IMAGE_PREFS: ImagePrefs = { modelId: null };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseImagePrefs(stored: unknown): ImagePrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_IMAGE_PREFS;
@@ -739,12 +673,11 @@ export function parseImagePrefs(stored: unknown): ImagePrefs {
 }
 
 /**
- * Which model a person's new chats start on, when the org offers several.
- * A model row id; null means "no preference" and a new chat takes the
- * organization's default. A space with a model of its own comes first
- * (a chat space or a code space); this is what its chats fall back to.
+ * invariant: a model row id; null means no preference, and a new chat takes
+ * the organization's default. A space with a model of its own (a chat space
+ * or a code space) comes first; this is what its chats fall back to.
  * Checked against the org's live chat models where it is used, never here:
- * a model the admin has since disabled just falls back to the default.
+ * a model the admin has since disabled falls back to the default.
  */
 export const CHAT_MODEL_KEY = 'chat_model';
 
@@ -754,18 +687,16 @@ export interface ChatModelPrefs {
 
 export const DEFAULT_CHAT_MODEL_PREFS: ChatModelPrefs = { modelId: null };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseChatModelPrefs(stored: unknown): ChatModelPrefs {
   return parseImagePrefs(stored);
 }
 
 /**
- * Which model a person's new chats in a code space start on, when the
- * org offers several. A model row id; null means "no preference": the
- * chat then takes the person's preferred chat model (CHAT_MODEL_KEY), else
- * the organization's default. A code space with a model of its own
- * comes first. Checked against the org's live chat models where it is
- * used, never here.
+ * invariant: a model row id; null means no preference, and a new chat in a
+ * code space takes the person's preferred chat model (CHAT_MODEL_KEY), else
+ * the organization's default. A code space with a model of its own comes
+ * first. Checked against the org's live chat models where it is used, never
+ * here.
  */
 export const CODE_MODEL_KEY = 'code_model';
 
@@ -775,31 +706,24 @@ export interface CodeModelPrefs {
 
 export const DEFAULT_CODE_MODEL_PREFS: CodeModelPrefs = { modelId: null };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseCodeModelPrefs(stored: unknown): CodeModelPrefs {
   return parseImagePrefs(stored);
 }
 
 /**
- * Whether the coach marks — the guided tours that walk somebody through a
- * workflow (apps/web/lib/coach-marks) — may start on their own when this
- * person lands on a page with one they have not seen. A fifth scope, read
- * by the tenant layout on every page and written from the Tutorials page
- * and the tour card's own "Don't show tutorials". Off never hides a tour
- * the person starts by hand; it only stops them appearing unasked. Which
+ * invariant: off never hides a tour the person starts by hand
+ * (apps/web/lib/coach-marks); it only stops tours appearing unasked. Which
  * tours they have seen is not a preference but a record, and lives in
  * `coach_mark_progress`.
  */
 export const COACH_MARKS_KEY = 'coach_marks';
 
 export interface CoachMarkPrefs {
-  /** Tours may appear unasked on a page whose tour this person has not seen. */
   autoStart: boolean;
 }
 
 export const DEFAULT_COACH_MARK_PREFS: CoachMarkPrefs = { autoStart: true };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseCoachMarkPrefs(stored: unknown): CoachMarkPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_COACH_MARK_PREFS;
@@ -809,21 +733,19 @@ export function parseCoachMarkPrefs(stored: unknown): CoachMarkPrefs {
 }
 
 /**
- * What a chat in a code space does, unasked, about the pull requests it
- * opens (apps/web/lib/code/pr-tools.ts). Watching is on by default: the
- * chat subscribes to the pull request's pipeline and says how it ended.
- * Fixing is off by default: a failed pipeline is reported, and the chat
- * changes nothing until the person says so; on, it may push a fix to the
- * pull request's own branch. Neither ever merges anything, and what a
- * person tells a chat about one pull request ("watch this one", "leave
- * the pipeline alone here") comes before both.
+ * invariant: what a chat in a code space does, unasked, about the pull
+ * requests it opens (apps/web/lib/code/pr-tools.ts). Watching subscribes
+ * the chat to the pull request's pipeline and says how it ended. Without
+ * fixing, a failed pipeline is reported and the chat changes nothing until
+ * the person says so; with it, the chat may push a fix to the pull
+ * request's own branch. Neither ever merges anything, and what a person
+ * tells a chat about one pull request ("watch this one", "leave the
+ * pipeline alone here") comes before both.
  */
 export const CODE_WATCH_KEY = 'code_watch';
 
 export interface CodeWatchPrefs {
-  /** A chat watches the pipeline of a pull request it opens, without being asked. */
   watchPipelines: boolean;
-  /** A chat may fix a failing pipeline on a pull request it watches, without being asked. */
   fixFailures: boolean;
 }
 
@@ -832,7 +754,6 @@ export const DEFAULT_CODE_WATCH_PREFS: CodeWatchPrefs = {
   fixFailures: false,
 };
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseCodeWatchPrefs(stored: unknown): CodeWatchPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_CODE_WATCH_PREFS;
@@ -845,25 +766,23 @@ export function parseCodeWatchPrefs(stored: unknown): CodeWatchPrefs {
 }
 
 /**
- * Whether a person's chats are archived on their own once they have sat
- * untouched for a while. Off (null) by default: archiving hides a chat from
- * the list, so it has to be a choice someone makes, not something that
- * happens to them. Archiving is reversible — unarchive brings the chat back
- * with its messages — which is why the sweep can act on it without asking.
+ * why: off (null) by default. Archiving hides a chat from the list, so it
+ * has to be a choice someone makes, not something that happens to them.
+ * Archiving is reversible (unarchive brings the chat back with its
+ * messages), which is why the sweep can act on it without asking.
  */
 export const CHAT_ARCHIVE_KEY = 'chat_archive';
 
-/** The longest idle period a person can pick; past this, retention decides. */
+/** invariant: the longest idle period a person can pick, in days; past this, retention decides. */
 export const CHAT_ARCHIVE_MAX_DAYS = 3_650;
 
 export interface ChatArchivePrefs {
-  /** Days a chat may go untouched before it is archived. Null = never. */
+  /** invariant: days a chat may go untouched before it is archived; null means never. */
   afterDays: number | null;
 }
 
 export const DEFAULT_CHAT_ARCHIVE_PREFS: ChatArchivePrefs = { afterDays: null };
 
-/** A whole number of days a person can choose: 1 up to the ceiling. */
 export function isChatArchiveDays(value: unknown): value is number {
   return (
     typeof value === 'number' &&
@@ -873,7 +792,6 @@ export function isChatArchiveDays(value: unknown): value is number {
   );
 }
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseChatArchivePrefs(stored: unknown): ChatArchivePrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_CHAT_ARCHIVE_PREFS;
@@ -883,11 +801,13 @@ export function parseChatArchivePrefs(stored: unknown): ChatArchivePrefs {
 }
 
 /**
- * The idle period the sweep actually applies. The org's chat retention is a
- * ceiling: with a retention window set, the person's number is capped at it,
- * so a chat is archived before the org would prune it, never after. Retention
- * of 0 (keep everything) caps nothing. Read at sweep time, so lowering the
- * org's retention later takes effect without touching anyone's preference.
+ * invariant: the org's chat retention is a ceiling. With a retention window
+ * set, the person's number is capped at it, so a chat is archived before
+ * the org would prune it, never after. Retention of 0 (keep everything)
+ * caps nothing.
+ *
+ * why: read at sweep time, so lowering the org's retention later takes
+ * effect without touching anyone's preference.
  */
 export function effectiveArchiveDays(
   prefs: ChatArchivePrefs,
@@ -897,40 +817,35 @@ export function effectiveArchiveDays(
   return orgRetentionDays > 0 ? Math.min(prefs.afterDays, orgRetentionDays) : prefs.afterDays;
 }
 
-/**
- * A person's Home briefing: what changed in their tools, written for them
- * in the background twice a day. On by default; a person turns it off
- * here, moves its two times, and leaves out connectors they would rather
- * it did not read.
- */
 export const BRIEFING_KEY = 'briefing';
 
-/** The last minute of a day, counted from midnight. */
 const LAST_MINUTE_OF_DAY = 24 * 60 - 1;
 
 export interface BriefingPrefs {
   enabled: boolean;
-  /** When the morning one is written: minutes after midnight, in `timeZone`. */
+  /** invariant: minutes after midnight, in `timeZone`. */
   morningAt: number;
-  /** When the afternoon one is written, likewise. */
+  /** invariant: minutes after midnight, in `timeZone`. */
   afternoonAt: number;
-  /** Monday to Friday only. */
   weekdaysOnly: boolean;
   /**
-   * The hours the person is at work, as minutes after midnight in
-   * `timeZone`: the stretch of the day Home draws their meetings in, and
-   * what a briefing is told their day is.
+   * invariant: the hours the person is at work, as minutes after midnight
+   * in `timeZone`. Home draws their meetings in this stretch of the day,
+   * and a briefing is told it is their day.
    */
   activeFrom: number;
   activeTo: number;
   /**
-   * The zone the times are read in. Null until a browser of theirs
-   * has said where they are; the organization's zone stands in until then.
+   * invariant: the zone the times are read in. Null until a browser of
+   * theirs has said where they are; the organization's zone stands in until
+   * then.
    */
   timeZone: string | null;
   /**
-   * Connectors left out, by capability key. The ones left out rather than
-   * the ones included, so a connector added later is in without asking.
+   * invariant: capability keys.
+   *
+   * why: the ones left out rather than the ones included, so a connector
+   * added later is in without asking.
    */
   excludedConnectors: string[];
 }
@@ -946,7 +861,6 @@ export const DEFAULT_BRIEFING_PREFS: BriefingPrefs = {
   excludedConnectors: [],
 };
 
-/** A time of day a person can choose: a whole minute, midnight to 23:59. */
 export function isMinuteOfDay(value: unknown): value is number {
   return (
     typeof value === 'number' &&
@@ -956,7 +870,6 @@ export function isMinuteOfDay(value: unknown): value is number {
   );
 }
 
-/** Whether `Intl` knows this zone name. */
 function isZoneName(value: unknown): value is string {
   if (typeof value !== 'string' || value.length === 0) return false;
   try {
@@ -967,7 +880,6 @@ function isZoneName(value: unknown): value is string {
   }
 }
 
-/** Survives whatever jsonb hands back; anything unrecognisable is the default. */
 export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
   if (typeof stored !== 'object' || stored === null || Array.isArray(stored)) {
     return DEFAULT_BRIEFING_PREFS;
@@ -985,7 +897,6 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
       ? raw.afternoonAt
       : DEFAULT_BRIEFING_PREFS.afternoonAt,
     weekdaysOnly: boolOr(raw.weekdaysOnly, DEFAULT_BRIEFING_PREFS.weekdaysOnly),
-    // Hours that do not make a day (the end at or before the start) are the default ones.
     ...(isMinuteOfDay(raw.activeFrom) &&
     isMinuteOfDay(raw.activeTo) &&
     raw.activeFrom < raw.activeTo
@@ -1000,10 +911,9 @@ export function parseBriefingPrefs(stored: unknown): BriefingPrefs {
 }
 
 /**
- * Some briefing preferences (see parsePrefsPatch). A time that is not a
- * minute of the day, or a zone nobody knows, is refused rather than parsed
- * down to the default: the person would be told it saved and be briefed
- * at some other hour.
+ * why: a time that is not a minute of the day, or a zone nobody knows, is
+ * refused rather than parsed down to the default. The person would be told
+ * it saved and be briefed at some other hour.
  */
 export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
   const parsed = parsePrefsPatch(
@@ -1020,8 +930,8 @@ export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
       return { ok: false, error: `briefing.${key} must be minutes after midnight, 0 to 1439` };
     }
   }
-  // The two ends of the day are saved together or not at all: one alone
-  // could land on the wrong side of the one already stored.
+  // why: the two ends of the day are saved together or not at all. One
+  // alone could land on the wrong side of the one already stored.
   const from = sent('activeFrom');
   const to = sent('activeTo');
   if ('activeFrom' in parsed.patch !== 'activeTo' in parsed.patch) {
@@ -1036,22 +946,18 @@ export function parseBriefingPatch(raw: unknown): PrefsPatch<BriefingPrefs> {
   return parsed;
 }
 
-/** Some theme preferences (see parsePrefsPatch). */
 export function parseThemePatch(raw: unknown): PrefsPatch<ThemePrefs> {
   return parsePrefsPatch(raw, DEFAULT_THEME_PREFS, parseThemePrefs, 'theme preference');
 }
 
-/** Some voice preferences (see parsePrefsPatch). */
 export function parseVoicePatch(raw: unknown): PrefsPatch<VoicePrefs> {
   return parsePrefsPatch(raw, DEFAULT_VOICE_PREFS, parseVoicePrefs, 'voice preference');
 }
 
-/** Some image preferences (see parsePrefsPatch). */
 export function parseImagePatch(raw: unknown): PrefsPatch<ImagePrefs> {
   return parsePrefsPatch(raw, DEFAULT_IMAGE_PREFS, parseImagePrefs, 'image preference');
 }
 
-/** Some chat model preferences (see parsePrefsPatch). */
 export function parseChatModelPatch(raw: unknown): PrefsPatch<ChatModelPrefs> {
   return parsePrefsPatch(
     raw,
@@ -1061,7 +967,6 @@ export function parseChatModelPatch(raw: unknown): PrefsPatch<ChatModelPrefs> {
   );
 }
 
-/** Some code space model preferences (see parsePrefsPatch). */
 export function parseCodeModelPatch(raw: unknown): PrefsPatch<CodeModelPrefs> {
   return parsePrefsPatch(
     raw,
@@ -1071,12 +976,10 @@ export function parseCodeModelPatch(raw: unknown): PrefsPatch<CodeModelPrefs> {
   );
 }
 
-/** Some tour preferences (see parsePrefsPatch). */
 export function parseCoachMarkPatch(raw: unknown): PrefsPatch<CoachMarkPrefs> {
   return parsePrefsPatch(raw, DEFAULT_COACH_MARK_PREFS, parseCoachMarkPrefs, 'tour preference');
 }
 
-/** Some pull request watching preferences (see parsePrefsPatch). */
 export function parseCodeWatchPatch(raw: unknown): PrefsPatch<CodeWatchPrefs> {
   return parsePrefsPatch(
     raw,
@@ -1087,10 +990,10 @@ export function parseCodeWatchPatch(raw: unknown): PrefsPatch<CodeWatchPrefs> {
 }
 
 /**
- * Some chat archive preferences (see parsePrefsPatch). Unlike the others a
- * window that is not a whole number of days is refused rather than parsed
- * down to never: the person can see the number is wrong, and silently
- * saving something else would leave them thinking it took.
+ * why: unlike the others, a window that is not a whole number of days is
+ * refused rather than parsed down to never. The person can see the number
+ * is wrong, and silently saving something else would leave them thinking
+ * it took.
  */
 export function parseChatArchivePatch(raw: unknown): PrefsPatch<ChatArchivePrefs> {
   const parsed = parsePrefsPatch(

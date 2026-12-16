@@ -15,7 +15,6 @@
     "test": "node scripts/test-db.mjs up && pnpm -r --no-sort --if-present test",
     "changelog": "node scripts/changelog.mjs",
     "code-audit": "node scripts/audit/audit.mjs",
-    "comment-tags:baseline": "node scripts/eslint-rules/comment-tags-baseline.mjs",
     "code-audit:lint": "node scripts/audit/lint.mjs",
     "test:db": "node scripts/test-db.mjs",
     "release-version": "node scripts/release-version.mjs"

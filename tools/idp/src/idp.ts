@@ -1,35 +1,34 @@
 /**
- * What the identity provider CLI does (cli.ts is the terminal around it):
- * read the organization's OIDC record and change the fields named on the
- * command line, leaving the rest as stored.
+ * why: it exists for the lockout the web app cannot get itself out of:
+ * every change to the identity provider in the app needs an operator
+ * session, and a session needs a sign-in, so once the provider's client
+ * secret has expired (or the client was re-registered) nobody can sign in
+ * to replace it. Whoever holds the database URL and the deployment's
+ * encryption key can, from here.
  *
- * It exists for the lockout the web app cannot get itself out of: every
- * change to the identity provider in the app needs an operator session,
- * and a session needs a sign-in, so once the provider's client secret has
- * expired (or the client was re-registered) nobody can sign in to replace
- * it. Whoever holds the database URL and the deployment's encryption key
- * can, from here. Those two are the authority: this tool asks for nothing
- * else and is not part of any image.
+ * security: those two are the authority: this tool asks for nothing else
+ * and is not part of any image.
  *
- * It goes through the data store like every other script, and seals the
- * client secret with TOKEN_ENCRYPTION_KEY exactly as the app does, so the
- * app reads the new value on the next sign-in, with no restart.
+ * invariant: it goes through the data store like every other script, and
+ * seals the client secret with TOKEN_ENCRYPTION_KEY exactly as the app
+ * does, so the app reads the new value on the next sign-in, with no
+ * restart.
  */
 
 import { randomUUID } from 'node:crypto';
 import { AAD_PURPOSE, aadFor, decryptBoundValue, encrypt, type Keyring } from '@renkei/crypto';
 
-/** The same binding the web app seals and opens the client secret under (lib/tenant-operations.ts). */
+/** invariant: the same binding the web app seals and opens the client secret under (apps/web/lib/tenant-operations.ts). */
 const OIDC_SECRET_AAD = aadFor(AAD_PURPOSE.oidcClientSecret);
 import type { DataStore, OidcConfigRecord } from '@renkei/db';
 
-/** The fields a `set` may name. Absent means "leave as stored". */
+/** invariant: an absent field means "leave as stored". */
 export interface IdpChange {
   issuer?: string;
   clientId?: string;
-  /** The new client secret, in the clear; sealed before it is stored. */
+  /** invariant: in the clear here; sealed before it is stored. */
   clientSecret?: string;
-  /** null clears a claim field. */
+  /** invariant: null clears a claim field. */
   roleClaim?: string | null;
   operatorIdpValue?: string | null;
   userIdpValue?: string | null;
@@ -38,7 +37,7 @@ export interface IdpChange {
 
 export type Command =
   | { kind: 'show' }
-  /** `readSecret`: the command line asked for a new client secret, read apart from it. */
+  /** invariant: `readSecret` means the command line asked for a new client secret, read apart from it. */
   | { kind: 'set'; change: IdpChange; readSecret: boolean }
   | { kind: 'help' };
 
@@ -83,7 +82,7 @@ function isValueFlag(flag: string): flag is ValueFlag {
   return Object.hasOwn(VALUE_FLAGS, flag);
 }
 
-/** A problem with what was asked, in words for the terminal. */
+/** invariant: a problem with what was asked; its message is words for the terminal. */
 export class UsageError extends Error {}
 
 export function parseArgs(argv: readonly string[]): Command {
@@ -137,7 +136,7 @@ export function parseArgs(argv: readonly string[]): Command {
   return { kind: 'set', change, readSecret };
 }
 
-/** Sign-in fetches the issuer's discovery document, and only over public https. */
+/** why: sign-in fetches the issuer's discovery document, and only over public https. */
 function assertIssuer(issuer: string): void {
   let url: URL;
   try {
@@ -148,9 +147,7 @@ function assertIssuer(issuer: string): void {
   if (url.protocol !== 'https:') throw new UsageError('--issuer must be an https URL.');
 }
 
-/** What `show` prints: the record without its secret, and whether the secret still opens. */
 export interface IdpSummary extends Omit<OidcConfigRecord, 'clientSecret'> {
-  /** Whether this environment's key opens the stored client secret. */
   clientSecret: 'stored' | 'stored, but this TOKEN_ENCRYPTION_KEY does not open it';
 }
 
@@ -167,14 +164,13 @@ export async function showIdp(store: DataStore, keyring: Keyring): Promise<IdpSu
 }
 
 export type ApplyResult =
-  /** The fields that were written, by their option names' fields. */
   | { ok: true; changed: (keyof IdpChange)[]; summary: IdpSummary }
   | { ok: false; reason: 'not-configured' | 'empty-secret' };
 
 /**
- * Write the named fields. The record must exist: creating the first one is
- * first-run setup's job (/setup, with SETUP_SECRET), which also checks the
- * provider answers.
+ * invariant: the record must exist: creating the first one is first-run
+ * setup's job (/setup, with SETUP_SECRET), which also checks the provider
+ * answers.
  */
 export async function applyChange(
   store: DataStore,
@@ -208,11 +204,10 @@ export async function applyChange(
 
   if (changed.some((key) => key === 'issuer' || key === 'clientId' || key === 'clientSecret')) {
     await store.oidcConfig.save({
-      // Only used were the row missing; an existing row keeps its id.
+      // invariant: only used were the row missing; an existing row keeps its id.
       id: randomUUID(),
       issuer: change.issuer ?? existing.issuer,
       clientId: change.clientId ?? existing.clientId,
-      // The stored ciphertext goes back as it is when the secret is not changing.
       clientSecret:
         change.clientSecret !== undefined
           ? encrypt(change.clientSecret, keyring, OIDC_SECRET_AAD)
@@ -229,7 +224,6 @@ export async function applyChange(
   return { ok: true, changed, summary };
 }
 
-/** The summary as the lines `show` prints. */
 export function summaryLines(summary: IdpSummary): string[] {
   const or = (value: string | null, empty: string) => value ?? `(${empty})`;
   return [

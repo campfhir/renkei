@@ -3,15 +3,11 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { isRecord } from '@renkei/guards';
 
 /**
- * The bearer-authenticated JSON-over-HTTP shape every egress worker speaks
- * to the web app: a health check, a bearer check, one POST op per pathname
- * segment, a size-capped JSON body, and a top-level catch that never lets
- * an unhandled rejection hang a response. This file (plus a connector's own
- * `WorkerErrorType`/`statusForError`/`sendError`, kept local since the
- * error vocabulary differs per connector) was identical, function for
+ * why: extracted once this file had stayed identical, function for
  * function, across worker-mirth, worker-onbase, worker-admanager and
- * worker-fileshares — extracted once they'd proven it by staying that way
- * through four independent connectors.
+ * worker-fileshares. A connector's own
+ * `WorkerErrorType`/`statusForError`/`sendError` stay local, since the
+ * error vocabulary differs per connector.
  */
 
 export function sendJson(response: ServerResponse, status: number, body: unknown): void {
@@ -28,10 +24,9 @@ export function str(value: unknown): string {
 }
 
 /**
- * A bearer key with the name of the caller it was issued to. A worker that
- * tells its callers apart (the delegate: web, worker, agents) hands these
- * in; one that does not keeps passing plain strings, which carry the name
- * `default`.
+ * invariant: a worker that tells its callers apart (the delegate: web,
+ * worker, agents) hands these in; one that does not keeps passing plain
+ * strings, which carry the name `default`.
  */
 export interface NamedApiKey {
   name: string;
@@ -44,12 +39,6 @@ function namedKeyOf(entry: string | NamedApiKey): NamedApiKey {
   return typeof entry === 'string' ? { name: DEFAULT_CALLER, key: entry } : entry;
 }
 
-/**
- * Which configured key the request presented, by constant-time comparison
- * against every one of them, or null. The name tells a worker who is
- * calling; the key itself never travels further than this check.
- */
-/** The token after `Bearer ` (any case, any whitespace), or null when the header is not a bearer credential. */
 export function bearerToken(header: string | undefined): Buffer | null {
   if (!header) return null;
   const trimmed = header.trim();
@@ -58,6 +47,11 @@ export function bearerToken(header: string | undefined): Buffer | null {
   return token ? Buffer.from(token) : null;
 }
 
+/**
+ * security: the presented key is compared in constant time against every
+ * configured one. The name tells a worker who is calling; the key itself
+ * never travels further than this check.
+ */
 export function matchApiKey(
   request: IncomingMessage,
   keys: readonly (string | NamedApiKey)[]
@@ -69,7 +63,7 @@ export function matchApiKey(
   for (const entry of keys) {
     const named = namedKeyOf(entry);
     const configured = Buffer.from(named.key);
-    // Length is not secret (it leaks via the comparison anyway); the contents are.
+    // security: length is not secret (it leaks via the comparison anyway); the contents are.
     if (presented.length === configured.length && timingSafeEqual(presented, configured)) {
       matched ??= named;
     }
@@ -85,12 +79,14 @@ export function authorized(
 }
 
 /**
- * The bearer keys a worker's environment names, with their callers:
- * `${prefix}_API_KEYS` as `name=key,name=key` (one key per calling
- * process), and `${prefix}_API_KEY` as comma-separated keys that all carry
- * `defaultName` — the one-shared-key form every worker started with, kept
- * so an existing deployment keeps working. A name may appear more than
- * once (rotation overlap). Malformed entries are dropped, never widened.
+ * invariant: `${prefix}_API_KEYS` is `name=key,name=key` (one key per
+ * calling process); `${prefix}_API_KEY` is comma-separated keys that all
+ * carry `defaultName`. A name may appear more than once (rotation overlap).
+ *
+ * why: the one-shared-key form is what every worker started with, kept so
+ * an existing deployment keeps working.
+ *
+ * security: malformed entries are dropped, never widened.
  */
 export function parseNamedApiKeys(
   env: NodeJS.ProcessEnv,
@@ -111,7 +107,7 @@ export function parseNamedApiKeys(
   return out;
 }
 
-/** Read a request body up to `cap` bytes; null means the cap was exceeded. */
+/** invariant: null means the cap of `cap` bytes was exceeded. */
 export function readBody(request: IncomingMessage, cap: number): Promise<Buffer | null> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
@@ -131,20 +127,21 @@ export function readBody(request: IncomingMessage, cap: number): Promise<Buffer 
   });
 }
 
-/** The generic error tags every worker answers with; a connector's own
- *  `WorkerErrorType` is a superset that adds its domain-specific ones
- *  (`bad_credentials`, `no_instance`, `session_expired`, …). */
+/**
+ * invariant: a connector's own `WorkerErrorType` is a superset that adds
+ * its domain-specific ones (`bad_credentials`, `no_instance`,
+ * `session_expired`, …).
+ */
 export type GenericWorkerError =
   | 'bad_request'
   | 'unauthorized'
-  /** The key is good, but the caller it names may not run this op. */
+  /** invariant: the key is good, but the caller it names may not run this op. */
   | 'forbidden'
   | 'too_large'
   | 'unknown_operation'
   | 'method_not_allowed'
   | 'internal';
 
-/** Who is calling, as the matched bearer key says. */
 export interface CallContext {
   caller: string;
 }
@@ -164,29 +161,32 @@ export type JsonRpcHandler = (
 export interface CreateJsonRpcServerOptions {
   apiKeys: readonly (string | NamedApiKey)[];
   /**
-   * Whether the caller the matched key names may run this op; checked after
-   * the bearer check and before anything is read or dispatched (the raw
-   * handlers and the fallback included). Absent, every key runs every op.
+   * security: checked after the bearer check and before anything is read or
+   * dispatched (the raw handlers and the fallback included). Absent, every
+   * key runs every op.
    */
   allowOp?: (caller: string, op: string) => boolean;
-  /** Told of every refusal `allowOp` made, for the worker's own access record. */
+  /** invariant: told of every refusal `allowOp` made, for the worker's own access record. */
   onForbidden?: (caller: string, op: string) => void;
-  /** Per-connector: Mirth's bulk channel import needs far more room than a
-   *  typical op, so this stays a parameter rather than a shared constant. */
+  /**
+   * why: a parameter rather than a shared constant, since Mirth's bulk
+   * channel import needs far more room than a typical op.
+   */
   maxBodyBytes: number;
-  /** Keyed by the `/v1/<op>` pathname segment. */
+  /** invariant: keyed by the `/v1/<op>` pathname segment. */
   handlers: Record<string, JsonRpcHandler>;
   /**
-   * Ops whose body is not JSON — a streamed upload, a proxied request —
-   * keyed the same way, dispatched after the bearer check and before any
-   * body is read. The handler owns the request and the response.
+   * invariant: ops whose body is not JSON (a streamed upload, a proxied
+   * request), keyed the same way, dispatched after the bearer check and
+   * before any body is read. The handler owns the request and the response.
    */
   rawHandlers?: Record<string, RawHandler>;
   /**
-   * Called for an op neither map names, before `unknown_operation` — for a
-   * family of ops under one prefix (the delegate's `forward/<connector>/…`).
-   * The handler owns the request from here; it answers `unknown_operation`
-   * itself when the op is not one of its own.
+   * invariant: called for an op neither map names, before
+   * `unknown_operation`, for a family of ops under one prefix (the
+   * delegate's `forward/<connector>/…`). The handler owns the request from
+   * here; it answers `unknown_operation` itself when the op is not one of
+   * its own.
    */
   fallback?: (
     op: string,
@@ -195,28 +195,26 @@ export interface CreateJsonRpcServerOptions {
     context: CallContext
   ) => Promise<void>;
   /**
-   * Paths served BEFORE the bearer check, any method: for a route that
-   * carries its own credential in the path (the delegate's git proxy, whose
-   * tickets are single-grant and short-lived). The handler owns the whole
-   * request; nothing else on the server is reachable this way.
+   * security: paths served before the bearer check, any method, for a route
+   * that carries its own credential in the path (the delegate's git proxy,
+   * whose tickets are single-grant and short-lived). The handler owns the
+   * whole request; nothing else on the server is reachable this way.
    */
   openPrefixes?: readonly { prefix: string; handler: RawHandler }[];
-  /** The connector's own sendError — typed to its own (wider) WorkerErrorType,
-   *  which is always assignable here since it can handle every generic tag
-   *  this function ever passes plus its own domain-specific ones. */
+  /**
+   * invariant: the connector's own sendError, typed to its own (wider)
+   * WorkerErrorType. That is always assignable here, since it handles every
+   * generic tag this function passes plus its own domain-specific ones.
+   */
   sendError: (response: ServerResponse, type: GenericWorkerError, message?: string) => void;
-  /** Called (for logging) when a handler throws or rejects; the response is
-   *  still answered — 'internal' if nothing was sent yet, otherwise just
-   *  ended — regardless of what this does. */
+  /**
+   * invariant: called (for logging) when a handler throws or rejects.
+   * Whatever it does, the response is still answered: 'internal' if nothing
+   * was sent yet, otherwise just ended.
+   */
   onUnhandledError: (error: unknown) => void;
 }
 
-/**
- * The worker's whole HTTP surface: `GET /health`, then a bearer-checked
- * `POST /v1/<op>` dispatch to `handlers`, with a capped, JSON-parsed body.
- * `handlers` is the only connector-specific input — everything else here
- * is the shape every one of these processes shares.
- */
 export function createJsonRpcServer(options: CreateJsonRpcServerOptions): Server {
   async function handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? '/', 'http://worker.internal');
@@ -273,20 +271,21 @@ export function createJsonRpcServer(options: CreateJsonRpcServerOptions): Server
       }
     });
   });
-  // Idle keep-alive sockets are closed by the CALLER, never by this
+  // why: idle keep-alive sockets are closed by the caller, never by this
   // server. Node's default closes one after five seconds, and a caller
   // (undici, behind every process's fetch) that picks the socket up in
-  // that same instant gets its request back as a reset — "other side
-  // closed" — with nothing having reached a handler: the web app's pages
-  // read it as the delegate, or the sandbox, being unreachable. undici
-  // honours the Keep-Alive hint this sets and gives a socket up a second
-  // before it, so the race is gone rather than merely rarer.
+  // that same instant gets its request back as a reset ("other side
+  // closed") with nothing having reached a handler: the web app's pages
+  // read it as the delegate, or the sandbox, being unreachable.
+  //
+  // vendor: undici honours the Keep-Alive hint this sets and gives a socket
+  // up a second before it, so the race is gone rather than merely rarer.
   server.keepAliveTimeout = KEEP_ALIVE_TIMEOUT_MS;
-  // Must stay above keepAliveTimeout, or Node ends idle connections with
-  // a 408 before the keep-alive window has passed.
+  // vendor: must stay above keepAliveTimeout, or Node ends idle connections
+  // with a 408 before the keep-alive window has passed.
   server.headersTimeout = KEEP_ALIVE_TIMEOUT_MS + 1_000;
   return server;
 }
 
-/** How long this server keeps an idle connection, outlasting any caller's own keep-alive. */
+/** invariant: how long this server keeps an idle connection, outlasting any caller's own keep-alive. */
 export const KEEP_ALIVE_TIMEOUT_MS = 65_000;

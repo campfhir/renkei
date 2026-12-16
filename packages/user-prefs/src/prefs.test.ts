@@ -1,8 +1,7 @@
 /**
- * The precedence table, and the parser that has to survive whatever jsonb
- * hands back. Both matter for the same reason: preferences are applied at
- * WRITE time, so getting one wrong does not hide a notification — it means
- * the notification never existed and cannot be recovered by fixing the bug.
+ * why: preferences are applied at write time, so getting the precedence
+ * or the parser wrong does not hide a notification: the notification
+ * never existed and cannot be recovered by fixing the bug.
  */
 
 import {
@@ -67,8 +66,8 @@ describe('defaults', () => {
   });
 
   it('says no to "other" — the uncurated majority', () => {
-    // Every act tool with no declared outcome lands here. On by default it
-    // would bury the categories that carry a real sentence.
+    // why: every act tool with no declared outcome lands here. On by default
+    // it would bury the categories that carry a real sentence.
     expect(defaultForCategory('other')).toBe(false);
   });
 
@@ -98,7 +97,7 @@ describe('defaults', () => {
   it('opens a system notification in its source application until told otherwise', () => {
     expect(DEFAULT_NOTIFICATION_PREFS.openInSourceApp).toBe(true);
     expect(parseNotificationPrefs({ openInSourceApp: false }).openInSourceApp).toBe(false);
-    // Anything that is not a boolean was never a choice — the default holds.
+    // why: anything that is not a boolean was never a choice, so the default holds.
     expect(parseNotificationPrefs({ openInSourceApp: 'no' }).openInSourceApp).toBe(true);
   });
 
@@ -131,7 +130,7 @@ describe('deliveryForCategory / wantsAct', () => {
   });
 
   it('only applies a layer where it was actually set', () => {
-    // A grid entry for a DIFFERENT category must not shadow this one.
+    // invariant: a grid entry for a different category must not shadow this one.
     const p = prefs({ acts: { jira: { deleted: delivery({ app: false }) } } });
     expect(wantsAct(p, 'jira', 'created', 'app')).toBe(true);
   });
@@ -173,32 +172,27 @@ describe('parseNotificationPrefs', () => {
         empty: {},
       },
       toastCorner: 'top-left',
-      // A key from a build that still stored this — ignored, same as any
-      // other unrecognised property.
+      // why: a key an older build still stored; it is ignored like any other
+      // unrecognised property.
       tools: { jira_create_issue: true },
       unknownKey: 'ignored',
     });
-    // A bare boolean migrates to the App channel alone (see the dedicated
-    // migration test below).
     expect(parsed.runStarted).toEqual({ app: true, email: false, webex: false });
-    // A non-boolean, non-object value is not a preference; the default stands.
     expect(parsed.runFinished).toEqual({ app: true, email: false, webex: false });
     expect(parsed.approvalNeeded).toEqual({ email: true, webex: false });
-    // "bogus" isn't a valid {app,email,webex} triple, so it's dropped
-    // rather than invented as a default-valued entry.
+    // invariant: "bogus" is not a valid {app,email,webex} triple, so it is
+    // dropped rather than invented as a default-valued entry.
     expect(parsed.acts).toEqual({
       jira: { created: { app: false, email: true, webex: false } },
     });
-    // Only two corners exist; anything else means the default one.
+    // invariant: only two corners exist; anything else means the default one.
     expect(parsed.toastCorner).toBe('bottom-right');
-    // 'tools' is gone from the type entirely now — nothing to assert beyond
-    // that the object above type-checks without it.
   });
 
   it('reads a pre-migration plain boolean as the App channel alone, not the default', () => {
-    // runFailed and every acts[connector][category] entry used to BE a
+    // why: runFailed and every acts[connector][category] entry used to be a
     // plain boolean. Someone's saved "off" from before this shape existed
-    // must still read as off — not silently reset to the (on) default the
+    // must still read as off, not silently reset to the (on) default the
     // next time this loads, which is what treating it as "unrecognised"
     // would do.
     const parsed = parseNotificationPrefs({
@@ -385,7 +379,7 @@ describe('parseThemePrefs', () => {
         semanticTokenColors: {},
       },
     };
-    // A theme from before themes were VS Code themes is not one any more.
+    // why: a theme from before themes were VS Code themes is not one any more.
     const old = { id: 'old', name: 'Old', scheme: 'dark', colors: { comments: '#888888' } };
     expect(
       parseThemePrefs({
@@ -399,7 +393,6 @@ describe('parseThemePrefs', () => {
       lightCodeTheme: 'builtin:github-light',
       darkCodeTheme: 'own:dusk',
     });
-    // Rules by extension are kept; one with no usable extension is dropped.
     expect(
       parseThemePrefs({
         codeThemeRules: [
@@ -408,7 +401,7 @@ describe('parseThemePrefs', () => {
         ],
       }).codeThemeRules
     ).toEqual([{ extensions: ['sql'], light: null, dark: 'own:dusk' }]);
-    // A pick that is not `builtin:<id>`, `org:<id>` or `own:<id>` follows the organization.
+    // invariant: a pick that is not `builtin:<id>`, `org:<id>` or `own:<id>` follows the organization.
     expect(parseThemePrefs({ lightCodeTheme: 'dusk', darkCodeTheme: 3 })).toEqual(
       DEFAULT_THEME_PREFS
     );

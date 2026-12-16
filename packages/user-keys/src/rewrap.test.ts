@@ -1,14 +1,7 @@
 /**
- * The rotation sweep: rows sealed under the old key — as `v1`, and as `v2`
- * naming the old key — move to `v2` under the new key and still open;
- * rows already under the new key are left alone; a row no key of the
- * ring opens is reported and untouched; a dry run changes nothing; and a
- * second run finds nothing left to do.
- *
- * The sweep walks every sealed column of the deployment, and its counts
- * are exact, so it runs over a test database holding only this file's
- * rows and what the migrations seed. Rows are written with the
- * calls the settings pages make; the ciphertext stays opaque to the store.
+ * why: the sweep walks every sealed column of the deployment, and its
+ * counts are exact, so it runs over a test database holding only this
+ * file's rows and what the migrations seed.
  */
 
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -42,7 +35,7 @@ describe('rewrap under the current key of the ring', () => {
 
   beforeAll(async () => {
     const store = getDataStore();
-    // v1 under the old key (a bare key writes v1, as every row from before rings is).
+    // vendor: a bare key writes v1, as every row from before rings is.
     await store.oidcConfig.save({
       id: randomUUID(),
       issuer: 'https://idp.test',
@@ -52,7 +45,6 @@ describe('rewrap under the current key of the ring', () => {
       userIdpValue: null,
       groupsClaim: null,
     });
-    // v2 naming the old key.
     await store.llmModels.create(modelId, {
       label: 'test',
       provider: 'openai',
@@ -63,7 +55,6 @@ describe('rewrap under the current key of the ring', () => {
       enabled: true,
       isDefault: false,
     });
-    // A composite-key table: one row under the old key, one already current.
     await store.connectorConfigs.upsert({
       connector: 'rewrap-old',
       enabled: true,
@@ -76,7 +67,6 @@ describe('rewrap under the current key of the ring', () => {
       settings: {},
       encryptedSecrets: encrypt(JSON.stringify({ s: 'current' }), newRing.val),
     });
-    // Prefixed envelopes on the sandbox ring; one sealed under a key no ring holds.
     await store.sandboxEnvSecrets.upsert({
       id: randomUUID(),
       subject: 'alice',
@@ -84,8 +74,8 @@ describe('rewrap under the current key of the ring', () => {
       sealed: `env1.${encrypt('npm-token', oldBare.val)}`,
       updatedAt: new Date(),
     });
-    // The two columns a rotation once skipped: a remote MCP server's client
-    // secret and the delegate's signing key, both under the old key.
+    // why: a rotation once skipped these two columns: a remote MCP server's
+    // client secret and the delegate's signing key.
     const server = await store.mcpServers.create({
       slug: `rewrap-${randomUUID().slice(0, 6)}`,
       name: 'rewrap test',
@@ -187,7 +177,6 @@ describe('rewrap under the current key of the ring', () => {
       ok: true,
       val: 'npm-token',
     });
-    // The row under the stranger's key is reported and untouched.
     const [oldRule, strangerRule] = after.rules;
     expect(envelopeKeyId(oldRule?.registrySealed?.slice('reg1.'.length) ?? '')).toBe(current);
     expect(envelopeKeyId(strangerRule?.registrySealed?.slice('reg1.'.length) ?? '')).toBe(
@@ -197,7 +186,6 @@ describe('rewrap under the current key of the ring', () => {
     expect(rules).toMatchObject({ rewrapped: 1, skipped: 1 });
     expect(rules?.unreadable).toEqual([ruleIds[1]]);
     expect(lines.some((line) => line.includes('no key of the ring opens it'))).toBe(true);
-    // The key the rows were under is no longer named anywhere this run touched.
     expect(lines.join('\n')).not.toContain(keyId(oldRing.val));
   });
 

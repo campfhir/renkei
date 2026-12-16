@@ -397,13 +397,16 @@ for a tool (`eslint-disable`, `@ts-expect-error`) needs none. What a
 function does is its name and its types: a comment that only says that
 again has no tag to take, and is not written.
 
-`renkei/comment-tags` (`scripts/eslint-rules/comment-tags.js`) holds new
-comments to it in `pnpm lint`. The comments from before the rule are
-counted per file in `comment-tags-baseline.json`: a file may keep that
-many untagged and no more, and a new file none. After tagging or deleting
-old ones, `pnpm comment-tags:baseline` lowers the numbers. `node
-scripts/audit/comments.mjs` lists the comments that say nothing (a line
-repeated, a file that has moved), and `--prune` deletes those.
+A field or constant whose name cannot carry what its value means (a
+unit, what `null` stands for, the order of a list) says so under
+`invariant:`.
+
+`renkei/comment-tags` (`scripts/eslint-rules/comment-tags.js`) holds
+every comment to it in `pnpm lint`, with no exceptions but the
+migrations (`packages/db/src/migrations`), which are history and are not
+rewritten. `node scripts/audit/comments.mjs` lists the comments that say
+nothing (a line repeated, a file that has moved), and `--prune` deletes
+those.
 
 # CI and releases
 

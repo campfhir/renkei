@@ -4,33 +4,29 @@ import { checkDataStore, createLogAdapter, migrateLogTables } from '@renkei/db';
 import { requireLogCipher, type LogCipher } from './log-encryption';
 
 /**
- * Every egress worker's logger — console + Postgres/HTTP persistence, the
- * same env contract, the same two shapes chosen by LOG_SHIP_ENDPOINT — with
- * THIS worker's identity (`component`) stamped on every row so a log line
- * names which process produced it. This file was hand-copied into
- * worker-mirth, worker-onbase, worker-admanager and worker-fileshares,
- * differing only in that one string; `createWorkerLogger` is the same body
- * parameterized on it instead.
+ * why: this file was hand-copied into worker-mirth, worker-onbase,
+ * worker-admanager and worker-fileshares, differing only in `component`,
+ * the identity stamped on every row so a log line names which process
+ * produced it. `createWorkerLogger` is the same body taking it as a
+ * parameter.
  *
- * `applicationName`/`applicationVersion` come from the CALLER's own
- * package.json — a shared package cannot resolve a relative
+ * why: `applicationName`/`applicationVersion` come from the caller's own
+ * package.json. A shared package cannot resolve a relative
  * `../package.json` that means something different in every consumer.
  */
 export interface WorkerLoggerOptions {
-  /** e.g. 'worker-admanager' — the log component prefix and the default
-   *  HTTP-ship client id. */
+  /** example: 'worker-admanager', the log component prefix and the default HTTP-ship client id. */
   component: string;
   applicationName: string;
   applicationVersion: string;
 }
 
-// Deliberately NOT an explicit return-type annotation on createWorkerLogger:
+// why: no explicit return-type annotation on createWorkerLogger.
 // createLogger()'s `logger` binds `application`/`version`/`commit` into its
 // own generic as attributes, which is what lets a later `logger.info('{app}
 // {version} …', {port})` call skip re-passing them. Naming a wider `Logger`
-// type here would erase that binding on the way out; `WorkerLogger` is
-// derived FROM the function instead, so it stays exactly what `createLogger`
-// actually produced.
+// type here would erase that binding on the way out, so `WorkerLogger` is
+// derived from the function instead.
 export type WorkerLogger = ReturnType<typeof createWorkerLogger>;
 
 export function createWorkerLogger(options: WorkerLoggerOptions) {
@@ -75,9 +71,9 @@ export function createWorkerLogger(options: WorkerLoggerOptions) {
       );
       return;
     }
-    // Encryption is mandatory on the direct-Postgres path: a missing or malformed
-    // key is fatal, never a silent plaintext downgrade, so crash rather than write
-    // secure() bodies in the clear.
+    // security: encryption is mandatory on the direct-Postgres path. A
+    // missing or malformed key is fatal, never a silent plaintext downgrade,
+    // so crash rather than write secure() bodies in the clear.
     let cipher: LogCipher;
     try {
       cipher = requireLogCipher();
@@ -142,8 +138,8 @@ export function createWorkerLogger(options: WorkerLoggerOptions) {
         ? { clientId: process.env.LOG_SHIP_CLIENT_ID ?? `renkei-${component}`, signingKeys }
         : {},
       onError: (err) => {
-        // Raw console on purpose: logger.error here would enqueue the failure
-        // report into this same adapter, which is currently failing.
+        // why: raw console on purpose. logger.error here would enqueue the
+        // failure report into this same adapter, which is currently failing.
         console.error(`[${component}/log-ship] delivery failed`, err);
       },
     });
@@ -159,7 +155,7 @@ export function createWorkerLogger(options: WorkerLoggerOptions) {
     );
   }
 
-  /** LOG_SHIP_SIGNING_KEYS: the JWK pair `generate:log-ship-keys` prints. */
+  /** invariant: LOG_SHIP_SIGNING_KEYS is the JWK pair `generate:log-ship-keys` prints. */
   function parseSigningKeys(): E2ESigningKeysJwk | undefined {
     const raw = process.env.LOG_SHIP_SIGNING_KEYS;
     if (!raw) return undefined;

@@ -1,14 +1,3 @@
-/**
- * Held keys against a real database (skipped without DATABASE_URL). A
- * person enrolls as their browser would; from then on nothing is derived:
- * a chat's key opens for its owner through the user key their session
- * delegated, a share seals the key to the grantee's public key and opens
- * for them with nobody else present, an automation delegation alone opens
- * only what was wrapped for it, rotation moves everything to a new user
- * key, a person from before enrolls with their rows moved, and a shred
- * leaves nothing of theirs openable.
- */
-
 import { randomBytes, randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
 import {
@@ -72,7 +61,6 @@ maybe('held keys and the resource key store', () => {
   let friendSession: string;
   const targets = () => [{ id: instance.id, publicKey: instance.pair.publicKey }];
 
-  /** A new chat the way the chat page starts one. */
   async function newChat(ownerSubject: string): Promise<string> {
     return getDataStore().chats.create({
       ownerSubject,
@@ -84,7 +72,7 @@ maybe('held keys and the resource key store', () => {
     });
   }
 
-  /** The person signs out: their session delegation goes with the session. */
+  /** invariant: a session delegation goes with its session, so deleting the row is a sign-out. */
   async function signOut(sessionId: string): Promise<void> {
     await getDataStore().sessions.delete(sessionId);
   }
@@ -209,7 +197,7 @@ maybe('held keys and the resource key store', () => {
     holders = await listResourceKeyHolders(ref);
     expect(holders.find((holder) => holder.holder === friend)?.holderKind).toBe('user');
     expect(holders.filter((holder) => holder.holder === friend)).toHaveLength(1);
-    // A grantee who has not enrolled has no public key to seal to.
+    // why: a grantee who has not enrolled has no public key to seal to.
     const toStranger = await shareResourceKey(ref, owner, stranger);
     expect(!toStranger.ok && toStranger.err.type).toBe('GRANTEE_NOT_ENROLLED');
   });
@@ -243,14 +231,12 @@ maybe('held keys and the resource key store', () => {
     expect(!closed.ok && closed.err.type).toBe('NEEDS_SESSION');
     const sessionOnly = await getKeyRing(owner, 'session');
     expect(!sessionOnly.ok && sessionOnly.err.type).toBe('NEEDS_SESSION');
-    // An agent minting a chat for them while they are away wraps under the automation key.
     const agentChat = await newChat(owner);
     const minted = await createResourceKey({ ...ref, resourceId: agentChat }, owner);
     expect(minted.ok).toBe(true);
     expect(
       (await listResourceKeyHolders({ ...ref, resourceId: agentChat })).map((h) => h.holderKind)
     ).toEqual(['automation']);
-    // Back at the keyboard: a new session opens the agent's chat through the automation key too.
     ownerSession = await delegateTestSession({
       subject: owner,
       keys: ownerKeys,
@@ -260,7 +246,6 @@ maybe('held keys and the resource key store', () => {
     expect(back.ok && back.val.scope).toBe('session');
     const reopened = await openResourceKey({ ...ref, resourceId: agentChat }, owner);
     expect(minted.ok && reopened.ok && reopened.val.key.equals(minted.val.key)).toBe(true);
-    // And can let agents at the plain chat, which then opens under automation alone.
     expect((await grantAutomationAccess(ref, owner)).ok).toBe(true);
     await signOut(ownerSession);
     const viaAutomation = await openResourceKey(ref, owner);
@@ -296,7 +281,6 @@ maybe('held keys and the resource key store', () => {
     expect((await openForSubject(owner, memory.val)).ok).toBe(true);
     const wrongPerson = await openForSubject(friend, credential.val);
     expect(!wrongPerson.ok && wrongPerson.err.type).toBe('DECRYPTION_ERROR');
-    // Away: the credential still opens (automation), the memory does not (session only).
     await signOut(ownerSession);
     expect((await openForSubject(owner, credential.val)).ok).toBe(true);
     const away = await openForSubject(owner, memory.val);
@@ -356,7 +340,7 @@ maybe('held keys and the resource key store', () => {
     expect(stored.content).not.toBe(memory.val);
     const reopened = await openForSubject(owner, stored.content);
     expect(reopened.ok && reopened.val).toBe('remember this');
-    // A rotation with the automation key swapped is refused: that key is not what rotates.
+    // why: the automation key is not what rotates, so a rotation that swaps it is refused.
     const swapped = { ...next, automationKey: randomBytes(32) };
     const sealedSwapped = sealDelegations(swapped, { instances: targets() });
     const refused = await rotateUserKey({
@@ -390,7 +374,6 @@ maybe('held keys and the resource key store', () => {
     const token = await legacySealForSubject(legacy, 'tok');
     expect(token.ok).toBe(true);
     if (!token.ok) return;
-    // A grant connected back then: its tokens sealed under the managed key.
     await getDataStore().providerGrants.upsertSealed('atlassian', {
       accountId: `acct-${legacy}`,
       clientId: 'c',
@@ -427,7 +410,7 @@ maybe('held keys and the resource key store', () => {
     expect(!gone.ok && gone.err.type).toBe('NO_USER_KEY');
     expect(await listResourceKeyHolders(ref)).toEqual([]);
     expect(await getDataStore().userKeys.delegationsOf(owner, new Date())).toEqual([]);
-    // A box sealed to a shredded person's public key would be inert anyway; none is left.
+    // why: a box sealed to a shredded person's public key would be inert anyway; none is left.
     expect(sealToPublicKey(ownerKeys.pair.publicKey, randomBytes(32)).startsWith('sbox1:')).toBe(
       true
     );
@@ -437,7 +420,6 @@ maybe('held keys and the resource key store', () => {
     await deleteResourceKey(spaceChatRef);
     expect(await listResourceKeyHolders(spaceChatRef)).toEqual([]);
     const orphan = randomUUID();
-    // A key minted for a chat that never came to be (or was deleted around it).
     await getDataStore().resourceKeys.insertIfAbsent('chat', orphan);
     expect(await pruneOrphanResourceKeys()).toBeGreaterThanOrEqual(1);
   });

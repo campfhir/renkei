@@ -1,6 +1,5 @@
 /**
- * Azure AI Speech over its REST surfaces — the complete contract with the
- * vendor, readable in one file and unit-testable with a fake fetch:
+ * vendor: Azure AI Speech over its REST surfaces.
  *
  *   voices   GET  https://{region}.tts.speech.microsoft.com/cognitiveservices/voices/list
  *   speech   POST https://{region}.tts.speech.microsoft.com/cognitiveservices/v1
@@ -20,14 +19,16 @@
  * A custom domain or private endpoint (`endpoint`) replaces the regional
  * hosts: Azure serves the same paths under `{endpoint}/tts/…`,
  * `{endpoint}/stt/…` and `{endpoint}/speechtotext/…` there.
- * `AZURE_SPEECH_API_BASE_URL` takes the place of both, laid out the same
- * way: a deployment's stand-in (the browser suite's sandbox stub,
- * apps/web/e2e/server-env.ts), so a test server reaches no vendor whatever
- * region or endpoint the organization saved. Unset, as in production.
  *
  * Every call carries the key in `Ocp-Apim-Subscription-Key`. Speed rides
- * inside the SSML as a prosody rate — the vendor renders it, so the audio
+ * inside the SSML as a prosody rate: the vendor renders it, so the audio
  * itself is at the chosen pace and the browser plays it as is.
+ *
+ * why: `AZURE_SPEECH_API_BASE_URL` takes the place of both the region and
+ * the endpoint, laid out as an endpoint is. It is a deployment's stand-in
+ * (the browser suite's sandbox stub, apps/web/e2e/server-env.ts), so a test
+ * server reaches no vendor whatever the organization saved. Unset in
+ * production.
  */
 
 import type { VoiceConfig } from './config';
@@ -47,12 +48,10 @@ import {
 } from './provider';
 import { isRecord } from '@renkei/guards';
 
-/** MP3 at 24 kHz: every browser plays it, and a sentence is a few KB. */
-
 /**
- * Strip trailing slashes by scanning from the end: the one-line regex
- * (`/\/+$/`) backtracks quadratically on a run of slashes that is not at
- * the very end, and this value comes from configuration.
+ * why: scans from the end because the one-line regex (`/\/+$/`) backtracks
+ * quadratically on a run of slashes that is not at the very end, and this
+ * value comes from configuration.
  */
 function stripTrailingSlashes(value: string): string {
   let end = value.length;
@@ -60,27 +59,27 @@ function stripTrailingSlashes(value: string): string {
   return value.slice(0, end);
 }
 
+/** why: MP3 at 24 kHz. Every browser plays it, and a sentence is a few KB. */
 export const AZURE_OUTPUT_FORMAT = 'audio-24khz-48kbitrate-mono-mp3';
 export const AZURE_OUTPUT_CONTENT_TYPE = 'audio/mpeg';
-/** The format above is constant-rate: 48 kbit of MP3 is one second of audio. */
+/** invariant: the format above is constant-rate: 48 kbit of MP3 is one second of audio. */
 export const AZURE_OUTPUT_BITRATE_KBPS = 48;
-/** Raw 16-bit mono samples at PCM_SAMPLE_RATE, playable from the first chunk. */
+/** vendor: raw 16-bit mono samples at PCM_SAMPLE_RATE, playable from the first chunk. */
 export const AZURE_PCM_OUTPUT_FORMAT = 'raw-24khz-16bit-mono-pcm';
 export const AZURE_PCM_CONTENT_TYPE = 'audio/pcm';
-/** 24 000 samples of 16 bits a second. */
 export const AZURE_PCM_BITRATE_KBPS = (PCM_SAMPLE_RATE * 16) / 1000;
 
-/** Azure's own ceiling on the short-audio recognition endpoint. */
+/** vendor: Azure's own ceiling on the short-audio recognition endpoint. */
 export const AZURE_MAX_UTTERANCE_SECONDS = 60;
 
-/** The fast transcription API version, the one with language identification. */
+/** vendor: the fast transcription API version with language identification. */
 export const AZURE_FAST_TRANSCRIPTION_API_VERSION = '2024-11-15';
 
 const VOICES_TIMEOUT_MS = 15_000;
 const SPEECH_TIMEOUT_MS = 30_000;
 const TRANSCRIBE_TIMEOUT_MS = 30_000;
 
-/** The five characters SSML cannot carry raw. */
+/** vendor: the five characters SSML cannot carry raw. */
 export function escapeXml(text: string): string {
   return text
     .replace(/&/g, '&amp;')
@@ -90,13 +89,12 @@ export function escapeXml(text: string): string {
     .replace(/'/g, '&apos;');
 }
 
-/** 1 → `+0%`, 1.25 → `+25%`, 0.8 → `-20%` — the prosody rate SSML wants. */
+/** example: 1 → `+0%`, 1.25 → `+25%`, 0.8 → `-20%`. */
 export function prosodyRate(rate: number): string {
   const percent = Math.round((clampRate(rate) - 1) * 100);
   return `${percent >= 0 ? '+' : ''}${percent}%`;
 }
 
-/** The SSML document for one request, exported so a test can pin the wire shape. */
 export function buildSsml(
   request: Pick<SynthesisRequest, 'text' | 'voice' | 'rate' | 'locale'>,
   fallbackVoice: string
@@ -111,7 +109,6 @@ export function buildSsml(
   );
 }
 
-/** The four URLs: regional, or under the org's custom endpoint or the deployment's stand-in. */
 export function azureEndpoints(config: Pick<VoiceConfig, 'region' | 'endpoint'>): {
   voices: string;
   speech: string;
@@ -138,11 +135,8 @@ export function azureEndpoints(config: Pick<VoiceConfig, 'region' | 'endpoint'>)
 }
 
 /**
- * The words and the language out of a fast-transcription body, exported so
- * a test can pin the shape. The text is the vendor's own joining of the
- * phrases; the language is the longest phrase's, since one utterance is
- * one language and a stray short phrase the vendor heard differently must
- * not name it.
+ * why: the language is the longest phrase's. One utterance is one language,
+ * and a stray short phrase the vendor heard differently must not name it.
  */
 export function parseAzureDetection(body: unknown): TranscriptionResult | null {
   if (!isRecord(body) || !Array.isArray(body.combinedPhrases)) return null;
@@ -163,7 +157,6 @@ export function parseAzureDetection(body: unknown): TranscriptionResult | null {
   return { text, locale };
 }
 
-/** A vendor list of words as one lowercase, comma-separated phrase; empty when it is not one. */
 function joinedTags(value: unknown): string {
   if (!Array.isArray(value)) return '';
   return value
@@ -173,9 +166,9 @@ function joinedTags(value: unknown): string {
 }
 
 /**
- * The voice's character out of Azure's `VoiceTag`: its personalities
- * ("Friendly, Warm") and the scenarios it was made for ("Conversation,
- * Customer service"), each list lowercased and the two joined with a dot.
+ * example: Azure's `VoiceTag` with personalities "Friendly, Warm" and
+ * scenarios "Conversation, Customer service" becomes "Friendly, warm ·
+ * conversation, customer service".
  */
 export function describeAzureVoice(row: Record<string, unknown>): string | null {
   const tag = isRecord(row.VoiceTag) ? row.VoiceTag : {};
@@ -187,14 +180,13 @@ export function describeAzureVoice(row: Record<string, unknown>): string | null 
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
-/** Azure's voice row → ours. Rows without a short name are skipped. */
 export function parseAzureVoice(row: unknown): VoiceInfo | null {
   if (!isRecord(row)) return null;
   const id = typeof row.ShortName === 'string' ? row.ShortName.trim() : '';
   const locale = typeof row.Locale === 'string' ? row.Locale.trim() : '';
   if (!id || !locale) return null;
-  // A voice with secondary locales is one Azure trained across languages;
-  // its name says so too, for lists that omit them.
+  // vendor: a voice with secondary locales is one Azure trained across
+  // languages; its name says so too, for lists that omit them.
   const multilingual =
     (Array.isArray(row.SecondaryLocaleList) && row.SecondaryLocaleList.length > 0) ||
     /multilingual/i.test(id);
@@ -225,9 +217,9 @@ export function parseAzureVoice(row: unknown): VoiceInfo | null {
 }
 
 /**
- * The vendor's body, re-exposed so `onDone` runs once it has been read to
- * its end or the reader gave up — the synthesis timeout is armed for the
- * whole transfer, not just the headers, and this is where it is disarmed.
+ * why: the synthesis timeout is armed for the whole transfer, not just the
+ * headers. `onDone` disarms it once the body has been read to its end or
+ * the reader gave up.
  */
 function untilDrained(
   source: ReadableStream<Uint8Array>,
@@ -256,7 +248,6 @@ function untilDrained(
   });
 }
 
-/** A timeout signal that also follows the caller's own abort. */
 function withTimeout(ms: number, outer?: AbortSignal): { signal: AbortSignal; clear: () => void } {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -376,10 +367,10 @@ export class AzureSpeechProvider implements VoiceProvider {
   async transcribe(request: TranscriptionRequest): Promise<VoiceOutcome<TranscriptionResult>> {
     if (!request.detectLanguage) return this.recognize(request);
     const detected = await this.detect(request);
-    // Fast transcription is missing from some regions (a 404) and refuses
-    // speech it cannot place in any language (a 400); the language the
-    // request named is the next best guess, and the short-audio endpoint
-    // is everywhere.
+    // vendor: fast transcription is missing from some regions (a 404) and
+    // refuses speech it cannot place in any language (a 400). The
+    // short-audio endpoint is everywhere, and the language the request
+    // named is the next best guess.
     if (
       !detected.ok &&
       (detected.error.kind === 'not_found' || detected.error.kind === 'invalid_request')
@@ -389,7 +380,6 @@ export class AzureSpeechProvider implements VoiceProvider {
     return detected;
   }
 
-  /** The short-audio endpoint: told the language, answers with the words. */
   private async recognize(
     request: TranscriptionRequest
   ): Promise<VoiceOutcome<TranscriptionResult>> {
@@ -416,7 +406,7 @@ export class AzureSpeechProvider implements VoiceProvider {
           error: { kind: 'provider_error', message: 'The transcription was not readable.' },
         };
       }
-      // NoMatch / InitialSilenceTimeout / BabbleTimeout: nothing said, not an error.
+      // vendor: NoMatch / InitialSilenceTimeout / BabbleTimeout mean nothing was said, not an error.
       if (parsed.RecognitionStatus !== 'Success') {
         return { ok: true, val: { text: '', locale: request.locale } };
       }
@@ -429,14 +419,13 @@ export class AzureSpeechProvider implements VoiceProvider {
     }
   }
 
-  /** Fast transcription: asked nothing about the language, answers with the words and which it was. */
   private async detect(request: TranscriptionRequest): Promise<VoiceOutcome<TranscriptionResult>> {
     const timeout = withTimeout(TRANSCRIBE_TIMEOUT_MS, request.signal);
     const form = new FormData();
     form.append('audio', new Blob([request.audio], { type: 'audio/wav' }), 'utterance.wav');
-    // A definition naming no locale asks the vendor to pick from every
-    // language it knows; naming one would fix it, naming a few would only
-    // be a hint. The multipart boundary is fetch's to set, so no
+    // vendor: a definition naming no locale asks the vendor to pick from
+    // every language it knows; naming one would fix it, naming a few would
+    // only be a hint. The multipart boundary is fetch's to set, so no
     // Content-Type header here.
     form.append('definition', JSON.stringify({}));
     try {

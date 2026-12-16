@@ -12,11 +12,6 @@
  * Comments that speak to a tool rather than a reader (eslint-disable,
  * @ts-expect-error, a triple-slash reference, `@deprecated`, …) are not
  * held to it.
- *
- * `baseline` is how many untagged comments each file had when the rule was
- * turned on (comment-tags-baseline.json, written by
- * comment-tags-baseline.mjs). A file may keep that many and no more, so
- * the count only goes down; a file not in it may have none.
  */
 
 export const DEFAULT_TAGS = ['why', 'invariant', 'security', 'vendor', 'example', 'todo'];
@@ -58,14 +53,12 @@ export default {
         type: 'object',
         properties: {
           tags: { type: 'array', items: { type: 'string' }, minItems: 1 },
-          baseline: { type: 'object', additionalProperties: { type: 'integer' } },
         },
         additionalProperties: false,
       },
     ],
     messages: {
       untagged: 'Start this comment with a tag ({{tags}}), or say it in the code.',
-      more: 'This file has {{now}} comments with no tag and had {{before}} when the rule was turned on. Start the new one with a tag ({{tags}}), or say it in the code.',
     },
   },
   create(context) {
@@ -73,22 +66,10 @@ export default {
     const tags = options.tags ?? DEFAULT_TAGS;
     const shown = tags.map((tag) => `${tag}:`).join(' ');
     return {
-      Program(node) {
+      Program() {
         const found = untagged(context.sourceCode.getAllComments(), tags);
-        const file = context.filename.slice(context.cwd.length + 1).replaceAll('\\', '/');
-        const before = options.baseline?.[file];
-        if (before === undefined) {
-          for (const comment of found)
-            context.report({ loc: comment.loc, messageId: 'untagged', data: { tags: shown } });
-          return;
-        }
-        if (found.length > before)
-          context.report({
-            node,
-            loc: found.at(-1).loc,
-            messageId: 'more',
-            data: { now: found.length, before, tags: shown },
-          });
+        for (const comment of found)
+          context.report({ loc: comment.loc, messageId: 'untagged', data: { tags: shown } });
       },
     };
   },

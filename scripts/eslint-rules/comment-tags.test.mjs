@@ -22,12 +22,6 @@ tester.run('comment-tags', rule, {
       code: '// note: a tag this repository added\nconst a = 1;',
       options: [{ tags: ['note'] }],
     },
-    {
-      name: 'a file keeps the untagged comments it had',
-      code: '// one\nconst a = 1;\n\n// two\nconst b = 2;',
-      filename: `${process.cwd()}/src/old.js`,
-      options: [{ baseline: { 'src/old.js': 2 } }],
-    },
   ],
   invalid: [
     { code: '// Add one to a.\nconst b = a + 1;', errors: [untagged] },
@@ -43,17 +37,5 @@ tester.run('comment-tags', rule, {
       errors: [untagged],
     },
     { code: '// why: yes\nconst a = 1; // trailing, no tag', errors: [{ ...untagged, line: 2 }] },
-    {
-      name: 'a file may not gain an untagged comment',
-      code: '// one\nconst a = 1;\n\n// two\nconst b = 2;',
-      filename: `${process.cwd()}/src/old.js`,
-      options: [{ baseline: { 'src/old.js': 1 } }],
-      errors: [
-        {
-          messageId: 'more',
-          data: { now: 2, before: 1, tags: 'why: invariant: security: vendor: example: todo:' },
-        },
-      ],
-    },
   ],
 });
