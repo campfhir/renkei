@@ -3,9 +3,9 @@ import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
-import { CHANGELOG, buildLabel, releaseDate, type ChangelogEntry } from '@/lib/changelog';
+import { CHANGELOG, releaseDate, type ChangelogEntry } from '@/lib/changelog';
+import { getVersionInfo } from '@/lib/version-info';
 import RenkeiMark from '@/components/renkei-mark';
-import packageJson from '../../../package.json';
 import CoachTarget from '@/components/coach-marks/anchor';
 import { badgeShapeClass, badgeToneClass } from '@renkei/ui';
 
@@ -112,7 +112,7 @@ export default async function AboutPage(): Promise<React.ReactNode> {
 
       <footer className="shrink-0 border-t border-gray-200 px-4 py-4 sm:px-6 dark:border-gray-800">
         <p className="mx-auto max-w-3xl text-xs text-gray-500 dark:text-gray-400">
-          Build {buildLabel(packageJson.version)}
+          Build {getVersionInfo()}
         </p>
       </footer>
     </div>
