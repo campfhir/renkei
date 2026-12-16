@@ -195,7 +195,7 @@ describe('openAttachmentStream', () => {
 
   let dir: string;
   let store: BlobStore;
-  /** invariant: every range the store was asked for, as [offset, length]. */
+  /** invariant: as [offset, length]. */
   let asked: Array<[number, number]>;
 
   async function* cut(bytes: Uint8Array, size: number): AsyncGenerator<Uint8Array> {

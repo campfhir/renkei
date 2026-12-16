@@ -32,19 +32,15 @@ export type StillExtension = (typeof STILL_EXTENSIONS)[number];
 
 export interface DrawInput {
   config: ImageModelConfig;
-  /**
-   * invariant: the caller's name for the input that carries `source`, for the
-   * message when an edit is refused.
-   */
   sourceInputName?: string;
   prompt: string;
   /** invariant: null leaves the shape to the model. */
   size: Dimensions | null;
-  /** invariant: what the caller named the file; it decides the format asked for. */
+  /** invariant: it decides the format asked for. */
   extension: StillExtension;
   quality?: (typeof IMAGE_QUALITIES)[number];
   background?: (typeof IMAGE_BACKGROUNDS)[number];
-  /** invariant: a picture to start from, which makes the call an edit. */
+  /** invariant: a source makes the call an edit. */
   source?: SourcePicture | null;
   signal?: AbortSignal;
 }
@@ -60,9 +56,8 @@ export interface DrawnPicture {
   extension: 'png' | 'jpg';
   width: number | null;
   height: number | null;
-  /** invariant: tokens the provider billed, when it said. */
+  /** invariant: null when the provider did not say. */
   usage: ImageUsage | null;
-  /** invariant: what to tell the model beside the picture: a size the model would not draw, say. */
   notes: string[];
 }
 

@@ -90,10 +90,6 @@ import { salesforcePullTools } from './salesforce-pull';
 import { DIFF_FENCE_CLOSE, DIFF_FENCE_OPEN } from './diff';
 import { isRecord } from '@renkei/guards';
 
-/**
- * invariant: how much of a file's diff rides back on a write or edit, for the
- * model and the page.
- */
 const TOOL_DIFF_MAX_CHARS = 24_000;
 
 export type CheckoutRecovery =
@@ -101,10 +97,6 @@ export type CheckoutRecovery =
   | { ok: false; message: string };
 
 export interface CodeToolBinding {
-  /**
-   * invariant: the worker target the space's checkout and environment live
-   * under (lib/code/scope.ts).
-   */
   target: SandboxTarget;
   workspaceId: string;
   /**
@@ -114,10 +106,7 @@ export interface CodeToolBinding {
    */
   workspaceRef?: { id: string };
   repoFullName: string;
-  /**
-   * invariant: ATLASSIAN_BITBUCKET or GITHUB (@renkei/provider-grants); it
-   * decides which grant a push or pull asks.
-   */
+  /** invariant: ATLASSIAN_BITBUCKET or GITHUB (@renkei/provider-grants). */
   repoProvider: string;
   /**
    * why: the host's app reader needs the deployment's origin when a token
@@ -129,33 +118,20 @@ export interface CodeToolBinding {
    * own (preview-host.ts).
    */
   previewHost?: string;
-  /**
-   * invariant: brings the checkout back when the worker says it is gone
-   * (lib/code/turn.ts): clone it again, or adopt one another turn already
-   * cloned. Absent, a lost checkout is simply the error the worker gave.
-   */
+  /** invariant: absent, a lost checkout is simply the error the worker gave. */
   recover?: (lostWorkspaceId: string) => Promise<CheckoutRecovery>;
-  /**
-   * invariant: the org's enabled models, for the orchestrator to pick a
-   * sub-agent's from per task (lib/code/delegate.ts). Absent, a sub-agent
-   * runs on the turn's own model.
-   */
+  /** invariant: absent, a sub-agent runs on the turn's own model. */
   subagentModels?: SubagentModelChoice[];
   /**
    * invariant: in auto mode the chat's sub-agents run under auto mode's long
    * limits (delegate.ts).
    */
   auto?: boolean;
-  /**
-   * invariant: whether the organization lets a space start services,
-   * containers beside the checkout (its Settings → Sandbox switch). Off, the
-   * code_service_* tools do not exist in the turn.
-   */
+  /** invariant: off, the code_service_* tools do not exist in the turn. */
   servicesEnabled?: boolean;
   /**
    * invariant: the chatting person has a Salesforce Admin connection. Without
-   * one the code_salesforce_* tools do not exist in the turn, so a space that
-   * has nothing to do with Salesforce never sees them.
+   * one the code_salesforce_* tools do not exist in the turn.
    */
   salesforce?: boolean;
   /**

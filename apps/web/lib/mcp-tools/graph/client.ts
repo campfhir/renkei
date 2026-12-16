@@ -39,7 +39,7 @@ const LABEL = 'Microsoft';
  * tools do, so it needs the same client, not a second one.
  */
 export interface GraphCallContext extends CallerContext {
-  /** invariant: the caller's OIDC subject, whose grant is used. */
+  /** invariant: an OIDC subject. */
   subject?: string;
   /**
    * why: no longer needed to reach Graph (the delegate refreshes the grant

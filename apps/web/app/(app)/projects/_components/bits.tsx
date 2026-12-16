@@ -27,7 +27,7 @@ export function StatusBadge({ status }: { status: DeliverableStatus }) {
   return <Badge tone={STATUS_TONE[status]}>{STATUS_LABEL[status]}</Badge>;
 }
 
-/** invariant: `value` is 0 to 1; `label` is what a screen reader hears. */
+/** invariant: `value` is 0 to 1. */
 export function ProgressBar({ value, label }: { value: number; label: string }) {
   const percent = Math.round(value * 100);
   return (

@@ -49,8 +49,6 @@ export function verifyIdTokenClaims(
     }
   }
 
-  // invariant: exp is required, and must be in the future within a small skew
-  // allowance.
   if (typeof decoded.exp !== 'number') return 'id_token has no expiry';
   if (decoded.exp + CLOCK_SKEW_LEEWAY_SECONDS < nowSeconds) return 'id_token expired';
 

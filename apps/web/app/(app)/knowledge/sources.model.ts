@@ -40,9 +40,7 @@ export interface Source {
   scopeLabel: string | null;
   enabled: boolean;
   lastSyncedAt: string | null;
-  /** invariant: in the index and findable now. */
   indexedObjects: number;
-  /** invariant: read from the tool, not yet indexed. */
   queuedObjects: number;
   syncStatus: string;
 }
@@ -60,7 +58,7 @@ export interface Picker {
    * site picker asks for its own).
    */
   options: SourceOption[] | null;
-  /** invariant: set when the list could not be read; the key is then typed instead. */
+  /** invariant: when the list could not be read, the key is typed instead. */
   optionsError: string | null;
   choice: string;
   typedKey: string;
@@ -75,7 +73,6 @@ export interface SourcesState {
   /** invariant: none means every kind. */
   filter: readonly WatchProvider[];
   picker: Picker | null;
-  /** invariant: the row id of the source whose Remove is waiting for its confirmation. */
   removing: string | null;
   busy: boolean;
   notice: string | null;
@@ -242,8 +239,6 @@ export type SourceStatus = 'up-to-date' | 'indexing' | 'failing' | 'stopped';
  * why: stopped by the person comes first: a source they stopped is not failing,
  * whatever its last pass said. A failing source says so even with work queued,
  * since that is what wants doing.
- *
- * invariant: one never read yet, or with items still to index, is indexing.
  */
 export function statusOf(source: Source): SourceStatus {
   if (!source.enabled) return 'stopped';

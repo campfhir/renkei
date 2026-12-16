@@ -57,13 +57,13 @@ export interface GrantSummary {
 export interface UserCatalog {
   /** invariant: already-added entries included. */
   available: ConnectorEntry[];
-  /** invariant: capability keys with a card on the page. */
+  /** invariant: capability keys. */
   shown: Set<string>;
-  /** invariant: capability keys this person has linked. */
+  /** invariant: capability keys. */
   connected: Set<string>;
   /** invariant: as stored. */
   added: string[];
-  /** invariant: by provider, for the cards' connection state. */
+  /** invariant: by provider. */
   grants: Map<string, GrantSummary>;
   /** invariant: only the remote MCP servers among `available`. */
   mcpServers: McpServer[];
@@ -97,9 +97,8 @@ export function availableEntries(input: {
 }
 
 /**
- * invariant: the product's entry under the server's key and name. A server is
- * offered unless its product or the server itself is switched off or outside
- * the person's audience.
+ * invariant: a server is offered unless its product or the server itself is
+ * switched off or outside the person's audience.
  */
 export function instanceEntries(input: {
   product: InstanceProduct;

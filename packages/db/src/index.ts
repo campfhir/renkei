@@ -52,8 +52,7 @@ export {
   FREE_TEXT_KEY,
 } from './store/domains/knowledge-chunks/metadata-filter';
 export type * from './store/types';
-// invariant: what a message dead-lettered by a claim (its final lease expired)
-// says as its last error; the in-memory queue adapter writes the same words.
+// invariant: the in-memory queue adapter writes the same words.
 export { LEASE_EXPIRED_ERROR } from './store/domains/queues/types';
 export { PR_MAX_FAILURE_WAKES, PR_WATCH_WINDOW_MS } from './store/domains/code-spaces/types';
 // why: the migration runner is deliberately NOT re-exported here: it touches

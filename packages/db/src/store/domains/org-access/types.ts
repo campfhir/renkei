@@ -1,7 +1,6 @@
 /**
- * invariant: this is the operator's view and the operator's revoke, as the
- * admin console reads it. Grants carry no tokens, and per-person grant
- * management (connect, refresh) is not here.
+ * invariant: grants carry no tokens, and per-person grant management
+ * (connect, refresh) is not here.
  */
 
 /** security: credentials are left out. */

@@ -176,9 +176,7 @@ export async function POST(
     targetLabel: share.val.summary.name,
     details: { toolAccess: parsed.toolAccess, allowDelete: parsed.allowDelete },
   });
-  // invariant: `hostKey` is SFTP's: the host key this connection verified,
-  // and whether it was the first to see it (recorded for the admin to confirm
-  // on the share's page).
+  // invariant: `hostKey` is SFTP's.
   return NextResponse.json({
     ok: true,
     ...(tested.val.hostKey ? { hostKey: tested.val.hostKey } : {}),

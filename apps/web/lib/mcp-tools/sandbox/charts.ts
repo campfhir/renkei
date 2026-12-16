@@ -24,10 +24,6 @@ import type { MCPToolContext } from '../common';
 import { errText, fileLine, targetOf, textResult } from './shared';
 import { sbChartStage, clientFailure } from '@/lib/sandbox/service-client';
 
-/**
- * invariant: both chart tools say what Mermaid text looks like with this one
- * line.
- */
 export const CHART_SYNTAX_HINT =
   'The source is Mermaid diagram text: the first line names the kind — ' +
   CHART_KINDS_HINT +

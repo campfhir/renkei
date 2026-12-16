@@ -16,7 +16,7 @@ export const STUCK_AFTER_MS = 2 * 60 * 60_000;
 export interface StuckCandidate {
   id: string;
   status: string;
-  /** invariant: ISO timestamps, as the runs views hand them out. */
+  /** invariant: ISO timestamps. */
   createdAt: string;
   resumedAt?: string | null;
 }

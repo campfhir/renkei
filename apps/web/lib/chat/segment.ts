@@ -23,8 +23,8 @@ export type Segment =
   | { kind: 'milestone'; step: Extract<WorkStep, { kind: 'call' }> }
   | { kind: 'subagent'; step: Extract<WorkStep, { kind: 'call' }> }
   /**
-   * invariant: a task handed to one of the person's agents (chat_ask_agent,
-   * agent-asks.ts), a card of its own from the moment the call starts.
+   * invariant: a chat_ask_agent call (agent-asks.ts) has its card from the
+   * moment the call starts.
    */
   | { kind: 'agent'; step: Extract<WorkStep, { kind: 'call' }> }
   /**
@@ -51,9 +51,7 @@ export type Segment =
    * call starts, while it is drawn and when it failed too.
    */
   | { kind: 'image'; step: Extract<WorkStep, { kind: 'call' }> }
-  /** invariant: auto mode's runner-written "carry on", between two of the model's replies. */
   | { kind: 'nudge'; text: string }
-  /** invariant: what the person did to the checkout from the code pane (lib/code/notes.ts). */
   | { kind: 'person'; text: string };
 
 export type WorkStep =

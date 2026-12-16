@@ -36,7 +36,7 @@ interface Draft {
   draftId: string;
   subject: string;
   body: string;
-  /** invariant: set on a reply card: the message it answers. */
+  /** invariant: set on a reply card. */
   replyTo?: string;
 }
 

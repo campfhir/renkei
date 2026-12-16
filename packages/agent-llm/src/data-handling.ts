@@ -7,7 +7,6 @@
  * admin roster shows at a glance which rows are not covered.
  */
 
-/** invariant: what the provider keeps of a request after answering it. */
 export const PROVIDER_RETENTIONS = ['none', 'abuse-monitoring', 'stored', 'unknown'] as const;
 export type ProviderRetention = (typeof PROVIDER_RETENTIONS)[number];
 
@@ -18,10 +17,6 @@ export interface LlmDataHandling {
    */
   dataResidency: string | null;
   providerRetention: ProviderRetention;
-  /**
-   * invariant: the organization holds a Business Associate Agreement covering
-   * this model.
-   */
   baaCovered: boolean;
   notes: string | null;
 }

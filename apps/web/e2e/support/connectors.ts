@@ -73,19 +73,12 @@ export function fakeConsentRequest(location: string): URL {
   return new URL(String(request));
 }
 
-/**
- * invariant: ends on /connectors, with the grant stored as production
- * stores it.
- */
 export async function connectThrough(page: Page, authorize: string): Promise<void> {
   await page.goto(authorize);
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
 }
 
 /**
- * invariant: an earlier registration's client id and the settings named in
- * `keep` are kept.
- *
  * why: connector configs are organization-wide and specs run side by
  * side, so a registration is switched on and left on, never off (as the
  * code hosts are, e2e/support/code-host.ts): another spec may be
@@ -117,11 +110,7 @@ export async function registerConnector(
   });
 }
 
-/**
- * invariant: every spec writes this registration the same. A person
- * connects through it, and an organization account of Jira signs its
- * service account in through it.
- */
+/** invariant: every spec writes this registration the same. */
 export async function registerJira(request: APIRequestContext): Promise<void> {
   await registerConnector(request, 'atlassian', {
     clientId: 'e2e-jira-client',
@@ -130,11 +119,7 @@ export async function registerJira(request: APIRequestContext): Promise<void> {
   });
 }
 
-/**
- * invariant: registered on its default scopes. A person connects Outlook
- * and the rest through it, and an organization account of SharePoint signs
- * its service account in through it.
- */
+/** invariant: registered on its default scopes. */
 export async function registerMicrosoft(request: APIRequestContext): Promise<void> {
   await registerConnector(
     request,

@@ -101,7 +101,6 @@ export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
 
 export interface PreferencesState {
   prefs: NotificationPrefs;
-  /** invariant: as the server last confirmed; a card's unsaved changes are measured from it. */
   saved: NotificationPrefs;
   /** invariant: 'saved' lasts until the card's next change. */
   groups: Record<NotificationGroup, SaveStatus>;
@@ -111,10 +110,6 @@ export interface PreferencesState {
     /** invariant: this browser's own opt-in (its localStorage), not the synced prefs. */
     enabled: boolean;
     permission: DesktopPermission;
-    /**
-     * invariant: true when the browser said yes but telling the server about
-     * this device failed.
-     */
     subscribeError: boolean;
   };
 }
@@ -151,7 +146,6 @@ export type PreferencesAction =
   | { type: 'openInSourceApp'; on: boolean }
   | { type: 'overrideAgentPicked'; agentId: string }
   | { type: 'saveSent'; group: NotificationGroup }
-  /** invariant: `sent` is the patch that card's save sent (groupSaveRequest). */
   | { type: 'saved'; group: NotificationGroup; sent: Partial<NotificationPrefs> }
   | { type: 'saveFailed'; group: NotificationGroup }
   | { type: 'desktopRead'; enabled: boolean; permission: DesktopPermission }
@@ -244,7 +238,6 @@ function changedPrefs(
     case 'deliveryChannel':
       return { ...prefs, [action.event]: { ...prefs[action.event], [action.channel]: action.on } };
     case 'overrideToggled':
-      // invariant: an override starts as a copy of the general preference.
       return action.on
         ? setAgentOverride(prefs, action.agentId, action.event, { ...prefs[action.event] })
         : clearAgentOverride(prefs, action.agentId, action.event);
@@ -382,10 +375,6 @@ export function groupSaveRequest(
   return { notifications };
 }
 
-/**
- * invariant: the "Allow notifications" re-ask shows only when the switch
- * reads on but the browser has drifted back to asking.
- */
 export function desktopView(state: PreferencesState): {
   switchDisabled: boolean;
   showAllow: boolean;
@@ -399,7 +388,6 @@ export function desktopView(state: PreferencesState): {
   };
 }
 
-/** invariant: a box for a channel that is not connected reads off, whatever is stored. */
 export function channelBox(
   stored: boolean,
   connected: boolean

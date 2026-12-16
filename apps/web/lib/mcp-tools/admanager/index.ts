@@ -89,7 +89,7 @@ interface DirectoryActionPreview {
 
 export const ADMANAGER_MCP_CONNECTOR = 'admanager';
 
-/** invariant: what the caller may do somewhere: the union of their instances' permissions. */
+/** invariant: the union of their instances' permissions. */
 export interface AdManagerToolExposure {
   permissions: readonly string[];
 }

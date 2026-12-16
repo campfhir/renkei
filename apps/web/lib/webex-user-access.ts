@@ -17,7 +17,6 @@ import { logger } from '@/lib/logger';
 
 export interface WebexUserAccess {
   accountId: string;
-  /** invariant: `fetch` on this person's WebEx grant; the delegate supplies the credential. */
   auth: AuthedFetch;
   metadata: Record<string, unknown>;
 }

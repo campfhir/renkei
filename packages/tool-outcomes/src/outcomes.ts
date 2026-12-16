@@ -29,9 +29,8 @@ export interface ToolFailureOutcome {
   code: string;
   /** example: "The item couldn't be found", a human phrase for the builder. */
   label: string;
-  /** invariant: one sentence, shown under the label in the failure panel. */
+  /** invariant: one sentence. */
   description: string;
-  /** invariant: whether "try again with corrective guidance" is a sensible offer. */
   retriable: boolean;
 }
 

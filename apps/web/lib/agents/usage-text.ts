@@ -147,12 +147,12 @@ export function renderAgentUsageText(input: AgentUsageText): string {
 export interface AgentUsageLine {
   agentId: string;
   name: string;
-  /** invariant: who shared it, for an agent that is not the caller's own. */
+  /** invariant: set only for an agent that is not the caller's own. */
   sharedBy?: string;
   tokens: TokenUsage;
 }
 
-/** invariant: one line each for the chosen period, largest spend first. */
+/** invariant: largest spend first. */
 export function renderAgentsUsageText(
   period: UsagePeriod,
   agents: readonly AgentUsageLine[]

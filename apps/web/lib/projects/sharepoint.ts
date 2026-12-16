@@ -14,7 +14,7 @@ import type { ProjectRole } from './roles';
 export interface FolderView {
   site: string;
   library: string;
-  /** invariant: the folder's path inside the library; empty for the library's top. */
+  /** invariant: inside the library; empty for the library's top. */
   path: string;
   url: string;
 }
@@ -29,7 +29,6 @@ export type FolderQuestion =
   | { kind: 'libraries'; siteId: string }
   | { kind: 'folders'; driveId: string; folderId: string | null };
 
-/** invariant: the project manager says where the project's documents live. */
 export const canSetFolder = (role: ProjectRole): boolean => role === 'manager';
 
 /** example: "Intranet › Documents › Projects/Portal". */

@@ -12,9 +12,7 @@ export interface WorkState {
 export type WorkAction =
   | { type: 'loaded'; work: BotWorkView[] }
   | { type: 'typed'; value: string }
-  /** invariant: the ask went out. */
   | { type: 'sent' }
-  /** invariant: the bot was started on it. */
   | { type: 'asked' }
   | { type: 'failed'; error: string };
 
@@ -42,7 +40,6 @@ export function askBody(state: WorkState): { task: string } | null {
   return { task };
 }
 
-/** invariant: true while the bot is still on something. */
 export const looksAgain = (state: WorkState): boolean =>
   state.work !== null && workIsLive(state.work);
 

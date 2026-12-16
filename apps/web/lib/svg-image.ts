@@ -31,11 +31,6 @@ function pixels(value: string | null): number | null {
   return n > 0 ? n : null;
 }
 
-/**
- * invariant: the root's width and height when they are pixels, else the
- * viewBox's, else a square. One missing side follows the viewBox's aspect
- * ratio.
- */
 export function drawnSize(attributes: {
   width: string | null;
   height: string | null;
@@ -99,10 +94,7 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * invariant: `scale`× the drawing, shrunk so neither side passes MAX_SIDE,
- * and never less than a pixel.
- */
+/** invariant: neither side passes MAX_SIDE, and never less than a pixel. */
 export function pngPixels(
   svg: { width: number; height: number },
   scale = 2

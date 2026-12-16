@@ -57,19 +57,11 @@ export interface AdminFormProps {
 export interface ConnectorDefinition {
   /** invariant: the connector_configs row, and also the admin URL segment. */
   configKey: string;
-  /**
-   * invariant: what the admin list calls it. A multi-product config gets a
-   * suite name.
-   */
   label: string;
   /** example: Outlook, SharePoint and OneDrive for 'microsoft'. */
   entries: ConnectorEntry[];
   /** invariant: absent when the config has no credentials or settings to edit. */
   adminForm?: ComponentType<AdminFormProps>;
-  /**
-   * invariant: where the connector is really managed, when not on its own page
-   * here.
-   */
   manageHref?: () => string;
 }
 

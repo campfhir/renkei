@@ -24,7 +24,6 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 import { mcpFetchFor, refreshToolList } from './remote';
 
-/** invariant: a watch nothing has asked for in this long is let go. */
 export const IDLE_MS = 30 * 60_000;
 /**
  * why: the delegate ends a proxied request at its timeout; this is the longest
@@ -33,10 +32,6 @@ export const IDLE_MS = 30 * 60_000;
 const STREAM_TIMEOUT_MS = 10 * 60_000;
 const MIN_BACKOFF_MS = 5_000;
 const MAX_BACKOFF_MS = 5 * 60_000;
-/**
- * invariant: a server found not to announce changes is not asked again for this
- * long.
- */
 const UNSUPPORTED_MS = 60 * 60_000;
 
 interface Watch {
@@ -64,10 +59,6 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-/**
- * invariant: wanted means the server still exists, is on, and is where the
- * watch was opened.
- */
 async function stillWanted(server: McpServer): Promise<McpServer | null> {
   const read = await getServer(server.id);
   if (!read.ok || !read.val || !read.val.enabled) return null;

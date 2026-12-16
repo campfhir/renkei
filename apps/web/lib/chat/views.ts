@@ -53,10 +53,9 @@ export type ChatBlock =
       toolUseId: string;
       content: string;
       isError?: boolean;
-      /** invariant: the MCP Apps widget binding; see LlmContentBlock's tool_result doc. */
       uiResourceUri?: string;
       structuredContent?: unknown;
-      /** invariant: how long the call ran; absent on rows before it was kept. */
+      /** invariant: absent on rows before it was kept. */
       durationMs?: number;
       /**
        * invariant: present only when this block carries a widget (`uiResourceUri`
@@ -71,11 +70,6 @@ export type ChatBlock =
   | { type: 'document'; mediaType: string; title?: string; bytes: number }
   | { type: 'image'; mediaType: string; bytes: number };
 
-/**
- * invariant: `durationMs` is the reply's whole model call; `firstTokenMs` is
- * the wait before anything streamed (prefill and thinking), the part a
- * person experiences as a pause.
- */
 export interface MessageTiming {
   durationMs: number;
   /** invariant: null when the call ended before a single block was opened. */
@@ -96,7 +90,7 @@ export interface ChatMessageView {
   stopReason: string | null;
   usage: LlmUsage | null;
   /**
-   * invariant: an assistant row's model-call timing; absent or null on every other row and on rows before it was kept.
+   * invariant: absent or null on every row but an assistant's, and on rows before it was kept.
    */
   timing?: MessageTiming | null;
   error: string | null;
@@ -112,9 +106,9 @@ export interface AttachmentView {
   sizeBytes: number;
   extractStatus: string;
   /**
-   * invariant: the message the file belongs to. For a file a tool produced that
-   * is the tool_results row that carried it, which is how the thread puts an
-   * image back inside the call that drew it. Absent on a draft.
+   * invariant: for a file a tool produced, the tool_results row that carried
+   * it, which is how the thread puts an image back inside the call that drew
+   * it. Absent on a draft.
    */
   messageId?: string | null;
 }
@@ -125,7 +119,7 @@ export interface SpaceArtifactView extends AttachmentView {
   origin: string;
   ownerSubject: string;
   ownerName: string | null;
-  /** invariant: the chat it was produced in, when a model wrote it and that chat still exists. */
+  /** invariant: null unless a model wrote it and that chat still exists. */
   chat: { id: string; title: string | null } | null;
   /** invariant: how many spaces hold it, this one included. */
   spacesUsing: number;
@@ -134,7 +128,6 @@ export interface SpaceArtifactView extends AttachmentView {
   createdAt: string;
 }
 
-/** invariant: the API's shape; the page view adds names and usage. */
 export interface SpaceArtifactListItem extends AttachmentView {
   origin: string;
   ownerSubject: string;
@@ -164,9 +157,6 @@ export function isRefusal(decision: ToolPermissionDecision): boolean {
 }
 
 /**
- * invariant: the tool call a running turn is parked behind: the runner asked,
- * the owner has not answered yet.
- *
  * why: carried on the turn (so a reload or a reconnect through the
  * snapshot path finds it) and on its own stream event (so an open thread
  * shows it the moment it is raised). The call's name and input are in the
@@ -193,7 +183,7 @@ export interface TurnView {
   error: string | null;
   startedAt: string;
   finishedAt: string | null;
-  /** invariant: the ask in flight, if the turn is waiting on one; absent or null otherwise. */
+  /** invariant: absent or null unless the turn is waiting on an ask. */
   pendingPermission?: PendingToolPermission | null;
 }
 
@@ -206,7 +196,7 @@ export interface ChatView {
   title: string | null;
   spaceId: string | null;
   spaceName: string | null;
-  /** invariant: which section the space lives under; null outside a space. */
+  /** invariant: null outside a space. */
   spaceKind: 'chat' | 'code' | null;
   /**
    * invariant: the chat sits in a local code space (lib/code/local/): its code_*
@@ -225,13 +215,13 @@ export interface ChatView {
    */
   spaceHost?: 'github' | 'bitbucket' | null;
   /**
-   * invariant: the branch of a code chat's worktree as the worker last saw it; null when it has none yet.
+   * invariant: as the worker last saw it; null when the code chat's worktree has none yet.
    */
   spaceBranch: string | null;
   llmModelId: string | null;
   toolConfig: ChatToolConfigView | null;
   /**
-   * invariant: the space's own toolset, for the Tools popover's fallback chain; null outside a space or when the space has none.
+   * invariant: null outside a space or when the space has none.
    */
   spaceToolConfig: ChatToolConfigView | null;
   thinkingEnabled: boolean;
@@ -252,28 +242,20 @@ export interface ChatView {
    */
   temporary: boolean;
   /**
-   * invariant: why the chat's content cannot be opened right now, if it cannot
-   * (content-crypto.ts, docs/delegate-key-design.md). The page shows a
-   * notice instead of a thread of markers.
+   * invariant: null when the chat's content can be opened.
    */
   keyUnavailable: 'delegation' | 'not-enrolled' | 'no-key' | 'delegate' | null;
   createdAt: string;
   updatedAt: string;
-  /** invariant: the running turn, if one is in flight when the page loads. */
+  /** invariant: null when no turn is in flight as the page loads. */
   activeTurn: TurnView | null;
   /**
    * invariant: the chat's model suspended on its tasks (tasks/wake.ts) and has
    * not been woken yet: the thread watches for the turn that wakes it.
    */
   taskWait?: boolean;
-  /**
-   * invariant: what is going on behind the chat as the page loads: its
-   * background sub-agents and its sleep (background.ts). The indicator above
-   * the message box starts from this, and asks again only when something may
-   * have changed.
-   */
   background?: ChatBackgroundView;
-  /** invariant: files tools produced in this chat, oldest first. */
+  /** invariant: oldest first. */
   artifacts: AttachmentView[];
   /**
    * invariant: tokens the chat's next request will carry (compaction.ts's
@@ -283,16 +265,15 @@ export interface ChatView {
    */
   contextTokens: number | null;
   /**
-   * invariant: the owner's messages waiting behind the running turn, in send order (queued-sends.ts).
+   * invariant: in send order (queued-sends.ts).
    */
   queue: QueuedSend[];
-  /** invariant: the owner's unsent composer text, '' when there is none (drafts.ts). */
+  /** invariant: '' when there is none (drafts.ts). */
   draft: string;
 }
 
 /**
- * invariant: one send held for after the running turn. `id` is the composer's
- * own handle for removing or correcting it.
+ * invariant: `id` is the composer's own handle for removing or correcting it.
  */
 export type QueuedSend = (
   | {
@@ -327,7 +308,6 @@ export interface ChatListItem {
    * chat space. Null outside one.
    */
   spaceKind: 'chat' | 'code' | null;
-  /** invariant: that space is a local code space: its files are on the person's own machine. */
   spaceLocal?: boolean;
 
   spaceBranch: string | null;
@@ -338,7 +318,6 @@ export interface ChatListItem {
   temporary: boolean;
   ownerSubject: string;
   ownerName: string | null;
-  /** invariant: how the viewer sees it: theirs, shared by name, or via a space. */
   via: 'owner' | 'grant' | 'space';
 }
 

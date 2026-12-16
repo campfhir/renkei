@@ -136,7 +136,7 @@ interface ThreadProps {
   initialChat: ChatView;
   initialMessages: ChatMessageView[];
   models: ModelOption[];
-  /** invariant: false when the org has no file storage; the composer then offers no uploads. */
+  /** invariant: false when the org has no file storage. */
   uploadsEnabled: boolean;
   /**
    * invariant: more files than this in one chat is a mass upload, and the composer warns first.
@@ -225,7 +225,6 @@ export default function ChatThread({
   const [jumpOffered, setJumpOffered] = useState<JumpOffer>('none');
   const jumpToLatest = useRef<(() => void) | null>(null);
   const threadOverlay = useMemo(() => ({ onOffer: setJumpOffered, jump: jumpToLatest }), []);
-  // invariant: a question a chart or mockup in the thread offered, on its way to the message box.
   const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [share, setShare] = useState(false);
@@ -237,8 +236,7 @@ export default function ChatThread({
   const [taskWait, setTaskWait] = useState(initialChat.taskWait === true);
   // why: a pull request the chat watches wakes it the same way (code/pr-wakes.ts).
   const [watching, setWatching] = useState((initialChat.background?.watches.length ?? 0) > 0);
-  // invariant: the chat's `updatedAt` as this page last read it; a later one
-  // is a turn it missed.
+  // invariant: a later `updatedAt` than this is a turn the page missed.
   const seenAt = useRef(initialChat.updatedAt);
 
   const [sendState, sendDispatch] = useReducer(threadSendReducer, initialChat, initialThreadSend);
@@ -571,7 +569,6 @@ export default function ChatThread({
     if (refresh) router.refresh();
   }, [activeTurnId, router]);
 
-  // invariant: the turn whose preference change was already announced live.
   const announcedPreferences = useRef<string | null>(null);
   const messagesRef = useRef(state.messages);
   messagesRef.current = state.messages;
@@ -918,8 +915,6 @@ export default function ChatThread({
       if (saved.error) setError('Your queued messages could not be saved.');
     });
   }, [queue, isOwner, chat.id]);
-  // invariant: what each queued message became once it went out, for a voice
-  // correction that names the queue place.
   const queuedSent = useRef(new Map<number, string>());
   const queueOrSend = useCallback(
     (input: ComposerSubmit): Promise<boolean> => {

@@ -15,31 +15,26 @@ export interface KeyStatusView {
   enrolled: boolean;
   /** invariant: a key row from before held keys; the browser enrolls on this sign-in. */
   legacy: boolean;
-  /** invariant: that older row is passphrase-derived, so enrollment needs the passphrase to move its rows. */
   legacyNeedsPassphrase: boolean;
   publicKey: string | null;
   wrappedPrivateKey: string | null;
   wrappedAutomationKey: string | null;
   version: number;
   enrolledAt: string | null;
-  /** invariant: the live delegate instances only: what to seal to. */
+  /** invariant: the live delegate instances only. */
   instances: { id: string; publicKey: string }[];
   /**
-   * invariant: the deployment's delegate signing key (raw Ed25519, base64)
-   * and its signature over `instances`, for a browser deciding whether to
-   * seal to an instance it has not seen before. Both are null when the
-   * delegate has no signing key, in which case the browser asks the person.
+   * invariant: raw Ed25519, base64, and its signature over `instances`.
+   * Both are null when the delegate has no signing key, in which case the
+   * browser asks the person.
    */
   instanceSigningKey: string | null;
   instancesSignature: string | null;
   /** invariant: true when every live instance holds this session's delegation: nothing to do. */
   sessionDelegated: boolean;
-  /** invariant: live instances lacking this session's delegation (a restart, a new instance): seal again. */
   instancesMissingSession: string[];
-  /** invariant: live instances holding the person's automation delegation. */
   automationInstances: string[];
   automationUntil: string | null;
-  /** invariant: in days, the window the person chose for their agents. */
   automationDays: number;
   /**
    * security: devices asking for the key, for an enrolled device to approve
@@ -47,7 +42,6 @@ export interface KeyStatusView {
    * listed.
    */
   pendingDevices: { id: string; createdAt: string; userAgent: string | null }[];
-  /** invariant: true when the delegate could not be reached; the browser retries. */
   unavailable: boolean;
 }
 

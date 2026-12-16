@@ -12,10 +12,7 @@ export type DraftStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface DraftRequest {
   text: string;
-  /**
-   * invariant: the builder's {instructions, tools} at the moment they asked,
-   * as revision context; null for a new agent.
-   */
+  /** invariant: null for a new agent. */
   current: Json;
   triggerVars: Json;
   suggestTriggers: boolean;

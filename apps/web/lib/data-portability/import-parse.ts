@@ -87,10 +87,6 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 };
 
-/**
- * invariant: the tags that end a line of text: a block closing, or a line
- * break.
- */
 const LINE_ENDING_TAGS = new Set([
   'p',
   'div',
@@ -185,10 +181,6 @@ function sentencesOf(text: string): string[] {
   return out;
 }
 
-/**
- * invariant: pieces of at most `max` characters, cut at sentence ends where it
- * can.
- */
 export function chunkText(text: string, max: number): string[] {
   const flat = text.replace(/\s+/g, ' ').trim();
   if (flat.length <= max) return flat ? [flat] : [];
@@ -266,10 +258,7 @@ export function memoriesFromText(text: string, max = IMPORT_MEMORY_MAX_CHARS): s
     .flatMap((item) => chunkText(item, max));
 }
 
-/**
- * invariant: the section runs from its heading to the next `## `. Null when the
- * profile has none.
- */
+/** invariant: null when the profile has none. */
 function profileMemorySection(text: string): string | null {
   const start = text.indexOf(`## ${PROFILE_MEMORY_HEADING}`);
   if (start < 0) return null;

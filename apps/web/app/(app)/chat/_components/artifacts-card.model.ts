@@ -6,11 +6,9 @@ export interface CardFile {
 }
 
 export interface CardState {
-  /** invariant: files taken off the list before the server has said so. */
   removing: readonly string[];
   /** invariant: 1-based; held inside the list as it shrinks (a detach on the last page). */
   pageAsked: number;
-  /** invariant: uploads not yet answered. */
   uploading: number;
 
   busyId: string | null;
@@ -96,7 +94,7 @@ export function listedFiles<F extends CardFile>(state: CardState, serverFiles: r
 }
 
 export interface CardPage<F> {
-  /** invariant: the page asked for, held inside the list as it shrinks. */
+  /** invariant: held inside the list as it shrinks. */
   page: number;
   pageCount: number;
   shown: F[];

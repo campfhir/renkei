@@ -91,7 +91,7 @@ export interface PageProps {
   heading: string;
   /** example: who you are, which site, which tenant. */
   subheading?: string;
-  /** invariant: `problem` recolours the heading rule; the error pages use it. */
+  /** invariant: `problem` recolours the heading rule. */
   tone?: 'normal' | 'problem';
   width?: string;
   nav?: ReactNode;

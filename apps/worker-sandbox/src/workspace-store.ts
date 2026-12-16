@@ -78,7 +78,7 @@ export async function listWorkspaces(target: WorkspaceTarget): Promise<StoredWor
   return (await workspaces().list(target.subject)).map(toStored);
 }
 
-/** invariant: clones (`worktrees: false`) and worktrees (`true`) are counted apart, because the two are capped apart. */
+/** why: clones (`worktrees: false`) and worktrees (`true`) are counted apart, because the two are capped apart. */
 export async function countWorkspaces(
   target: WorkspaceTarget,
   options: { worktrees?: boolean } = {}

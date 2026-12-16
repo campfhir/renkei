@@ -60,10 +60,6 @@ export default function ServicesPage({
   spaceId: string;
   spaceName: string;
   repoFullName: string;
-  /**
-   * invariant: the deployment offers services at all; off, the page says how to
-   * turn them on.
-   */
   enabled: boolean;
   canEdit: boolean;
 }) {

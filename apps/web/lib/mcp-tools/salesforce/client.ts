@@ -49,11 +49,9 @@ export interface SalesforceAccess {
   /** security: the org's My Domain origin, the one host this grant's token goes to. */
   instanceUrl: string;
   username: string;
-  /** invariant: the Salesforce connector (org) this call acts in. */
   connector: string;
   connectorName: string;
   sandbox: boolean;
-  /** invariant: what this connector keeps away from the model (policy.ts). */
   policy: DataPolicy;
 }
 
@@ -138,7 +136,6 @@ export type SalesforceResult =
   | { ok: true; status: number; body: unknown }
   | {
       ok: false;
-      /** invariant: the whole story for the model, in Salesforce's own words where it gave them. */
       error: string;
       status?: number;
       errors: SalesforceError[];

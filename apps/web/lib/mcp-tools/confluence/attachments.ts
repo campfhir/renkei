@@ -14,10 +14,7 @@ import type { ConfluenceAccess } from './client';
 import type { AttachedFiles } from './markdown';
 import { createUploadSlot, throughAccount } from '../upload-slots';
 
-/**
- * invariant: the fallback when no limit is on the context: 20MB, matching the
- * org-settings default.
- */
+/** invariant: 20MB, matching the org-settings default. */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520;
 
 const CONTENT_TYPE_PATH: Record<string, string> = { page: 'pages', blogpost: 'blogposts' };

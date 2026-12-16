@@ -91,7 +91,6 @@ export function redirectUriMatches(registered: readonly string[], presented: str
   });
 }
 
-/** invariant: the part of a redirect URI a person can judge on the consent page. */
 export function describeRedirectTarget(uri: string): string {
   try {
     const url = new URL(uri);

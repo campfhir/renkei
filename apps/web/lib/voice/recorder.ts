@@ -72,7 +72,7 @@ export interface RecorderOptions {
    * why: a Talk button needs it to show itself released.
    */
   onSpeechEnd?: (reason: SpeechEndReason) => void;
-  /** invariant: loudness from 0 to 1. Called often. */
+  /** invariant: loudness from 0 to 1. */
   onLevel?: (level: number) => void;
   onError: (message: string) => void;
 }

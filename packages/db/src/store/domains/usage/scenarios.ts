@@ -57,11 +57,9 @@ function run(
     kind?: string | null;
     error?: string | null;
     tools?: number;
-    /** invariant: what started it; a task somebody asked for is 'manual'. */
+    /** invariant: a task somebody asked for is 'manual'. */
     trigger?: string;
-    /** invariant: the person who asked. */
     asked?: string;
-    /** invariant: the bot that handed it on. */
     by?: number;
   } = {}
 ) {

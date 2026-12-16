@@ -7,7 +7,6 @@
  * share one key so they cannot disagree about the name of the thing.
  */
 
-/** invariant: carries 'read' | 'act' on a tool result. */
 export const KIND_META_KEY = 'renkei/kind';
 
 export type ToolKind = 'read' | 'act';

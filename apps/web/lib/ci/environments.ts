@@ -73,10 +73,7 @@ export interface EnvironmentsPage {
   space: { name: string; repo: string };
   canEdit: boolean;
   environments: EnvironmentView[];
-  /**
-   * invariant: the repository's branches as its host lists them; null when it
-   * could not.
-   */
+  /** invariant: null when the host could not list them. */
   remoteBranches: string[] | null;
 
   branchesError: string | null;

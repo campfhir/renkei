@@ -23,7 +23,6 @@ import { useLanguageServers, type LanguageServersHandle } from './use-language-s
 export interface CodePaneFile {
   path: string;
   state: 'loading' | 'ready' | 'error';
-  /** invariant: the text in the editor, unsaved edits included. */
   text: string;
   /** invariant: the text as last read from, or saved to, the checkout. */
   savedText: string;
@@ -88,10 +87,6 @@ export interface CodePaneHandle {
   git: boolean;
   branch: string | null;
   dirtyPaths: string[];
-  /**
-   * invariant: files this browser saved from the pane, for the commit dialog's
-   * tags.
-   */
   editedHere: ReadonlySet<string>;
   open: (path: string, at?: FilePlace) => void;
   /**
@@ -157,10 +152,6 @@ export function useCodePane({
   onNote,
 }: {
   spaceId: string | null;
-  /**
-   * invariant: a local code space's chat: its owner's machine answers (no
-   * language servers there).
-   */
   local?: boolean;
   chatId: string;
   /** invariant: nothing is fetched before the pane is on screen. */

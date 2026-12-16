@@ -14,7 +14,7 @@ export interface Policy {
   weekResetDay: number;
   /** invariant: minutes after midnight, on a clock in `timeZone`. */
   weekResetMinute: number;
-  /** invariant: the IANA zone the resets are told in. */
+  /** invariant: an IANA zone. */
   timeZone: string;
   models: Record<string, ModelLimit>;
 }
@@ -61,7 +61,6 @@ export const WEEKDAYS = [
   'Saturday',
 ] as const;
 
-/** invariant: amounts are text until Save reads them. */
 export interface Draft {
   weekly: string;
   monthly: string;
@@ -88,7 +87,6 @@ export interface TokenLimitsState {
   error: string | null;
   filter: string;
   boost: BoostDraft | null;
-  /** invariant: the person or boost a request is in flight for. */
   busy: string | null;
   personError: string | null;
 }

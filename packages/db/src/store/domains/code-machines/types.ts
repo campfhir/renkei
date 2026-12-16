@@ -1,16 +1,11 @@
-/**
- * invariant: a machine is a person's own computer, connected to a local code
- * space through the CLI.
- */
 export interface CodeMachineRecord {
   id: string;
   spaceId: string;
   subject: string;
-  /** invariant: what the CLI calls the machine. */
   label: string;
-  /** invariant: the directory the CLI was started in, as that machine spells it. */
+  /** invariant: as that machine spells it. */
   root: string;
-  /** invariant: the stream that holds the machine now; connecting again replaces it. */
+  /** invariant: connecting again replaces it. */
   connection: string;
   connectedAt: Date;
   seenAt: Date;
@@ -106,8 +101,7 @@ export interface CodeMachineStore {
   cancelCall(id: string, now: Date): Promise<number>;
   /**
    * invariant: the ids of the machine's canceled calls it had been handed,
-   * sorted, for telling it to stop. They are dropped with this, as are
-   * canceled calls it never saw.
+   * sorted. They are dropped with this, as are canceled calls it never saw.
    */
   takeCanceled(machineId: string): Promise<string[]>;
 

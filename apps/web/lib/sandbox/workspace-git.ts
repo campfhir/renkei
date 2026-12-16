@@ -14,7 +14,7 @@ import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import { grantRefusalText } from '@/lib/grant-refusals';
 
 export interface WorkspaceGitAccess {
-  /** invariant: where git goes instead of the host, for this one operation. */
+  /** invariant: for this one operation. */
   gitProxy: GitProxy;
   username: string;
 }

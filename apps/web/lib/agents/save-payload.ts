@@ -34,10 +34,6 @@ type Change = Partial<
   >
 > & {
   triggers?: TriggerSave[];
-  /**
-   * invariant: has its summary written again, as a save of its instructions
-   * does.
-   */
   refreshDescription?: boolean;
 };
 

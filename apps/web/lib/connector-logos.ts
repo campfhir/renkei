@@ -30,7 +30,7 @@ export const LOGO_FILE: Record<string, string> = {
   // 'jira', but the same product and the same mark, the onbase-admin
   // arrangement.
   'jira-admin': 'jira',
-  // invariant: Service Management has a mark of its own, named for the two
+  // why: Service Management has a mark of its own, named for the two
   // together.
   jsm: 'jira-jsm',
   // why: OnBase Administration is a separate connector/capability key from
@@ -47,8 +47,6 @@ export const LOGO_FILE: Record<string, string> = {
   // why: Salesforce Admin is a separate connector/capability key from
   // 'salesforce', but the same product and the same mark.
   'salesforce-admin': 'salesforce',
-  // invariant: Renkei's own built-in surfaces wear Renkei's mark, one file for
-  // many keys.
   cards: 'renkei',
   projects: 'renkei',
   agents: 'renkei',

@@ -322,7 +322,6 @@ export async function readReadme(
   return null;
 }
 
-/** invariant: in characters; the largest file the code pane reads from Bitbucket before a clone. */
 const SOURCE_FILE_MAX_CHARS = 200_000;
 
 /**

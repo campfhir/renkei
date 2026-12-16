@@ -506,7 +506,7 @@ export interface AgentRunExecutionRecord {
   errorKind: string | null;
   title: string | null;
   triggerKind: string;
-  /** invariant: who pressed Run (a manual run); null for a machine start. */
+  /** invariant: null for a machine start. */
   triggeredBySubject: string | null;
   parentRunId: string | null;
   activeMs: number;
@@ -615,7 +615,6 @@ export interface RunRestartSourceRecord {
   title: string | null;
   triggerKind: string;
   triggerId: string | null;
-  /** invariant: the trigger.* variables the run started with, as stored. */
   initialState: Json | null;
 }
 

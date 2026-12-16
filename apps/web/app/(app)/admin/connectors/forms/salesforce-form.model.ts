@@ -12,7 +12,7 @@ export interface SalesforceConnectorRow {
   excludedObjects: string[];
   excludedFields: string[];
   hideRestricted: boolean;
-  /** invariant: the tools switched off for this org, by name. */
+  /** invariant: by name. */
   disabledTools: string[];
   hasClientSecret: boolean;
 }
@@ -58,7 +58,6 @@ export function keptAway(
 export interface EditorProps {
   kind: SalesforceKind;
   existing: SalesforceConnectorRow | null;
-  /** invariant: the list is empty: this is the organization's first org of this type. */
   isFirst?: boolean;
 }
 

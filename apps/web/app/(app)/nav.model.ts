@@ -45,9 +45,7 @@ export interface NavPlace {
    * fetched ahead.
    */
   creates?: boolean;
-  /** invariant: paths under `href` that belong to another place, not this one. */
   except?: readonly string[];
-  /** invariant: paths elsewhere that are this place too: the Library's three pages. */
   also?: readonly string[];
   badge?: { count: number; label: string };
   coach?: CoachAnchor;
@@ -56,10 +54,6 @@ export interface NavPlace {
 export interface NavFacts {
   isOperator: boolean;
   toursEnabled: boolean;
-  /**
-   * invariant: the person has Bitbucket or GitHub connected (lib/code/access.ts
-   * `hasCodeHost`).
-   */
   hasCodeHost: boolean;
 }
 

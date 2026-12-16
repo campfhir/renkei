@@ -16,7 +16,6 @@ export interface ChipsState {
 }
 
 export type ChipsAction =
-  /** invariant: the search box's text, on a pick from the list, Enter, or a change. */
   | { type: 'typed'; text: string }
   | { type: 'remove'; value: string }
   /** invariant: Backspace in an empty search box; the newest chip comes off. */

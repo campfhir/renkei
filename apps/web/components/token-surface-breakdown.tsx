@@ -13,11 +13,10 @@ const SURFACES: { key: keyof OrgTokenTotals; label: string; className: string }[
   { key: 'spaces', label: 'Chat spaces', className: 'bg-teal-500' },
   { key: 'codeSpaces', label: 'Code spaces', className: 'bg-amber-500' },
   { key: 'agents', label: 'Bots', className: 'bg-purple-500' },
-  // invariant: what image generation models billed. Pink, distinct from the
-  // Agents purple, like the Images leaderboard and chart segment.
+  // invariant: pink, distinct from the Agents purple, like the Images
+  // leaderboard and chart segment.
   { key: 'images', label: 'Images', className: 'bg-pink-500' },
-  // invariant: what the model billed to summarize uploaded files and describe
-  // their pictures. Green, distinct from the rest.
+  // invariant: green, distinct from the rest.
   { key: 'documents', label: 'Documents', className: 'bg-emerald-500' },
 ];
 

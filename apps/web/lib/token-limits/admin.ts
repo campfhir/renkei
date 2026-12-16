@@ -15,7 +15,7 @@ export interface TokenLimitBoostView {
   id: string;
   period: 'week' | 'month';
   tokens: number;
-  /** invariant: ISO instant the boost's period ends. */
+  /** invariant: ISO instant. */
   expiresAt: string;
   note: string | null;
 }

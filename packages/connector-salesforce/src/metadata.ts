@@ -90,9 +90,7 @@ export interface FieldSpec {
   formula?: string;
   /** invariant: formula only. */
   returnType?: FormulaReturnType;
-  /**
-   * invariant: formula only: whether a blank field in the formula counts as zero or stays blank.
-   */
+  /** invariant: formula only. */
   blanksAs?: 'BlankAsZero' | 'BlankAsBlank';
 }
 

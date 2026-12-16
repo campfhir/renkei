@@ -50,7 +50,7 @@ export interface FileShareStore {
     subject: string,
     connection: FileShareConnectionRecord
   ): Promise<void>;
-  /** invariant: only the exposure choice changes; resolves to how many rows changed. */
+  /** invariant: resolves to how many rows changed. */
   updateConnectionExposure(
     shareId: string,
     subject: string,

@@ -90,10 +90,6 @@ export async function resolveLinkedWebexUserAccess(
 export interface WebexUserGrantAccess {
   auth: AuthedFetch;
   subject: string;
-  /**
-   * invariant: the WebEx address the grant recorded, which is how the org bot
-   * addresses this person.
-   */
   personEmail: string | null;
 }
 

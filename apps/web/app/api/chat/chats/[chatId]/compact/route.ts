@@ -22,7 +22,7 @@ export async function POST(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
 
-  // invariant: `sendId` is the client's id for this /compact, the same on a retry.
+  // invariant: `sendId` is the same on a retry of this /compact.
   const body = await readJsonBody(request);
   const started = await startCompactionTurn({
     session: { subject: session.subject, roles: session.roles },

@@ -35,7 +35,6 @@ import { createZstdCompress, createZstdDecompress } from 'node:zlib';
 
 export const ARCHIVE_CONTENT_TYPE = 'application/zstd';
 
-/** invariant: a root as tar names it, its path below `/`. */
 function member(root: string): string {
   const absolute = resolve(root);
   if (!isAbsolute(absolute) || absolute === '/') {

@@ -25,7 +25,6 @@ export interface AgentExportInput {
   guardrails: string | null;
   canAskQuestions: boolean;
   allowedActions: string[];
-  /** invariant: the org's limits, as the run's frame states them. */
   limits: { minutes: number; toolCalls: number };
 }
 

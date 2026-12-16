@@ -20,7 +20,6 @@ export default function OcrPanel({
   onStart,
 }: {
   item: LibraryItem;
-  /** invariant: whether the organization writes summaries, which is what search reads. */
   digests: boolean;
   onStart: (item: LibraryItem) => Promise<void>;
 }) {

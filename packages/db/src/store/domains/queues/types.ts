@@ -34,7 +34,7 @@ export interface QueueStore {
   /**
    * invariant: only PENDING messages of `type` go. A message matches when, for
    * every entry, the value at `path`, as text (`payload #>> path`), equals
-   * `value`. Returns how many went.
+   * `value`.
    *
    * why: an empty `match` is refused, since it would mean every message.
    */
@@ -49,7 +49,6 @@ export interface QueueStore {
    * invariant: the queue half of a force-halt, in one step: the run's live
    * agent_jobs rows (pending or processing, `payload->>'runId'` = runId)
    * become skipped and unlocked, and its agent_jobs dead letters are dropped.
-   * Returns how many of each.
    */
   discardAgentRunJobs(runId: string): Promise<{ skipped: number; deadLetters: number }>;
 
@@ -118,13 +117,13 @@ export interface QueueStore {
   find(table: QueueTable, id: string): Promise<QueueMessageRecord | null>;
   /**
    * invariant: settled is `processed` or `skipped`. Up to `limit` created
-   * before `before` go, oldest first (ties by id); returns how many went. The
+   * before `before` go, oldest first (ties by id). The
    * live rows (pending, processing) are never touched, whatever their age.
    */
   pruneSettled(table: QueueTable, before: Date, limit: number): Promise<number>;
   /**
    * invariant: up to `limit` that died before `before` go, oldest death first
-   * (ties by id); returns how many went.
+   * (ties by id).
    *
    * why: this is retention on the dead-letter store; an operator's requeue or
    * purge is by id.
@@ -134,12 +133,11 @@ export interface QueueStore {
   listDeadLetters(table: QueueTable, limit: number): Promise<QueueDeadLetterRecord[]>;
   /**
    * invariant: they come back pending, no attempts, due now. Unknown ids are
-   * skipped. Returns how many moved.
+   * skipped.
    *
    * why: created_at is kept so they slot back into their ordering keys.
    */
   requeueDeadLetters(table: QueueTable, ids: readonly string[]): Promise<number>;
-  /** invariant: returns how many went. */
   purgeDeadLetters(table: QueueTable, ids: readonly string[]): Promise<number>;
   /** invariant: live is pending or processing; the run is `payload->>'runId'`. */
   hasLiveAgentRunJob(runId: string): Promise<boolean>;

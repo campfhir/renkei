@@ -64,21 +64,21 @@ export interface ContainerState {
   /** vendor: the engine's own word: created, running, exited, dead, ... */
   status: string;
   exitCode: number | null;
-  /** invariant: the address on the named network; null unless attached to it and running. */
+  /** invariant: null unless attached to the named network and running. */
   ip: string | null;
 }
 
 export interface DockerEngine {
   /** why: a liveness probe for the boot check. */
   version(): Promise<{ version: string; apiVersion: string }>;
-  /** invariant: `tag` is a tag or a `sha256:` digest; auth rides the X-Registry-Auth header. */
+  /** invariant: `tag` is a tag or a `sha256:` digest. */
   pullImage(
     repository: string,
     tag: string,
     auth: RegistryAuth | null,
     timeoutMs: number
   ): Promise<void>;
-  /** invariant: the ports the image declares (EXPOSE), ascending. */
+  /** invariant: ascending. */
   imagePorts(reference: string): Promise<number[]>;
   /** invariant: the network is internal: no route out of it. */
   ensureNetwork(name: string): Promise<void>;

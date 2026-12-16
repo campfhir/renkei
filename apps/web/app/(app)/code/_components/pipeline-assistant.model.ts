@@ -39,23 +39,17 @@ export interface AssistantState {
   messages: AssistantMessage[];
   draft: string;
   busy: boolean;
-  /**
-   * invariant: the question being worked out on the server
-   * (…/assistant/[jobId]); set only while busy.
-   */
+  /** invariant: the `[jobId]` of …/assistant/[jobId]; set only while busy. */
   job: string | null;
-  /** invariant: what the assistant is doing now, as "Reading package.json"; set only while busy. */
+  /** invariant: as "Reading package.json"; set only while busy. */
   step: string | null;
   error: string | null;
-  /** invariant: what the refusal named, each in its words. */
   problems: string[];
-  /** invariant: the ids of the messages whose proposal the person applied. */
   applied: string[];
-  /** invariant: the id of the message whose building block is being saved. */
   saving: string | null;
   /** invariant: the catalogue's id of each saved building block, by message id. */
   saved: Record<string, string>;
-  /** invariant: why a building block was not saved, by message id. */
+  /** invariant: by message id. */
   blockErrors: Record<string, string>;
 }
 

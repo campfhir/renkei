@@ -111,7 +111,7 @@ export default function CoachMarkProvider({
   children,
 }: {
   isOperator: boolean;
-  /** invariant: the org's switch. Off, nothing starts, unasked or by hand, and nothing draws. */
+  /** invariant: off, nothing starts, unasked or by hand, and nothing draws. */
   enabled: boolean;
   autoStart: boolean;
   progress: CoachMarkProgressView[];

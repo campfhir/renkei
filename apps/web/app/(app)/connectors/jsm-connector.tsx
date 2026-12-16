@@ -21,7 +21,6 @@ export default function JsmConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   priorScopes: string[] | null;
 }) {

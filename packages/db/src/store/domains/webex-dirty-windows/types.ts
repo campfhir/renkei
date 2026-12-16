@@ -7,7 +7,7 @@ export interface WebexDirtyWindowRecord {
   roomId: string;
   /** invariant: the UTC calendar day, `YYYY-MM-DD`. */
   day: string;
-  /** invariant: a watcher whose token can refetch the day; null when none was known. */
+  /** invariant: null when no watcher was known. */
   subject: string | null;
   markedAt: Date;
 }

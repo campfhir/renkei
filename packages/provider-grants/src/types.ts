@@ -13,14 +13,10 @@ export interface ProviderGrant {
   accessToken: string;
   refreshToken: string;
   expiresAt: string;
-  /**
-   * invariant: what the authorize step, possibly narrowed by the user, asked
-   * the provider for.
-   */
   requestedScopes: string[];
   /**
-   * invariant: what the minted token carries, decoded from its claims. Null for
-   * opaque tokens (WebEx): unknown, never assumed equal to the request.
+   * invariant: null for opaque tokens (WebEx): unknown, never assumed equal to
+   * the request.
    */
   grantedScopes: string[] | null;
   metadata: Record<string, unknown>;

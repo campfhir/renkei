@@ -26,23 +26,19 @@ export interface NewMailBulkJob {
 }
 
 /**
- * invariant: jobs are queued by the MCP tool and run by the mailjobs worker.
- *
  * vendor: job ids arrive from tool arguments, and Postgres refuses a malformed
  * one (22P02).
  */
 export interface MailBulkJobStore {
   /** invariant: starts `queued`. */
   create(job: NewMailBulkJob): Promise<void>;
-  /** invariant: for a job that could not be enqueued. */
   markFailed(id: string, error: string): Promise<void>;
   /** security: someone else's id reads as missing. */
   getOwned(id: string, subject: string): Promise<MailBulkJobRecord | null>;
-  /** invariant: whoever owns it; this is the runner's read. */
+  /** invariant: whoever owns it. */
   get(id: string): Promise<MailBulkJobRecord | null>;
   /** invariant: the job is `running`, started now. */
   markRunning(id: string): Promise<void>;
-  /** invariant: `total` is how many messages the selection expanded to. */
   setTotal(id: string, total: number): Promise<void>;
   /** invariant: the running counts and the kept per-message failures, written as chunks settle. */
   recordProgress(

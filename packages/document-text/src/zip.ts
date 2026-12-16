@@ -25,7 +25,6 @@ import type { Result } from '@campfhir/safe-functions/types';
 
 export type ZipErrorTag = 'CORRUPT' | 'ENCRYPTED' | 'UNSUPPORTED_COMPRESSION' | 'ZIP_BOMB';
 
-/** invariant: one central-directory record, before anything is decompressed. */
 export interface ZipEntry {
   name: string;
   compressedSize: number;
@@ -37,7 +36,6 @@ export interface ZipEntry {
 }
 
 export interface ZipLimits {
-  /** invariant: the entries examined in the central directory. */
   maxEntries?: number;
   /** invariant: the largest single inflated entry. */
   maxEntryBytes?: number;

@@ -31,24 +31,17 @@ export interface SystemPromptInput {
     code?: {
       repoFullName: string;
       branch: string;
-      /** invariant: the checkout is on the worker and usable; false means the tools are not offered. */
+      /** invariant: false means the tools are not offered. */
       ready: boolean;
       /** invariant: set only when not ready: cloning, or a clone that failed. */
       notReady: string | null;
-      /** invariant: not ready because its sandbox is still starting; the model sleeps and looks again. */
       starting?: boolean;
       envNames: string[];
-      /** invariant: the checkout is being cloned as this turn's first step. */
       clonedNow?: boolean;
-      /** invariant: the code_service_* tools are in the turn; containers may be started beside the checkout. */
+      /** invariant: the code_service_* tools are in the turn. */
       servicesEnabled?: boolean;
-      /** invariant: the person's setting; the chat watches the pipeline of a pull request it opens, unasked. */
       watchPullRequests?: boolean;
-      /**
-       * invariant: a local code space's machine, the person's own, that the
-       * code_* tools run on. Null while none is connected; absent for a space
-       * with a checkout.
-       */
+      /** invariant: null while none is connected; absent for a space with a checkout. */
       machine?: { label: string; root: string } | null;
     } | null;
   } | null;
@@ -64,10 +57,6 @@ export interface SystemPromptInput {
    */
   hasDiscoverableTools: boolean;
   hasKnowledge: boolean;
-  /**
-   * invariant: the turn came from a voice conversation, where the reply is
-   * read aloud as it streams and the person cannot see the tool calls.
-   */
   voice?: boolean;
   /**
    * invariant: chat_delegate is among the tools (chat-delegate.ts). Absent
@@ -110,10 +99,6 @@ export interface SystemPromptInput {
    * toolset, and scripts on.
    */
   pythonAllowed?: boolean;
-  /**
-   * invariant: in auto mode (auto-mode.ts) the turn works unattended, its
-   * tools run unasked, and the model ends the task with task_complete.
-   */
   autoMode?: boolean;
   /**
    * invariant: null or absent when there is nobody to ask and nothing
@@ -122,8 +107,8 @@ export interface SystemPromptInput {
   agentsBrief?: string | null;
   projectBrief?: string | null;
   /**
-   * invariant: the person's IANA zone as their browser reported it
-   * (time-zone.ts); null when it did not say.
+   * invariant: an IANA zone (time-zone.ts); null when the person's browser
+   * did not say.
    *
    * why: named so the model reads "today" and "now" in the person's day,
    * not UTC's, and passes it to resolve_date.
@@ -548,7 +533,6 @@ function elided(block: Extract<LlmContentBlock, { type: 'tool_result' }>) {
   };
 }
 
-/** invariant: `exclude` is the assistant row currently being written. */
 export function buildHistory(
   messages: StoredMessage[],
   target: HistoryTarget,

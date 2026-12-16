@@ -101,7 +101,6 @@ export function listsOnFirstSight(server: McpServerView): boolean {
   return server.authMode !== 'oauth' && server.toolCount === 0;
 }
 
-/** invariant: usable means it asks nothing of the person, or they have connected. */
 export function usable(server: McpServerView): boolean {
   return server.authMode !== 'oauth' || server.connected;
 }

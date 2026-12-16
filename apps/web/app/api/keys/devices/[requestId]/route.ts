@@ -20,9 +20,6 @@ import { recordAuditEvent } from '@/lib/audit-events';
 
 type Params = { params: Promise<{ requestId: string }> };
 
-/**
- * invariant: the wrong code that brings a request to this many denies it.
- */
 const MAX_ATTEMPTS = 5;
 
 type AskRow = DeviceKeyRequestRecord;

@@ -56,7 +56,7 @@ const downloadLimiter = new LaneLimiter({
 });
 
 export interface GraphDownloadOptions {
-  /** invariant: defaults to 'background'; MCP download tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
   maxBytes?: number;
   timeoutMs?: number;

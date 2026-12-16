@@ -28,7 +28,6 @@ export interface OmniPlace {
 export interface Result {
   href: string;
   label: string;
-  /** invariant: a second line: the space a chat sits in, or the line it was found by. */
   detail?: string;
   icon: string;
 }
@@ -56,13 +55,12 @@ export interface OmniState {
   query: string;
   open: boolean;
   active: number;
-  /** invariant: on a phone the field is folded into a magnifier button until asked for. */
   expanded: boolean;
   /** invariant: null until the whole history is fetched; the menu's recent window stands in. */
   allChats: ChatListItem[] | null;
-  /** invariant: what was said, by chat, and only for the `query` it was asked for. */
+  /** invariant: by chat, and only for the `query` it was asked for. */
   said: { query: string; hits: Map<string, string> };
-  /** invariant: the library's answer, only for the `query` it was asked for. */
+  /** invariant: only for the `query` it was asked for. */
   found: { query: string; items: OmniArtifact[] };
 }
 
@@ -136,7 +134,6 @@ export function isSearchable(text: string): boolean {
   return text.length >= CHAT_SEARCH_MIN_CHARS;
 }
 
-/** invariant: an answer for older text counts for nothing. */
 export function currentHits(state: OmniState): Map<string, string> {
   return state.said.query === queryText(state) ? state.said.hits : new Map();
 }
@@ -158,7 +155,6 @@ export function showing(state: OmniState): boolean {
   return state.open && queryText(state).length > 0;
 }
 
-/** invariant: the picked index is held inside the list as it shrinks. */
 export function currentIndex(state: OmniState, count: number): number {
   return Math.min(state.active, Math.max(count - 1, 0));
 }

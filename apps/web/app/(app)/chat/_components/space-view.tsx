@@ -58,10 +58,7 @@ export default function SpaceView({
   variant?: 'chat' | 'code';
   strip?: ReactNode;
   rail?: ReactNode;
-  /**
-   * invariant: what the instructions field starts as when the space has
-   * none; kept only once Save is pressed.
-   */
+  /** invariant: kept only once Save is pressed. */
   defaultInstructions?: string | null;
   /**
    * why: an element, because the page streams it in behind a Suspense

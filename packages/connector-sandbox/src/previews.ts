@@ -51,9 +51,9 @@ export type PreviewStatus = 'starting' | 'running' | 'exited';
 export interface PreviewPortBinding {
   name: string;
   port: number;
-  /** invariant: the share token for this port; null unless the preview is public. */
+  /** invariant: null unless the preview is public. */
   token: string | null;
-  /** invariant: where the web app serves this port; the public address when it has a token. */
+  /** invariant: the public address when it has a token. */
   url: string;
   /**
    * invariant: the path of that address when the preview keeps it
@@ -66,7 +66,6 @@ export interface PreviewPortBinding {
 export interface SandboxPreviewSummary {
   id: string;
   name: string;
-  /** invariant: the checkout the command runs in. */
   workspaceId: string;
   command: string;
   /** invariant: the first one is primary: `PORT`, the `…/app/` address. */

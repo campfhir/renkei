@@ -59,7 +59,6 @@ export default function SpaceChats({
           />
           <span className="min-w-0 flex-1 truncate">{chat.title ?? 'New chat'}</span>
           {local ? (
-            // invariant: what the Renkei CLI takes to pick this chat up again (lib/code/local/resume-code.ts).
             <code
               title="Resume code: give it to the Renkei CLI to carry this chat on"
               className="shrink-0 text-xs text-gray-500 dark:text-gray-400"

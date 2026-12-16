@@ -64,7 +64,6 @@ export interface ExportChat {
   keyUnavailable: boolean;
   createdAt: string;
   updatedAt: string;
-  /** invariant: the latest compaction summary of the chat, if it has one. */
   summary: string | null;
   /** invariant: in order (by seq). */
   messages: ExportMessage[];
@@ -93,7 +92,6 @@ export interface ExportData {
   chats: ExportChat[];
 }
 
-/** invariant: detected from the files' shape. */
 export type ImportSource = 'chatgpt' | 'claude' | 'gemini' | 'renkei' | 'markdown';
 
 export interface ImportedMessage {
@@ -115,7 +113,6 @@ export interface ImportPlan {
   /** invariant: deduplicated, each within the memory entry limit. */
   memories: string[];
   chats: ImportedChat[];
-  /** invariant: what was left out and why, in words for the person. */
   notes: string[];
 }
 
@@ -138,13 +135,8 @@ export interface ImportPreview {
 
 export interface ImportOutcome {
   memoriesAdded: number;
-  /** invariant: left out because memory was full. */
   memoriesNoRoom: number;
   chatsAdded: number;
   messagesAdded: number;
-  /**
-   * invariant: set when the import stopped early, naming what could not be
-   * written.
-   */
   stopped: 'memory-key' | 'chat-key' | null;
 }

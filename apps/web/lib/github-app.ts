@@ -20,15 +20,9 @@ export interface GitHubApp {
   /** invariant: Renkei's own capability ceiling, never sent to GitHub (see github-scopes.ts). */
   scopes: string;
   redirectUri: string;
-  /**
-   * invariant: the App's public slug (github.com/apps/<slug>), for the install
-   * link. Empty until set.
-   */
+  /** invariant: as in github.com/apps/<slug>. Empty until set. */
   appSlug: string;
-  /**
-   * invariant: verifies inbound webhook deliveries
-   * (app/api/webhooks/github/route.ts); null until an operator sets one.
-   */
+  /** invariant: null until an operator sets one. */
   webhookSecret: string | null;
 }
 

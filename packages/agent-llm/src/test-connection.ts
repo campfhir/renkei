@@ -51,7 +51,7 @@ export interface TestConnectionConfig {
    * it.
    */
   apiVersion?: string | null;
-  /** invariant: OpenAI-dialect reasoning models' effort dial; null omits it. */
+  /** invariant: null omits it. */
   reasoningEffort?: string | null;
   /**
    * invariant: 'responses' tests against the OpenAI Responses API adapter

@@ -13,7 +13,6 @@ import { createUploadSlot } from '../upload-slots';
 // have to notice which it is looking at.
 import { renderOptions } from '../jira/field-schema';
 
-/** invariant: how many of a field's accepted values one line spells out. */
 const VALUES_SHOWN = 25;
 
 /** vendor: JSM's date object wraps every format. */

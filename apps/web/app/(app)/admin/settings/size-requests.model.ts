@@ -78,7 +78,6 @@ export type DecisionBody =
   | { decision: 'approved'; note: string; approvedBytes: number }
   | { decision: 'denied'; note: string };
 
-/** invariant: an approval carries the size, a denial only the note. */
 export function decisionBody(state: RowState, decision: 'approved' | 'denied'): DecisionBody {
   return decision === 'approved'
     ? { decision, note: state.note, approvedBytes: state.approveGb * GB }

@@ -33,13 +33,9 @@ import {
 
 export interface WorkFor {
   subject: string;
-  /**
-   * invariant: the person a shared bot's task is for (a run token's `askedBy`); absent for the owner's own.
-   */
+  /** invariant: absent for the owner's own task. */
   askedBy?: string | null;
-  /**
-   * invariant: the servers, orgs and accounts the bot is kept to (a run token's list); absent means every one.
-   */
+  /** invariant: absent means every server, org and account. */
   only?: readonly string[];
 }
 

@@ -139,7 +139,6 @@ async function resolveReport(
   return `No report named "${input}" is visible to you; salesforce_find_reports searches by part of the name.`;
 }
 
-/** invariant: `extra` is run-time filter columns. */
 async function policyRefusalForReport(
   context: MCPToolContext,
   access: SalesforceAccess,

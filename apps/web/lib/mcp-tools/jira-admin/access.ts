@@ -13,7 +13,6 @@ import type { MCPToolContext } from '../common';
 import type { JiraAdminAuth } from './jira-admin-auth';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
-/** invariant: spaces listed before the rest is summarized as a count. */
 const MAX_SPACES = 50;
 
 export async function registerAccessTools(

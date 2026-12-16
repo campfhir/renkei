@@ -68,7 +68,6 @@ export interface ScheduleConfig {
   timezone: string;
   /** invariant: 'YYYY-MM-DD' in `timezone`; no occurrence before this date. */
   startAt?: string;
-  /** invariant: the id of an org schedule_calendars row. */
   calendarId?: string;
   /** invariant: added to the calendar's dates, not in place of them. */
   blackouts?: BlackoutEntry[];

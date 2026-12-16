@@ -7,16 +7,12 @@ export interface OtherBot {
 }
 
 export interface WorksWithState {
-  /** invariant: the teammates as the server last had them. */
   saved: string[];
-  /**
-   * invariant: the teammates as the card shows them: `saved`, with a change
-   * on its way laid over.
-   */
+  /** invariant: `saved`, with a change on its way laid over. */
   shown: string[];
   /** invariant: while a save is on its way, nothing else can be changed until it is answered. */
   saving: boolean;
-  /** invariant: why the last save was refused, until the next change. */
+  /** invariant: kept until the next change. */
   error: string | null;
 
   picking: boolean;

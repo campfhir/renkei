@@ -1,8 +1,5 @@
 /**
- * invariant: the provider (upload-queue.tsx) holds the files, runs the sends,
- * aborts them and keeps the clear-after timer. What the rows, the table
- * (upload-table.tsx) and the pill (upload-indicator.tsx) say is decided here.
- * Ids and the start time come in on the action.
+ * invariant: ids and the start time come in on the action.
  */
 
 export type UploadStatus = 'queued' | 'uploading' | 'done' | 'failed' | 'cancelled';
@@ -15,7 +12,7 @@ export interface UploadJob {
   size: number;
   label: string;
   status: UploadStatus;
-  /** invariant: bytes sent so far. */
+  /** invariant: bytes. */
   loaded: number;
   error: string | null;
 }
@@ -46,9 +43,7 @@ export type QueueAction =
     }
   | { type: 'started'; batchId: string; jobId: string }
   | { type: 'progressed'; batchId: string; jobId: string; loaded: number }
-  /** invariant: `aborted` when the send was stopped on the way. */
   | { type: 'finished'; batchId: string; jobId: string; outcome: UploadOutcome; aborted: boolean }
-  /** invariant: the file to send is no longer held (the batch was dismissed under it). */
   | { type: 'lost'; batchId: string; jobId: string }
   | { type: 'retried'; batchId: string; jobId: string }
   /** invariant: queued files never start; in-flight ones answer as aborted. */

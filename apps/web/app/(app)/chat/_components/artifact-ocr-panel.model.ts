@@ -21,7 +21,7 @@ export function canRunOcr(item: Pick<LibraryItem, 'ocrSupported' | 'ocr'>): bool
   return item.ocrSupported && item.ocr === null;
 }
 
-/** invariant: the file's own name without its extension, as the text route names it. */
+/** invariant: as the text route names it. */
 export function textFilename(filename: string): string {
   return `${filename.replace(/\.[^.]+$/, '') || 'file'}.txt`;
 }
@@ -49,7 +49,6 @@ export interface OcrProgress {
   estimate: string;
 }
 
-/** invariant: `sinceSnapshotMs` is the time since the page's snapshot of the run. */
 export function ocrProgress(
   run: NonNullable<LibraryItem['ocr']>,
   sinceSnapshotMs: number

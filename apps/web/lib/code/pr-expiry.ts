@@ -75,7 +75,6 @@ async function tellChat(watch: ExpiredPrSubscriptionRecord, chatId: string): Pro
   return noted.ok;
 }
 
-/** invariant: answers how many watches were ended. */
 export async function endExpiredPrWatches(now: Date = new Date()): Promise<number> {
   const expired = await getDataStore().codeSpaces.listExpiredPrSubscriptions(now, PASS_LIMIT);
   let ended = 0;

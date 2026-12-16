@@ -12,7 +12,6 @@ export interface SpaceTeamState {
   /** invariant: null until the picker first opens and loads. */
   candidates: AskableAgent[] | null;
   picking: boolean;
-  /** invariant: the agent being added or taken off, while its request is out. */
   busy: string | null;
   error: string | null;
 }

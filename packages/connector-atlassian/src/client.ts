@@ -63,7 +63,7 @@ export interface AtlassianCall {
   path: string;
   method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   json?: unknown;
-  /** invariant: defaults to 'background'; verifiers and MCP tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
 }
 

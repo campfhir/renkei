@@ -110,7 +110,6 @@ export function hasRoles(kind: ResourceKind): boolean {
   return kind !== 'chat' && kind !== 'artifact';
 }
 
-/** invariant: Share is on once a person is chosen, while nothing is in flight. */
 export function canShare(state: ShareState): boolean {
   return state.chosen !== null && !state.busy;
 }

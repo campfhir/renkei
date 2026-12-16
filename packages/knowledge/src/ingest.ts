@@ -27,10 +27,10 @@ export interface KnowledgeChunkInput {
    */
   sourceAt?: string | null;
   /**
-   * invariant: the object's LLM-extracted search terms (keywords.ts),
-   * shared by every chunk of it. Omitted or null stores NULL ("not
-   * extracted"), which the reindex sweep later fills. An empty array stores
-   * as empty and is left alone ("extracted, nothing worth indexing").
+   * invariant: shared by every chunk of the object. Omitted or null stores
+   * NULL ("not extracted"), which the reindex sweep later fills. An empty
+   * array stores as empty and is left alone ("extracted, nothing worth
+   * indexing").
    */
   keywords?: readonly string[] | null;
 }

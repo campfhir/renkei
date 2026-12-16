@@ -22,22 +22,20 @@ export interface SandboxRecord {
   /** invariant: the scope, as callers name it: a subject, `agent:<id>`, `code-space:<id>`, … */
   routeKey: string;
   kind: SandboxKind;
-  /** invariant: which provider made it: `docker`, `azure`, … */
+  /** invariant: `docker`, `azure`, … */
   provider: string;
-  /** invariant: the provider's own name for the machine; null until it has made one. */
+  /** invariant: null until the provider has made the machine. */
   providerId: string | null;
   state: SandboxState;
   /** invariant: where its worker answers while it runs. */
   address: string | null;
-  /** invariant: why it was removed or could not be made, when that was a failure. */
   error: string | null;
   createdAt: Date;
-  /** invariant: the time of the last call made for the scope. */
   lastActiveAt: Date;
   stateChangedAt: Date;
   /** invariant: when the provider was last asked and agreed with `state`. */
   verifiedAt: Date;
-  /** invariant: the subjects its data store calls are scoped to, in the order they were added. */
+  /** invariant: in the order they were added. */
   subjects: string[];
   /**
    * invariant: the orchestrator's commit when it made this sandbox (migration

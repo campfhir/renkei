@@ -89,7 +89,7 @@ export class TrialSandboxes {
   }
 }
 
-/** invariant: the status the worker's `/health` answered, 0 when nothing answered. */
+/** invariant: status 0 when nothing answered. */
 export type TrialProbe = (
   address: string,
   headers: Record<string, string>
@@ -126,7 +126,7 @@ export interface TrySandboxOptions {
   probe?: TrialProbe;
   /** invariant: on abort the sandbox is removed and the answer says it was cancelled. */
   signal?: AbortSignal;
-  /** invariant: each step is a sentence, for the page and the log. */
+  /** invariant: each step is a sentence. */
   onStep?: (step: string) => void;
 }
 

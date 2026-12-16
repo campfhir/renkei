@@ -39,10 +39,6 @@ import { isMap, parseDocument } from 'yaml';
 import type { Result } from '@campfhir/safe-functions/types';
 
 export const MAX_CONVERSATION_TURNS = 20;
-/**
- * invariant: the reply when a turn ends before the model answered (out of
- * rounds, or cut off with nothing in it).
- */
 export const UNFINISHED =
   'I ran out of room before I finished, so nothing is proposed yet; say “continue” and I will pick up from here.';
 export const UNFINISHED_AFTER_PROPOSING =
@@ -68,7 +64,6 @@ export interface AssistantTurn {
 export interface PipelineProposal {
   summary: string;
   spec: PipelineSpec;
-  /** invariant: what the file cannot be written for yet (an input to fill in, a target to pick). */
   unfinished: string[];
 }
 
@@ -78,13 +73,11 @@ export interface BuildingBlockProposal {
   description: string;
   kind: BlockKind;
   definition: BlockDefinition;
-  /** invariant: the space's block it was made from. */
   from: string | null;
 }
 
 export interface FileProposal {
   summary: string;
-  /** invariant: the file it is for, as the page named it. */
   name: string;
   text: string;
 }
@@ -95,7 +88,7 @@ export interface AssistantReply {
   buildingBlock: BuildingBlockProposal | null;
   /** invariant: set when the conversation is about a file written by hand. */
   file?: FileProposal | null;
-  /** invariant: the repository paths it read or listed, in order. */
+  /** invariant: in the order it read or listed them. */
   read: string[];
 }
 
@@ -121,11 +114,9 @@ export interface AssistantInput {
   specProblems?: string[];
   host: Host;
   repo: string;
-  /** invariant: the pipeline file lives on this branch and is read from it. */
   branch: string;
-  /** invariant: the environment the branch is assigned to, which merges to it deploy. */
   environment: string;
-  /** invariant: the organization's published blocks, every version the builder knows. */
+  /** invariant: every version the builder knows. */
   blocks: (PipelineBlock & { description: string | null })[];
   targets: CheckTarget[];
   /** invariant: true offers the tool that makes a building block for every space. */
@@ -183,7 +174,6 @@ function catalogue(blocks: AssistantInput['blocks']): string {
     .join('\n');
 }
 
-/** invariant: the limit on a proposed file's size, and on the file as the model reads it. */
 export const MAX_PIPELINE_FILE_CHARS = 60_000;
 
 function filePrompt(input: AssistantInput, file: { name: string; text: string }): string {

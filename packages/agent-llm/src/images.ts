@@ -56,7 +56,7 @@ export interface ImageModelConfig {
   model: string;
   /** invariant: absent means the OpenAI Images API. */
   surface?: ImageSurface;
-  /** invariant: the API root; for 'flux', the model's full provider URL. */
+  /** invariant: for 'flux', the model's full provider URL. */
   baseUrl?: string | null;
   /**
    * vendor: Azure surfaces version their routes with ?api-version=; null omits
@@ -111,7 +111,6 @@ export interface GeneratedImage {
   cost?: { credits: number | null; inputMp: number | null; outputMp: number | null } | null;
 }
 
-/** invariant: 'content_filter' is the provider's safety system saying no. */
 export type ImageErrorKind = LlmErrorKind | 'content_filter';
 
 function errorKindOf(status: number, body: string): ImageErrorKind {

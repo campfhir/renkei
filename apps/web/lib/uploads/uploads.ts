@@ -74,7 +74,7 @@ export interface UploadView {
   sizeBytes: number;
   partBytes: number;
   partCount: number;
-  /** invariant: the parts that are in, ascending. */
+  /** invariant: ascending. */
   parts: number[];
   status: string;
   expiresAt: string;
@@ -183,8 +183,6 @@ export async function startUpload(
     return refused(refuse(503, 'uploads-off', 'File uploads are not configured.'));
   }
 
-  // invariant: the chat's key for a plain chat upload small enough to be a
-  // direct attachment; a key of its own for everything else.
   const underChat = chat !== null && !keep && !spaceId && sizeBytes <= directLimit;
   let cipher: ContentCipher;
   if (underChat) {

@@ -95,10 +95,7 @@ const RUN_EVENTS = [
   ],
 ] as const satisfies readonly [key: RunEvent, label: string, hint: string | null][];
 
-/**
- * invariant: shown only to someone with a Bitbucket or GitHub connection.
- * apps/worker/src/deployments/changes.ts sends them.
- */
+/** invariant: shown only to someone with a Bitbucket or GitHub connection. */
 const DEPLOYMENT_EVENTS = [
   ['deploymentFailed', 'A deployment fails', 'A pipeline’s deploy step reported that it failed.'],
   ['deploymentSucceeded', 'A deployment succeeds', null],

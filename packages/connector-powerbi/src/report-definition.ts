@@ -253,7 +253,6 @@ function titleOf(objects: unknown): string {
   return typeof literal === 'string' ? literalText(literal).replace(/^"|"$/g, '') : '';
 }
 
-/** invariant: the first field the condition names. */
 function conditionField(condition: unknown, sources: Sources): string {
   const node = asRecord(condition);
   if (isRecord(node.In) && Array.isArray(node.In.Expressions)) {
@@ -461,7 +460,6 @@ function filterLine(filter: ReportFilter): string {
   );
 }
 
-/** invariant: `page` keeps one page, by name or display name. */
 export function layoutText(layout: ReportLayout, page?: string): string {
   const wanted = page?.trim().toLowerCase();
   const pages = wanted

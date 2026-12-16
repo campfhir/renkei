@@ -40,7 +40,7 @@ export interface Scenario<S = unknown> {
    */
   method: string;
   name: string;
-  /** invariant: rows by table, inserted parents first (the testing package's `SeedRows`). */
+  /** invariant: inserted parents first. */
   fixture?: TableRows;
   run(store: S): Promise<unknown>;
 }

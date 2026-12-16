@@ -42,7 +42,6 @@ export interface Notebook {
   /** example: "Python 3 (ipykernel)", as the notebook names its kernel. */
   kernelName: string | null;
   codeCells: number;
-  /** invariant: counts the code cells that carry any output. */
   withOutput: number;
 }
 

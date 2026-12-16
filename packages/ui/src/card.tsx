@@ -15,7 +15,6 @@ export function cardClass(padding: CardPadding = 'md'): string {
 
 export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: ReactNode;
-  /** invariant: sits at the end of the heading row. */
   actions?: ReactNode;
   padding?: CardPadding;
 }

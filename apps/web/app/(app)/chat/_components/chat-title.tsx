@@ -22,7 +22,6 @@ export default function ChatTitle({
 }: {
   title: string;
   space: { id: string; name: string; href: string; branch?: string | null } | null;
-  /** invariant: a short word for the state the chat is in, when that matters. */
   tag?: string | null;
   canRename: boolean;
   /** invariant: resolves to the name as stored, or null on failure. */

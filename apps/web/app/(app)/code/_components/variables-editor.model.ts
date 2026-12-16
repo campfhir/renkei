@@ -21,9 +21,8 @@ export interface Row {
   key: string;
   /** invariant: empty on an untouched secret. */
   value: string;
-  /** invariant: true means saved as a secret. */
   secured: boolean;
-  /** invariant: as the host has it; null for a row that is not saved yet. */
+  /** invariant: null for a row that is not saved yet. */
   original: { value: string | null; secured: boolean } | null;
   /** invariant: marked to be taken away by the next save, not gone yet. */
   removed: boolean;
@@ -41,26 +40,19 @@ export interface EditorState {
   rows: Row[];
   nextId: number;
   busy: boolean;
-  /** invariant: set when the route refused the save whole. */
   error: string | null;
-  /**
-   * invariant: what the last file or bulk edit brought, kept until the next
-   * edit.
-   */
+  /** invariant: kept until the next edit. */
   imported: {
     source: string;
     added: number;
     updated: number;
     same: number;
-    /** invariant: variables a bulk edit's commented lines marked to go. */
     removed: number;
   } | null;
-  /** invariant: lines of the last file or bulk edit that were not variables. */
   problems: string[];
   outcome: Applied | null;
   /** invariant: null while the bulk edit box is closed. */
   paste: string | null;
-  /** invariant: the row whose value takes the cursor (the builder's "Set it"). */
   focus: number | null;
 }
 
@@ -81,12 +73,10 @@ export type EditorAction =
   | { type: 'pasteChanged'; text: string }
   | { type: 'pasteCancelled' }
   | { type: 'pasteApplied' }
-  /** invariant: the page was sent here to set one variable. */
   | { type: 'asked'; name: string; secured: boolean }
   | { type: 'discarded' }
   | { type: 'sent' }
   | { type: 'failed'; error: string }
-  /** invariant: `variables` is the set as the host has it now. */
   | { type: 'saved'; outcome: Applied; variables: ListedVariable[] };
 
 export const initialEditor: EditorState = {

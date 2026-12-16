@@ -18,9 +18,7 @@ export interface OcrSample {
 export interface OcrEstimate {
   /** invariant: milliseconds; null when there is no estimate yet. */
   remainingMs: number | null;
-  /** invariant: the run has taken longer than the estimate it was given. */
   overdue: boolean;
-  /** invariant: the estimate's full duration, for a bar that moves with the run. */
   totalMs: number | null;
   /** invariant: finished runs the estimate was built from. */
   basedOn: number;

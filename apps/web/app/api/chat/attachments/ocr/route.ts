@@ -17,7 +17,7 @@ import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
 
 export const runtime = 'nodejs';
 
-/** invariant: one request OCRs at most this many files; the client sends the rest in the next. */
+/** invariant: the client sends the rest in the next request. */
 const MAX_IDS_PER_REQUEST = 12;
 
 export async function POST(request: NextRequest): Promise<Response> {

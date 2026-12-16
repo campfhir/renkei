@@ -46,10 +46,7 @@ export interface AgentAccess {
   agent: StoredAgent;
   ownerSubject: string;
   viewerIsOwner: boolean;
-  /**
-   * invariant: the unexpired share that admitted a non-owner; null for the
-   * owner.
-   */
+  /** invariant: null for the owner; unexpired otherwise. */
   grant: {
     id: string;
     expiresAt: string | null;
@@ -65,10 +62,7 @@ export interface AgentAccessGrantView {
   granteeEmail: string | null;
 
   access: AgentGrantAccess;
-  /**
-   * invariant: only means something for a person who can ask: what their asking
-   * may change.
-   */
+  /** invariant: only means something for a person who can ask. */
   changes: AgentGrantChanges;
   expiresAt: string | null;
   expired: boolean;
@@ -119,10 +113,6 @@ export async function resolveAgentUse(
   };
 }
 
-/**
- * invariant: what stands for a share when the admins opened the organization's
- * bot to a person.
- */
 const AUDIENCE_GRANT = {
   id: 'audience',
   expiresAt: null,

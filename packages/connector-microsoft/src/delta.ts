@@ -19,9 +19,9 @@ export type DeltaKind = 'mail-inbox' | 'calendar' | 'todo' | 'drive';
 export interface InitialDeltaOptions {
   /** vendor: required for 'todo'. Graph has no delta over all lists at once. */
   listId?: string;
-  /** invariant: the calendar window's start; defaults to 30 days ago. */
+  /** invariant: defaults to 30 days ago. */
   windowStart?: Date;
-  /** invariant: the calendar window's end; defaults to 180 days ahead. */
+  /** invariant: defaults to 180 days ahead. */
   windowEnd?: Date;
   /** vendor: required for 'drive'. Delta is always scoped to one drive. */
   driveId?: string;

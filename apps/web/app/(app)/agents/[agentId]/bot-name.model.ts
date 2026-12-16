@@ -1,7 +1,6 @@
 import { savePayloadOf, type AgentSaveBody } from '@/lib/agents/save-payload';
 import type { StoredAgent } from '@/lib/agents/store';
 
-/** invariant: the longest name the save takes. */
 export const MAX_NAME_LENGTH = 200;
 
 export interface NameState {

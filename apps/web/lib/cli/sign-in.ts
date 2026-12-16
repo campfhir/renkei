@@ -42,7 +42,7 @@ import { deviceCodeFromDigest, deviceCodeOf, normalizeDeviceCode } from '@renkei
 import type { CliSignInRecord } from '@renkei/db';
 
 export const CLI_SIGN_IN_TTL_MS = 10 * 60_000;
-/** invariant: sign-ins that may wait for an answer at once; one more is refused. */
+/** invariant: one more is refused. */
 export const CLI_SIGN_INS_OPEN_MAX = 200;
 const LABEL_CHARS = 80;
 /** invariant: the wrong grant of this number closes the sign-in. */

@@ -86,9 +86,6 @@ async function newChat(owner = ME): Promise<string> {
   });
 }
 
-/**
- * invariant: the string returned is the reply's turn id.
- */
 async function replyWithCards(chatId: string, previewIds: string[]): Promise<string> {
   const store = getDataStore();
   const turnId = await store.chatThreads.createTurn({

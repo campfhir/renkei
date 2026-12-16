@@ -22,7 +22,6 @@ import { isRecord } from '@renkei/guards';
 export type MirthClientError =
   | { kind: 'unconfigured' }
   | { kind: 'unreachable'; message: string }
-  /** invariant: `type` is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type MirthClientResult<T> = { ok: true; val: T } | { ok: false; err: MirthClientError };
@@ -31,7 +30,6 @@ export type MirthClientResult<T> = { ok: true; val: T } | { ok: false; err: Mirt
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** invariant: the raw response text; JSON when the API answered JSON. */
   body: string;
 }
 

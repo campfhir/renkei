@@ -13,7 +13,6 @@ import { accountsView, readAccounts, type AccountsView } from './accounts';
 import { readBitbucketRunners, readGithubRunners, type RunnersRead } from './runners';
 
 export interface TargetView extends Target {
-  /** invariant: runners that fit, per host, as last read. */
   runners: { bitbucket: Runner[]; github: Runner[] };
   online: number;
   total: number;
@@ -32,10 +31,9 @@ export interface TargetsPage {
   accounts: AccountsView;
   /** invariant: each host as a whole; Bitbucket's is its workspaces together. */
   hosts: { bitbucket: HostRead; github: HostRead };
-  /** invariant: what each Bitbucket workspace's account could read, in the accounts' order. */
+  /** invariant: in the accounts' order. */
   workspaces: (HostRead & { workspace: string })[];
   targets: TargetView[];
-  /** invariant: runners no target takes. */
   loose: Runner[];
 }
 
@@ -84,7 +82,6 @@ function bitbucketAsOne(workspaces: readonly HostRead[]): HostRead {
   };
 }
 
-/** invariant: `fresh` reads the runners again rather than from the minute's cache. */
 export async function targetsPage(
   options: { fresh?: boolean } = {}
 ): Promise<TargetsPage | { error: string }> {

@@ -1,9 +1,8 @@
 import type { Json } from '../../../db.types';
 
 /**
- * invariant: owned by the person who asked, about one code space. `step` is
- * what it is doing now; `updatedAt` moves with every write, the heartbeat a
- * reader judges a silent job by.
+ * invariant: `updatedAt` moves with every write, the heartbeat a reader judges
+ * a silent job by.
  */
 export interface CiAssistantJobRecord {
   id: string;

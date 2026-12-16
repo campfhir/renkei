@@ -106,7 +106,7 @@ export interface TurnStore {
    * invariant: `model` is what spent it when not the turn's own (a sub-agent's model); absent, the turn's.
    */
   recordUsage(usage: LlmUsage, model?: LlmCallModel | null, durationMs?: number): Promise<void>;
-  /** invariant: returns what was kept; an unconfigured store keeps nothing. */
+  /** invariant: an unconfigured store keeps nothing. */
   storeArtifacts(messageId: string, files: ArtifactFile[]): Promise<AttachmentView[]>;
   /**
    * why: the ask goes on the turn row (where a reload, a reconnect or another
@@ -123,14 +123,10 @@ export interface TurnStore {
   clearToolPermission(): Promise<void>;
 }
 
-/** invariant: a file a tool produced, as it came back in `_meta.renkeiDocuments`. */
 export interface ArtifactFile {
   filename: string;
   mediaType: string;
   dataBase64: string;
-  /**
-   * invariant: the summary and keywords the model gave with it (artifact-digest-input.ts), when it did.
-   */
   digest?: ArtifactDigest | null;
 }
 
@@ -228,11 +224,6 @@ export const DEFAULT_TURN_LIMITS: TurnLimits = {
   permissionPollMs: 2_000,
 };
 
-/**
- * invariant: how many times a reply that said nothing (thought, and then just
- * stopped, whatever the stop reason) is quietly asked to try again before
- * the turn gives up and ends on it. See `silentRetries` in runChatTurn.
- */
 export const MAX_SILENT_RETRIES = 2;
 
 export const SILENT_REPLY_NUDGE =
@@ -724,7 +715,6 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   const readOnlyTools = deps.readOnlyTools ?? new Set<string>();
   const concurrentTools = deps.concurrentTools ?? new Set<string>();
   const widgetResourceUris = deps.widgetResourceUris ?? new Map<string, string>();
-  // invariant: allowed by an answer during this turn ("in this chat", "always").
   const answeredAllowed = new Set<string>();
   const locked = deps.permissions?.locked ?? new Set<string>();
   // invariant: grows with every "block in this chat" or "block always" answered this turn.
@@ -732,7 +722,6 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
   const previewOnly = deps.permissions?.previewOnly ?? new Map<string, string>();
   const unavailable = deps.permissions?.unavailable ?? new Map<string, string>();
   const kindOf = (name: string): ToolKind => (readOnlyTools.has(name) ? 'read' : 'act');
-  /** invariant: refused outright: blocked by an answer this turn, or by the layers. */
   const isBlocked = (name: string): boolean =>
     denied.has(name) ||
     (deps.permissions !== undefined && deps.permissions.decide(name, kindOf(name)) === 'refuse');
@@ -1219,9 +1208,6 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       }
       iterations += 1;
 
-      // invariant: when the first block of this call opened. The wait before it is
-      // the prefill-and-thinking pause the person sat through, kept on the row
-      // apart from the call's whole duration.
       let firstTokenAt: number | null = null;
       // why: a block's final form (tool input parsed) is what the accumulator
       // holds; the view gets it on block_stop.
@@ -1559,8 +1545,7 @@ export async function runChatTurn(deps: TurnRunnerDeps, input: TurnInput): Promi
       const results: LlmContentBlock[] = [];
       const attachments: LlmContentBlock[] = [];
       const produced: ArtifactFile[] = [];
-      // invariant: calls the person did not allow, or whose own arguments never
-      // finished streaming: answered with a refusal, never run.
+      // invariant: answered with a refusal, never run.
       const refused = new Map<
         string,
         'deny' | 'timeout' | 'blocked' | 'truncated' | 'preview' | 'unavailable'

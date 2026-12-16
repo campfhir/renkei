@@ -26,7 +26,7 @@ export interface MockupRequest {
   source: string;
   /** invariant: goes after the reset; '' when none. Tailwind directives work in react and html. */
   css: string;
-  /** invariant: the viewport width the design is laid out at, in CSS pixels. */
+  /** invariant: in CSS pixels. */
   width: number;
   /** invariant: null lets the page be as tall as its content. */
   height: number | null;

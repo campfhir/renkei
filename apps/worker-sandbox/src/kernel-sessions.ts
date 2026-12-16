@@ -46,7 +46,6 @@ export const KERNEL_MAX = 32;
 /** invariant: past this a cell is interrupted, not the kernel ended. */
 export const KERNEL_EXECUTE_DEFAULT_MS = 10 * 60_000;
 export const KERNEL_EXECUTE_MAX_MS = 30 * 60_000;
-/** invariant: after an interrupt, how long the cell has to stop before the kernel is ended. */
 const INTERRUPT_GRACE_MS = 10_000;
 const SHUTDOWN_GRACE_MS = 3_000;
 
@@ -65,7 +64,6 @@ export interface KernelInput {
   path: string;
 
   env: Record<string, string>;
-  /** invariant: the worker's packaged Python, offered to a new notebook environment. */
   sandboxPython?: string | null;
 }
 
@@ -96,9 +94,7 @@ export type ExecuteOutcome =
       /** invariant: nbformat outputs, as the notebook stores them. */
       outputs: unknown[];
       executionCount: number | null;
-      /** invariant: the cell ran without raising. */
       succeeded: boolean;
-      /** invariant: the cell was interrupted by its time limit. */
       timedOut: boolean;
     }
   | KernelFailure;
@@ -139,7 +135,7 @@ const ENDED_MEMORY = 1_000;
 
 export class KernelSessions {
   private readonly kernels = new Map<string, Kernel>();
-  /** invariant: what became of each notebook's last kernel here, until its next one starts. */
+  /** invariant: an entry stays until the notebook's next kernel starts. */
   private readonly ended = new Map<string, 'idle' | 'ended'>();
   private readonly bootedAt = Date.now();
   private readonly reaper: NodeJS.Timeout;

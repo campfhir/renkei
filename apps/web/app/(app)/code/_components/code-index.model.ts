@@ -18,7 +18,6 @@ export interface CodeIndexQuery {
   q: string;
   /** invariant: 1-based, as asked (the view clamps it). */
   page: number;
-  /** invariant: the shared spaces' page; each table pages on its own. */
   sharedPage: number;
 }
 

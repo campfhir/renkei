@@ -29,10 +29,7 @@ export interface ServicesView {
 export interface ServicesSummary {
   enabled: boolean;
   running: number;
-  /**
-   * invariant: every service by name, running or not, for the card's one
-   * line.
-   */
+  /** invariant: every service, running or not. */
   names: string[];
   allowedCount: number;
 }

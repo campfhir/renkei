@@ -1,14 +1,13 @@
 export interface CliSignInRecord {
   id: string;
-  /** invariant: SHA-256, hex, of the token the asking machine was given; it claims with it. */
+  /** invariant: SHA-256, hex, of the token the asking machine was given. */
   machineTokenHash: string;
   /** invariant: X25519, raw, base64. */
   publicKey: string;
   label: string;
   /**
-   * invariant: the loopback port the machine listens on for the browser to
-   * come back to; null for a machine the browser cannot reach, whose grant is
-   * a code the person types.
+   * invariant: null for a machine the browser cannot reach, whose grant is a
+   * code the person types.
    */
   callbackPort: number | null;
   /** invariant: null until somebody has accepted. */
@@ -17,10 +16,7 @@ export interface CliSignInRecord {
   sessionId: string | null;
   /** invariant: sealed to `publicKey`; null like `sessionId`. */
   sealedKey: string | null;
-  /**
-   * invariant: SHA-256, hex, of the one-time grant, which the browser carries
-   * to the machine or the person types; null like `sessionId`.
-   */
+  /** invariant: SHA-256, hex, of the one-time grant; null like `sessionId`. */
   grantHash: string | null;
   /** invariant: counts the wrong grants shown so far. */
   claimAttempts: number;

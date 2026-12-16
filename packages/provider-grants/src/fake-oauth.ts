@@ -51,10 +51,6 @@ export interface FakeConsent {
   provider: string;
   /** invariant: the scope as the authorize URL named it. */
   scope: string | null;
-  /**
-   * invariant: who the person works for (`fakeOrganization`), which decides
-   * whose vendor sites they reach.
-   */
   organization?: string;
   /**
    * why: the authorization request the vendor would have been sent (its consent

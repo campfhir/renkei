@@ -50,7 +50,6 @@ import { verifySession } from './request-scope';
 import { PRIVATE_ENVELOPE_PREFIX } from './user-sealed';
 import { keyVault } from './vault';
 
-/** invariant: the most an automation delegation may run for (decision 4). */
 export const AUTOMATION_WINDOW_MAX_MS = 30 * 24 * 60 * 60_000;
 export const AUTOMATION_WINDOW_DEFAULT_MS = AUTOMATION_WINDOW_MAX_MS;
 
@@ -69,7 +68,7 @@ export interface DelegationInput {
   sessionId: string;
   session: SealedDelegation[];
   automation: SealedDelegation[];
-  /** invariant: when the automation delegations lapse; clamped to the maximum. */
+  /** invariant: clamped to the maximum. */
   automationUntil: Date | null;
   /**
    * why: an empty `session` list is otherwise refused (a request that carries
@@ -312,10 +311,7 @@ function delegationWrite(input: DelegationInput, expiresAt: Date): UserKeyDelega
 export interface EnrollmentView {
   version: number;
   enrolledAt: Date | null;
-  /**
-   * invariant: how many wrappings and values moved off a pre-enrollment key;
-   * zero for a first-time person.
-   */
+  /** invariant: zero for a first-time person. */
   migrated: { grants: number; values: number };
 }
 

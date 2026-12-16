@@ -9,12 +9,7 @@ function isAt(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}/`);
 }
 
-/**
- * invariant: a path is in an area when it is the area's own page, anything
- * under it (an agent's runs under Agent oversight), or a page the area leads
- * to (an MCP server under Connector setup). Null for the area list and for
- * any path that is no area's.
- */
+/** invariant: null for the area list and for any path that is no area's. */
 export function currentArea(pathname: string): string | null {
   const path = pathname.replace(/\/+$/, '');
   const area = AREAS.find((candidate) =>

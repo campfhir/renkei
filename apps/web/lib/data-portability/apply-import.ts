@@ -35,7 +35,6 @@ export interface ImportChoice {
   archiveChats: boolean;
 }
 
-/** invariant: its own title, then where it came from. */
 export function importedTitle(chat: Pick<ImportedChat, 'title' | 'source'>): string {
   return chat.source === 'renkei' ? chat.title : `${chat.title} · ${sourceName(chat.source)}`;
 }

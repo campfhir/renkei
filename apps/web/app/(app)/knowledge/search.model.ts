@@ -8,9 +8,8 @@ export interface KnowledgeSearchHit {
   content: string;
   metadata: Record<string, unknown>;
   distance: number;
-  /** invariant: fused rank score, larger is better. It is what ordered the list. */
+  /** invariant: larger is better. */
   score: number;
-  /** invariant: the retrieval arm(s) that found it; `lexical` means the words matched, not the vector. */
   matched: 'semantic' | 'lexical' | 'both' | 'none';
   /** invariant: empty when enrichment did not run for the item. */
   keywords: string[];
@@ -20,7 +19,7 @@ export interface KnowledgeSearchHit {
    * embedding model the org runs.
    */
   relevance: 'strong' | 'good' | 'possible' | 'weak';
-  /** invariant: the source document's own date; null when the connector recorded none. */
+  /** invariant: null when the connector recorded none. */
   sourceAt: string | null;
 }
 
@@ -30,7 +29,6 @@ export interface KnowledgeSearchFilters {
   /** invariant: ISO-8601; undated items are excluded when either bound is set. */
   after?: string;
   before?: string;
-  /** invariant: true keeps the matches beyond the organization's relevance cutoff too. */
   weak?: boolean;
 }
 
@@ -40,11 +38,8 @@ export interface KnowledgeSearchResult {
   /** invariant: of `elided`, how many the source failed to answer for in time. */
   unverified?: number;
   error: string | null;
-  /** invariant: true when the cookie named no live session; the page should send them to sign in. */
   signedOut?: boolean;
-  /** invariant: true when these are the newest items rather than matches for a query. */
   browsing?: boolean;
-  /** invariant: how many semantic-only candidates were dropped for lying beyond the org's relevance cutoff. */
   weak?: number;
 }
 
@@ -68,9 +63,7 @@ export interface SearchState {
   weak: boolean;
   busy: boolean;
   result: KnowledgeSearchResult | null;
-  /** invariant: the query `result` answers, which is what the highlights mark. */
   answered: string;
-  /** invariant: the key of the document open in the dialog; null when none is. */
   open: string | null;
 
   askError: string | null;
@@ -142,7 +135,6 @@ export function canSearch(state: SearchState): boolean {
   return !state.busy && state.query.trim() !== '';
 }
 
-/** invariant: `now` is the time the date preset counts back from. */
 export function requestOf(
   state: Pick<SearchState, 'sources' | 'date' | 'k' | 'weak'>,
   query: string,
@@ -317,7 +309,6 @@ export function markedParts(text: string, terms: readonly string[]): TextPart[] 
 }
 
 const EXCERPT_CHARS = 180;
-/** invariant: how many characters of the excerpt come before the first of the query's words. */
 const EXCERPT_LEAD = 50;
 
 /**
@@ -345,7 +336,6 @@ export interface ResultRow {
   source: string;
   tone: SourceTone;
   where: string;
-  /** invariant: the document's date as recorded, for the page to print in the reader's own format. */
   date: string | null;
   title: string;
   excerpt: TextPart[];
@@ -443,7 +433,7 @@ export interface DocumentDetail {
   /** invariant: null when the connector recorded no link. */
   link: { label: string; href: string } | null;
   fields: DetailRow[];
-  /** invariant: the document's matching passages, in the document's own order. */
+  /** invariant: in the document's own order. */
   sections: DocumentSection[];
 
   text: string;

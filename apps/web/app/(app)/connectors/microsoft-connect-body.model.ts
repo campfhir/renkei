@@ -5,7 +5,6 @@ import { pickableWithin, selectionPending } from './microsoft-product-card.model
 
 export interface MicrosoftContext {
   connected: boolean;
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   /** invariant: null for a grant from before scopes were recorded. */
   priorScopes: string[] | null;
@@ -27,9 +26,8 @@ export type MicrosoftCardAction =
   | { type: 'disconnectFailed'; notice: string };
 
 /**
- * invariant: only catalog options inside the ceiling count as choices; the
- * required scopes (openid, profile, email, offline_access, User.Read) ride
- * along server-side and are not offered.
+ * invariant: the required scopes (openid, profile, email, offline_access,
+ * User.Read) ride along server-side and are not offered.
  */
 export function pickableOptions(ceiling: readonly string[]): ScopeOption[] {
   return pickableWithin(MICROSOFT_SCOPE_OPTIONS, ceiling);

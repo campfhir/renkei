@@ -36,8 +36,7 @@ export default function DisconnectControl({
   /** example: "Disconnect Zoom". */
   buttonLabel: string;
   /**
-   * invariant: the fields of a failed response body that carry its message,
-   * tried in order.
+   * invariant: tried in order.
    *
    * why: data, not a parse function: the cards that render this are server
    * components, and a function cannot cross into a client component. Passing

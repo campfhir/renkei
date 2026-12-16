@@ -69,7 +69,7 @@ export interface NewPermissionSetSpec {
   objects: ({ object: string } & ObjectRights)[];
   /** invariant: `Object.Field`. */
   fields: { field: string; edit: boolean }[];
-  /** invariant: tab names; a custom object's tab is its API name. */
+  /** invariant: a custom object's tab is its API name. */
   tabs: string[];
   /** invariant: `Object.RecordType`. */
   recordTypes?: string[];
@@ -165,7 +165,7 @@ export interface PermissionSetAccessChanges {
   /** invariant: `Object.Field`. */
   fields?: { field: string; access: { read: boolean; edit: boolean } | null }[];
   objects?: { object: string; rights: ObjectRights | null }[];
-  /** invariant: a tab's name; a custom object's is its API name. */
+  /** invariant: a custom object's tab is its API name. */
   tabs?: { tab: string; shown: boolean }[];
   /** invariant: `Object.RecordType`. */
   recordTypes?: string[];

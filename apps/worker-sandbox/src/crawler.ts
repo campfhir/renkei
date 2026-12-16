@@ -41,7 +41,6 @@ import { logger } from './logger';
 export const CRAWL_CONCURRENCY = 2;
 
 export const CRAWL_RETENTION_MS = 30 * 24 * 60 * 60_000;
-/** invariant: a crawl not heard from in this long was left behind by a worker that stopped. */
 export const CRAWL_STALE_MS = 5 * 60_000;
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
@@ -113,7 +112,7 @@ export class Crawler {
   private readonly concurrency: number;
 
   private readonly running = new Set<string>();
-  /** invariant: crawl ids waiting for a slot, in order. */
+  /** invariant: crawl ids, in order. */
   private readonly waiting: string[] = [];
 
   constructor(private readonly deps: CrawlerDeps) {

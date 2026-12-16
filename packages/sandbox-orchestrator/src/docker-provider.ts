@@ -75,12 +75,11 @@ export interface DockerProviderOptions {
    */
   nestedEngine?: boolean;
   /**
-   * invariant: names this deployment among others sharing an engine, so one
+   * why: names this deployment among others sharing an engine, so one
    * orchestrator never lists (and never removes) another's sandboxes.
    */
   deployment: string;
   transport?: EngineTransport;
-  /** invariant: SANDBOX_DOCKER_HOST. */
   host?: string;
 }
 

@@ -23,7 +23,6 @@ export type AdManagerClientError =
   | { kind: 'unconfigured' }
   /** invariant: 'unreachable' also covers a worker that answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** invariant: `type` is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type AdManagerClientResult<T> =
@@ -33,7 +32,6 @@ export type AdManagerClientResult<T> =
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** invariant: the raw response text; JSON when the API answered JSON. */
   body: string;
 }
 
@@ -156,10 +154,6 @@ export interface TestConnectionPayload {
   credentials: AdManagerCredentials;
 }
 
-/**
- * invariant: the connect flow's validation probes with an authtoken that is not
- * saved yet.
- */
 export async function admanagerTestConnection(
   payload: TestConnectionPayload
 ): Promise<AdManagerClientResult<{ ok: true }>> {

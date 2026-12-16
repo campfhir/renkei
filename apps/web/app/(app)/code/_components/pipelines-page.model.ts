@@ -2,9 +2,9 @@ import type { PipelineRun, PipelineSetup } from '@/lib/code/bitbucket-pipelines'
 
 export interface Setup extends PipelineSetup {
   access: {
-    /** invariant: why the switch cannot be flipped from here; null when it can. */
+    /** invariant: null when the switch can be flipped from here. */
     configureNeeds: string | null;
-    /** invariant: why variables cannot be set from here; null when they can. */
+    /** invariant: null when variables can be set from here. */
     variablesNeeds: string | null;
   };
 }
@@ -29,17 +29,13 @@ export interface PipelinesState {
   /** invariant: null until the first read answers. */
   setup: Setup | null;
   loadError: string | null;
-  /** invariant: the last change Bitbucket refused. */
   error: string | null;
   busy: boolean;
   runDraft: RunDraft | null;
-  /** invariant: the run just started from here, named until the next start. */
+  /** invariant: named until the next start. */
   started: PipelineRun | null;
   fileDraft: FileDraft | null;
-  /**
-   * invariant: where the file just committed from here went, until the editor
-   * opens again.
-   */
+  /** invariant: set until the editor opens again. */
   committed: Committed | null;
 }
 

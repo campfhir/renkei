@@ -34,7 +34,6 @@ interface Put {
 
 let puts: Put[] = [];
 let deletes = 0;
-/** invariant: unless a test replaces it, 202 for a non-final PUT and 201 for the final one. */
 let statusFor: (index: number, isFinal: boolean) => number = (_i, isFinal) => (isFinal ? 201 : 202);
 
 beforeEach(() => {

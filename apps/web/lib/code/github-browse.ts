@@ -207,7 +207,7 @@ export async function readReadme(
   return { path, text: raw.text.slice(0, README_MAX_CHARS) };
 }
 
-/** invariant: directories first, then files with sizes. */
+/** invariant: directories first, then files. */
 export async function listSource(
   auth: GitHubAuth,
   fullName: string,

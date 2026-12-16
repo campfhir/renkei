@@ -7,7 +7,7 @@
 export interface CiHealthRecord {
   spaceId: string;
   environment: string;
-  /** invariant: the last characters of the token, to tell one from another. */
+  /** invariant: the last characters of the token. */
   tokenHint: string;
   issuedBy: string;
   issuedAt: Date;
@@ -22,7 +22,7 @@ export interface CiHealthRecord {
   /** invariant: as the application asked; null for the default. */
   intervalSeconds: number | null;
   checkins: number;
-  /** invariant: the state people and agents were last told of; null before any was. */
+  /** invariant: null before people and agents were told of any state. */
   announcedState: string | null;
 }
 
@@ -53,7 +53,7 @@ export interface CiHealthStore {
   checkIn(tokenHash: string, checkin: CiHealthCheckin): Promise<CiHealthRecord | null>;
   /**
    * invariant: only environments that have checked in at least once, by space
-   * then environment. A sweep reads this.
+   * then environment.
    */
   listCheckedIn(): Promise<CiHealthRecord[]>;
   /**

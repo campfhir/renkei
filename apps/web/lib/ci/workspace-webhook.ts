@@ -41,14 +41,10 @@ export interface WorkspaceWebhook {
   workspace: string;
   status: WorkspaceWebhookStatus;
   reason?: string;
-  /** invariant: the address the webhook delivers to: this deployment's receiving route. */
   url: string;
   /** invariant: in the order the registration asks Bitbucket for them. */
   events: WebhookEvent[];
-  /**
-   * invariant: the webhook to here as Bitbucket has it; absent when there is none, or it
-   * could not be read.
-   */
+  /** invariant: absent when there is none, or it could not be read. */
   hook?: { active: boolean; events: string[] };
 }
 
@@ -56,9 +52,7 @@ export interface WebhookEvent {
   key: string;
   /** invariant: whether a delivery of it is acted on, or only recorded in Events for now. */
   acted: boolean;
-  /**
-   * invariant: Bitbucket's words for the event; empty when its list of events could not be read.
-   */
+  /** invariant: empty when Bitbucket's list of events could not be read. */
   description: string;
 }
 

@@ -48,7 +48,6 @@ function extensionOf(fileName: string | undefined): string {
   return dot === -1 ? '' : fileName.slice(dot + 1).toLowerCase();
 }
 
-/** invariant: text here means printable enough, with no NUL bytes. */
 function looksLikeText(bytes: Uint8Array): boolean {
   const window = bytes.subarray(0, 4096);
   if (window.length === 0) return false;

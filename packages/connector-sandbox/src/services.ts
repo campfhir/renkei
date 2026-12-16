@@ -32,10 +32,8 @@ export const SERVICE_TTL_MS = 24 * 60 * 60_000;
 /** invariant: covers the pull and the start together; past it the verb gives up. */
 export const SERVICE_START_TIMEOUT_MS = 5 * 60_000;
 export const SERVICE_NAME_PATTERN = /^[a-z][a-z0-9-]{0,31}$/;
-/** invariant: variables handed to the container itself (POSTGRES_PASSWORD, ...). */
 export const SERVICE_ENV_MAX = 32;
 export const SERVICE_ENV_VALUE_MAX_CHARS = 4_096;
-/** invariant: variables the service exports into the space's commands (DATABASE_URL, ...). */
 export const SERVICE_EXPORT_MAX = 16;
 export const SERVICE_EXPORT_MAX_CHARS = 2_048;
 export const SERVICE_LOGS_DEFAULT_CHARS = 8_000;
@@ -54,13 +52,13 @@ export type ServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gon
 export interface SandboxServiceSummary {
   id: string;
   name: string;
-  /** invariant: the canonical reference the container was created from, tag or digest included. */
+  /** invariant: canonical, tag or digest included. */
   image: string;
   status: ServiceStatus;
   error: string | null;
-  /** invariant: where the space's commands reach it while running; null otherwise. */
+  /** invariant: null when not running. */
   host: string | null;
-  /** invariant: the ports the image declares it listens on, in ascending order. */
+  /** invariant: in ascending order. */
   ports: number[];
   /** security: names only, never the templates' rendered values. */
   exportNames: string[];
@@ -79,7 +77,6 @@ export interface ImageRuleSummary {
   updatedAt: Date;
 }
 
-/** invariant: what every organization is allowed before an operator touches the list. */
 export const DEFAULT_IMAGE_RULES: ReadonlyArray<{ pattern: string; note: string }> = [
   { pattern: 'docker.io/library/postgres', note: 'PostgreSQL (official image)' },
   { pattern: 'docker.io/pgvector/pgvector', note: 'PostgreSQL with the vector extension' },

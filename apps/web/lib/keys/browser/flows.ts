@@ -43,7 +43,7 @@ export interface UnknownInstance {
 export interface FlowFailure {
   code: string;
   error: string;
-  /** invariant: set for `untrusted_instances`: what the person is asked to confirm. */
+  /** invariant: set for `untrusted_instances`. */
   unknown?: UnknownInstance[];
 }
 
@@ -181,7 +181,6 @@ export async function automationKeyOf(
 }
 
 export interface EnrollOutcome {
-  /** invariant: the key as the person writes it down. */
   shown: string;
   userKey: Uint8Array;
 }

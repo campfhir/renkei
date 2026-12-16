@@ -28,7 +28,6 @@ export interface ChatStates {
 
 export interface ChatListState {
   states: ChatStates;
-  /** invariant: the older chats "Load more" paged in, beyond the server's recent window. */
   extraChats: ChatListItem[];
   /** invariant: null when there is nothing older. */
   moreBefore: string | null;
@@ -104,7 +103,7 @@ export function isCustomFilter(states: ChatStates): boolean {
   return !states.active || states.archived;
 }
 
-/** invariant: by the chat's last activity, in local time. */
+/** invariant: in local time. */
 export function dayGroup(iso: string, now: Date): string {
   const date = new Date(iso);
   const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();

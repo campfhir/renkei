@@ -64,7 +64,7 @@ export interface WebhookHealth {
   event: string;
   state: WebhookHealthState;
   webhookId: string | null;
-  /** invariant: WebEx's own status string, when a matching webhook exists. */
+  /** invariant: null when no matching webhook exists. */
   status: string | null;
 }
 
@@ -197,8 +197,7 @@ export async function ensureWebexWebhooks(
 }
 
 /**
- * invariant: the opt-out path. Idempotent: nothing to delete reconciles to
- * deleted 0.
+ * invariant: idempotent: nothing to delete reconciles to deleted 0.
  */
 export async function deleteWebexWebhooksFor(
   client: WebexWebhooksClient,

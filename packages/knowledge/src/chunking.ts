@@ -22,9 +22,8 @@ import { resolveKeywordExtractor, normalizeKeywords } from './keywords';
 import type { KeywordExtractor } from './keywords';
 
 export interface ChunkTextOptions {
-  /** invariant: a hard ceiling per chunk, in characters. */
   maxChars?: number;
-  /** invariant: characters of trailing context carried into the next chunk. */
+  /** invariant: in characters. */
   overlap?: number;
 }
 
@@ -212,11 +211,9 @@ export async function ingestObjectChunks(
   object: KnowledgeChunkInput,
   options: ChunkTextOptions & {
     /**
-     * invariant: a vector an earlier stage computed for exactly this content
-     * (the email sanitizer's near-duplicate check). It is used only when the
-     * object fits in one chunk and the content matches verbatim. Otherwise
-     * chunk boundaries differ from what was embedded and the vector would
-     * lie.
+     * invariant: used only when the object fits in one chunk and the content
+     * matches verbatim. Otherwise chunk boundaries differ from what was
+     * embedded and the vector would lie.
      */
     precomputed?: { content: string; vector: readonly number[] };
     /**

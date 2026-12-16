@@ -16,7 +16,6 @@ export interface YourDataState {
   phase: ImportPhase;
   preview: ImportPreview | null;
   outcome: ImportOutcome | null;
-  /** invariant: what the parser left out, as the server returned it with an outcome. */
   notes: string[];
   problem: string | null;
   memories: boolean;
@@ -75,7 +74,6 @@ export function yourDataReducer(state: YourDataState, action: YourDataAction): Y
         ...state,
         phase: 'previewed',
         preview: action.preview,
-        // invariant: only what was found is offered.
         memories: action.preview.memories > 0,
         chats: action.preview.chats > 0,
       };
@@ -118,7 +116,6 @@ export function canImport(state: YourDataState): boolean {
   return (state.memories && preview.memories > 0) || (state.chats && preview.chats > 0);
 }
 
-/** invariant: pasted text goes up under a Markdown name. */
 function uploadName(state: YourDataState): string {
   return state.input === 'file' && state.file ? state.file.name : 'pasted.md';
 }
@@ -127,7 +124,6 @@ export function previewQuery(state: YourDataState): string {
   return new URLSearchParams({ mode: 'preview', name: uploadName(state) }).toString();
 }
 
-/** invariant: only what is chosen and was found. */
 export function importQuery(state: YourDataState): string {
   const params = new URLSearchParams({ mode: 'import', name: uploadName(state) });
   if (state.memories && (state.preview?.memories ?? 0) > 0) params.set('memories', '1');
@@ -188,7 +184,6 @@ export function importLabel(state: YourDataState): string {
   return state.phase === 'importing' ? 'Importing…' : 'Import';
 }
 
-/** invariant: the preview and its choices show once found, until an import lands. */
 export function showsPreview(state: YourDataState): boolean {
   return state.preview !== null && state.phase !== 'imported';
 }

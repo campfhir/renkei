@@ -19,10 +19,6 @@ export default function UploadIndicator({
   compact = false,
 }: {
   className?: string;
-  /**
-   * invariant: for a phone's title bar: the count alone ("3/8"), the words in
-   * the tooltip.
-   */
   compact?: boolean;
 }) {
   const queue = useOptionalUploadQueue();

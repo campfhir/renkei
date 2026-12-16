@@ -1,7 +1,6 @@
 /**
- * invariant: an artifact is a file a person uploads or a chat produces
- * (migrations 163, 164, 167). Its extracted text comes back only through
- * `getText`, sealed as stored.
+ * invariant: an artifact's extracted text comes back only through `getText`,
+ * sealed as stored.
  *
  * security: who may see a row is apps/web/lib/chat/artifact-access.ts's
  * decision, not made here.
@@ -106,7 +105,7 @@ export interface ArtifactStore {
   get(artifactId: string): Promise<ArtifactRecord | null>;
   /** invariant: unknown ids are left out; oldest first (ties by id). */
   getMany(artifactIds: string[]): Promise<ArtifactRecord[]>;
-  /** invariant: oldest first (ties by id). `origin` narrows to uploads or model files. */
+  /** invariant: oldest first (ties by id). */
   listByChat(chatId: string, options?: { origin?: string }): Promise<ArtifactRecord[]>;
   /**
    * invariant: found by id, or else by filename: the newest of that name (ties

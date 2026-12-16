@@ -11,25 +11,19 @@ import {
 } from '@/lib/chat/agent-ask-view';
 import type { PendingAsk } from '@/lib/bots/pending-ask';
 
-/** invariant: how the call itself stands in the thread (message-list.model.ts's MilestoneState). */
 export type AskCallState = 'waiting' | 'pending' | 'done' | 'failed';
 
 export interface AgentAskCardState {
   ask: AgentAskView | null;
-  /** invariant: the ask could not be read, in words; the card keeps what it last had. */
+  /** invariant: the card keeps what it last had. */
   error: string | null;
-  /** invariant: the server has no ask for this call (its run is gone). */
   missing: boolean;
-  /**
-   * invariant: the person just decided an ask on the card: look at the bot now, not in a few seconds.
-   */
   checkNow: boolean;
 }
 
 export type AgentAskCardAction =
   | { type: 'loaded'; ask: AgentAskView }
   | { type: 'loadFailed'; message: string; notFound: boolean }
-  /** invariant: the person approved, declined or answered on the card. */
   | { type: 'decided' };
 
 export const initialAgentAskCard: AgentAskCardState = {
@@ -125,12 +119,6 @@ function toneOf(phase: AgentAskView['phase']): AgentAskCardView['tone'] {
   return askIsLive(phase) ? 'neutral' : 'done';
 }
 
-/**
- * invariant: `name` is the tool that made the call: a bot brought in by it
- * (chat_add_bot) is announced as having joined. `known` is the name of
- * the bot the call names, when the thread already knows it: before the
- * person has said yes there is no ask to read it from.
- */
 export function agentAskCardView(
   call: {
     name?: string;

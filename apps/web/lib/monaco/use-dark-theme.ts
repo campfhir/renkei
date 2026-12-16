@@ -6,7 +6,7 @@
  * made beforehand is overwritten and the editor comes up white inside a dark
  * page.
  *
- * invariant: the page has three theme states (explicit dark, explicit light,
+ * why: the page has three theme states (explicit dark, explicit light,
  * system), so both the data-theme attribute and the media query matter, and
  * either can change while an editor is open.
  */

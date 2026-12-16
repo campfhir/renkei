@@ -54,10 +54,7 @@ export interface FieldChanges {
    * Salesforce compiles it in the check-only deploy.
    */
   formula?: string;
-  /**
-   * invariant: formula fields only: whether a blank field in the formula counts
-   * as zero or stays blank.
-   */
+  /** invariant: formula fields only. */
   blanksAs?: 'BlankAsZero' | 'BlankAsBlank';
 }
 

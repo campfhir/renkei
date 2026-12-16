@@ -21,13 +21,13 @@ import {
 export interface Account {
   id: string;
   product: OrganizationAccountProduct;
-  /** invariant: the Salesforce org it is an account of; null for the other products. */
+  /** invariant: null for the products other than Salesforce. */
   connectorKey: string | null;
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
   groups: string[];
-  /** invariant: the service account's own name at the product; null until it is signed in. */
+  /** invariant: null until it is signed in. */
   connectedAs: string | null;
 }
 
@@ -43,13 +43,10 @@ export interface Person {
 }
 
 export interface DialogState {
-  /** invariant: the account being changed; null while adding one. */
+  /** invariant: null while adding one. */
   editing: string | null;
   product: OrganizationAccountProduct;
-  /**
-   * invariant: the Salesforce org picked, by key; empty until one is, and for
-   * the other products.
-   */
+  /** invariant: a Salesforce org's key; empty until one is picked, and for the other products. */
   org: string;
   name: string;
   ceiling: OrganizationAccountCeiling;
@@ -62,9 +59,8 @@ export interface DialogState {
 export interface State {
   accounts: Account[];
   dialog: DialogState | null;
-  /** invariant: the account the admin was asked about removing; null when none. */
+  /** invariant: null when none. */
   removing: string | null;
-  /** invariant: the account whose removal is out. */
   removeSent: string | null;
   error: string | null;
 }

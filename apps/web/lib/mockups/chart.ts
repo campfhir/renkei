@@ -3,9 +3,7 @@
  * the request to `ChartView` (packages/ui). The rows go in as data, exactly as
  * they were given, so nothing is retyped and nothing the rows say is ever run.
  *
- * invariant: pure. The tool that takes the request (lib/chat/mockup-tools.ts),
- * the route that serves the document and the thread that finds the call again
- * all read it through here.
+ * invariant: pure.
  */
 
 import { isRecord } from '@renkei/guards';
@@ -21,7 +19,6 @@ import {
 
 export const CHART_TOOL = 'chat_show_chart';
 
-/** invariant: the width a chart is laid out at until its card says how wide it is. */
 export const CHART_WIDTH = 720;
 
 /** invariant: counted in characters of the data as JSON. */
@@ -92,10 +89,7 @@ export function drawsMockup(name: string): boolean {
   return name === MOCKUP_TOOL || isChartResultTool(name);
 }
 
-/**
- * invariant: the chart is read from the result of a tool that fetched the rows,
- * else from the call's own input; null when the call is not one that draws.
- */
+/** invariant: null when the call is not one that draws. */
 export function mockupOfStep(
   name: string,
   input: unknown,
@@ -111,7 +105,6 @@ export function mockupOfStep(
   return name === CHART_TOOL ? parseChartRequest(input) : null;
 }
 
-/** invariant: how many rows of a shown chart a tool gives the model back, to say what it shows. */
 export const CHART_ROWS_TOLD = 20;
 
 export type ChartToolResult =

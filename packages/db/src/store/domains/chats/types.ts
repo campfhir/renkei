@@ -9,16 +9,14 @@ export interface ChatRecord {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
-  /** invariant: the project the chat is about (asking its assistant); null for none. */
   projectId: string | null;
   title: string | null;
   llmModelId: string | null;
   /** invariant: the stored JSON, unparsed; the caller validates it. */
   toolConfig: unknown;
   /**
-   * invariant: the owner's per-chat tool answers from the permission card,
-   * stored JSON unparsed (apps/web/lib/chat/chat-permissions.ts reads it); null
-   * when there are none.
+   * invariant: stored JSON unparsed (apps/web/lib/chat/chat-permissions.ts
+   * reads it); null when there are none.
    */
   toolPermissions: unknown;
   thinkingEnabled: boolean;
@@ -117,7 +115,6 @@ export interface ChatStore {
   /** invariant: in tokens, as the chat's last turn measured it, or null. */
   getRequestOverhead(chatId: string): Promise<number | null>;
   setRequestOverhead(chatId: string, tokens: number): Promise<void>;
-  /** invariant: the chat's worktree on the sandbox worker. */
   setWorkspace(chatId: string, workspaceId: string | null): Promise<void>;
   /**
    * invariant: `value` is JSON-serializable; null clears.

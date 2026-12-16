@@ -15,7 +15,6 @@ export interface QueuedComposerItem {
   isCompact: boolean;
 }
 
-/** invariant: from this many files on, the chips collapse into one counter chip that opens the full list. */
 export const FOLD_AT = 3;
 export const UPLOAD_CONCURRENCY = 4;
 /** why: the server takes at most this many files in one OCR request. */
@@ -31,22 +30,17 @@ export interface NamedFile {
 export interface ComposerState<F extends NamedFile = NamedFile> {
   text: string;
   attachments: AttachmentView[];
-  /** invariant: files sent to the server and not answered yet. */
   uploading: number;
   /** invariant: files in the uploads under way, answered or not: the denominator of "Uploading 3/14". */
   uploadTotal: number;
   ocrPending: number;
   uploadError: string | null;
-  /** invariant: a mass upload waiting on the person's OK. */
   pendingBatch: F[] | null;
-  /** invariant: whether the held mass upload keeps its files as space artifacts. */
   keepChoice: boolean;
-  /** invariant: in a space, files waiting for the person to say where they go. */
   pendingDrop: F[] | null;
   dropChoice: DropDestination;
-  /** invariant: the destination this browser remembers for the space; null until one was chosen. */
+  /** invariant: null until one was chosen. */
   remembered: DropDestination | null;
-  /** invariant: Send was pressed while files were still being placed; it goes once they have uploaded. */
   sendWhenUploaded: boolean;
   listOpen: boolean;
   queueOpen: boolean;
@@ -60,7 +54,6 @@ export interface ComposerState<F extends NamedFile = NamedFile> {
    */
   dragDepth: number;
   prompts: boolean;
-  /** invariant: a picked prompt with variables, waiting on the form that fills them. */
   variables: { title: string; body: string; variables: PromptVariables } | null;
   dictating: boolean;
   hearing: boolean;

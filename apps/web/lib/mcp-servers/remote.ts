@@ -39,10 +39,7 @@ const ORG_CREDENTIAL_FAULTS = new Set([...NEEDS_CONNECT, 'NOT_CONFIGURED']);
 export const ORG_CREDENTIAL_MESSAGE =
   'This server uses a credential your organization holds, and that credential is missing or no longer works. Ask an admin to check the server under Admin, MCP servers.';
 
-/**
- * invariant: `authMode` says whose credential a request carries, and is absent
- * when the caller does not know.
- */
+/** invariant: `authMode` is absent when the caller does not know. */
 type Dialed = Pick<McpServer, 'id'> & { authMode?: McpAuthMode };
 
 /**

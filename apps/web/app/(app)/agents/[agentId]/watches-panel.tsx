@@ -88,9 +88,7 @@ export default function WatchesPanel({
   canEdit,
 }: {
   agent: StoredAgent;
-  /** invariant: the owner's other bots. */
   others: OtherBot[];
-  /** invariant: the connectors the owner can use now. */
   connectors: string[];
   catalog: WatchCatalogEntry[];
   calendars: CalendarOption[];

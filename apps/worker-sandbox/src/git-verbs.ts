@@ -59,7 +59,6 @@ export interface GitVerbContext {
     extra?: Partial<RunInput>
   ): RunInput;
   currentBranch(workspace: StoredWorkspace, env: OpenedEnv): Promise<string>;
-  /** invariant: called after something that moved many files. */
   refreshSize(workspace: StoredWorkspace): Promise<number>;
   touch(workspaceId: string, patch: { branch?: string; sizeBytes?: number }): Promise<void>;
 }
@@ -105,7 +104,6 @@ export function authorEnv(body: Body): Record<string, string> {
 
 export interface OperationState {
   inProgress: GitOperation | null;
-  /** invariant: paths with unresolved conflicts (`git diff --diff-filter=U`). */
   conflicts: string[];
 }
 
@@ -154,7 +152,6 @@ export interface LogEntry {
   author: string;
   email: string;
   date: string;
-  /** invariant: decorations: branch and tag names at this commit. */
   refs: string[];
   parents: string[];
 }

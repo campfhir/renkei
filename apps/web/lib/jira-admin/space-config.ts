@@ -73,7 +73,7 @@ export interface SpaceComponent {
   id: string;
   name: string;
   description: string | null;
-  /** invariant: who a new issue with this component goes to: 'PROJECT_DEFAULT' | 'COMPONENT_LEAD' | 'PROJECT_LEAD' | 'UNASSIGNED'. */
+  /** invariant: 'PROJECT_DEFAULT' | 'COMPONENT_LEAD' | 'PROJECT_LEAD' | 'UNASSIGNED'. */
   assigneeType: string;
   lead: { accountId: string; displayName: string } | null;
 }
@@ -95,7 +95,6 @@ export interface SpaceConfiguration {
 
 export type SpaceRead = { ok: true; space: SpaceConfiguration } | { ok: false; reason: string };
 
-/** invariant: the project types a space can be created as from a copy of its schemes. */
 export const COPYABLE_TYPES = new Set(['software', 'business']);
 
 function ref(value: unknown): SchemeRef | null {

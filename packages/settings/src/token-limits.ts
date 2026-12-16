@@ -114,7 +114,7 @@ export function tokenLimitPeriods(policy: TokenLimitPolicy, now: Date): TokenLim
 export interface PeriodProgress {
   /** invariant: null when the organization has no limit for this period. */
   limit: number | null;
-  /** invariant: boost tokens granted for this period, on top of the limit. */
+  /** invariant: on top of the limit. */
   boost: number;
   used: number;
   startsAt: Date;
@@ -128,7 +128,7 @@ export interface ModelProgress {
 }
 
 export interface TokenLimitStatus {
-  /** invariant: no limit applies to this person; the numbers are still what they used. */
+  /** invariant: when true, the numbers are still what the person used. */
   exempt: boolean;
   timeZone: string;
   week: PeriodProgress;
@@ -189,7 +189,7 @@ export interface TokenLimitBlock {
   period: 'week' | 'month';
   /** invariant: null when the limit reached is the person's overall one, not a model's. */
   llmModelId: string | null;
-  /** invariant: the limit in force, boosts included. */
+  /** invariant: boosts included. */
   limit: number;
   used: number;
   resetsAt: Date;

@@ -31,7 +31,6 @@ export interface OnBaseApp {
   clientId: string;
   /** invariant: null for a public PKCE client. */
   clientSecret: string | null;
-  /** invariant: the API-resource scope name configured on the IdP. */
   idpScopeName: string;
   allowInsecureHttp: boolean;
   redirectUri: string;

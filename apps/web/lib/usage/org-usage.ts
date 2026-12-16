@@ -82,7 +82,6 @@ export interface TopUserRow {
   label: string;
   /** invariant: the person's own chats, chat spaces and code spaces. */
   chatTokens: number;
-  /** invariant: the agents this person owns. */
   agentTokens: number;
   /**
    * invariant: `chatTokens`, plus `agentTokens` when the caller asked to
@@ -164,10 +163,7 @@ export interface EfficientAgentRow {
   toolCalls: number;
   tokensPerRun: number;
   toolCallsPerRun: number;
-  /**
-   * invariant: tool calls per 1,000 tokens spent; higher means more work done
-   * per token.
-   */
+  /** invariant: tool calls per 1,000 tokens spent. */
   efficiency: number;
 }
 

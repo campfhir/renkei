@@ -1,5 +1,5 @@
 /**
- * invariant: the changelog is every field change on an issue, with when it
+ * vendor: the changelog is every field change on an issue, with when it
  * happened and who made it. Comments and worklogs are not part of the
  * changelog; they have their own list tools.
  */
@@ -20,8 +20,6 @@ const text = (value: unknown): string => (typeof value === 'string' ? value : ''
 
 /**
  * vendor: Jira pages the changelog at 100 entries.
- *
- * invariant: MAX_PAGES is the most one call reads.
  */
 const PAGE_SIZE = 100;
 const MAX_PAGES = 10;
@@ -42,7 +40,7 @@ export interface HistoryEntry {
   id: string;
   /** invariant: ISO 8601 UTC, or Jira's own string when it could not be parsed. */
   at: string;
-  /** invariant: epoch millis for ordering and the since/until window; NaN when unparseable. */
+  /** invariant: epoch millis; NaN when unparseable. */
   atMillis: number;
   author: string;
   changes: HistoryChange[];

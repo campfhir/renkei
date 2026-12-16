@@ -40,9 +40,8 @@ export interface HeaderRule {
 }
 
 /**
- * invariant: routes this app's own pages load in an iframe. Each gets
- * `frame-ancestors 'self'` / `X-Frame-Options: SAMEORIGIN` in place of the
- * global deny.
+ * invariant: each gets `frame-ancestors 'self'` /
+ * `X-Frame-Options: SAMEORIGIN` in place of the global deny.
  */
 export const FRAMED_ROUTES = [
   // why: framed by the MCP widget card
@@ -109,10 +108,6 @@ export function enforcedContentSecurityPolicy(options: {
 
 export interface SecurityHeaderEnv {
   nodeEnv: string | undefined;
-  /**
-   * invariant: `process.env.PUBLIC_BASE_URL`, the deployment's declared
-   * address.
-   */
   publicBaseUrl: string | undefined;
 }
 

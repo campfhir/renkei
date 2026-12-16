@@ -21,7 +21,6 @@ const RECIPE_NAME = /^[\w .:/()-]{1,100}$/;
 export interface CrawlHandlerDeps {
   crawler: Crawler | null;
   store: CrawlStore | null;
-  /** invariant: the organization's browser switch, asked per request. */
   enabledFor: () => Promise<boolean>;
   sleep?: (ms: number) => Promise<void>;
   now?: () => number;

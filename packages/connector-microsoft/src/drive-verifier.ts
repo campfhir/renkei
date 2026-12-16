@@ -42,11 +42,10 @@ const BATCH_SIZE = 20;
 const VERIFY_TIMEOUT_MS = 2_500;
 
 /**
- * invariant: resolves the caller's own Graph credential, an `AuthedFetch`
- * bound to their grant. The delegate behind it owns token freshness and the
- * 401 retry. The gate still denies on anything that is not an affirmative
- * 200, so a grant the delegate refuses presents as "SharePoint search
- * returns nothing", indistinguishable from "nothing is indexed".
+ * invariant: the delegate behind the `AuthedFetch` owns token freshness and
+ * the 401 retry. The gate still denies on anything that is not an
+ * affirmative 200, so a grant the delegate refuses presents as "SharePoint
+ * search returns nothing", indistinguishable from "nothing is indexed".
  *
  * security: null denies everything: no credential, no disclosure. Returning
  * null when the grant lacks Files.Read.All is deliberate and cheaper than

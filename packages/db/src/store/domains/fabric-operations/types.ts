@@ -110,6 +110,5 @@ export interface FabricOperationStore {
   markWatched(subject: string, id: string, at: Date): Promise<void>;
   /** invariant: true only for the first call. */
   markNotified(id: string, at: Date): Promise<boolean>;
-  /** invariant: goes by when an operation finished; returns how many went. */
   deleteFinishedBefore(before: Date): Promise<number>;
 }

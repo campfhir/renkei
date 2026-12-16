@@ -52,11 +52,6 @@ export interface ModelDraft {
    * Labs FLUX on Azure AI Foundry: image generation models, not chat ones.
    */
   apiSurface: string;
-  /**
-   * invariant: the operator's statement on data handling, stored on the row's
-   * settings and read by the roster badge and the PHI-connector gate (org
-   * setting "Require a BAA-covered model for PHI connectors").
-   */
   dataResidency: string;
   /** invariant: '' is unknown (the stored default); else one of PROVIDER_RETENTIONS. */
   providerRetention: string;
@@ -115,9 +110,7 @@ export interface ModelUsage {
   people: number;
   /** invariant: at most three of them by name; the rest are only counted. */
   names: string[];
-  /** invariant: people whose preferred chat model it is. */
   preferences: number;
-  /** invariant: people whose preferred code space model it is. */
   codePreferences: number;
   spaces: number;
   chats: number;
@@ -154,7 +147,7 @@ export type ModelFormsAction =
   | { type: 'testFailed'; error: string | null | undefined }
   | { type: 'saveSent' }
   | { type: 'saved' }
-  /** invariant: refused by the form's own check or by the server; the draft stays as typed. */
+  /** invariant: the draft stays as typed. */
   | { type: 'saveFailed'; error: string }
   | { type: 'removeAsked'; row: ModelRow }
   | { type: 'usageLoaded'; usage: ModelUsage }
@@ -162,10 +155,7 @@ export type ModelFormsAction =
   | { type: 'removeCancelled' }
   | { type: 'removeSent' }
   | { type: 'removed' }
-  /**
-   * invariant: the usage could not be read, or the removal was refused; the
-   * dialog stays and says why.
-   */
+  /** invariant: the dialog stays and says why. */
   | { type: 'removeFailed'; error: string };
 
 export const emptyDraft: ModelDraft = {
@@ -240,7 +230,6 @@ export function draftOf(row: ModelRow): ModelDraft {
   };
 }
 
-/** invariant: the Images API and FLUX draw pictures; every other surface chats. */
 export function isImageSurface(apiSurface: string | undefined): boolean {
   return apiSurface === 'images' || apiSurface === 'flux';
 }

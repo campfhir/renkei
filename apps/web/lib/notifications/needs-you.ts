@@ -13,7 +13,6 @@
  */
 export const NEEDS_YOU_READ = 10;
 
-/** invariant: the bell's dot counts what is unread and what is waiting on the person, together. */
 export function badgeCount(unread: number, needsYou: number): number {
   return Math.max(0, unread) + Math.max(0, needsYou);
 }

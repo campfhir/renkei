@@ -150,9 +150,7 @@ function AtlassianAppForm({
   options: ScopeOption[];
   /** invariant: appended to every save, never offered as a checkbox. */
   alwaysScope?: string;
-  /** invariant: replaces the developer.atlassian.com blurb for non-3LO apps. */
   intro?: ReactNode;
-  /** invariant: replaces the default ceiling hint under the scope picker. */
   scopeHint?: ReactNode;
 }) {
   const url = `/api/admin/connectors/${connector}`;

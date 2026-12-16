@@ -16,10 +16,7 @@ export interface KernelInfo {
    */
   engine: 'kernel' | 'builtin';
   python: string;
-  /**
-   * invariant: the sandbox instance holding it, as that instance names itself;
-   * '' when it does not say.
-   */
+  /** invariant: as that instance names itself; '' when it does not say. */
   instance: string;
 }
 
@@ -33,24 +30,22 @@ export interface PackagesState {
 
   text: string;
   installing: boolean;
-  /** invariant: what pip said; null until an install has run. */
+  /** invariant: null until an install has run. */
   log: string | null;
   succeeded: boolean | null;
 }
 
 export interface NotebookViewState {
   mode: NotebookViewMode;
-  /** invariant: the kernel as last heard; null when it has none, or none is known. */
+  /** invariant: as last heard; null when it has none, or none is known. */
   kernel: KernelInfo | null;
 
   running: number | null;
 
   queue: number[];
-  /** invariant: cells that finished since the kernel was last idle, for the summary. */
+  /** invariant: counted since the kernel was last idle. */
   ran: number;
-  /** invariant: Stop was pressed and the running cell is being interrupted. */
   stopping: boolean;
-  /** invariant: the cell that raised and stopped the last run. */
   failed: number | null;
   notice: Notice | null;
   /**
@@ -59,7 +54,6 @@ export interface NotebookViewState {
    * kernel.
    */
   lostAt: number | null;
-  /** invariant: the markdown cell open as text. */
   editing: number | null;
   restarting: boolean;
   packages: PackagesState;
@@ -92,7 +86,6 @@ export type NotebookViewAction =
   /** invariant: the cells run in the order given. */
   | { type: 'runAsked'; cells: number[] }
   | { type: 'cellFinished'; index: number; run: CellRun }
-  /** invariant: the sandbox refused, or could not be reached. */
   | { type: 'runRefused'; index: number; error: string; kernelGone: boolean }
   | { type: 'stopAsked' }
   | { type: 'restartAsked' }
@@ -394,16 +387,9 @@ export function cellStatus(
 }
 
 export interface NotebookContext {
-  /**
-   * invariant: the person may change the checkout: the chat's owner or an
-   * editor, and not in read-only mode.
-   */
   canEdit: boolean;
-  /** invariant: the file is read from a checkout, not from the git host before a clone. */
   fromCheckout: boolean;
-  /** invariant: the file is whole and writable here: not cut short, not too long. */
   editable: boolean;
-  /** invariant: the text parses as a notebook. */
   valid: boolean;
 }
 

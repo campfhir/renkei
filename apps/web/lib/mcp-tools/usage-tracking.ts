@@ -69,13 +69,8 @@ function errorSummaryOf(result: unknown): string | null {
 }
 
 export interface UsageContext {
-  /** invariant: the OIDC subject; usage is attributed deliberately (see migration 032). */
   subject: string | null;
-  /**
-   * invariant: the acting agent when the caller is an agent-runner token
-   * (migration 086). The subject stays the owner's; this says which of their
-   * agents made the call. Absent or null for a person's own calls.
-   */
+  /** invariant: absent or null for a person's own calls; the subject stays the owner's. */
   agentId?: string | null;
 }
 
@@ -122,8 +117,7 @@ function record(
 }
 
 async function callerOf(context: UsageContext) {
-  // invariant: the shared, five-minute-cached lookups (docs/logging.md).
-  // Neither throws.
+  // invariant: neither lookup throws.
   const actor = await describeActor(context.subject);
   const agent = context.agentId ? await describeAgent(context.agentId) : null;
   return {

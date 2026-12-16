@@ -8,7 +8,6 @@
 /** why: small enough for any reverse proxy, and to send again cheaply. */
 export const PIECE_BYTES = 8 * 1_048_576;
 
-/** invariant: tries in a row before the send is given up. */
 export const PIECE_ATTEMPTS = 4;
 
 export interface PieceState {
@@ -22,14 +21,12 @@ export interface PieceState {
 }
 
 export type PieceAnswer =
-  /** invariant: the piece landed; the destination now has `offset` bytes, or the whole file. */
   | { type: 'stored'; offset: number; done: boolean }
   /**
    * invariant: the piece did not start where the destination is; the
    * destination is at `offset`.
    */
   | { type: 'moved'; offset: number }
-  /** invariant: `retryable` is whether sending the piece again can help. */
   | { type: 'failed'; error: string; retryable: boolean };
 
 export function startPieces(sizeBytes: number): PieceState {

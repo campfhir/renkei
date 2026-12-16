@@ -37,7 +37,7 @@ export type SaveAgentResult =
   | {
       outcome: 'saved';
       agentId: string;
-      /** invariant: freshly minted API-trigger keys, shown exactly once. */
+      /** invariant: shown exactly once. */
       apiKeys: { triggerId: string; key: string }[];
       descriptionPending: boolean;
       normalized: AgentDraft;
@@ -52,8 +52,6 @@ export async function saveAgent(
 
     defer?: (task: () => Promise<unknown>) => void;
     /**
-     * invariant: normalize and validate only, persisting nothing.
-     *
      * why: the MCP tools run this pass first so a confirm-gated save can show
      * what would change.
      */

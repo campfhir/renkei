@@ -59,9 +59,7 @@ export function archiveBlobsOf(resolve: () => Promise<BlobStore | null>): Archiv
 }
 
 /**
- * invariant: the organization's own setting (`sandboxArchiveRetentionDays`,
- * admin → Settings → Sandbox, 90 days unless changed), read on every
- * sweep. Null when the settings cannot be read: nothing is dropped on a
+ * invariant: null when the settings cannot be read: nothing is dropped on a
  * guess.
  */
 export async function archiveRetentionMs(): Promise<number | null> {

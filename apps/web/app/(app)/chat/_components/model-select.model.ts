@@ -130,7 +130,6 @@ export function placeMenu(input: {
   buttonLeft: number;
   buttonTop: number;
   viewportWidth: number;
-  /** invariant: where the page's content starts, under the app's top bar. */
   contentTop: number;
   box?: { left: number; top: number; width: number };
 }): MenuPlacement {

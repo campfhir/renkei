@@ -58,7 +58,6 @@ export type ImageRulesAction =
   | { type: 'clear-credential' }
   | { type: 'keep-credential' }
   | { type: 'cancel' }
-  /** invariant: a save, delete or restore went out. */
   | { type: 'sent' }
   | { type: 'saved'; dropped: string | null }
   | { type: 'removed'; ruleId: string }

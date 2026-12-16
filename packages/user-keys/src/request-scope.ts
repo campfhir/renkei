@@ -20,7 +20,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { getDataStore } from '@renkei/db';
 
 export interface KeyRequestScope {
-  /** invariant: the caller the bearer key named. */
   caller: string;
   allowSession: boolean;
   /** invariant: verified by `verifySession`; null when the request is bound to no browser session. */

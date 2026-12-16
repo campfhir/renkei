@@ -5,9 +5,7 @@ import { getOrigin } from '@/lib/get-origin';
 import { CODE_CHALLENGE_METHODS } from '@/lib/oauth-pkce';
 
 /**
- * invariant: OAuth Authorization Server Metadata (RFC 8414), served at the
- * origin root and in the path-insert form by the rewrites in next.config.ts.
- * The issuer carries the `/api/mcp` path so it matches the
+ * invariant: the issuer carries the `/api/mcp` path so it matches the
  * `authorization_servers` entry of the protected-resource document exactly.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {

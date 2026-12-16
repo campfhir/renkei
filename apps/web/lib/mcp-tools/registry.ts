@@ -166,10 +166,6 @@ export interface ConnectorAvailability {
   microsoftAvailable: boolean;
   graphScopes: string[];
   sharepointAvailable: boolean;
-  /**
-   * invariant: the scopes SharePoint's tools are gated on: the caller's own
-   * Microsoft grant's, or the organization account's that stands in for it.
-   */
   sharepointScopes: string[];
   onedriveAvailable: boolean;
   teamsAvailable: boolean;
@@ -199,23 +195,16 @@ export interface ConnectorAvailability {
   salesforceAvailable: boolean;
   /** invariant: Renkei's own capabilities on the Salesforce grant (lib/salesforce-scopes.ts). */
   salesforceScopes: string[];
-  /** invariant: any connection to a Salesforce admin connector (org). */
   salesforceAdminAvailable: boolean;
-  /** invariant: the union of those connections' capabilities (lib/salesforce-admin-scopes.ts). */
   salesforceAdminScopes: string[];
   filesharesAvailable: boolean;
-  /** invariant: whether any connected share exposes write tools / delete to the LLM. */
   fileshareWrite: boolean;
   fileshareDelete: boolean;
-  /** invariant: same shape as file shares: the caller's own Mirth instance connections. */
   mirthAvailable: boolean;
-  /** invariant: the union of the permissions granted on the caller's connected instances. */
   mirthPermissions: string[];
   /** invariant: each Mirth server the caller connected is a connector of its own. */
   mirthInstanceIds: string[];
-  /** invariant: same shape as Mirth: the caller's own ADManager Plus instance connections. */
   admanagerAvailable: boolean;
-  /** invariant: the union of the permissions granted on the caller's connected instances. */
   admanagerPermissions: string[];
   /** invariant: each ADManager Plus server the caller connected is a connector of its own. */
   admanagerInstanceIds: string[];
@@ -223,21 +212,14 @@ export interface ConnectorAvailability {
   /** invariant: a separate connector and grant from onbaseAvailable; see registerRenkeiTools. */
   onbaseAdminAvailable: boolean;
   sandboxAvailable: boolean;
-  /** invariant: org-wide, like knowledge: provisioned when an admin configured the web-search connector. */
   webSearchAvailable: boolean;
   /**
-   * invariant: one capability key per remote MCP server (`mcp-<slug>`). A
-   * server is provisioned when the org enabled it and the caller either
-   * connected it or it needs no sign-in. Their tools were listed over the
-   * network earlier (mcp-servers/remote.ts); nothing here dials a server.
+   * invariant: one capability key per remote MCP server (`mcp-<slug>`).
+   * Their tools were listed over the network earlier
+   * (mcp-servers/remote.ts); nothing here dials a server.
    */
   mcpServers: McpServerRegistration[];
-  /**
-   * invariant: the products this caller reaches through one of the
-   * organization's accounts, having connected none of their own
-   * (lib/organization-accounts/connection.ts). Absent means every
-   * connection is the caller's own.
-   */
+  /** invariant: absent means every connection is the caller's own. */
   organization?: {
     jira?: ProductConnection;
     jsm?: ProductConnection;
@@ -311,16 +293,12 @@ export async function resolveConnectorAvailability(
   subject: string,
   /** invariant: who a shared bot's task is for, when not `subject` (a run token's `askedBy`). */
   askedBy: string | null = null,
-  /** invariant: the servers, orgs and accounts the caller's token is kept to; absent means every one. */
+  /** invariant: absent means every server, org and account. */
   only?: readonly string[]
 ): Promise<ConnectorAvailability> {
   const work = { subject, askedBy, only };
-  // invariant: the knowledge connector is provisioned org-wide, once an
-  // embedding provider is configured.
   const knowledgeAvailable = (await resolveEmbeddingProvider()) !== null;
 
-  // invariant: the WebEx user grant is per-user, unlike the org bot, and
-  // its scopes gate which of the user tools register.
   const webexGrantRow = await grantRow(WEBEX_USER, subject);
   const webexAvailable = webexGrantRow !== undefined;
   // why: gate on what the token actually carries when that is known; the
@@ -354,8 +332,6 @@ export async function resolveConnectorAvailability(
     : (sharepointConnection?.row.granted_scopes ?? []);
   const onedriveAvailable =
     microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Files.'));
-  // invariant: Teams and OneNote are the fourth and fifth namespaces on that grant,
-  // separated the same way: by the scope families that back them.
   const teamsAvailable = microsoftAvailable && grantsTeams(graphScopes);
   const onenoteAvailable =
     microsoftAvailable && graphScopes.some((scope) => scope.startsWith('Notes.'));
@@ -486,7 +462,6 @@ export async function resolveConnectorAvailability(
     ]),
   ];
 
-  // invariant: the Salesforce admin connector has the same shape, on its own grants.
   const salesforceAdminGrantRows = (
     await getDataStore().providerGrants.listForSubject(subject, { provider: SALESFORCE_ADMIN })
   ).map((grant) => ({
@@ -614,11 +589,9 @@ export async function resolveConnectorAvailability(
 }
 
 /**
- * invariant: the organization's accounts stand in for Jira and for Service
- * Management, each where the caller has not connected it themselves, and
- * for Confluence and SharePoint as resolved above. Service Management's
- * tools run on the Jira connection where there is no connection of their
- * own, so they read only when that one does.
+ * invariant: Service Management's tools run on the Jira connection where
+ * there is no connection of their own, so they read only when that one
+ * does.
  */
 async function organizationStandIns(
   work: WorkFor,

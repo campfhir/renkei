@@ -79,10 +79,7 @@ export function environmentNameProblem(
 export function environmentProblems(
   list: readonly SpaceEnvironment[],
   options: {
-    /**
-     * invariant: the repository's branches as its host lists them; null when it
-     * could not say.
-     */
+    /** invariant: null when the host could not say. */
     remoteBranches?: readonly string[] | null;
     /**
      * invariant: branches already assigned before this save, kept even when the

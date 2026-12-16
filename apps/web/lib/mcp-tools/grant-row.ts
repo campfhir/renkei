@@ -3,8 +3,7 @@ import { getDataStore } from '@renkei/db';
 /**
  * security: scopes only, read through the data store, never decrypted.
  *
- * invariant: a person's first grant on the provider. The registry, the tool
- * catalog and the Jira administration gates all ask this.
+ * invariant: a person's first grant on the provider.
  */
 export async function grantRow(
   provider: string,

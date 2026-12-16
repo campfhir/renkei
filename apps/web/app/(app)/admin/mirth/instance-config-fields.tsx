@@ -19,10 +19,7 @@ export interface InstanceDraft {
   environment: string;
   baseUrl: string;
   tlsVerify: boolean;
-  /**
-   * invariant: the PEM to store; empty keeps what is stored on edit and stores
-   * nothing on create.
-   */
+  /** invariant: empty keeps what is stored on edit and stores nothing on create. */
   caPem: string;
 
   clearCa: boolean;

@@ -137,7 +137,6 @@ const MAX_SCHEME_LOOKUPS = 25;
 
 export interface ScreenSharing {
   spaces: string[];
-  /** invariant: true when there may be more than `spaces` names. */
   more: boolean;
 }
 

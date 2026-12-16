@@ -25,23 +25,18 @@ export interface VoiceModeState {
   microphone: 'starting' | 'ready' | 'error';
   error: string | null;
   muted: boolean;
-  /** invariant: push-to-talk only. A take is open, between Talk and Done. */
+  /** invariant: push-to-talk only. */
   recording: boolean;
-  /** invariant: push-to-talk only. The microphone is opening for a take. */
+  /** invariant: push-to-talk only. */
   opening: boolean;
 
   transcribing: boolean;
-  /** invariant: the utterance is words and on its way to being a turn. */
   sending: boolean;
-  /** invariant: what the person last said, as the dialog shows it. */
   transcript: string | null;
-  /** invariant: the language the last utterance was heard in; null when it was the set one. */
+  /** invariant: null when the last utterance was heard in the set language. */
   heard: string | null;
-  /** invariant: ids of the tool calls already announced in this turn. */
   announced: string[];
-  /** invariant: what the assistant is doing, as last announced. */
   activityLine: string | null;
-  /** invariant: the ask's answer while it is being recorded. */
   deciding: ToolPermissionDecision | null;
   decisionError: string | null;
 }
@@ -67,7 +62,6 @@ export type VoiceModeAction =
   | { type: 'microphone-ready' }
   /** why: without press-to-talk there is no voice mode after a failed recorder. */
   | { type: 'microphone-failed'; message: string; pushToTalk: boolean }
-  /** invariant: the recorder was torn down: settings changed, or the dialog closed. */
   | { type: 'recorder-reset' }
   | { type: 'mute-toggled' }
   | { type: 'take-opening' }
@@ -81,7 +75,6 @@ export type VoiceModeAction =
   | { type: 'utterance-heard'; text: string; heardIn: string | null; locale: string }
   | { type: 'sending' }
   | { type: 'sent'; ok: boolean }
-  /** invariant: the slower answer heard it in another language; `text` is its words. */
   | { type: 'corrected'; text: string; locale: string }
   | { type: 'activity-changed'; activity: VoiceActivity[] }
   /** why: the next turn's calls are announced afresh. */
@@ -183,7 +176,6 @@ export function announceActivity(
   return { announced: next, line: current ? lineOf(current) : null, narration: null };
 }
 
-/** invariant: quiet this long while a reply is worked out earns a "Still working on it." */
 export const STILL_WORKING_AFTER_MS = 20_000;
 
 export function stillWorkingDue(queueState: SpeechQueueState, lastVoiceAt: number, now: number) {
@@ -230,10 +222,7 @@ export function isResponding(input: {
 export type UtteranceRoute =
   /** invariant: nothing said, or a sound under the voice that never became words. */
   | { kind: 'drop' }
-  /**
-   * invariant: an ask is open and the words answer it. A null `decision` means
-   * they did not, and it is asked again.
-   */
+  /** invariant: a null `decision` means the words did not answer the ask, and it is asked again. */
   | { kind: 'answer'; interrupt: boolean; decision: ToolPermissionDecision | null }
   /** invariant: `interrupt` cuts the reply being read before the message is sent. */
   | { kind: 'send'; interrupt: boolean };
@@ -343,10 +332,6 @@ export function labelOf(phase: Phase, state: VoiceModeState, context: ScreenCont
 
 export type Tone = 'speaking' | 'thinking' | 'listening' | 'idle';
 
-/**
- * invariant: the tone is how the wave moves and whose colour it wears: the
- * person's while listening or idle.
- */
 export function toneOf(phase: Phase, muted: boolean, pushToTalk: boolean): Tone {
   if (phase === 'speaking') return 'speaking';
   if (phase === 'thinking' || phase === 'transcribing') return 'thinking';

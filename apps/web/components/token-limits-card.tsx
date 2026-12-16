@@ -11,7 +11,7 @@ function Meter({
   timeZone,
 }: {
   title: string;
-  /** invariant: the model this meter is for, said to a screen reader; the person's overall limit without it. */
+  /** invariant: the person's overall limit without it. */
   of?: string;
   used: number;
   limit: number | null;

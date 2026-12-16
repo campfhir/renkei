@@ -17,9 +17,7 @@ import { listAgentsForAdmin } from './runs-view';
 
 export interface OwnerKeySummary {
   enrolled: boolean;
-  /** invariant: live instances holding their automation delegation. */
   automationInstances: number;
-  /** invariant: live instances holding one of their session delegations. */
   sessionInstances: number;
 }
 
@@ -51,7 +49,6 @@ export interface PausedOwner {
   state: PausedOwnerState;
   /** invariant: ISO; null for never. */
   lastSeenAt: string | null;
-  /** invariant: their runs parked for sign-in right now. */
   parkedRuns: number;
 }
 

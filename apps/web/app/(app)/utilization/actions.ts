@@ -70,10 +70,10 @@ export interface UtilizationReport {
   /** why: ranked by tool calls per token, with no active-user rate, since there is only one person here. */
   efficientAgents: EfficientAgentRow[];
   voice: VoiceTotals;
-  /** invariant: the org has a speech service. With none, and nothing ever used, the voice card is left out. */
+  /** invariant: with no speech service, and nothing ever used, the voice card is left out. */
   voiceAvailable: boolean;
   image: ImageTotals;
-  /** invariant: the org has an image generation model. With none, and nothing ever drawn, the image card is left out. */
+  /** invariant: with no image generation model, and nothing ever drawn, the image card is left out. */
   imageAvailable: boolean;
   document: DocumentTotals;
   /**

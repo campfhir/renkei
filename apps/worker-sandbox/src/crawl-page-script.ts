@@ -186,7 +186,6 @@ export interface LinkHarvestLimits {
   maxSteps: number;
   /** why: the pause after each step lets a lazy list render. */
   stepWaitMs: number;
-  /** invariant: wall-clock bound on the whole harvest. */
   maxMs: number;
   maxLinks: number;
 }

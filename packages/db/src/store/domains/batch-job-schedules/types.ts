@@ -1,7 +1,6 @@
 /**
- * invariant: a schedule is the recurring recipe each firing turns into an
- * ordinary batch job. `config` and `scheduleConfig` come back as stored; the
- * callers parse them, and compute `nextRunAt` themselves.
+ * invariant: `config` and `scheduleConfig` come back as stored; the callers
+ * parse them, and compute `nextRunAt` themselves.
  */
 export interface BatchJobScheduleRecord {
   id: string;

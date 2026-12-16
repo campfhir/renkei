@@ -22,10 +22,7 @@ import { graphDownload } from '@renkei/connector-microsoft';
 import { graphGet, resolveGraphAccess, str, rec } from '../graph/client';
 import { createUploadSlot } from '../upload-slots';
 
-/**
- * invariant: 20MB in bytes, matching the org-settings default; used when no
- * limit is on the context.
- */
+/** invariant: matches the org-settings default (20MB). */
 const DEFAULT_MAX_ATTACHMENT_BYTES = 20_971_520;
 
 export async function registerAttachmentTools(

@@ -29,10 +29,6 @@ import { errText, textResult } from './client';
 import { resolveItem, resolveWorkspace } from './resolve';
 import { workspaceField } from './reads';
 
-/**
- * invariant: how long a tool call waits for Fabric before answering "still
- * working".
- */
 const INLINE_WAIT_MS = 20_000;
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));

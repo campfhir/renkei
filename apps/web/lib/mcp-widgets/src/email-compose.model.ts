@@ -1,7 +1,6 @@
 import { asRecord } from '@renkei/guards';
 import { doneStateOf, parseLinks, splitAddresses, str, strings, type DoneState } from './ui';
 
-/** invariant: how far ahead a scheduled send has to be, at the least. */
 export const MIN_LEAD_MS = 60_000;
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -30,7 +29,6 @@ export function suggestedSendFields(
   return { day: localDateValue(at), clock: localTimeValue(at) };
 }
 
-/** invariant: anything in Send later makes it Schedule. */
 export function sendLabel(day: string, clock: string): 'Schedule' | 'Send' {
   return day || clock ? 'Schedule' : 'Send';
 }
@@ -38,7 +36,7 @@ export function sendLabel(day: string, clock: string): 'Schedule' | 'Send' {
 export interface EmailDraft {
   draftId: string;
   kind: string;
-  /** invariant: the message a reply or forward answers; '' on a card from before previews carried it. */
+  /** invariant: '' on a card from before previews carried it. */
   messageId: string;
   to: string;
   cc: string;
@@ -52,7 +50,7 @@ export interface EmailFields {
   cc: string | null;
   subject: string;
   body: string | null;
-  /** invariant: Send later's two halves, as the inputs hold them ('' when empty). */
+  /** invariant: as the inputs hold them ('' when empty). */
   day: string;
   clock: string;
 }
@@ -129,22 +127,17 @@ export const KIND_TITLES: Record<string, string> = {
 
 export interface PreviewedDraft extends EmailDraft {
   bcc: string;
-  /** invariant: the server's rendering of the body, shown where the text is read-only. */
   bodyHtml: string;
-  /** invariant: the send time the model suggested (an instant), or ''. */
+  /** invariant: an instant, or ''. */
   sendAt: string;
   /** invariant: one draft, one key. */
   stateKey: string;
-  /** invariant: the receipt the server holds for this draft, if it was decided (on any device). */
+  /** invariant: null unless it was decided (on any device). */
   resolved: DoneState | null;
 }
 
 export type DraftRead = { ok: true; draft: PreviewedDraft } | { ok: false; error: string };
 
-/**
- * invariant: `errorText` is the result's own text, the line shown when the
- * tool failed or made no draft.
- */
 export function readDraft(
   structuredContent: unknown,
   isError: boolean,

@@ -66,7 +66,7 @@ export interface OAuthConsentStore {
   getClientCredentials(clientId: string): Promise<OAuthClientCredentialRecord | null>;
   /** invariant: a minted code is returned whether expired or spent. */
   getAuthorizationCode(code: string): Promise<AuthorizationCodeRecord | null>;
-  /** invariant: for a code that was refused; the number is how many rows went (0 or 1). */
+  /** invariant: the number is how many rows went (0 or 1). */
   deleteAuthorizationCode(code: string): Promise<number>;
   /**
    * invariant: one statement. The code is marked used at `now` and kept,
@@ -74,7 +74,7 @@ export interface OAuthConsentStore {
    * after the first).
    */
   takeAuthorizationCode(code: string, now: Date): Promise<AuthorizationCodeRecord | null>;
-  /** invariant: for a code presented again after it was spent; true when the code exists. */
+  /** invariant: true when the code exists. */
   markAuthorizationCodeReplayed(code: string, now: Date): Promise<boolean>;
 }
 
@@ -94,8 +94,7 @@ export interface AuthorizationCodeRecord {
   codeChallengeMethod: string | null;
   roles: string[];
   expiresAt: Date;
-  /** invariant: when a token request spent it; null while it may still be exchanged. */
+  /** invariant: null while it may still be exchanged. */
   usedAt: Date | null;
-  /** invariant: when it was presented again after it was spent. */
   replayedAt: Date | null;
 }

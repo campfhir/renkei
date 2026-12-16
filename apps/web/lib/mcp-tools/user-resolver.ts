@@ -53,10 +53,6 @@ interface ResolverContext extends CallerContext {
   jiraAuth: AuthedFetch | null;
 }
 
-/**
- * invariant: unlike `resolveAccountId`, this accepts a partial name and
- * returns every match rather than assuming the first is the right person.
- */
 export async function searchUsers(
   context: ResolverContext,
   query: string,

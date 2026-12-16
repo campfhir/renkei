@@ -15,7 +15,6 @@ import {
   type IssuePreview,
 } from './issue-preview.model';
 
-/** invariant: jira_create_issue_preview's structuredContent for the spec's issue (jira/write.ts). */
 const CREATE = {
   kind: 'issue',
   previewId: 'p-1',
@@ -420,10 +419,8 @@ describe('what Create’s answer leaves on the card', () => {
 });
 
 /**
- * invariant: jsm_create_request_preview's structuredContent for the spec's
- * desk (jsm.ts and request-form.ts's formCardRows over
- * e2e/sandbox-stub.mjs's request type 9001): the model asked for the
- * component by NAME, and the server already resolved it to its id.
+ * invariant: the model asked for the component by NAME, and the server
+ * already resolved it to its id.
  */
 const JSM = {
   kind: 'issue',

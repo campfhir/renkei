@@ -68,7 +68,7 @@ import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui'
  * read back.
  */
 export interface DictationSetup {
-  /** invariant: the language to recognise or, when detecting, the one to fall back to. */
+  /** invariant: when detecting, the language to fall back to. */
   locale: string;
   detectLanguage: boolean;
   /** why: told the language an utterance was heard in, so a reply read aloud is spoken in it. */
@@ -143,7 +143,7 @@ export default function Composer({
    */
   sendBlocked?: string | null;
   running: boolean;
-  /** invariant: sends waiting for the current turn to finish, oldest first. */
+  /** invariant: oldest first. */
   queue: QueuedComposerItem[];
   onRemoveQueued: (id: number) => void;
   onClearQueue: () => void;

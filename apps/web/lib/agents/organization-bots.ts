@@ -20,7 +20,6 @@ import { isRecord } from '@renkei/guards';
 import { whoIs } from '@/lib/log-actor';
 import { logger } from '@/lib/logger';
 
-/** invariant: shown where a person's bot would show its owner's name. */
 export const ORGANIZATION_OWNER_NAME = 'The organization';
 
 export async function isOrganizationAdmin(subject: string): Promise<boolean> {

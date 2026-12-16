@@ -116,10 +116,6 @@ async function resolveJiraGrant(
  */
 async function resolveJsmGrant(
   subject: string,
-  /**
-   * invariant: the organization's account for Service Management, used when the
-   * caller has no grant of their own.
-   */
   organizationAccountId: string | null
 ): Promise<{ auth: AuthedFetch; cloudId: string; accountId: string; scopes?: string[] } | null> {
   const [own] = await getDataStore().providerGrants.listForSubject(subject, {
@@ -206,10 +202,7 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // call is the owner's (subject, email, grants, gates); this only lets tools
     // stamp agent provenance on what they write.
     const agentId = tokenRecord.application === 'agent' ? tokenRecord.agentId : null;
-    // invariant: the caller in words, for every log line about this request and
-    // for the tools' own lines (docs/logging.md): the person, and the agent
-    // with its owner when an agent is calling. Both lookups are cached and
-    // never throw.
+    // invariant: both lookups are cached and never throw.
     const actor = await describeActor(subject);
     const agentActor = agentId ? await describeAgent(agentId) : undefined;
     const who = {
@@ -283,9 +276,6 @@ const handler = async (request: NextRequest): Promise<Response> => {
     // relaxation the tool catalog applies. Shared with the tools page so the
     // list it shows is the list this route registers.
     const availability = await resolveConnectorAvailability(subject, askedBy, connectorInstances);
-    // invariant: the Jira account the call rides on is the caller's own, else
-    // the organization's account for Jira where an admin opened one to them
-    // (and, for a shared bot's task, to whoever asked).
     const jiraAccountId =
       grants[0]?.accountId ?? availability.organization?.jira?.row.provider_account_id ?? null;
     const anyOtherConnector =

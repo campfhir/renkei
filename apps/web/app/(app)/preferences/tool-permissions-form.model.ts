@@ -16,13 +16,13 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export interface ToolPermissionsState {
   /**
-   * invariant: tools that only read. They never ask, so for them Allow is the
-   * plain default (nothing stored) and Ask is not an answer; Block still is.
+   * invariant: tools that only read never ask, so for them Allow is the plain
+   * default (nothing stored) and Ask is not an answer; Block still is.
    */
   reads: string[];
   /**
-   * invariant: the organization's locked high-risk tools. They always ask, so
-   * Allow is not an answer the person can give them here (Block still is).
+   * invariant: the organization's locked high-risk tools always ask, so Allow
+   * is not an answer the person can give them here (Block still is).
    */
   locked: string[];
 
@@ -62,16 +62,11 @@ export function isReadTool(state: ToolPermissionsState, name: string): boolean {
   return state.reads.includes(name);
 }
 
-/**
- * invariant: a reading tool with nothing stored shows Allow: it runs without
- * asking.
- */
 export function shownRule(state: ToolPermissionsState, name: string): ToolPermissionRule {
   const rule = ruleFor(state.prefs, name);
   return rule === 'ask' && isReadTool(state, name) ? 'allow' : rule;
 }
 
-/** invariant: Allow or Ask on a reading tool is no decision at all. */
 function stored(state: ToolPermissionsState, name: string, rule: ToolPermissionRule) {
   return isReadTool(state, name) && rule !== 'deny' ? 'ask' : rule;
 }

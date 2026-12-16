@@ -60,10 +60,6 @@ export interface SubagentRecorder {
     model: LlmCallModel | null;
 
     taskId?: string | null;
-    /**
-     * invariant: its call answered at once and left it working; it shows in
-     * the chat's background activity.
-     */
     background?: boolean;
   }): Promise<string | null>;
 

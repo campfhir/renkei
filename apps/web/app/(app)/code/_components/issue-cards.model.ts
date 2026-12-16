@@ -10,7 +10,7 @@ export interface IssueCard {
   /** example: `PROJ-9`, or `#41` for a GitHub issue. */
   label: string;
   title: string;
-  /** invariant: its status or state, as the tracker words it; empty for none. */
+  /** invariant: as the tracker words it; empty for none. */
   sub: string;
   url: string;
 }

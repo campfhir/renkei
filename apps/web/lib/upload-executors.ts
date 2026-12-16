@@ -303,8 +303,6 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   const destination = destinationOf(slot);
   const driveId = str(destination.driveId);
   const parentItemId = str(destination.parentItemId);
-  // invariant: set when the request named an existing file to overwrite in
-  // place.
   const replaceItemId = str(destination.replaceItemId);
   if (!driveId || (!parentItemId && !replaceItemId)) {
     return { ok: false, detail: 'The upload slot carries no drive destination.' };

@@ -19,7 +19,7 @@ export function buildProjection(input: {
   /** invariant: empty when the roles are unknown, which hides role-gated tools. */
   roles: readonly string[];
   audience: AudienceResolution;
-  /** invariant: the only servers and orgs the caller's token may reach; absent means every one. */
+  /** invariant: absent means every server and org. */
   connectorInstances?: readonly string[];
 }): CapabilityProjection {
   return createProjection(
@@ -46,7 +46,6 @@ export function buildProjection(input: {
       hiddenCapabilities: [],
       roles: input.roles,
       allowedConnectors: input.audience.allowedConnectors,
-      // invariant: an organization account's ceiling: reading only, where it says so.
       readOnlyConnectors: input.availability.readOnlyConnectors ?? [],
     }
   );

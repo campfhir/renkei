@@ -90,20 +90,10 @@ export interface ScriptRunnerDeps {
   runsRoot: string;
 
   python: string;
-  /**
-   * invariant: verifyNetworkIsolation's finding at boot; null runs it on the
-   * container's network.
-   */
+  /** invariant: null runs it on the container's network. */
   networkIsolation: NetworkIsolation | null;
-  /**
-   * invariant: RLIMIT_AS for a run, in bytes, read as the run starts: the
-   * organization's setting.
-   */
+  /** invariant: RLIMIT_AS, in bytes. */
   memoryBytes: () => Promise<number>;
-  /**
-   * invariant: the per-tenant per-file ceiling, in bytes, for what a run
-   * stages back.
-   */
   maxFileBytes: () => Promise<number>;
 }
 
@@ -154,11 +144,7 @@ export class ScriptRunError extends Error {
   }
 }
 
-/**
- * invariant: SANDBOX_PYTHON when set, else the image's own environment when it
- * is there, else whatever `python3` the PATH finds (a developer's machine).
- * Null when none is executable.
- */
+/** invariant: null when none is executable. */
 export async function resolvePython(configured: string | undefined): Promise<string | null> {
   const candidates = [DEFAULT_PYTHON, 'python3'];
   const explicit = configured?.trim();

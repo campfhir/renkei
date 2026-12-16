@@ -24,7 +24,6 @@ export interface SpeechRequest {
   locale: string | null;
 }
 
-/** invariant: raw samples, chunk by chunk, for a piece played as it arrives. */
 export type SpeechStream = ReadableStream<Uint8Array>;
 
 const base = () => `/api/voice`;
@@ -48,9 +47,7 @@ function unreachable(url: string, error: unknown): { data: null; error: string |
 export const voiceClient = {
   status: () => getJson<VoiceStatus>(base()),
 
-  /**
-   * invariant: the whole piece as MP3. Aborting the signal drops the request.
-   */
+  /** invariant: the whole piece as MP3. */
   synthesize: async (
     request: SpeechRequest,
     signal?: AbortSignal
@@ -72,10 +69,9 @@ export const voiceClient = {
   },
 
   /**
-   * invariant: raw samples (PCM_SAMPLE_RATE, 16-bit, mono), handed over as they
-   * arrive, for a piece the person is waiting on. Resolves once the vendor has
-   * started answering; the stream is the rest. Aborting the signal drops the
-   * request and ends the stream.
+   * invariant: raw samples (PCM_SAMPLE_RATE, 16-bit, mono). Resolves once the
+   * vendor has started answering; the stream is the rest. Aborting the signal
+   * drops the request and ends the stream.
    */
   synthesizeStream: async (
     request: SpeechRequest,
@@ -152,7 +148,6 @@ export const voiceClient = {
     }
   },
 
-  /** invariant: only the fields given change. */
   savePrefs: (patch: Partial<VoicePrefs>) =>
     sendJsonFull<{ voice: VoicePrefs }>(`/api/preferences`, 'PATCH', {
       voice: patch,

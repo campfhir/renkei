@@ -25,7 +25,6 @@ export interface ProjectFileArrival {
   driveId: string;
   /** invariant: the transfer's owner is who moved the file. */
   transfer: FileTransferRecord;
-  /** invariant: the file as Graph answered the last piece with it. */
   item: Record<string, unknown>;
 }
 

@@ -16,7 +16,6 @@
 export type ShareAccess = 'ask' | 'manage';
 export type ShareChanges = 'deny' | 'ask' | 'allow';
 
-/** invariant: a row as the server gives it (lib/agents/access-grants.ts). */
 export interface Share {
   id: string;
   granteeSubject: string;
@@ -115,7 +114,6 @@ export interface SharingState {
 
   loadError: string | null;
   dialog: DialogState | null;
-  /** invariant: the id of the share whose removal is out. */
   removing: string | null;
 
   error: string | null;

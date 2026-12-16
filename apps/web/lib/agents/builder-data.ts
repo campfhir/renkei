@@ -28,22 +28,12 @@ export interface BuilderData {
    * so an author writes for the budget the agent will actually have.
    */
   runLimits: { minutes: number; toolCalls: number };
-  /**
-   * invariant: the org's policy on when a person must accept staged actions
-   * anyway.
-   */
   actApprovalPolicy: 'externally_triggered' | 'all' | 'off';
   /**
    * invariant: the organization's locked high-risk tools always wait, whatever
    * the agent is allowed.
    */
   lockedTools: string[];
-  /**
-   * invariant: the servers and orgs the owner is connected to, by connector:
-   * the agent can be kept to some of a connector's (lib/connectors/connected-instances.ts).
-   * With them, the organization's accounts open to the owner for a product they
-   * have not connected themselves.
-   */
   instances: Record<string, ConnectedInstance[]>;
   /**
    * why: dates included. The schedule editor's live next-run preview computes

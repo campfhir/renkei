@@ -154,7 +154,6 @@ export function recordTypePicklists(metadata: Json): { picklist: string; values:
 export interface ProfileRecordTypeAccess {
   /** invariant: `Object.RecordType`. */
   recordType: string;
-  /** invariant: the profile's default record type on that object. */
   default: boolean;
   /**
    * invariant: the layout's full name (`Object-Layout Name`); absent leaves the

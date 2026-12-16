@@ -209,7 +209,7 @@ export async function deleteCodeSpace(ownerSubject: string, spaceId: string): Pr
   if (!space || space.ownerSubject !== ownerSubject) return false;
   const deleted = await deleteSpace(ownerSubject, spaceId);
   if (!deleted) return false;
-  // invariant: a local space holds nothing on the sandbox worker.
+  // why: a local space holds nothing on the sandbox worker.
   if (!space.local && (await sandboxWorkspacesEnabled())) {
     const target = codeSpaceTarget(spaceId);
     // why: best effort, after the row: what the worker still holds expires on

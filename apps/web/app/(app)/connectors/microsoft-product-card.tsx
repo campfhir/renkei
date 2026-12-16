@@ -44,7 +44,6 @@ export default function MicrosoftProductCard({
   groups: ScopeGroup[];
   /** invariant: only this product's options; the panel never sees the others. */
   options: ScopeOption[];
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   connected: boolean;
   /** invariant: null if scopes were never recorded on the grant. */

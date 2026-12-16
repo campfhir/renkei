@@ -55,7 +55,7 @@ export interface CardErrorNoteInput {
   toolUseId: string;
   /** invariant: null when the card's call gave no title. */
   title: string | null;
-  /** invariant: the preview card's confirm tool the person pressed that failed; null for a mockup. */
+  /** invariant: null for a mockup. */
   action: string | null;
   /** invariant: already cleaned (`cardErrorText`). */
   error: string;

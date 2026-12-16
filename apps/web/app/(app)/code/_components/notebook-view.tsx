@@ -72,7 +72,6 @@ export default function NotebookView({
   canEdit: boolean;
 
   touch: boolean;
-  /** invariant: the file's JSON in the pane's editor, for the Source view. */
   source: ReactNode;
   onChange: (text: string) => void;
 
@@ -515,7 +514,6 @@ function AddRow({
   at: number;
   onAdd: (after: number, cell: 'code' | 'markdown') => void;
   locked: boolean;
-  /** invariant: shown without hovering at the end of the notebook and on a touch screen. */
   always: boolean;
 }) {
   const button = `${buttonClass('secondary')} flex h-5 items-center gap-1 bg-white text-[11px] dark:bg-gray-900`;
@@ -575,7 +573,6 @@ function Cell({
   language: string;
   status: 'running' | 'queued' | 'failed' | 'idle';
   readOnly: boolean;
-  /** invariant: cells are running, so none may be moved or removed. */
   locked: boolean;
   touch: boolean;
   first: boolean;

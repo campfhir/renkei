@@ -43,7 +43,6 @@ interface SeriesColour {
   fill: string;
   stroke: string;
   bg: string;
-  /** invariant: the ink of a label printed inside this colour. */
   ink: string;
 }
 

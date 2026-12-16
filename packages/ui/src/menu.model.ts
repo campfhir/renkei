@@ -4,10 +4,7 @@
  */
 
 export type MenuKeyAnswer =
-  | { type: 'focus'; index: number }
-  /** invariant: `returnFocus` puts the focus back on the button that opened it. */
-  | { type: 'close'; returnFocus: boolean }
-  | null;
+  { type: 'focus'; index: number } | { type: 'close'; returnFocus: boolean } | null;
 
 export function menuKey(key: string, active: number, count: number): MenuKeyAnswer {
   // why: Escape hands the focus back; Tab moves on, and takes the focus with

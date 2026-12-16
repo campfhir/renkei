@@ -43,7 +43,6 @@ export const USER_KEY_SEALED_TABLES: Readonly<
   },
 };
 
-/** invariant: the order a change of keys walks the tables. */
 export const USER_KEY_SEALED_ORDER: readonly UserKeySealedTable[] = [
   'provider_grants',
   'mirth_instance_connections',

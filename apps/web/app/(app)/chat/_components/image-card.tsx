@@ -33,7 +33,7 @@ export type { ImageCardState } from './image-card.model';
 type CallBlock = Extract<ChatBlock, { type: 'tool_use' }>;
 type ResultBlock = Extract<ChatBlock, { type: 'tool_result' }>;
 
-/** invariant: the tallest the picture (or its outline) stands in the thread, in pixels. */
+/** invariant: pixels. */
 const MAX_HEIGHT = 384;
 
 export default function ImageCard({
@@ -60,7 +60,6 @@ export default function ImageCard({
     dispatch({ type: element.naturalWidth > 0 ? 'loaded' : 'broken' });
   }, [src]);
   const ratio = skeletonRatio(call.input, call.partialJson);
-  // invariant: the width that makes the outline MAX_HEIGHT tall at most, and never wider than the thread.
   const outline = {
     aspectRatio: String(ratio),
     maxWidth: `min(100%, ${Math.round(MAX_HEIGHT * ratio)}px)`,

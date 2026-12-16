@@ -23,12 +23,7 @@ export default function BitbucketConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /**
-   * invariant: scopes on the user's previous grant, seeding the picker on
-   * reconnect.
-   */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/atlassian-bitbucket/authorize`;

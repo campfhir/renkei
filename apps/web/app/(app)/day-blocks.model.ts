@@ -38,7 +38,7 @@ export interface DayBlock {
   /** invariant: fractions of the strip. */
   top: number;
   height: number;
-  /** invariant: `column` counts from 0 inside its group; `columns` is how many the group has. */
+  /** invariant: `column` counts from 0 inside its group. */
   column: number;
   columns: number;
 }
@@ -51,11 +51,6 @@ export interface DayLayout {
   wholeDays: { title: string; canceled: boolean }[];
   moreWholeDays: number;
   blocks: DayBlock[];
-  /**
-   * invariant: meetings not drawn because their group was already
-   * MAX_SIDE_BY_SIDE across: how many, and where the group starts, for a
-   * "+2 more" mark.
-   */
   more: { count: number; top: number }[];
   /** invariant: every meeting in order, drawn or not. */
   all: { title: string; when: string; canceled: boolean }[];

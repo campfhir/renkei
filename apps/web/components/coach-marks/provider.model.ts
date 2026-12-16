@@ -15,10 +15,9 @@ export interface ActiveTour {
 
 export interface CoachMarksState {
   active: ActiveTour | null;
-  /** invariant: the person's own switch for tours that start unasked. */
   autoStart: boolean;
   progress: ReadonlyMap<string, CoachMarkProgressView>;
-  /** invariant: where the last tour ended. Nothing starts unasked there again until the person moves on. */
+  /** invariant: nothing starts unasked there again until the person moves on. */
   endedOn: string | null;
   /**
    * invariant: ms. Each report carries a moment strictly later than the
@@ -43,7 +42,7 @@ export function initCoachMarks(input: {
 
 export type CoachMarksAction =
   | { type: 'begin'; tour: CoachMarkTour; manual: boolean; now: number }
-  /** invariant: on the last step this is Finish. `path` is the page in front. */
+  /** invariant: on the last step this is Finish. */
   | { type: 'next'; path: string; now: number }
   | { type: 'back' }
   | { type: 'skip'; path: string; now: number }

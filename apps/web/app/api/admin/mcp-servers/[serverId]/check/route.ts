@@ -79,10 +79,7 @@ export async function POST(
   });
 }
 
-/**
- * invariant: how many tool names the answer carries; the count is always the
- * whole list.
- */
+/** invariant: the answer's count is always the whole list. */
 const NAMED_TOOLS = 8;
 
 /**

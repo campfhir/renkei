@@ -133,7 +133,6 @@ export function canStartByHand(watchKinds: readonly string[]): boolean {
   return watchKinds.length === 0 || watchKinds.some((kind) => kind !== 'event');
 }
 
-/** invariant: how many of the bot's latest pieces of work the page reads to fill the Tasks tab. */
 export const RECENT_WINDOW = 50;
 /** why: this many tasks make the tab's list worth having without reading further back. */
 export const TASK_ROWS = 10;
@@ -154,7 +153,7 @@ export interface TasksView<Run> {
   rows: Run[];
   /** invariant: null unless some of what it looked at needed nothing. */
   line: string | null;
-  /** invariant: true when there may be older work than the page read; the full history has it. */
+  /** invariant: true when there may be older work than the page read. */
   more: boolean;
 }
 

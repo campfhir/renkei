@@ -29,7 +29,6 @@ export type ProductBadge = { kind: 'on'; text: string } | { kind: 'off'; text: '
 
 export interface ProductPanel {
   pickable: ScopeOption[];
-  /** invariant: a selection Microsoft's consent has not seen. */
   pending: boolean;
   /** invariant: null unless connected. */
   badge: ProductBadge | null;

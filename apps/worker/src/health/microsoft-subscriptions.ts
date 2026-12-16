@@ -23,10 +23,7 @@ import { ensureMicrosoftSubscriptions, runSubscriptionSync } from '../handlers/m
 
 const COMPONENT = 'microsoft/subscription-health';
 
-/**
- * invariant: a subject with this prefix is the organization's rather than a
- * person's (@renkei/user-keys says the same).
- */
+/** invariant: @renkei/user-keys says the same. */
 const ORGANIZATION_SUBJECT_PREFIX = 'org:';
 
 /** why: same cadence as the WebEx sweep; the renewal margin is 24h, so plenty. */

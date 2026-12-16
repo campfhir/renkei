@@ -59,7 +59,6 @@ export function spaceModelReducer(
   }
 }
 
-/** invariant: the section shows only once the models are known and there is one to pick. */
 export function showsPicker(state: SpaceModelState): boolean {
   return (state.models?.length ?? 0) > 0;
 }

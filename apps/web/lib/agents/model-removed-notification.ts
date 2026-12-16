@@ -82,7 +82,6 @@ export function modelRemovedUses(
   );
 }
 
-/** invariant: resolves once the notes are written. */
 export async function notifyModelRemoved(input: {
   actorSubject: string;
   label: string;

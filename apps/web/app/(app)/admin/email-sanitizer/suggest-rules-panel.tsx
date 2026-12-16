@@ -15,8 +15,6 @@ interface Suggestion {
 
 /**
  * invariant: rendered only when the org has a model (the page checks).
- * Suggestions come from corrections people made on Mail review and from unsure
- * classifications.
  *
  * security: each accepted suggestion is created through the ordinary rules API,
  * so this panel can propose but never silently change policy.

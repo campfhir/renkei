@@ -17,7 +17,6 @@ export interface BriefingItem {
   url: string | null;
 }
 
-/** invariant: the single most important thing for the person to do today. */
 export interface BriefingLead {
   title: string;
   why: string;
@@ -47,10 +46,6 @@ export interface BriefingFigure {
   /** example: "New email". */
   label: string;
   total: number;
-  /**
-   * invariant: the part of the total that needs the person, and what to call
-   * it.
-   */
   part: number | null;
   partLabel: string | null;
 }
@@ -62,7 +57,7 @@ export interface BriefingDocument {
   day: BriefingEvent[];
   figures: BriefingFigure[];
   goodToKnow: BriefingItem[];
-  /** invariant: things the person might ask next, in their own voice. */
+  /** invariant: in the person's own voice. */
   prompts: string[];
 }
 

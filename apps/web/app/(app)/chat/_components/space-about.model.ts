@@ -35,16 +35,15 @@ export interface RefineState {
 export type AboutPart = 'description' | 'instructions';
 
 export interface AboutState {
-  /** invariant: what the server holds, as the field shows it ('' for none). */
+  /** invariant: '' for none. */
   saved: AboutFields;
   fields: AboutFields;
   saving: boolean;
   saveError: string | null;
-  /** invariant: why the header's rename was refused; shown under the header until the next try. */
   renameError: string | null;
-  /** invariant: when the last save landed, by the component's clock; null before one. */
+  /** invariant: by the component's clock; null before the first save. */
   savedAt: number | null;
-  /** invariant: which part the last Save kept; null before one, and after a rename. */
+  /** invariant: null before a Save, and after a rename. */
   savedPart: AboutPart | null;
   /** invariant: the text last taken from a proposal, while it is still what the field says. */
   accepted: string | null;
@@ -70,7 +69,6 @@ const closedRefine: RefineState = {
 
 export function initialAbout(input: {
   space: AboutSpace;
-  /** invariant: what the instructions field starts as when the space has none (a code space's brief). */
   defaultInstructions: string | null;
 }): AboutState {
   const { space } = input;
@@ -97,7 +95,6 @@ export type AboutAction =
   | { type: 'saveStarted' }
   | { type: 'saveFailed'; error: string }
   | { type: 'saved'; part: AboutPart; at: number }
-  /** invariant: the header's own rename saves the name alone. */
   | { type: 'renameSaved'; name: string; at: number }
   | { type: 'renameFailed'; error: string }
   | { type: 'renameCancelled' }
@@ -228,7 +225,6 @@ export function canSave(state: AboutState, part: AboutPart): boolean {
   return isDirty(state, part) && !state.saving;
 }
 
-/** invariant: a part's Save sends that part alone, trimmed, an empty one as none. */
 export function saveBody(
   state: AboutState,
   part: AboutPart
@@ -237,7 +233,6 @@ export function saveBody(
   return part === 'description' ? { description: value } : { instructions: value };
 }
 
-/** invariant: "Saved." shows under a part when its Save was the last to land and nothing has been typed since. */
 export function showsSaved(state: AboutState, part: AboutPart): boolean {
   return state.savedPart === part && !isDirty(state, part);
 }
@@ -259,7 +254,6 @@ export function refineBody(state: AboutState): {
   };
 }
 
-/** invariant: the field cannot be typed in while a rewrite of it is on its way. */
 export function instructionsLocked(state: AboutState): boolean {
   return state.refine.asking;
 }
@@ -288,7 +282,6 @@ export function askLabel(state: AboutState): 'Refine' | 'Refining…' | 'Try aga
   return state.refine.proposal || state.refine.error ? 'Try again' : 'Refine';
 }
 
-/** invariant: Accept takes only a finished rewrite that differs from the draft. */
 export function canAccept(state: AboutState): boolean {
   return state.refine.proposal !== null && !state.refine.asking && !proposalUnchanged(state);
 }

@@ -15,7 +15,7 @@ export interface SandboxCrawlRecord {
   recipe: unknown;
   /** invariant: as stored: 'queued', 'running', 'completed', 'stopped' or 'failed'. */
   status: string;
-  /** invariant: the pages still to visit, JSON as stored. */
+  /** invariant: JSON, as stored. */
   queue: unknown;
   pagesDone: number;
   pagesFailed: number;
@@ -104,7 +104,7 @@ export interface SandboxCrawlStore {
   recipes(subject: string): Promise<SandboxCrawlRecipeRecord[]>;
   /**
    * invariant: only crawls queued or running and untouched since `olderThan`
-   * are stopped; answers how many.
+   * are stopped.
    */
   releaseStale(olderThan: Date, change: { error: string; at: Date }): Promise<number>;
   /** invariant: an expired crawl takes its pages with it. */

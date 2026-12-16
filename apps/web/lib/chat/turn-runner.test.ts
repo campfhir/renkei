@@ -33,7 +33,6 @@ function permit(sketch: {
   deny?: string[];
   locked?: string[];
   autoHighRisk?: string[];
-  /** invariant: this chat's Ask, a read tool made to ask. */
   ask?: string[];
 }): TurnPermissions {
   const locked = new Set(sketch.locked ?? []);
@@ -2165,10 +2164,6 @@ describe('runChatTurn in auto mode', () => {
 });
 
 describe('runChatTurn on shutdown', () => {
-  /**
-   * invariant: answers only when its call is aborted, as a reply still
-   * streaming when the process goes.
-   */
   function hangingProvider(): LlmProvider & { calls: () => number } {
     let calls = 0;
     return {

@@ -14,7 +14,7 @@ export interface ClientLogBody {
   message: string;
   /** invariant: the area of the UI (chat/ocr, preferences, …); the route prefixes `client/`. */
   component: string;
-  /** invariant: the page's path when it happened, no query string. */
+  /** invariant: no query string. */
   page?: string;
   stack?: string;
   attrs: Record<string, string | number | boolean>;

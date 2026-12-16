@@ -30,7 +30,6 @@ export interface QuestionField {
    * one rare window and costs legibility in all of them.
    */
   name: string;
-  /** invariant: what the person is asked for, rendered above the control. */
   label: string;
   /**
    * invariant: what the DESTINATION calls this, when the answer is headed
@@ -44,19 +43,13 @@ export interface QuestionField {
    */
   key?: string;
   type: QuestionFieldType;
-  /** invariant: nothing sends until it has a value. */
   required: boolean;
   /** invariant: choice/multi only. What the card offers, and the only values it accepts. */
   options?: string[];
   /** invariant: number only. Inclusive bounds, enforced at the card and on submit. */
   min?: number;
   max?: number;
-  /** invariant: a line under the control: units, format, where to look it up. */
   help?: string;
-  /**
-   * invariant: the evidence behind the question, shown between the question
-   * and its control (ask-questions.ts).
-   */
   context?: string;
   /**
    * invariant: choice/multi only. A free-text choice beside the options,

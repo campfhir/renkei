@@ -27,9 +27,7 @@ export interface StubStep {
   usage?: { input: number; output: number; cached?: number };
   /** invariant: milliseconds held before answering; with `until`, at most this long. */
   delayMs?: number;
-  /** invariant: the key `releaseStub(key)` lets go of, for a reply that waits on the test. */
   until?: string;
-  /** invariant: answers a one-shot call (a title, a digest, a summary) instead of a turn. */
   oneShot?: boolean;
 }
 
@@ -68,8 +66,8 @@ export interface StubModelOptions {
   /** invariant: the org's default model is the one artifact digests ask. Default false. */
   isDefault?: boolean;
   /**
-   * invariant: an image model instead of a chat one. `images` is answered by
-   * llm-stub.mjs's Images endpoint; `flux` is a roster entry only.
+   * invariant: `images` is answered by llm-stub.mjs's Images endpoint; `flux`
+   * is a roster entry only.
    */
   image?: { apiSurface: 'images' | 'flux'; model: string };
 }

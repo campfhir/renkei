@@ -16,7 +16,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 
 const storage = new AsyncLocalStorage<{ runId: string }>();
 
-/** invariant: the agent runner stamps this header on each tool call. */
 export const RUN_HEADER = 'x-renkei-run';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

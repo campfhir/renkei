@@ -1,9 +1,4 @@
 /**
- * invariant: an upload (uploads, upload_parts) is a file on its way in, from
- * the start a person makes to the completion that turns it into an artifact
- * (docs/streaming-uploads-design.md). The row says where the file is going and
- * how it is cut and sealed; the parts say how much of it is stored.
- *
  * security: who may send a part or complete an upload is the route's decision
  * (apps/web/lib/uploads).
  */
@@ -11,14 +6,11 @@
 export interface UploadRecord {
   id: string;
   ownerSubject: string;
-  /**
-   * invariant: the artifact this becomes. Its id is chosen at the start, so its
-   * key and blob are too.
-   */
+  /** invariant: its id is chosen at the start, so its key and blob are too. */
   artifactId: string;
   chatId: string | null;
   spaceId: string | null;
-  /** invariant: how the space's chats will use it; null without a space. */
+  /** invariant: null without a space. */
   mode: string | null;
   /** invariant: whose key seals it: `chat` (the chat's) or `artifact` (its own). */
   keyKind: string;
@@ -26,10 +18,10 @@ export interface UploadRecord {
   filename: string;
   contentType: string;
   sizeBytes: number;
-  /** invariant: the size of every part but the last, and how many parts there are. */
+  /** invariant: the size of every part but the last. */
   partBytes: number;
   partCount: number;
-  /** invariant: the sealed file's header, base64. Every part seals under this one. */
+  /** invariant: base64. Every part seals under this one. */
   header: string;
   /** invariant: `open`, `completed` or `abandoned`. */
   status: string;
@@ -83,8 +75,8 @@ export interface UploadStore {
    */
   listExpired(limit: number): Promise<UploadRecord[]>;
   /**
-   * invariant: the bytes a person's open uploads have declared: room held for
-   * files that are not theirs yet. Completed and abandoned uploads hold none.
+   * invariant: only open uploads count. Completed and abandoned uploads hold
+   * none.
    */
   reservedBytes(ownerSubject: string): Promise<number>;
 }

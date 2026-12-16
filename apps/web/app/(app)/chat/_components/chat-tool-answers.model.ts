@@ -24,10 +24,8 @@ export interface ChatToolAnswersState {
   /** invariant: null until loaded. */
   answers: ToolLayerLists | null;
   failedToLoad: boolean;
-  /** invariant: the tool a change is on its way for. */
   resetting: string | null;
   error: string | null;
-  /** invariant: the row whose tip is pinned open. */
   explaining: string | null;
 
   picker: {

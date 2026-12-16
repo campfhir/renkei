@@ -162,7 +162,6 @@ export function canCommit(state: ExistingState): boolean {
   return !state.busy && isEdited(state) && !!state.draft?.text.trim();
 }
 
-/** invariant: the routes the Runs tab uses. */
 export function fileUrl(host: ExistingHost, spaceId: string, branch: string, name: string): string {
   const query = new URLSearchParams({ branch });
   if (host === 'github') {

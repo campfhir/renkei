@@ -1,6 +1,5 @@
 /**
- * invariant: pure and shared with the browser. The server side (reading
- * runs, starting them) is agent-asks.ts.
+ * invariant: pure and shared with the browser.
  *
  * invariant: a chat's members are the bots that were added to it: by
  * addressing one (`@`), from "Add to this chat", or by the chat itself once
@@ -29,9 +28,7 @@ export interface AskableAgent {
   description: string | null;
   /** invariant: null for the person's own; for one shared with them, whose it is, in words. */
   ownerName: string | null;
-  /** invariant: on the team of the chat's space (space_agents). */
   onTeam: boolean;
-  /** invariant: in the chat the list was asked for (chat_members). */
   inChat: boolean;
 }
 
@@ -80,10 +77,7 @@ export interface AgentAskView {
   status: string;
   /** invariant: markdown; null until the agent has answered. */
   reply: string | null;
-  /**
-   * invariant: null unless it is waiting on a person: the go-ahead or the
-   * question, with its card to decide when the decision is the viewer's.
-   */
+  /** invariant: null unless it is waiting on a person. */
   pending: PendingAsk | null;
   /** security: the task's page, for its owner and whoever manages the bot; null for anyone else. */
   runPath: string | null;

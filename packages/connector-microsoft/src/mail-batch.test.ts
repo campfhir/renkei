@@ -29,7 +29,7 @@ let batches: BatchPost[] = [];
 /** why: true while a fetch is in flight, which shows whether chunks are fired concurrently. */
 let inFlight = false;
 let sawConcurrentCalls = false;
-/** invariant: a queue of statuses per item id; an item with none answers 200. */
+/** invariant: an item with none answers 200. */
 let statusById: Map<string, number[]> = new Map();
 
 function nextStatusFor(id: string): number {

@@ -46,12 +46,10 @@ export type IconName =
 export interface Ref {
   label: string;
   title?: string;
-  /** invariant: where it lives: the space, the repository, the project. */
   context?: string;
 }
 
 export interface Editable {
-  /** invariant: the confirm tool's argument this field writes. */
   key: string;
   label: string;
   multiline?: boolean;
@@ -73,7 +71,6 @@ export interface Row {
   from?: string;
   add?: string[];
   remove?: string[];
-  /** invariant: preformatted or long text, kept as written in a bordered block. */
   block?: boolean;
 
   link?: DocLink;
@@ -89,7 +86,7 @@ export interface FileChange {
   path: string;
   status: 'add' | 'modify' | 'delete';
   lines?: number;
-  /** invariant: the first lines of the file, when there is one file and it is short. */
+  /** invariant: only when there is one file and it is short. */
   peek?: string;
 }
 
@@ -103,16 +100,15 @@ export type CommentBody = {
   kind: 'comment';
   mode: 'add' | 'edit' | 'delete' | 'resolve' | 'reopen' | 'task' | 'note';
   on: Ref;
-  /** invariant: argument holding the words, when they can be edited. */
+  /** invariant: set only when the words can be edited. */
   bodyKey?: string;
   body?: string;
   /** example: "Internal note", "Reply", "Inline": who sees it and how it is attached. */
   badges?: string[];
 
   anchor?: { file?: string; line?: number; text?: string };
-  /** invariant: the comment being edited, deleted or resolved. */
   commentId?: string;
-  /** invariant: what a person calls that comment ("by Ann: “Looks good”"). The id is never shown. */
+  /** invariant: the id is never shown. */
   commentLabel?: string;
 };
 
@@ -126,7 +122,6 @@ export type VerdictBody = {
 
 export type TransitionBody = {
   kind: 'transition';
-  /** invariant: what moves: one item, or a query that selects several. */
   subject?: Ref;
   query?: string;
   /** example: what the status is of: "Status", "Page status", "Task". */
@@ -144,7 +139,7 @@ export type WorklogBody = {
   duration?: string;
   started?: string;
   worklogId?: string;
-  /** invariant: what a person calls that worklog ("2h by Ann"). The id is never shown. */
+  /** invariant: the id is never shown. */
   worklogLabel?: string;
   bodyKey?: string;
   body?: string;
@@ -156,10 +151,9 @@ export type LinkBody = {
   from?: Ref;
   relation: string;
   to?: Ref;
-  /** invariant: an external page rather than another item. */
   url?: { href: string; title: string };
   linkId?: string;
-  /** invariant: what a person calls that link ("PROJ-1 blocks PROJ-2"). The id is never shown. */
+  /** invariant: the id is never shown. */
   linkLabel?: string;
 };
 
@@ -181,7 +175,6 @@ export type DocumentBody = {
   type: string;
   titleKey?: string;
   title?: string;
-  /** invariant: a breadcrumb of where it lives. */
   location?: string[];
   status?: string;
   bodyKey?: string;
@@ -190,7 +183,6 @@ export type DocumentBody = {
 
   link?: DocLink;
   versionNote?: string;
-  /** invariant: for an edit that names only some fields, what the card could not show. */
   unchanged?: string;
 };
 
@@ -209,7 +201,6 @@ export type ChangeBody = {
   kind: 'change';
   subject: Ref;
   rows: Row[];
-  /** invariant: plain sentences under the rows: what else happens, what cannot be undone. */
   notes?: string[];
 };
 
@@ -265,7 +256,6 @@ export type EventBody = {
   recurrence?: string;
   attendees?: Attendee[];
   response?: 'accept' | 'tentative' | 'decline';
-  /** invariant: an update of a series versus one occurrence, or what a delete reaches. */
   scope?: string;
   bodyKey?: string;
   body?: string;
@@ -288,7 +278,6 @@ export type MailboxBody = {
     | 'folder-rename'
     | 'folder-delete'
     | 'bulk';
-  /** invariant: how many messages, or what selects them. */
   messages?: string;
   folder?: string;
   to?: string;
@@ -313,9 +302,7 @@ export type ActBody =
   | EventBody
   | MailboxBody;
 
-/** invariant: what a tool's builder returns, before the server adds ids. */
 export interface ActCardSpec {
-  /** invariant: the verb on the chip and the default confirm button ("Post comment", "Delete"). */
   verb: string;
   tone?: Tone;
   icon: IconName;
@@ -328,7 +315,6 @@ export interface ActCardSpec {
   body: ActBody;
 }
 
-/** invariant: the structuredContent a generated preview tool answers with. */
 export interface ActCard extends ActCardSpec {
   /** why: tells the card bundle this is its payload, and not an older card's. */
   kind: 'act';

@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * invariant: the code pane's and a local chat's Files pane's, the same one. The
- * width is remembered on this browser and gives way when the pane is narrow;
- * where it lands is pane-layout.model.ts.
+ * invariant: the width is remembered on this browser and gives way when the
+ * pane is narrow.
  */
 import { useEffect, useRef, useState } from 'react';
 import {

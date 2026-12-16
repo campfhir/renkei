@@ -22,12 +22,7 @@ import { resolveChatAccess, resolveSpaceAccess } from '@/lib/chat/access';
 import type { ContentCipher } from '@/lib/chat/content-crypto';
 import { errorResult } from '@/lib/chat/local-tools';
 
-/**
- * invariant: how often a stream says it is still there, and looks for calls
- * it was not woken for.
- */
 export const MACHINE_POLL_MS = 1_000;
-/** invariant: a machine whose stream has not been seen for this long reads as gone. */
 export const MACHINE_SEEN_WITHIN_MS = 45_000;
 
 export interface MachineCallEvent {

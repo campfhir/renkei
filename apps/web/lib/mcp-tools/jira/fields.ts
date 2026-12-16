@@ -21,7 +21,6 @@ export const STANDARD_ISSUE_FIELDS = [
   'description',
 ];
 
-/** invariant: an ADF node is a typed container of child content. */
 function looksLikeAdf(value: Record<string, unknown>): boolean {
   return typeof value.type === 'string' && Array.isArray(value.content);
 }

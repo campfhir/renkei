@@ -42,10 +42,6 @@ export interface ChunkFilters {
   memberScopes: readonly MemberScope[];
 }
 
-/**
- * invariant: `key` is the metadata key that names a row's source; `values` are
- * the sources of the provider a reader has taken up.
- */
 export interface MemberScope {
   provider: string;
   key: string;
@@ -64,7 +60,7 @@ export interface ChunkCandidate {
   sourceAt: Date | null;
   /** invariant: cosine distance to the query; 0 on a browse row. */
   distance: number;
-  /** invariant: the fused rank score (search only). */
+  /** invariant: search only. */
   score: number | null;
   semanticHit: boolean | null;
   lexicalHit: boolean | null;

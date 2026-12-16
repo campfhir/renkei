@@ -17,7 +17,7 @@ export interface ChartData {
   series: ChartSeries[];
 }
 
-/** invariant: the most series a chart colours apart; past it the tail belongs in "Other" or a table. */
+/** invariant: past it the tail belongs in "Other" or a table. */
 export const MAX_SERIES = 8;
 
 const FULL = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
@@ -32,7 +32,6 @@ export function formatNumber(value: number, compact = false): string {
   return compact ? COMPACT.format(value) : FULL.format(value);
 }
 
-/** invariant: an axis writes its numbers one way: compact once it reaches ten thousand. */
 export function axisIsCompact(ticks: readonly number[]): boolean {
   return ticks.some((tick) => Math.abs(tick) >= 10_000);
 }
@@ -113,16 +112,13 @@ export function valueExtent(
   return { min, max };
 }
 
-/** invariant: a fraction of the way from the axis's low end to its high end. */
 export function fractionOf(value: number, ticks: readonly number[]): number {
   const low = ticks[0];
   const high = ticks[ticks.length - 1];
   return high === low ? 0 : (value - low) / (high - low);
 }
 
-/** invariant: the thickest a bar is drawn; what is left of its slot is air. */
 export const MAX_BAR = 24;
-/** invariant: the surface showing between two marks that touch. */
 export const MARK_GAP = 2;
 
 export interface BarMark {
@@ -133,7 +129,6 @@ export interface BarMark {
   y: number;
   width: number;
   height: number;
-  /** invariant: whether this is the mark's free end (the one drawn rounded): the top of a stack. */
   end: boolean;
 }
 
@@ -188,7 +183,6 @@ export function barMarks(
         const mark = column[column.length - 1];
         if (from !== 0 && value < 0) mark.y += MARK_GAP;
       }
-      // invariant: the outermost segment each way carries the rounded end.
       const top = column.filter((mark) => mark.value > 0).pop();
       const bottom = column.filter((mark) => mark.value < 0).pop();
       if (top) top.end = true;
@@ -310,7 +304,6 @@ export interface SharePart {
   index: number;
 }
 
-/** invariant: a part at zero or below is left out. */
 export function shareParts(parts: readonly { name: string; value: ChartValue }[]): SharePart[] {
   const positive = parts
     .map((part, index) => ({ name: part.name, value: part.value ?? 0, index }))

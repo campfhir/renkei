@@ -278,7 +278,7 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
     jiraCeiling: atlassianCeiling,
   });
 
-  // invariant: the server owns sign-in, so "connected" is whether this person
+  // why: the server owns sign-in, so "connected" is whether this person
   // holds a grant on it.
   const shownMcpServers = catalog.mcpServers.filter((server) =>
     shown.has(mcpCapabilityKey(server.slug))

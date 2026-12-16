@@ -87,8 +87,7 @@ export function promptText(message: ChatMessageView): string {
  * lets them open it.
  *
  * invariant: reads the block lib/briefing/read.ts's `briefingPromptBlocks`
- * writes. `written` is when the briefing was put together, `text` what the
- * model was given. Null for a prompt that carried none.
+ * writes. Null for a prompt that carried none.
  */
 export function briefingCarried(
   message: ChatMessageView

@@ -103,7 +103,6 @@ let objectRows: Record<string, unknown>[];
 let assigned: string[];
 
 let fieldAccessRows: Record<string, unknown>[];
-/** invariant: whether a profile sees the layout. */
 let layoutUsed: boolean;
 
 let opensApp: boolean;
@@ -111,13 +110,11 @@ let opensApp: boolean;
 let systemOn: string[];
 
 let inGroups: string[];
-/** invariant: whether the name resolves to a permission set group's own row. */
 let isGroup: boolean;
 
 let grantRows: { fields: number; objects: number };
 
 let tabRows: Record<string, unknown>[];
-/** invariant: fields the org gained after the describe was first read. */
 let deployedSince: Record<string, unknown>[];
 
 const ENTITY = '01I000000000001AAA';

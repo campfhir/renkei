@@ -43,9 +43,6 @@ export interface SalesforcePullDeps {
   ref: { id: string };
   repoFullName: string;
   failed: (error: SandboxClientError) => McpToolResult;
-  /**
-   * invariant: the pause between two looks at a retrieve; a test passes none.
-   */
   wait?: (ms: number, signal?: AbortSignal) => Promise<void>;
 }
 

@@ -25,7 +25,6 @@ export default function AuthorizedPermissions({
   changeHint,
   children,
 }: {
-  /** invariant: the catalog this card covers: the whole connector, or one product of it. */
   options: ScopeOption[];
 
   authorized: readonly string[] | null;
@@ -43,7 +42,6 @@ export default function AuthorizedPermissions({
    * to audit what they gave away.
    */
   scoped?: boolean;
-  /** invariant: replaces the "sign-in only" line when nothing here was granted. */
   emptyLabel?: string;
   /**
    * why: needed when the approve control is not inside this block. Microsoft's

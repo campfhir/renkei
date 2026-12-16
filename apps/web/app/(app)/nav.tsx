@@ -68,8 +68,6 @@ export default function AppNav({
   const [menuOpen, setMenuOpen] = useState(false);
   const { unread, needsYou } = useNotifications();
   const badge = badgeCount(unread, needsYou);
-  // invariant: the target is what a tour is pointing at right now, for the menu
-  // to come out for.
   const { enabled: toursEnabled, activeTarget } = useCoachMarks();
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();

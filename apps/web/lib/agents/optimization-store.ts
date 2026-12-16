@@ -11,7 +11,6 @@ import { parseOptimizationReport, type OptimizationReport } from './optimization
 export type OptimizationStatus = 'queued' | 'running' | 'succeeded' | 'failed';
 
 export interface OptimizationRequest {
-  /** invariant: in days. */
   windowDays: number;
 }
 
@@ -83,7 +82,7 @@ export async function getOptimization(
   return row ? viewOf(row) : null;
 }
 
-/** invariant: whatever its status; it is what the page shows. */
+/** invariant: whatever its status. */
 export async function latestOptimization(
   ownerSubject: string,
   agentId: string

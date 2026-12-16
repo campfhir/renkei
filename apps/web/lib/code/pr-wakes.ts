@@ -47,10 +47,7 @@ async function skipAll(wakes: PendingPrWakeRecord[]): Promise<void> {
     await getDataStore().codeSpaces.movePrWake(wake.id, 'pending', 'skipped');
 }
 
-/**
- * invariant: claims what no other process has; the claimed ones come back
- * oldest first.
- */
+/** invariant: the claimed ones come back oldest first. */
 async function claim(wakes: PendingPrWakeRecord[]): Promise<PendingPrWakeRecord[]> {
   const claimed: PendingPrWakeRecord[] = [];
   for (const wake of wakes) {
@@ -158,7 +155,6 @@ async function wakeChat(
   }
 }
 
-/** invariant: answers how many chats were woken. */
 export async function firePendingPrWakes(open: OpenWakeTurn = openNoteTurn): Promise<number> {
   const pending = await getDataStore().codeSpaces.listPendingPrWakes(PASS_LIMIT);
   if (pending.length === 0) return 0;

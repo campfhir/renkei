@@ -57,10 +57,7 @@ const VOICES_CACHE_TTL_MS = 60 * 60_000;
 interface VoicesCacheEntry {
   voices: VoiceInfo[];
   expiresAt: number;
-  /**
-   * invariant: which config produced the list; a changed region or key drops
-   * it.
-   */
+  /** invariant: a changed region or key drops the list. */
   fingerprint: string;
 }
 

@@ -17,9 +17,9 @@ export type CheckJobState = 'running' | 'passed' | 'failed' | 'cancelled';
 export interface CheckJobView {
   id: string;
   state: CheckJobState;
-  /** invariant: what the test has done so far, in order. */
+  /** invariant: in order. */
   steps: Array<{ at: string; text: string }>;
-  /** invariant: the answer; null until it has ended. */
+  /** invariant: null until it has ended. */
   detail: string | null;
   startedAt: string;
   endedAt: string | null;
@@ -68,9 +68,7 @@ export class CheckJobs {
   }
 
   /**
-   * invariant: starting while a test runs answers the one already running. `run`
-   * is handed a signal (cancelled by the operator or the timeout) and a way
-   * to say each step; what it resolves to is the answer.
+   * invariant: starting while a test runs answers the one already running.
    */
   start(run: (context: CheckRun) => Promise<{ ok: boolean; detail: string }>): CheckJobView {
     if (this.job?.view.state === 'running') return this.snapshot(this.job);

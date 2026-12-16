@@ -1,8 +1,6 @@
 /**
- * invariant: the Entra authorize route for the fourth app registration
- * (lib/powerbi-app.ts). The authority is the org's own directory, never
- * `common`, and every scope asked for is Power BI's own
- * (lib/powerbi-scopes.ts).
+ * invariant: the authority is the org's own directory, never `common`, and
+ * every scope asked for is Power BI's own (lib/powerbi-scopes.ts).
  */
 
 import { NextRequest, NextResponse } from 'next/server';

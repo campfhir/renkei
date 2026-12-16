@@ -23,10 +23,7 @@ export interface Person {
   roles: string[];
   /** example: `cookie: renkei_session=…`, for staging through the app's routes as this person. */
   headers: Record<string, string>;
-  /**
-   * invariant: null when the person was not enrolled. For a spec that plays
-   * the enrolled browser's part in handing the key on (the CLI's sign-in).
-   */
+  /** invariant: null when the person was not enrolled. */
   userKey: Buffer | null;
 }
 

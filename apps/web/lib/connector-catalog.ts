@@ -45,47 +45,30 @@ export const CONNECTOR_CATEGORY_LABELS: Record<ConnectorCategory, string> = {
   crm: 'CRM',
   search: 'Search and knowledge',
   renkei: 'Renkei',
-  // invariant: the remote MCP servers an admin lists. Each is a connector of
-  // its own under its own name, and what they have in common is who set them
-  // up.
   organization: 'Set up by your organization',
 };
 
-/**
- * invariant: the composite card on the connectors page that hosts a product's
- * panel.
- */
 export type ConnectorSuite = 'atlassian' | 'microsoft' | 'hyland';
 
 export interface ConnectorEntry {
-  /** invariant: the capability-registry key, what disabledConnectors switches. */
   capabilityKey: string;
-  /** invariant: the connector_configs row it needs, when it needs one. */
   configKey: string;
   label: string;
-  /** invariant: one line an admin can decide from. */
   summary: string;
   /** why: so the admin page can say what disappears. */
   toolPrefix: string;
   category: ConnectorCategory;
-  /**
-   * invariant: search synonyms, what a person types when they do not know the
-   * product name ("email", "tickets", "wiki"). Matched alongside label and
-   * summary.
-   */
   keywords: string[];
-  /** invariant: which composite card renders this product's panel, if any. */
   suite?: ConnectorSuite;
   /**
-   * invariant: the provider_grants.provider values that mean "this person
-   * connected it". Empty for connectors without a per-user grant (file shares
-   * hold per-share connections; Renkei's own surfaces need none).
+   * invariant: provider_grants.provider values. Empty for connectors without a
+   * per-user grant (file shares hold per-share connections; Renkei's own
+   * surfaces need none).
    */
   grantProviders: string[];
   /**
-   * invariant: whether a person adds and connects this themselves on the
-   * connectors page. False for Renkei's own surfaces (cards, agents, logs,
-   * memory, knowledge, web search, the sandbox, batch jobs).
+   * invariant: false for Renkei's own surfaces (cards, agents, logs, memory,
+   * knowledge, web search, the sandbox, batch jobs).
    *
    * why: those are provisioned org-wide or exist for every caller, so offering
    * them in a personal catalog would be a choice with nothing behind it.
@@ -375,8 +358,7 @@ export const CONNECTOR_CATALOG: ConnectorEntry[] = [
     togglable: true,
   },
   {
-    // invariant: the org's own Salesforce org, on an External Client App it
-    // creates there. Each person connects with their own Salesforce login, and
+    // invariant: each person connects with their own Salesforce login, and
     // Salesforce's own permissions decide every call.
     capabilityKey: 'salesforce',
     configKey: 'salesforce',

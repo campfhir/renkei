@@ -29,7 +29,6 @@ const LIST_MAX = 400;
 const RESULT_MAX = 50;
 
 export interface RoomOption {
-  /** invariant: the opaque room id, which the filter stores and compares. */
   key: string;
   label: string;
   hint: string;

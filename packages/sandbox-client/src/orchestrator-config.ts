@@ -17,7 +17,6 @@
 import { isRecord } from '@renkei/guards';
 import { withoutTrailingSlashes } from './slashes';
 
-/** invariant: the row's key in `connector_configs`. */
 export const SANDBOX_ORCHESTRATOR_CONNECTOR = 'sandbox-orchestrator';
 
 export type SandboxProviderKind = 'azure' | 'docker';
@@ -44,7 +43,6 @@ export interface AzureSandboxSettings {
   memory: string;
   disk: string;
   suspendMode: 'Memory' | 'Disk';
-  /** invariant: the name of the group's VNet connection sandboxes reach private resources through. */
   vnetConnection: string | null;
   /** security: `anonymous` leaves the worker's port guarded by the sandbox's own key alone. */
   portAuth: 'entra' | 'anonymous';
@@ -52,10 +50,7 @@ export interface AzureSandboxSettings {
   entraAllowed: string[];
   /** security: empty allows any source range to call a worker. */
   allowedCidrs: string[];
-  /**
-   * invariant: the service principal the orchestrator signs in as. Both
-   * null is the orchestrator's own managed identity.
-   */
+  /** invariant: both null is the orchestrator's own managed identity. */
   tenantId: string | null;
   clientId: string | null;
 }

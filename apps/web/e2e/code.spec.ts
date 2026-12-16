@@ -92,10 +92,6 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow).toBeLessThanOrEqual(0);
 }
 
-/**
- * invariant: a phone here is a Chromium device (touch, a phone's viewport and
- * user agent), in a context of its own.
- */
 async function phonePage(browser: Browser, person: Person): Promise<Page> {
   const context = await browser.newContext({
     reducedMotion: 'reduce',
@@ -106,10 +102,6 @@ async function phonePage(browser: Browser, person: Person): Promise<Page> {
   return context.newPage();
 }
 
-/**
- * invariant: `plain` leaves out the model's delete and commit, so the turn is
- * the clone alone.
- */
 async function runFirstTurn(page: Page, ids: Ids, plain = false): Promise<void> {
   await askAndWait(page.request, ids.seededChatId, {
     text: plain ? QUESTION : TURN,

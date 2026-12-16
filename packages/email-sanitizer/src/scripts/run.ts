@@ -57,8 +57,7 @@ export interface CleanerScriptInput {
   fromAddress: string;
   fromName: string;
   /**
-   * invariant: the header-level fields the connectors capture, the system-relay
-   * tells (see types.ts on each). Null when the connector reported none.
+   * invariant: null when the connector reported none.
    */
   senderAddress?: string | null;
   replyToAddress?: string | null;

@@ -24,7 +24,6 @@ export type OrgAuthKind = 'bearer' | 'header' | 'oauth' | 'client';
 /** invariant: the same limit as MAX_ICON_BYTES in @renkei/connector-mcp. */
 export const MAX_ICON_BYTES = 256 * 1024;
 
-/** invariant: a server as GET /api/admin/mcp-servers lists it. */
 export interface ServerRow {
   id: string;
   slug: string;
@@ -43,7 +42,6 @@ export interface ServerRow {
   orgAuthKind: OrgAuthKind | null;
   orgAuthHeader: string | null;
   hasOrgCredential: boolean;
-  /** invariant: whether people are offered it as set up. */
   ready: boolean;
   discovered: boolean;
   issuer: string | null;
@@ -67,13 +65,12 @@ export interface Draft {
   iconUrl: string;
 
   hasIcon: boolean;
-  /** invariant: a file picked to upload on save; null for none. */
+  /** invariant: null for none. */
   pickedIcon: { name: string; size: number } | null;
-  /** invariant: true takes the uploaded picture off on save. */
   removeIcon: boolean;
   orgAuthKind: OrgAuthKind;
   orgAuthHeader: string;
-  /** invariant: a new token or key; empty leaves the stored one. */
+  /** invariant: empty leaves the stored one. */
   orgSecret: string;
   clearOrgCredential: boolean;
   /** invariant: null when no credential is stored for the organization. */
@@ -86,10 +83,7 @@ export interface CheckResponse {
   problem?: string;
   message?: string;
   server: ServerRow;
-  /**
-   * invariant: what the server lists with the credential people would use; null
-   * when it was not asked.
-   */
+  /** invariant: null when it was not asked. */
   tools?: { count: number; names: string[] } | null;
 
   toolsProblem?: string | null;

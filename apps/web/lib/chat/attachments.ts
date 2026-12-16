@@ -40,7 +40,7 @@ import { openBytes, openText, sealText, type ContentCipher } from './content-cry
 import type { OutboundRedactor } from './outbound-redaction';
 import type { AttachmentView } from './views';
 
-/** invariant: per attachment; the model reads the rest on demand. */
+/** invariant: per attachment. */
 export const INLINE_EXCERPT_CHARS = 40_000;
 /**
  * invariant: a file over this is never put in a prompt, as text or as a
@@ -51,7 +51,6 @@ export const PROMPT_FILE_MAX_BYTES = 5 * 1_048_576;
 
 export const EXTRACTED_TEXT_MAX_CHARS = 200_000;
 
-/** invariant: the extract status of a file whose text needs OCR: a scan, or an image. */
 export const NEEDS_OCR = 'needs_ocr';
 const OCR_IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/tiff']);
 
@@ -193,7 +192,6 @@ export function toAttachmentView(row: AttachmentRow): AttachmentView {
   };
 }
 
-/** invariant: a filename is a display label: trimmed, path-free, bounded. */
 export function cleanFilename(value: string): string {
   const base = value.split(/[\\/]/).pop() ?? '';
   const cleaned = Array.from(base)
@@ -402,8 +400,7 @@ async function ocrAttempt(
 }
 
 /**
- * invariant: safe to call twice and to interrupt. The composer calls this
- * after a mass upload and repeats it for whatever is still needs_ocr.
+ * invariant: safe to call twice and to interrupt.
  */
 export async function ocrChatAttachments(input: {
   ownerSubject: string;
@@ -449,7 +446,6 @@ export async function createAttachment(input: {
   redactor: OutboundRedactor | null;
   /** invariant: the bytes and the text are sealed under this, the key `key` names. */
   cipher: ContentCipher;
-  /** invariant: the chat's key for a plain chat upload, or the artifact's own. */
   key: { kind: 'chat'; ref: string } | { kind: 'artifact' };
   /** invariant: a file a tool produced hangs off the tool-results row it came with. */
   origin?: 'upload' | 'model';

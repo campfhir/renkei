@@ -13,20 +13,12 @@
 export const HEALTH_STATUSES = ['starting', 'healthy', 'degraded', 'error', 'stopping'] as const;
 export type HealthStatus = (typeof HEALTH_STATUSES)[number];
 
-/**
- * invariant: how long until the next check-in is due when the application does
- * not say.
- */
 export const DEFAULT_INTERVAL_SECONDS = 60 * 60;
-/**
- * invariant: check-ins missed in a row before an environment is failed rather
- * than potentially failing.
- */
 export const MISSES_TO_FAIL = 3;
 
 export interface HealthSource {
   status: string | null;
-  /** invariant: when the last check-in counts from (ISO). */
+  /** invariant: ISO. */
   sentAt: string | null;
   intervalSeconds: number | null;
 }
@@ -44,9 +36,8 @@ export type HealthState =
 
 export interface HealthReading {
   state: HealthState;
-  /** invariant: check-ins missed in a row since the last one. */
   missed: number;
-  /** invariant: when the next one is due (ISO); null before the first. */
+  /** invariant: ISO; null before the first. */
   dueAt: string | null;
   intervalSeconds: number;
 }
@@ -88,17 +79,13 @@ export const HEALTH_STATES: readonly HealthState[] = [
   'stopped',
 ];
 
-/**
- * invariant: the states that need someone: it reports a problem, went quiet, or
- * stopped.
- */
 const TROUBLED: readonly HealthState[] = ['degraded', 'error', 'late', 'failed', 'stopped'];
 export function isTroubled(state: string | null): boolean {
   return TROUBLED.some((s) => s === state);
 }
 
 export interface HealthChange {
-  /** invariant: the state last announced; null when none was. */
+  /** invariant: null when no state was announced. */
   from: string | null;
   to: HealthState;
   missed: number;

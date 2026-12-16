@@ -29,7 +29,6 @@ const context = (extra: Partial<LocalToolContext> = {}): LocalToolContext => ({
   ...extra,
 });
 
-/** invariant: what code_pipeline_write put in the checkout, by path. */
 const checkout = new Map<string, string>();
 type WriteFile = NonNullable<CiToolDeps['writeFile']>;
 const writeFile = jest.fn<ReturnType<WriteFile>, Parameters<WriteFile>>(async (path, content) => {

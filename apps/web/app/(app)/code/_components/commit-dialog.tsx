@@ -62,12 +62,9 @@ export default function CommitDialog({
   personName: string | null;
   onClose: () => void;
   onSaveAll: () => Promise<boolean>;
-  /** invariant: the commit, then the push, for the chat's transcript. */
+  /** invariant: the commit, then the push. */
   onNote: (note: ChatNote) => void;
-  /**
-   * invariant: sends the chat the push-and-pull-request ask; null when the
-   * person cannot.
-   */
+  /** invariant: null when the person cannot. */
   onAsk: ((text: string) => Promise<boolean>) | null;
 }) {
   const [state, dispatch] = useReducer(commitReducer, changed, initialCommit);

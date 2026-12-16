@@ -125,31 +125,23 @@ export function tabLabels(
 }
 
 export interface OrgQueueState {
-  /**
-   * invariant: true after Select: a press on a row picks it. Otherwise a
-   * press on a row opens the run.
-   */
   selecting: boolean;
   selected: string[];
   halting: string[];
-  /** invariant: halted since the page loaded; shown as Halted until it reloads. */
+  /** invariant: halted since the page loaded. */
   halted: string[];
   error: string | null;
-  /**
-   * invariant: every run the tab matches is picked, not just this page's.
-   * "Halt all" then halts them on the server in batches.
-   */
+  /** invariant: every run the tab matches is picked, not just this page's. */
   allMatching: boolean;
   /** invariant: set only while halting every matching run. */
   progress: { halted: number; total: number } | null;
-  /** invariant: set when halting every matching run finished: what it did. */
+  /** invariant: set when halting every matching run finished. */
   done: string | null;
 }
 
 export type OrgQueueAction =
   | { type: 'startSelecting' }
   | { type: 'stopSelecting' }
-  /** invariant: `pageIds` are this page's runs. */
   | { type: 'toggle'; runId: string; pageIds: readonly string[] }
   | { type: 'toggleAll'; runIds: readonly string[] }
   | { type: 'haltStarted'; runIds: readonly string[] }

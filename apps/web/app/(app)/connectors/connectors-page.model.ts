@@ -28,14 +28,12 @@ import {
   type ServerProduct,
 } from '@/lib/connectors/instance-keys';
 
-/** invariant: read from the connector's non-secret settings. */
 export function storedScopes(settings: unknown): string | null {
   if (!isRecord(settings)) return null;
   const scopes = settings.scopes;
   return typeof scopes === 'string' && scopes ? scopes : null;
 }
 
-/** invariant: `fallback` is the catalog's defaults. */
 export function ceilingFrom(settings: unknown, fallback: string): string[] {
   return (storedScopes(settings) ?? fallback).split(/\s+/);
 }
@@ -47,10 +45,6 @@ export interface PageCatalog<Entry extends { capabilityKey: string }> {
   added: readonly string[];
 }
 
-/**
- * invariant: every entry the organization offers this person;
- * connect-offers.model.ts keeps the ones neither added nor connected.
- */
 export function catalogItems<Entry extends { capabilityKey: string }>(
   catalog: PageCatalog<Entry>,
   consent: ConsentInput
@@ -65,16 +59,13 @@ export function catalogItems<Entry extends { capabilityKey: string }>(
 }
 
 export interface ConsentInput {
-  /** invariant: whether the organization has registered its Atlassian app. */
   jiraEnabled: boolean;
-  /** invariant: everything the organization lets a person grant Jira. */
   jiraCeiling: readonly string[];
 }
 
 /**
- * invariant: the products whose sign-in is one consent screen at the vendor.
- * Asked with no `scopes`, a route asks for everything the organization
- * allows.
+ * invariant: asked with no `scopes`, a route asks for everything the
+ * organization allows.
  */
 const CONSENT_ROUTES: Readonly<Record<string, string>> = {
   jira: '/api/mcp/authorize',
@@ -155,25 +146,18 @@ export function atlassianProducts(
   };
 }
 
-/**
- * invariant: true when the grant reads every space, not only the ones the
- * person picks.
- */
 export function webexAllSpaces(grant: { metadata: unknown } | undefined): boolean {
   return isRecord(grant?.metadata) && grant.metadata.allSpaces === true;
 }
 
 export interface CardsInput {
-  /** invariant: capability keys with a card on the page (added ∪ connected). */
+  /** invariant: capability keys, added ∪ connected. */
   shown: ReadonlySet<string>;
-  /** invariant: providers the person holds a grant on. */
   grants: ReadonlySet<string>;
-  /** invariant: connector configs the org switched on. */
   enabledConfigs: ReadonlySet<string>;
   /**
-   * invariant: per Salesforce kind, its enabled orgs and the person's
-   * connections (a null org is one since removed). Only orgs with a card
-   * (`shown`) get a row.
+   * invariant: a null connected org is one since removed. Only orgs with a
+   * card (`shown`) get a row.
    */
   salesforce: readonly {
     kindKey: OrgProduct;
@@ -193,10 +177,6 @@ export interface CardsInput {
    * page's order.
    */
   mcpServers: readonly { slug: string; authMode: string; connected: boolean }[];
-  /**
-   * invariant: whether the deployment runs the sandbox browser (its secrets
-   * card).
-   */
   browserSecrets: boolean;
 }
 
@@ -229,18 +209,13 @@ export type ConnectorCard =
     }
   | { kind: 'salesforce-removed'; key: string; kindKey: string; needsAttention: true }
   /**
-   * invariant: one Mirth or ADManager Plus server, a connector of its own;
-   * `key` is its capability key.
+   * invariant: `key` is its capability key.
    */
   | {
       kind: 'instance';
       key: string;
       product: ServerProduct;
       instanceId: string;
-      /**
-       * invariant: the first of its product on the page, which the product's
-       * tour points at.
-       */
       first: boolean;
       needsAttention: boolean;
     }

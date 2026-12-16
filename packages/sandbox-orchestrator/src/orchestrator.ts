@@ -66,16 +66,10 @@ export interface OrchestratorOptions {
    * own key (`sealedEnvironment`).
    */
   env: Record<string, string>;
-  /**
-   * invariant: where a sandbox reaches this orchestrator, for its sealed
-   * environment and for the data store calls it makes instead of holding
-   * a database connection. Told to each sandbox as it is made.
-   */
   callbackUrl?: string | null;
   logger: OrchestratorLogger;
   /** invariant: without it an eviction removes the sandbox and what it held. */
   archives?: ArchiveOptions;
-  /** invariant: how long after a failed eviction the same sandbox is tried again. */
   evictRetryMs?: number;
   /**
    * invariant: the release this orchestrator is (its commit), written on
@@ -88,11 +82,8 @@ export interface OrchestratorOptions {
   build?: string | null;
   idleSuspendMs?: number;
   idleDeleteMs?: number;
-  /** invariant: how long a sandbox gets to answer after it is made or resumed. */
   readyTimeoutMs?: number;
-  /** invariant: a transition older than this is taken for abandoned. */
   staleTransitionMs?: number;
-  /** invariant: how long a `running` row is believed without asking the provider. */
   verifyAfterMs?: number;
   keepDeletedMs?: number;
   /** invariant: per rule of the sweep, not per sweep. */
@@ -100,7 +91,7 @@ export interface OrchestratorOptions {
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   newId?: () => string;
-  /** invariant: the worker's `/health` body, or null while it does not answer. */
+  /** invariant: null while the worker does not answer. */
   probe?: (address: string, headers: Record<string, string>) => Promise<unknown | null>;
 }
 
@@ -125,7 +116,6 @@ export type OrchestratorErrorType =
   | 'bad_request'
   /** invariant: the sandbox is being made or resumed and did not answer in time; try again. */
   | 'starting'
-  /** invariant: the provider refused or failed. */
   | 'provider';
 
 export class OrchestratorError extends Error {
@@ -153,17 +143,13 @@ export interface SandboxEndpoint {
 
 export interface SweepReport {
   suspended: number;
-  /** invariant: sandboxes evicted, their machines removed (after an archive, where archives are kept). */
   removed: number;
   /** invariant: how many of `removed` were another release's, not a day idle. */
   outdated: number;
   /** invariant: how many of `removed` wrote an archive first. */
   archived: number;
-  /** invariant: archives nobody came back for, dropped. */
   archivesExpired: number;
-  /** invariant: abandoned transitions put right. */
   recovered: number;
-  /** invariant: machines with no row, removed. */
   orphans: number;
   purged: number;
   failures: number;
@@ -253,7 +239,6 @@ export class Orchestrator {
     );
   }
 
-  /** invariant: what the last sandbox to come up said on `/health`, its capabilities, for the callers' feature checks. */
   health(): unknown | null {
     return this.lastHealth;
   }

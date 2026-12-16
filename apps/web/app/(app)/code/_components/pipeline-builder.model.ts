@@ -33,7 +33,6 @@ import {
 export interface BuilderData {
   host: Host;
   file: string;
-  /** invariant: the environment the branch is assigned to: what its merges deploy. */
   environment: string;
   spec: PipelineSpec;
   suggested: boolean;
@@ -43,11 +42,10 @@ export interface BuilderData {
   facts: HostFacts;
   unread: string[];
   pullRequestUrl: string | null;
-  /** invariant: where each deploy step reports to; null writes no reports. */
+  /** invariant: null writes no reports. */
   report: ReportTo | null;
   canEdit: boolean;
   space: { name: string; repo: string; branch: string };
-  /** invariant: the names of the pipeline files on the branch that the builder did not write. */
   handwritten?: string[];
 }
 
@@ -72,9 +70,7 @@ export interface BuilderState {
    */
   mode: 'existing' | 'builder' | null;
   view: 'builder' | 'file';
-  /** invariant: the step whose inputs are open below its row. */
   selected: StepRef | null;
-  /** invariant: the row whose block picker is open. */
   picking: { part: Part } | null;
   busy: 'load' | 'save' | 'pull-request' | null;
   error: string | null;
@@ -567,11 +563,9 @@ export interface StepCard {
   /** example: “service_name: sync-worker · health_url: …”, or what is missing. */
   summary: string;
   target: string | null;
-  /** invariant: true when the block is not among the organization's any more. */
   missing: boolean;
 
   own: boolean;
-  /** invariant: the newer published version, when there is one. */
   newer: number | null;
   version: number;
 }
@@ -748,7 +742,6 @@ export interface OwnBlockEditor {
   docker: boolean;
   /** invariant: as written, placeholders and all. */
   commands: string;
-  /** invariant: what stops the pipeline from being saved with it, in the block editor's words. */
   problems: string[];
 }
 

@@ -22,7 +22,6 @@ const MAX_KEYS = 5_000;
 
 export interface ThrottleVerdict {
   log: boolean;
-  /** invariant: how many were swallowed since the last emitted line. */
   suppressed: number;
 }
 

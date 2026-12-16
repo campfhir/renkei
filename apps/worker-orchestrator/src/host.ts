@@ -42,9 +42,8 @@ export interface HostOptions {
   archives?: ArchiveOptions;
   deps?: BuildDeps;
   /**
-   * invariant: prepares the disk image for this build, where the setup leaves
-   * it to the orchestrator (stored.ts automaticImageOf). Without it a setup
-   * that pins no disk image makes nothing and says why.
+   * invariant: without it a setup that pins no disk image makes nothing and
+   * says why.
    */
   image?: ImageDeps;
 }
@@ -58,12 +57,12 @@ export class OrchestratorHost {
    */
   private problemType: OrchestratorErrorType = 'provider';
   /**
-   * invariant: the key of the preparation the stored setup is waiting on; null when it pins its image or is not Azure.
+   * invariant: null when the stored setup pins its image or is not Azure.
    */
   private imageKey: string | null = null;
   private lastRow: StoredRow | null = null;
   /**
-   * invariant: the key of the preparation this host is waiting on. It is waited on once, however it began.
+   * invariant: a preparation is waited on once, however it began.
    */
   private awaiting: string | null = null;
   private providerName: string | null = null;

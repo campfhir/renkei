@@ -93,7 +93,6 @@ function keywordRows(value: unknown, names: Names): Row[] {
   }));
 }
 
-/** invariant: these filter arguments are connector handles, shown by the connector's name. */
 const CONNECTOR_FILTERS = ['includedMetaDataId', 'excludedMetaDataId'];
 
 const ADMIN_REFS: Record<string, [kind: string, generic: string]> = {

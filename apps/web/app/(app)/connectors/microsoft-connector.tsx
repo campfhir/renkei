@@ -27,13 +27,11 @@ export default function MicrosoftConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   priorScopes: string[] | null;
   /**
-   * invariant: capability keys of the products this person added or connected.
-   * The consent is still one consent: a hidden panel's scopes are not offered,
-   * the same as unticking them.
+   * invariant: the consent is still one consent: a hidden panel's scopes are
+   * not offered, the same as unticking them.
    */
   shownKeys: string[];
 }) {

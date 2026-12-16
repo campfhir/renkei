@@ -1,8 +1,6 @@
 /**
- * invariant: the store keeps and returns grants (resource_access_grants,
- * migration 092). The rules (who may grant, which roles a kind takes, what
- * an expired grant means) stay with the callers
- * (apps/web/lib/chat/access.ts).
+ * invariant: the rules (who may grant, which roles a kind takes, what an
+ * expired grant means) stay with the callers (apps/web/lib/chat/access.ts).
  */
 
 export type GrantResourceKind = 'chat' | 'space' | 'prompt_library' | 'artifact';

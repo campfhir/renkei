@@ -45,10 +45,6 @@ export interface AgentNote {
   noteId: string;
   title: string;
   content: string;
-  /**
-   * invariant: search keywords stored with the note, inlined by its author or
-   * extracted.
-   */
   keywords: string[];
   authoredBy: 'user' | 'agent';
   sourceAt: string | null;

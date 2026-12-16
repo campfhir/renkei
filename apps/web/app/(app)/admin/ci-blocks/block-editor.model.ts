@@ -56,7 +56,6 @@ export interface BlockForm {
   kind: BlockKind;
   runsOn: 'hosted' | 'target';
   image: string;
-  /** invariant: a hosted block that builds or runs containers. */
   docker: boolean;
   /** invariant: megabytes for Docker on Bitbucket, as typed; empty is Bitbucket's own 1024. */
   dockerMemory: string;
@@ -75,7 +74,6 @@ export interface BlockVersionView {
   publishedAt: string;
 }
 
-/** invariant: what GET /api/admin/ci-blocks/[id] answers. */
 export interface BlockDetailView {
   id: string;
   key: string;
@@ -96,7 +94,6 @@ export interface BlockEditorState {
   loading: boolean;
   loadError: string | null;
   form: BlockForm;
-  /** invariant: the form as last saved or loaded; what "unsaved" compares against. */
   saved: BlockForm | null;
   latestVersion: number;
   hasDraft: boolean;
@@ -105,9 +102,7 @@ export interface BlockEditorState {
   busy: Busy | null;
   notice: string | null;
   error: string | null;
-  /** invariant: what the server said stops a publish. */
   problems: string[];
-  /** invariant: true once deleted; the component goes back to the list. */
   gone: boolean;
 }
 

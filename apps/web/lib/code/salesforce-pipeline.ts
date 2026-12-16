@@ -70,7 +70,6 @@ export interface SalesforcePipelineOptions {
 
 export interface SalesforcePipelinePlan {
   spec: PipelineSpec;
-  /** invariant: one line per change, for the tool's answer. */
   changes: string[];
 }
 

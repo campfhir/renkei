@@ -5,7 +5,7 @@
  * disturbs a reply being read.
  *
  * invariant: null as the voice is the org's default; its key is the empty
- * string. `previewing` names the voice playing.
+ * string.
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';

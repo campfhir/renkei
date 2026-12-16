@@ -11,7 +11,7 @@ export type BinaryCheck =
       bytes: Buffer;
       mediaType: string;
       notes: string[];
-      /** invariant: the pixel size, for an image whose header was read; absent otherwise. */
+      /** invariant: absent unless an image's header was read. */
       width?: number;
       height?: number;
     }

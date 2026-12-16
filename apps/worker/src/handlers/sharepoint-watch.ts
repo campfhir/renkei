@@ -61,7 +61,7 @@ export interface DriveSyncResult {
   removed: number;
   unsupported: number;
   oversized: number;
-  /** invariant: the names of the enqueued documents, bounded (log-titles.ts). */
+  /** invariant: bounded (log-titles.ts). */
   titles: string[];
   cursor: string | null;
 }
@@ -201,7 +201,6 @@ export async function runDriveWatchSync(
       {
         provider: SHAREPOINT_KNOWLEDGE_PROVIDER,
         refId,
-        // invariant: whose grant the embedding worker downloads with.
         accountId: access.accountId,
         driveId,
         itemId: objectId,

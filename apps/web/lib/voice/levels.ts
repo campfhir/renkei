@@ -10,7 +10,7 @@
  */
 
 export interface LevelSource {
-  /** invariant: the level is 0–1, sent as often as there is a new reading. */
+  /** invariant: the level is 0–1. */
   subscribeLevel(listener: (level: number) => void): () => void;
 }
 

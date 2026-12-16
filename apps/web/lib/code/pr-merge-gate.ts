@@ -60,7 +60,7 @@ function names(checks: PrCheck[], states: CheckState[]): string {
     .join(', ');
 }
 
-/** invariant: in words for the model to pass on; null when the chat may merge. */
+/** invariant: null when the chat may merge. */
 export function mergeRefusal(pr: PrSnapshot): string | null {
   if (pr.state === 'merged') return `Pull request #${pr.number} is already merged.`;
   if (pr.state === 'closed') return `Pull request #${pr.number} is closed.`;

@@ -12,11 +12,9 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 export interface CliDownload {
-  /** invariant: the file's name, here and in the download's address. */
   file: string;
   os: 'macos' | 'linux' | 'windows';
   arch: 'arm64' | 'amd64';
-  /** invariant: as a person would say it. */
   label: string;
 }
 
@@ -52,7 +50,7 @@ export async function availableCliDownloads(): Promise<CliDownload[]> {
 export interface CliRelease {
   /** invariant: as build.sh was given it; null with no builds here. */
   version: string | null;
-  /** invariant: hex SHA-256 by file name; `renkei update` checks it before replacing itself. */
+  /** invariant: hex SHA-256 by file name. */
   sha256: Record<string, string>;
 }
 

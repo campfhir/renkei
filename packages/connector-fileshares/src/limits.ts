@@ -17,7 +17,7 @@ export const CONNECT_TIMEOUT_MS = 10_000;
 export const OP_TIMEOUT_MS = 15_000;
 export const TRANSFER_TIMEOUT_MS = 60_000;
 
-/** invariant: concurrent protocol sessions per share; excess callers wait their turn. */
+/** invariant: excess callers wait their turn. */
 const MAX_SESSIONS_PER_SHARE = 4;
 
 export const fileshareLimiter = new LaneLimiter({

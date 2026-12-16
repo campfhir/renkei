@@ -183,12 +183,9 @@ export function looksForWake(chat: {
  * answered between two looks, so it is read again too.
  */
 export function wakeFound(look: {
-  /** invariant: what the page believed, that the chat is suspended on its tasks. */
   taskWait: boolean;
-  /** invariant: the server still holds that wait. */
   waiting: boolean;
   turnRunning: boolean;
-  /** invariant: the chat's `updatedAt` as the page last read it. */
   seenAt: string;
   updatedAt: string;
 }): boolean {
@@ -290,7 +287,6 @@ export function answerLost(status: number): boolean {
   return status === 0 || status >= 500;
 }
 
-/** invariant: `request` is what the send asked, serialized. */
 export interface LostSend {
   request: string;
   sendId: string;

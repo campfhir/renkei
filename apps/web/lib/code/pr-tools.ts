@@ -34,10 +34,9 @@ import { hasPipelineConfig, readPrSnapshot } from './pr-snapshot';
 import { mergeRefusal, pipelineVerdict, type PrSnapshot } from './pr-merge-gate';
 
 export interface PrToolDeps {
-  /** invariant: ATLASSIAN_BITBUCKET or GITHUB, the project's host. */
+  /** invariant: ATLASSIAN_BITBUCKET or GITHUB. */
   repoProvider: string;
   repoFullName: string;
-  /** invariant: the deployment's origin, for the host's app reader. */
   origin: string;
 }
 

@@ -17,7 +17,6 @@ export default function AdManagerConnector({
   first = true,
 }: {
   instance: ConnectableAdManagerInstanceView;
-  /** invariant: the first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
   return (

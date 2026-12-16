@@ -69,12 +69,10 @@ export interface BuilderBlock extends PipelineBlock {
 export interface BuilderPage {
   host: Host;
   file: string;
-  /** invariant: the environment the branch is assigned to, which its merges deploy. */
   environment: string;
   spec: PipelineSpec;
   /** invariant: true when nothing is saved yet and the spec was suggested from the repository. */
   suggested: boolean;
-  /** invariant: what was found in the repository, for the page's header. */
   found: string[];
   /**
    * invariant: every published block at its latest version, and any older version the spec
@@ -83,17 +81,12 @@ export interface BuilderPage {
   blocks: BuilderBlock[];
   targets: CheckTarget[];
   facts: HostFacts;
-  /** invariant: what could not be read from the host, in the host's words. */
+  /** invariant: in the host's words. */
   unread: string[];
   pullRequestUrl: string | null;
   /** invariant: null when Renkei's own address is unknown. */
   report: ReportTo | null;
-  /**
-   * invariant: the names of the pipeline files on the branch that the builder
-   * did not write (a `bitbucket-pipelines.yml` made elsewhere, GitHub
-   * workflows). A branch that has some and no pipeline saved here opens on
-   * them.
-   */
+  /** invariant: a branch that has some and no pipeline saved here opens on them. */
   handwritten: string[];
 }
 

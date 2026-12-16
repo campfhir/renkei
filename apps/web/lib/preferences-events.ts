@@ -65,7 +65,6 @@ export function announcePreferencesChanged(change: PreferencesChange): void {
   tabChannel()?.postMessage(change);
 }
 
-/** invariant: returns the unsubscribe. */
 export function subscribePreferencesChanged(
   onChange: (change: PreferencesChange) => void
 ): () => void {

@@ -17,7 +17,6 @@ export interface ExtractionTemplateRecord {
   senderKey: string;
   version: number;
   status: string;
-  /** invariant: the template's segments, parsed. */
   spec: unknown;
   matchThreshold: number;
 }
@@ -40,7 +39,7 @@ export interface EmailSanitizerStore {
   /** invariant: all or none. */
   insertRules(rules: ClassifierRuleRecord[]): Promise<void>;
   deleteRule(id: string): Promise<number>;
-  /** invariant: only active templates, by sender key (ties by id). */
+  /** invariant: by sender key (ties by id). */
   listActiveTemplates(): Promise<ExtractionTemplateRecord[]>;
   /**
    * invariant: supersedes the sender's active version; returns the version it

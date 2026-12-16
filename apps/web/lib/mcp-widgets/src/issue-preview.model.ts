@@ -27,10 +27,8 @@ export interface FieldEdit {
 export interface FieldRow {
   label: string;
   value: string;
-  /** invariant: an update's current value, shown as "was: …". */
   oldValue?: string;
   editable?: FieldEdit;
-  /** invariant: a document this row stands for, opened in a new tab rather than drawn (a staged XML file). */
   link?: { href: string; label: string };
 }
 

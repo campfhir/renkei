@@ -29,7 +29,6 @@ import { entityKey, fingerprintOf, toolingQuery } from './tooling';
 
 export { entityKey, fingerprintOf, toolingQuery } from './tooling';
 
-/** invariant: one line of a component on the review page: a value, or old → new. */
 export interface ViewRow {
   label: string;
   value: string;
@@ -75,7 +74,6 @@ export type Precondition =
   /** invariant: a report's developer name in a folder (by the folder's developer name). */
   | { kind: 'report-absent'; folder: string; name: string };
 
-/** invariant: components read whole and written back whole, checked by a hash on apply. */
 export type WholeComponent =
   | 'RecordType'
   | 'BusinessProcess'
@@ -137,9 +135,6 @@ export type DataStep =
       remove?: true;
     }
   | {
-      /**
-       * invariant: an app the set or profile may open (a SetupEntityAccess row), or no longer may.
-       */
       kind: 'app-visibility';
       permissionSetId: string;
       permissionSetName: string;
@@ -161,13 +156,9 @@ export type DataStep =
       permissionSetName: string;
     }
   | {
-      /**
-       * invariant: a system permission (Permissions… on the set's or profile's own row) turned on or off.
-       */
       kind: 'system-permission';
       permissionSetId: string;
       permissionSetName: string;
-      /** invariant: the row that carries it: the permission set's, or the profile's. */
       target: 'PermissionSet' | 'Profile';
       targetId: string;
       /** example: PermissionsViewSetup, the field's API name. */
@@ -262,7 +253,6 @@ export interface ReportRef {
   id: string;
   name: string;
   developerName: string;
-  /** invariant: its name, and its developer name for a deploy. */
   folder: ReportFolder;
 }
 
@@ -544,7 +534,6 @@ export async function resolvePermissionSetGroup(
       description: string;
       /** vendor: Updated, Outdated, Updating or Failed: whether its total is current. */
       status: string;
-      /** invariant: the permission set row holding what the group grants in total. */
       totalSetId: string;
     })
   | string

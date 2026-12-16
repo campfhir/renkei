@@ -50,7 +50,6 @@ export interface CodeSpaceView extends SpaceView {
     repoProvider: string;
     branch: string;
     env: CodeEnvVariableView[];
-    /** invariant: whether the deployment runs code workspaces at all. */
     enabled: boolean;
     /** invariant: Markdown, from the space's branch on its git host. */
     readme: { path: string; text: string } | null;

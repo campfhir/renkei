@@ -83,7 +83,6 @@ export interface FailedRunSample {
   at: string;
   errorKind: string | null;
   error: string | null;
-  /** invariant: the run's last few turns, where it went wrong. */
   turns: {
     turn: number;
     summary: string | null;
@@ -97,7 +96,6 @@ export interface OptimizationEvidence {
   failures: FailureEvidence[];
   tools: ToolProfile[];
   samples: FailedRunSample[];
-  /** invariant: the org's per-run limits, which the instructions must fit. */
   limits: { minutes: number; toolCalls: number };
 }
 
@@ -107,7 +105,6 @@ function clip(value: unknown, max: number): string | null {
   return trimmed.length > max ? `${trimmed.slice(0, max - 1)}…` : trimmed;
 }
 
-/** invariant: covers the `windowDays` before `now`. */
 export async function gatherOptimizationEvidence(
   ownerSubject: string,
   agent: StoredAgent,
@@ -308,7 +305,6 @@ export type OptimizeOutcome =
   | {
       report: OptimizationReport;
       usage: LlmUsage;
-      /** invariant: the model the pass ran on, for the token ledger. */
       model: LlmCallModel;
     }
   | { error: string; detail?: string };

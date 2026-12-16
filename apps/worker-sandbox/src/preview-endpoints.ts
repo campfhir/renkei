@@ -45,11 +45,10 @@ import { logErrorResponse } from './request-log';
 
 export interface PreviewHandlerDeps {
   manager: PreviewManager;
-  /** invariant: whether this worker can run commands for a caller at all; off answers every verb 503. */
+  /** invariant: off answers every verb 503. */
   capable: boolean;
-  /** invariant: whether the organization has code workspaces on, asked per request. */
   enabledFor: () => Promise<boolean>;
-  /** invariant: the caller's ready checkout by `body.id`, or null with the refusal already sent. */
+  /** invariant: null with the refusal already sent. */
   loadWorkspace: (
     target: WorkspaceTarget,
     body: Record<string, unknown>,
@@ -57,7 +56,7 @@ export interface PreviewHandlerDeps {
   ) => Promise<StoredWorkspace | null>;
   /** security: the caller's environment secrets, opened for one request. */
   openEnv: (target: WorkspaceTarget) => Promise<OpenedEnv>;
-  /** invariant: the running services' variables (SERVICE_<NAME>_HOST and friends); absent when services are off. */
+  /** invariant: absent when services are off. */
   serviceEnv?: (target: WorkspaceTarget) => Promise<Record<string, string>>;
 }
 
@@ -115,8 +114,7 @@ export function previewWire(manager: PreviewManager, preview: StoredPreview, env
 }
 
 /**
- * invariant: `[{name, token?, url}]`, names validated as a set, each with
- * where the web app serves it and its share token when public. Null with
+ * invariant: `[{name, token?, url}]`, names validated as a set. Null with
  * the refusal already sent when any of it is off.
  */
 function portsOf(body: Body, response: ServerResponse): PreviewPortRequest[] | null {

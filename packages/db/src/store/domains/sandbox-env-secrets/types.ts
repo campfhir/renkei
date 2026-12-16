@@ -31,7 +31,7 @@ export interface SandboxEnvSecretStore {
   list(subject: string): Promise<SandboxEnvSecretRecord[]>;
   count(subject: string): Promise<number>;
   has(subject: string, name: string): Promise<boolean>;
-  /** invariant: by name. The worker opens them at exec time. */
+  /** invariant: by name. */
   listSealed(subject: string): Promise<{ id: string; name: string; sealed: string }[]>;
 
   touchUsed(ids: string[], at: Date): Promise<void>;

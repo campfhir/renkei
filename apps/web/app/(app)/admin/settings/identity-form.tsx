@@ -22,7 +22,6 @@ export default function IdentityForm({
   observedGroups,
 }: {
   initial: IdentityClaimsValues;
-  /** invariant: how many distinct group values sign-ins have recorded so far. */
   observedGroups: number;
 }) {
   const [values, setValues] = useState(initial);

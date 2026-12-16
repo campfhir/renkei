@@ -12,7 +12,7 @@
  * does itself.
  */
 
-/** invariant: a session is one caller's context; the worker closes it after this long idle. */
+/** invariant: a session is one caller's context. */
 export const BROWSER_SESSION_IDLE_MS = 10 * 60_000;
 
 /** invariant: beyond this many contexts the least recently used is evicted. */
@@ -21,7 +21,6 @@ export const BROWSER_MAX_SESSIONS = 8;
 /** invariant: covers a goto and the load a click triggers. */
 export const BROWSER_NAVIGATION_TIMEOUT_MS = 30_000;
 
-/** invariant: covers one click, fill, select or key press. */
 export const BROWSER_ACTION_TIMEOUT_MS = 10_000;
 
 /** invariant: the wait for a quiet network after a navigation or click, before the snapshot. */
@@ -49,7 +48,7 @@ export const BROWSER_RUN_WAIT_BUDGET_MS = 20_000;
 
 export const BROWSER_WAIT_TEXT_MAX_CHARS = 200;
 
-/** invariant: CSS pixels per scroll step. The default is most of a viewport. */
+/** invariant: CSS pixels per scroll step. */
 export const BROWSER_SCROLL_MAX_PX = 10_000;
 export const BROWSER_SCROLL_DEFAULT_PX = 720;
 
@@ -59,7 +58,6 @@ export const BROWSER_SELECT_MAX_VALUES = 50;
 export const BROWSER_KEY_PATTERN = /^[A-Za-z0-9]+(\+[A-Za-z0-9]+){0,3}$/;
 export const BROWSER_KEY_MAX_LENGTH = 40;
 
-/** invariant: the roles the in-page walk assigns refs to. */
 export type BrowserInteractiveRole =
   | 'link'
   | 'button'
@@ -77,14 +75,13 @@ export type BrowserInteractiveRole =
   | 'editable'
   | 'file';
 
-/** invariant: content the walk reports without a ref. */
 export type BrowserContentRole = 'heading' | 'text' | 'image' | 'landmark';
 
 export interface BrowserSnapshotNode {
   role: BrowserInteractiveRole | BrowserContentRole;
-  /** invariant: the accessible name or visible text, already collapsed and trimmed. */
+  /** invariant: already collapsed and trimmed. */
   name: string;
-  /** invariant: present on interactive elements only; the handle the model acts with. */
+  /** invariant: present on interactive elements only. */
   ref?: string;
   /** invariant: the current value of a text-like control, or the selected option labels. */
   value?: string;
@@ -105,7 +102,6 @@ export interface BrowserPageState {
   title: string;
   /** invariant: rendered by `renderBrowserSnapshot`, already bounded by the caller's maxChars. */
   snapshot: string;
-  /** invariant: true when the snapshot was cut at maxChars or the node ceiling. */
   truncated: boolean;
 }
 
@@ -338,7 +334,7 @@ export function parseBrowserSteps(
 export interface BrowserRunResult {
   /** invariant: the steps that finished, in order; equals steps.length on success. */
   completed: number;
-  /** invariant: the page after the last step that ran; null only when it could not be read at all. */
+  /** invariant: null only when the page could not be read at all. */
   page: BrowserPageState | null;
   failed: { index: number; kind: BrowserStepKind; type: string; message: string } | null;
 }

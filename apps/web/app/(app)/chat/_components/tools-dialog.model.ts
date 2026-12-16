@@ -14,10 +14,6 @@ export function connectorLabel(key: string): string {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === key)?.label ?? key;
 }
 
-/**
- * invariant: the name a row came with (a remote MCP server's, as its
- * admin wrote it) wins over the catalog's.
- */
 export function optionLabel(option: Pick<ConnectorOption, 'key' | 'label'>): string {
   return option.label ?? connectorLabel(option.key);
 }
@@ -31,7 +27,6 @@ export interface ToolsDialogProps {
   saveDefault?: boolean;
   /** invariant: null outside a space or when the space has no toolset. */
   spaceDefault: string[] | null;
-  /** invariant: connectors always on here (a code space's code hosts). */
   locked: readonly string[];
 }
 
@@ -58,17 +53,12 @@ export interface ToolsDialogState {
 export type ToolsDialogAction =
   | { type: 'connectorsLoaded'; answer: ConnectorsAnswer }
   | { type: 'connectorsFailed' }
-  /**
-   * invariant: the person's default toolsets were changed somewhere else,
-   * by the chat's model on their word or in another tab
-   * (lib/preferences-events.ts): what was loaded is out of date.
-   */
   | { type: 'defaultsChangedElsewhere' }
   | { type: 'filterChanged'; filter: string }
   /** why: the search and the "Saved" word were for that opening. */
   | { type: 'closed' }
   | { type: 'saveDefaultStarted' }
-  /** invariant: `connectors` is what the PUT says the default now is (null on failure). */
+  /** invariant: `connectors` is null on failure. */
   | { type: 'saveDefaultAnswered'; kind: 'chat' | 'code'; ok: boolean; connectors: string[] | null }
   | { type: 'clearDefaultStarted' }
   | { type: 'clearDefaultAnswered'; kind: 'chat' | 'code' };

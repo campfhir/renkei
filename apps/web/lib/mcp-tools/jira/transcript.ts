@@ -61,12 +61,7 @@ export interface TranscriptAnalysis {
 }
 
 export interface TranscriptOptions {
-  /** invariant: the default project for created issues. */
   projectKey?: string | undefined;
-  /**
-   * invariant: the issue under discussion, used to resolve "this", "it" and
-   * "that".
-   */
   issueKey?: string | undefined;
 
   meetingType?: MeetingType | undefined;

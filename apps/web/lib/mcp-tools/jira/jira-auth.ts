@@ -16,7 +16,6 @@ import { jiraFetch } from '../common';
 import type { MCPToolContext } from '../common';
 
 export interface JiraAuth {
-  /** invariant: which mechanism made the call, for log and error context. */
   readonly kind: 'oauth' | 'pat';
   fetch(requiredScopes: readonly string[], path: string, init?: RequestInit): Promise<Response>;
 }
@@ -58,7 +57,6 @@ export async function describeJiraAuthFailure(response: Response): Promise<strin
   return typeof message === 'string' && message ? message : `Jira API answered ${response.status}`;
 }
 
-/** invariant: the Jira tools that read directory data rather than work items. */
 const USER_DIRECTORY_TOOLS = new Set([
   'jira_list_users',
   'jira_get_user',

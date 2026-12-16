@@ -29,13 +29,12 @@ export interface OwnModelLimit {
 }
 
 export interface OwnTokenLimits {
-  /** invariant: no limit applies to this person. */
   exempt: boolean;
-  /** invariant: the IANA zone the resets are told in. */
+  /** invariant: an IANA zone. */
   timeZone: string;
   week: OwnPeriodLimit;
   month: OwnPeriodLimit;
-  /** invariant: the models the organization limits by themselves, by label. */
+  /** invariant: by label. */
   models: OwnModelLimit[];
   /**
    * invariant: a limit on everything is reached: no new chat turn or agent

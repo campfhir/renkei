@@ -14,7 +14,6 @@
  * word for word.
  */
 
-/** invariant: the last call a card made that answered without an error. */
 export interface AnsweredCall {
   tool: string;
   /** invariant: the answer's text blocks, joined. */

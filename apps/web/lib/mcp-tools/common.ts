@@ -43,11 +43,8 @@ export interface MCPToolContext {
    */
   cloudId?: string;
   /**
-   * invariant: the caller's Jira grant as a fetcher
-   * (docs/delegate-key-design.md): the delegate worker holds the token,
-   * attaches it, refreshes it when due and retries once on a 401. Null when
-   * the caller has no Jira grant, and in the tool catalog's enumeration-only
-   * context, where nothing may reach Atlassian.
+   * invariant: null when the caller has no Jira grant, and in the tool
+   * catalog's enumeration-only context, where nothing may reach Atlassian.
    */
   jiraAuth: AuthedFetch | null;
   maxJqlResults: number;
@@ -57,7 +54,6 @@ export interface MCPToolContext {
    * reverse proxy is not reachable from outside.
    */
   origin?: string;
-  /** invariant: the org limit for attachment uploads, from org settings. */
   maxAttachmentBytes?: number;
   /**
    * security: the caller's recorded email (identity spine), which the
@@ -65,15 +61,10 @@ export interface MCPToolContext {
    * fail closed.
    */
   userEmail?: string;
-  /**
-   * invariant: the caller's OIDC subject, the key for grants that are looked
-   * up per call rather than resolved into the context (the WebEx user grant).
-   */
   subject?: string;
   /**
-   * invariant: the scopes the caller's Atlassian grant actually carries. Tool
-   * registration filters on these; undefined (pre-recording grants) means no
-   * filtering.
+   * invariant: the caller's Atlassian grant's. Tool registration filters on
+   * these; undefined (pre-recording grants) means no filtering.
    */
   grantedScopes?: string[];
   /** invariant: the same, for the caller's WebEx user grant when one exists. */
@@ -131,8 +122,7 @@ export interface MCPToolContext {
   sharepointOrganizationAccountId?: string;
   /**
    * invariant: who a shared bot's task is for, when not `subject` (a run
-   * token's `askedBy`). A tool that resolves its connection per call reads it
-   * to choose among the organization's accounts.
+   * token's `askedBy`).
    */
   askedBy?: string | null;
   /**
@@ -393,11 +383,6 @@ export type CallerFields = ActorFields &
   };
 
 /**
- * invariant: the log attributes for a tool call's caller (docs/logging.md):
- * who the person is (`subject`, `user`, `email`, `actor`), the agent when one
- * is calling (`agentId`, `agent`, `owner…`), `caller` for the message, and
- * the provider `accountId` the call rides on.
- *
  * why: synchronous, because a context the transport built already carries its
  * actor; one that does not names the subject with whatever display name the
  * Jira cache holds.
@@ -419,11 +404,7 @@ export function callerFields(context: CallerContext): CallerFields {
   };
 }
 
-/**
- * invariant: resolves the person from the identity table when the context
- * carries no actor (a vendor client called from a plain web route, a `{
- * subject }` scope). Cached for five minutes; never throws.
- */
+/** invariant: cached for five minutes; never throws. */
 export async function callerAttrs(context: CallerContext): Promise<CallerFields> {
   if (context.actor || !context.subject) return callerFields(context);
   return callerFields({ ...context, actor: await describeActor(context.subject) });

@@ -16,7 +16,7 @@ export default function LocalStrip({
   machine: initial,
 }: {
   spaceId: string;
-  /** invariant: the viewer's own machine as last connected; null when they never connected one. */
+  /** invariant: null when the viewer never connected one. */
   machine: WatchedMachine | null;
 }) {
   const [machine, setMachine] = useState(initial);

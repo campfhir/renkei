@@ -32,16 +32,11 @@ const LABEL = 'Entra Developer';
 const API_BASE = process.env.ENTRA_DEVELOPER_API_BASE_URL?.replace(/\/+$/, '') || GRAPH_BASE_URL;
 
 export interface EntraAccess {
-  /**
-   * invariant: `fetch` on the caller's own Entra Developer grant; the delegate
-   * supplies the credential.
-   */
+  /** invariant: the delegate supplies the credential. */
   auth: AuthedFetch;
-  /** invariant: the Microsoft account whose grant `auth` rides on (its oid). */
+  /** invariant: a Microsoft account's oid. */
   accountId: string;
-  /** invariant: the person's user principal name, for "connected as". */
   upn: string;
-  /** invariant: the Entra directory (Microsoft tenant) the grant was minted in. */
   tenantId: string;
 }
 

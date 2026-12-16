@@ -114,7 +114,6 @@ export const CLEANER_FIELDS: readonly string[] = [
   'isOnline',
 ];
 
-/** invariant: fields that only a calendar invite really carries. */
 export const CALENDAR_ONLY_FIELDS: readonly string[] = [
   'organizer',
   'attendees',

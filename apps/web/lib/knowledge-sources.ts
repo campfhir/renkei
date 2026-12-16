@@ -21,7 +21,6 @@ export const SCOPE_TYPE: Record<WatchProvider, WatchScopeType> = {
   sharepoint: 'drive',
 };
 
-/** invariant: the metadata key each poller records, on an indexed item, the source it came from under. */
 export const SCOPE_METADATA_KEY: Record<WatchProvider, string> = {
   jira: 'projectKey',
   confluence: 'spaceId',
@@ -107,7 +106,7 @@ export async function purgeSource(provider: WatchProvider, scopeKey: string): Pr
 
 export interface RemovedSource {
   found: boolean;
-  /** invariant: set when theirs was the last: what became of Renkei's copy. */
+  /** invariant: set when theirs was the last. */
   purge: PurgeResult | null;
 }
 

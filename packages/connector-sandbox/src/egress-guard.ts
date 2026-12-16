@@ -153,9 +153,8 @@ export async function assertPublicHttpsUrl(raw: string): Promise<URL> {
 }
 
 /**
- * invariant: answers the one public address a request will dial. The
- * structural hostname rules run first, which also settle IP literals
- * without touching DNS.
+ * invariant: the structural hostname rules run first, which also settle IP
+ * literals without touching DNS.
  *
  * security: refusing on ANY private answer, rather than picking a public
  * one, is deliberate. A name that resolves both ways is a rebinding setup,

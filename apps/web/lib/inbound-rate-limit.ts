@@ -19,7 +19,7 @@
 
 interface Window {
   count: number;
-  /** invariant: epoch ms when this window expires and the count resets. */
+  /** invariant: epoch ms. */
   resetAt: number;
 }
 
@@ -30,7 +30,6 @@ export interface RateLimitRule {
 
 export interface RateLimitVerdict {
   allowed: boolean;
-  /** invariant: seconds until the caller may retry, for the Retry-After header. */
   retryAfterSeconds: number;
 }
 

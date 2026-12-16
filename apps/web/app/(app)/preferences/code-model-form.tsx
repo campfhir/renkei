@@ -32,7 +32,6 @@ export default function CodeModelForm({
 }: {
   initial: CodeModelPrefs;
   models: CodeModelOption[];
-  /** invariant: the person's preferred chat model: what "same as my chat model" names. */
   chatModelId: string | null;
 }) {
   const [state, dispatch] = useReducer(

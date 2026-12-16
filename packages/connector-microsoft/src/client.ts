@@ -25,7 +25,7 @@ import {
 export { GRAPH_BASE_URL, graphUrl } from './fetch';
 
 export interface GraphRequestOptions {
-  /** invariant: defaults to 'background'; verifiers and MCP tools pass 'interactive'. */
+  /** invariant: defaults to 'background'. */
   lane?: RequestLane;
   /**
    * why: for requests Graph is legitimately slow to answer (delta pages of

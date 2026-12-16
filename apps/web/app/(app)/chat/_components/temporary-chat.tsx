@@ -76,9 +76,8 @@ export function TemporaryChatMark({
   running,
 }: {
   chatId: string;
-  /** invariant: the chat's last activity as the page last knew it (ChatView.updatedAt). */
   updatedAt: string;
-  /** invariant: a reply is running: the clock starts again when it finishes. */
+  /** invariant: the clock starts again when the running reply finishes. */
   running: boolean;
 }) {
   const [open, setOpen] = useState(false);

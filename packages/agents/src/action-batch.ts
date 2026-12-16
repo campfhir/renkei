@@ -49,7 +49,6 @@ export function clipActionResult(text: string, max: number): string {
 export interface StagedAction {
   tool: string;
   args: Record<string, unknown>;
-  /** invariant: in the agent's words; it is this action's line on the approval card. */
   reason: string;
 }
 
@@ -69,7 +68,6 @@ export type ActionOutcome = 'succeeded' | 'failed' | 'skipped';
 export interface ActionResult {
   tool: string;
   outcome: ActionOutcome;
-  /** invariant: the tool's reply (clipped), or why it failed or was skipped. */
   text: string;
   durationMs: number;
 }

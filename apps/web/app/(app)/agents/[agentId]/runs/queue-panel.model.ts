@@ -60,10 +60,6 @@ export interface QueuePanel {
 
 /** why: a worker renews its lease every few minutes; past this, it has stopped. */
 export const LEASE_STALE_MS = 30 * 60_000;
-/**
- * invariant: due this long with nobody claiming it, the head is not being
- * picked up.
- */
 export const NOT_PICKED_UP_MS = 5 * 60_000;
 /** why: dead letters older than this are history, not news. */
 const GAVE_UP_WINDOW_MS = 7 * 24 * 60 * 60_000;

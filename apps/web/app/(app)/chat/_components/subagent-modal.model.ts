@@ -19,7 +19,6 @@ export interface SubagentModalState {
 
 export type SubagentModalAction =
   | { type: 'loaded'; run: SubagentRunView }
-  /** invariant: `notStarted` says the delegating call is still waiting its turn. */
   | { type: 'loadFailed'; message: string | null; notStarted: boolean }
   | { type: 'stopPressed' }
   | { type: 'stopAsked' }

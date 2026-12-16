@@ -163,10 +163,7 @@ export function unsavedNotice(dirtyPaths: string[]): string | null {
     : `${dirtyPaths.length} files have unsaved edits, which are not part of a commit.`;
 }
 
-/**
- * invariant: who the page knows changed a file: this browser's save first, then
- * the chat's tools.
- */
+/** invariant: this browser's save first, then the chat's tools. */
 export function whoTag(
   path: string,
   editedHere: ReadonlySet<string>,

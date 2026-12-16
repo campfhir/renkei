@@ -1,10 +1,7 @@
 /**
  * invariant: POST with credential fields validates the credential against the
  * live Mirth server (through the Mirth worker) before anything is stored, then
- * seals it under TOKEN_ENCRYPTION_KEY. POST without credential fields updates
- * only the permissions, keeping the stored credential. DELETE forgets the
- * connection, credential included, and asks the worker to end the Mirth
- * session.
+ * seals it under TOKEN_ENCRYPTION_KEY.
  *
  * security: the plaintext credential exists in the web process only for the
  * duration of this request. It is never logged, never echoed, and only the

@@ -25,7 +25,6 @@ export const MEDIA_TYPE_BY_EXTENSION: Record<string, string> = {
   log: 'text/plain',
 };
 
-/** invariant: the media types accepted when the caller names one itself. */
 export const WRITABLE_MEDIA_TYPES = new Set([
   ...Object.values(MEDIA_TYPE_BY_EXTENSION),
   'application/x-yaml',
@@ -33,7 +32,6 @@ export const WRITABLE_MEDIA_TYPES = new Set([
   'text/x-markdown',
 ]);
 
-/** invariant: formats people ask for that cannot be produced from text, each with what to do instead. */
 export const REFUSED_EXTENSIONS: Record<string, string> = {
   xls: 'write it as .xlsx instead',
   doc: 'write it as .docx instead',

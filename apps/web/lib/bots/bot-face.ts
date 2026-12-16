@@ -3,11 +3,9 @@
  * comes from the bot alone, its name and id, so the same bot looks the
  * same on every screen and to every person, with nothing stored.
  *
- * invariant: pure. A component maps `tone` to its classes
- * (components/bot-face.tsx).
+ * invariant: pure.
  */
 
-/** invariant: how many colours faces are dealt from. */
 export const FACE_TONES = 6;
 
 export interface BotFaceLook {

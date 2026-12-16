@@ -33,11 +33,8 @@ function stripTrailingSlashes(value: string): string {
 /** invariant: one of subject, accountId or pending is required. */
 export interface GrantRef {
   provider: string;
-  /** invariant: the person's OIDC subject. */
   subject?: string;
-  /** invariant: the provider account, when the caller already resolved the row (webhooks, workers). */
   accountId?: string;
-  /** invariant: a just-exchanged token that is not a grant yet (the connect flow's identity calls). */
   pending?: string;
 }
 
@@ -67,7 +64,7 @@ export interface DelegateFetchOptions {
   timeoutMs?: number;
 }
 
-/** invariant: the delegate's own refusal, when it never reached the provider; null for a provider answer. */
+/** invariant: null for a provider answer. */
 export function delegateRefusal(response: Response): string | null {
   return response.headers.get('x-delegate-error');
 }
@@ -274,7 +271,6 @@ export class DelegateGrants {
     provider: string;
     form: Record<string, string>;
     directoryTenantId?: string;
-    /** invariant: which of a provider's registered connectors the code is for (Salesforce: the org). */
     org?: string;
   }): Promise<Result<ExchangeOutcome, GrantOpError>> {
     const answer = await this.transport.call('oauth/exchange', { ...input });

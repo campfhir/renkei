@@ -17,7 +17,6 @@ export interface ChatRow {
   id: string;
   ownerSubject: string;
   spaceId: string | null;
-  /** invariant: the project the chat asks about (lib/projects/ask.ts); null for none. */
   projectId: string | null;
   title: string | null;
   llmModelId: string | null;
@@ -29,9 +28,8 @@ export interface ChatRow {
   autoTitleAsked: boolean;
 
   temporary: boolean;
-  /** invariant: a code chat's worktree on the sandbox worker (lib/code/spaces.ts); null until its first turn makes one. */
+  /** invariant: null until the chat's first turn makes one. */
   workspaceId: string | null;
-  /** invariant: the owner's "in this chat" answers from the permission card (chat-permissions.ts). */
   toolAnswers?: ChatToolAnswers;
   lastMessageAt: Date | null;
   archivedAt: Date | null;
@@ -71,7 +69,7 @@ export async function listOwnedChats(
     includeArchived?: boolean;
     /** invariant: touched at or after this instant. */
     since?: Date;
-    /** invariant: touched before this instant; it is the "load more" cursor. */
+    /** invariant: touched before this instant. */
     before?: Date;
     limit?: number;
   } = {}

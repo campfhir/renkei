@@ -1,8 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /**
- * invariant: reading is the bulk of it (meetings, recordings, transcripts, AI
- * Companion summaries), plus the three scheduling actions the user asked Renkei
- * to be able to take: create, update, cancel a meeting. The acting tools carry
+ * invariant: the acting tools (create, update, cancel a meeting) carry
  * readOnlyHint false, so org read-only mode disables them.
  *
  * why: how each call authenticates is an injected `ZoomAuth` (zoom-auth.ts).

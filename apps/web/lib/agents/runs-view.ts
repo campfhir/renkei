@@ -36,11 +36,7 @@ import { unavailableReasonOf } from '@/lib/chat/chat-keys';
 export interface RunSummary {
   id: string;
   status: string;
-  /**
-   * invariant: a few plain words stored in the clear; null when nothing has
-   * named it. Screens show it through taskName (lib/bots/task-words.ts), for
-   * every audience.
-   */
+  /** invariant: stored in the clear; null when nothing has named it. */
   title: string | null;
   triggerKind: string;
   errorKind: string | null;
@@ -48,12 +44,8 @@ export interface RunSummary {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
-  /** invariant: milliseconds, when both ends exist. */
+  /** invariant: null unless both ends exist. */
   durationMs: number | null;
-  /**
-   * invariant: how many times an owner resumed this run from a failure
-   * (migration 099).
-   */
   resumeCount: number;
 
   resumedAt: string | null;
@@ -106,13 +98,13 @@ export interface ActionBatchView {
 }
 
 export interface RunDetail extends RunSummary {
-  /** invariant: the instructions and tools as frozen at the run's start. */
+  /** invariant: as frozen at the run's start. */
   definition: AgentDefinition | null;
 
   attempts: AttemptView[];
 
   batches: ActionBatchView[];
-  /** invariant: the run's active-time clock in ms, waits on a person excluded. */
+  /** invariant: waits on a person excluded. */
   activeMs: number;
   /**
    * security: the `trigger.*` variables the run started with are content (an
@@ -223,10 +215,6 @@ export interface LiveRunCount {
   status: 'queued' | 'running' | 'waiting';
   count: number;
   oldestCreatedAt: string;
-  /**
-   * invariant: the oldest of them, for a line that names one task: its title
-   * and how it was started.
-   */
   oldestTitle: string | null;
   oldestTriggerKind: string;
 }

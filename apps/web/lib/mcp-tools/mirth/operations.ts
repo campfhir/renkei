@@ -410,7 +410,6 @@ function descriptionFor(operation: OperationSpec): string {
 
 const BODY_PREVIEW_CHARS = 800;
 
-/** invariant: `link` opens a document the row only names. */
 interface CardField {
   label: string;
   value: string;

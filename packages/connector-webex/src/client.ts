@@ -79,7 +79,7 @@ export interface WebexMessage {
   text: string | null;
   personId: string | null;
   personEmail: string | null;
-  /** invariant: the thread root when the message is a threaded reply, else null. */
+  /** invariant: null when the message is not a threaded reply. */
   parentId: string | null;
   created: string | null;
 }
@@ -127,7 +127,6 @@ export interface WebexAttachmentAction {
   id: string;
   personId: string | null;
   roomId: string | null;
-  /** invariant: the message carrying the card whose button was pressed. */
   messageId: string | null;
   /** vendor: the submitted Action.Submit data plus any card Input values, in one object. */
   inputs: Record<string, unknown>;
@@ -145,7 +144,7 @@ export interface OutgoingMessage {
   roomId?: string;
 
   toPersonEmail?: string;
-  /** invariant: the thread root to reply under; omitted means a new top-level message. */
+  /** invariant: omitted means a new top-level message. */
   parentId?: string;
   markdown?: string;
   text?: string;
@@ -698,10 +697,8 @@ export class WebexClient {
 }
 
 /**
- * invariant: the connector_configs row holding the org's WebEx bot, a bot
- * created at developer.webex.com whose long-lived token Renkei posts notes
- * to people with. Optional, and separate from 'webex-user' (the
- * Integration people grant their own access through).
+ * invariant: optional, and separate from 'webex-user' (the Integration
+ * people grant their own access through).
  *
  * security: every read still runs as the person; the bot only ever speaks
  * to them.

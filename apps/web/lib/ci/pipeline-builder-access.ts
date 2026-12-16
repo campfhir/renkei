@@ -22,10 +22,7 @@ export interface BuilderContext {
   origin: string;
   host: Host;
   canEdit: boolean;
-  /**
-   * invariant: what the person's connection to the host carries; null when not
-   * connected, and on a request that is not a write.
-   */
+  /** invariant: null when not connected, and on a request that is not a write. */
   scopes: string[] | null;
 }
 
@@ -77,7 +74,6 @@ export async function builderContext(
 export interface BranchContext extends BuilderContext {
   /** invariant: `space.repo.branch` is this branch too. */
   branch: string;
-  /** invariant: the name of the environment the branch is assigned to. */
   environment: string;
   production: boolean;
 }

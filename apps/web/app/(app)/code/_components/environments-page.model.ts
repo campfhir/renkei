@@ -235,7 +235,6 @@ export function environmentTabs(state: PageState): EnvironmentTab[] {
 export interface BranchRow {
   name: string;
   current: boolean;
-  /** invariant: the pull request that carries a pipeline built here, when there is one. */
   pullRequestUrl: string | null;
   /** invariant: set when the host no longer lists the branch. */
   gone: string | null;
@@ -294,11 +293,7 @@ export function assignLabel(state: PageState): string {
     : 'Assign the branch';
 }
 
-/**
- * invariant: null when assigning only adds. Otherwise the question says what it
- * takes away: production's branch replaced, or a branch moved off another
- * environment.
- */
+/** invariant: null when assigning only adds. */
 export function assignQuestion(state: PageState, branch: string): string | null {
   const environment = currentEnvironment(state);
   if (!environment) return null;

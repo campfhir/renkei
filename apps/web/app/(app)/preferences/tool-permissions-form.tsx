@@ -53,7 +53,7 @@ export default function ToolPermissionsForm({
   kind?: 'chat' | 'space' | 'code';
   groups: ActToolGroup[];
   initial: ChatToolPermissionPrefs;
-  /** invariant: the organization's locked high-risk tools: Allow is not offered for them. */
+  /** invariant: Allow is not offered for them. */
   locked?: string[];
 }) {
   const [state, dispatch] = useReducer(

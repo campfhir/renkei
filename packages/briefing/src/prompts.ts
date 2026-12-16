@@ -142,20 +142,13 @@ export interface DigestFrame {
    * holds.
    */
   label: string;
-  /** invariant: the organization's wording, or the default. */
   lookFor: string;
-  /** invariant: the last briefing's time, as an ISO instant: what "since" means. */
+  /** invariant: an ISO instant. */
   since: string;
-  /**
-   * invariant: `now` is an ISO instant; `timeZone` is the zone the person reads
-   * times in.
-   */
+  /** invariant: `now` is an ISO instant. */
   now: string;
   timeZone: string;
-  /**
-   * invariant: the hours they are at work, as `HH:MM` in their zone: what
-   * "today" and "by end of day" mean.
-   */
+  /** invariant: `HH:MM` in the person's zone. */
   workdayFrom: string;
   workdayTo: string;
 
@@ -168,10 +161,6 @@ export interface DigestFrame {
  */
 export const DIGEST_CHARS = 4_000;
 
-/**
- * invariant: the reply a digest gives when the connector has nothing for the
- * person.
- */
 export const NOTHING_NEW = 'Nothing new.';
 
 export function digestSystemPrompt(frame: DigestFrame): string {

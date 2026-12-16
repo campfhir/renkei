@@ -18,11 +18,11 @@ import { isRecord } from '@renkei/guards';
 import { TOOL_NAME } from './permission-rules';
 
 export interface ChatToolAnswers {
-  /** invariant: tools that run unasked in this chat; sorted, unique. */
+  /** invariant: sorted, unique. */
   allow: string[];
-  /** invariant: tools this chat never offers; sorted, unique. */
+  /** invariant: sorted, unique. */
   deny: string[];
-  /** invariant: tools that ask before they run here (reading ones made to ask); sorted, unique. */
+  /** invariant: sorted, unique. */
   ask: string[];
 }
 
@@ -38,8 +38,8 @@ function names(raw: unknown): string[] {
 }
 
 /**
- * invariant: `stored` is whatever jsonb hands back. A name on more than
- * one list keeps the stricter answer: blocked over asking over allowed.
+ * invariant: a name on more than one list keeps the stricter answer:
+ * blocked over asking over allowed.
  */
 export function parseChatToolAnswers(stored: unknown): ChatToolAnswers {
   if (!isRecord(stored)) return NO_CHAT_TOOL_ANSWERS;

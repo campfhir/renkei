@@ -43,13 +43,13 @@ export interface NewValue {
   probability?: number;
   /** invariant: Opportunity Stage only: required there. */
   forecastCategory?: ForecastCategory;
-  /** invariant: Opportunity Stage, Case and Task Status: a closed status. */
+  /** invariant: Opportunity Stage, Case and Task Status. */
   closed?: boolean;
   /** invariant: Opportunity Stage: a won stage (closed too). */
   won?: boolean;
-  /** invariant: Lead Status: a converted status. */
+  /** invariant: Lead Status. */
   converted?: boolean;
-  /** invariant: Task Priority: a high priority. */
+  /** invariant: Task Priority. */
   highPriority?: boolean;
 }
 

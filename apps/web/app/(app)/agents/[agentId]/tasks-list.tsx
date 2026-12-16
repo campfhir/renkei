@@ -42,7 +42,6 @@ export default function TasksList({
   rows: TaskRow[];
   /** invariant: null when all it looked at became a task. */
   line: string | null;
-  /** invariant: true when there may be older work than the page read. */
   older: boolean;
 }): React.ReactNode {
   const [state, dispatch] = useReducer(tasksListReducer, initialTasksList);

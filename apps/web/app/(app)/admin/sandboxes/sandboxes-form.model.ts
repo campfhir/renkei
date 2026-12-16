@@ -11,14 +11,13 @@ import type { SandboxesView } from '@/lib/sandboxes-admin';
 
 export interface EnvRow {
   name: string;
-  /** invariant: what was typed this visit; blank keeps a stored value. */
+  /** invariant: blank keeps a stored value. */
   value: string;
 }
 
 export interface SandboxesDraft {
   enabled: boolean;
   provider: 'azure' | 'docker';
-  /** invariant: where a sandbox reaches the orchestrator. */
   callbackUrl: string;
   idleSuspendMinutes: string;
   idleEvictHours: string;
@@ -47,7 +46,7 @@ export interface SandboxesDraft {
     tenantId: string;
     clientId: string;
   };
-  /** invariant: typed this visit; blank keeps the stored one. */
+  /** invariant: blank keeps the stored one. */
   azureClientSecret: string;
   docker: {
     image: string;
@@ -66,10 +65,10 @@ export interface SandboxesDraft {
 export type CheckJob = NonNullable<SandboxesView['check']>;
 
 export interface SandboxesState {
-  /** invariant: the setup as last read or saved; null when it could not be read. */
+  /** invariant: null when it could not be read. */
   view: SandboxesView | null;
   draft: SandboxesDraft;
-  /** invariant: the test running, or the last one; null when there has been none. */
+  /** invariant: null when there has been no test. */
   check: CheckJob | null;
   busy: 'save' | 'test' | 'cancel' | 'image' | null;
   notice: string | null;
@@ -87,7 +86,6 @@ export type SandboxesAction =
   | { type: 'sent'; what: 'save' | 'test' | 'cancel' | 'image' }
   | { type: 'saved'; view: SandboxesView }
   | { type: 'imagePrepared'; view: SandboxesView }
-  /** invariant: a test was started (or the running one answered), or cancelling it was asked. */
   | { type: 'checkStarted'; job: CheckJob }
   | { type: 'checkRead'; job: CheckJob | null }
   | { type: 'failed'; message: string };

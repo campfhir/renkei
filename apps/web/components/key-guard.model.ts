@@ -1,7 +1,5 @@
 /**
- * invariant: nothing here imports from components/. The component
- * (key-guard.tsx) runs the WebCrypto and IndexedDB flows and dispatches
- * what each answered; everything decided from that is here.
+ * invariant: nothing here imports from components/.
  */
 
 import type { KeyStatusView } from '@/lib/keys/shared';
@@ -25,9 +23,7 @@ export type Banner =
 export interface KeyGuardState {
   banner: Banner;
   /**
-   * invariant: the dialog the person put aside (the key is needed, but not
-   * for this page). It shows as a banner with a way back until the moment
-   * changes.
+   * invariant: it shows as a banner with a way back until the moment changes.
    */
   dismissed: Banner['kind'] | null;
   busy: boolean;
@@ -35,10 +31,7 @@ export interface KeyGuardState {
   typed: string;
   passphrase: string;
   ask: DeviceAsk | null;
-  /**
-   * invariant: keyed by request id; what the person typed off each asking
-   * device's screen.
-   */
+  /** invariant: keyed by request id. */
   typedCodes: Record<string, string>;
 }
 

@@ -30,7 +30,6 @@ import FolderPicker from './folder-picker';
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
-/** invariant: milliseconds between looks while a file is on its way to SharePoint. */
 const WATCH_MS = 4000;
 const MOVE_TONE = { waiting: 'neutral', moving: 'blue', paused: 'amber', failed: 'red' } as const;
 

@@ -14,7 +14,6 @@ export type Outgoing = Record<string, unknown>;
 
 export const MIN_HEIGHT = 48;
 export const MAX_HEIGHT = 2000;
-/** invariant: the frame's height before the card has measured itself. */
 export const DEFAULT_HEIGHT = 96;
 
 /** invariant: the effects of one message are carried out in order. */
@@ -41,15 +40,11 @@ export type HostEffect =
       state: WidgetDecisionState;
     }
   | { type: 'open-link'; url: string }
-  /**
-   * invariant: what the person did on the card. The server records it as a
-   * note and opens the model's turn on it.
-   */
+  /** invariant: the server records it as a note and opens the model's turn on it. */
   | { type: 'model-context'; text: string; stateKey: string | undefined }
   | { type: 'resize'; height: number };
 
 export interface HostContext {
-  /** invariant: the page's theme when the message arrives, handed to the card at its handshake. */
   theme: 'light' | 'dark';
 
   toolInput: unknown;

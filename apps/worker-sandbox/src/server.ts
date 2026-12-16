@@ -128,10 +128,6 @@ export interface SandboxServerDeps {
   orchestrated?: boolean;
   /** invariant: the data and workspaces roots unless a test says otherwise. */
   archiveRoots?: () => string[];
-  /**
-   * invariant: the per-tenant per-file ceiling, in bytes: the org's attachment
-   * limit.
-   */
   maxFileBytes?: () => Promise<number>;
   /**
    * invariant: the fields below are what this worker CAN do (worker-main.ts
@@ -182,7 +178,6 @@ export interface SandboxServerDeps {
   /** invariant: null means every run would have this container's network. */
   scriptsNetworkIsolation?: NetworkIsolation | null;
   uidIsolation?: SandboxCapabilities['uidIsolation'];
-  /** invariant: why a capability is missing, as /health and the 503s say it. */
   capabilityProblems?: SandboxCapabilities['problems'];
   /** invariant: the real settings lookup unless a test stands one in. */
   orgFeatures?: OrgFeaturesLookup;

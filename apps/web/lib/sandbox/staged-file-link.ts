@@ -14,7 +14,6 @@ export interface StagedFilePlace {
    * scratch space.
    */
   scope?: string;
-  /** invariant: the agent whose runs staged it, when one did. */
   agentId?: string;
 }
 

@@ -30,11 +30,9 @@
  * TIENT" and quietly matched more than it said.
  */
 
-/** invariant: the longest a single placeholder may repeat. */
 const MAX_REPEAT = 40;
-/** invariant: the longest a whole pattern may be, in characters of input it can match. */
+/** invariant: in characters of input it can match. */
 const MAX_MATCH_LENGTH = 120;
-/** invariant: the longest pattern source that is parsed at all. */
 export const MAX_FORMAT_SOURCE = 120;
 
 const CLASSES: Record<string, string> = {
@@ -50,7 +48,6 @@ function literal(character: string): string {
 
 export interface CompiledFormat {
   regex: RegExp;
-  /** invariant: the greatest number of characters this pattern can match. */
   maxLength: number;
 }
 
@@ -66,7 +63,6 @@ export function compileFormat(source: string): CompiledFormat | null {
 
   let pattern = '';
   let maxLength = 0;
-  /** invariant: the class most recently emitted, which `{n}` may repeat. */
   let repeatable: string | null = null;
 
   for (let i = 0; i < trimmed.length; i += 1) {

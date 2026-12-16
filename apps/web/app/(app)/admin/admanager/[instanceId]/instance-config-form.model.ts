@@ -7,7 +7,6 @@ import {
   type ProbeResponse,
 } from '../instance-list.model';
 
-/** invariant: what GET /api/admin/admanager/<id> answers under `instance`. */
 export interface StoredInstance {
   id: string;
   name: string;
@@ -23,11 +22,10 @@ export interface StoredInstance {
 export interface InstanceFormState {
   /** invariant: null until the first load answers. */
   draft: InstanceDraft | null;
-  /** invariant: true when the person changed the draft since it was last loaded or saved. */
   edited: boolean;
   busy: boolean;
   status: { kind: 'ok' | 'error'; text: string } | null;
-  /** invariant: the protections the STORED instance has switched off, not what is typed. */
+  /** invariant: of the STORED instance, not of what is typed. */
   insecure: string[];
 }
 

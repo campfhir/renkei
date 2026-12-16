@@ -36,10 +36,6 @@ export const WRITABLE_EXTENSIONS: readonly string[] = [
 export interface Rendered {
   bytes: Buffer;
   mediaType: string;
-  /**
-   * invariant: something the model should tell the person, or act on (a PDF
-   * whose text the standard fonts cannot draw, say); empty when nothing.
-   */
   notes: string[];
 }
 

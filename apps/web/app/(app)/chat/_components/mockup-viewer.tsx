@@ -78,7 +78,6 @@ export default function MockupViewer({
   onError,
 }: {
   url: string;
-  /** invariant: the page colour behind the frame while it loads: the mockup's own. */
   background: string;
   request: MockupRequest;
   onClose: () => void;
@@ -94,7 +93,6 @@ export default function MockupViewer({
   const stageRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  // invariant: the zoom as drawn, which the stage's scroll is measured against.
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
   // invariant: the point of the design, in its own pixels, that sat at the

@@ -20,7 +20,7 @@ import type { Host } from './render';
 export interface ReportTo {
   /** example: https://renkei.example.com/api/deployments/report */
   url: string;
-  /** invariant: the audience a GitHub job asks its token for, Renkei's own address. */
+  /** invariant: Renkei's own address. */
   audience: string;
 }
 

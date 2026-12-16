@@ -241,7 +241,7 @@ export interface Principal {
   id: string;
   type: 'User' | 'Group';
   displayName: string;
-  /** invariant: a user's address or a group's mail; may be empty. */
+  /** invariant: may be empty. */
   detail: string;
 }
 

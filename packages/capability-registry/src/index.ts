@@ -40,12 +40,8 @@ export interface CapabilityDescriptor {
   requiredRole?: string;
 }
 
-/** invariant: gate 1, the org-admin's envelope. */
 export interface OrgCapabilityPolicy {
-  /**
-   * invariant: org-wide read-only mode: no 'act' capability is exposed to
-   * anyone.
-   */
+  /** invariant: no 'act' capability is exposed to anyone. */
   readOnly: boolean;
 
   disabledConnectors: readonly string[];
@@ -62,17 +58,11 @@ export interface OrgCapabilityPolicy {
 }
 
 export interface UserCapabilitySelection {
-  /** invariant: connectors this user has linked an account for. */
   provisionedConnectors: readonly string[];
-  /**
-   * invariant: capabilities this user chose not to surface to models and
-   * agents.
-   */
   hiddenCapabilities: readonly string[];
   /**
-   * invariant: gate 2, the caller's own roles (e.g. from their MCP token or
-   * browser session). Empty when the caller's roles are unknown or they hold
-   * none; a capability with no requiredRole is unaffected either way.
+   * invariant: empty when the caller's roles are unknown or they hold none; a
+   * capability with no requiredRole is unaffected either way.
    */
   roles?: readonly string[];
   /**
@@ -91,7 +81,6 @@ export interface UserCapabilitySelection {
   readOnlyConnectors?: readonly string[];
 }
 
-/** invariant: everything enabled: the single-org deployment default. */
 export const OPEN_ORG_POLICY: OrgCapabilityPolicy = {
   readOnly: false,
   disabledConnectors: [],

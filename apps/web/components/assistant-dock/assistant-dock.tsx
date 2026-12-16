@@ -62,7 +62,6 @@ interface DockContext {
   dispatch: (action: DockAction) => void;
   slots: Slot[];
   register: (slot: Slot) => () => void;
-  /** invariant: the window's body, which the active panel portals into. */
   body: HTMLElement | null;
 }
 

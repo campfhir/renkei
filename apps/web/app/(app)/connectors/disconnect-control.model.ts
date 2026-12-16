@@ -46,10 +46,6 @@ export function confirmLabel(state: DisconnectState): string {
   return state.busy ? 'Disconnecting…' : 'Yes, disconnect';
 }
 
-/**
- * invariant: the first non-empty string among the body's `errorFields`, in
- * order, or "Could not disconnect".
- */
 export function disconnectRefusal(body: unknown, errorFields: readonly string[]): string {
   const record = recordOrNull(body) ?? {};
   return (

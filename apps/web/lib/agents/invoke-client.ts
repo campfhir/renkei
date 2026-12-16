@@ -37,10 +37,7 @@ export async function rerunAgentRun(
   return postConfirmable(`/api/agents/${agentId}/runs/${runId}/rerun`, confirm);
 }
 
-/**
- * invariant: a failed run resumes at the step it failed on; the note says
- * what to do differently there.
- */
+/** invariant: a failed run resumes at the step it failed on. */
 export async function resumeAgentRun(
   agentId: string,
   runId: string,

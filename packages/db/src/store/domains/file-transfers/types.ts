@@ -1,8 +1,7 @@
 /**
- * invariant: a row of file_transfers says what is moving, where to and how far
- * it has got (docs/streaming-uploads-design.md). Who may start, pause or cancel
- * it, and when, is decided by the worker that moves it (apps/worker) and the
- * routes (apps/web/lib/transfers), not here.
+ * invariant: who may start, pause or cancel a transfer, and when, is decided
+ * by the worker that moves it (apps/worker) and the routes
+ * (apps/web/lib/transfers), not here.
  */
 
 export type FileTransferStatus = 'queued' | 'running' | 'paused' | 'done' | 'failed' | 'cancelled';
@@ -20,7 +19,6 @@ export interface FileTransferRecord {
   destination: Record<string, unknown>;
   filename: string;
   sizeBytes: number;
-  /** invariant: the worker's last note of how far it got. */
   offsetBytes: number;
   status: string;
   /** invariant: why it paused or failed, in words for the person; null otherwise. */
@@ -49,7 +47,7 @@ export interface FileTransferStore {
   /**
    * invariant: unfinished transfers (`queued`, `running` or `paused`) nothing
    * has touched since `before`, the longest idle first (ties by id), up to
-   * `limit`. These are what the expiry sweep cancels.
+   * `limit`.
    */
   listIdle(before: Date, limit: number): Promise<FileTransferRecord[]>;
   /**

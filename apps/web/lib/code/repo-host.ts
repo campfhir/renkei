@@ -37,10 +37,7 @@ export interface HostPullRequest {
 
 export interface HostPullRequestDetail extends HostPullRequest {
   description: string;
-  /**
-   * invariant: the combined CI/checks state for the head commit; null when
-   * the host reports none.
-   */
+  /** invariant: for the head commit; null when the host reports none. */
   checksState: string | null;
 }
 

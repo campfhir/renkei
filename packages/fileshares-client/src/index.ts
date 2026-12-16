@@ -72,11 +72,10 @@ export interface WireRelocation {
 }
 
 export type FileshareClientError =
-  /** invariant: DELEGATE_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
   /** invariant: the worker could not be reached or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** invariant: the worker refused or failed the operation; `type` is the service tag. */
+  /** invariant: `type` is the service tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type ClientResult<T> = { ok: true; val: T } | { ok: false; err: FileshareClientError };
@@ -459,7 +458,6 @@ export async function fsRenameEntry(
 }
 
 export interface TestConnectionPayload {
-  /** invariant: the stored share the credential is tried against. */
   shareId: string;
   credentials: ShareCredentials;
 }

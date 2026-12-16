@@ -38,7 +38,6 @@ export interface KeyPress {
   isComposing: boolean;
 
   defaultPrevented: boolean;
-  /** invariant: true when the key went to a field, an editor or anything that says it is a textbox. */
   typing: boolean;
   /** invariant: a dialog is the switcher, the quick chat, a tour or a confirmation. */
   dialogOpen: boolean;
@@ -189,12 +188,8 @@ export interface QuickChatState<S extends QuickChatSetup = QuickChatSetup> {
 }
 
 export type QuickChatAction<S extends QuickChatSetup = QuickChatSetup> =
-  /**
-   * invariant: `modelId` is the model the chat was made on: the person's
-   * preferred one, when they have one.
-   */
   | { type: 'ready'; chatId: string; setup: S; modelId?: string | null }
-  /** invariant: `error` is the server's words, null when it gave none. */
+  /** invariant: `error` is null when the server gave none. */
   | { type: 'failed'; stage: 'create' | 'setup'; error: string | null }
   | { type: 'sending' }
   | { type: 'send-failed'; error: string }

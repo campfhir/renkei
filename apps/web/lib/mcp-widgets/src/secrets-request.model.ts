@@ -13,9 +13,8 @@ export const SECRETS_CONFIRM_TOOL = 'code_pipeline_secrets_confirm';
 
 export interface RequestedSecret {
   key: string;
-  /** invariant: why the pipeline needs it, in the chat's words. */
   why: string;
-  /** invariant: the host already has a secret of this name; a value typed here replaces it. */
+  /** invariant: a value typed here replaces the secret the host already has. */
   exists: boolean;
 }
 
@@ -24,7 +23,7 @@ export interface SecretsRequest {
   spaceId: string;
   repository: string;
   hostLabel: string;
-  /** invariant: the deployment environment the secrets go to; null for the repository's own. */
+  /** invariant: null for the repository's own. */
   environment: string | null;
   secrets: RequestedSecret[];
   stateKey: string;

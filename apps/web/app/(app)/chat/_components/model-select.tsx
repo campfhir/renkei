@@ -118,7 +118,6 @@ export default function ModelSelect({
   thinking: boolean;
   onThinking: (on: boolean) => void;
   hasHistory: boolean;
-  /** invariant: the tokens the next request will carry. */
   contextTokens?: number | null;
   /** invariant: absent where there is nothing to compact. */
   onCompact?: (() => void) | null;

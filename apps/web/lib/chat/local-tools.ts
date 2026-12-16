@@ -27,8 +27,8 @@ export interface LocalToolContext {
    */
   actor?: ActorFields;
   /**
-   * invariant: the roles of the session the turn runs as, which a chat
-   * suspended on its tasks is woken with. Absent, a woken turn has none.
+   * invariant: a chat suspended on its tasks is woken with these. Absent, a
+   * woken turn has none.
    */
   roles?: string[];
   /**
@@ -54,7 +54,7 @@ export interface LocalToolContext {
    * sandbox_* tools; absent, the person's own.
    */
   sandboxScope?: string;
-  /** invariant: set only when the chat is in a space; it seals the space's memory and files. */
+  /** invariant: set only when the chat is in a space. */
   spaceCipher?: ContentCipher;
   /**
    * invariant: scheme and host with no trailing slash. Absent, a tool resolves
@@ -81,9 +81,8 @@ export interface LocalToolContext {
    * stamped.
    */
   /**
-   * invariant: the person's own message that opened this turn, word for word;
-   * the image tool sends it to the image model as the prompt. Absent when there
-   * is no such message, and the tool then refuses.
+   * invariant: the person's own message that opened this turn, word for word.
+   * Absent when there is no such message, and the image tool then refuses.
    */
   userPrompt?: string;
 
@@ -91,14 +90,9 @@ export interface LocalToolContext {
   recordUsage?: (
     usage: LlmUsage,
     model?: LlmCallModel | null,
-    /** invariant: wall time of the model call the usage came from. */
     durationMs?: number
   ) => Promise<void>;
-  /**
-   * invariant: the turn's own channel, already open, for a tool that runs a
-   * long operation of its own (chat_compact). Absent for a context with no turn
-   * behind it (none today).
-   */
+  /** invariant: absent for a context with no turn behind it (none today). */
   emitProgress?: (progress: { foldedSoFar: number; totalToFold: number }) => void;
   /**
    * why: announced on the turn's own channel, so the card open in the thread
@@ -184,11 +178,6 @@ export interface LocalToolSet {
   run(name: string, input: unknown, context: LocalToolContext): Promise<McpToolResult>;
 }
 
-/**
- * invariant: a result's meta key asking the runner to end the turn once this
- * round's results are written, as a reply with no calls would (chat_task_wait:
- * the chat suspends until its tasks finish).
- */
 export const END_TURN_META = 'endTurn';
 
 export function endsTurn(result: McpToolResult): boolean {

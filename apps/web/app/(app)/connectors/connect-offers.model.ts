@@ -71,7 +71,6 @@ export interface StarterOffer {
   icon: ConnectorEntry;
   /** invariant: only its entries the person has not added or connected. */
   add: string[];
-  /** invariant: where Connect leads when there is no sign-in to go to. */
   row: string;
   /** invariant: the first missing entry's sign-in. */
   signIn: string | null;
@@ -108,8 +107,8 @@ export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
 }
 
 /**
- * invariant: the first starter whose Connect would put the row on the page.
- * Null when no starter does, and the list below is searched instead.
+ * invariant: null when no starter's Connect would put the row on the page,
+ * and the list below is searched instead.
  */
 export function starterForRow(starters: readonly StarterOffer[], row: string): StarterOffer | null {
   return starters.find((starter) => starter.row === row) ?? null;
@@ -124,8 +123,7 @@ export function moreOffers(items: readonly CatalogItem[]): CatalogItem[] {
 export interface OffersState {
   query: string;
   /**
-   * invariant: the offer whose Connect is in flight: a starter's id or an
-   * entry's key.
+   * invariant: a starter's id or an entry's key.
    */
   busy: string | null;
 
@@ -139,7 +137,6 @@ export type OffersAction =
   | { type: 'connectRefused'; message: string }
   | { type: 'connectDone' };
 
-/** invariant: `find` is a search the address carried (`?find=`). */
 export function initOffers(find: string | null): OffersState {
   return { query: find ?? '', busy: null, error: null };
 }
@@ -189,12 +186,7 @@ export function benefitOfItem(item: CatalogItem): string {
   return benefitOf(item.entry);
 }
 
-export type AfterConnect =
-  /**
-   * invariant: the vendor's consent screen, by way of the product's authorize
-   * route.
-   */
-  { kind: 'signIn'; address: string } | { kind: 'row'; row: string };
+export type AfterConnect = { kind: 'signIn'; address: string } | { kind: 'row'; row: string };
 
 /**
  * invariant: a starter of two products signs in to the first; the other waits

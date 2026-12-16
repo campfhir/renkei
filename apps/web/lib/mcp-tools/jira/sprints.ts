@@ -22,15 +22,9 @@ export interface SprintMembership {
    * absence as "no sprint".
    */
   resolved: boolean;
-  /**
-   * invariant: the sprints the issue is in now. More than one is possible
-   * across boards.
-   */
+  /** invariant: more than one is possible across boards. */
   active: string[];
-  /**
-   * invariant: sprints it was in. They stay on the issue and are not something
-   * to remove.
-   */
+  /** invariant: they stay on the issue and are not something to remove. */
   closed: string[];
 }
 

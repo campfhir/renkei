@@ -7,7 +7,6 @@
  * left to callers to clean up after themselves.
  */
 
-/** invariant: how long a staged file survives before the worker's sweep deletes it. */
 export const DEFAULT_FILE_TTL_MS = 24 * 60 * 60_000;
 
 /** invariant: the per-file cap when the org has not configured maxAttachmentBytes. */

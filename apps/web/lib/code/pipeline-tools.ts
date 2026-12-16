@@ -51,10 +51,9 @@ import { SECRETS_REQUEST_URI, newPreviewId } from '@/lib/mcp-tools/widgets';
 import { MAX_REQUESTED_SECRETS, SECRET_KEY, spaceEnvironmentNamed } from './pipeline-secrets';
 
 export interface PipelineToolDeps {
-  /** invariant: ATLASSIAN_BITBUCKET or GITHUB, the project's host. */
+  /** invariant: ATLASSIAN_BITBUCKET or GITHUB. */
   repoProvider: string;
   repoFullName: string;
-  /** invariant: the deployment's origin, for the host's app reader. */
   origin: string;
 }
 
@@ -79,7 +78,6 @@ function asText(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** invariant: anything that is not a name to a string is dropped. */
 function variablesOf(value: unknown): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [key, raw] of Object.entries(rec(value))) {

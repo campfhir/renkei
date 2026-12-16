@@ -39,10 +39,7 @@ export interface ServiceHandlerDeps {
    * every verb 503.
    */
   manager: ServiceManager | null;
-  /**
-   * invariant: asked per request: the organization's own setting (services on,
-   * with workspaces).
-   */
+  /** invariant: services on, with workspaces. */
   enabledFor: () => Promise<boolean>;
 }
 

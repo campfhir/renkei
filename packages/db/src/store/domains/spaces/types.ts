@@ -18,11 +18,7 @@ export interface SpaceRecord {
   instructions: string | null;
   /** invariant: the stored JSON, unparsed. */
   toolConfig: unknown;
-  /**
-   * invariant: the space's own tool settings for its chats (Allow, Ask),
-   * stored JSON unparsed (apps/web/lib/chat/space-permissions.ts reads it);
-   * null when there are none.
-   */
+  /** invariant: stored JSON, unparsed; null when there are none. */
   toolPermissions: unknown;
   repoProvider: string | null;
   repoFullName: string | null;
@@ -32,7 +28,7 @@ export interface SpaceRecord {
    * invariant: a code space whose files are on the person's own machine: no repository, no checkout.
    */
   local: boolean;
-  /** invariant: the model the space's new chats start on; null for none of its own. */
+  /** invariant: null for none of its own. */
   llmModelId: string | null;
   createdAt: Date;
   updatedAt: Date;

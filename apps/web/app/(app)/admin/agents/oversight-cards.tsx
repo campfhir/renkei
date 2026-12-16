@@ -54,7 +54,7 @@ export default function OversightCards({
   tokensByAgent: Record<string, TokenUsage>;
   totals: RunBuckets;
   failureTotals: RunBuckets;
-  /** invariant: the org's tokens for every purpose, chat and optimizer spend too. */
+  /** invariant: every purpose, chat and optimizer spend too. */
   tokenTotals: TokenUsage;
   tokensByModel: ModelTokenUsage[];
   dailyCap: number | null;

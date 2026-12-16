@@ -33,8 +33,7 @@ export default function ConnectOffers({ items }: { items: CatalogItem[] }) {
   const router = useRouter();
   const [state, dispatch] = useReducer(offersReducer, null, initOffers);
   /**
-   * invariant: the row an offer just added, until the redrawn page has it to
-   * show.
+   * invariant: kept until the redrawn page has the row to show.
    */
   const added = useRef<string | null>(null);
   /** invariant: the address is read for a search once, as the page arrives. */

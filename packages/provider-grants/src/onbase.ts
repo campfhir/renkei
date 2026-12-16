@@ -18,15 +18,7 @@
 import type { Result } from '@campfhir/safe-functions/types';
 import type { ProviderAdapter, RefreshedTokens, RefreshError } from './types';
 
-/**
- * invariant: the Document Management API connector: search, read, file
- * documents.
- */
 export const ONBASE = 'onbase';
-/**
- * invariant: the Administration API connector: document types, keyword types,
- * etc.
- */
 export const ONBASE_ADMIN = 'onbase-admin';
 
 export type OnBaseRefresh = (

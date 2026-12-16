@@ -19,7 +19,7 @@ interface DetectorInfo {
   key: string;
   label: string;
   finds: string;
-  /** invariant: the honest limit of the detector. Never omitted. */
+  /** invariant: never omitted. */
   misses: string;
 }
 

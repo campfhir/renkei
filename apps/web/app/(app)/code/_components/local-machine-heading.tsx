@@ -30,7 +30,6 @@ export default function LocalMachineHeading({
   resumeCommand: string;
   /** invariant: the pane's `origin` route (api/code/local/spaces/…/pane/…/origin). */
   originUrl: string;
-  /** invariant: bumped when the machine says the folder changed, to read again. */
   refreshKey: number;
 }) {
   const [copied, setCopied] = useState(false);

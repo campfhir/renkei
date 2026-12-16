@@ -24,7 +24,7 @@ export type StoreError = 'DB_ERROR' | 'MALFORMED_ROW';
 
 export interface InstanceRow {
   summary: AdManagerInstanceSummary;
-  /** invariant: the pinned CA certificate (PEM); null when none is registered. */
+  /** invariant: PEM; null when none is registered. */
   caPem: string | null;
   settings: Record<string, unknown>;
   createdAt: Date;
@@ -149,7 +149,6 @@ export async function readConnectionCiphertext(
 }
 
 export interface ConnectionInput {
-  /** invariant: the sealed credential document, never the plain token. */
   encryptedCredentials: string;
 
   technicianName: string;
@@ -203,7 +202,6 @@ export async function deleteConnection(
 }
 
 export interface ToolExposure {
-  /** invariant: any connection at all. The instance list and the lookups register on it. */
   connected: boolean;
   /** invariant: the union of the permissions granted on any connected, enabled instance. */
   permissions: AdManagerPermission[];

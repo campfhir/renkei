@@ -2,9 +2,6 @@
  * why: the browser spec used to check these rules over HTTP. That the sandbox
  * really holds inside a frame stays the spec's (mockups.spec.ts), in a
  * browser.
- *
- * invariant: the session, the chat's access and its stored messages are the
- * seams; the request parsing and the document build are the real ones.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

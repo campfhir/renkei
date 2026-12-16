@@ -12,10 +12,6 @@ import { subjectsPreferringChatModel, subjectsPreferringCodeModel } from '@renke
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { modelRemovedUses } from '@/lib/agents/model-removed-notification';
 
-/**
- * invariant: how many of the people on a model the dialog names; the rest are
- * counted.
- */
 const NAMED_PEOPLE = 3;
 
 export async function GET(

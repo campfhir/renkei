@@ -8,7 +8,6 @@
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
-/** invariant: a tool as GET /api/admin/connector-tools/<registration> lists it. */
 export interface ListedTool {
   name: string;
   description: string;
@@ -43,11 +42,10 @@ export interface SetupTool {
   name: string;
   description: string;
   kind: 'read' | 'act';
-  /** invariant: the heading it is listed under. */
   group: string;
   /** invariant: empty for a tool that needs no scope of its own. */
   optionIds: string[];
-  /** invariant: short names: what is asked of the provider for the tool. */
+  /** invariant: short names. */
   scopes: string[];
 }
 
@@ -142,7 +140,6 @@ export function isOn(
 
 export interface Picked {
   off: ReadonlySet<string>;
-  /** invariant: the form's ticked boxes. */
   checked: ReadonlySet<string>;
 }
 
@@ -183,7 +180,6 @@ export function toggled(
   return { off, checked };
 }
 
-/** invariant: every tool that is not on. */
 export function disabledToSave(tools: readonly SetupTool[], picked: Picked): string[] {
   return tools.filter((tool) => !isOn(tool, picked.off, picked.checked)).map((tool) => tool.name);
 }
@@ -205,7 +201,6 @@ export function firstSentence(description: string): string {
 export interface GroupRow {
   label: string;
   flag: string | null;
-  /** invariant: every tool of the group is on. */
   all: boolean;
   /** invariant: some are on and some are not: the group's box shows neither. */
   some: boolean;
@@ -350,9 +345,7 @@ export interface ToolSetupState {
   /** invariant: null until the tools are read. */
   tools: SetupTool[] | null;
   off: ReadonlySet<string>;
-  /** invariant: the tool whose dialog is open. */
   open: string | null;
-  /** invariant: why the tools could not be read, or the last save of them did not go through. */
   error: string | null;
 }
 

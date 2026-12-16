@@ -9,7 +9,6 @@ import { pickableWithin } from './microsoft-product-card.model';
 
 export interface ScopeSelectionContext {
   options: readonly ScopeOption[];
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: readonly string[];
   /** invariant: null when there is no previous grant. */
   priorScopes: readonly string[] | null;

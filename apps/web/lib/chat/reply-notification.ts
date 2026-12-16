@@ -24,7 +24,7 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
 export function notifyChatReplyDesktop(input: {
-  /** invariant: the chat's owner, the only one who can send it a message. */
+  /** invariant: the chat's owner is the only one who can send it a message. */
   ownerSubject: string;
   chatId: string;
   chatTitle: string | null;

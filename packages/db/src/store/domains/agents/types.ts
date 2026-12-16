@@ -43,9 +43,8 @@ export interface AgentRecord {
    */
   connectorInstances: string[];
   /**
-   * invariant: ids of the other agents this one works with: a run is told who
-   * they are and may hand one a task. An id whose agent is gone is skipped by
-   * whoever reads the list.
+   * invariant: agent ids. An id whose agent is gone is skipped by whoever
+   * reads the list.
    */
   teammates: string[];
   createdAt: Date;
@@ -135,10 +134,7 @@ export interface AgentSharedWithRecord {
   changes: AgentGrantChanges;
 }
 
-/**
- * invariant: who a bot the organization owns is open to (migration 233): the
- * people named and the members of the groups named. Both lists are sorted.
- */
+/** invariant: both lists are sorted. */
 export interface AgentAudienceRecord {
   subjects: string[];
   groups: string[];
@@ -167,7 +163,7 @@ export interface AgentNoteChunkRecord {
 
 /** invariant: content is as stored, sealed under the owner's key. */
 export interface AgentMemorySliceRecord {
-  /** invariant: the owner's key opens the rows; null when the agent is gone. */
+  /** invariant: null when the agent is gone. */
   ownerSubject: string | null;
   summary: { content: string; updatedAt: Date } | null;
   /** invariant: newest first, at most `maxEntries`. */

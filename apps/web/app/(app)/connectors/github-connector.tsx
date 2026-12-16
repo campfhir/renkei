@@ -20,12 +20,7 @@ export default function GitHubConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the org's allowed capabilities, the most a user can grant. */
   ceiling: string[];
-  /**
-   * invariant: capabilities on the user's previous grant, seeding the picker
-   * on reconnect.
-   */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/github/authorize`;

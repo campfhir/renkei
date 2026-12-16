@@ -32,10 +32,7 @@ export async function readPendingAsk(
   return owners ? pendingAskOf(owners, false, owner.name) : null;
 }
 
-/**
- * invariant: the cards are the owner's; `viewerIsOwner` says whether the
- * person looking may decide them or only read what is asked.
- */
+/** invariant: the cards are the owner's. */
 export async function listPendingAsks(
   agentId: string,
   ownerSubject: string,

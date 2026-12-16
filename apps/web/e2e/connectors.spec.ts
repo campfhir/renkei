@@ -44,10 +44,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/**
- * invariant: the function returned puts the connector's config back as it
- * was.
- */
 async function register(page: Page, connector: string): Promise<() => Promise<void>> {
   const before = await connectorConfig(page.request, connector);
   await saveConnectorConfig(page.request, connector, {

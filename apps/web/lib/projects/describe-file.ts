@@ -40,9 +40,7 @@ import {
 import { sharePointFor } from './sharepoint-folder';
 
 const COMPONENT = 'projects/file-details';
-/** invariant: how many waiting files one look at a project's files describes. */
 export const DESCRIBE_BATCH = 3;
-/** invariant: a file left `running` this long is taken for dropped and described again. */
 const RUNNING_STALE_MS = 10 * 60_000;
 
 type File = ProjectSharePointFileRecord;
@@ -95,10 +93,8 @@ export async function writeFields(
 }
 
 /**
- * invariant: never throws; it answers where the file ended. `subject` can
- * write to the project's folder. `bytes` are the file's when they are
- * already in hand (it was just uploaded); else it is read back from
- * SharePoint.
+ * invariant: never throws. `subject` can write to the project's folder.
+ * Without `bytes` the file is read back from SharePoint.
  */
 export async function describeFile(
   subject: string,
@@ -219,7 +215,7 @@ async function organizationModel(): Promise<ResolvedLlm | null> {
   }
 }
 
-/** invariant: `inHand` holds the bytes of a file just uploaded, by its id. */
+/** invariant: `inHand` is keyed by the file's id. */
 export async function describeWaitingFiles(
   subject: string,
   projectId: string,

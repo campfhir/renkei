@@ -4,12 +4,7 @@ import type { UsageWindow } from './user-utilization';
 import type { VoiceUserRow } from './voice-window';
 
 export interface VoiceTotals {
-  /**
-   * invariant: replies read aloud (text to speech): the characters billed and
-   * the audio delivered.
-   */
   speech: { calls: number; characters: number; audioMs: number };
-  /** invariant: the person's own voice recognised (speech to text). */
   transcription: { calls: number; audioMs: number };
 }
 

@@ -24,7 +24,6 @@ const STATUSES: readonly DetailsStatus[] = ['pending', 'running', 'done', 'faile
 export const detailsStatus = (stored: string): DetailsStatus =>
   STATUSES.find((status) => status === stored) ?? 'failed';
 
-/** invariant: a file is described soon after it is added; one still waiting after this is not being. */
 const DESCRIBING_MS = 2 * 60_000;
 
 /**
@@ -49,10 +48,9 @@ export const DETAILS_INPUT_CHARS = 48_000;
 export type ColumnKind = 'text' | 'note' | 'choice' | 'choices' | 'number' | 'boolean' | 'date';
 
 export interface LibraryColumn {
-  /** invariant: the name the value is written under. */
   name: string;
   label: string;
-  /** invariant: what the library says the column is for; empty when it says nothing. */
+  /** invariant: empty when the library says nothing. */
   hint: string;
   kind: ColumnKind;
   /** invariant: empty for any column that is not a choice. */

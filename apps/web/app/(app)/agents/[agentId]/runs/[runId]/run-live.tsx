@@ -47,10 +47,6 @@ export default function RunLive({
   runId: string;
   agentName: string;
   initialData: OwnerRunPageData;
-  /**
-   * invariant: when the server rendered the page; the clock "stuck" is read
-   * against.
-   */
   loadedAt: number;
 }) {
   const [data, setData] = useState(initialData);

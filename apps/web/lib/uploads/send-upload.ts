@@ -24,11 +24,10 @@ import {
 } from './upload.model';
 import { partLength } from './plan';
 
-/** invariant: where an upload lands, as the one-shot upload's query says it. */
+/** invariant: as the one-shot upload's query says it. */
 export interface UploadHome {
   chatId?: string;
   spaceId?: string;
-  /** invariant: a chat upload that is also made the person's artifact. */
   keep?: boolean;
   mode?: 'always' | 'on_demand';
 }

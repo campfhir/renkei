@@ -12,10 +12,7 @@ export interface AddFilesState<F extends PickedFile = PickedFile> {
   destination: AddFilesDestination;
   folder: string;
   files: F[];
-  /**
-   * invariant: the batch Add started, while the dialog shows its table; null
-   * while choosing.
-   */
+  /** invariant: null while choosing. */
   batchId: string | null;
   filter: UploadFilter;
 }

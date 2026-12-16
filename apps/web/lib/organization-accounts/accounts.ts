@@ -39,7 +39,6 @@ export const PROVIDER_OF_PRODUCT: Record<OrganizationAccountProduct, string> = {
   sharepoint: MICROSOFT,
 };
 
-/** invariant: what the pending row of a service account's sign-in carries in `connectorKey`. */
 const PENDING_PREFIX = 'org-account:';
 
 export function pendingKeyOf(accountId: string): string {
@@ -56,7 +55,7 @@ export function accountIdOfPending(connectorKey: string | null): string | null {
 export const MAX_NAME_LENGTH = 80;
 
 export interface OrganizationAccountView extends OrganizationAccountRecord {
-  /** invariant: the service account's own name at the product; null until signed in. */
+  /** invariant: null until signed in. */
   connectedAs: string | null;
 }
 

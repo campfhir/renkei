@@ -5,7 +5,6 @@
 
 export type EmailCategory = 'human' | 'system_notification' | 'marketing';
 
-/** invariant: connector-agnostic, already extracted from whatever the source API returned. */
 export interface RawEmail {
   subject: string;
   fromName: string;

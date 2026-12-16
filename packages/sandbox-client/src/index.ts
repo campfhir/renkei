@@ -83,7 +83,6 @@ export interface WireSandboxFile {
 }
 
 export type SandboxClientError =
-  /** invariant: SANDBOX_WORKER_URL / _API_KEY are not set. */
   | { kind: 'unconfigured' }
   /** invariant: the worker could not be reached or answered garbage. */
   | { kind: 'unreachable'; message: string }
@@ -142,8 +141,7 @@ function optStr(value: unknown): string | undefined {
 }
 
 /**
- * invariant: what the worker reports on `/health` (apps/worker-sandbox
- * features.ts). A feature is served only where the worker is able AND the
+ * invariant: a feature is served only where the worker is able AND the
  * organization has turned it on (org settings, admin → Settings → Sandbox).
  *
  * why: `scripts` is three-valued because the worker may have an interpreter but
@@ -855,7 +853,7 @@ export interface WireWorkspace {
   id: string;
   provider: string;
   repoFullName: string;
-  /** invariant: the base clone a worktree hangs off; null for a clone. */
+  /** invariant: null for a clone. */
   parentId: string | null;
   branch: string;
   status: 'cloning' | 'ready' | 'failed';
@@ -1218,9 +1216,7 @@ export async function sbWorkspaceMkdir(
 }
 
 export interface WireUploadPart {
-  /** invariant: how much of the file the checkout's upload holds now. */
   offset: number;
-  /** invariant: the file is whole and in the checkout. */
   done: boolean;
   /**
    * invariant: the piece did not start where the upload is and was not written;
@@ -1319,11 +1315,7 @@ export async function sbWorkspaceUploadPart(
   };
 }
 
-/**
- * invariant: a person's gesture from the space page, not the model's. The body
- * is the file; the target, the workspace and the destination path ride the query
- * string.
- */
+/** invariant: a person's gesture from the space page, not the model's. */
 export async function sbWorkspaceUpload(
   target: SandboxTarget,
   input: { id: string; path: string; bytes: Uint8Array<ArrayBuffer> }
@@ -1425,10 +1417,6 @@ export interface WireExecResult {
   durationMs: number;
   timeoutMs: number;
   sizeBytes: number;
-  /**
-   * invariant: variables whose sealed value no longer opens, named so the person
-   * can re-enter them.
-   */
   unreadableEnv: string[];
 }
 
@@ -1495,7 +1483,6 @@ export async function sbWorkspaceExec(
   };
 }
 
-/** invariant: an operation git has left half-done in the checkout. */
 export type WireGitOperation = 'rebase' | 'merge' | 'cherry-pick' | 'revert';
 
 function gitOperationOf(value: unknown): WireGitOperation | null {
@@ -1515,7 +1502,7 @@ function stringList(value: unknown): string[] {
  * is always `## <branch>...`, on a clean tree too. So the status text itself is
  * never empty and cannot be the test of whether anything is uncommitted.
  *
- * invariant: answers the lines without the branch header: '' for a clean tree.
+ * invariant: '' for a clean tree.
  */
 export function workingTreeChanges(status: string): string {
   return status
@@ -1535,10 +1522,7 @@ export async function sbWorkspaceGitStatus(
      * empty, the branch line is always there.
      */
     status: string;
-    /**
-     * invariant: the changed files' lines alone (`workingTreeChanges`): '' when
-     * nothing is uncommitted.
-     */
+    /** invariant: '' when nothing is uncommitted. */
     changes: string;
     diff?: string;
     diffStat?: string;
@@ -1770,7 +1754,6 @@ export interface WireLogEntry {
   author: string;
   email: string;
   date: string;
-  /** invariant: branch and tag names at this commit. */
   refs: string[];
   parents: string[];
 }
@@ -1790,8 +1773,7 @@ function logEntryOf(value: unknown): WireLogEntry | null {
 }
 
 /**
- * invariant: `ref` is a revision or a range (`main..HEAD`); `paths` narrows to
- * some files; `grep` and `author` filter; `max`/`skip` page. `all` walks every
+ * invariant: `ref` is a revision or a range (`main..HEAD`); `all` walks every
  * branch instead of `ref`.
  */
 export async function sbWorkspaceGitLog(
@@ -1823,10 +1805,6 @@ export async function sbWorkspaceGitLog(
   };
 }
 
-/**
- * invariant: fetches with the person's own access, one branch or all of origin;
- * `prune` drops remote branches that are gone.
- */
 export async function sbWorkspaceGitFetch(
   target: SandboxTarget,
   input: { id: string; gitProxy: GitProxy; branch?: string; prune?: boolean }
@@ -1964,11 +1942,7 @@ export async function sbWorkspaceGitMerge(
   return outcome ? { ok: true, val: outcome } : malformed();
 }
 
-/**
- * invariant: `soft` keeps the index, `mixed` the working tree, `hard` nothing,
- * `keep` the uncommitted work. `target` defaults to HEAD. With `paths`, those
- * files are unstaged instead.
- */
+/** invariant: `target` defaults to HEAD. With `paths`, those files are unstaged instead. */
 export async function sbWorkspaceGitReset(
   target: SandboxTarget,
   input: {
@@ -1995,10 +1969,7 @@ export interface WireStash {
   date: string;
 }
 
-/**
- * invariant: `push` puts the work away (`includeUntracked` for new files,
- * `paths` for some); pop, apply, drop and show go by position.
- */
+/** invariant: pop, apply, drop and show go by position. */
 export async function sbWorkspaceGitStash(
   target: SandboxTarget,
   input: {
@@ -2366,9 +2337,9 @@ export type WirePreviewStatus = 'starting' | 'running' | 'exited';
 export interface WirePreviewPort {
   name: string;
   port: number;
-  /** invariant: the port's share token when the preview is public; null otherwise. */
+  /** invariant: null unless the preview is public. */
   token: string | null;
-  /** invariant: where the web app serves this port; the public address when it has a token. */
+  /** invariant: the public address when it has a token. */
   url: string;
   /**
    * invariant: that address's path when the preview keeps it as the app's base
@@ -2590,12 +2561,9 @@ async function tokenEndpoint(token: string): Promise<SandboxEndpoint | null> {
 }
 
 /**
- * invariant: a member's request goes to the worker's proxy path with the subject
- * in a header, for the first port or a named one; a share token's goes with the
- * headers the worker needs. `path` is what follows the preview's own prefix,
- * query included. `bare` says the browser's address ended at the prefix with no
- * slash after it, which the worker passes on to a preview that keeps its base
- * path.
+ * invariant: `path` is what follows the preview's own prefix, query included.
+ * `bare` says the browser's address ended at the prefix with no slash after it,
+ * which the worker passes on to a preview that keeps its base path.
  */
 export async function sbPreviewProxyTarget(
   ref: { subject: string; name: string; port?: string | null } | { token: string },
@@ -2715,10 +2683,7 @@ export async function sbImageRulesRestore(): Promise<
 export interface WireScriptInput {
   id: string;
   filename: string;
-  /**
-   * invariant: the path the script saw the file at, relative to its working
-   * directory (`in/<name>`).
-   */
+  /** invariant: relative to the script's working directory (`in/<name>`). */
   path: string;
   sizeBytes: number;
 }
@@ -2738,9 +2703,7 @@ export interface WireScriptResult {
   durationMs: number;
   timeoutMs: number;
   inputs: WireScriptInput[];
-  /** invariant: what the script left in `out/`, now staged. */
   outputs: WireSandboxFile[];
-  /** invariant: what it left there that could not be staged, and why. */
   skippedOutputs: { filename: string; reason: string }[];
   /**
    * security: false on a worker that cannot make a network namespace: the script
@@ -2864,8 +2827,6 @@ export function clientFailure(error: SandboxClientError): { status: number; mess
     };
   }
   switch (error.type) {
-    // invariant: the orchestrator's answer for a sandbox it could not bring up
-    // (routing.ts).
     case 'sandbox_starting':
       return {
         status: 503,
@@ -3009,10 +2970,7 @@ export interface WireKernel {
   engine: 'kernel' | 'builtin';
   /** example: "3.11.2" */
   python: string;
-  /**
-   * invariant: the sandbox instance holding it, as that instance names itself;
-   * '' from a worker that does not say.
-   */
+  /** invariant: as that instance names itself; '' from a worker that does not say. */
   instance: string;
 }
 
@@ -3031,9 +2989,7 @@ export interface WireKernelRun {
   /** vendor: nbformat's own shapes, as a notebook stores them. */
   outputs: unknown[];
   executionCount: number | null;
-  /** invariant: the cell ran without raising. */
   succeeded: boolean;
-  /** invariant: the cell was interrupted by its time limit. */
   timedOut: boolean;
 }
 
@@ -3153,7 +3109,6 @@ export interface WireLspSession {
   /** vendor: the server's `initialize` capabilities, verbatim, for the editor to register from. */
   capabilities: unknown;
   serverInfo: unknown;
-  /** invariant: the editor already had this server and got it back rather than a new one. */
   reused: boolean;
 }
 
@@ -3475,7 +3430,6 @@ export interface CrawlRef {
   recipe?: string;
 }
 
-/** invariant: `saveAs` keeps the recipe by name. */
 export async function sbCrawlStart(
   target: SandboxTarget,
   input: { plan?: unknown; recipe?: string; saveAs?: string; maxPages?: number }
@@ -3509,7 +3463,6 @@ export async function sbCrawlStop(
   return { ok: true, val: { stopped: called.val.stopped === true, crawl } };
 }
 
-/** invariant: waits up to `waitMs` for the crawl to finish. */
 export async function sbCrawlStatus(
   target: SandboxTarget,
   input: CrawlRef & { waitMs?: number; pageOffset?: number; pageLimit?: number }
@@ -3549,7 +3502,6 @@ export async function sbCrawlList(
   return { ok: true, val: { crawls, recipes } };
 }
 
-/** invariant: text and tables as rows, by URL or by position. */
 export async function sbCrawlPages(
   target: SandboxTarget,
   input: { crawlId: string; urls?: string[]; offset?: number; limit?: number }

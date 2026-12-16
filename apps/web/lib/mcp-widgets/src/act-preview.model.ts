@@ -47,10 +47,8 @@ export type WordsView =
   | { kind: 'read'; text: string }
   | {
       kind: 'edit';
-      /** invariant: the confirm argument the box writes. */
       key: string;
       value: string;
-      /** invariant: the box's accessible name. */
       label: string;
 
       singleLine: boolean;

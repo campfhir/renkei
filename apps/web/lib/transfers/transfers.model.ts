@@ -15,7 +15,6 @@ export interface TransferView {
   /** invariant: as of the worker's last report, not live. */
   offsetBytes: number;
   status: TransferStatus;
-  /** invariant: why it paused or failed, in words for the person. */
   reason: string | null;
   /** example: "data/scan.tiff in Billing API". */
   destination: string;

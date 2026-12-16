@@ -63,7 +63,6 @@ export interface CrawlRecipe {
   urls?: string[];
   /** invariant: the URL has exactly one `{value}` placeholder and is visited once per value. */
   template?: { url: string; values: string[] };
-  /** invariant: start pages whose in-pattern links are followed, up to `depth` links away. */
   follow?: { from: string[]; depth: number };
   region: CrawlRegion;
   maxPages: number;

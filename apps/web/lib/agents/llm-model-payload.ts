@@ -35,15 +35,12 @@ export interface ModelPayload {
   baseUrl: string | null;
   settings: {
     maxOutputTokens?: number;
-    /** invariant: in tokens; the chat's usage meter reads it. */
+    /** invariant: in tokens. */
     contextWindow?: number;
     temperature?: number;
     apiVersion?: string;
     reasoningEffort?: string;
-    /**
-     * invariant: Claude only: declare discoverable tools deferred ('on') or
-     * not ('off'); absent means by model id.
-     */
+    /** invariant: Claude only; absent means by model id. */
     toolSearch?: 'on' | 'off';
     apiSurface?: string;
     /**

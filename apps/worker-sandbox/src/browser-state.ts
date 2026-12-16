@@ -62,11 +62,10 @@ export interface BrowserStateStore {
   load(target: BrowserStateTarget): Promise<SavedBrowserState | null>;
   save(target: BrowserStateTarget, state: SavedBrowserState): Promise<void>;
   remove(target: BrowserStateTarget): Promise<void>;
-  /** invariant: drops files older than the TTL and answers how many. */
   sweep(now?: number): Promise<number>;
 }
 
-/** invariant: how long a saved session stays resumable; cookies inside it may expire sooner. */
+/** invariant: cookies inside a saved session may expire sooner. */
 export const BROWSER_STATE_TTL_MS = 24 * 60 * 60_000;
 const PREFIX = 'bstate1.';
 const DIRECTORY = 'browser-state';

@@ -69,7 +69,6 @@ function setup(
     retentionMs?: () => Promise<number | null>;
     callbackUrl?: string;
     build?: string;
-    /** invariant: an upgrade. This orchestrator takes over the other's clock, store and machines. */
     after?: {
       clock: { now: number };
       data: DataStore;

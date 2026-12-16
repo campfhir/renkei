@@ -25,7 +25,6 @@ export interface VariableWriteInput {
 export interface VariableWritePlan {
   set: Array<{ key: string; value: string }>;
   remove: string[];
-  /** invariant: names left alone, each with the reason a person can act on. */
   refused: Array<{ key: string; reason: string }>;
 }
 

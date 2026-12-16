@@ -166,7 +166,6 @@ export class DelegateTransport {
   constructor(
     private readonly config: DelegateConfig | null,
     private readonly fetchImpl: FetchLike = (input, init) => fetch(input, init),
-    /** invariant: fields put on every body: the session or run the calls are bound to (`forSession`, `forRun`). */
     private readonly bound: Readonly<Record<string, unknown>> = {}
   ) {}
 

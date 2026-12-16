@@ -34,7 +34,7 @@ export interface Watch {
   keyHint: string | null;
 }
 
-/** invariant: a connector is named by its catalog key; the other three need none. */
+/** invariant: a connector is named by its catalog key. */
 export type WatchSource =
   | { kind: 'connector'; connector: string }
   | { kind: 'clock' }
@@ -48,14 +48,12 @@ export interface MintedKey {
 }
 
 export interface WatchesState {
-  /** invariant: the watches as the server last had them. */
   saved: Watch[];
-  /** invariant: every watch of the opened card, as it would be saved. */
   open: { source: WatchSource; watches: Watch[] } | null;
   saving: boolean;
-  /** invariant: why the last save was refused, until the next change. */
+  /** invariant: kept until the next change. */
   error: string | null;
-  /** invariant: keys just made, until the person has taken them. */
+  /** invariant: kept until the person has taken them. */
   keys: MintedKey[];
 }
 
@@ -286,9 +284,7 @@ export interface WatchCatalogEntry {
 }
 
 export interface WatchContext {
-  /** invariant: the connectors the bot's owner can use now (they have tools of them). */
   connectors: readonly string[];
-  /** invariant: the owner's other bots. */
   others: readonly OtherBot[];
   /**
    * invariant: true for the organization's own bot. What happens to a person
@@ -309,9 +305,7 @@ export interface WatchCard {
   watching: boolean;
   /** invariant: only the watches that are on, a line each. */
   lines: string[];
-  /** invariant: a count of the watches kept switched off. */
   off: number;
-  /** invariant: why one of them last failed to start the bot. */
   problem: string | null;
 }
 

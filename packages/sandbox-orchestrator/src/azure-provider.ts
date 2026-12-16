@@ -154,7 +154,6 @@ export interface AzureProviderOptions {
   memory: string;
   disk: string;
   suspendMode: 'Memory' | 'Disk';
-  /** invariant: the group's VNet connection sandboxes use to reach private resources; none when unset. */
   vnetConnection?: string | null;
   /** invariant: Entra unless told otherwise. */
   portAuth?: 'entra' | 'anonymous';
@@ -167,7 +166,6 @@ export interface AzureProviderOptions {
   ingressToken?: () => Promise<{ token: string; expiresOnTimestamp: number }>;
   /** security: when empty, anyone the port's guard otherwise lets in may call the worker's port. */
   allowedCidrs?: string[];
-  /** invariant: names this deployment among others sharing a sandbox group. */
   deployment: string;
   client: AzureSandboxClient;
 }
@@ -243,7 +241,6 @@ function wrap(error: unknown): ProviderError {
 
 /** vendor: the audience of the token the platform's ingress takes on a port guarded by Entra. */
 export const AZURE_INGRESS_SCOPE = 'https://auth.adcproxy.io/.default';
-/** invariant: a token this close to expiring is replaced rather than handed out. */
 const TOKEN_MARGIN_MS = 5 * 60_000;
 
 export class AzureSandboxProvider implements SandboxProvider {

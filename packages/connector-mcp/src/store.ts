@@ -33,22 +33,20 @@ export interface McpServer {
   url: string;
   transport: McpTransport;
   authMode: McpAuthMode;
-  /** invariant: the admin's additional context, searched and shown with the server's tools. */
   context: string;
   oauth: McpOAuthMetadata | null;
   clientId: string | null;
   hasClientSecret: boolean;
   scopes: string | null;
   enabled: boolean;
-  /** invariant: a picture kept somewhere else (https); shown where it loads. */
+  /** invariant: https only. */
   iconUrl: string | null;
   /** invariant: the uploaded picture is shown where there is no reference, or it does not load. */
   hasIcon: boolean;
   /** invariant: set with `authMode: 'org'`. */
   orgAuthKind: McpOrgAuthKind | null;
-  /** invariant: set with `orgAuthKind: 'header'`; the header the key is sent in. */
+  /** invariant: set with `orgAuthKind: 'header'`. */
   orgAuthHeader: string | null;
-  /** invariant: stored means a key typed in, or a sign-in completed. */
   hasOrgCredential: boolean;
   createdAt: Date;
   updatedAt: Date;

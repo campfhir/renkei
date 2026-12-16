@@ -8,7 +8,6 @@
 
 import { DEFAULT_CODE_THEME, type PageCodeThemes } from '@renkei/user-prefs/prefs';
 
-/** invariant: what a page with no person behind it draws in. */
 export const DEFAULT_PAGE_CODE_THEMES: PageCodeThemes = {
   light: { ref: DEFAULT_CODE_THEME.light, theme: null },
   dark: { ref: DEFAULT_CODE_THEME.dark, theme: null },

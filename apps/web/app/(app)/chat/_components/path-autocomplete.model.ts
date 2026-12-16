@@ -51,7 +51,6 @@ export function enterTakesPath(mention: PathMention): boolean {
   return mention.quoted || !/^\d+$/.test(mention.query);
 }
 
-/** invariant: a path with a space in it is written in quotes. */
 export function writtenPath(path: string): string {
   return /\s/.test(path) ? `${PATH_SIGN}"${path}"` : `${PATH_SIGN}${path}`;
 }

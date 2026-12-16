@@ -23,7 +23,6 @@ import type { OrganizationKeySync } from '@/lib/keys/organization-key';
 
 export const NEEDS_SIGN_IN = 'needs-sign-in';
 
-/** invariant: the number is how many runs went back on the queue. */
 export async function resumeRunsNeedingSignIn(
   producer: QueueProducer,
   ownerSubject: string

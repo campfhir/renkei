@@ -37,9 +37,8 @@ export default function AudienceControl({
   capabilityKey: string;
   label: string;
   initialValues: string[];
-  /** invariant: the id_token claim the values are read from; null when none is configured. */
+  /** invariant: null when none is configured. */
   groupsClaim: string | null;
-  /** invariant: how many distinct values sign-ins have recorded so far. */
   observedGroups: number;
 }) {
   const [state, dispatch] = useReducer(audienceReducer, initialValues, initialAudience);

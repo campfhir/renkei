@@ -10,15 +10,12 @@ export interface ToolOption {
   summary: string;
 
   keywords: readonly string[];
-  /** invariant: how many tools the connector brings. */
   count: number;
 }
 
 export interface DefaultToolsState {
   options: readonly ToolOption[];
-  /** invariant: what is on while nothing is saved. */
   baseline: readonly string[];
-  /** invariant: always on, whatever is ticked. */
   locked: readonly string[];
   /** invariant: null while the person has not touched the built-in default. */
   selected: readonly string[] | null;
@@ -79,7 +76,6 @@ export function toolRows(state: DefaultToolsState): ToolRow[] {
     }));
 }
 
-/** invariant: ticked when every row shown that is a choice is on. */
 export function allBox(state: DefaultToolsState): 'all' | 'some' | 'none' {
   const choices = toolRows(state).filter((row) => !row.locked);
   const on = choices.filter((row) => row.on).length;

@@ -154,7 +154,6 @@ export async function readConnectionCiphertext(
 
 export interface ConnectionInput {
   encryptedCredentials: string;
-  /** invariant: the account name, for display on the connectors card. */
   username: string;
   toolAccess: ShareConnection['toolAccess'];
   allowDelete: boolean;

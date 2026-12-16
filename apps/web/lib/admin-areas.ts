@@ -33,10 +33,6 @@ export interface AdminArea {
   label: string;
   detail: string;
   icon: AdminAreaIcon;
-  /**
-   * invariant: pages outside `href` that belong to this area and are reached
-   * from it, so the sidebar keeps the area marked while one is open.
-   */
   under?: string[];
 }
 
@@ -45,10 +41,7 @@ export interface AdminSection {
   areas: AdminArea[];
 }
 
-/**
- * invariant: in the order the sidebar and the Organization page show them. The
- * app menu does not carry them: it has the one Organization link.
- */
+/** invariant: in the order the sidebar and the Organization page show them. */
 export function adminSections(): AdminSection[] {
   const admin = `/admin`;
   return [

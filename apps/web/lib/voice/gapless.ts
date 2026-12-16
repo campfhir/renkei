@@ -28,9 +28,9 @@ export const PIECE_GAP_S = 0.18;
 export const FADE_S = 0.008;
 
 export interface SoundBounds {
-  /** invariant: seconds into the piece where playback starts. */
+  /** invariant: seconds into the piece. */
   offset: number;
-  /** invariant: seconds of it to play. */
+  /** invariant: seconds. */
   duration: number;
 }
 

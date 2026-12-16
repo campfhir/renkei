@@ -66,8 +66,6 @@ export function GlobalShortcuts({
   const pathname = usePathname();
   const [state, dispatch] = useReducer(shortcutsReducer, initialShortcuts);
 
-  // invariant: `timer` is the pause that settles a key which could begin a
-  // longer sequence (`c`, or `c` `h`).
   const typed = useRef<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearTyped = useCallback(() => {

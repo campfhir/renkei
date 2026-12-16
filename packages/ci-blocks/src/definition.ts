@@ -75,9 +75,6 @@ export interface BlockCache {
 
   path: string;
   /**
-   * invariant: files whose contents decide when the cache is stale (GitHub's
-   * key).
-   *
    * example: `package-lock.json`.
    */
   keyFiles: string[];
@@ -93,7 +90,7 @@ export interface BlockDefinition {
   runsOn: BlockRunsOn;
   inputs: BlockInput[];
   variables: BlockVariable[];
-  /** invariant: artifacts an earlier block left, by name. */
+  /** invariant: artifacts by name. */
   consumes: string[];
   produces: BlockArtifact[];
   caches: BlockCache[];
@@ -110,7 +107,6 @@ const IMAGE = /^[a-z0-9][a-z0-9._\-/:@]{0,199}$/;
  * the 4096 they share.
  */
 export const DOCKER_MEMORY = { min: 128, max: 3072 } as const;
-/** invariant: names a host keeps for itself and a block may not shadow. */
 const RESERVED_VARIABLE = /^(BITBUCKET_|GITHUB_|RUNNER_|CI$|HOME$|PATH$|RENKEI_)/;
 /**
  * security: the name excludes `$`, `{` and `}` and is bounded, so each try

@@ -94,18 +94,12 @@ export default function PipelineBuilder({
 }: {
   spaceId: string;
   host: 'bitbucket' | 'github';
-  /** invariant: the branch whose pipeline this is; it is assigned to an environment. */
+  /** invariant: assigned to an environment. */
   branch: string;
-  /**
-   * invariant: an operator is offered making one of the space's blocks a
-   * building block for every space.
-   */
   operator: boolean;
 }) {
   const [state, dispatch] = useReducer(builderReducer, initialBuilder);
   const [assistant, assistantDispatch] = useReducer(assistantReducer, initialAssistant);
-  // invariant: the branch's own pipeline file, when it was not built here
-  // (existing-pipeline.tsx).
   const [existing, existingDispatch] = useReducer(existingReducer, initialExisting);
   const nextId = useRef(0);
   const dock = useAssistantDock();

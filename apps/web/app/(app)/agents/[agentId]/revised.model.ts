@@ -19,7 +19,6 @@ export interface RevisedState {
 
 export type RevisedAction =
   | { type: 'opened' }
-  /** invariant: the draft as its route answered (`GET /api/agents/draft/{id}`). */
   | { type: 'arrived'; answer: unknown }
   | { type: 'closed' }
   | { type: 'saveStarted' }

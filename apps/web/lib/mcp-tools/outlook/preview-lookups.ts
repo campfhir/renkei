@@ -9,10 +9,6 @@ import { enc, withReader, type GraphReader } from '../graph/preview-lookups';
 import { registerPreviewLookups } from '../lookup';
 import { nameKey, strings, text, type Names } from '../previews/card';
 
-/**
- * invariant: how many message subjects a bulk card names before saying "and N
- * more".
- */
 export const BULK_NAMED = 3;
 
 async function messageName(read: GraphReader, messageId: unknown): Promise<Names> {

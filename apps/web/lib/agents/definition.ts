@@ -6,7 +6,6 @@
 
 import type { TriggerDraft } from '@renkei/agents';
 
-/** invariant: the fence info string marking a definition block in markdown. */
 export const AGENT_DEFINITION_FENCE = 'json renkei-agent';
 
 export interface AgentDefinitionInput {

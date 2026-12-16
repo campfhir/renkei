@@ -25,7 +25,6 @@ export interface SpaceView {
   /** why: the page tells the viewer's own artifacts from others' by it. */
   viewerSubject: string;
   files: SpaceArtifactView[];
-  /** invariant: tokens the `always` artifacts take per turn, against the budget. */
   alwaysTokens: { used: number; budget: number };
   memory: {
     summary: string | null;

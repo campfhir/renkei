@@ -18,10 +18,7 @@ import {
 
 const WEB = path.join(import.meta.dirname, '..');
 
-/**
- * invariant: empty until cli.spec.ts builds some into it. The suite's server
- * hands out builds of the renkei command from here (lib/cli/downloads.ts).
- */
+/** invariant: empty until cli.spec.ts builds the renkei command into it. */
 export const E2E_CLI_DIST = path.join(WEB, 'e2e', '.cli-dist');
 
 const OUTBOUND_GUARD = path.join(WEB, 'e2e', 'outbound-guard.mjs');

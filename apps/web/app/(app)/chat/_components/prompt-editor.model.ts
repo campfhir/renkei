@@ -24,7 +24,6 @@ export interface PromptRefineState {
   open: boolean;
   /** invariant: true while an ask waits for the roster, since the dialog asks the moment it opens. */
   queued: boolean;
-  /** invariant: what the editor wants changed or, with no draft, what the prompt is for. */
   guidance: string;
   /** invariant: null before the chat roster has loaded. */
   models: ModelOption[] | null;
@@ -175,7 +174,6 @@ export function editorOpen(state: PromptEditorState): boolean {
   return state.target !== null;
 }
 
-/** invariant: Save needs a title and some text, and no save or rewrite already under way. */
 export function canSave(state: PromptEditorState): boolean {
   return (
     state.title.trim() !== '' && state.body.trim() !== '' && !state.busy && !state.refine.asking
@@ -199,7 +197,6 @@ export function refineHeading(state: PromptEditorState): string {
   return drafting(state) ? 'Draft prompt' : 'Refine prompt';
 }
 
-/** invariant: there is something to work on (a draft, or a description of the prompt) and no ask is under way. */
 export function canRefine(state: PromptEditorState): boolean {
   return !state.refine.asking && (state.body.trim() !== '' || state.refine.guidance.trim() !== '');
 }
@@ -219,18 +216,15 @@ export function refineBody(state: PromptEditorState): {
   };
 }
 
-/** invariant: the text cannot be typed in while a rewrite of it is on its way. */
 export function bodyLocked(state: PromptEditorState): boolean {
   return state.refine.asking;
 }
 
-/** invariant: only an empty title takes the proposal's. */
 export function titleToTake(state: PromptEditorState): string | null {
   const suggested = state.refine.proposal?.title ?? null;
   return suggested && state.title.trim() === '' ? suggested : null;
 }
 
-/** invariant: a proposal that says the same as the draft and has no title to add leaves nothing to take. */
 export function proposalUnchanged(state: PromptEditorState): boolean {
   const proposal = state.refine.proposal;
   return (
@@ -257,12 +251,10 @@ export function guidanceLabel(state: PromptEditorState): string {
     : 'Anything to change? Say what, then try again.';
 }
 
-/** invariant: Accept takes only a finished rewrite that differs from the draft. */
 export function canAccept(state: PromptEditorState): boolean {
   return state.refine.proposal !== null && !state.refine.asking && !proposalUnchanged(state);
 }
 
-/** invariant: said after a rewrite was taken, until it is saved or changed again. */
 export function refinedNote(state: PromptEditorState): string | null {
   return state.accepted !== null && state.body === state.accepted
     ? 'Refined, not saved yet. Save to keep it.'
@@ -287,7 +279,7 @@ export interface QuestionRow {
 
 export interface PromptQuestions {
   rows: QuestionRow[];
-  /** invariant: what in the prompt's variables could not be read, in the parser's words. */
+  /** invariant: in the parser's words. */
   problems: string[];
 }
 

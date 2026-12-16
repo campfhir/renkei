@@ -17,7 +17,7 @@ export type AfterProcessingAction = 'keep' | 'move' | 'delete';
  */
 export interface AfterProcessingValue {
   action: AfterProcessingAction;
-  /** invariant: the destination share for a move; '' means "the source share". */
+  /** invariant: '' means "the source share". */
   shareId: string;
   path: string;
 }

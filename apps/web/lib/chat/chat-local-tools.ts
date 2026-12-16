@@ -116,9 +116,7 @@ export async function chatLocalTools(
   // answerable ("no cards"), and marking one decided writes only the
   // chat's own decision row — the tool refuses under read-only itself.
   tools.push(...widgetStateTools());
-  // invariant: Renkei itself (platform-tools/): links into the app, the person's usage
-  // and preferences up front; spaces, prompt libraries and the
-  // organization's usage behind find_tools. Every chat has them.
+  // invariant: every chat has them.
   tools.push(...(await platformTools(context)));
   return tools;
 }

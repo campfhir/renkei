@@ -22,7 +22,7 @@ import { Spinner } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
 
-/** invariant: the levels this gateway actually writes, in severity order. */
+/** invariant: in severity order. */
 const LEVELS = ['debug', 'info', 'warn', 'error', 'critical'];
 const PAGE_SIZE = 25;
 

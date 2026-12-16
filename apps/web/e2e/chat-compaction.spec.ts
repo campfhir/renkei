@@ -50,9 +50,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 /**
  * why: enough history that a pass has something to fold (compaction.ts keeps
  * 20, folds at least 6).
- *
- * invariant: `summary` scripts the one-shot call that folds the first message,
- * which is the pass's summary.
  */
 async function longHistory(
   request: APIRequestContext,

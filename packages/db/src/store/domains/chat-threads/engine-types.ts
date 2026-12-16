@@ -2,10 +2,7 @@
 
 import type { ChatMessageRecord, ChatTurnRecord } from './types';
 
-/**
- * invariant: the row starts running; `runner` is what a resume needs,
- * JSON-serializable or null.
- */
+/** invariant: the row starts running; `runner` is JSON-serializable or null. */
 export interface ChatTurnInsert {
   chatId: string;
   kind: string;
@@ -16,7 +13,7 @@ export interface ChatTurnInsert {
   sendId?: string | null;
 }
 
-/** invariant: its rows so far, in seq order. */
+/** invariant: `messages` in seq order. */
 export interface SentTurn {
   turnId: string;
   status: string;
@@ -72,7 +69,7 @@ export interface ChatSubagentRunStart {
   llmModelId: string | null;
   provider: string | null;
   model: string | null;
-  /** invariant: a task of the chat's list; null when it was handed none. */
+  /** invariant: null when it was handed none. */
   taskId?: string | null;
   /** invariant: true when its delegating call answered at once and left it working. */
   background?: boolean;

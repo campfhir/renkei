@@ -41,7 +41,6 @@ export interface ImageCardView {
   /** invariant: the picture is in and drawn, so the frame fits it and the file's line shows under it. */
   showPicture: boolean;
   brokenNotice: boolean;
-  /** invariant: done, but no stored file was found for this call. */
   missingNotice: boolean;
 }
 
@@ -49,7 +48,7 @@ export function imageCardView(input: {
   state: ImageCardState;
   animated: boolean;
   hasImage: boolean;
-  /** invariant: what the tool answered; on a failure, the reason. */
+  /** invariant: on a failure, the reason. */
   resultContent: string | null;
   local: ImageCardLocal;
 }): ImageCardView {

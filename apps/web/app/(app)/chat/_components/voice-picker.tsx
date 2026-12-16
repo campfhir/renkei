@@ -30,7 +30,6 @@ import { badgeToneClass, fieldClass } from '@renkei/ui';
 export type PickerSize = 'sm' | 'md';
 
 interface ComboboxProps<T> {
-  /** invariant: the button's label and the list's, and what a screen reader calls it. */
   label: string;
 
   display: ReactNode;
@@ -39,7 +38,6 @@ interface ComboboxProps<T> {
   selectedKey: string | null;
   matches: (item: T, query: string) => boolean;
   renderItem: (item: T, active: boolean) => ReactNode;
-  /** invariant: a control at the row's end that is not the choice (the play button). */
   trailing?: (item: T, active: boolean) => ReactNode;
   onSelect: (item: T) => void;
   placeholder: string;
@@ -314,10 +312,9 @@ export function VoicePicker({
   /** invariant: a voice id; null is the org's default. */
   value: string | null;
   defaultVoice: string;
-  /** invariant: the chosen language; its voices lead the list. */
+  /** invariant: its voices lead the list. */
   locale: string;
   onChange: (voice: VoiceInfo | null) => void;
-  /** invariant: the id of the voice being played right now, if any; its play button shows Stop. */
   previewing: string | null;
 
   onPreview: (voice: VoiceInfo) => void;

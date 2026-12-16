@@ -1,7 +1,7 @@
 /**
  * why: a switch has no words of its own, so `label` says what it switches.
  *
- * invariant: `switchClass` and `switchKnobClass` are the look alone, for a
+ * why: `switchClass` and `switchKnobClass` are the look alone, for a
  * switch drawn on something else.
  */
 

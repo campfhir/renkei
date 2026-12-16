@@ -7,7 +7,7 @@ import { getDataStore } from '@renkei/db';
 import { approvalCount, openCharter, type CharterView } from './charter';
 import type { ProjectView } from './plan';
 
-/** invariant: the version that became the charter in force just now, or null when none did. */
+/** invariant: null when no version became the charter in force just now. */
 export async function settleCharter(
   project: Pick<ProjectView, 'id' | 'sponsors' | 'charterApproval' | 'charters'>
 ): Promise<CharterView | null> {

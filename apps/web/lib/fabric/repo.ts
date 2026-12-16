@@ -73,7 +73,6 @@ export async function resolveRepoSpace(subject: string, ref: string): Promise<Re
   return { space: { ...space, repo: space.repo }, host };
 }
 
-/** invariant: only environments with a branch assigned, each with its first. */
 export async function pipelineEnvironments(
   space: CodeRepoSpace
 ): Promise<{ name: string; branch: string }[]> {
@@ -82,7 +81,6 @@ export async function pipelineEnvironments(
   );
 }
 
-/** invariant: the branch asked for, else the first environment's, else the space's. */
 export async function proposalBase(space: CodeRepoSpace, asked?: string): Promise<string> {
   if (asked?.trim()) return asked.trim();
   const [first] = await pipelineEnvironments(space);

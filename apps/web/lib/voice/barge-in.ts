@@ -31,7 +31,6 @@ export interface AssistantState {
    * to be.
    */
   responding: boolean;
-  /** invariant: the turn is waiting on a permission ask; speech answers it. */
   asking: boolean;
 }
 
@@ -42,9 +41,8 @@ export interface Utterance {
 }
 
 /**
- * invariant: what a listener says without taking the floor. An utterance made
- * only of these is agreement or attention, not an interruption, and under the
- * assistant's voice not a message either.
+ * invariant: an utterance made only of these is agreement or attention, not
+ * an interruption, and under the assistant's voice not a message either.
  */
 const BACKCHANNEL = new Set([
   'yeah',
@@ -104,10 +102,6 @@ export function wordsOf(text: string): string[] {
     .filter((word) => word.length > 0);
 }
 
-/**
- * invariant: how many words a snippet must have before it is compared against
- * the reply as a possible echo.
- */
 const ECHO_MIN_WORDS = 3;
 
 /**

@@ -15,13 +15,12 @@ export type EventStatus = 'queued' | 'processing' | 'processed' | 'skipped' | 'r
 export interface EventRow {
   id: string;
   source: string;
-  /** invariant: the handler namespace the event was handed off to. */
   type: string;
   status: EventStatus;
   attempts: number;
   /** invariant: the email when resolvable, else the raw account hint. */
   user: string | null;
-  /** invariant: ISO instant the delivery was accepted. */
+  /** invariant: an ISO instant. */
   receivedAt: string;
 }
 

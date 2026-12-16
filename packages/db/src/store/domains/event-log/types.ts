@@ -2,10 +2,9 @@ export interface EventLogRecord {
   id: string;
   source: string;
   type: string;
-  /** invariant: the queue status; dead letters report 'failed'. */
+  /** invariant: dead letters report 'failed'. */
   status: string;
   attempts: number;
-  /** invariant: the payload as stored; the caller reads only owner hints from it. */
   payload: unknown;
   createdAt: Date;
 }

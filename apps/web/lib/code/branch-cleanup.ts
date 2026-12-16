@@ -32,7 +32,7 @@ import { chatBranchName } from './spaces';
 export function cleanupRefusal(input: {
   branch: string;
   chatId: string;
-  /** invariant: the space's base branch, never deleted. */
+  /** invariant: never deleted. */
   baseBranch: string | null;
   /** invariant: source branches of the repository's open pull requests. */
   openPullRequestBranches: string[];

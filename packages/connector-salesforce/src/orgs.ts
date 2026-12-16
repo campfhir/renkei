@@ -18,7 +18,7 @@ import { parseMyDomain } from './api';
 import { policyFromSettings, validatePolicy, type DataPolicy } from './policy';
 
 export interface SalesforceOrg {
-  /** invariant: stable and unique among the connectors: what tools, grants and URLs name. */
+  /** invariant: stable and unique among the connectors. */
   key: string;
   name: string;
   /** example: `https://<domain>.my.salesforce.com`. */

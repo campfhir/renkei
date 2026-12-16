@@ -44,9 +44,8 @@ export interface SpaceRow {
   toolSettings?: SpaceToolSettings;
   /** invariant: null on a chat space and on a local code space. */
   repo: SpaceRepo | null;
-  /** invariant: the files are on the person's own machine: no checkout, no sandbox. */
   local: boolean;
-  /** invariant: the base clone on the sandbox worker, once cloned; each chat works in a worktree of it (chats.workspace_id). */
+  /** invariant: set once cloned; each chat works in a worktree of it (chats.workspace_id). */
   workspaceId: string | null;
   /** invariant: null means the space has no model of its own. */
   llmModelId: string | null;

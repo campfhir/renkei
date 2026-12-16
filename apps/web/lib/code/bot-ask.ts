@@ -132,7 +132,6 @@ function briefLine(bot: AskableAgent, grants: BotGrants | null): string {
   return `- ${bot.name} (id ${bot.id}; ${may}${whose})${bot.description ? `: ${bot.description}` : ''}`;
 }
 
-/** invariant: how many bots the brief names. */
 const BRIEF_BOTS = 12;
 
 /**
@@ -175,12 +174,8 @@ export async function codeBotsBrief(input: {
 
 export interface AskBotOptions {
   chat: { id: string; title: string | null; spaceId: string };
-  /** invariant: the bot the person addressed this turn's message to, if they did. */
   addressedAgentId: string | null;
-  /**
-   * invariant: the repository host's connector tools the turn has, on the
-   * asking person's access.
-   */
+  /** invariant: on the asking person's access. */
   host?: {
     defs: LlmToolDef[];
     call(name: string, args: Record<string, unknown>, timeoutMs: number): Promise<McpToolResult>;

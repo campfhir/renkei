@@ -27,13 +27,9 @@ maybe('chat_recall_chats', () => {
   let otherSpaceId = '';
 
   let thisChat = '';
-  /** invariant: a colleague's earlier chat in the same space. */
   let siblingChat = '';
-  /** invariant: my own chat outside any space. */
   let myOtherChat = '';
-  /** invariant: my own chat in another space. */
   let elsewhereChat = '';
-  /** invariant: a chat in the space nothing was ever said in. */
   let emptyChat = '';
 
   const tool = recallTools()[0]!;

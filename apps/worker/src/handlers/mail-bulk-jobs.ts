@@ -38,7 +38,6 @@ import { isRecord } from '@renkei/guards';
 const COMPONENT = 'mailjobs/run';
 
 export const MAX_JOB_MESSAGES = 1_000;
-/** invariant: used when a filter selection names no maxMessages. */
 export const DEFAULT_JOB_MESSAGES = 500;
 /** why: filter expansion pages (100/page), bounded like every other scan here. */
 const EXPANSION_PAGE_BUDGET = 15;

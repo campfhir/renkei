@@ -51,7 +51,6 @@ export function isDirty(state: VoicePrefsFormState): boolean {
   return JSON.stringify(state.prefs) !== JSON.stringify(state.saved);
 }
 
-/** invariant: only the fields changed since the last save. */
 export function voicePatch(state: VoicePrefsFormState): Partial<VoicePrefs> {
   return changedFields(state.saved, state.prefs);
 }

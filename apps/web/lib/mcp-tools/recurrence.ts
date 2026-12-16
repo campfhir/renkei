@@ -63,9 +63,7 @@ export interface RecurrenceInput {
   month?: number;
   /** invariant: the last date it may fall on, YYYY-MM-DD. */
   until?: string;
-  /** invariant: the series stops after this many. */
   occurrences?: number;
-  /** invariant: the first occurrence's date. */
   startDate: CalendarDate;
 }
 
@@ -188,10 +186,7 @@ function blank(value: unknown): boolean {
   return value === undefined || value === null || value === '';
 }
 
-/**
- * invariant: a null `val` means no recurrence was given. `start` is the
- * event's start as the tool received it.
- */
+/** invariant: a null `val` means no recurrence was given. */
 export function parseRecurrenceInput(value: unknown, start: string): RecurrenceInputResult {
   const raw = jsonIfText(value);
   if (blank(raw)) return { ok: true, val: null };

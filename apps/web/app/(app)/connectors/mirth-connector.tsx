@@ -17,7 +17,6 @@ export default function MirthConnector({
   first = true,
 }: {
   instance: ConnectableMirthInstanceView;
-  /** invariant: the first row of its kind carries the tour's anchors. */
   first?: boolean;
 }) {
   return (

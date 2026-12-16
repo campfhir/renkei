@@ -163,10 +163,7 @@ const HOST_SCRIPT = `
 const FONT_CSS =
   'body{font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}';
 
-/**
- * invariant: sits under Tailwind's own layers; the page is white unless the
- * mockup follows a dark theme.
- */
+/** invariant: sits under Tailwind's own layers. */
 const BASE_CSS: Record<MockupTheme, string> = {
   light: `:root{color-scheme:light}html,body{margin:0;background:#fff;color:#111827}${FONT_CSS}`,
   // invariant: the app's own dark surface and text (app/globals.css).
@@ -183,10 +180,7 @@ const DARK_VARIANT_CSS =
 
 const SVG_CSS = 'svg{display:block;max-width:100%;height:auto}';
 
-/**
- * invariant: where the compiled component finds React; the runtime bundle sets
- * it before the component runs.
- */
+/** invariant: the runtime bundle sets it before the component runs. */
 const HOST_GLOBAL = '__RENKEI_MOCKUP__';
 
 const HOST_MODULES: Record<string, string> = {

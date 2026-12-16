@@ -13,7 +13,6 @@ import { named, strings, text } from './card';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const OPAQUE = /^[A-Za-z0-9\-_=]{20,}$/;
 
-/** invariant: a handle rather than wording is a UUID, a bare number, or a long opaque token. */
 export function looksLikeId(value: unknown): boolean {
   const v = text(value);
   if (!v) return false;

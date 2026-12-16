@@ -107,7 +107,6 @@ export interface UserKeyStore {
 }
 
 export interface UserKeyDelegationWrite {
-  /** invariant: the browser session the session rows live and die with. */
   sessionId: string;
   session: { instanceId: string; sealedKey: string }[];
   sessionExpiresAt: Date;
@@ -124,7 +123,6 @@ export interface UserKeyCurrentRecord {
   unlockedUntil: Date | null;
 }
 
-/** invariant: the tables holding values sealed directly under one person's own keys. */
 export type UserKeySealedTable =
   | 'provider_grants'
   | 'mirth_instance_connections'

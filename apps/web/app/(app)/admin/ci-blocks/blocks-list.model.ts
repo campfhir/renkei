@@ -1,7 +1,6 @@
 import { BLOCK_KINDS, type BlockKind } from '@renkei/ci-blocks';
 import { KIND_LABELS } from './block-editor.model';
 
-/** invariant: what GET /api/admin/ci-blocks answers per block. */
 export interface BlockSummaryView {
   id: string;
   key: string;

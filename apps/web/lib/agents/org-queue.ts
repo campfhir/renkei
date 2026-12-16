@@ -8,12 +8,9 @@ import { forceHaltRun } from './force-halt';
 import { isUuid } from '@/lib/uuid';
 
 export const ORG_QUEUE_PAGE_SIZE = 50;
-/** invariant: the most runs one halt request takes: two pages' worth. */
+/** invariant: two pages' worth. */
 export const MAX_ORG_HALT = 100;
-/**
- * invariant: runs one "halt all" request halts; the page asks again until
- * none are left.
- */
+/** invariant: the page asks again until none are left. */
 export const ALL_HALT_BATCH = 200;
 
 export interface OrgQueueRunView {

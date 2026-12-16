@@ -18,7 +18,6 @@ export const ENDED_SHOWN_MS = 24 * 60 * 60 * 1000;
 
 export interface TransfersState {
   rows: TransferView[];
-  /** invariant: the press each row is waiting on the server for. */
   pending: Record<string, TransferAction>;
 
   refused: { id: string; message: string } | null;

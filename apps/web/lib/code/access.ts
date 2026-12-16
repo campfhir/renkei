@@ -42,11 +42,7 @@ export interface CodeSpaceAccess {
   connected: boolean;
   /** invariant: of CODE_SPACE_SCOPES, what the connection does not carry. */
   missingScopes: string[];
-  /**
-   * invariant: the Connectors page's checkbox labels that would supply the
-   * missing scopes: what to tell the person to enable, in the page's own
-   * words.
-   */
+  /** invariant: the Connectors page's checkbox labels that would supply the missing scopes. */
   missingOptions: string[];
   /** invariant: connected, with nothing missing. */
   ok: boolean;
@@ -172,10 +168,6 @@ function joinNames(names: string[]): string {
   return `${quoted.slice(0, -1).join(', ')} and ${quoted[quoted.length - 1]}`;
 }
 
-/**
- * invariant: the host a project's pipeline routes and tools are for:
- * Bitbucket's Pipelines, or GitHub's Actions.
- */
 export type PipelinesHost = typeof ATLASSIAN_BITBUCKET | typeof GITHUB;
 
 /**

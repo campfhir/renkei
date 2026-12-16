@@ -36,22 +36,13 @@ export interface WidgetCard {
    * the state key that is the card's own. The model addresses the card by it.
    */
   id: string;
-  /** invariant: `chat_widget_decisions.state_key`. */
   stateKey: string;
-  /** invariant: the preview tool that produced it. */
   toolName: string;
   toolUseId: string;
-  /** invariant: off its structuredContent; the tool name when that says nothing. */
+  /** invariant: the tool name when its structuredContent says nothing. */
   title: string;
-  /**
-   * invariant: a second line where the payload has one (a subtitle, the
-   * recipients).
-   */
   detail: string;
-  /**
-   * invariant: the receipt already recorded for it; null while it awaits a
-   * decision.
-   */
+  /** invariant: null while it awaits a decision. */
   resolved: WidgetDecisionState | null;
 }
 

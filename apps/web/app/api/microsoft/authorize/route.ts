@@ -1,8 +1,4 @@
 /**
- * invariant: mirrors the WebEx flow: signed-in caller, single-use state
- * carrying the subject, provider recorded so the shared callback knows whose
- * token endpoint to visit.
- *
  * security: the authority is the org's own Entra directory, never `common`:
  * single-org deployment, org accounts only.
  */

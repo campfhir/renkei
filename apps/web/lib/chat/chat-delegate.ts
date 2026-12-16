@@ -77,18 +77,15 @@ const SUB_AGENT_BRIEF = `You are a helper bot working on behalf of an assistant 
 const DISCOVERY_NOTE = `More of the organization's connectors are available than the tools listed: call ${FIND_TOOLS_NAME} with a few words for what you need, or a connector name, and matching tools become callable at once.`;
 
 export interface ChatDelegateSurface {
-  /** invariant: offered up front on the turn. */
   tools: LlmToolDef[];
-  /** invariant: behind find_tools on the turn. */
   discoverable: DiscoverableTool[];
-  /** invariant: the names, among both, that only read. */
   readOnlyTools: ReadonlySet<string>;
   mcp: McpClient | null;
 }
 
 export interface ChatDelegateOptions {
   surface: ChatDelegateSurface;
-  /** invariant: the chat's own local tools for this turn; only the read-only ones are passed on. */
+  /** invariant: only the read-only ones are passed on. */
   localTools: LocalTool[];
 
   models?: SubagentModelChoice[];
@@ -218,8 +215,6 @@ export function chatDelegateTool(options: ChatDelegateOptions): LocalTool | null
         );
       const taskTools = linked ? subagentTaskTools() : [];
       const set = createLocalToolSet([...local, ...taskTools, ...(discovery ? [discovery] : [])]);
-      // invariant: the connector tools callable right now: what was offered up front,
-      // plus what find_tools surfaces as the run goes.
       const connector = new Map(eager.map((tool) => [tool.name, tool]));
       const run = async (
         name: string,

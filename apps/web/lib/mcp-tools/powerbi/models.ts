@@ -333,8 +333,7 @@ export async function registerModelTools(
       let cut = outcome.truncated;
       let room = MAX_ANSWER_CHARS;
       for (const table of outcome.tables) {
-        // invariant: whole rows only. They are dropped from the end until the
-        // table fits what is left.
+        // invariant: whole rows only.
         let rows = table.rows;
         let text = daxTableText({ columns: table.columns, rows });
         while (text.length > room && rows.length > 0) {

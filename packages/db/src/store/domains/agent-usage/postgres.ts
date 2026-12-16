@@ -32,10 +32,6 @@ function bucketsOf<P extends string>(
   };
 }
 
-/**
- * invariant: the buckets are cut on the UTC calendar at `now`; `where` narrows
- * every bucket further.
- */
 function bucketColumns(aggregate: string, prefix: string, now: Date, where?: string) {
   // why: both dates are UTC ones, the row's and the one `now` falls on, so the
   // buckets do not move with the session's zone.

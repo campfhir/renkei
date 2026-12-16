@@ -1,7 +1,6 @@
 import type { ArtifactImpact } from '@/lib/chat/artifact-library';
 import { personName, type Person } from './share-modal.model';
 
-/** invariant: what a delete dialog works from when the impact could not be read. */
 export const NO_IMPACT: ArtifactImpact = { spaces: [], sharedWith: [], chat: null };
 
 export interface DeleteState {

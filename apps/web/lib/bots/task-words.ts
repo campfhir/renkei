@@ -10,7 +10,7 @@
  * security: the name is stored in the clear. What the task was asked in
  * full and what it answered stay sealed with its owner's key.
  *
- * invariant: pure; shared by the bots list, a bot's page and the chat.
+ * invariant: pure.
  */
 
 export function taskSource(triggerKind: string): string {
@@ -65,10 +65,7 @@ export function taskCount(count: number): string {
   return count === 0 ? 'no tasks' : `${count} ${count === 1 ? 'task' : 'tasks'}`;
 }
 
-/**
- * invariant: how much the bot looked at against how much of it became a
- * task; null when it never looked at something and left it.
- */
+/** invariant: null when it never looked at something and left it. */
 export function lookedAtLine(lookedAt: number, tasks: number): string | null {
   if (lookedAt <= tasks) return null;
   const nothing = lookedAt - tasks;

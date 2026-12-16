@@ -29,7 +29,7 @@ import { errorResult, textResult, type LocalTool } from './local-tools';
 /** invariant: read-only, so it never asks. */
 export const TASK_COMPLETE_TOOL = 'task_complete';
 
-/** invariant: how many times one turn nudges the model on before giving up on it. */
+/** invariant: per turn. */
 export const AUTO_MAX_CONTINUES = 20;
 
 export type TaskOutcome = 'done' | 'needs_input';

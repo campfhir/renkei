@@ -66,7 +66,6 @@ describe('verifyIdTokenClaims', () => {
 
   it('rejects an expired token but tolerates small clock skew', () => {
     expect(verifyIdTokenClaims(claims({ exp: NOW - 3600 }), EXPECTED, NOW)).toMatch(/expired/);
-    // invariant: within the leeway window an expired token is still accepted.
     expect(verifyIdTokenClaims(claims({ exp: NOW - 30 }), EXPECTED, NOW)).toBeNull();
   });
 

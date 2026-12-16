@@ -25,10 +25,6 @@ import { dataHandlingOf, type LlmDataHandling } from './data-handling';
 
 export interface ResolvedLlm {
   provider: LlmProvider;
-  /**
-   * invariant: the llm_model_configs row that answered, recorded on run
-   * history.
-   */
   modelConfigId: string;
   providerName: string;
   model: string;
@@ -36,10 +32,7 @@ export interface ResolvedLlm {
   temperature?: number;
   /** invariant: in tokens, when the operator recorded one (settings jsonb). */
   contextWindow?: number;
-  /**
-   * invariant: the operator's statement of where this model's data goes
-   * (settings jsonb); absent means unknown.
-   */
+  /** invariant: absent means unknown. */
   dataHandling?: LlmDataHandling;
   /**
    * why: the tool list never changes mid-chat (see LlmToolDef.deferred). The
@@ -264,10 +257,7 @@ export interface ResolvedImageModel {
  * `modelConfigId` or, with null, the first one the org has. Never a chat model:
  * a row is an image model only when its API surface is an image one.
  */
-/**
- * invariant: `settings.fluxOptions` is BFL's advanced knobs; ranges are
- * enforced where they are sent.
- */
+/** invariant: ranges are enforced where they are sent. */
 function fluxOptionsOf(row: ModelRow): ImageModelConfig['fluxOptions'] {
   const settings: { fluxOptions?: unknown } =
     typeof row.settings === 'object' && row.settings !== null && !Array.isArray(row.settings)

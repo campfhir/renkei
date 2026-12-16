@@ -30,12 +30,10 @@ export interface WebexWebhookEvent {
   type: string;
   resource: string;
   event: string;
-  /** invariant: the resource's id; for messages, the message id to fetch. */
   dataId: string;
   roomId: string | null;
   personId: string | null;
   personEmail: string | null;
-  /** invariant: the raw webhook `data` object, kept whole on the event row. */
   data: Record<string, unknown>;
 }
 

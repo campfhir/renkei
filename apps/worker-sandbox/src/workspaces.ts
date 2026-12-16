@@ -131,10 +131,7 @@ export interface ExecIdentity {
   gid: number;
 }
 
-/**
- * invariant: the key domain uids derive under; set once at boot
- * (configureExecDomain).
- */
+/** invariant: set once at boot (configureExecDomain). */
 let execDomain = 'renkei';
 
 export function configureExecDomain(domain: string): void {
@@ -147,7 +144,6 @@ export function identityFor(target: { subject: string }): ExecIdentity | null {
   return { uid, gid: uid };
 }
 
-/** invariant: the key is persisted on the row. */
 export function newWorkspaceStorageKey(subject: string): string {
   return join(subjectSegmentOf(subject), randomUUID());
 }
@@ -265,7 +261,6 @@ export interface RunResult {
   signal: string | null;
   stdout: string;
   stderr: string;
-  /** invariant: the wall-clock limit fired and the process tree was killed. */
   timedOut: boolean;
   /**
    * invariant: this worker was told to stop (interruptRunningProcesses) while
@@ -273,7 +268,6 @@ export interface RunResult {
    * through no fault of its own, and can be run again.
    */
   interrupted: boolean;
-  /** invariant: a stream grew past STREAM_CAP_BYTES and the rest was dropped. */
   truncated: boolean;
   durationMs: number;
 }
@@ -330,10 +324,7 @@ export interface RunInput {
    */
   env: Record<string, string>;
   timeoutMs: number;
-  /**
-   * invariant: set by this worker for one call (git plumbing); they win over
-   * the caller's.
-   */
+  /** invariant: they win over the caller's. */
   extraEnv?: Record<string, string>;
   /**
    * security: the delegate's git proxy (docs/delegate-key-design.md), as
@@ -738,10 +729,7 @@ export interface CloneInput {
   branch: string;
   /** invariant: 0 means the whole history. */
   depth: number;
-  /**
-   * invariant: directories to keep in the working tree (`--sparse`, cone
-   * mode); empty means all of it.
-   */
+  /** invariant: directories (`--sparse`, cone mode); empty means all of it. */
   sparsePaths?: string[];
 }
 
@@ -1153,7 +1141,7 @@ function uploadPartialPath(storageKey: string, relativePath: string): string {
  */
 const UPLOAD_PARTIAL_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** invariant: the partial's length, 0 when there is none. */
+/** invariant: 0 when there is none. */
 export async function uploadPartialLength(
   storageKey: string,
   relativePath: string
@@ -1485,10 +1473,6 @@ export function relativeTo(dir: string, path: string): string {
 
 let debugEnabled = false;
 
-/**
- * invariant: the organization's "workspace debug logging" setting, as index.ts
- * last read it.
- */
 export function setDebugEnabled(enabled: boolean): void {
   debugEnabled = enabled;
 }

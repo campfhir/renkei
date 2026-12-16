@@ -431,7 +431,6 @@ function withoutTrailingSlashes(value: string): string {
 }
 
 export function createHttpStoreTransport(options: {
-  /** invariant: the orchestrator's address as the sandbox reaches it. */
   url: string;
   sandboxId: string;
   sandboxKey: string;

@@ -125,10 +125,9 @@ export interface ActOutcomeDescriptor {
    */
   short: string;
   /**
-   * invariant: how repeats of this act inside one run are reported. Absent,
-   * every call is its own notification, which is right for an act that names
-   * a distinct thing each time: forty comments on forty issues are forty
-   * links a person may want.
+   * invariant: absent, every call is its own notification, which is right
+   * for an act that names a distinct thing each time: forty comments on
+   * forty issues are forty links a person may want.
    *
    * why: 'run' is for a batch. One call already acts on up to a thousand
    * things, so a loop that starts thirteen of them (one per sender, one per
@@ -151,10 +150,7 @@ export interface ResolvedAct {
   url: string | null;
   /** invariant: false when this came from the generic path. */
   curated: boolean;
-  /**
-   * invariant: the descriptor's batch rule (see
-   * `ActOutcomeDescriptor.coalesce`); null for an act reported once per call.
-   */
+  /** invariant: null for an act reported once per call. */
   coalesce: 'run' | null;
 }
 

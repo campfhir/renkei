@@ -97,7 +97,6 @@ const COUNT: Record<CountTone, string> = {
   neutral: 'bg-gray-900 text-white dark:bg-gray-100 dark:text-gray-900',
 };
 
-/** invariant: a count is a number on a solid dot: how many are unread, waiting, changed. */
 export function countClass(tone: CountTone = 'blue'): string {
   return `rounded-full px-1.5 text-[10px] leading-4 font-semibold ${COUNT[tone]}`;
 }
@@ -110,7 +109,7 @@ export function Count({ tone = 'blue', className, ...rest }: CountProps) {
   return <span className={cx(countClass(tone), className)} {...rest} />;
 }
 
-/** invariant: a chip is a pill that is pressed: a filter, a suggestion, "show more". On a <button> or a link. */
+/** invariant: on a <button> or a link. */
 export function chipClass(): string {
   return 'rounded-full border border-gray-300 px-2.5 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-300 dark:hover:bg-gray-800';
 }

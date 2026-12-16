@@ -115,7 +115,7 @@ export function detailRows(hit: {
   refId: string;
   distance: number;
   metadata: Record<string, unknown>;
-  /** invariant: the LLM-extracted search terms, present only when enrichment ran for this item. */
+  /** invariant: present only when enrichment ran for this item. */
   keywords?: readonly string[];
 }): DetailRow[] {
   const rows: DetailRow[] = [

@@ -133,10 +133,7 @@ export function previewAddresses(
       basePath?: string | boolean | null;
     }>;
   },
-  /**
-   * invariant: the organization's preview host (preview-host.ts); '' serves
-   * previews on the app's origin.
-   */
+  /** invariant: '' serves previews on the app's origin. */
   previewHost = ''
 ): PreviewAddresses {
   const base = previewHost ? previewHostBase(previewHost) : origin.replace(/\/$/, '');

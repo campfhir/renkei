@@ -6,9 +6,8 @@
 export interface PreviewEntry {
   name: string;
   status: 'starting' | 'running' | 'exited';
-  /** invariant: the address a signed-in member opens. */
   url: string;
-  /** invariant: the share link, when the preview is public. */
+  /** invariant: null unless the preview is public. */
   publicUrl: string | null;
 }
 
@@ -17,10 +16,7 @@ export interface CodeChatPreviewsState {
 }
 
 export type CodeChatPreviewsAction =
-  /**
-   * invariant: the list as the server answered it; an unreadable answer leaves
-   * the menu empty.
-   */
+  /** invariant: an unreadable answer leaves the menu empty. */
   { type: 'loaded'; previews: PreviewEntry[] } | { type: 'cleared' };
 
 export const initialCodeChatPreviews: CodeChatPreviewsState = { previews: [] };

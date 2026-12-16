@@ -34,13 +34,10 @@ import { startSpaceClone, type CodeOutcome } from './spaces';
 import { codeSpaceTarget } from './scope';
 import { ensureChatWorktree } from './worktree';
 
-/** invariant: how long a clone is waited on before it is given up on for now. */
 export const CLONE_WAIT_MS = 5 * 60_000;
 export const CLONE_POLL_MS = 2_000;
-/** invariant: how often a wake that found the chat mid-turn tries again, and for how long. */
 const WAKE_RETRY_MS = 5_000;
 const WAKE_RETRY_FOR_MS = 10 * 60_000;
-/** invariant: how long a chat that was just found ready is not asked about again on open. */
 const READY_MEMORY_MS = 60_000;
 
 export type Actor = { subject: string; origin?: string };
@@ -52,9 +49,8 @@ function sleep(ms: number): Promise<void> {
 }
 
 /**
- * invariant: polled while `cloning`, up to the deadline. Null when the
- * checkout disappeared from the worker meanwhile; still `cloning` when the
- * deadline passed first.
+ * invariant: null when the checkout disappeared from the worker meanwhile;
+ * still `cloning` when the deadline passed first.
  */
 export async function awaitClone(
   target: Target,
@@ -233,12 +229,10 @@ function registry(): Registry {
   return globalThis.__renkeiCheckoutRegistry;
 }
 
-/** invariant: test-only. */
 export function resetCheckoutRegistryForTests(): void {
   globalThis.__renkeiCheckoutRegistry = undefined;
 }
 
-/** invariant: the first line of the thread's note, which is what a woken turn is told. */
 export function checkoutWakeText(repoFullName: string, outcome: CheckoutPreparation): string {
   if (outcome.ok) {
     return (
@@ -263,19 +257,13 @@ async function alreadyReady(space: SpaceRow, chat: Chat): Promise<boolean> {
   return ready;
 }
 
-/**
- * invariant: joins a preparation already running for the chat in this
- * process. When it settles, a wake left by a turn that arrived first is
- * delivered: a note turn opened as the person, retried for a while if the
- * chat is mid-turn.
- */
 export function startCheckoutPreparation(input: {
   chatId: string;
   subject: string;
   origin?: string;
   /** invariant: the default goes through start-turn. */
   open?: OpenWakeTurn;
-  /** invariant: test-only. How long a wake waits before trying again when the chat is mid-turn. */
+  /** invariant: test-only. */
   retryMs?: number;
 }): Promise<CheckoutPreparation | null> {
   const reg = registry();

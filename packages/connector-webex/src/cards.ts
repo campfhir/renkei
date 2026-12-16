@@ -18,7 +18,7 @@ export const CARD_INPUT_NOTE = 'note';
 
 export interface PushCardInput {
   messageId: string;
-  /** invariant: the thread root the capture confirmation lands under; cosmetic only. */
+  /** invariant: cosmetic only. */
   replyTo?: string;
 }
 

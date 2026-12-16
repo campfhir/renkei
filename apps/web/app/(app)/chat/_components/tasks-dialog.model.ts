@@ -128,7 +128,6 @@ export function taskActions(
   return [...(openBelow ? [] : (['complete'] as const)), 'cancel', 'delete'];
 }
 
-/** invariant: any action in flight holds every button. */
 export function actionBusy(state: TasksDialogState): boolean {
   return state.pending !== null;
 }

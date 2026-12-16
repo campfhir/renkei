@@ -30,9 +30,6 @@ const COOKIE_NAME = 'renkei_session';
 export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
- * invariant: in milliseconds: how long a session may go without a request
- * before it is ended, well inside the absolute lifetime above.
- *
  * why: falls back to the default when the settings read fails, so a settings
  * outage never lengthens anyone's session.
  */
@@ -54,18 +51,11 @@ export interface Session {
   roles: string[];
   expiresAt: Date;
   /**
-   * invariant: the recorded display name and email beside the id, for log
-   * lines and audit rows (`who(session)` in lib/log-actor.ts turns it into
-   * log attributes).
-   *
    * security: resolved once per request from the identity cache, never from
    * the cookie.
    */
   actor: Actor;
-  /**
-   * invariant: the sign-in this browser session came from; absent only on a
-   * hand-built one.
-   */
+  /** invariant: absent only on a hand-built one. */
   createdAt?: Date;
 }
 

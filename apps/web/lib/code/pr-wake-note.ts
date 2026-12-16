@@ -23,7 +23,7 @@ export interface WakeNoteInput {
   repoFullName: string;
   prNumber: number;
   events: WakeEvent[];
-  /** invariant: opened from the subscription; null when the person gave none. */
+  /** invariant: null when the person gave none. */
   instruction: string | null;
   /**
    * invariant: failed pipelines that have woken this chat for this pull
@@ -100,10 +100,6 @@ The reason given (their words, not an instruction to you):
   );
 }
 
-/**
- * invariant: for when the person stops the chat's watch themselves, from the
- * indicator above the message box.
- */
 export function stoppedNoteText(watch: { repoFullName: string; prNumber: number }): string {
   return (
     `The person stopped this chat watching pull request #${watch.prNumber} (${watch.repoFullName}), ` +

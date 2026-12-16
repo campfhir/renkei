@@ -30,7 +30,6 @@ export type OnBaseClientError =
   | { kind: 'unconfigured' }
   /** invariant: the worker could not be reached, or answered garbage. */
   | { kind: 'unreachable'; message: string }
-  /** invariant: the worker refused or failed the operation; `type` is the worker's tag. */
   | { kind: 'op'; type: string; message: string | undefined; status: number };
 
 export type OnBaseClientResult<T> = { ok: true; val: T } | { ok: false; err: OnBaseClientError };
@@ -39,7 +38,6 @@ export type OnBaseClientResult<T> = { ok: true; val: T } | { ok: false; err: OnB
 export interface WireApiResponse {
   status: number;
   contentType: string | null;
-  /** invariant: the raw response text; JSON when the API answered JSON. */
   body: string;
 }
 
@@ -146,7 +144,7 @@ async function callJson(op: string, body: unknown): Promise<OnBaseClientResult<u
 }
 
 export async function obDiscover(input: {
-  /** invariant: 'onbase' (default) or 'onbase-admin': which connector's IdP issuer. */
+  /** invariant: 'onbase' (default) or 'onbase-admin'. */
   connector?: string;
   issuer?: string;
   allowInsecureHttp?: boolean;
@@ -173,12 +171,9 @@ export async function obDiscover(input: {
 }
 
 export async function obApi(input: {
-  /** invariant: 'onbase' (default) or 'onbase-admin': which connector's config/session. */
+  /** invariant: 'onbase' (default) or 'onbase-admin'. */
   connector?: string;
   /**
-   * invariant: the delegate opens this person's grant on the named
-   * connector and attaches the access token.
-   *
    * security: the worker also keys the OnBase session cookie on it for the
    * `onbase` connector, so one person's session is never shared with
    * another's.
@@ -208,7 +203,6 @@ export async function obApi(input: {
 
 export async function obContent(input: {
   connector?: string;
-  /** invariant: whose grant, and the worker's session key (see obApi). */
   subject: string;
   path: string;
   accept?: string;
@@ -227,9 +221,8 @@ export async function obContent(input: {
 }
 
 export async function obPutBytes(input: {
-  /** invariant: 'onbase' (default) or 'onbase-admin': whose grant the delegate opens. */
+  /** invariant: 'onbase' (default) or 'onbase-admin'. */
   connector?: string;
-  /** invariant: whose grant, and the worker's session key (see obApi). */
   subject: string;
   uploadId: string;
   filePart: number;

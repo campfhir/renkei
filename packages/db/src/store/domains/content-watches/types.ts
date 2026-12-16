@@ -118,13 +118,12 @@ export interface ContentWatchSyncState {
   lastError: string | null;
 }
 
-/** invariant: `accountId` is the provider account whose grant the worker polls with. */
 export interface ContentWatchOwner {
   subject: string;
   accountId: string;
 }
 
-/** invariant: the scope is the one a metadata key names; null when a row has none. */
+/** invariant: `scope` is null when a row has none. */
 export interface ContentWatchScopeCount {
   scope: string | null;
   objects: number;

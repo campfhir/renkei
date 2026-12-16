@@ -28,12 +28,12 @@ export interface SummaryPeriod {
   end: string;
   /** example: "today", "yesterday", "the last 7 days", as a person would say it. */
   label: string;
-  /** invariant: IANA zone the bounds were computed in; "today" is meaningless without it. */
+  /** invariant: IANA zone the bounds were computed in. */
   timeZone: string;
 }
 
 export interface SummarySection {
-  /** invariant: capability key, so the orchestrator can report what it skipped and why. */
+  /** invariant: capability key. */
   connector: string;
   /** example: "Calendar", "Unread mail", "Sprint", what a reader would call it. */
   label: string;
@@ -42,17 +42,15 @@ export interface SummarySection {
   /** invariant: short factual lines. The model turns these into prose; keep them terse. */
   lines: string[];
   /**
-   * invariant: longer material (email bodies, meeting transcripts), already
-   * capped by the collector.
+   * invariant: already capped by the collector.
    *
    * why: separate from `lines` so the orchestrator can drop it first when a
    * summary is too large, without losing the skeleton.
    */
   detail?: string;
   /**
-   * invariant: what was left out, in words. Anything a collector truncates it
-   * must say here: a model told "12 unread" and shown 5 will otherwise
-   * describe those 5 as the lot.
+   * invariant: anything a collector truncates it must say here: a model told
+   * "12 unread" and shown 5 will otherwise describe those 5 as the lot.
    */
   omitted?: string;
 }

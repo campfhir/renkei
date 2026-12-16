@@ -20,11 +20,10 @@ export interface ServicesState {
   /** invariant: null until the first read answers. */
   view: ServicesView | null;
   loadError: string | null;
-  /** invariant: the last change the worker refused. */
   error: string | null;
   busy: boolean;
   draft: StartDraft | null;
-  /** invariant: the service just started from here, named until the next change. */
+  /** invariant: named until the next change. */
   started: string | null;
 }
 
@@ -46,7 +45,6 @@ export type ServicesAction =
   | { type: 'sent' }
   /** invariant: a refused change leaves the form as it was. */
   | { type: 'failed'; error: string }
-  /** invariant: `name` is what the worker called it. */
   | { type: 'startDone'; name: string | null }
   | { type: 'stopDone' };
 
@@ -144,7 +142,7 @@ export function serviceStatusPill(status: WireService['status']): {
   return { tone, label: status.charAt(0).toUpperCase() + status.slice(1) };
 }
 
-/** invariant: a namespace's `/*` is left open to type into. */
+/** why: a namespace's `/*` is left open to type into. */
 export function imageSuggestion(pattern: string): string {
   return pattern.endsWith('/*') ? pattern.slice(0, -1) : pattern;
 }
@@ -218,7 +216,6 @@ export function tailQuery(since: string | null): string {
   return since ? `?since=${encodeURIComponent(since)}` : '?lines=200';
 }
 
-/** invariant: a read that brought nothing keeps the cursor before it. */
 export function nextCursor(previous: string | null, fresh: WireServiceLogEntry[]): string | null {
   return fresh.length ? fresh[fresh.length - 1]!.at : previous;
 }

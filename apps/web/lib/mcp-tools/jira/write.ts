@@ -110,10 +110,6 @@ export interface ExtraFields {
   labels: Record<string, string>;
   /** why: field id -> valid options, for refusal messages the caller can act on. */
   hints: Record<string, string>;
-  /**
-   * invariant: values that never reached a request: unresolvable names, bad
-   * formats.
-   */
   unwritten: UnwrittenField[];
 }
 
@@ -236,10 +232,6 @@ export async function recordUnwritten(
   }
 }
 
-/**
- * invariant: how long a value may run, in characters, before the reply and the
- * comment truncate it.
- */
 const PREVIEW_CHARS = 300;
 
 /**

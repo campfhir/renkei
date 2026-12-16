@@ -12,10 +12,7 @@
  */
 
 export const E2E_WORKERS = 4;
-/**
- * invariant: one per worker on a build, one dev server for them all. Every
- * worker inherits what decides it.
- */
+/** invariant: every worker inherits what decides it. */
 export const APP_SERVERS = !process.env.E2E_PREBUILT && !process.env.CI ? 1 : E2E_WORKERS;
 /** why: E2E_APP_PORT moves them, so several checkouts can each run their own. */
 export const APP_PORT_BASE = Number(process.env.E2E_APP_PORT ?? 3100);
@@ -65,7 +62,6 @@ export const SANDBOX_STUB_URL = `http://127.0.0.1:${SANDBOX_STUB_PORT}`;
 export const LLM_STUB_PORT = Number(process.env.E2E_LLM_STUB_PORT ?? 8094);
 export const LLM_STUB_BASE_URL = `http://127.0.0.1:${LLM_STUB_PORT}/v1`;
 export const LLM_STUB_REPLY = 'The stub model finished the work.';
-/** invariant: what the stand-in model says of a picture it is asked to digest. */
 export const LLM_STUB_PICTURE = 'A picture the stub model looked at.';
 /**
  * why: fixed, so setup.spec.ts can present the right one and a wrong one. An

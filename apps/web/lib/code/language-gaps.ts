@@ -33,9 +33,8 @@ export type LanguageGapReason = 'no_server' | 'not_installed';
 const AVAILABILITY_TTL_MS = 60_000;
 
 /**
- * invariant: the key an operator groups by. It is the whole name when the
- * file has no extension (`Makefile`, `Dockerfile`) or is all extension
- * (`.bashrc`).
+ * invariant: the whole name when the file has no extension (`Makefile`,
+ * `Dockerfile`) or is all extension (`.bashrc`).
  */
 export function extensionOf(path: string): string {
   const name = path.slice(path.lastIndexOf('/') + 1).toLowerCase();

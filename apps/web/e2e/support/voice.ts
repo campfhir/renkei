@@ -402,11 +402,6 @@ export async function mockVendor(
      * been queued over it).
      */
     replyWhen?: Promise<void>;
-    /**
-     * invariant: what the recognizer says the utterance was when asked which
-     * language it was in (`?detect=1`), a moment after the quick answer
-     * in the set language has already gone out as a message.
-     */
     heard?: { locale: string; text: string };
   } = {}
 ): Promise<void> {

@@ -18,7 +18,6 @@ import { getOrgSettings } from '@renkei/settings';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { idpGroupsFor } from '@/lib/identity';
 
-/** invariant: the org's rule keys, and this caller's share of them. */
 export interface AudienceResolution {
   restrictedConnectors: string[];
   allowedConnectors: string[];

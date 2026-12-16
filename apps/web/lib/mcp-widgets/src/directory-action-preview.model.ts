@@ -6,7 +6,7 @@ export type GroupTone = 'add' | 'remove' | 'muted';
 export interface FieldRow {
   label: string;
   value: string;
-  /** invariant: the value before this change, shown as "was: …"; absent when unchanged or unknown. */
+  /** invariant: absent when unchanged or unknown. */
   oldValue?: string;
 }
 
@@ -34,7 +34,6 @@ export interface DirectoryPreview {
 
   action: { label: string; chipClass: string } | null;
   person: Person | null;
-  /** invariant: copy-group-membership's source account, with what it is to this action. */
   secondaryPerson: (Person & { label: string }) | null;
   fields: FieldRow[];
   secret: { label: string; value: string; note: string } | null;
@@ -46,7 +45,6 @@ export interface DirectoryPreview {
   confirmArgs: Record<string, unknown>;
 }
 
-/** invariant: the tool failed or named nothing to confirm, so the card can only report it. */
 export interface BrokenPreview {
   ok: false;
   title: string;
@@ -101,7 +99,6 @@ function groupLists(value: unknown): GroupList[] {
   });
 }
 
-/** invariant: `errorText` is the result's own text, which is what a failed preview says went wrong. */
 export function readPreview(
   structuredContent: unknown,
   isError: boolean,
@@ -208,7 +205,6 @@ export function cancelOutcome(preview: Pick<DirectoryPreview, 'title'>): {
   };
 }
 
-/** invariant: how long the copy button says what happened before it reads Copy again. */
 export const COPY_FEEDBACK_MS = 1500;
 
 export type CopyState = 'idle' | 'copied' | 'refused';

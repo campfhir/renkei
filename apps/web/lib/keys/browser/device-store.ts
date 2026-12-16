@@ -19,7 +19,6 @@ import { clientLogger } from '@/lib/client-logger';
 
 const DB_NAME = 'renkei-keys';
 const STORE = 'keys';
-/** invariant: holds the delegate instance keys this browser has sealed to, and the signing keys it accepts lists from. */
 const TRUST_STORE = 'trust';
 const VERSION = 2;
 /**
@@ -37,7 +36,6 @@ interface StoredKey {
   deviceKey: CryptoKey;
   iv: Uint8Array<ArrayBuffer>;
   wrapped: Uint8Array<ArrayBuffer>;
-  /** invariant: true once the key has been shown and the person confirmed they saved it. */
   acknowledged: boolean;
 }
 

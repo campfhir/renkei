@@ -16,10 +16,6 @@ import type { MirthPermission } from './permissions';
 export interface MirthInstanceSummary {
   id: string;
   name: string;
-  /**
-   * invariant: a free-text label ('dev', 'prod', 'site-a') the tools show to
-   * tell instances apart.
-   */
   environment: string;
   /**
    * invariant: origin plus optional path prefix, no trailing slash; the REST
@@ -37,7 +33,6 @@ export interface MirthInstanceSummary {
 export interface InstanceConnection {
   /** invariant: display only, never a secret. */
   username: string;
-  /** invariant: what the LLM tools may attempt here; see permissions.ts. */
   permissions: MirthPermission[];
 }
 

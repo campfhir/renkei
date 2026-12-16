@@ -25,9 +25,9 @@ export { WEBEX_BOT_CONNECTOR };
 
 export interface WebexBot {
   token: string;
-  /** invariant: what the bot is called in WebEx, recorded when the token was saved. */
+  /** invariant: recorded when the token was saved. */
   displayName: string | null;
-  /** invariant: the bot's own address (…@webex.bot), recorded when the token was saved. */
+  /** invariant: recorded when the token was saved. */
   email: string | null;
 }
 
@@ -66,7 +66,7 @@ export async function getWebexBot(): Promise<WebexBot | null> {
   }
 }
 
-/** invariant: null when the org has no bot. This is the `bot` sendNoteToPerson takes. */
+/** invariant: null when the org has no bot. */
 export async function webexBotClient(
   lane: 'interactive' | 'background' = 'interactive'
 ): Promise<WebexClient | null> {

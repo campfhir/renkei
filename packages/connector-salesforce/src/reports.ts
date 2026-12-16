@@ -27,9 +27,9 @@ function text(value: unknown): string {
 }
 
 export interface ReportGroupRow {
-  /** invariant: row grouping labels, outermost first. */
+  /** invariant: outermost first. */
   down: string[];
-  /** invariant: column grouping labels, set for matrix reports only. */
+  /** invariant: set for matrix reports only. */
   across?: string[];
   /** example: aggregate label to formatted value, "Sum of Amount" to "$1,200.00". */
   values: Record<string, string>;

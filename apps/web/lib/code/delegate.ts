@@ -144,19 +144,17 @@ export interface SubagentCheckout {
   tools: LocalTool[];
 
   branch: string;
-  /** invariant: the chat's branch it started from. */
   from: string;
   /**
    * invariant: what was left uncommitted is kept as a commit on the branch,
-   * and the branch outlives the worktree. The answer is what the orchestrator
-   * needs to know to bring the work in.
+   * and the branch outlives the worktree.
    */
   close(context: LocalToolContext): Promise<string>;
 }
 
 /**
- * invariant: a string answer says why there is no worktree; the sub-agent
- * then works in the chat's checkout.
+ * invariant: when there is no worktree, the sub-agent works in the chat's
+ * checkout.
  */
 export type OpenSubagentCheckout = (
   context: LocalToolContext,
@@ -218,11 +216,7 @@ export interface DelegateOptions {
   checkout?: OpenSubagentCheckout;
 }
 
-/**
- * invariant: `tools` is the full code_* set for the space. The sub-agent gets
- * it minus what is withheld, and only the read-only part when the task says
- * so.
- */
+/** invariant: `tools` is the full code_* set for the space. */
 export function codeDelegateTool(tools: LocalTool[], options: DelegateOptions = {}): LocalTool {
   const forSubagent = (all: LocalTool[]) =>
     all

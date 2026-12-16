@@ -89,10 +89,9 @@ export function visibleRows(
 
 export interface TablePage {
   rows: (readonly TableCell[])[];
-  /** invariant: the page actually shown: the last one, when the state asks for one past it. */
+  /** invariant: the last one, when the state asks for one past it. */
   page: number;
   pages: number;
-  /** invariant: how many rows the search kept, of all of them. */
   matching: number;
   /** example: "1–25 of 312". */
   range: string;

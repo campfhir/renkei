@@ -26,10 +26,7 @@ export interface ConnectorEndpoint {
   connectorName: string;
   transport: string;
   enabled: boolean;
-  /**
-   * invariant: the address a person would recognise, or '' when the type has
-   * none (JavaScript).
-   */
+  /** invariant: '' when the type has no address (JavaScript). */
   endpoint: string;
   /** why: every scalar the connector's properties hold, for matching. */
   values: string[];

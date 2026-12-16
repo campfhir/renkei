@@ -95,7 +95,6 @@ export function verifyClientSecret(
   return compare(storedHash, hash(presentedSecret)) ? 'ok' : 'mismatch';
 }
 
-/** invariant: advertised in server metadata as the auth methods the token endpoint accepts. */
 export const SUPPORTED_TOKEN_ENDPOINT_AUTH_METHODS = [
   'client_secret_basic',
   'client_secret_post',

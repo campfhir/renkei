@@ -115,7 +115,6 @@ export function requestBody(state: SizeRequestState): { requestedBytes: number; 
   return { requestedBytes: state.wanted * GB, reason: state.reason };
 }
 
-/** invariant: a waiting request replaces the form. */
 export function dialogShown(state: SizeRequestState, request: SizeRequestSummary | null): boolean {
   return state.open && request?.status !== 'pending';
 }

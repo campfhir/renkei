@@ -488,9 +488,6 @@ export interface RecordLlmCallInput {
   cacheReadInputTokens?: number;
   cacheWriteInputTokens?: number;
   /**
-   * invariant: the provider and model name as resolved for this call, plus
-   * the config row that answered (migration 098).
-   *
    * why: the name is what costs are read against. A config row can be
    * re-pointed at another model later, the name on the row cannot.
    */

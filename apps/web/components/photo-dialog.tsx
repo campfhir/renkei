@@ -57,20 +57,13 @@ export default function PhotoDialog({
   current: string | null;
   /** invariant: where the photo is sent (PUT) and taken away (DELETE). */
   endpoint: string;
-  /**
-   * invariant: drawn where the photo goes while there is none: the face's
-   * letters.
-   */
   placeholder: ReactNode;
   onClose: () => void;
   onChanged: () => void;
 }) {
   const [state, dispatch] = useReducer(photoDialogReducer, current, initPhotoDialog);
   const picker = useRef<HTMLInputElement>(null);
-  /**
-   * invariant: the shrunk picture waiting to be saved; the state holds only
-   * its preview's address.
-   */
+  /** invariant: the state holds only its preview's address. */
   const waiting = useRef<Blob | null>(null);
   const preview = useRef<string | null>(null);
   useEffect(

@@ -22,9 +22,7 @@ export default function WebexUserConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the opt-in all-spaces webhook: agents fire from every space they're in. */
   allSpaces: boolean;
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   priorScopes: string[] | null;
 }) {

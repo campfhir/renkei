@@ -14,7 +14,6 @@ import { isSleep } from './tasks/graph';
 import { listTasks } from './tasks/store';
 import { getTaskWait } from './tasks/wake';
 
-/** invariant: how long a failed background sub-agent stays worth pointing at. */
 export const BACKGROUND_FAILED_WINDOW_MS = 24 * 60 * 60 * 1000;
 const TITLE_MAX = 120;
 

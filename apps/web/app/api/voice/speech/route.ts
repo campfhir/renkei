@@ -75,7 +75,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   // why: raw samples are playable from the first chunk, for the piece the
   // person is waiting on (lib/voice/speech-queue.ts); MP3 for the rest.
   const format: SpeechFormat = body.format === 'pcm' ? 'pcm' : 'mp3';
-  // invariant: a catalog that cannot be read leaves the voice as asked.
   const catalog = await listVoicesCached(resolved);
   const voice = catalog.ok
     ? voiceForLocale(catalog.val, asked, resolved.config.defaultVoice, locale)

@@ -2,7 +2,6 @@ import { getPublicBaseUrl } from '@renkei/settings';
 import { ROLE_OPERATOR } from '@/lib/access';
 import type { LocalToolContext } from '../local-tools';
 
-/** invariant: the "connector" find_tools lists the deferred platform tools under. */
 export const PLATFORM_CONNECTOR = 'renkei';
 
 export const PLATFORM_LABEL = 'Renkei itself';

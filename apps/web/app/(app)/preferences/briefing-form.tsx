@@ -40,10 +40,7 @@ export default function BriefingForm({
   initial: BriefingPrefs;
   /** invariant: only the person's connectors that offer a summary. */
   sources: BriefingSourceOption[];
-  /**
-   * invariant: the organization has turned briefings off; what is chosen here
-   * waits until it turns them on.
-   */
+  /** invariant: what is chosen here waits until the organization turns briefings on. */
   offForEveryone?: boolean;
 }) {
   const [state, dispatch] = useReducer(briefingFormReducer, initial, initBriefingForm);

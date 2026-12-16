@@ -28,7 +28,6 @@ export async function POST(request: NextRequest): Promise<Response> {
   return NextResponse.json({ ok: true, jobId }, { status: 202 });
 }
 
-/** invariant: lists the person's live jobs, and finished ones not yet closed. */
 export async function GET(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;

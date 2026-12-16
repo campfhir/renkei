@@ -3,7 +3,6 @@ import type { DB } from '../../../db.types';
 import { actionableItemFromRow, itemPatchValues, newItemValues } from './record';
 import type { ActionableItemStore } from './types';
 
-/** invariant: tenant-wide (no owner) or the subject's own. */
 function visibleTo(subject: string) {
   return (eb: ExpressionBuilder<DB, 'actionable_items'>) =>
     eb.or([

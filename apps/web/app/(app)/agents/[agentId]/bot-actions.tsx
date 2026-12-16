@@ -41,7 +41,6 @@ export default function BotActions({
 }: {
   agentId: string;
   agentName: string;
-  /** invariant: written on the server (lib/agents/export-markdown.ts). */
   markdown: string;
 
   canStart: boolean;

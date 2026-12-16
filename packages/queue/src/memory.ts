@@ -45,7 +45,6 @@ export interface MemoryMessage {
 
 export interface InMemoryQueueOptions {
   policy?: RetryPolicy;
-  /** invariant: delivery lease in ms; an expired lease makes the message reclaimable. */
   leaseMs?: number;
   sources?: readonly string[];
   fairAcrossSources?: boolean;
@@ -292,7 +291,6 @@ export class InMemoryQueue implements Queue {
     },
   };
 
-  /** invariant: the live row, only while this delivery still holds its lease. */
   private held(message: ClaimedMessage): MemoryMessage | undefined {
     return this.rows.find(
       (r) => r.id === message.id && r.status === 'processing' && r.attempts === message.attempts
@@ -323,7 +321,7 @@ export class InMemoryQueue implements Queue {
     return this.deadRows.map((row) => ({ ...row }));
   }
 
-  /** invariant: settled means nothing is live; a dead-lettered message has left the rows. */
+  /** invariant: a dead-lettered message has left the rows. */
   settled(): boolean {
     return this.rows.every((row) => row.status === 'processed' || row.status === 'skipped');
   }

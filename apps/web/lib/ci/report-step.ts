@@ -16,9 +16,9 @@ import { bareUuid } from './oidc';
 import { reportTo, type CodeRepoSpace } from './pipeline-builder';
 
 export interface ReportStep {
-  /** invariant: YAML to copy into the pipeline file. */
+  /** invariant: YAML. */
   snippet: string;
-  /** invariant: where it goes, in a sentence. */
+  /** invariant: a sentence. */
   where: string;
   environment: string;
 }

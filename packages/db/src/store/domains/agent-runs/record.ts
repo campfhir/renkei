@@ -14,7 +14,6 @@ import type {
   RunSummaryRecord,
 } from './types';
 
-/** invariant: the statuses a run is still live in, which is what a cancel can still reach. */
 export const LIVE_STATUSES = ['queued', 'running', 'waiting'] as const;
 
 /** why: a person's search text is matched literally, so its ILIKE wildcards are escaped. */
@@ -171,7 +170,6 @@ export function executionFromRow(
   };
 }
 
-/** invariant: only the fields the patch names are written. */
 export function executionColumns(patch: AgentRunExecutionPatch) {
   return {
     ...(patch.status !== undefined ? { status: patch.status } : {}),

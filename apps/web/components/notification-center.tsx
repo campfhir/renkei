@@ -85,10 +85,6 @@ export interface AppNotification {
 
 interface NotificationState {
   unread: number;
-  /**
-   * invariant: how many cards are waiting on the person's OK. The badge
-   * counts them too.
-   */
   needsYou: number;
   /** invariant: arrivals since this tab started watching. */
   arrivals: AppNotification[];

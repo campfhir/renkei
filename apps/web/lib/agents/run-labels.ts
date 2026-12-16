@@ -70,10 +70,6 @@ export function statusLabel(status: string, errorKind?: string | null): string {
  */
 const UNSETTLED_RUN_STATUSES = new Set(['queued', 'running', 'waiting']);
 
-/**
- * invariant: the tone is the status, or 'halted' for a run halted while stuck
- * (its pill reads Halted).
- */
 export function statusTone(status: string, errorKind?: string | null): string {
   return canceledAs(status, errorKind) ? 'halted' : status;
 }

@@ -11,11 +11,7 @@ import { getRunForOwner, type RunDetail } from './runs-view';
 
 export interface OwnerRunPageData {
   run: RunDetail;
-  /**
-   * invariant: what the task is waiting on a person for, while it is: the
-   * go-ahead or the question, as the card on the page says it
-   * (lib/bots/pending-ask.ts).
-   */
+  /** invariant: null unless the task is waiting on a person. */
   pending: PendingAsk | null;
 }
 

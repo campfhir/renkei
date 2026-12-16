@@ -22,7 +22,6 @@ export function toolsMenuReducer(state: ToolsMenuState, action: ToolsMenuAction)
   }
 }
 
-/** invariant: also the button's tooltip and the menu's name. */
 export const TOOLS_LABEL = 'Files, prompts and voice';
 
 export type ToolsMenuItem = 'drop' | 'attach' | 'prompts' | 'voice';

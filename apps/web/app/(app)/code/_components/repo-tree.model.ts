@@ -11,8 +11,7 @@ export type Listing =
 export type Source = 'checkout' | 'bitbucket' | 'github';
 
 /**
- * invariant: how the working tree has a file: modified against HEAD, added
- * (untracked), or gone.
+ * invariant: modified against HEAD, added (untracked), or gone.
  */
 export type FileMark = 'M' | 'A' | 'D';
 

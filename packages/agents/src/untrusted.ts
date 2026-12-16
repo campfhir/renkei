@@ -36,8 +36,7 @@ export const UNTRUSTED_RULE =
 const CLOSE_PATTERN = new RegExp(`</(\\s*${UNTRUSTED_TAG})`, 'gi');
 
 /**
- * invariant: `source` names where the text came from: a `trigger.*` var, or
- * `tool:<name>`.
+ * invariant: `source` is a `trigger.*` var, or `tool:<name>`.
  */
 export function untrustedBlock(source: string, text: string): string {
   const safeSource = source.replace(/["<>\n]/g, '_');

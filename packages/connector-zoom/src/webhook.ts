@@ -71,7 +71,6 @@ export interface ZoomWebhookEvent {
   meetingUuid: string | null;
   /** vendor: a short-lived token some events carry for fetching the referenced asset. */
   downloadToken: string | null;
-  /** invariant: the raw `payload.object`, kept whole on the event row. */
   data: Record<string, unknown>;
 }
 

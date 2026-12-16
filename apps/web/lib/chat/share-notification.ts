@@ -18,7 +18,6 @@ import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
 export function notifyChatShared(input: {
-  /** invariant: who now has access, the notification's reader. */
   granteeSubject: string;
   actorSubject: string;
   chatId: string;

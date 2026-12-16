@@ -23,7 +23,6 @@ export function bitbucketAuthOf(value: string): BitbucketAuth {
 }
 export const HOST_NAMES: Record<HostKey, string> = { bitbucket: 'Bitbucket', github: 'GitHub' };
 
-/** invariant: what GET /api/admin/ci-targets answers. */
 export interface TargetsPageData {
   accounts: {
     /** invariant: one for each workspace. */
@@ -36,7 +35,6 @@ export interface TargetsPageData {
     }[];
     github: { org: string; appId: string; hasKey: boolean } | null;
   };
-  /** invariant: what each Bitbucket workspace's account could read. */
   workspaces: {
     workspace: string;
     readAt: string | null;
@@ -68,15 +66,12 @@ export interface AccountForm {
   /** invariant: Bitbucket: an OAuth consumer's key, for `oauth`. */
   clientId: string;
   appId: string;
-  /** invariant: the token, consumer secret or private key; blank keeps the stored one. */
+  /** invariant: blank keeps the stored one. */
   secret: string;
-  /**
-   * invariant: whether a secret is stored already, for the way the account
-   * signs in now (`storedAuth`).
-   */
+  /** invariant: for the way the account signs in now (`storedAuth`). */
   hasSecret: boolean;
   storedAuth: BitbucketAuth | null;
-  /** invariant: the account is saved already; a Bitbucket one keeps its workspace. */
+  /** invariant: an existing Bitbucket account keeps its workspace. */
   existing: boolean;
 }
 
@@ -96,7 +91,6 @@ export interface TargetsPageState {
   busy: Busy | null;
   error: string | null;
   notice: string | null;
-  /** invariant: what the server said stops a save. */
   problems: string[];
   account: AccountForm | null;
   target: TargetForm | null;
@@ -258,9 +252,7 @@ export interface AccountCard {
   workspace: string | null;
   title: string;
   state: 'connected' | 'failing' | 'none';
-  /** invariant: how the account signs in. */
   how: string;
-  /** invariant: what was read, and when; or what went wrong. */
   status: string;
 }
 

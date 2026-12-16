@@ -107,8 +107,6 @@ export function asArray(value: unknown): unknown[] {
 /**
  * vendor: the element tag varies (`channel`, `dashboardStatus`, `string`…),
  * and an empty envelope arrives as `{"list": ""}` or `{"list": null}`.
- *
- * invariant: a bare array passes through.
  */
 export function unwrapList(value: unknown): unknown[] {
   if (Array.isArray(value)) return value;

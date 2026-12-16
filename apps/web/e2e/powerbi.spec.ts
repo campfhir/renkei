@@ -35,10 +35,6 @@ const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const ANSWER = 'Revenue is filtered to the North region: 1,250,000.';
 
 const RESOURCE = 'https://analysis.windows.net/powerbi/api/';
-/**
- * invariant: the ceiling this spec registers is everything, a model's data
- * included.
- */
 const SCOPES = [
   ...[
     'Workspace.Read.All',
@@ -71,8 +67,8 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   await expect(page.getByRole('heading', { name: 'Power BI', level: 1 })).toBeVisible();
   await hydrated(page);
   const form = page.locator('[data-coach="admin-connector-form"]');
-  // invariant: everything on, a model's data included. The registration is
-  // the organization's, and every run of this spec leaves it the same.
+  // invariant: the registration is the organization's, and every run of this
+  // spec leaves it the same.
   for (const group of ['Reports', 'Dashboards', 'Apps', 'Semantic models']) {
     await form.getByRole('checkbox', { name: group, exact: true }).check();
   }

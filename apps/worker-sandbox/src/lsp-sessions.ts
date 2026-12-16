@@ -72,7 +72,6 @@ export interface LspOwner {
 export interface OpenSessionInput {
   owner: LspOwner;
   workspaceId: string;
-  /** invariant: the checkout's directory on disk, the server's root and working directory. */
   rootDir: string;
   home: string;
   identity: ExecIdentity | null;
@@ -109,11 +108,10 @@ interface Session {
   exit: { code: number | null; signal: string | null } | null;
   capabilities: unknown;
   serverInfo: unknown;
-  /** invariant: messages for the editor, held only while no listener is attached. */
+  /** invariant: held only while no listener is attached. */
   buffer: string[];
   listener: Listener | null;
   lastActivity: number;
-  /** invariant: requests this worker made (initialize, shutdown) awaiting their response, as the wire had it. */
   pending: Map<string, (response: Record<string, unknown>) => void>;
   nextId: number;
   /** why: kept for the log when the server dies. */
@@ -126,7 +124,7 @@ export class FrameReader {
 
   constructor(private readonly maxBytes: number) {}
 
-  /** invariant: answers every complete body the bytes finish; throws when a frame is oversized. */
+  /** invariant: throws when a frame is oversized. */
   push(chunk: Buffer): string[] {
     this.pending = this.pending.length ? Buffer.concat([this.pending, chunk]) : chunk;
     const bodies: string[] = [];
@@ -727,7 +725,6 @@ export class LspSessions {
     return true;
   }
 
-  /** invariant: the polite end is shutdown, exit, and a kill if the server lingers. */
   private async shutdown(session: Session): Promise<void> {
     this.sessions.delete(session.id);
     if (session.state === 'exited') return;
@@ -759,7 +756,6 @@ export class LspSessions {
     }
   }
 
-  /** invariant: idle is no listener and no message for LSP_IDLE_MS; exited sessions go too. */
   async reapIdle(now = Date.now()): Promise<number> {
     let reaped = 0;
     for (const session of [...this.sessions.values()]) {

@@ -33,11 +33,8 @@ export type PhiConnector = 'mirth' | 'onbase' | 'fileshare';
 export type PhiAction = 'read' | 'search' | 'export' | 'download';
 
 export interface PhiAccessInput {
-  /** invariant: the person whose access this is: a run's owner when an agent called. */
+  /** invariant: a run's owner when an agent called. */
   subject: string;
-  /**
-   * invariant: the acting agent, when one did the calling; the run comes from the call's context.
-   */
   agentId?: string | null;
   connector: PhiConnector;
   /** invariant: the Mirth instance or file share; absent for OnBase. */

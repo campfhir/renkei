@@ -106,10 +106,7 @@ const TEMPLATES: Array<{
   uri: string;
   description: string;
   html: string;
-  /**
-   * invariant: extra CSP resource origins (images). The default is none: fully
-   * inline.
-   */
+  /** invariant: the default is none: fully inline. */
   resourceDomains?: string[];
 }> = [
   {

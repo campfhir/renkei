@@ -24,10 +24,6 @@ function cleanString(value: unknown): string {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-/**
- * invariant: a PEM bundle is one or more CERTIFICATE blocks; anything else is
- * refused.
- */
 function isPemBundle(value: string): boolean {
   return /-----BEGIN CERTIFICATE-----[\s\S]+?-----END CERTIFICATE-----/.test(value);
 }

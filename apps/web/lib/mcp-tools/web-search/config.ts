@@ -78,7 +78,6 @@ export function normalizeDomain(value: string): string | null {
   return host;
 }
 
-/** invariant: takes an array, or a newline/comma/space-separated string. */
 export function parseDomainList(value: unknown): string[] {
   const raw: unknown[] = Array.isArray(value)
     ? value
@@ -98,10 +97,7 @@ export function domainWithin(domain: string, allowed: string): boolean {
   return domain === allowed || domain.endsWith(`.${allowed}`);
 }
 
-/**
- * invariant: only the four fields the API knows, each a non-blank string;
- * null when nothing usable is set.
- */
+/** invariant: null when nothing usable is set. */
 export function parseLocation(value: unknown): WebSearchLocation | null {
   if (!isRecord(value)) return null;
   const location: WebSearchLocation = {};

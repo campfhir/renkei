@@ -26,11 +26,9 @@ import { logErrorResponse } from './request-log';
 export interface ScriptHandlerDeps {
   /** invariant: null when this worker has no interpreter. */
   runner: ScriptRunner | null;
-  /** invariant: found at boot (features.ts). */
   capability: SandboxCapabilities['scripts'];
   /** invariant: null means a run would have this container's network. */
   networkIsolation: NetworkIsolation | null;
-  /** invariant: asked per request. */
   orgFeatures: OrgFeaturesLookup;
 }
 
@@ -80,8 +78,6 @@ export function createScriptHandlers(deps: ScriptHandlerDeps) {
   async function run(body: Body, response: ServerResponse): Promise<void> {
     const target = targetOf(body);
     if (!target) return sendError(response, 400, 'bad_request');
-    // invariant: decided per request (features.ts) from the boot-time capability
-    // and the organization's own two switches, closed unless both say yes.
     const decision = decideScriptsFor(
       deps.capability,
       deps.networkIsolation,

@@ -45,7 +45,6 @@ export type RewriteAction =
   | { type: 'editStarted'; job: string }
   | { type: 'typed'; text: string }
   | { type: 'cancelled' }
-  /** invariant: Save pressed, or "Write them again" with the job as it stands. */
   | { type: 'submitted'; job?: string }
   | { type: 'draftRefused'; message: string }
   | { type: 'draftPending' }

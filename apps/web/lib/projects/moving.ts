@@ -13,9 +13,9 @@ export type MoveState = 'waiting' | 'moving' | 'paused' | 'failed';
 
 export interface FileMove {
   state: MoveState;
-  /** invariant: why it paused or did not move, in words for the person; null otherwise. */
+  /** invariant: in words for the person; null unless it paused or did not move. */
   reason: string | null;
-  /** invariant: how much of it SharePoint has, 0 to 100. */
+  /** invariant: 0 to 100. */
   percent: number;
 }
 
@@ -54,7 +54,6 @@ export function moveOf(transfer: MoveTransfer | null): FileMove {
 /** why: the project manager, who chose the folder, moves the files into it. */
 export const canMoveFiles = (role: ProjectRole): boolean => canSetFolder(role);
 
-/** invariant: a move nothing is carrying: one never started, or one that ended without arriving. */
 export const startsAgain = (move: FileMove): boolean =>
   move.state === 'waiting' || move.state === 'failed';
 

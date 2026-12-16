@@ -36,8 +36,6 @@ export const MEMORY_INJECT_MAX_CHARS = 4_000;
 
 export const MEMORY_INJECT_MAX_ENTRIES = 40;
 /**
- * invariant: beyond this many entries the agent is overdue for compaction.
- *
  * why: beyond MEMORY_HARD_CAP the sweep trims oldest entries mechanically.
  * Compaction kept failing, and bounded storage beats unbounded fidelity.
  */
@@ -53,7 +51,7 @@ export interface AgentMemoryEntry {
 
 export interface AgentMemory {
   summary: string | null;
-  /** invariant: when the summary was last compacted; null without a summary. */
+  /** invariant: null without a summary. */
   summaryUpdatedAt: Date | null;
   /** invariant: newest first, as read; renderers reverse for chronology. */
   entries: AgentMemoryEntry[];
@@ -359,7 +357,7 @@ export type AgentMemoryTarget =
 export interface AgentMemoryForgetResult {
   entriesDeleted: number;
   summaryCleared: boolean;
-  /** invariant: ids that matched no entry of this agent; reported, never fatal. */
+  /** invariant: reported, never fatal. */
   missingIds: string[];
 }
 

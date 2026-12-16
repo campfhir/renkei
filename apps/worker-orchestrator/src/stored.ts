@@ -29,7 +29,6 @@ import {
   type SandboxProvider,
 } from '@renkei/sandbox-orchestrator';
 
-/** invariant: names this deployment among others sharing an engine or a sandbox group. */
 const DEPLOYMENT = process.env.SANDBOX_DEPLOYMENT?.trim() || 'renkei';
 
 export interface StoredRow {
@@ -40,11 +39,9 @@ export interface StoredRow {
 
 export interface BuiltOrchestration {
   provider: SandboxProvider;
-  /** invariant: what every sandbox's worker is started with. */
   env: Record<string, string>;
   idleSuspendMs: number;
   idleDeleteMs: number;
-  /** invariant: where a sandbox reaches the orchestrator. */
   callbackUrl: string;
 }
 
@@ -132,7 +129,6 @@ async function providerOf(
 export async function buildFromStored(
   row: StoredRow | null,
   deps: BuildDeps = {},
-  /** invariant: the disk image prepared for this build, where the setup leaves it to the orchestrator. */
   preparedDiskImage: string | null = null
 ): Promise<BuiltOrchestration | string> {
   if (!row) {
@@ -163,15 +159,13 @@ export async function buildFromStored(
 
 export interface ImageDeps {
   preparer: DiskImagePreparer;
-  /** invariant: this orchestrator's full commit (GIT_SHA); null when the build does not know it. */
+  /** invariant: the full commit (GIT_SHA); null when the build does not know it. */
   commit: string | null;
-  /** invariant: how long Test connection waits on a preparation before saying it is still under way. */
   testWaitMs?: number;
 
   pollMs?: number;
 }
 
-/** invariant: the disk image an Azure setup leaves to the orchestrator; `key` is its key among preparations. */
 export interface AutomaticImage {
   key: string;
   plan: DiskImagePlan;

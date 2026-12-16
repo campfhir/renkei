@@ -94,12 +94,8 @@ const RepoTree = forwardRef<
   RepoTreeHandle,
   {
     spaceId: string;
-    /** invariant: a chat's worktree to show instead of the space's base clone. */
+    /** invariant: absent shows the space's base clone. */
     chatId?: string | null;
-    /**
-     * invariant: a local code space's chat: the folder is on its owner's
-     * machine (no zip to download).
-     */
     local?: boolean;
     /** invariant: without it the tree is a look. */
     onOpen?: ((path: string) => void) | null;

@@ -42,7 +42,6 @@ let starting: Promise<HighlighterCore> | null = null;
 const loading = new Map<string, Promise<void>>();
 const readyGrammars = new Set<string>();
 const readyThemes = new Set<string>();
-/** invariant: picks whose theme would not load (a predefined id this build no longer has). */
 const lostThemes = new Set<string>();
 
 let version = 0;
@@ -135,10 +134,6 @@ async function registration(resolved: ResolvedCodeTheme): Promise<ThemeRegistrat
   return { ...loaded.default, name: resolved.ref };
 }
 
-/**
- * invariant: a ready theme's name in the highlighter is its pick, or the
- * app's default for the scheme when the pick's theme would not load.
- */
 function nameOf(resolved: ResolvedCodeTheme, scheme: CodeScheme): string {
   return lostThemes.has(resolved.ref) ? DEFAULT_CODE_THEME[scheme] : resolved.ref;
 }
@@ -185,7 +180,6 @@ export interface CodeToken {
 export interface CodeTokens {
   /** invariant: one list per line of the text. */
   lines: CodeToken[][];
-  /** invariant: the two themes' background and foreground, as the surface's CSS variables. */
   surface: CssVars;
 }
 

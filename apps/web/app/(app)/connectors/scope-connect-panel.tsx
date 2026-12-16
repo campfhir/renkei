@@ -42,7 +42,6 @@ function useScopeSelection(context: ScopeSelectionContext) {
 interface CatalogProps {
   groups: ScopeGroup[];
   options: ScopeOption[];
-  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   priorScopes: string[] | null;
   /** invariant: without the `?scopes=` query string. */
@@ -66,7 +65,6 @@ export function ConnectScopePanel({
   connectLabel: string;
   scopesAnchor: CoachAnchor;
   connectAnchor: CoachAnchor;
-  /** invariant: appended after the standard "org allows at most" note. */
   extraPickerNote?: React.ReactNode;
   /**
    * why: replaces the standard note outright, for connectors where "have" isn't

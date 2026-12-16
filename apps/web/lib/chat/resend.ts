@@ -45,7 +45,6 @@ export interface ResendInput {
 export interface Resent extends StartedTurn {
   /** invariant: the resent prompt's old seq; rows from here on were removed. */
   fromSeq: number;
-  /** invariant: files tools produced in the removed replies, no longer listed. */
   removedArtifactIds: string[];
 }
 

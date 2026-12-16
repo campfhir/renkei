@@ -32,9 +32,8 @@ export interface BatchJobRow {
   succeeded: number;
   failed: number;
   /**
-   * invariant: items the batch deliberately did not process: a file an earlier
-   * batch already handled (processed-files.ts). Neither a success nor a
-   * failure; counted against `total` like both.
+   * invariant: neither a success nor a failure; counted against `total` like
+   * both.
    */
   skipped: number;
   last_error: string | null;
@@ -231,9 +230,8 @@ export async function getItem(itemId: string): Promise<BatchJobItemRow | undefin
 export interface ItemOutcome {
   ok: boolean;
   /**
-   * invariant: the item was deliberately not processed (its file was already
-   * done by an earlier batch). Only meaningful with `ok: true`; counts under
-   * `skipped`, not `succeeded`.
+   * invariant: only meaningful with `ok: true`; counts under `skipped`, not
+   * `succeeded`.
    */
   skipped?: boolean;
   result?: Record<string, unknown>;

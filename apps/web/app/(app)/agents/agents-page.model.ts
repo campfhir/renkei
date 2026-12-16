@@ -45,7 +45,6 @@ export function listPage<T>(
   };
 }
 
-/** invariant: `agents` and `shared` are what this page holds of each. */
 export function cardsPage<A, S>(
   agents: readonly A[],
   shared: readonly S[],

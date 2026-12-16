@@ -1,16 +1,9 @@
-/**
- * invariant: a row (webhook_subscriptions) is a webhook Renkei created at a
- * provider for one connected account: a Graph change-notification subscription
- * and the clientState its deliveries must carry back. The sync workers keep
- * these rows; the web app reads them to admit deliveries and drops them on
- * disconnect.
- */
 export interface WebhookSubscriptionRecord {
   id: string;
   provider: string;
   accountId: string;
   resource: string;
-  /** invariant: the provider's id for the subscription; null until it has been created there. */
+  /** invariant: null until it has been created at the provider. */
   subscriptionId: string | null;
   clientState: string;
 }

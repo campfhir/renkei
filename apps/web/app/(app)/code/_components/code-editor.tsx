@@ -38,10 +38,6 @@ export interface CodeEditorProps {
    * text area reads it; Monaco is told through `lsp` (the pane's `open`).
    */
   place?: CodePaneHandle['place'];
-  /**
-   * invariant: Monaco attaches the file to its language's server; the text area
-   * has none.
-   */
   lsp: LanguageServersHandle | null;
   onChange: (value: string) => void;
   onSave: () => void;

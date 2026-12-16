@@ -42,10 +42,7 @@ export interface NotificationStore {
   /** invariant: ids that are not this person's delete nothing. */
   delete(subject: string, target: NotificationTarget): Promise<number>;
   /**
-   * invariant: `createdAt` defaults to now, `readAt` to unread. `refId`
-   * keys a row to what it is about (a chat permission ask's tool call) so
-   * `markReadByRef` can find it again; `stepId` names the run step that
-   * acted.
+   * invariant: `createdAt` defaults to now, `readAt` to unread.
    */
   insert(
     notification: Omit<NotificationRecord, 'createdAt' | 'readAt'> & {
@@ -76,8 +73,7 @@ export interface NotificationStore {
   listPushSubscriptions(subject: string): Promise<NotificationPushSubscriptionRecord[]>;
 
   /**
-   * invariant: a ping says `subject` is watching `chatId`'s turn stream as
-   * of `at`. One chat_presence row per (subject, chat), moved forward on
+   * invariant: one chat_presence row per (subject, chat), moved forward on
    * repeat.
    */
   pingChatPresence(subject: string, chatId: string, at: Date): Promise<void>;

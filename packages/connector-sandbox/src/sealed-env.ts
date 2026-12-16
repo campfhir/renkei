@@ -11,8 +11,7 @@
  * for one sandbox is noise to every other
  * (docs/sandbox-orchestrator-design.md).
  *
- * invariant: shared by the orchestrator (which seals) and the sandbox
- * worker (which opens); node:crypto only.
+ * invariant: node:crypto only.
  */
 
 import { createCipheriv, createDecipheriv, hkdfSync, randomBytes } from 'node:crypto';

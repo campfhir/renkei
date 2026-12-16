@@ -52,8 +52,6 @@ export async function GET(
   // why: only the owner sends, so only the owner has a queue to hear of.
   const owner = access.role === 'owner';
   const subject = ready.context.session.subject;
-  // invariant: only a local code space's chat says whether the watcher's
-  // machine is connected.
   const space = access.chat.spaceId ? await getSpaceRow(access.chat.spaceId) : null;
   const localSpaceId = space?.local ? space.id : null;
 

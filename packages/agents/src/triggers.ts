@@ -46,7 +46,6 @@ export type TriggerDraft =
   | { kind: 'api'; inputs: ApiTriggerInput[] };
 
 export interface TriggerIssue {
-  /** invariant: index into the drafts array the issue belongs to. */
   index: number;
   message: string;
 }

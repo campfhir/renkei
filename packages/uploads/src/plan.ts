@@ -11,12 +11,10 @@ export const MAX_PARTS = 50_000;
 /** invariant: smallest first; every one a whole number of sealing chunks (1 MiB). */
 export const PART_SIZES: readonly number[] = [8, 16, 32, 64, 100].map((size) => size * MIB);
 
-/** invariant: the largest file the part sizes can carry: 50,000 parts of 100 MiB. */
 export const MAX_PLANNED_BYTES = MAX_PARTS * PART_SIZES[PART_SIZES.length - 1];
 
 /**
- * invariant: the smallest part size that keeps the file within `MAX_PARTS`.
- * `smallest` lowers the first choice (a test's megabyte parts); it is used only
+ * invariant: `smallest` lowers the first choice (a test's megabyte parts); it is used only
  * when it is a whole number of mebibytes and the file still fits. Null for a
  * file no part size can carry, or one with no bytes.
  */
@@ -39,7 +37,7 @@ export interface PartPlan {
   partCount: number;
 }
 
-/** invariant: the part size, or what is left for the last one. Null when there is no such part. */
+/** invariant: null when there is no such part. */
 export function partLength(plan: PartPlan, index: number): number | null {
   if (!Number.isInteger(index) || index < 0 || index >= plan.partCount) return null;
   return index < plan.partCount - 1

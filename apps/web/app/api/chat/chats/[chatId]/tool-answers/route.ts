@@ -41,9 +41,7 @@ export interface ToolLayersAnswer {
    * invariant: null outside a space.
    */
   space: (SpaceToolSettings & { name: string }) | null;
-  /** invariant: the person's own lists for this kind of chat. */
   always: { allow: string[]; deny: string[] };
-  /** invariant: the organization's locked high-risk tools. */
   locked: string[];
   /**
    * invariant: grouped by connector; reading tools carry `read`.

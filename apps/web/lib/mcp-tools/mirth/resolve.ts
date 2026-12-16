@@ -54,7 +54,7 @@ export function isRefKind(value: unknown): value is RefKind {
   return typeof value === 'string' && REF_KINDS.some((kind) => kind === value);
 }
 
-/** invariant: kinds whose ids are integers; a bare number is always an id. */
+/** invariant: a bare number is always an id. */
 const INTEGER_KINDS = new Set<RefKind>(['user', 'connector']);
 
 /**

@@ -27,16 +27,12 @@ export interface Rect {
 }
 
 export const CTA_SIZE = 56;
-/** invariant: room kept between the CTA or the window and the viewport's edge. */
 export const EDGE = 16;
-/** invariant: room between the CTA and its window. */
 export const GAP = 12;
 export const MIN_SIZE: Size = { width: 300, height: 260 };
 export const DEFAULT_SIZE: Size = { width: 420, height: 580 };
-/** invariant: how far a press moves before it is a drag, not a click. */
 export const DRAG_THRESHOLD = 4;
 
-/** invariant: which of the window's free edges a resize handle moves. */
 export interface Handle {
   x: boolean;
   y: boolean;
@@ -62,7 +58,6 @@ export interface DockState {
     start: Point;
     /** invariant: the window's size when the resize began, as drawn. */
     from: Size;
-    /** invariant: the size the outline shows, and the window takes on release. */
     draft: Size;
   } | null;
 }
@@ -124,11 +119,8 @@ export function isDragging(state: DockState): boolean {
 
 export interface Placement {
   rect: Rect;
-  /** invariant: the window opens below the CTA (it is in the top half). */
   below: boolean;
-  /** invariant: the window's left edge lines up with the CTA's (it is in the left half). */
   alignLeft: boolean;
-  /** invariant: the most room on the CTA's side of the screen. */
   max: Size;
 }
 

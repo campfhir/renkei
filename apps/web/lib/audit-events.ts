@@ -21,12 +21,9 @@ import { whoIs } from '@/lib/log-actor';
 export type AuditAction =
   | 'user.signed_in'
   | 'user.signed_out'
-  /**
-   * invariant: an operator ended every session and MCP token of a person.
-   * details: subject, counts.
-   */
+  /** invariant: details: subject, counts. */
   | 'user.sessions_revoked'
-  /** invariant: a person's own data. details: format (zip or profile) and counts. */
+  /** invariant: details: format (zip or profile) and counts. */
   | 'user.data_exported'
   /**
    * invariant: a person's export was fetched ahead of a tap (the share sheet
@@ -35,34 +32,24 @@ export type AuditAction =
    * when they did. details: format and counts.
    */
   | 'user.data_export_prepared'
-  /**
-   * invariant: chats or memories from another assistant. details: sources
-   * and counts.
-   */
+  /** invariant: details: sources and counts. */
   | 'user.data_imported'
   | 'connector.connected'
   | 'connector.disconnected'
   | 'connector.audience_updated'
-  /** invariant: an org-wide connector's credentials or settings, saved by an admin. */
   | 'connector.configured'
   | 'agent.created'
   | 'agent.updated'
   | 'agent.enabled'
   | 'agent.disabled'
   | 'agent.deleted'
-  /**
-   * invariant: an operator halted runs from the org-wide queue. details:
-   * scope, status or runIds, outcome.
-   */
+  /** invariant: details: scope, status or runIds, outcome. */
   | 'agent.runs_halted'
   | 'agent.shared'
   | 'agent.unshared'
   | 'agent.access_granted'
   | 'agent.access_revoked'
-  /**
-   * invariant: an admin said who one of the organization's bots is open to.
-   * details: subjects, groups.
-   */
+  /** invariant: details: subjects, groups. */
   | 'agent.audience_changed'
   | 'agent.copied'
   | 'settings.updated'
@@ -78,37 +65,19 @@ export type AuditAction =
   | 'sandboxes.image_prepared'
   /** invariant: details: issuer. */
   | 'oidc.provider_replaced'
-  /**
-   * invariant: the weekly or monthly limit, the weekly reset, or a model's
-   * limit. details: changed.
-   */
+  /** invariant: details: changed. */
   | 'token_limits.updated'
   | 'briefing_settings.updated'
-  /**
-   * invariant: an operator exempted a person from the token limits, or put
-   * them back under them. details: subject, exempt.
-   */
+  /** invariant: details: subject, exempt. */
   | 'token_limits.exemption_changed'
-  /**
-   * invariant: extra tokens for the week or month in progress. details:
-   * subject, period, tokens, expiresAt.
-   */
+  /** invariant: details: subject, period, tokens, expiresAt. */
   | 'token_limits.boost_granted'
   | 'token_limits.boost_revoked'
-  /**
-   * invariant: a person allowed an MCP client to act as them. details:
-   * clientId, redirectTarget.
-   */
+  /** invariant: details: clientId, redirectTarget. */
   | 'oauth.consent_granted'
-  /**
-   * invariant: a person refused an MCP client on the consent page. details:
-   * clientId, redirectTarget.
-   */
+  /** invariant: details: clientId, redirectTarget. */
   | 'oauth.consent_denied'
-  /**
-   * invariant: a client registered itself through dynamic client
-   * registration. details: clientId, redirectUris.
-   */
+  /** invariant: details: clientId, redirectUris. */
   | 'oauth.client_registered'
   | 'knowledge.reindex.started'
   | 'knowledge.reindex.paused'
@@ -147,18 +116,9 @@ export type AuditAction =
    * plaintext HTTP allowed. details: connector, modes, urls.
    */
   | 'onbase.insecure_transport_enabled'
-  /**
-   * invariant: a person's encryption key (docs/delegate-key-design.md):
-   * enrolled on their first sign-in, replaced by rotation, their agents'
-   * delegation revoked, another device approved to hold it.
-   */
   | 'encryption-key.enrolled'
   | 'encryption-key.rotated'
   | 'encryption-key.automation-revoked'
-  /**
-   * invariant: the automation delegations were replaced (a sign-in, a
-   * renewal, a window change).
-   */
   | 'encryption-key.automation-renewed'
   | 'encryption-key.device-approved'
   | 'encryption-key.device-denied'
@@ -173,11 +133,6 @@ export type AuditAction =
   | 'organization-key.created'
   | 'organization-key.joined'
   | 'organization-key.left'
-  /**
-   * invariant: the organization's connector accounts
-   * (lib/organization-accounts): a service account added, signed in, changed
-   * (its ceiling, or who may use it) or taken away.
-   */
   | 'organization-account.created'
   | 'organization-account.connected'
   | 'organization-account.changed'
@@ -191,44 +146,22 @@ export type AuditAction =
   | 'code.space.deleted'
   | 'code.env.replaced'
   | 'code.env.deleted'
-  /**
-   * invariant: a person asked for a larger checkout on a code space.
-   * details: requestedBytes.
-   */
+  /** invariant: details: requestedBytes. */
   | 'code.size_requested'
-  /** invariant: an admin approved or denied that ask. details: decision, requestedBytes. */
+  /** invariant: details: decision, requestedBytes. */
   | 'code.size_request_decided'
-  /**
-   * invariant: a repository's Pipelines switch or variables, changed from a
-   * code space's page.
-   */
   | 'code.pipelines.enabled'
   | 'code.pipelines.disabled'
-  /**
-   * invariant: a variable set replaced from its text box. details: which
-   * keys were added, changed, removed.
-   */
+  /** invariant: details: which keys were added, changed, removed. */
   | 'code.pipelines.variables.replaced'
-  /**
-   * invariant: metadata pulled from a Salesforce org into a code space's
-   * checkout, from its chat. details: which org, which types, how many
-   * components.
-   */
+  /** invariant: details: which org, which types, how many components. */
   | 'code.salesforce.pulled'
   /**
    * security: pipeline variables or secrets saved from a space's
    * Environments page; names only, never a value.
    */
   | 'code.variables.saved'
-  /**
-   * invariant: started from a branch's Runs tab on a code space's
-   * Environments page.
-   */
   | 'code.pipelines.run'
-  /**
-   * invariant: a bitbucket-pipelines.yml committed from the page, from a
-   * template or edited.
-   */
   | 'code.pipelines.file.committed'
   /**
    * security: a GitHub repository's Actions switch, variables or workflow
@@ -239,74 +172,33 @@ export type AuditAction =
   | 'code.actions.disabled'
   | 'code.actions.variables.replaced'
   | 'code.actions.file.committed'
-  /**
-   * invariant: a chat subscribed to, or stopped watching, a pull request's
-   * pipelines and reviews. details: spaceId, chatId, number.
-   */
+  /** invariant: details: spaceId, chatId, number. */
   | 'code.pr.subscribed'
   | 'code.pr.unsubscribed'
-  /**
-   * invariant: merged from a chat, past the merge gate. details: spaceId,
-   * chatId, number, headSha.
-   */
+  /** invariant: details: spaceId, chatId, number, headSha. */
   | 'code.pr.merged'
-  /** invariant: a service container, from a code space's Services page. */
   | 'code.services.started'
   | 'code.services.stopped'
-  /**
-   * invariant: a preview is the space's own server, served through the app,
-   * started or stopped from a code space's routes.
-   */
   | 'code.previews.started'
   | 'code.previews.stopped'
   | 'code.previews.opened'
   | 'code.files.uploaded'
-  /**
-   * invariant: a stored file started on its way into a checkout in the
-   * background (lib/transfers).
-   */
   | 'code.files.transfer_started'
-  /**
-   * invariant: a file or folder of a checkout, or the whole checkout,
-   * downloaded as the person's offline copy.
-   */
   | 'code.files.downloaded'
-  /** invariant: saved from the code pane into the checkout, uncommitted. */
   | 'code.files.saved'
-  /** invariant: an empty file created from the tree's "New file", uncommitted. */
   | 'code.files.created'
-  /** invariant: an empty folder, which is the tree's "New file" with a trailing "/". */
   | 'code.files.folder-created'
   | 'code.files.deleted'
   | 'code.files.renamed'
-  /**
-   * invariant: a kernel started on the sandbox for a notebook, to run its
-   * cells from the code pane.
-   */
   | 'code.notebook.run'
   | 'code.commit'
   | 'code.push'
   | 'code.branch_switch'
-  /**
-   * invariant: a chat cleaned up one of its own branches: on the remote,
-   * here, and its worktree with its own. details: branch, remote, worktree.
-   */
+  /** invariant: details: branch, remote, worktree. */
   | 'code.branch_cleaned_up'
-  /**
-   * invariant: every uncommitted change on the checkout discarded
-   * (git reset --hard + clean -fd).
-   */
   | 'code.discard_changes'
-  /**
-   * invariant: a CI building block's draft published as its next version
-   * (Organization → Building blocks).
-   */
   | 'ci.block_published'
   | 'ci.block_deleted'
-  /**
-   * invariant: a code space's environments or their branches changed (its
-   * Environments page).
-   */
   | 'ci.environments_saved'
   /**
    * security: an environment's health token issued (in place of any
@@ -315,10 +207,6 @@ export type AuditAction =
   | 'ci.health_token_issued'
   | 'ci.health_token_revoked'
   | 'ci.pipeline_saved'
-  /**
-   * invariant: a chat wrote a branch's built pipeline file into its
-   * checkout, uncommitted.
-   */
   | 'ci.pipeline_written'
   | 'ci.pipeline_pull_request'
   | 'ci.promotion_opened'

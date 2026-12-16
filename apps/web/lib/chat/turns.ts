@@ -63,12 +63,7 @@ export interface TurnRunnerContext {
   roles: string[];
   voice: boolean;
   timeZone?: string | null;
-  /**
-   * invariant: where the person reached the app when they sent it
-   * (lib/get-origin.ts), for links a tool hands back.
-   */
   origin?: string | null;
-  /** invariant: the agent the person addressed the message to (agent-asks.ts), when they did. */
   addressedAgentId?: string | null;
 }
 
@@ -102,7 +97,7 @@ export interface TurnRow {
    */
   stage: string | null;
   /**
-   * invariant: when the current `stage` began. Distinct from `updatedAt`, which refreshes every flush tick regardless.
+   * invariant: distinct from `updatedAt`, which refreshes every flush tick regardless.
    */
   stageAt: Date | null;
   /** invariant: the tool call the turn is parked behind, answered or not; null when none. */
@@ -216,7 +211,6 @@ export function turnInsertOf(input: {
   thinkingBudget: number | null;
   kind?: TurnKind;
   runner?: TurnRunnerContext;
-  /** invariant: the client's id for the send that opens the turn (chat_turns.send_id). */
   sendId?: string | null;
 }): ChatTurnInsert {
   return {

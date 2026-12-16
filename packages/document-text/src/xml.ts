@@ -16,7 +16,7 @@
 export interface XmlTag {
   /** invariant: the qualified name as written, e.g. `w:t`. */
   name: string;
-  /** invariant: raw attribute text, unparsed; most tags never need it. */
+  /** invariant: raw attribute text, unparsed. */
   attributes: string;
   selfClosing: boolean;
 }

@@ -18,7 +18,7 @@ export default function FileDetailsForm({
   projectId: string;
   file: ProjectFileView;
   busy: boolean;
-  /** invariant: why the last save was not taken; null when nothing was refused. */
+  /** invariant: null when nothing was refused. */
   refusal: string | null;
   onSave: (call: Call) => void;
   onClose: () => void;

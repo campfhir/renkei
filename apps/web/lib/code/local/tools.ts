@@ -45,10 +45,7 @@ interface MachineToolSpec {
   def: LlmToolDef;
   /** invariant: the tool changes nothing on the machine. */
   reads?: true;
-  /**
-   * invariant: the runner's budget for the call, set when it is more than a
-   * local tool's two minutes.
-   */
+  /** invariant: set when the runner's budget is more than a local tool's two minutes. */
   timeoutMs?: number;
 }
 

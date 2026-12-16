@@ -113,9 +113,9 @@ export interface KnowledgeHit {
    */
   score: number;
   matched: MatchKind;
-  /** invariant: the LLM-extracted search terms (keywords.ts); empty when none were extracted. */
+  /** invariant: empty when none were extracted. */
   keywords: string[];
-  /** invariant: the source document's own date; null when the connector recorded none. */
+  /** invariant: null when the connector recorded none. */
   sourceAt: string | null;
 }
 

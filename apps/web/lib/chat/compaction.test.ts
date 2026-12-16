@@ -81,7 +81,6 @@ describe('needsCompaction', () => {
 
 describe('foldCandidates', () => {
   const count = CHAT_COMPACT_KEEP_RECENT + CHAT_COMPACT_MIN_FOLD + 1;
-  // invariant: the boundary the window alone would pick: this many oldest rows.
   const cut = count - CHAT_COMPACT_KEEP_RECENT;
 
   function rows(atBoundary: 'round' | 'prose'): StoredMessage[] {

@@ -14,7 +14,7 @@ export default function HaltButton({
   label,
 }: {
   agentId: string;
-  /** invariant: one run; omit to halt every stuck run of the agent. */
+  /** invariant: omit to halt every stuck run of the agent. */
   runId?: string;
   label: string;
 }) {

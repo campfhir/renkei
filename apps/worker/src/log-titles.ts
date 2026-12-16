@@ -12,7 +12,6 @@
  * so it lists a few and counts the rest.
  */
 
-/** invariant: how many titles a line names before it starts counting instead. */
 export const MAX_LOGGED_TITLES = 5;
 
 /** why: capped so one pathological filename cannot dominate the line. */

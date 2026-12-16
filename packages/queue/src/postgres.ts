@@ -34,7 +34,6 @@ import type {
 } from './contract';
 import { failureDisposition, DEFAULT_RETRY_POLICY, type RetryPolicy } from './policy';
 
-/** invariant: minutes a claim may be held before it counts as abandoned. */
 const DEFAULT_STALE_CLAIM_MINUTES = 10;
 
 export interface PostgresQueueConfig {

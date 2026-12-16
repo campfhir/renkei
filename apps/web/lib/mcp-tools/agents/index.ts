@@ -152,10 +152,6 @@ function errText(text: string) {
   return { content: [{ type: 'text' as const, text }], isError: true as const };
 }
 
-/**
- * invariant: the cap on one API input's value as a chat run may pass it, far
- * below the ceiling a call's state gets.
- */
 const MAX_RUN_INPUT_CHARS = 8_000;
 
 /** invariant: null when the argument is anything but `{ name: text }`. */
@@ -394,7 +390,6 @@ function nativeCapabilities(limits: { minutes: number; toolCalls: number }): str
   ].join('\n');
 }
 
-/** invariant: the defaults when settings cannot be read. */
 async function runLimits(): Promise<{ minutes: number; toolCalls: number }> {
   const settings = await getOrgSettings();
   const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
@@ -402,9 +397,6 @@ async function runLimits(): Promise<{ minutes: number; toolCalls: number }> {
 }
 
 /**
- * invariant: how many tools one call spells out in full before it stops and
- * says how many more matched.
- *
  * why: a cap, not a page. The answer to "there are 90 of these" is a narrower
  * filter, not a second call.
  */

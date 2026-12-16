@@ -214,7 +214,6 @@ export class DelegateClient {
     return answer.ok ? ok(answer.val) : err(keysOpError(answer.err));
   }
 
-  /** invariant: the live instances are what a browser seals a person's key to. */
   async keyInstances(): Promise<Result<LiveInstance[], KeysOpError>> {
     const signed = await this.keyInstancesSigned();
     return signed.ok ? ok(signed.val.instances) : signed;

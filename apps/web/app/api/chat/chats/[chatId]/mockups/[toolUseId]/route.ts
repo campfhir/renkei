@@ -68,8 +68,8 @@ export async function GET(
   const parsed = mockupOfStep(call.name, call.input, held);
   if (!parsed) return problem(404, 'That call is not a mockup.');
   if (!parsed.ok) return problem(422, parsed.message);
-  // invariant: the frame says which theme its page is in; only a mockup that
-  // follows the theme takes it up (lib/mockups/request.ts).
+  // invariant: only a mockup that follows the theme takes it up
+  // (lib/mockups/request.ts).
   const theme = request.nextUrl.searchParams.get('theme') === 'dark' ? 'dark' : 'light';
   const built = await buildMockupDocument(parsed.request, theme);
   if (!built.ok) return problem(422, built.message);

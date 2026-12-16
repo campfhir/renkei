@@ -5,7 +5,6 @@ import { recordOrNull } from '@renkei/guards';
 /** invariant: @renkei/settings holds the server's copy of this limit. */
 export const LOOK_FOR_MAX_CHARS = 2000;
 
-/** invariant: one connector as GET /api/admin/briefing sends it (lib/briefing/admin.ts). */
 export interface AdminConnector {
   key: string;
   name: string;
@@ -28,10 +27,7 @@ export interface ConnectorDraft {
 }
 
 export interface BriefingAdminState {
-  /**
-   * invariant: the settings as last read from the server; Save sends what
-   * differs from them.
-   */
+  /** invariant: Save sends what differs from them. */
   saved: BriefingAdminView;
   enabled: boolean;
   drafts: Record<string, ConnectorDraft>;

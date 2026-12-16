@@ -45,10 +45,6 @@ export default function PipelineAssistant({
   spec: PipelineSpec | null;
   blockName: (key: string) => string;
   operator: boolean;
-  /**
-   * invariant: the pipeline file written by hand that the conversation is
-   * about, when the tab is on one.
-   */
   file?: string | null;
   onAsk: (text: string) => void;
   onApply: (message: AssistantMessage) => void;

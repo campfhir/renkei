@@ -203,10 +203,6 @@ function registerAll(context: Partial<MCPToolContext>): Map<string, Handler> {
   return handlers;
 }
 
-/**
- * invariant: `rows` are the agents chained after the one asked about, `row` the
- * run a run id resolves to.
- */
 function stubDb(
   options: {
     rows?: { id: string; name: string }[];

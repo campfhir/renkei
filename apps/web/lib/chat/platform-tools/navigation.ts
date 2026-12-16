@@ -18,7 +18,6 @@ export const LINK_TOOL = 'renkei_link';
 export interface AppPage {
   title: string;
   href: string;
-  /** invariant: what the page is for, in a line the model can repeat. */
   about: string;
   keywords: string;
   operatorOnly?: boolean;

@@ -2,9 +2,6 @@
  * why: the project's routes and the bots' tools (lib/mcp-tools/projects)
  * both end here, so a bot is held to exactly what its person may do
  * (roles.ts, charter.ts, sign-off.ts, bots.ts say what that is).
- *
- * invariant: each answers done, or the refusal to pass on: a status, a
- * code and the sentence.
  */
 
 import { getDataStore, type DeliverablePatch, type ProjectRecord } from '@renkei/db';
@@ -644,7 +641,7 @@ export async function askBot(
   return { ok: true, runId: asked.runId };
 }
 
-/** invariant: a new version starts as a draft; the answer is its id. */
+/** invariant: a new version starts as a draft. */
 export async function writeCharter(
   actor: ProjectActor,
   body: unknown

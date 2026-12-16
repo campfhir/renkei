@@ -213,7 +213,6 @@ export const MIRTH_PERMISSION_PRESETS: readonly {
   },
 ];
 
-/** invariant: what a new connection starts with when nothing was chosen. */
 export const DEFAULT_MIRTH_PERMISSIONS: readonly MirthPermission[] = MIRTH_PERMISSION_IDS.filter(
   (id) => id.endsWith('.read')
 );

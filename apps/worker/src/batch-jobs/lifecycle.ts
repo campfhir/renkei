@@ -58,7 +58,6 @@ export interface BatchNotificationMeta {
   total: number | null;
   succeeded: number;
   failed: number;
-  /** invariant: already-processed items the batch deliberately did not run. */
   skipped: number;
   error: string | null;
   scheduleId: string | null;

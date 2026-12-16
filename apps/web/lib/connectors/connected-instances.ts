@@ -1,7 +1,4 @@
 /**
- * invariant: the servers and orgs a person is connected to, by product: what a
- * chat or an agent can be kept to some of (instance-keys.ts withinInstances).
- *
  * security: only those the org offers this person, so one outside their
  * audience is never named.
  */

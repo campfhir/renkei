@@ -212,7 +212,7 @@ export default function HomeBriefing({
   waiting,
 }: {
   name: string | null;
-  /** invariant: the titles of the cards waiting on the person's OK, newest first. */
+  /** invariant: newest first. */
   waiting: string[];
 }) {
   const router = useRouter();

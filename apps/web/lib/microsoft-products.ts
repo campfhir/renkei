@@ -16,9 +16,8 @@ export interface MicrosoftProduct {
   /** invariant: unique, since it keys the extras map and the React list. */
   id: string;
   /**
-   * invariant: the capability-registry key this product's tools are gated on.
-   * Outlook and the directory share 'microsoft': the connector config and the
-   * registry treat mail and directory lookups as one connector.
+   * invariant: Outlook and the directory share 'microsoft': the connector
+   * config and the registry treat mail and directory lookups as one connector.
    */
   capabilityKey: string;
   /**

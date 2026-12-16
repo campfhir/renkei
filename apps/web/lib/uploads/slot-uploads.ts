@@ -49,7 +49,6 @@ async function directLimit(): Promise<number> {
   return settings.ok ? settings.val.maxAttachmentBytes : 20_971_520;
 }
 
-/** invariant: the upload a receiving slot's parts go to is kept on the slot's destination. */
 function uploadIdOf(slot: UploadSlotRecord): string | null {
   const { uploadId } = asRecord(slot.destination);
   return isString(uploadId) ? uploadId : null;

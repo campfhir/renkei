@@ -33,10 +33,6 @@ export const SUBAGENT_LOST_ERROR = 'The service restarted while this helper bot 
 export const SUBAGENT_LOST_TASK_RESULT =
   'The service restarted while a helper bot was working this task, and its work in progress was lost with it. What it had committed is still on its branch; start the task again to finish it.';
 
-/**
- * invariant: the number returned is how many runs were ended, for the log
- * and the tests.
- */
 export async function interruptLostSubagentRuns(now: Date = new Date()): Promise<number> {
   const lost = await getDataStore().chatThreads.interruptIdleSubagentRuns(
     new Date(now.getTime() - SUBAGENT_IDLE_SECONDS * 1000),

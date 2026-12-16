@@ -17,7 +17,7 @@ import { toolResultText } from '@/lib/agents/tool-result';
 import { isRecord } from '@renkei/guards';
 
 export interface RunAction {
-  /** invariant: position in the run, 1-based; the number the UI shows. */
+  /** invariant: 1-based. */
   ordinal: number;
   /** invariant: for a change, the turn that staged it. */
   turn: number;
@@ -28,7 +28,6 @@ export interface RunAction {
   kind: 'read' | 'change';
   tool: string;
   failed: boolean;
-  /** invariant: a change that never happened (declined, expired, skipped). */
   notMade: boolean;
   durationMs: number | null;
   argsPreview: string | null;
@@ -42,7 +41,7 @@ export interface RunActivity {
   failedCalls: number;
 
   changesMade: number;
-  /** invariant: distinct tool names, in first-use order. */
+  /** invariant: distinct, in first-use order. */
   toolsUsed: string[];
   /**
    * invariant: turns whose content this audience may not see; their calls are

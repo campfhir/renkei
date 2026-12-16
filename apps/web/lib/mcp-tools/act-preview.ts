@@ -114,10 +114,6 @@ export function needsPreview(name: string, config: RegisterToolArgs[1]): boolean
   return connector === null || !PREVIEW_EXEMPT_CONNECTORS.includes(connector);
 }
 
-/**
- * invariant: the builder's `confirmWith` (for a tool with its own "preview,
- * then confirm" step) is folded into the arguments the confirm button sends.
- */
 export function buildPreviewCard(
   builder: PreviewBuilder,
   name: string,

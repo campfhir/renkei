@@ -22,10 +22,6 @@ import { isStuckRun, stuckRunIds, type StuckCandidate } from './stuck';
 import { isUuid } from '@/lib/uuid';
 
 const SCAN_PAGE = 200;
-/**
- * invariant: the most one request halts; a bigger backlog takes another
- * press.
- */
 export const MAX_HALTED_PER_REQUEST = 500;
 
 export type HaltResult =

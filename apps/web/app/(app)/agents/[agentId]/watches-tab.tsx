@@ -25,7 +25,6 @@ export default async function WatchesTab({
 }: {
   agent: StoredAgent;
   ownerSubject: string;
-  /** invariant: the owner's other bots. */
   others: OtherBot[];
   organization: boolean;
   canEdit: boolean;

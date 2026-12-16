@@ -42,7 +42,7 @@ export interface SealedEnvelopeStore {
     after: string[] | null,
     limit: number
   ): Promise<SealedEnvelopeRecord[]>;
-  /** invariant: written only while the row still holds `stored`; answers how many changed. */
+  /** invariant: written only while the row still holds `stored`. */
   replaceIfUnchanged(
     column: SealedEnvelopeColumn,
     id: string[],

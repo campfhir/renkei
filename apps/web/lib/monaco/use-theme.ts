@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * invariant: the theme is the person's code theme for the page's scheme
- * (use-dark-theme.ts) or, for an editor showing `path`, the one their rules or
- * the organization's give its extension. It is one of the highlighter's
- * (textmate.ts); until it has loaded the editor is drawn in Monaco's plain `vs`
- * or `vs-dark`.
+ * invariant: the theme is one of the highlighter's (textmate.ts); until it has
+ * loaded the editor is drawn in Monaco's plain `vs` or `vs-dark`.
  *
  * why: re-read when the themes change, so a pick saved while a file is open
  * reaches it.

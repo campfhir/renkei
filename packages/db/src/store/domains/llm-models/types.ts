@@ -16,7 +16,6 @@ export interface LlmModelConfigInput {
   provider: string;
   model: string;
   baseUrl: string | null;
-  /** invariant: stored as jsonb. */
   settings: Record<string, unknown>;
   encryptedSecrets: string;
   enabled: boolean;
@@ -25,11 +24,8 @@ export interface LlmModelConfigInput {
 
 export interface LlmModelUse {
   subject: string;
-  /** invariant: their spaces (chat and code) that start their chats on it. */
   spaces: number;
-  /** invariant: their chats that are set to it. */
   chats: number;
-  /** invariant: their agents that are pinned to it. */
   agents: number;
 }
 
@@ -53,10 +49,7 @@ export interface LlmModelStore {
    * name no model, which reads as the org default.
    */
   delete(id: string, replacementId?: string | null): Promise<boolean>;
-  /**
-   * invariant: the owners of a space or chat set to this model or an agent
-   * pinned to it, by subject.
-   */
+  /** invariant: by subject. */
   usedBy(id: string): Promise<LlmModelUse[]>;
   /**
    * invariant: a chat model is one whose settings.apiSurface is not 'images' or

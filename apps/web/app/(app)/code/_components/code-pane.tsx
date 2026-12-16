@@ -81,20 +81,10 @@ export default function CodePane({
   pane: CodePaneHandle;
   /** invariant: 'split' is beside the chat, 'tab' is the Code tab. */
   layout: 'split' | 'tab';
-  /** invariant: a touch screen: the text area instead of Monaco, taller rows. */
   touch: boolean;
-  /**
-   * invariant: the person may save and commit (the chat's owner and an editor
-   * of the space).
-   */
   canEdit: boolean;
-  /**
-   * invariant: files the chat's tools wrote in this chat, for the commit
-   * dialog's tags.
-   */
   chatPaths: ReadonlySet<string>;
   personName: string | null;
-  /** invariant: bumped when a turn ends; the tree reads its open folders again. */
   refreshKey: number;
   /**
    * why: the way back to the space, when the pane is the page's left edge
@@ -103,16 +93,14 @@ export default function CodePane({
    */
   backHref?: string | null;
   /**
-   * invariant: a local code space's chat: the folder is on its owner's machine,
-   * read and written through its CLI. No uploads in flight here, no zip to
-   * download, and commit only when the folder is a git repository.
+   * invariant: no uploads in flight here, no zip to download, and commit only
+   * when the folder is a git repository.
    */
   local?: boolean;
   /** example: a local chat's machine and its resume command, over the tree. */
   railTop?: ReactNode;
   onNote: (note: ChatNote) => void;
   onAsk: ((text: string) => Promise<boolean>) | null;
-  /** invariant: used beside the chat only. */
   onClose: () => void;
 }) {
   const base = codeSpaceUrl(spaceId, chatId, { local });
@@ -808,10 +796,6 @@ function FileBody({
   lsp,
 }: {
   file: CodePaneFile;
-  /**
-   * invariant: the place in this file last asked for (a file reference pressed
-   * in a reply).
-   */
   place: CodePaneHandle['place'];
   touch: boolean;
   canEdit: boolean;

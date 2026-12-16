@@ -83,9 +83,9 @@ export const PULL_REQUEST_ASK =
 const inputClass = fieldClass('sm');
 
 export interface CodeChatToolsHandle {
-  /** invariant: the checkout's uncommitted totals; null when no checkout is there. */
+  /** invariant: null when no checkout is there. */
   stat: { added: number; deleted: number; files: number } | null;
-  /** invariant: oldest first, read off the chat's transcript. */
+  /** invariant: oldest first. */
   commits: ChatCommit[];
   /** invariant: as of the last look at the checkout; null before the first. */
   branch: string | null;
@@ -121,26 +121,20 @@ export function useCodeChatTools({
   chatId: string;
 
   spaceName?: string | null;
-  /**
-   * invariant: called when a file landed in the checkout from outside a turn
-   * (Add files), so the tree and the pane's marks are read again.
-   */
+  /** invariant: called when a file landed in the checkout from outside a turn (Add files). */
   onCheckoutChanged?: () => void;
-  /** invariant: the person may change the environment and ask the chat to act. */
   canEdit: boolean;
 
   running: boolean;
 
   messages: ChatMessageView[];
-  /** invariant: sends a message to the chat as the person (the pull request ask). */
   onAsk: ((text: string) => Promise<boolean>) | null;
 }): CodeChatToolsHandle {
   const base = codeSpaceUrl(spaceId ?? '', chatId);
   // why: the environment belongs to the space, not to a chat's worktree.
   const envBase = codeSpaceUrl(spaceId ?? '');
   const [stat, setStat] = useState<{ added: number; deleted: number; files: number } | null>(null);
-  // invariant: closed, or open on the working tree (`commit` null) or on one
-  // commit's diff.
+  // invariant: `commit` null is the working tree.
   const [changes, setChanges] = useState<{ open: boolean; commit: string | null }>({
     open: false,
     commit: null,
@@ -340,7 +334,7 @@ function ChangesModal({
 }: {
   base: string;
   commits: ChatCommit[];
-  /** invariant: a commit's hash to open on, or null for the working tree. */
+  /** invariant: null for the working tree. */
   initialCommit: string | null;
   onClose: () => void;
   onAsk: (() => Promise<void>) | null;

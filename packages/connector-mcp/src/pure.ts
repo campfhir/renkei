@@ -213,7 +213,6 @@ export function parseOrgTokens(opened: string): McpOrgTokens | null {
 export interface McpReadiness {
   authMode: McpAuthMode;
   orgAuthKind: McpOrgAuthKind | null;
-  /** invariant: a token or key typed in, or the tokens of a sign-in. */
   hasOrgCredential: boolean;
   clientId: string | null;
   hasClientSecret: boolean;
@@ -426,10 +425,7 @@ export interface McpOAuthMetadata {
   registrationEndpoint: string | null;
   revocationEndpoint: string | null;
   scopesSupported: string[];
-  /**
-   * invariant: `client_secret_basic`, `client_secret_post` and so on;
-   * drives how the delegate authenticates.
-   */
+  /** invariant: `client_secret_basic`, `client_secret_post` and so on. */
   tokenAuthMethods: string[];
   pkceMethods: string[];
 }

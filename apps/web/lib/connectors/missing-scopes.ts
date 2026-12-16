@@ -16,9 +16,8 @@ export interface ScopedGrant {
 }
 
 export interface MissingScopes {
-  /** invariant: the scopes asked for and not granted, across everyone, sorted. */
+  /** invariant: sorted. */
   scopes: string[];
-  /** invariant: how many people hold a grant missing one. */
   people: number;
 }
 

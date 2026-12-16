@@ -32,10 +32,7 @@ export interface KeyRing {
   userKey: Buffer | null;
   automationKey: Buffer;
   publicKey: Buffer;
-  /**
-   * invariant: the person's X25519 private key, for opening what was sealed to
-   * them; session scope only.
-   */
+  /** invariant: X25519; session scope only. */
   privateKey(): Buffer | null;
 }
 
@@ -163,10 +160,6 @@ function ringFromAutomationKey(
   });
 }
 
-/**
- * invariant: from a session delegation when one is live for this instance,
- * else, when the caller accepts it, from an automation delegation.
- */
 export async function getKeyRing(
   subject: string,
   need: 'any' | 'session' = 'any'
@@ -206,7 +199,6 @@ export async function liveInstances(): Promise<LiveInstance[]> {
 }
 
 export interface DelegationStatus {
-  /** invariant: the person holds their key; the delegate derives nothing for them. */
   enrolled: boolean;
   /** invariant: a pre-enrollment row is present (managed or own); the next sign-in migrates it. */
   legacy: boolean;

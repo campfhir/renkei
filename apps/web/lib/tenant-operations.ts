@@ -16,10 +16,9 @@ export interface TenantOidc {
   operatorIdpValue?: string | null;
   userIdpValue?: string | null;
   /**
-   * invariant: the id_token claim carrying a person's groups, read at sign-in
-   * for connector audience rules. Absent means groups are not read at all:
-   * nobody is in any group, and a connector scoped to an audience is open to
-   * nobody. There is no conventional claim to assume.
+   * invariant: absent means groups are not read at all: nobody is in any
+   * group, and a connector scoped to an audience is open to nobody. There is
+   * no conventional claim to assume.
    */
   groupsClaim?: string | null;
 }

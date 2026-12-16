@@ -1,8 +1,4 @@
 /**
- * invariant: a slot (upload_slots) is the out-of-band byte path a
- * *_request_*_upload tool mints (apps/web/lib/mcp-tools/upload-slots.ts) and
- * /api/upload/[slotId] fills.
- *
  * security: only the sha256 of a slot's bearer is kept, and a record never
  * carries it back.
  */
@@ -77,12 +73,12 @@ export interface UploadSlotStore {
   finish(slotId: string, outcome: { ok: boolean; detail: string }): Promise<void>;
   /** why: OnBase's staging reference rides the destination. */
   setDestination(slotId: string, destination: Record<string, unknown>): Promise<void>;
-  /** invariant: expiry is by the database's clock; returns how many were marked. */
+  /** invariant: expiry is by the database's clock. */
   expireStale(): Promise<number>;
   /**
    * invariant: deletes terminal slots (completed, failed, expired), and ones
    * left `receiving` by an upload nobody finished, created more than `days`
-   * days ago. Oldest first (ties by id); returns how many went.
+   * days ago. Oldest first (ties by id).
    */
   pruneSettled(days: number, limit: number): Promise<number>;
 }

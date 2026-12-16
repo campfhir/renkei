@@ -11,8 +11,7 @@ import { optionFinePrint, visibleScopeGroups } from './scope-picker.model';
  * are facts about our implementation, and showing them in place of "Read
  * your email" makes the checkbox look like consent without informing it.
  *
- * invariant: each checkbox is a capability bundle; checked state is keyed
- * by the option's id.
+ * invariant: checked state is keyed by the option's id.
  *
  * why: columns go 1, 2, 3 against the width of this picker, not the
  * viewport, which is the reason for the `@container` here. Viewport

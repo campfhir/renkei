@@ -1,15 +1,14 @@
 import { optionWithin, scopesOfOptions, type ScopeOption } from '@/lib/scope-catalog';
 
-/** invariant: what GET /api/admin/connectors/<connector> answers, as far as these forms read it. */
 export interface AppRegistrationConfig {
   configured: boolean;
   enabled: boolean;
   clientId: string | null;
   scopes: string | null;
   hasClientSecret: boolean;
-  /** invariant: Atlassian apps only: an override of the OAuth callback. */
+  /** invariant: Atlassian apps only. */
   redirectUri?: string | null;
-  /** invariant: Entra Developer only: the directory the app authorizes against. */
+  /** invariant: Entra Developer only. */
   directoryTenantId?: string | null;
 }
 
@@ -32,7 +31,7 @@ export interface AppRegistrationFields {
   directoryTenantId: string;
   redirectUri: string;
   enabled: boolean;
-  /** invariant: the ticked capability boxes, by option id. */
+  /** invariant: option ids. */
   checkedIds: ReadonlySet<string>;
 }
 
@@ -44,7 +43,6 @@ export interface AppRegistrationState {
 }
 
 export type AppRegistrationAction =
-  /** invariant: the stored registration arrived, or arrived again after a save. */
   | { type: 'loaded'; config: AppRegistrationConfig }
   | {
       type: 'edit';

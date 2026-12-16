@@ -40,7 +40,7 @@ export interface NotificationCard {
    */
   meta: unknown;
   unread: boolean;
-  /** invariant: an ISO timestamp, serialized by the server page. */
+  /** invariant: an ISO timestamp. */
   createdAt: string;
 }
 

@@ -142,9 +142,8 @@ async function put(kind: SalesforceKind, request: NextRequest): Promise<NextResp
       { status: 400 }
     );
   }
-  // invariant: which tools are off in this org: names of this type's tools
-  // only, and a save that says nothing about them (a script's, an older
-  // form's) keeps what is stored.
+  // invariant: names of this type's tools only, and a save that says nothing
+  // about them (a script's, an older form's) keeps what is stored.
   let disabledTools = orgs.find((org) => org.key === existingKey)?.disabledTools ?? [];
   if ('disabledTools' in body) {
     const submitted = body.disabledTools;

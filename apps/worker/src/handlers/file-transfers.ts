@@ -86,7 +86,6 @@ export type TransferDestination =
   | { kind: 'fileshare'; shareId: string; path: string; chatId: string | null }
   | {
       kind: 'drive';
-      /** invariant: the Microsoft account whose grant writes the file. */
       accountId: string;
       driveId: string;
       parentItemId: string;
@@ -635,7 +634,7 @@ export function createFileTransferHandler(overrides: Partial<FileTransferDeps> =
     const actor = await whoIs(transfer.ownerSubject);
     const about = { component: COMPONENT, ...actor, transferId, file: transfer.filename };
 
-    /** invariant: ends it for good; `reason` is in words for the person. */
+    /** invariant: `reason` is in words for the person. */
     const fail = async (reason: string, detail: string): Promise<void> => {
       await transfers.transition(transferId, ['queued', 'running'], 'failed', reason);
       logger.warn(

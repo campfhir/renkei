@@ -125,9 +125,7 @@ export default function VoiceMode({
   /** why: the language an utterance was heard in, so the reply can be spoken in it. */
   onHeard: (locale: string) => void;
   queue: SpeechQueue;
-  /** invariant: the assistant's wave colour, by this person's preference. */
   accent: WaveAccent;
-  /** invariant: the person's own wave colour, worn while they are the one being heard. */
   userAccent: WaveAccent;
   /**
    * why: off, the microphone is closed to speech while the assistant talks,
@@ -149,11 +147,8 @@ export default function VoiceMode({
   replyText: string;
   /** invariant: oldest first. */
   activity: VoiceActivity[];
-  /** invariant: the model is thinking, with nothing said yet. */
   thinking: boolean;
-  /** invariant: the ask the running turn is parked behind, if any. */
   permission: PermissionPrompt | null;
-  /** invariant: messages waiting behind the running reply (the thread's queue). */
   queued: number;
   /** invariant: resolves null when the utterance could not be sent. */
   onSend: (text: string) => Promise<VoiceSendTicket | null>;
@@ -162,7 +157,6 @@ export default function VoiceMode({
    * resent with every reply after it removed.
    */
   onCorrect: (ticket: VoiceSendTicket, text: string) => void;
-  /** invariant: silences the voice and cancels the turn. */
   onInterrupt: () => void;
   onClose: () => void;
 }) {

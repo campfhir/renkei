@@ -12,7 +12,7 @@ export interface ProjectRecord {
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** invariant: how many sponsors a charter needs: `any`, `majority` or `all`, as stored. */
+  /** invariant: `any`, `majority` or `all`, as stored. */
   charterApproval: string;
   createdAt: Date;
   updatedAt: Date;
@@ -24,12 +24,7 @@ export interface ProjectMemberRecord {
   /** invariant: `manager`, `product_owner`, `contributor` or `stakeholder`, as stored. */
   role: string;
   note: string | null;
-  /** invariant: a sponsor is one of the people who say yes to the project's charter. */
   sponsor: boolean;
-  /**
-   * invariant: the person's own rule here: work that lands with them goes
-   * straight to one of their bots.
-   */
   botsLead: boolean;
   addedBy: string;
   createdAt: Date;
@@ -100,8 +95,7 @@ export interface ProjectCharterRecord {
   decidedAt: Date | null;
   note: string | null;
   /**
-   * invariant: the sponsors who have said yes to it while it waits, first
-   * first (ties by subject).
+   * invariant: first yes first (ties by subject).
    */
   approvedBy: string[];
   /** invariant: true when the project manager approved it on the sponsors' behalf. */
@@ -165,8 +159,7 @@ export interface ProjectFileRecord {
   addedBy: string;
   createdAt: Date;
   /**
-   * invariant: the transfer copying it to the project's SharePoint folder;
-   * null when none has been started.
+   * invariant: null when no transfer has been started.
    */
   moveTransferId: string | null;
 }
@@ -178,7 +171,7 @@ export interface ProjectFolder {
   folderId: string;
   siteName: string;
   libraryName: string;
-  /** invariant: the path inside the library; empty for the library's top. */
+  /** invariant: empty for the library's top. */
   folderPath: string;
   webUrl: string;
 }
@@ -200,7 +193,6 @@ export interface NewProjectSharePointFile {
   addedBy: string;
 }
 
-/** invariant: written by the organization's model, or by a person after it. */
 export interface ProjectFileDetails {
   title: string | null;
   description: string | null;
@@ -211,7 +203,7 @@ export interface ProjectSharePointFileRecord extends NewProjectSharePointFile, P
   id: string;
   projectId: string;
   createdAt: Date;
-  /** invariant: where describing it stands: `pending`, `running`, `done`, `failed` or `none`. */
+  /** invariant: `pending`, `running`, `done`, `failed` or `none`. */
   detailsStatus: string;
   /** invariant: when describing it last started or ended; null while it has not been tried. */
   detailsAt: Date | null;

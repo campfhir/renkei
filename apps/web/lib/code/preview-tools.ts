@@ -36,7 +36,6 @@ import {
 export interface PreviewToolDeps {
   target: SandboxTarget;
   ref: { id: string };
-  /** invariant: the deployment's origin, which the addresses hang off. */
   origin: string;
   /**
    * invariant: the organization's preview host, when previews are served on one

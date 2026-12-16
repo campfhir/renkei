@@ -120,7 +120,7 @@ export type VoiceDisplay =
       kind: 'voice';
       name: string;
       gender: string | null;
-      /** invariant: the voice's own language; null when it is the chosen one. */
+      /** invariant: null when it is the chosen language. */
       locale: string | null;
     };
 

@@ -2136,7 +2136,6 @@ async function handleEntraDeveloperCallback(
 
 interface EntraResourceApp {
   label: string;
-  /** invariant: the grant provider, and the audit trail's label for it. */
   provider: string;
   app: (origin: string) => Promise<MicrosoftApp | null>;
 }

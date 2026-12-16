@@ -48,21 +48,18 @@ export interface WatchRow {
   account_id: string;
   scope_type: string;
   scope_key: string;
-  /** invariant: a human label for logs and the connectors page; no provider call needed. */
   scope_label: string | null;
   cursor: string | null;
 }
 
 export interface WatchSyncResult {
-  /** invariant: items ingested this round, the running count the connectors page shows. */
   items: number;
   /**
-   * invariant: what was ingested, by name: an issue key and summary, or a page
-   * title. Bounded; log-titles.ts says why a log line must not grow with the
+   * invariant: an issue key and summary, or a page title. Bounded; log-titles.ts says why a log line must not grow with the
    * space it is indexing.
    */
   titles: string[];
-  /** invariant: the new high-water mark, or null when nothing moved. */
+  /** invariant: null when nothing moved. */
   cursor: string | null;
 }
 

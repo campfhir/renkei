@@ -26,10 +26,10 @@ import { connectorKeyForTool } from '@/lib/mcp-tools/tool-connector';
 
 export type PlatformStanding = 'given' | 'browser' | 'never' | 'chosen';
 
-/** invariant: catalog keys (connector-catalog.ts) of what every bot has. */
+/** invariant: catalog keys (connector-catalog.ts). */
 const GIVEN_CONNECTORS: ReadonlySet<string> = new Set(['cards', 'user-memory', 'sandbox']);
 
-/** invariant: catalog keys of what no bot is offered. */
+/** invariant: catalog keys. */
 const NEVER_CONNECTORS: ReadonlySet<string> = new Set([
   'agents',
   'logs',
@@ -37,10 +37,6 @@ const NEVER_CONNECTORS: ReadonlySet<string> = new Set([
   'deployments',
 ]);
 
-/**
- * invariant: the sandbox's tools that reach the web: the browser, a crawl, a
- * fetch by address.
- */
 const WEB_TOOL = /^sandbox_(browser_|crawl_|fetch_page$|download_url$)/;
 
 export function platformStanding(tool: string): PlatformStanding {

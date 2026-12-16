@@ -28,7 +28,6 @@ export interface StatisticsTable {
   rows: TableCell[][];
   /** invariant: how many channels had statistics, before the top N was kept. */
   total: number;
-  /** invariant: true when some channels were left out. */
   cut: boolean;
 }
 

@@ -33,7 +33,7 @@ export default function FolderPicker({
 }: {
   projectId: string;
   busy: boolean;
-  /** invariant: why the folder chosen last was not taken; null when nothing was refused. */
+  /** invariant: null when nothing was refused. */
   refusal: string | null;
   onChoose: (call: Call) => void;
   onClose: () => void;

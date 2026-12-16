@@ -357,9 +357,6 @@ let chipsCount = 0;
 /**
  * why: for a multi-select with too many options for a checkbox per option (a
  * desk's components can run to dozens).
- *
- * invariant: a pick from the list, or Enter on an exact label, adds a chip;
- * options already chosen leave the list.
  */
 export function chipsField(
   label: string,

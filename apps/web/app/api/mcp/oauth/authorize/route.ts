@@ -25,10 +25,6 @@ import { recordAuditEvent } from '@/lib/audit-events';
  * and so a token acting as them, with nothing on screen.
  */
 
-/**
- * invariant: how long the consent page may sit open before the request has to
- * start again.
- */
 export const CONSENT_REQUEST_TTL_MS = 10 * 60_000;
 
 /**

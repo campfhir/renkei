@@ -137,8 +137,6 @@ export async function sweepContentWatches(): Promise<void> {
         scope_label: source.scopeLabel,
         cursor: source.cursor,
       };
-      // invariant: the grant behind this reader names the person whose
-      // credential the source is read with this round.
       const actor = await actorForAccount(reader.accountId);
       const about = {
         component: COMPONENT,

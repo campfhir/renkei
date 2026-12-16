@@ -42,7 +42,6 @@ export { UNTRUSTED_RULE, UNTRUSTED_TAG, untrustedBlock } from './untrusted';
  * hold.
  */
 export const TOOL_RESULT_CHARS = 30_000;
-/** invariant: bounds the `result` a finished run hands on (to a chained agent, the run page). */
 export const RUN_RESULT_CHARS = 12_000;
 
 export const RESOLVE_TIME_TOOL = 'resolve_time';
@@ -509,9 +508,9 @@ export function handOffArgsOf(
 export interface TeammateLine {
   id: string;
   name: string;
-  /** invariant: its owner's summary of what it does; null when it has none yet. */
+  /** invariant: null when it has none yet. */
   description: string | null;
-  /** invariant: whose bot it is, in words, when it is someone else's; null for the same owner's. */
+  /** invariant: null for the same owner's. */
   ownerName: string | null;
 }
 
@@ -555,9 +554,8 @@ export interface RunLimits {
 export interface RunFrameOptions {
   canAsk: boolean;
   /**
-   * invariant: whether the bot writes to its own memory (`remember`). Off
-   * for a bot the organization owns, which keeps nothing of its own accord;
-   * absent reads as on.
+   * invariant: off for a bot the organization owns, which keeps nothing of
+   * its own accord; absent reads as on.
    */
   canRemember?: boolean;
 }
@@ -585,13 +583,13 @@ export interface RunContextInput {
   agentName: string;
   /** invariant: verbatim. */
   instructions: string;
-  /** invariant: the owner's standing guardrails, injected in full, never clipped. */
+  /** invariant: injected in full, never clipped. */
   guardrailsText?: string;
   /** invariant: what teammatesText rendered, when the run has teammates. */
   teammatesText?: string;
-  /** invariant: the knowledge notes index, already bounded. */
+  /** invariant: already bounded. */
   knowledgeText?: string;
-  /** invariant: summary plus recent entries, already bounded. */
+  /** invariant: already bounded. */
   memoryText?: string;
 }
 
@@ -653,7 +651,7 @@ export interface RunOpeningInput {
   startedBy: string;
 
   resumeGuidance?: string;
-  /** invariant: set only when this opening resumes a failed run; says what happened before. */
+  /** invariant: set only when this opening resumes a failed run. */
   resumedAfter?: string;
 }
 

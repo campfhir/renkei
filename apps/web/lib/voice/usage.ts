@@ -20,7 +20,7 @@ export type VoiceUsageKind = 'speech' | 'transcription';
 export interface RecordVoiceUsageInput {
   subject: string;
   kind: VoiceUsageKind;
-  /** invariant: characters sent to be spoken (`speech`); 0 for a transcription. */
+  /** invariant: 0 for a transcription. */
   characters?: number;
   /**
    * invariant: milliseconds of audio sent to be recognised (`transcription`),

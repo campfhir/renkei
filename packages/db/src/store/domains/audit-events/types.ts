@@ -6,9 +6,9 @@ export interface AuditEventRecord {
   targetLabel: string | null;
   details: unknown;
   createdAt: Date;
-  /** invariant: identities.display_name of the actor; null when they have no identity row. */
+  /** invariant: null when the actor has no identity row. */
   actorDisplayName: string | null;
-  /** invariant: identities.email of the actor; null when they have no identity row. */
+  /** invariant: null when the actor has no identity row. */
   actorEmail: string | null;
 }
 

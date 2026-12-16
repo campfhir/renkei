@@ -27,7 +27,7 @@ import { adfToMarkdown, demoteHeadings } from '@renkei/connector-atlassian';
 /** why: the title is a level-1 heading, so the body starts at level 2. */
 const DEMOTE_IN_BODY = 1;
 
-/** invariant: a whole-document ceiling, before chunking. Confluence pages can be long. */
+/** invariant: applies before chunking. Confluence pages can be long. */
 const MAX_DOCUMENT_CHARS = 60_000;
 
 export function confluenceDocument(title: string, adfJson: string): string {

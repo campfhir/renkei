@@ -31,8 +31,6 @@ export async function GET(request: NextRequest): Promise<Response> {
   return NextResponse.json({
     connectors,
     core: CHAT_CORE_CONNECTORS,
-    // invariant: where a code space starts when the person has no code
-    // default of their own.
     codeDefault: CODE_SPACE_DEFAULT_CONNECTORS,
     userDefault: userDefault ? toolConfigJson(userDefault) : null,
     userCodeDefault: userCodeDefault ? toolConfigJson(userCodeDefault) : null,

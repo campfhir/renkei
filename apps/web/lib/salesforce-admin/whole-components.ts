@@ -326,7 +326,6 @@ function forecastCategory(name: string): string {
   }
 }
 
-/** invariant: the status object carrying a set's flags, with how to read each row's. */
 const STATUS_OBJECTS: Record<
   string,
   {

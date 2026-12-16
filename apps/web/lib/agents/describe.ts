@@ -108,10 +108,6 @@ export async function generateAgentDescription(agent: {
   triggers: TriggerDraft[];
   llmModelId: string | null;
   guardrails?: string | null;
-  /**
-   * invariant: the person whose save asked for it; a failure shows in their
-   * Activity.
-   */
   subject?: string;
 }): Promise<{ description: string | null; reviewNotes: ReviewNote[] }> {
   // why: resolved once, up front: the retry callback below is synchronous.

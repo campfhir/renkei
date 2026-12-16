@@ -39,7 +39,6 @@ export default function PromptPicker({
   inCodeSpace?: boolean;
   onClose: () => void;
   onPick: (prompt: PickerPrompt) => void;
-  /** invariant: runs a compaction pass instead of inserting text. */
   onCompact: () => void;
 }) {
   const [state, dispatch] = useReducer(pickerReducer, undefined, initialPicker);

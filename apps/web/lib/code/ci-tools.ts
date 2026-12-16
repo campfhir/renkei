@@ -48,10 +48,7 @@ export interface CiToolDeps {
   repoProvider: string;
   repoFullName: string;
   origin: string;
-  /**
-   * invariant: answers what it says of the write (the file's diff), or the
-   * failure as the chat reads it. Without it there is no code_pipeline_write.
-   */
+  /** invariant: without it there is no code_pipeline_write. */
   writeFile?: (
     path: string,
     content: string

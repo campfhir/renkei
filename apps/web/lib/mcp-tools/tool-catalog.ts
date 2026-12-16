@@ -335,7 +335,7 @@ export interface SetupToolListing {
   connector: string;
   kind: 'read' | 'act';
   description: string;
-  /** invariant: the OAuth scopes its registration gate checks, as the grant names them. */
+  /** invariant: as the grant names them. */
   scopes: string[];
 }
 

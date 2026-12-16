@@ -84,7 +84,6 @@ export interface MenuEntry {
 
 export interface CardBot {
   enabled: boolean;
-  /** invariant: someone else's bot the viewer holds access to. */
   shared: boolean;
   /**
    * invariant: shared so the viewer can ask it, and no more. Nothing of it is
@@ -115,9 +114,7 @@ export type StartAnswer =
   | { kind: 'error'; message: string };
 
 export interface ListState {
-  /** invariant: the id of the bot whose menu is open. */
   menuFor: string | null;
-  /** invariant: the id of the bot a request is out for. */
   busy: string | null;
 
   error: string | null;
@@ -128,7 +125,7 @@ export interface ListState {
    * asked whether to line up another.
    */
   confirmStart: { agentId: string; name: string; message: string } | null;
-  /** invariant: the bot the person asked to delete, until they confirm or back out. */
+  /** invariant: set until the person confirms or backs out. */
   deleting: { agentId: string; name: string } | null;
 }
 

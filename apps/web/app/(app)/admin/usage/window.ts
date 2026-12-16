@@ -55,7 +55,7 @@ export function seriesGranularity(days: number): 'hour' | 'day' {
 }
 
 export interface OrgBucket {
-  /** invariant: the bucket's start, YYYY-MM-DD (or YYYY-MM-DDTHH by the hour); the x-axis key. */
+  /** invariant: the bucket's start, YYYY-MM-DD (or YYYY-MM-DDTHH by the hour). */
   bucket: string;
   /** example: "Aug 12", "Aug 2026" for a monthly bucket, or "1 PM" for an hourly one. */
   label: string;

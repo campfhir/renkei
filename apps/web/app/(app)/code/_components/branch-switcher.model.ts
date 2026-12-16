@@ -11,16 +11,12 @@ export interface BranchState {
   loadError: string | null;
   switching: boolean;
   discarding: boolean;
-  /**
-   * invariant: why the last switch or discard was refused; the notice shows
-   * while there is one.
-   */
   error: string | null;
   /** invariant: the refusal's code ('dirty', 'busy', …), when the route gave one. */
   errorCode: string | null;
   /** invariant: the branch a dirty tree refused, for Discard to retry. */
   pendingBranch: string | null;
-  /** invariant: the branch the checkout is on, as shown: moved at once on a switch. */
+  /** invariant: moved at once on a switch. */
   shown: string | null;
 }
 
@@ -33,7 +29,6 @@ export type BranchAction =
   | { type: 'discardStarted' }
   | { type: 'discardRefused'; error: string; code: string | null }
   | { type: 'discarded' }
-  /** invariant: the space's own idea of the branch moved (a refresh). */
   | { type: 'branchChanged'; branch: string | null };
 
 export function initialBranch(branch: string | null): BranchState {

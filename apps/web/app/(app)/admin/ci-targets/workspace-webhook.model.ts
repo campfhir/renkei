@@ -4,13 +4,10 @@ export type { WorkspaceWebhook };
 
 export interface WorkspaceWebhookState {
   loading: boolean;
-  /** invariant: the registration's dialog is showing. */
   open: boolean;
   /** invariant: null until read, and when the read itself failed. */
   webhook: WorkspaceWebhook | null;
-  /** invariant: what is in flight: a registration, or a second look. */
   busy: 'register' | 'check' | null;
-  /** invariant: why the last read or registration did not go through. */
   error: string | null;
 }
 
@@ -108,7 +105,6 @@ export function onBitbucket(webhook: WorkspaceWebhook): string {
 export interface EventRow {
   key: string;
   description: string;
-  /** invariant: what Renkei does with a delivery of it. */
   use: 'Acted on' | 'Received only';
   /** invariant: null when there is no webhook to read it from. */
   sent: boolean | null;

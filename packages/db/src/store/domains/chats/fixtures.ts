@@ -3,7 +3,6 @@
 import type { Row, TableRows } from '../../rows';
 
 export const uid = (n: number): string => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-/** invariant: `minute` minutes into 2026, UTC. */
 export const at = (minute: number): Date => new Date(Date.UTC(2026, 0, 1, 0, minute));
 /** why: far ahead and long ago, so expiry checks do not depend on the clock. */
 export const FUTURE = new Date(Date.UTC(2099, 0, 1));
@@ -87,7 +86,6 @@ export function identityRow(
   return { display_name: null, idp_groups: [], created_at: at(0), updated_at: at(0), ...values };
 }
 
-/** invariant: ann owns most of it, bob shares, cat stands outside. */
 export function chatWorld(): TableRows {
   return {
     identities: [

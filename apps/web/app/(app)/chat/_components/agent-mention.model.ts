@@ -24,7 +24,6 @@ export interface AgentMentionState {
   addressee: AskableAgent | null;
 
   mention: Mention | null;
-  /** invariant: the list opened from the button, with no `@` typed. */
   browsing: boolean;
   /** invariant: the `@` Escape put away: nothing shows for it until the caret leaves it. */
   dismissedStart: number | null;
@@ -45,7 +44,6 @@ export type AgentMentionAction =
   | { type: 'moved'; by: 1 | -1 }
   | { type: 'dismissed' }
   | { type: 'picked'; agent: AskableAgent }
-  /** invariant: addressed from elsewhere, such as "Reply" on an agent's card in the thread. */
   | { type: 'addressed'; agent: AskableAgent }
   /**
    * invariant: the chat is a conversation with this bot

@@ -287,9 +287,6 @@ async function main(): Promise<void> {
         engine,
         network: (process.env.SANDBOX_SERVICES_NETWORK ?? '').trim() || 'renkei-sandbox-services',
         selfContainer,
-        // invariant: each service container's ceilings are the organization's
-        // settings (admin → Settings → Sandbox), read as the container is
-        // created.
         limits: async () => {
           const settings = await getOrgSettings();
           const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;
@@ -350,8 +347,6 @@ async function main(): Promise<void> {
         problem: problems.scripts,
       });
     } else {
-      // invariant: a run's address space is the organization's setting, read
-      // as the run starts; never below what Python needs to start.
       const scriptMemory = async () => {
         const settings = await getOrgSettings();
         const org = settings.ok ? settings.val : DEFAULT_ORG_SETTINGS;

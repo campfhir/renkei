@@ -16,12 +16,9 @@ export interface OnboardingFormView {
   token: string;
   tenantName: string;
   tenantSlug: string;
-  /** invariant: the two URIs the tenant must register with their provider. */
   consoleCallback: string;
   deviceCallback: string;
-  /** invariant: true when this link may repoint an existing provider. */
   replacing: boolean;
-  /** invariant: from a failed attempt: what went wrong, and what to put back in the fields. */
   error: string | null;
   values: {
     issuer: string;

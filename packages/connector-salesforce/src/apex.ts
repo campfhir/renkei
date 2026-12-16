@@ -48,7 +48,6 @@ export interface SourceWindow {
   totalLines: number;
   /** invariant: null when this window reached the end asked for. */
   nextStart: number | null;
-  /** invariant: set when the window stopped at the size bound before the end asked for. */
   stoppedAtLimit: boolean;
   /**
    * invariant: plain windows only: a line too long for any window, cut to fit,

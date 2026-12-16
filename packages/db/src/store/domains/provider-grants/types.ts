@@ -52,8 +52,6 @@ export interface ProviderGrantStore {
   /**
    * why: a remote MCP server's registration went or changed, so no token
    * outlives it: every grant on the provider goes, whoever holds it.
-   *
-   * invariant: returns how many went.
    */
   deleteForProvider(provider: string): Promise<number>;
   /**
@@ -113,12 +111,10 @@ export interface ProviderGrantStore {
       grantedScopes?: string[] | null;
     }
   ): Promise<number>;
-  /** invariant: returns how many went. */
   delete(provider: string, accountId: string): Promise<number>;
 
   /**
-   * invariant: the cross-process refresh lock (provider_refresh_locks). False
-   * when someone already holds it.
+   * invariant: false when someone already holds it.
    */
   acquireRefreshLock(provider: string, accountId: string, at: Date): Promise<boolean>;
   /** invariant: when the lock was taken; null when nobody holds it. */

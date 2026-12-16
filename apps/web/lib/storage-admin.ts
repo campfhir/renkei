@@ -18,7 +18,6 @@ import {
 import { isRecord } from '@renkei/guards';
 
 export interface StorageView {
-  /** invariant: a row exists for the org. */
   configured: boolean;
   enabled: boolean;
   provider: 'azure';
@@ -26,10 +25,6 @@ export interface StorageView {
   container: string | null;
   endpoint: string | null;
   hasKey: boolean;
-  /**
-   * invariant: the deployment's environment carries a store the org falls
-   * back to.
-   */
   environmentFallback: boolean;
 }
 

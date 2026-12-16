@@ -9,7 +9,6 @@ import { missingParts, partLength, type PartPlan } from './plan';
 
 export const PART_ATTEMPTS = 4;
 
-/** invariant: how many parts are on their way at once. */
 export const PART_LANES = 3;
 
 export interface UploadState {
@@ -20,18 +19,15 @@ export interface UploadState {
    */
   phase: 'sending' | 'completing' | 'done' | 'failed';
   plan: PartPlan;
-  /** invariant: the parts the server holds, in the order they were confirmed. */
+  /** invariant: in the order they were confirmed. */
   stored: readonly number[];
   /** invariant: the parts on their way, each with how many of its bytes have left. */
   sending: Readonly<Record<number, number>>;
-  /** invariant: how many times each part has failed so far. */
   failures: Readonly<Record<number, number>>;
-  /** invariant: why it failed, in words for the person; null otherwise. */
   error: string | null;
 }
 
 export type UploadAction =
-  /** invariant: a part's request left. */
   | { type: 'partSent'; index: number }
   /** invariant: `loaded` of the part's bytes have left the browser. */
   | { type: 'partProgress'; index: number; loaded: number }
@@ -137,10 +133,6 @@ export function retryDelayMs(state: UploadState, index: number): number {
   return Math.min(8000, 500 * 2 ** Math.max(0, (state.failures[index] ?? 1) - 1));
 }
 
-/**
- * invariant: the bytes that count as sent are the parts that are in, and what
- * has left of those on their way.
- */
 export function bytesSent(state: UploadState): number {
   if (state.phase === 'done') return state.plan.sizeBytes;
   let sent = 0;

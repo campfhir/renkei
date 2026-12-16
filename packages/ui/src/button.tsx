@@ -6,9 +6,6 @@
  *
  * why: `buttonClass` is the look alone, for something that is not a
  * <button> but reads as one: a link that starts a flow, a <summary>.
- *
- * invariant: `Button` is a plain <button> that does not submit a form
- * unless told.
  */
 
 import type { ButtonHTMLAttributes } from 'react';

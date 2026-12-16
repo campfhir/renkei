@@ -26,7 +26,7 @@ export type ProjectNotificationKind =
 
 export function notifyProject(input: {
   kind: ProjectNotificationKind;
-  /** invariant: who did it. They are not told, unless a bot did it for them. */
+  /** invariant: not told, unless a bot did it for them. */
   actorSubject: string;
   /** invariant: true when a bot acted for `actorSubject`: they hear of it like anyone else it concerns. */
   tellActor?: boolean;

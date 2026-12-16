@@ -122,11 +122,9 @@ export interface CharterView {
   sentAt: string | null;
   decidedBy: string | null;
   decidedAt: string | null;
-  /** invariant: the note it was sent back with. */
   note: string | null;
-  /** invariant: the subjects who said yes while it waits, first first. */
+  /** invariant: subjects, first first. */
   approvedBy: string[];
-  /** invariant: true when the project manager approved on the sponsors' behalf. */
   override: boolean;
 }
 

@@ -37,7 +37,6 @@ async function openChat(page: Page) {
   /** invariant: keyed by a started upload's id; the value is its file name. */
   const names = new Map<string, string>();
   const ocrRequests: string[][] = [];
-  // invariant: the completion answers a scan needing OCR when the file's name says so.
   await page.route('**/api/uploads', async (route) => {
     const { filename, sizeBytes } = route.request().postDataJSON();
     names.set(uuidFrom(`upload:${filename}`), filename);

@@ -17,7 +17,6 @@ import {
 export const ASK_FORM_TOOL = 'chat_ask_form';
 
 export interface AskFormRequest {
-  /** invariant: what the model needs and why, said in a sentence or two above the form. */
   intro: string;
   /** invariant: closed by the "Anything else?" box every batch carries. */
   form: FormNode[];
@@ -80,7 +79,6 @@ export function askFormAnswersText(
 /** why: the prefix is how the thread tells an answers message from anything the person typed. */
 export const ASK_FORM_ANSWER_PREFIX = 'My answers:\n\n';
 
-/** invariant: what `answersForAgent` writes for a question left blank. */
 const SKIPPED_ANSWER = '(skipped — no answer given)';
 
 export function isAskFormAnswers(text: string): boolean {

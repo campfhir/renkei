@@ -54,10 +54,6 @@ const LABEL_ID = 'renkei.sandbox.id';
 const LABEL_NAME = 'renkei.sandbox.name';
 
 const STOP_GRACE_SECONDS = 10;
-/**
- * invariant: how long a freshly started container gets to be running with an
- * address before it is judged.
- */
 const READY_WAIT_MS = 3_000;
 const READY_POLL_MS = 250;
 const FAILURE_LOG_LINES = 40;
@@ -69,12 +65,8 @@ export interface ServiceManagerOptions {
    * attached to it.
    */
   network: string;
-  /**
-   * invariant: attached to the network at boot; null when this worker is not
-   * in a container.
-   */
+  /** invariant: null when this worker is not in a container. */
   selfContainer: string | null;
-  /** invariant: read as a container is created: the organization's settings. */
   limits: () => Promise<ServiceLimits>;
 }
 
@@ -119,10 +111,6 @@ export class ServiceManager {
     this.limits = options.limits;
   }
 
-  /**
-   * invariant: throws with why unless the engine answers, the network exists
-   * and this worker is on it.
-   */
   async prepare(): Promise<{ version: string; apiVersion: string }> {
     const version = await this.engine.version();
     await this.engine.ensureNetwork(this.network);

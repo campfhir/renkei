@@ -49,7 +49,6 @@ export type { MediaTypeCheck } from '@renkei/document-render';
 
 export type FilenameCheck = { ok: true; filename: string } | { ok: false; reason: string };
 
-/** invariant: a file's display name is one path segment, printable, bounded. */
 export function checkFilename(raw: unknown): FilenameCheck {
   if (typeof raw !== 'string') return { ok: false, reason: 'filename must be a string.' };
   const filename = raw.trim();

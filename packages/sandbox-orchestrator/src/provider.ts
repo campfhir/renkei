@@ -28,7 +28,6 @@ export function withoutTrailingSlashes(value: string): string {
 export const SANDBOX_WORKER_PORT = 8092;
 
 export interface SandboxSpec {
-  /** invariant: the id of the sandbox's row, labelled on the machine. */
   sandboxId: string;
   kind: SandboxKind;
   env: Record<string, string>;
@@ -60,7 +59,7 @@ export interface ProviderSandbox {
   state: ProviderSandboxState;
   /** invariant: the worker's base address, no trailing slash; null unless running. */
   address: string | null;
-  /** invariant: read from the machine's label; null when it carries none. */
+  /** invariant: null when the machine's label carries none. */
   sandboxId: string | null;
   createdAt: Date | null;
 }
@@ -68,7 +67,7 @@ export interface ProviderSandbox {
 export interface SandboxProvider {
   /** invariant: `docker` or `azure`, what `sandboxes.provider` records. */
   readonly name: string;
-  /** invariant: the boot check. Throws with why the provider does not answer. */
+  /** invariant: throws with why the provider does not answer. */
   check(): Promise<void>;
   /**
    * invariant: returns once the provider has a name for the sandbox,
@@ -87,9 +86,8 @@ export interface SandboxProvider {
   /** invariant: every sandbox this deployment's orchestrator made, whatever its state. */
   list(): Promise<ProviderSandbox[]>;
   /**
-   * invariant: what a call to a sandbox's worker must carry to get past
-   * whatever the provider puts in front of it, besides the worker's own
-   * key. Absent or empty where nothing stands in front (Docker).
+   * invariant: absent or empty where the provider puts nothing in front of
+   * a sandbox's worker (Docker).
    *
    * example: on Azure with Entra on the port,
    * `authorization: Bearer <an Entra token>`.
@@ -114,7 +112,7 @@ export interface SandboxProvider {
 export class ProviderError extends Error {
   constructor(
     message: string,
-    /** invariant: the provider's HTTP status, 0 when it never answered. */
+    /** invariant: 0 when the provider never answered. */
     readonly status: number = 0
   ) {
     super(message);

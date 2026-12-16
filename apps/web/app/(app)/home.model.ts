@@ -35,9 +35,9 @@ export interface HomeBriefing {
   generatedAt: string | null;
   nextAt: string | null;
   timeZone: string | null;
-  /** invariant: the person's working day, as minutes after midnight. */
+  /** invariant: minutes after midnight. */
   activeHours: { from: number; to: number };
-  /** invariant: when a fresh one may next be asked for by hand; null when it may be asked for now. */
+  /** invariant: null when a fresh one may be asked for now. */
   refreshAt: string | null;
   updating: boolean;
   problem: 'needs-sign-in' | 'failed' | null;
@@ -46,17 +46,14 @@ export interface HomeBriefing {
 export interface HomeState {
   /** invariant: null until the briefing has been read. */
   briefing: HomeBriefing | null;
-  /** invariant: true when the read failed. Home is then the chat box, and says nothing of it. */
+  /** invariant: when the read failed, Home is the chat box, and says nothing of it. */
   unread: boolean;
 
   draft: string;
-  /** invariant: true while the person is in the chat box: they pressed into it and have not left it. */
   composing: boolean;
-  /** invariant: true while a message is on its way into a new chat. */
   leaving: boolean;
 
   problem: string | null;
-  /** invariant: true while the person has asked for a fresh briefing and it has not shown as being written yet. */
   asked: boolean;
 }
 

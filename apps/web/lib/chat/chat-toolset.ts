@@ -13,7 +13,6 @@ import { lockedConnectors, type ChatToolConfig } from './tool-config';
 
 export interface ToolsetRow {
   key: string;
-  /** invariant: what the person calls it: the catalog's name, or a remote server's own. */
   label: string;
 
   tools: number;
@@ -22,7 +21,7 @@ export interface ToolsetRow {
   locked: boolean;
 }
 
-/** invariant: sorted by name. `effective` is the toolset the next turn runs with. */
+/** invariant: sorted by name. */
 export function toolsetRows(
   options: readonly { key: string; count: number; label?: string }[],
   effective: ChatToolConfig,

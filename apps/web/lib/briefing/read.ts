@@ -47,7 +47,6 @@ export function refreshAllowedAt(lastWritten: Date | null, now: Date): Date | nu
 }
 
 export interface BriefingView {
-  /** invariant: false when the person turned their briefing off: Home shows the chat box alone. */
   enabled: boolean;
   /** invariant: null before their first, or when it would not open. */
   document: BriefingDocument | null;
@@ -59,17 +58,13 @@ export interface BriefingView {
    * saves it on a first visit).
    */
   timeZone: string | null;
-  /** invariant: minutes after midnight; the stretch Home draws their day in. */
+  /** invariant: minutes after midnight. */
   activeHours: { from: number; to: number };
   /** invariant: null when a fresh one may be asked for now. */
   refreshAt: string | null;
 
   updating: boolean;
-  /**
-   * invariant: why the last attempt wrote nothing, when it did not:
-   * 'needs-sign-in' (their key is not delegated; signing in again renews it)
-   * or 'failed'.
-   */
+  /** invariant: 'needs-sign-in' when their key is not delegated; signing in again renews it. */
   problem: 'needs-sign-in' | 'failed' | null;
 }
 
@@ -204,7 +199,6 @@ export async function briefingForChat(subject: string): Promise<BriefingForChat>
   };
 }
 
-/** invariant: on for them, and for the organization. */
 export async function briefingOn(subject: string): Promise<boolean> {
   const prefs = await getBriefingPrefs(subject);
   return prefs.enabled && (await briefingsAllowed());

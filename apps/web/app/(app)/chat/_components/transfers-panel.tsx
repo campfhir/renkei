@@ -32,9 +32,8 @@ export default function TransfersPanel({
   source = '/api/transfers',
   refreshKey,
 }: {
-  /** invariant: the list as the server made the page with it; none where the panel reads its own. */
+  /** invariant: none where the panel reads its own. */
   transfers?: TransferView[];
-  /** invariant: the server's clock when the page was made: what "the last day" is counted from at first. */
   now?: number;
 
   source?: string;

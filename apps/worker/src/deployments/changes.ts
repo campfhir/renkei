@@ -159,7 +159,6 @@ async function notify(
 }
 
 export interface Announced {
-  /** invariant: people with a code host connection, who the change was for. */
   people: number;
   notified: number;
 

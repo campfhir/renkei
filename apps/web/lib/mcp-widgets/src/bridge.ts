@@ -47,7 +47,7 @@ export class WidgetBridge {
   private onToolResult: Array<(result: ToolResult) => void> = [];
   private onToolInput: Array<(args: Json) => void> = [];
   hostContext: HostContext = {};
-  /** invariant: the last tool call of this card that answered without an error, until it is reported. */
+  /** invariant: held only until it is reported. */
   private answered: AnsweredCall | null = null;
 
   constructor(private appName: string) {

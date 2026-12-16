@@ -18,7 +18,6 @@ export interface SalesforceAuth {
   resolve(): Promise<SalesforceAccess | string>;
 }
 
-/** invariant: production's only implementation. */
 export function oauthSalesforceAuth(context: SalesforceCallContext): SalesforceAuth {
   return {
     kind: 'oauth',

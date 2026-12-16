@@ -64,9 +64,7 @@ export type ScriptLanguage = (typeof SCRIPT_LANGUAGES)[number];
  * all.
  */
 export const SCRIPT_LIBRARIES: ReadonlyArray<{
-  /** invariant: the name `import` takes. */
   module: string;
-  /** invariant: the name pip installs. */
   package: string;
 
   use: string;

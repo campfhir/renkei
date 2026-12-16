@@ -29,7 +29,7 @@ export interface ChatTaskRecord {
   progressNote: string | null;
   /** invariant: sealed, as stored. */
   result: string | null;
-  /** invariant: ids of this chat's tasks that must be completed before this one starts. */
+  /** invariant: ids of this chat's tasks. */
   dependsOn: string[];
   createdBy: ChatTaskCreator;
   createdAt: Date;
@@ -70,7 +70,7 @@ export interface ChatTaskWaitRecord {
   events: ChatTaskWaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: Date | null;
-  /** invariant: the model's words, sealed as stored; null when it gave none. */
+  /** invariant: sealed as stored; null when the model gave none. */
   reason: string | null;
   /**
    * invariant: the woken turn runs as the chat's owner, with the roles they had

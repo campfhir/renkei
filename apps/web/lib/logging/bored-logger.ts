@@ -64,7 +64,6 @@ function whoFields(actor: Actor | undefined, accountId: string | undefined) {
 
 export function logJiraError(attrs: {
   accountId?: string;
-  /** invariant: the person behind the account, when the caller knows them. */
   actor?: Actor;
   method: string;
   path: string;
@@ -92,7 +91,6 @@ export function logJiraError(attrs: {
 
 export function logAuthError(attrs: {
   accountId?: string;
-  /** invariant: the person behind the account, when the caller knows them. */
   actor?: Actor;
   reason: 'grant_missing' | 'grant_expired' | 'invalid_token' | 'token_revoked';
 }): Result<void, 'LOGGER_NOT_INITIALIZED'> {
@@ -118,7 +116,6 @@ export function logAuthError(attrs: {
 
 export function logRateLimit(attrs: {
   accountId: string;
-  /** invariant: the person behind the account, when the caller knows them. */
   actor?: Actor;
   limit: number;
   windowMinutes: number;
@@ -140,7 +137,6 @@ export function logRateLimit(attrs: {
 
 export function logToolError(attrs: {
   accountId: string;
-  /** invariant: the person behind the account, when the caller knows them. */
   actor?: Actor;
   tool: string;
   errorCode?: string;

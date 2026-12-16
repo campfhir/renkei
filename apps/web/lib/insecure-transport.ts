@@ -31,7 +31,6 @@ export interface InsecureTransportCheck {
   modes: InsecureTransportMode[];
   /** invariant: true refuses every insecure mode outright. */
   production: boolean;
-  /** invariant: the URLs the instance will be dialled at. */
   urls: string[];
 }
 

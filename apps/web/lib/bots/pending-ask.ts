@@ -30,9 +30,8 @@ export type PendingAsk =
       cardId: string | null;
       /** invariant: as the viewer would say it: "you", or a name. */
       decider: string;
-      /** invariant: the bot's own words for what the changes do and why. */
       headline: string;
-      /** invariant: the bot's own line for each change, in the order they would run. */
+      /** invariant: in the order they would run. */
       lines: string[];
       /**
        * security: each change as the call it is, with its arguments; only for the person who decides.
@@ -49,7 +48,6 @@ export type PendingAsk =
       form: FormNode[];
     };
 
-/** invariant: a pause card as the store holds it (agentRuns.findPauseCard). */
 export interface PauseCard {
   id: string;
   kind: string;
@@ -57,7 +55,7 @@ export interface PauseCard {
   suggestedAction: unknown;
 }
 
-/** invariant: the argument rows that say what a call is about, most telling first. */
+/** invariant: most telling first. */
 const ABOUT_ROWS = ['title', 'name', 'subject', 'summary', 'path', 'query', 'channel', 'to'];
 
 export function aboutOf(call: ProposedCallView): string | null {
@@ -125,7 +123,6 @@ export function askHeading(ask: PendingAsk): string {
 
 export const NOTHING_UNTIL_APPROVED = 'Nothing is done until you approve.';
 
-/** invariant: what the card says once the person has decided, until the bot moves on. */
 export function decidedLine(decision: 'approve' | 'decline' | 'answer'): string {
   switch (decision) {
     case 'approve':

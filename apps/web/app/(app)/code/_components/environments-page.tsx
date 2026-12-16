@@ -76,13 +76,8 @@ export default function EnvironmentsPage({
   repoFullName: string;
   host: 'bitbucket' | 'github';
   canEdit: boolean;
-  /**
-   * invariant: an operator is offered making one of the space's blocks a
-   * building block for every space.
-   */
   operator: boolean;
   initial: Selection;
-  /** invariant: a variable the page was sent to set, by the builder's "Set it". */
   ask?: VariableAsk | null;
 }) {
   const url = `/api/code/spaces/${spaceId}/environments`;

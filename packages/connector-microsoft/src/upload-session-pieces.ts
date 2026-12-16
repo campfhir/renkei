@@ -33,11 +33,9 @@ const ASK_TIMEOUT_MS = 30_000;
 export type SessionPieceAnswer =
   /** invariant: written; the session now holds `offset` bytes. */
   | { kind: 'taken'; offset: number }
-  /** invariant: that was the last piece, and the file is in the drive as `item`. */
   | { kind: 'done'; item: Record<string, unknown> }
   /** invariant: not written; the session holds `offset` bytes, so the next piece starts there. */
   | { kind: 'moved'; offset: number }
-  /** invariant: Graph no longer knows the session. */
   | { kind: 'gone' }
   | { kind: 'failed'; status: number; message: string };
 

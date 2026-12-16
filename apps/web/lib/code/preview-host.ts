@@ -36,15 +36,8 @@
 
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 
-/**
- * invariant: where the operator's proxy forwards the preview host to, path
- * appended.
- */
 export const PREVIEW_HOST_PREFIX = '/api/code/preview-host';
-/**
- * invariant: a route on the app's origin: it hands a signed-in member over to
- * the preview host.
- */
+/** invariant: a route on the app's origin. */
 export const PREVIEW_ENTER_PATH = '/api/code/preview-enter';
 
 export const PREVIEW_SESSION_COOKIE = 'renkei_preview';
@@ -88,7 +81,6 @@ function hostOfOrigin(origin: string | null): string | null {
   }
 }
 
-/** invariant: what the proxy says the host was, else the request's own. */
 export function requestHost(headers: Headers): string {
   const forwarded = headers.get('x-forwarded-host')?.split(',')[0]?.trim();
   return (forwarded || headers.get('host') || '').toLowerCase();
@@ -203,7 +195,6 @@ export function safePreviewHostPath(candidate: string | null | undefined): strin
   return `${url.pathname}${url.search}`;
 }
 
-/** invariant: derived from the deployment's encryption key. */
 export function previewSigningKey(tokenEncryptionKey: Buffer): Buffer {
   return Buffer.from(
     hkdfSync('sha256', tokenEncryptionKey, Buffer.alloc(0), 'renkei-preview-host-v1', 32)
@@ -239,10 +230,6 @@ function open(key: Buffer, kind: SignedKind, value: string, now: number): string
   return subject || null;
 }
 
-/**
- * invariant: the minute-long value the app hands the preview host for a
- * signed-in member.
- */
 export function mintPreviewTicket(key: Buffer, subject: string, now: number): string {
   return seal(key, 'ticket', subject, now + PREVIEW_TICKET_TTL_MS);
 }

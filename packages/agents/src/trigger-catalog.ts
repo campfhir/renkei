@@ -34,10 +34,7 @@ export interface TriggerEventDescriptor {
   /** invariant: the queue-source namespace the emitting call site uses. */
   source: string;
   type: string;
-  /**
-   * invariant: a connector catalog key; the builder groups and picks logos by
-   * it.
-   */
+  /** invariant: a connector catalog key. */
   connector: string;
   label: string;
   description: string;

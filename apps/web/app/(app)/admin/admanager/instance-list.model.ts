@@ -10,10 +10,7 @@ export interface InstanceDraft {
   clearCa: boolean;
   hasCustomCa: boolean;
   allowInsecureHttp: boolean;
-  /**
-   * invariant: the ADManager Plus template the reset-password tool applies;
-   * empty means none.
-   */
+  /** invariant: empty means none. */
   resetPasswordTemplateName: string;
   enabled: boolean;
 }

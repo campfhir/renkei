@@ -148,7 +148,6 @@ export interface CodeActions {
 }
 
 export interface ReplySpeech {
-  /** invariant: the key of the turn whose reply is playing right now, if any. */
   playingKey: string | null;
 
   paused: boolean;
@@ -158,10 +157,6 @@ export interface ReplySpeech {
   onStop: () => void;
 }
 
-/**
- * invariant: pixels under the thread's top edge at which a new message's
- * first line is put when jumped to.
- */
 const JUMP_MARGIN_PX = 12;
 
 export default function MessageList({

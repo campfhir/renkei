@@ -39,7 +39,6 @@ async function setDcr(request: APIRequestContext, headers: Headers, on: boolean)
   expect(response.ok(), `PUT enableDcr: ${await response.text()}`).toBe(true);
 }
 
-/** invariant: `operator` is whose cookie flips the `enableDcr` setting. */
 export async function registerClient(
   request: APIRequestContext,
   operator: Pick<Person, 'headers'>,

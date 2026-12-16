@@ -15,7 +15,6 @@ import type { Runner, TargetLabels } from './targets';
 
 export interface PipelineStep {
   block: string;
-  /** invariant: the block's published version the step was picked at. */
   version: number;
   /** invariant: an input left out takes the block's default. */
   inputs: Record<string, string>;
@@ -26,7 +25,6 @@ export interface PipelineStep {
 export interface PipelineEnvironment {
   /** invariant: as the host names it: `dev`, `production`. */
   name: string;
-  /** invariant: merges to this branch deploy the environment. */
   branch: string;
   steps: PipelineStep[];
 }
@@ -35,10 +33,9 @@ export interface PipelineSpec {
   checks: PipelineStep[];
   environments: PipelineEnvironment[];
   /**
-   * invariant: blocks of this space's own, kept with its pipeline and not
-   * in the organization's catalogue. A step names one by its key, and it
-   * comes before an organization block of the same key, at whichever
-   * version the pipeline holds. Left out when there are none.
+   * invariant: a step names one by its key, and it comes before an
+   * organization block of the same key, at whichever version the pipeline
+   * holds. Left out when there are none.
    */
   blocks?: SpaceBlock[];
 }
@@ -67,7 +64,7 @@ export interface PipelineContext {
   block: (key: string, version: number) => PipelineBlock | null;
   /** invariant: null when there is no such target. */
   target: (name: string) => TargetLabels | null;
-  /** invariant: where each deploy step reports to (report.ts); none writes no reports. */
+  /** invariant: none writes no reports. */
   report?: ReportTo | null;
 }
 
@@ -523,17 +520,16 @@ export function renderPipeline(spec: PipelineSpec, context: PipelineContext): Re
 
 export interface HostFacts {
   host: Host;
-  /** invariant: the space's branch, where the pull request goes. */
   branch: string;
-  /** invariant: names of the repository's variables and secrets; null when they could not be read. */
+  /** invariant: null when they could not be read. */
   repoVariables: string[] | null;
-  /** invariant: each with the names of its variables and secrets; null when unread. */
+  /** invariant: null when unread. */
   environments: { name: string; variables: string[] }[] | null;
   /** invariant: null when unread. */
   branches: string[] | null;
-  /** invariant: the pipeline file on the space's branch; null when there is none. */
+  /** invariant: null when there is none. */
   existingFile: string | null;
-  /** invariant: what Renkei last wrote to that file; null when it never has. */
+  /** invariant: null when Renkei never wrote it. */
   lastWritten: string | null;
 }
 
@@ -544,7 +540,6 @@ export interface CheckTarget {
 }
 
 export type CheckState = 'ok' | 'warn' | 'fail';
-/** invariant: where the page sends a person to fix it. */
 export type CheckFix = 'targets' | 'variables' | 'update' | null;
 
 export interface PipelineCheck {
@@ -788,10 +783,10 @@ export function suggestPipeline(input: {
   host: Host;
   /** invariant: file names at the repository's top level only. */
   files: string[];
-  /** invariant: the space's branch; production deploys from it. */
+  /** invariant: production deploys from it. */
   branch: string;
   repoName: string;
-  /** invariant: the organization's published blocks, at their latest versions. */
+  /** invariant: at their latest versions. */
   blocks: PipelineBlock[];
   targets: CheckTarget[];
 }): Suggestion {

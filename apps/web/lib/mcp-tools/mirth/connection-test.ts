@@ -40,7 +40,7 @@ export interface ConnectorXml {
    * than `class`, verbatim.
    */
   propertiesAttributes: string;
-  /** invariant: the properties element's inner XML, verbatim. */
+  /** invariant: inner XML, verbatim. */
   propertiesXml: string;
 }
 
@@ -75,10 +75,7 @@ interface Cut {
   end: number;
 }
 
-/**
- * invariant: the first element at or after `from`, with nested same-tag
- * elements balanced. A self-closing `<tag …/>` has empty inner.
- */
+/** invariant: a self-closing `<tag …/>` has empty inner. */
 function cut(xml: string, tag: string, from = 0): Cut | null {
   const token = new RegExp(`<(/?)${tag}(?=[\\s/>])([^>]*)>`, 'g');
   token.lastIndex = from;
@@ -189,7 +186,6 @@ export function channelConnectorsOf(channelXml: string): ChannelConnectors | nul
   return { id, name: textOfTag(channel.inner, 'name'), connectors };
 }
 
-/** invariant: a property directly under the connector's properties element. */
 function property(connector: ConnectorXml, tag: string): string {
   return textOfTag(connector.propertiesXml, tag);
 }

@@ -34,10 +34,7 @@ export default function InstanceConfigForm({ instanceId }: { instanceId: string 
   const [draft, setDraft] = useState<InstanceDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  /**
-   * invariant: the transport protections the stored instance has switched off,
-   * not the draft's: the banner's source.
-   */
+  /** invariant: the stored instance's, not the draft's. */
   const [insecure, setInsecure] = useState<string[]>([]);
 
   const load = useCallback(async () => {

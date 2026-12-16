@@ -43,12 +43,7 @@ export interface ZoomRecurrence {
 
 export interface ZoomRecurrenceValue {
   recurrence: ZoomRecurrence;
-  /**
-   * invariant: the series in a person's words, for the reply and the preview
-   * card.
-   */
   description: string;
-  /** invariant: the checked input, as the preview card hands it on to confirm. */
   input: Omit<RecurrenceInput, 'startDate'>;
 }
 

@@ -27,7 +27,7 @@ export interface UpdateView {
   periodStart: string;
   periodEnd: string;
   draftedBy: string;
-  /** invariant: the bot that drafted it for that person, by name. */
+  /** invariant: by name. */
   draftedByBot: string | null;
   postedBy: string | null;
   postedAt: string | null;

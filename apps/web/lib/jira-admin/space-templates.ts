@@ -35,8 +35,7 @@ export interface TemplateComponent {
   name: string;
   description: string | null;
   /**
-   * invariant: who a new issue with the component goes to:
-   * 'PROJECT_DEFAULT', 'PROJECT_LEAD' or 'UNASSIGNED'. Never
+   * invariant: 'PROJECT_DEFAULT', 'PROJECT_LEAD' or 'UNASSIGNED'. Never
    * 'COMPONENT_LEAD', since a template holds no people to lead one.
    */
   assigneeType: string;

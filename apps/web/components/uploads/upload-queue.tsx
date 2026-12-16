@@ -13,10 +13,6 @@
  * failed clears itself a few seconds later; one with failures stays until
  * dismissed, so the reasons can be read. `onItem` fires as each file lands (a
  * tree reloads the folder), `onDone` once per batch.
- *
- * invariant: what the rows say at each step, which file goes next and when a
- * batch clears itself are upload-queue.model.ts; this file holds the files,
- * runs the sends and keeps the timers.
  */
 
 import {
@@ -63,7 +59,7 @@ export interface EnqueueInput {
   title: string;
   destination: string;
   items: UploadItemInput[];
-  /** invariant: files sent at once; 3 unless said. */
+  /** invariant: 3 unless said. */
   concurrency?: number;
   /** invariant: a file finished, one way or the other. */
   onItem?: (job: UploadJob, batch: UploadBatch) => void;
@@ -276,7 +272,6 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   return <UploadQueueContext.Provider value={value}>{children}</UploadQueueContext.Provider>;
 }
 
-/** invariant: throws outside the provider, which the app's layout mounts. */
 export function useUploadQueue(): UploadQueue {
   const queue = useContext(UploadQueueContext);
   if (!queue) throw new Error('useUploadQueue needs an UploadQueueProvider above it.');

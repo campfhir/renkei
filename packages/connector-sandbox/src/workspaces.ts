@@ -27,7 +27,6 @@ export const WORKSPACE_TTL_MS = 7 * 24 * 60 * 60_000;
  */
 export const WORKSPACE_DEFAULT_MAX_BYTES = 8 * 1_073_741_824;
 
-/** invariant: the range an org admin may set the limit within, and a person may ask for. */
 export const WORKSPACE_LIMIT_MIN_BYTES = 1 * 1_073_741_824;
 export const WORKSPACE_LIMIT_MAX_BYTES = 64 * 1_073_741_824;
 
@@ -149,15 +148,14 @@ export type WorkspaceStatus = 'cloning' | 'ready' | 'failed';
 
 export interface SandboxWorkspaceSummary {
   id: string;
-  /** invariant: the grant provider the checkout came from; `atlassian-bitbucket` today. */
+  /** invariant: `atlassian-bitbucket` today. */
   provider: string;
   /** invariant: `workspace/repo`, as the provider names it. */
   repoFullName: string;
-  /** invariant: the base clone a worktree hangs off; null for a clone. */
+  /** invariant: null for a clone. */
   parentId: string | null;
   branch: string;
   status: WorkspaceStatus;
-  /** invariant: why the clone failed; null when it did not. */
   error: string | null;
   sizeBytes: number;
   createdAt: Date;
@@ -371,7 +369,6 @@ export const STASH_MAX_INDEX = 100;
 
 export const SPARSE_PATHS_MAX = 200;
 
-/** invariant: an operation git has left half-done in the checkout, as `git status` would say. */
 export type GitOperation = 'rebase' | 'merge' | 'cherry-pick' | 'revert';
 
 /**

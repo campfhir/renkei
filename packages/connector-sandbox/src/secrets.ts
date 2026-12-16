@@ -39,7 +39,6 @@ export const SECRET_PASSPHRASE_MAX_CHARS = 256;
 export const SECRET_UNLOCK_DEFAULT_MS = 8 * 60 * 60_000;
 export const SECRET_UNLOCK_MAX_MS = 24 * 60 * 60_000;
 
-/** invariant: how long a sealed secret is kept at all before the worker's sweep deletes it. */
 export const SECRET_TTL_DEFAULT_MS = 30 * 24 * 60 * 60_000;
 export const SECRET_TTL_MAX_MS = 90 * 24 * 60 * 60_000;
 
@@ -62,7 +61,7 @@ export interface SandboxSecretSummary {
   createdAt: Date;
   expiresAt: Date;
   lastUsedAt: Date | null;
-  /** invariant: when the worker's in-memory key lapses; null when locked. */
+  /** invariant: null when locked. */
   unlockedUntil: Date | null;
 }
 
@@ -160,7 +159,7 @@ export function openSecretFieldsWithKey(
   }
 }
 
-/** invariant: the unlock path; null when the passphrase is wrong. */
+/** invariant: null when the passphrase is wrong. */
 export function openSecretFields(
   sealed: string,
   passphrase: string

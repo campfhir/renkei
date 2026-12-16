@@ -39,7 +39,6 @@ export interface PreferencesSection {
   id: PreferencesSectionId;
   label: string;
   icon: PreferencesIcon;
-  /** invariant: what the overview shows when the section has no state to say. */
   blurb: string;
 }
 
@@ -145,11 +144,8 @@ export interface SectionState {
   theme: { mode: 'auto' | 'light' | 'dark'; codeLineNumbers: boolean };
   archiveAfterDays: number | null;
   permissions: { allowed: number; blocked: number };
-  /** invariant: how many of the person's agents run some actions without asking. */
   agentsAllowing: number;
-  /** invariant: tools the person moved on or off the code spaces' default list. */
   codeChanges: number;
-  /** invariant: the briefing's line, as briefing-form.model.ts words it. */
   briefing: string;
 }
 

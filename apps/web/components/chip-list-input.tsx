@@ -24,7 +24,6 @@ import { buttonClass, fieldClass } from '@renkei/ui';
  */
 
 export interface ChipOption {
-  /** invariant: the value stored. For a picker this is the provider's id. */
   key: string;
 
   label: string;
@@ -67,7 +66,6 @@ export default function ChipListInput({
   /** example: "Choose from your spaces". */
   browseLabel?: string;
   searchPlaceholder?: string;
-  /** invariant: required. What an empty list means, in words (see the note above). */
   emptyMeans: string;
   disabled?: boolean;
 }) {

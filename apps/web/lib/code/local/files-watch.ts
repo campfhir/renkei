@@ -19,7 +19,7 @@ export interface FilesSeen {
   machine: string | undefined;
   /** invariant: undefined before the first look. */
   changedAt: string | null | undefined;
-  /** invariant: the in-process wake this stream listens on; set once it knows the machine. */
+  /** invariant: set once the stream knows the machine. */
   wakeKey?: string;
 }
 

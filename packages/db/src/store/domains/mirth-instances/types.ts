@@ -41,7 +41,7 @@ export interface MirthInstanceStore {
     subject: string,
     connection: MirthConnectionRecord
   ): Promise<void>;
-  /** invariant: only the permissions change; resolves to how many rows changed. */
+  /** invariant: resolves to how many rows changed. */
   updateConnectionPermissions(
     instanceId: string,
     subject: string,

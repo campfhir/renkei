@@ -39,9 +39,9 @@ export interface FieldWriteOutcome<T> {
   /** invariant: null when nothing was sent, because everything sendable was refused. */
   result: T | null;
   sent: boolean;
-  /** invariant: fields Jira refused, in the order they were dropped. */
+  /** invariant: in the order they were dropped. */
   dropped: UnwrittenField[];
-  /** invariant: how many requests were made. One means nothing was refused. */
+  /** invariant: one means nothing was refused. */
   attempts: number;
 }
 

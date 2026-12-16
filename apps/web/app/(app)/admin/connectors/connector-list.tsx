@@ -23,9 +23,7 @@ export interface ConnectorRow {
   configKey: string;
   label: string;
   category: ConnectorCategory;
-  /** invariant: it has a form of its own, a page to open. */
   configurable: boolean;
-  /** invariant: managed on another page instead (file shares). */
   manageHref: string | null;
   /** invariant: a connector_configs row exists. */
   configured: boolean;
@@ -38,7 +36,7 @@ export interface ConnectorRow {
     toolPrefix: string;
     keywords: string[];
     togglable: boolean;
-    /** invariant: how many IdP groups the audience names; 0 is everyone. */
+    /** invariant: 0 is everyone. */
     audienceGroups: number;
   }>;
 }

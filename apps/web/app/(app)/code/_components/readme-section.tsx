@@ -4,8 +4,7 @@
  * why: the text comes from the repository's git host, so the page streams this
  * section in behind a Suspense boundary.
  *
- * invariant: `loading` is what the fallback shows while it is on its way, and
- * `readme` null afterwards means the repository has none.
+ * invariant: `readme` null after `loading` means the repository has none.
  */
 
 import { useState } from 'react';

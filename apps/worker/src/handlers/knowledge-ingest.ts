@@ -54,9 +54,8 @@ function required(payload: Record<string, unknown>, key: string): string {
 }
 
 /**
- * invariant: a payload field the producer encrypted at rest (enqueue.ts's
- * CONTENT_FIELDS). Strict: a non-empty value that is not an envelope
- * throws, like a missing or bad key does.
+ * invariant: strict: a non-empty value that is not an envelope throws, like
+ * a missing or bad key does.
  *
  * why: retry cannot fix any of them, and the dead-letter row's last_error
  * says exactly what broke.

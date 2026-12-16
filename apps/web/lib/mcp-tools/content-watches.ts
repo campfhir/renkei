@@ -29,9 +29,8 @@ export type WatchProvider = 'jira' | 'confluence' | 'sharepoint';
 export type WatchScopeType = 'project' | 'space' | 'drive';
 
 export interface WatchOwner {
-  /** invariant: OIDC subject: the watch's owner, and the uniqueness key. */
+  /** invariant: OIDC subject, and the uniqueness key. */
   subject: string;
-  /** invariant: the provider account whose grant the worker polls with. */
   accountId: string;
 }
 
@@ -49,8 +48,6 @@ export interface WatchRecord {
    */
   totalItems: number;
   /**
-   * invariant: objects in the index and findable right now.
-   *
    * why: the sweep counts what it handed to the queue, so a watch can read
    * "2,000 items, idle" while none of them are searchable because the
    * embedding backlog has not reached them. During a rebuild that gap is hours
@@ -58,15 +55,12 @@ export interface WatchRecord {
    * finished.
    */
   indexedObjects: number;
-  /** invariant: objects read but not yet embedded. */
   queuedObjects: number;
   syncStatus: string;
   lastError: string | null;
 }
 
 /**
- * invariant: the metadata key whose value is the watch's scope key.
- *
  * why: a Jira issue carries `project` too, but that is the project's name for
  * reading. Counting by it matched no watch whose project is named anything but
  * its key, so every such project read "0 / 0 indexed" however much of it was

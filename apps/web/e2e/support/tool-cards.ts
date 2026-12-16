@@ -34,7 +34,6 @@ export interface ToolCard {
 
   tool: string;
   input: Record<string, unknown>;
-  /** invariant: what the tool told the model. */
   content: string;
   uiResourceUri: string;
   structuredContent: Record<string, unknown>;

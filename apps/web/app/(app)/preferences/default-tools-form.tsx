@@ -42,7 +42,6 @@ export default function DefaultToolsForm({
   kind?: 'chat' | 'code';
 
   baseline: readonly string[];
-  /** invariant: always on for this kind (a code space's Bitbucket): checked, and not a choice. */
   locked?: readonly string[];
 }) {
   const [state, dispatch] = useReducer(

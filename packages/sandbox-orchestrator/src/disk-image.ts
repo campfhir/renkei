@@ -21,7 +21,7 @@
 
 export interface DiskImageView {
   id: string;
-  /** invariant: the `name` label the image was created with, when it has one. */
+  /** invariant: null when the image was created with no `name` label. */
   name: string | null;
   base: string | null;
   /** vendor: the platform's word: Ready (or Succeeded), Failed, or one of its in-between states. */
@@ -40,7 +40,6 @@ export interface DiskImagePlan {
   /** example: `docker.io/acme/renkei-sandbox:<sha>`. */
   base: string;
   name: string;
-  /** invariant: the orchestrator's commit, used only in what is said about the image. */
   build: string;
 }
 

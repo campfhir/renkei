@@ -80,7 +80,6 @@ export interface SeedClassifierRule {
   matchValue: string;
   senderKey: string | null;
   priority: number;
-  /** invariant: why this rule is safe. Surfaced nowhere, kept for whoever edits this list. */
   rationale: string;
 }
 

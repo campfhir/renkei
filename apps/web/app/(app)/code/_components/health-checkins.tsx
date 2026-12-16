@@ -48,7 +48,7 @@ export default function HealthCheckins({
   /** invariant: null when no token was issued for it. */
   health: HealthView | null;
   canEdit: boolean;
-  /** invariant: the page's clock; null until it is in the browser. */
+  /** invariant: null until the page is in the browser. */
   now: number | null;
   onChanged: () => void;
 }) {

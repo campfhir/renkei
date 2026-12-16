@@ -50,7 +50,7 @@ export interface StoredTrigger {
   lastFiredAt: string | null;
   lastError: string | null;
   nextRunAt: string | null;
-  /** invariant: the last 4 chars of an API trigger's key, for display. */
+  /** invariant: the last 4 chars of an API trigger's key. */
   keyHint: string | null;
 }
 
@@ -68,10 +68,6 @@ export interface StoredAgent {
   revision: number;
   llmModelId: string | null;
   enabled: boolean;
-  /**
-   * invariant: the owner's standing rules, injected into every run's model
-   * calls.
-   */
   guardrails: string | null;
 
   canAskQuestions: boolean;
@@ -81,12 +77,9 @@ export interface StoredAgent {
    * locks.
    */
   allowedActions: string[];
-  /**
-   * invariant: the servers and orgs it is kept to, by connector key; empty is
-   * every one its owner has.
-   */
+  /** invariant: by connector key; empty is every one its owner has. */
   connectorInstances: string[];
-  /** invariant: the owner's other bots this one works with, by id. */
+  /** invariant: the owner's other bots, by id. */
   teammates: string[];
   createdAt: string;
   updatedAt: string;
@@ -263,10 +256,6 @@ function scheduleConfigOf(draft: Extract<TriggerDraft, { kind: 'schedule' }>) {
 function rowFieldsOf(
   draft: TriggerDraft,
   existing?: { keyHash?: string; keyHint?: string },
-  /**
-   * invariant: the resolved org calendars, for schedule next_run_at
-   * computation.
-   */
   calendars?: ReadonlyMap<string, BlackoutEntry[]>
 ): {
   event_source: string | null;

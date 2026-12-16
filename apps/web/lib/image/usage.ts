@@ -16,7 +16,7 @@ import { whoIs } from '@/lib/log-actor';
 
 /** invariant: the person and org are added by the turn. */
 export interface ImageUsageReport {
-  /** invariant: the wire dialect the model speaks: 'images' or 'flux'. */
+  /** invariant: 'images' or 'flux'. */
   surface: string;
   provider: string;
   model: string;
@@ -24,7 +24,7 @@ export interface ImageUsageReport {
   imageBytes: number;
   width?: number | null;
   height?: number | null;
-  /** invariant: tokens the provider billed, when it said. */
+  /** invariant: absent when the provider did not say. */
   inputTokens?: number;
   outputTokens?: number;
 }

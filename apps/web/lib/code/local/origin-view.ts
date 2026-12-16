@@ -21,7 +21,7 @@ export interface OriginView {
         reachable: boolean;
         /** invariant: in the host's words. */
         error: string | null;
-        /** invariant: the open pull request from this branch; null when there is none. */
+        /** invariant: the one from this branch; null when there is none. */
         pullRequest: HostPullRequest | null;
         openPullRequests: number;
         /** invariant: the newest CI run on this branch. */

@@ -64,13 +64,13 @@ export interface McpServerPatch {
   encryptedOrgCredential?: string | null;
 }
 
-/** invariant: the bytes are in base64, beside their media type. */
+/** invariant: the bytes are in base64. */
 export interface McpServerIconRecord {
   contentType: string;
   data: string;
 }
 
-/** invariant: one person's cached list for one server, as stored (parsed JSON). */
+/** invariant: as stored (parsed JSON). */
 export interface McpToolListRecord {
   serverId: string;
   tools: unknown;

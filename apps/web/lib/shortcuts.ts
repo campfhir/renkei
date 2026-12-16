@@ -41,7 +41,6 @@ export type ShortcutId = ChordId | SequenceId;
 interface ChordDef {
   /** invariant: `event.code` of the key. */
   code: string;
-  /** invariant: the label of the key itself. */
   key: string;
   /** invariant: Command (⌘) on a Mac, Control elsewhere. */
   mod?: boolean;
@@ -78,7 +77,6 @@ export const SEQUENCES: Record<SequenceId, SequenceDef> = {
   'new-chat': { keys: ['c'] },
 };
 
-/** invariant: only the chords that only navigate, and where they go. */
 export const CHORD_HREFS: Partial<Record<ChordId, string>> = {
   tutorials: '/tutorials',
   code: '/code',
@@ -91,10 +89,6 @@ export const CHORD_HREFS: Partial<Record<ChordId, string>> = {
   artifacts: '/chat/artifacts',
 };
 
-/**
- * invariant: how long a key that could begin a longer sequence waits for the
- * next.
- */
 export const SEQUENCE_WAIT_MS = 600;
 
 export function isChordId(id: string): id is ChordId {
@@ -182,17 +176,13 @@ export function stepSequence(buffer: readonly string[], key: string): SequenceSt
   return buffer.length > 0 ? stepSequence([], key) : { kind: 'none' };
 }
 
-/** invariant: only what `isTypingTarget` reads; a DOM Element fits. */
+/** invariant: a DOM Element fits. */
 export interface TypingTarget {
   tagName?: string;
   isContentEditable?: boolean;
   getAttribute?(name: string): string | null;
 }
 
-/**
- * invariant: typing means a field, an editor, or anything that says it is
- * one. Bare-key shortcuts stand down there.
- */
 export function isTypingTarget(target: TypingTarget | null): boolean {
   if (!target) return false;
   const tag = (target.tagName ?? '').toUpperCase();

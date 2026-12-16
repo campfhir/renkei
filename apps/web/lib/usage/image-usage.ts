@@ -5,7 +5,6 @@ import type { ImageUserRow } from './image-window';
 
 export interface ImageTotals {
   images: number;
-  /** invariant: the size of the files as kept. */
   bytes: number;
   /** vendor: gpt-image reports the tokens it billed, FLUX does not. */
   inputTokens: number;

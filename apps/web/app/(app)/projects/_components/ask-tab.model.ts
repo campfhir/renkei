@@ -8,14 +8,13 @@ export interface AskChat {
   id: string;
   title: string | null;
   ownerSubject: string;
-  /** invariant: true for a quick question: the asker's alone, cleared after a day. */
+  /** invariant: true for a quick question. */
   temporary: boolean;
   updatedAt: string;
 }
 
 export interface AskState {
   question: string;
-  /** invariant: ask without keeping it. */
   quick: boolean;
   sending: boolean;
   error: string | null;

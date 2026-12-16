@@ -76,11 +76,10 @@ export interface AgentBuilderProps {
   runLimits: { minutes: number; toolCalls: number };
 
   actApprovalPolicy: ActApprovalPolicy;
-  /** invariant: the organization's locked high-risk tools: they always wait. */
+  /** invariant: they always wait. */
   lockedTools: string[];
   /** invariant: present in edit mode. */
   existing?: StoredAgent;
-  /** invariant: the bot is, or will be, the organization's own (an admin's page). */
   organization?: boolean;
 }
 
@@ -137,7 +136,7 @@ export function AgentBuilder({
     draftNotes,
   } = state;
 
-  /** invariant: the draft job outlives this page. */
+  /** why: the draft job outlives this page. */
   useEffect(() => {
     if (!draftId) return;
     let cancelled = false;

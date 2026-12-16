@@ -52,10 +52,7 @@ export interface BitbucketAccount {
    * connector has no consumer.
    */
   token: string;
-  /**
-   * invariant: what Bitbucket signs this workspace's webhook deliveries with;
-   * empty until it is registered here.
-   */
+  /** invariant: empty until it is registered here. */
   webhookSecret: string;
 }
 

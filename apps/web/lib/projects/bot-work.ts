@@ -20,11 +20,6 @@ import type { BotWorkView } from './bots';
 
 export type AskBotOutcome = { ok: true; runId: string } | { ok: false; error: string };
 
-/**
- * invariant: `task` is what the bot reads (the person's words and what
- * they are part of); `sealed` is the person's words as the project keeps
- * them.
- */
 export async function askProjectBot(input: {
   subject: string;
   project: { id: string; name: string };
@@ -67,7 +62,7 @@ export async function askProjectBot(input: {
         message: input.task,
         from,
         chat: `${input.deliverable.name} (${input.project.name})`,
-        // invariant: what makes this a run on a project: the engine gives it the project's tools.
+        // why: what makes this a run on a project: the engine gives it the project's tools.
         project: input.project.id,
         deliverable: input.deliverable.id,
       },

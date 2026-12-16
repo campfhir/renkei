@@ -308,7 +308,6 @@ const settled = <T extends { id?: string; createdAt?: Date; updatedAt?: Date }>(
   const { id: _id, createdAt: _created, updatedAt: _updated, ...rest } = row;
   return rest;
 };
-/** invariant: a write moved the project up when its `updatedAt` is no longer the fixture's. */
 const touched = async (store: DataStore, projectId: string) =>
   (await store.projects.get(projectId))?.updatedAt.getTime() !== at(5).getTime();
 const named = (rows: { name: string; position: number }[]) =>

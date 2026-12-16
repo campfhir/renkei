@@ -3,10 +3,6 @@
 /**
  * why: "Failed" narrows the rows to the failures, so their reasons can be read
  * without scrolling past what worked.
- *
- * invariant: shared by the dialog an upload starts from and the one the title
- * bar's indicator opens. What the summary and each row say is
- * upload-queue.model.ts (`tableView`, `rowView`).
  */
 
 import { Icon, ICONS } from '@/components/icons';

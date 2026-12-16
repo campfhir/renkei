@@ -14,10 +14,7 @@
 
 /** invariant: the path below each prefix is the preview's, not the app's. */
 const PREVIEW_RELAYS: readonly RegExp[] = [
-  // invariant: the preview host, as the operator's proxy forwards it
-  // (lib/code/preview-host.ts).
   /^\/api\/code\/preview-host(\/|$)/,
-  // invariant: a share link on the app's own address.
   /^\/api\/code\/preview\/[^/]+(\/|$)/,
   // invariant: a member's preview on the app's own address: the first port,
   // or a named one.

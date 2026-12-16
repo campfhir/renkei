@@ -102,7 +102,7 @@ const MAX_BLOCK_FIELD_CHARS = 4_000;
 const MAX_COMMENTS = 20;
 
 const MAX_COMMENT_CHARS = 1_500;
-/** invariant: the whole document's ceiling, applied before chunking. */
+/** invariant: applied before chunking. */
 const MAX_DOCUMENT_CHARS = 40_000;
 
 /**

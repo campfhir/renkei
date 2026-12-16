@@ -31,7 +31,6 @@ export const MAX_QUESTION_ANSWER_CHARS = 10_000;
 export type QuestionAnswerValue = string | string[];
 
 export interface QuestionAnswerIssue {
-  /** invariant: the field's name, which is what the answer was keyed by. */
   name: string;
   /** why: the label lets a caller say which control is wrong. */
   label: string;

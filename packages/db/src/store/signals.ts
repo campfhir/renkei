@@ -14,7 +14,7 @@
  */
 
 export interface QueueSignal {
-  /** invariant: how many times the queue has been woken; read it before claiming. */
+  /** invariant: read it before claiming. */
   readonly version: number;
 
   wait(since: number, timeoutMs: number): Promise<void>;

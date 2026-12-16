@@ -16,10 +16,6 @@ import { runCleanerScript } from './scripts/run';
 import type { CleanerScriptInput as CleanerScriptRunInput, CleanerScriptKind } from './scripts/run';
 import type { MessageOverride, RawEmail, SanitizeResult } from './types';
 
-/**
- * invariant: how long an exact duplicate of a cleaned message is remembered before it may
- * be indexed again.
- */
 const DUPLICATE_LOOKBACK_DAYS = 30;
 
 function hashContent(content: string): string {

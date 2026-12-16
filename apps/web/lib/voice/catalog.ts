@@ -162,7 +162,6 @@ export function groupVoices(voices: VoiceInfo[], chosenLocale: string): VoiceGro
     .sort((a, b) => rank(a.locale) - rank(b.locale) || a.label.localeCompare(b.label));
 }
 
-/** invariant: a multilingual voice can read any locale. */
 export function voiceSpeaks(voice: VoiceInfo, locale: string): boolean {
   return voice.locale === locale || voice.multilingual;
 }

@@ -26,15 +26,7 @@ export default function CodeIndex({
   spaces: SpaceListItem[];
   query: CodeIndexQuery;
   view: CodeIndexView;
-  /**
-   * invariant: the deployment runs code workspaces; without them nothing here
-   * can be made.
-   */
   enabled: boolean;
-  /**
-   * invariant: this person's Bitbucket or GitHub connection carries what a
-   * project runs on (lib/code/access.ts).
-   */
   canCreate: boolean;
   /**
    * invariant: when `canCreate` is false: what to connect, said the Connectors
@@ -109,14 +101,11 @@ function SpaceTable({
   hrefFor,
 }: {
   title: string;
-  /** invariant: the frame's accessible name; the pager's is "<label> pages". */
+  /** invariant: the pager's accessible name is "<label> pages". */
   label: string;
   group: CodeIndexGroup;
   showOwner: boolean;
-  /**
-   * invariant: what an empty table says when there is nothing at all (a search
-   * that finds nothing says so).
-   */
+  /** invariant: said only when there is nothing at all (a search that finds nothing says so). */
   empty: string;
 
   hrefFor: (page: number) => string;

@@ -488,10 +488,6 @@ export function registerMirthTools(
     );
   };
 
-  /**
-   * invariant: what this caller holds on some connected instance. This is the
-   * registration gate.
-   */
   const granted = new Set<string>(exposure.permissions);
 
   const targetFor = (instanceId: string): MirthTarget | string => {
@@ -538,7 +534,7 @@ export function registerMirthTools(
     xmlFiles,
   });
 
-  /** invariant: the instance's name for a card, never its id. */
+  /** invariant: the instance's name, never its id. */
   const instanceLabel = async (instanceId: string): Promise<string> => {
     const connected = await auth.listConnected();
     if (typeof connected === 'string') return 'Mirth Connect';

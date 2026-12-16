@@ -36,9 +36,7 @@ export interface SandboxCapabilities {
    * accepted that. `none`: no usable interpreter.
    */
   scripts: 'isolated' | 'network_only' | 'none';
-  /** invariant: how a caller's commands are separated from each other and from this process. */
   uidIsolation: 'per_caller' | 'unisolated';
-  /** invariant: why a capability is missing, by name, for /health readers and the boot log. */
   problems: Partial<Record<'workspaces' | 'services' | 'scripts' | 'charts', string>>;
 }
 

@@ -13,8 +13,8 @@ export interface CiPipelineRecord {
   host: string;
   spec: unknown;
   /**
-   * invariant: the file as the builder last put it in a pull request against
-   * the branch; null until it has.
+   * invariant: null until the builder has put the file in a pull request
+   * against the branch.
    */
   writtenText: string | null;
   writtenAt: Date | null;

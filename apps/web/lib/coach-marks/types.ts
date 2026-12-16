@@ -6,11 +6,11 @@ import type { CoachAnchor } from './anchors';
  * worker could one day read the registry too.
  */
 
-/** invariant: the side of its target a step's card prefers; 'auto' picks the roomiest. */
+/** invariant: 'auto' picks the roomiest. */
 export type CoachMarkPlacement = 'top' | 'bottom' | 'left' | 'right' | 'auto';
 
 export interface CoachMarkStep {
-  /** invariant: stable within the tour; recorded nowhere, used for React keys and tests. */
+  /** invariant: stable within the tour; recorded nowhere. */
   id: string;
   title: string;
   /** invariant: plain prose, one or two sentences: a coach mark is a caption, not a page. */
@@ -64,8 +64,8 @@ export interface CoachMarkTour {
    */
   autoStart: boolean;
   /**
-   * invariant: the anchors that must be on screen for this tour to belong
-   * here. A tour with no requirements belongs everywhere `matches` allows.
+   * invariant: a tour with no requirements belongs everywhere `matches`
+   * allows.
    *
    * why: the components carrying them register with the engine as they mount
    * (`useCoachAnchor`), so "is this the agents page, and has it rendered" is

@@ -29,7 +29,7 @@ export interface HighRiskFormState {
   /** invariant: the org's locked tools: fixed for a person's list, what is edited for 'org'. */
   locked: string[];
   savedLocked: string[];
-  /** invariant: a person's departures from the default (unused for 'org'). */
+  /** invariant: unused for 'org'. */
   prefs: HighRiskPrefs;
   saved: HighRiskPrefs;
   filter: string;
@@ -69,7 +69,6 @@ export function isOn(state: HighRiskFormState, name: string): boolean {
   return highRiskTest(state.prefs, state.kind, state.locked)(name);
 }
 
-/** invariant: never locked on the org's own list. */
 export function isLocked(state: HighRiskFormState, name: string): boolean {
   return state.kind !== 'org' && state.locked.includes(name);
 }

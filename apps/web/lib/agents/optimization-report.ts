@@ -9,13 +9,12 @@ export type FindingSeverity = 'high' | 'medium' | 'low';
 export interface OptimizationFinding {
   area: FindingArea;
   severity: FindingSeverity;
-  /** invariant: the step's name; null when the finding is not about one step. */
+  /** invariant: null when the finding is not about one step. */
   step: string | null;
   /** invariant: one or two sentences. */
   issue: string;
 
   fix: string;
-  /** invariant: which numbers or failures the finding rests on. */
   evidence: string | null;
 }
 
@@ -32,11 +31,7 @@ export interface OptimizationReport {
   /** invariant: two or three plain sentences for the owner. */
   summary: string;
   findings: OptimizationFinding[];
-  /**
-   * invariant: prose the drafting model can act on: what the "Draft these
-   * fixes" button hands to the builder's draft pipeline. Null when the report
-   * found nothing worth changing.
-   */
+  /** invariant: null when the report found nothing worth changing. */
   revisionBrief: string | null;
   expectedImpact: { failures: string | null; tokens: string | null };
   evidence: OptimizationEvidenceSummary;

@@ -74,7 +74,6 @@ function describeBatchItemError(status: number, body: unknown): string {
   return message || `Graph API answered ${status}`;
 }
 
-/** invariant: the sub-request methods a whole-batch retry cannot double-apply. */
 const IDEMPOTENT_METHODS = new Set(['GET', 'PATCH', 'DELETE']);
 
 interface ChunkOutcome {

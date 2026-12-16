@@ -10,15 +10,8 @@
 import { resolveEntraAccess, type EntraAccess, type EntraCallContext } from './client';
 
 export interface EntraAuth {
-  /**
-   * invariant: for log and error context: which mechanism actually made the
-   * call.
-   */
   readonly kind: 'oauth' | 'denied';
-  /**
-   * invariant: the credential for one call, or a human-readable reason there
-   * is none.
-   */
+  /** invariant: a string is a human-readable reason there is no credential. */
   resolve(): Promise<EntraAccess | string>;
 }
 

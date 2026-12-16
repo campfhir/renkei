@@ -81,7 +81,6 @@ export const editsDetails = (
   file: Pick<ProjectFileView, 'keptIn'>
 ): boolean => keepsFiles(project) && file.keptIn === 'sharepoint';
 
-/** invariant: only a title that says more than the name does. */
 export const shownTitle = (file: Pick<ProjectFileView, 'title' | 'filename'>): string | null =>
   file.title && file.title !== file.filename ? file.title : null;
 
@@ -93,7 +92,6 @@ export function movesLine(project: Files): string | null {
   return `${files} still in Renkei. Each moves to SharePoint in the background, and is deleted from Renkei once SharePoint has it.`;
 }
 
-/** invariant: the project manager can start the moves nothing is carrying. */
 export const offersMove = (project: Files & Pick<ProjectView, 'myRole'>): boolean =>
   canMoveFiles(project.myRole) && toStart(project.files.map((file) => file.move)) > 0;
 

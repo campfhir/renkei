@@ -52,7 +52,7 @@ import { openTurnChannel } from './turn-events';
 import { logger } from '@/lib/logger';
 import { whoIs } from '@/lib/log-actor';
 
-/** invariant: a chat is compacted once its unfolded history passes this many characters. */
+/** invariant: counts the unfolded history only. */
 export const CHAT_COMPACT_CHAR_THRESHOLD = 320_000;
 /**
  * invariant: this many of the newest messages are always sent verbatim,
@@ -65,14 +65,14 @@ export const CHAT_COMPACT_MIN_FOLD = 6;
 const CHAT_COMPACT_MAX_FOLD_MESSAGES = 200;
 /** why: per model call within a pass, for small prompts and real progress between them. */
 const CHAT_COMPACT_BATCH_MESSAGES = 25;
-/** invariant: the ceiling on what one batch's prompt carries, whatever the batch's raw size. */
+/** invariant: per batch's prompt, whatever the batch's raw size. */
 const CHAT_COMPACT_MAX_TRANSCRIPT_CHARS = 60_000;
 /**
  * why: per message inside that transcript, so one giant tool result does not
  * crowd out the rest.
  */
 const CHAT_COMPACT_PER_MESSAGE_MAX_CHARS = 4_000;
-/** invariant: the rolling summary's ceiling, enforced after every batch. */
+/** invariant: enforced after every batch. */
 export const CHAT_SUMMARY_MAX_CHARS = 12_000;
 
 export type ChatSummaryCreator = 'auto' | 'tool' | 'user';
@@ -216,7 +216,6 @@ export async function setRequestOverhead(chatId: string, tokens: number): Promis
   await getDataStore().chats.setRequestOverhead(chatId, tokens);
 }
 
-/** invariant: what a model can hold, as the operator recorded it (llm_model_configs.settings). */
 export interface CompactionBudget {
   /** invariant: in tokens; null falls back to the character threshold. */
   contextWindow: number | null;
@@ -224,10 +223,7 @@ export interface CompactionBudget {
   maxOutputTokens: number;
   /** why: a measurement older than the newest summary predates the fold. */
   summary?: { createdAt: Date; chars: number } | null;
-  /**
-   * invariant: system prompt plus tool definitions as the chat's last turn
-   * built them; null means unknown.
-   */
+  /** invariant: null means unknown. */
   overheadTokens?: number | null;
 }
 

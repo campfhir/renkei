@@ -1,6 +1,5 @@
 /**
- * invariant: append-only: who called which sensitive op, about what, and how
- * it ended.
+ * invariant: append-only.
  *
  * security: subjects arrive already hashed.
  */

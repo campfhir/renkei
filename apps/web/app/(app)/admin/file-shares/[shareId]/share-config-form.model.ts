@@ -5,7 +5,6 @@
 
 import { editDraft, emptyDraft, type ShareDraft } from '../share-config-fields.model';
 
-/** invariant: the shape GET /api/admin/file-shares/<id> answers under `share`. */
 export interface StoredShare {
   id: string;
   name: string;
@@ -22,7 +21,6 @@ export interface StoredShare {
 export interface ShareFormState {
   /** invariant: null until the first load answers. */
   draft: ShareDraft | null;
-  /** invariant: the person changed the draft since it was last loaded or saved. */
   edited: boolean;
   busy: boolean;
   status: { kind: 'ok' | 'error'; text: string } | null;
@@ -42,7 +40,6 @@ export type ShareFormAction =
   | { type: 'loaded'; share: StoredShare }
   | { type: 'load-failed'; error: string }
   | { type: 'edit'; patch: Partial<ShareDraft> }
-  /** invariant: Save or Delete went out. */
   | { type: 'sent' }
   | { type: 'saved' }
   | { type: 'failed'; error: string };

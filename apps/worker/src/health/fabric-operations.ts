@@ -42,7 +42,6 @@ const BATCH = 25;
 const RETENTION_DAYS = 7;
 const RETENTION_EVERY_PASSES = Math.round((60 * 60_000) / FABRIC_OPERATIONS_SWEEP_INTERVAL_MS);
 
-/** invariant: the `connector` a Fabric notification row wears. */
 export const FABRIC_CONNECTOR = 'fabric';
 
 export function headlineFor(operation: FabricOperationRecord): string {

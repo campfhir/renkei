@@ -115,7 +115,6 @@ export const withReader =
 const only = (kind: string, id: unknown, label: string): Names =>
   label ? { [nameKey(kind, text(id))]: label } : {};
 
-/** invariant: where it sits, then its name, as a person would say it. */
 export function folderLabel(entry: Args): string {
   const name = text(entry.name);
   if (!name) return '';
@@ -136,10 +135,7 @@ export function permissionLabel(entry: Args): string {
   );
 }
 
-/**
- * invariant: `prefix` is the tool namespace; OneDrive defaults to the
- * caller's own drive.
- */
+/** invariant: OneDrive defaults to the caller's own drive. */
 export function registerDocumentPreviewLookups(
   context: MCPToolContext,
   auth: GraphAuth,

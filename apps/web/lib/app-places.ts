@@ -21,13 +21,11 @@ import { anchorId } from '@/lib/hash-scroll';
 
 export interface AppPlaceEntry {
   title: string;
-  /** invariant: where it lives, shown under the title. */
   where: string;
   /** invariant: a path, with a `#id` naming the element to bring into view. */
   href: string;
   keywords: string;
   section: 'Settings' | 'Connectors' | 'Organization';
-  /** invariant: only the organization's operators are offered these. */
   operatorOnly: boolean;
 }
 
@@ -208,10 +206,6 @@ const CONNECTOR_PLACES: AppPlaceEntry[] = CONNECTOR_CARDS.map((entry) => ({
   operatorOnly: false,
 }));
 
-/**
- * invariant: the page of Settings a heading is on is its group's, or Settings
- * itself.
- */
 function settingsPageOf(heading: string): string {
   const group = settingsGroupOf(heading);
   return group ? settingsGroupHref(group.id) : ADMIN_SETTINGS;

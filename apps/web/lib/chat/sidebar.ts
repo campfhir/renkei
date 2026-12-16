@@ -13,7 +13,6 @@ import {
 } from './store';
 import type { ChatListItem } from './views';
 
-/** invariant: chats untouched this many days sit behind "Load more". */
 export const CHAT_SIDEBAR_ACTIVE_DAYS = 90;
 
 const CHAT_SIDEBAR_PAGE_SIZE = 30;
@@ -31,9 +30,7 @@ export interface SpaceListItem {
   updatedAt: string;
   /** invariant: `workspace/repo`; null on a chat space and on a local code space. */
   repoFullName: string | null;
-  /** invariant: a code space whose files are on the person's own machine. */
   local: boolean;
-  /** invariant: a code space's description, typed or filled in from its README; null when it has none. */
   description: string | null;
 }
 

@@ -12,7 +12,6 @@
 
 import { createHash } from 'node:crypto';
 
-/** invariant: the canonical form a stored fingerprint takes. */
 const FINGERPRINT_PATTERN = /^SHA256:[A-Za-z0-9+/]{43}$/;
 
 /** vendor: OpenSSH's fingerprint of a raw public-key blob is `SHA256:` plus unpadded base64. */

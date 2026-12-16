@@ -34,7 +34,6 @@ export default function SalesforceConnector({
   connected: boolean;
   displayName: string | null;
   username: string | null;
-  /** invariant: this connector's allowed capabilities, the most a person can grant. */
   ceiling: string[];
   priorScopes: string[] | null;
 }) {

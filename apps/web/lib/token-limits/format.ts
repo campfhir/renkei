@@ -47,10 +47,7 @@ export function tokensFieldText(tokens: number): string {
 }
 
 export interface LimitProgress {
-  /**
-   * invariant: the limit in force, boost included; null when nothing limits
-   * this.
-   */
+  /** invariant: boost included; null when nothing limits this. */
   limit: number | null;
   used: number;
   /** invariant: 0–100. */
@@ -91,10 +88,7 @@ export function limitReachedNote(block: {
   /** invariant: null when it is the person's overall limit, not this model's. */
   llmModelId: string | null;
   resetsAt: string;
-  /**
-   * invariant: the zone the organization's resets are told in; UTC when left
-   * out.
-   */
+  /** invariant: UTC when left out. */
   timeZone?: string;
 }): string {
   const period = block.period === 'week' ? 'weekly' : 'monthly';

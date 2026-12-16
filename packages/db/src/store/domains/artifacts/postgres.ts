@@ -400,7 +400,7 @@ export function postgresArtifacts(db: () => Kysely<DB>): ArtifactStore {
             .set({ owner_subject: newOwnerSubject, updated_at: new Date() })
             .where('id', '=', artifactId)
             .execute();
-          // invariant: owners need no grant; the old owner keeps none of their
+          // why: owners need no grant; the old owner keeps none of their
           // wrappings.
           await trx
             .deleteFrom('resource_access_grants')

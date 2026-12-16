@@ -97,7 +97,6 @@ export type RetrieveStatus =
       zip: string;
       /** invariant: the manifest is left out. */
       components: { type: string; fullName: string }[];
-      /** invariant: what Salesforce could not give: an unknown name or type. */
       problems: string[];
       /** invariant: null unless the retrieve failed. */
       error: string | null;

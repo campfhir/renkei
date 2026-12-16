@@ -306,10 +306,6 @@ async function annotateIds(
 /** invariant: one GET each, five minutes of staleness. Only successes are cached. */
 const userDetailCache = new CatalogCache<Record<string, unknown>>();
 
-/**
- * invariant: how many users one answer will fetch individually before falling
- * back to names alone.
- */
 const USER_DETAIL_LIMIT = 40;
 
 /**

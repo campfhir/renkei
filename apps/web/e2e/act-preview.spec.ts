@@ -322,7 +322,6 @@ async function waitForCardHeightBelow(page: Page, maxHeight: number): Promise<vo
   await expect.poll(() => cardHeight(page), COLD).toBeLessThan(maxHeight);
 }
 
-/** invariant: in the confirm tool's answer, past the line the receipt shows. */
 const COMMENT_ID_LINE = 'Comment id 10042 on PROJ-12.';
 
 test('a comment card shows the comment, takes the person’s rewrite, and confirms THEIR words', async ({

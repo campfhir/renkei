@@ -33,7 +33,6 @@ export function useReplySpeech({
   activeTurnId,
 }: {
   queue: SpeechQueue | null;
-  /** invariant: the preference to read replies aloud, or voice mode being open. */
   enabled: boolean;
   messages: ChatMessageView[];
   /** invariant: null once the turn ends. */

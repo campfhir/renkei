@@ -37,13 +37,12 @@ import { atlassianFetch, listOf, rec, str } from './client';
 
 export interface EditableField {
   id: string;
-  /** invariant: the name the team sees, which is what a person will say to a model. */
   name: string;
   required: boolean;
   /** example: `string`, `user`, `option`, `array`, from the field's schema. */
   schemaType: string | null;
   custom: boolean;
-  /** invariant: options for a select-style field, already flattened to their labels. */
+  /** invariant: already flattened to their labels. */
   allowedValues: string[];
   /** example: `set`, `add`, `remove`: what an update may do to it. */
   operations: string[];

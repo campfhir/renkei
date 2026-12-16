@@ -27,7 +27,7 @@ import { who } from '@/lib/log-actor';
 /** invariant: key → [min, max]; the UI states the same ranges. */
 const NUMERIC_BOUNDS = {
   maxJqlResults: [1, 1000],
-  maxAttachmentBytes: [1_048_576, 104_857_600], // invariant: 1MB..100MB
+  maxAttachmentBytes: [1_048_576, 104_857_600],
   // why: 4TB: 50,000 parts of 100MB, the most the store's blocks hold, is a
   // little more.
   maxUploadBytes: [1_048_576, 4_398_046_511_104],

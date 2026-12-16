@@ -146,7 +146,7 @@ export default async function AgentOverviewPage({
       );
       return [];
     }),
-    // invariant: the optimizer's latest report is the owner's only. A grantee
+    // security: the optimizer's latest report is the owner's only. A grantee
     // gets no panel below.
     isOwner ? latestOptimization(access.ownerSubject, agentId) : Promise.resolve(null),
   ]);

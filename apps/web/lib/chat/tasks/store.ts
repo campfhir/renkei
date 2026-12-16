@@ -168,7 +168,6 @@ export interface TaskChange {
   result?: unknown;
 }
 
-/** invariant: `finished` lists every task this change finished, for wake.ts. */
 export async function changeTask(
   chatId: string,
   cipher: ContentCipher,

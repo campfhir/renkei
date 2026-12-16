@@ -5,7 +5,7 @@ import type { FrameMessage } from './mockup-frame';
 export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2, 3, 4];
 export const ZOOM_MIN = ZOOM_STEPS[0];
 export const ZOOM_MAX = ZOOM_STEPS[ZOOM_STEPS.length - 1];
-/** invariant: screen pixels, kept around the frame on the stage. */
+/** invariant: screen pixels. */
 export const PAD = 24;
 
 export const INITIAL_FRAME_HEIGHT = 600;
@@ -197,7 +197,6 @@ export function stageLayout(state: ViewerState): {
 export interface WidthButton {
   label: string;
   width: number;
-  /** invariant: the button's accessible name. */
   name: string;
   pressed: boolean;
 }

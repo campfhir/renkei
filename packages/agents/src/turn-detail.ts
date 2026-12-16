@@ -26,20 +26,9 @@
 import { isRecord } from '@renkei/guards';
 
 export const SEALED_DETAIL_FIELDS = [
-  /**
-   * invariant: the user message that opened this turn's conversation: the run's
-   * input, or a resume note.
-   */
   'opening',
-  /**
-   * invariant: the model's reply this turn: its text and tool_use blocks, as
-   * the provider returned them.
-   */
+  /** invariant: text and tool_use blocks, as the provider returned them. */
   'assistant',
-  /**
-   * invariant: the tool_result blocks answering that reply, as the model will
-   * read them next turn.
-   */
   'results',
   /**
    * invariant: the model's own words this turn, or the run's summary on the
@@ -49,10 +38,6 @@ export const SEALED_DETAIL_FIELDS = [
   /** invariant: finish_run's result. */
   'result',
   'toolCalls',
-  /**
-   * invariant: a run compaction made on this turn: the summary and the turns it
-   * covers.
-   */
   'compaction',
 ] as const;
 

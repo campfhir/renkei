@@ -8,10 +8,9 @@ export interface BriefingFields {
   morning: string;
   afternoon: string;
   weekdaysOnly: boolean;
-  /** invariant: the working day, the hours "Your day" is drawn over on Home. */
   dayFrom: string;
   dayTo: string;
-  /** invariant: connectors the briefing leaves out, by key. */
+  /** invariant: connectors, by key. */
   excluded: string[];
 }
 
@@ -29,7 +28,6 @@ export type BriefingFormAction =
   | { type: 'enabledSet'; on: boolean }
   | { type: 'timeTyped'; which: 'morning' | 'afternoon' | 'dayFrom' | 'dayTo'; value: string }
   | { type: 'weekdaysOnlySet'; on: boolean }
-  /** invariant: `included` is the box ticked (read it); cleared leaves the connector out. */
   | { type: 'connectorSet'; key: string; included: boolean }
   | { type: 'sent' }
   | { type: 'stored' }

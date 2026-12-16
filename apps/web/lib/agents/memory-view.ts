@@ -42,7 +42,6 @@ export async function readAgentMemoryView(
   };
 }
 
-/** invariant: the number is how many rows went. */
 export async function clearAgentMemory(agentId: string): Promise<number> {
   return getDataStore().agents.clearMemory(agentId);
 }

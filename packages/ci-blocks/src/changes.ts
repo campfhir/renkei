@@ -26,13 +26,13 @@ export interface DeploymentChange {
   spaceId: string;
   environment: string;
   status: DeploymentStatus;
-  /** invariant: the deployment's row, which one run keeps through its statuses. */
+  /** invariant: one run keeps it through its statuses. */
   deploymentId: string;
   commit: string;
   branch: string | null;
   runUrl: string | null;
   detail: string | null;
-  /** invariant: when it was reported (ISO). */
+  /** invariant: ISO. */
   at: string;
 }
 
@@ -41,14 +41,13 @@ export interface HealthChanged {
   spaceId: string;
   environment: string;
   state: HealthState;
-  /** invariant: the state before, as last announced; null for a first check-in. */
+  /** invariant: as last announced; null for a first check-in. */
   previous: string | null;
-  /** invariant: check-ins missed in a row; 0 when it just checked in. */
+  /** invariant: 0 when it just checked in. */
   missed: number;
-  /** invariant: what the application last said of itself. */
   message: string | null;
   version: string | null;
-  /** invariant: when it was noticed (ISO). */
+  /** invariant: ISO. */
   at: string;
 }
 
@@ -113,10 +112,6 @@ export function changeId(change: DeploymentsChange): string {
     : `health:${change.spaceId}:${change.environment}:${change.state}:${change.at}`;
 }
 
-/**
- * invariant: the settings a person has for these, in Preferences
- * (`NotificationPrefs`).
- */
 export const CHANGE_SETTINGS = [
   'deploymentFailed',
   'deploymentSucceeded',

@@ -17,8 +17,6 @@ export type DocumentGrouping =
   { strategy: 'whole-file' } | { strategy: 'filename-pattern'; pattern: string };
 
 /**
- * invariant: what happens to a source file once its document is staged.
- *
  * why: `move` may name another share. The pipeline reads the bytes for OCR
  * anyway, so a cross-share move is write-there-then-remove-here, with SMB
  * vs SFTP left to the fileshare worker like every other operation.
@@ -30,7 +28,6 @@ export interface DocumentPipelineConfig {
   shareId: string;
   path: string;
   grouping: DocumentGrouping;
-  /** invariant: consult and maintain the processed-files ledger (default true). */
   skipProcessed: boolean;
   afterProcessing: AfterProcessing;
 }

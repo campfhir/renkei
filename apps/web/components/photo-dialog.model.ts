@@ -7,10 +7,7 @@
 
 export interface PhotoDialogState {
   current: string | null;
-  /**
-   * invariant: the chosen picture, shrunk, as the dialog previews it; null
-   * until one is chosen.
-   */
+  /** invariant: null until a picture is chosen. */
   chosen: string | null;
   phase: 'idle' | 'reading' | 'saving' | 'removing';
   error: string | null;
@@ -22,7 +19,6 @@ export type PhotoDialogAction =
   | { type: 'pictureFailed' }
   | { type: 'saveStarted' }
   | { type: 'removeStarted' }
-  /** invariant: the server refused, or could not be reached. */
   | { type: 'failed'; message: string };
 
 export function initPhotoDialog(current: string | null): PhotoDialogState {

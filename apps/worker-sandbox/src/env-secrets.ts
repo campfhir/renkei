@@ -76,7 +76,6 @@ export interface OpenedEnv {
   values: Record<string, string>;
   /** invariant: names whose sealed value did not open (a rotated key); reported, never silently dropped. */
   unreadable: string[];
-  /** invariant: the rows that opened, for `markEnvUsed`. */
   usedIds: string[];
 }
 

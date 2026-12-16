@@ -62,7 +62,7 @@ export interface ReportTypeColumn {
 
 export interface ReportTypeSection {
   label: string;
-  /** invariant: `Base` or `Base.Child__r`: the join path the columns come from. */
+  /** invariant: `Base` or `Base.Child__r`. */
   table: string;
   columns: ReportTypeColumn[];
 }

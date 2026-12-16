@@ -19,7 +19,6 @@ export interface PickerState {
   query: string;
   /** invariant: null means all libraries. */
   libraryId: string | null;
-  /** invariant: the libraries whose folded rows are shown in full. */
   expanded: string[];
   /** invariant: an index into the visible rows. */
   active: number;
@@ -35,7 +34,6 @@ export type PickerAction =
   | { type: 'movedTo'; to: 'first' | 'last' }
   | { type: 'pointed'; index: number };
 
-/** invariant: a library shows this many prompts before it folds the rest behind "Show all". */
 export const GROUP_LIMIT = 6;
 
 /** invariant: more libraries than this earns a library filter beside the search box. */

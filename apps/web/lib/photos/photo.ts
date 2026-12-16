@@ -5,10 +5,10 @@
  * (components/photo-dialog.tsx). The server keeps what it is sent and
  * only checks it: a picture by its own bytes, and small.
  *
- * invariant: pure: the routes, the faces and the dialog all read it.
+ * invariant: pure.
  */
 
-/** invariant: in pixels, the side of the square a photo is shrunk to before it is sent. */
+/** invariant: in pixels. */
 export const PHOTO_SIDE = 256;
 
 /** why: a 256-pixel square is a few tens of kilobytes. */
@@ -24,7 +24,6 @@ export function photoTypeOf(contentType: string | null): PhotoType | null {
 
 export type PhotoKind = 'agent' | 'person';
 
-/** invariant: how the page's list of photos names one owner (components/photos.tsx). */
 export function photoKey(kind: PhotoKind, id: string): string {
   return `${kind}:${id}`;
 }
@@ -48,10 +47,6 @@ export interface Crop {
   side: number;
 }
 
-/**
- * invariant: the middle of the picture, as large as fits. A wide picture
- * loses its sides and a tall one its top and bottom, evenly.
- */
 export function squareCrop(width: number, height: number): Crop {
   const side = Math.min(width, height);
   return { x: Math.floor((width - side) / 2), y: Math.floor((height - side) / 2), side };

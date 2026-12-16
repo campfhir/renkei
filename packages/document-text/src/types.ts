@@ -2,20 +2,13 @@ export type DocumentFormat =
   'pdf' | 'docx' | 'xlsx' | 'pptx' | 'text' | 'markdown' | 'csv' | 'html';
 
 export type ExtractErrorTag =
-  /** invariant: legacy .doc/.xls/.ppt, images, archives, unknown bytes. */
   | 'UNSUPPORTED_FORMAT'
   /** invariant: refused on declared size, before decoding. */
   | 'INPUT_TOO_LARGE'
-  /** invariant: a password-protected PDF, or OOXML wrapped in a CFB EncryptedPackage. */
   | 'ENCRYPTED'
-  /** invariant: a bad archive, a missing required part, a malformed document. */
   | 'CORRUPT'
-  /** invariant: parsed cleanly but yielded nothing worth indexing. */
   | 'EMPTY'
   /**
-   * invariant: the PDF backend could not be loaded, a fact about this
-   * DEPLOYMENT, not about the file.
-   *
    * why: it has its own tag because everything else here is a permanent
    * property of the bytes, and callers lean on that: they report the reason
    * to a user and they skip without retrying. Folding a missing dependency
@@ -27,17 +20,11 @@ export type ExtractErrorTag =
   | 'PDF_BACKEND_UNAVAILABLE'
   | 'EXTRACTION_FAILED';
 
-export type ExtractNote =
-  /** invariant: pages exist but carry no text layer. There is no OCR here. */
-  | 'scanned-pdf'
-  /** invariant: the character budget was spent before the document ended. */
-  | 'output-truncated'
-  /** invariant: a part failed its guard and was dropped; the rest was read. */
-  | 'parts-skipped';
+export type ExtractNote = 'scanned-pdf' | 'output-truncated' | 'parts-skipped';
 
 export interface ExtractedDocument {
   format: DocumentFormat;
-  /** invariant: plain text, ready for chunkText(). Never empty on the ok branch. */
+  /** invariant: never empty on the ok branch. */
   text: string;
   truncated: boolean;
   /** invariant: PDF pages, xlsx sheets or pptx slides. Absent for flat formats. */
@@ -46,15 +33,14 @@ export interface ExtractedDocument {
 }
 
 export interface ExtractOptions {
-  /** invariant: Graph's file.mimeType, the LOWEST-priority format signal. */
+  /** invariant: the LOWEST-priority format signal. */
   contentType?: string;
-  /** invariant: used for the extension tiebreak and in diagnostics. */
   fileName?: string;
   maxInputBytes?: number;
   maxChars?: number;
 }
 
-/** invariant: 25 MiB. Also the pre-download gate against driveItem.size. */
+/** invariant: 25 MiB. */
 export const DEFAULT_MAX_INPUT_BYTES = 26_214_400;
 
 /**
@@ -76,7 +62,6 @@ export class TextBudget {
 
   constructor(private readonly maxChars: number = DEFAULT_MAX_CHARS) {}
 
-  /** invariant: true once nothing further can be accepted; callers should stop work. */
   get spent(): boolean {
     return this.used >= this.maxChars;
   }

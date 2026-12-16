@@ -72,10 +72,6 @@ export function resultRowsById(messages: ChatMessageView[]): Map<string, string>
   return map;
 }
 
-/**
- * invariant: pixels. This close to the foot still counts as reading the
- * latest.
- */
 export const PIN_SLACK_PX = 48;
 
 export function isAtBottom(box: {
@@ -198,7 +194,6 @@ export interface CallContext {
   waitingOn: string | null;
 
   pendingToolCalls: readonly string[];
-  /** invariant: the step is at the live end of a streaming reply. */
   live: boolean;
 }
 
@@ -620,7 +615,6 @@ export function listenState(
   return paused ? 'paused' : 'playing';
 }
 
-/** invariant: the first line that is not blank. */
 function firstLine(text: string): string {
   return text.split('\n').find((line) => line.trim()) ?? '';
 }
@@ -633,16 +627,13 @@ export interface SubagentCardView {
    * says so per task.
    */
   readOnly: boolean;
-  /** invariant: the model the orchestrator picked; empty when it picked none. */
+  /** invariant: empty when the orchestrator picked none. */
   model: string;
   sentence: string;
   running: boolean;
-  /** invariant: the stream's progress, only while it works. */
+  /** invariant: only while it works. */
   live: SubagentProgress | null;
-  /**
-   * invariant: the folded line after the sentence: progress, the report's
-   * first line, or the task's.
-   */
+  /** invariant: progress, the report's first line, or the task's. */
   inline: string;
   /**
    * invariant: the task of the chat's list it was handed, as "#3"; null when
@@ -651,7 +642,7 @@ export interface SubagentCardView {
   taskRef: string | null;
   /** example: "2 of 8 model calls · 1 tool call", while it works. */
   liveCounts: string | null;
-  /** invariant: what it last reached for, only while it works. */
+  /** invariant: only while it works. */
   lastTool: string | null;
   transcriptLabel: string;
 }
@@ -803,18 +794,11 @@ export function subagentCardView(
 
 export interface MilestoneCardView {
   sentence: string;
-  /**
-   * invariant: the tool's first line, a commit's sha and subject, or the
-   * task's summary.
-   */
   headline: string | null;
   commit: { sha: string; branch: string; subject: string } | null;
-  /** invariant: a failed call's first line; null when it did not fail. */
+  /** invariant: null when the call did not fail. */
   failLine: string | null;
-  /**
-   * invariant: the folded line after the sentence: the failure, else the
-   * headline.
-   */
+  /** invariant: the failure, else the headline. */
   inline: string | null;
   tone: 'failed' | 'busy' | 'needs-input' | 'complete' | 'done';
   link: MilestoneLink | null;

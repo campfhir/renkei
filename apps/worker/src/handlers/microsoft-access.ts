@@ -12,14 +12,13 @@ import { delegateGrants, grantFetch, type AuthedFetch } from '@renkei/delegate-c
 import { MICROSOFT, outlookIndexingOf, type OutlookIndexingPrefs } from '@renkei/provider-grants';
 
 export interface MicrosoftAccess {
-  /** invariant: the delegate behind the fetcher supplies the credential. */
   auth: AuthedFetch;
   accountId: string;
-  /** invariant: lowercased; the refId owner segment and purge prefix. */
+  /** invariant: lowercased. */
   upn: string;
-  /** invariant: granted ?? requested: what tools and subscriptions may cover. */
+  /** invariant: granted ?? requested. */
   scopes: string[];
-  /** invariant: what the user opted into indexing; scope ∧ preference gates each category. */
+  /** invariant: scope ∧ preference gates each category. */
   indexing: OutlookIndexingPrefs;
 }
 

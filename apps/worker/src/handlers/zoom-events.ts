@@ -54,10 +54,6 @@ function factsOf(event: ClaimedEvent): ZoomEventFacts {
   };
 }
 
-/**
- * invariant: the Renkei user behind the grant when it has one, else the host's
- * Zoom address; never nobody.
- */
 async function hostFields(access: ZoomHostAccess): Promise<ActorFields> {
   if (access.subject) return whoIs(access.subject);
   return {

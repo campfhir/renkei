@@ -26,7 +26,7 @@ export type TaskGroup = 'waiting' | 'working' | 'done' | 'unfinished';
 export interface TaskRow {
   id: string;
   name: string;
-  /** invariant: how it reached the bot; set only when the name is the task's own. */
+  /** invariant: set only when the name is the task's own. */
   source: string | null;
   createdAt: string;
   status: string;
@@ -97,7 +97,6 @@ export const ROWS_AT_A_TIME = 10;
 export interface TasksListState {
   filter: TaskFilter;
   query: string;
-  /** invariant: a count of the matching rows on screen. */
   shown: number;
 }
 

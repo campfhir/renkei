@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * invariant: nothing changes outside this card until Save. The samples
- * are drawn here, in the themes picked on screen, by the same highlighter
- * the chat uses. After a save the app shell is rendered again and every
- * code block and the editor follow (components/code-themes-provider.tsx).
+ * invariant: nothing changes outside this card until Save. After a save
+ * the app shell is rendered again and every code block and the editor
+ * follow (components/code-themes-provider.tsx).
  */
 
 import { useMemo, useReducer, useRef } from 'react';

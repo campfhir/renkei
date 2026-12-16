@@ -238,7 +238,7 @@ export interface HostPullRequestState {
   state: 'open' | 'merged' | 'declined';
   /** invariant: empty while it is open or when the host does not say. */
   by: string;
-  /** invariant: in the words of whoever declined it; empty when none were given. */
+  /** invariant: empty when none were given. */
   reason: string;
   url: string;
 }

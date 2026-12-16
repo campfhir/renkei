@@ -24,7 +24,7 @@ export type StoreError = 'DB_ERROR' | 'MALFORMED_ROW';
 
 export interface InstanceRow {
   summary: MirthInstanceSummary;
-  /** invariant: the pinned CA certificate as PEM; null when none is registered. */
+  /** invariant: null when none is registered. */
   caPem: string | null;
   settings: Record<string, unknown>;
   createdAt: Date;

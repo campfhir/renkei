@@ -39,7 +39,7 @@ export default function BotWork({
   deliverableId: string;
   /** invariant: null for none. */
   helper: ProjectBotView | null;
-  /** invariant: why the person looking cannot ask it; null when they can. */
+  /** invariant: null when the person looking can ask it. */
   askRefusal: string | null;
   nameOf: (subject: string) => string;
   today: string;

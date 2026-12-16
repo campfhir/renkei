@@ -22,9 +22,7 @@ export interface MemberView {
   name: string;
   role: ProjectRole;
   note: string | null;
-  /** invariant: true for one of the people who say yes to the charter. */
   sponsor: boolean;
-  /** invariant: their rule here: work given to them goes straight to one of their bots. */
   botsLead: boolean;
 }
 
@@ -35,15 +33,15 @@ export interface DeliverableView {
   status: DeliverableStatus;
   dueDate: string | null;
   doneWhen: DoneWhenItem[];
-  /** invariant: ISO instants: when it was last handed in, and last signed off or sent back (and by whom). */
+  /** invariant: ISO instants. */
   handedInAt: string | null;
   reviewedBy: string | null;
   reviewedAt: string | null;
-  /** invariant: the note it was sent back with; null once it is signed off. */
+  /** invariant: null once it is signed off. */
   reviewNote: string | null;
-  /** invariant: the bot helping with it, one its owner brought in; null for none. */
+  /** invariant: a bot its owner brought in. */
   helperAgentId: string | null;
-  /** invariant: the keys of the Jira and Service Management tickets it is tied to, oldest first. Empty in a list of projects. */
+  /** invariant: ticket keys, oldest first. Empty in a list of projects. */
   tickets: string[];
 }
 
@@ -61,7 +59,7 @@ export interface MilestoneView {
   id: string;
   name: string;
   dueDate: string | null;
-  /** invariant: the day it was marked done, or null while it is open. */
+  /** invariant: null while it is open. */
   doneOn: string | null;
   deliverables: DeliverableView[];
 }
@@ -71,7 +69,6 @@ export interface ProjectView {
   name: string;
   goal: string | null;
   targetDate: string | null;
-  /** invariant: the role of the person looking. */
   myRole: ProjectRole;
   members: MemberView[];
   /** invariant: in the order they came. */
@@ -90,7 +87,7 @@ export interface ProjectView {
   files: ProjectFileView[];
   /** invariant: null while its documents are kept in Renkei. */
   folder: FolderView | null;
-  /** invariant: why the charter and notes cannot be read or written right now; null when they can. */
+  /** invariant: null when the charter and notes can be read and written. */
   locked: string | null;
 }
 
@@ -158,7 +155,6 @@ export function dayDistance(day: string, today: string): string {
 export const allDeliverables = (project: Pick<ProjectView, 'milestones'>): DeliverableView[] =>
   project.milestones.flatMap((milestone) => milestone.deliverables);
 
-/** invariant: a milestone is done when it is marked done; under way once any of its work has started. */
 export function milestoneProgress(milestone: MilestoneView): MilestoneProgress {
   if (milestone.doneOn) return 'done';
   return milestone.deliverables.some((deliverable) => deliverable.status !== 'not_started')
@@ -181,10 +177,7 @@ export function doneCount(deliverables: readonly DeliverableView[]): DoneCount {
   };
 }
 
-/**
- * invariant: 0 to 1: the plan's deliverables done, or its milestones done
- * when it has no deliverables yet.
- */
+/** invariant: 0 to 1. */
 export function progress(project: Pick<ProjectView, 'milestones'>): number {
   const work = doneCount(allDeliverables(project));
   if (work.total > 0) return work.done / work.total;
@@ -205,7 +198,6 @@ export interface Attention {
   dueDate: string;
 }
 
-/** invariant: within this many days, a deliverable nobody has is worth saying so. */
 export const NO_OWNER_HORIZON_DAYS = 14;
 
 /**
@@ -244,11 +236,6 @@ export function attention(project: Pick<ProjectView, 'milestones'>, today: strin
   return found;
 }
 
-/**
- * invariant: done when every milestone is; needing attention when
- * something is past its day; still planning until anything has started;
- * on track otherwise.
- */
 export function health(project: Pick<ProjectView, 'milestones'>, today: string): Health {
   const { milestones } = project;
   if (milestones.length > 0 && milestones.every((milestone) => milestone.doneOn)) return 'done';

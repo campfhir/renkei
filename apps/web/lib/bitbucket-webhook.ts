@@ -15,13 +15,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { isRecord } from '@renkei/guards';
 
-/**
- * invariant: the events acted on
- * (apps/worker/src/handlers/pr-pipeline-events.ts): a build status
- * appearing or changing on a commit, a review, a comment, and the pull
- * request being merged or declined. Each tells the chats watching that
- * pull request.
- */
 export const BITBUCKET_ACTED_EVENTS = [
   'repo:commit_status_created',
   'repo:commit_status_updated',

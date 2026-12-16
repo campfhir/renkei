@@ -29,9 +29,8 @@ const LABEL = 'Power BI';
 
 export interface PowerBiAccess {
   fetcher: PowerBiFetch;
-  /** invariant: Power BI's own API root, or the browser suite's stand-in. */
   base: string;
-  /** invariant: the oid of the Microsoft account whose grant this rides on. */
+  /** invariant: the Microsoft account's oid. */
   accountId: string;
 
   upn: string;

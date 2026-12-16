@@ -38,7 +38,6 @@ export async function createAgent(request: APIRequestContext, draft: AgentDraft)
   return agentId;
 }
 
-/** invariant: answers the queued run's id. */
 export async function runAgent(request: APIRequestContext, agentId: string): Promise<string> {
   const started = await request.post(`/api/agents/${agentId}/invoke`, { data: {} });
   expect(started.status(), await started.text()).toBe(202);
@@ -57,7 +56,6 @@ export interface FeedItem {
   suggested_action: unknown;
 }
 
-/** invariant: archived cards are included. */
 export async function feedItems(request: APIRequestContext): Promise<FeedItem[]> {
   const response = await request.get('/api/actionable-items?archived=1');
   const body: unknown = await response.json();

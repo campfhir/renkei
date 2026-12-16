@@ -100,7 +100,7 @@ export interface BatchJobStore {
     options?: { status?: string; limit?: number }
   ): Promise<BatchJobItemRecord[]>;
 
-  /** invariant: reads the processed-files ledger (batch_processed_files), by path (ties by id). */
+  /** invariant: by path (ties by id). */
   findProcessedByPath(
     shareId: string,
     paths: readonly string[]

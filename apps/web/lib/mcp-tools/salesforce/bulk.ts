@@ -40,7 +40,6 @@ import { prepareWrite, blocked, display } from './writes';
 import { fieldsField, objectField, recordField } from './fields';
 import { resolveRef } from './records';
 
-/** invariant: ids on a card past this many are not looked up and read as "a record". */
 const MAX_NAMED_IDS = 20;
 
 /**
@@ -85,7 +84,6 @@ function nameOnCard(entry: { id: string; name: string }, label: string): string 
 }
 
 const MAX_BATCH = 200;
-/** invariant: records listed on a card; the rest are counted. */
 const MAX_SHOWN = 25;
 
 const idListField = z

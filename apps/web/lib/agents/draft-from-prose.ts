@@ -70,10 +70,6 @@ export interface DraftedAgent {
    * runs, which is the honest answer, not a failure.
    */
   triggers?: TriggerDraft[];
-  /**
-   * invariant: what the user must decide: specifics the description left out
-   * that the model must not invent (which project, whose inbox).
-   */
   questions?: string[];
   /** invariant: proposed only when the agent has no guardrails yet. */
   guardrails?: string;
@@ -83,10 +79,6 @@ export interface DraftedAgent {
    * on. The builder turns the option on; it never turns it off.
    */
   canAskQuestions?: boolean;
-  /**
-   * invariant: what was dropped or corrected on the way in, for the builder
-   * to show.
-   */
   notes?: string[];
 }
 
@@ -404,25 +396,14 @@ export async function draftAgentFromProse(
   text: string,
   tools: ToolDescriptor[],
   options: {
-    /**
-     * invariant: present when revising: the builder's current, possibly
-     * unsaved, instructions and tools.
-     */
+    /** invariant: present when revising; possibly unsaved. */
     current?: AgentDefinition | null;
-    /**
-     * invariant: the trigger.* values the attached triggers provide (name and
-     * what it is).
-     */
     triggerVars?: TriggerVarInfo[];
     /**
      * invariant: set only when the builder has no triggers configured. The
      * prompt forbids inventing one.
      */
     suggestTriggers?: boolean;
-    /**
-     * invariant: the caller's other agents, offered as agent-finished trigger
-     * targets.
-     */
     otherAgents?: AgentOption[];
     /**
      * invariant: the instructions must respect the agent's existing

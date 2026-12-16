@@ -35,7 +35,6 @@ import { WORKFLOWS_DIRECTORY, workflowFileName } from './workflow-file-name';
 export { WORKFLOWS_DIRECTORY, workflowFileName };
 import { githubHostAdapter } from './repo-host-github';
 
-/** invariant: the capabilities each half of the page stands on (lib/github-scopes.ts). */
 export const ACTIONS_READ_SCOPE = 'actions';
 /** invariant: covers reading and writing variables, secret names and the switch. */
 export const ACTIONS_CONFIG_SCOPE = 'actions:configure';
@@ -314,7 +313,6 @@ export async function setActionsEnabled(
   return { ok: true, enabled };
 }
 
-/** invariant: the message is for the page and the chat. */
 export function validateActionsVariable(
   key: string,
   value: string

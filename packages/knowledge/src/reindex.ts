@@ -48,9 +48,9 @@ export interface BatchOutcome {
   /** invariant: rows or objects the provider failed on, left for a re-run. */
   failed: number;
   done: boolean;
-  /** invariant: where the next batch continues; used by embed only. */
+  /** invariant: used by embed only. */
   cursor: string | null;
-  /** invariant: objects to skip for the rest of this run; used by keywords only. */
+  /** invariant: used by keywords only. */
   skip: string[];
 }
 

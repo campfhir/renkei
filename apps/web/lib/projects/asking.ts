@@ -58,18 +58,15 @@ export interface ProjectFileView {
   addedAt: string;
   /** invariant: the project's SharePoint folder, or Renkei while it has none. */
   keptIn: 'sharepoint' | 'renkei';
-  /** invariant: opens in SharePoint, or as a download from Renkei. */
   href: string;
   /**
    * invariant: how its move to SharePoint stands, for a file still in Renkei
    * on a project that keeps its files in SharePoint; null for any other.
    */
   move: FileMove | null;
-  /** invariant: as the organization's model or a person wrote it. */
   title: string | null;
   description: string | null;
   tags: string[];
-  /** invariant: true while a file just added to SharePoint is being read and described. */
   describing: boolean;
 }
 

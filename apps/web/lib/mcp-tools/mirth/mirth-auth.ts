@@ -29,10 +29,7 @@ export interface MirthAuth {
   target(): { subject: string } | string;
   /** invariant: a string is a user-visible refusal. */
   listConnected(): Promise<ConnectedInstance[] | string>;
-  /**
-   * invariant: the caller's connection carries their exposure choice on that
-   * instance. A string is a user-visible refusal.
-   */
+  /** invariant: a string is a user-visible refusal. */
   connection(instanceId: string): Promise<InstanceConnection | string>;
 }
 

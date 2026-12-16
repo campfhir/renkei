@@ -95,7 +95,6 @@ export default function SubagentModal({
   const notStartedRef = useRef(notStarted);
   notStartedRef.current = notStarted;
   const asking = keepsAsking(state);
-  // invariant: which read this is: the first, then one more each time a poll comes due.
   const [tick, nextTick] = useReducer((count: number) => count + 1, 0);
 
   useEffect(() => {

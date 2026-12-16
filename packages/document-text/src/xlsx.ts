@@ -29,7 +29,6 @@ export const XLSX_PARTS =
 
 interface SheetRef {
   name: string;
-  /** invariant: a relationship id, resolved through workbook.xml.rels to a part name. */
   relationId: string;
   hidden: boolean;
 }

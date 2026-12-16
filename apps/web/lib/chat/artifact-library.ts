@@ -594,7 +594,6 @@ export interface LibraryItem {
   summary: string | null;
   keywords: string[];
   digestStatus: string;
-  /** invariant: whether OCR takes this file (a PDF or an image), so the page can offer it. */
   ocrSupported: boolean;
   /** invariant: null unless an OCR run is in flight. */
   ocr: OcrRun | null;

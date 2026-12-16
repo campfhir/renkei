@@ -168,10 +168,6 @@ export interface CodeTurnContext {
     envNames: string[];
     /** invariant: the checkout is being cloned as this turn's first step. */
     clonedNow: boolean;
-    /**
-     * invariant: the code_service_* tools are in the turn, so containers may
-     * be started beside the checkout.
-     */
     servicesEnabled: boolean;
     /**
      * invariant: the person's setting: the chat watches the pipeline of a
@@ -185,10 +181,7 @@ export interface CodeTurnContext {
      */
     machine?: { label: string; root: string } | null;
   };
-  /**
-   * invariant: the clone to run before the model speaks; null when the
-   * checkout is already usable.
-   */
+  /** invariant: null when the checkout is already usable. */
   prelude: PreludeStep | null;
 }
 

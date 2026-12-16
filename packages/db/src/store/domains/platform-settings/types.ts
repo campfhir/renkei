@@ -1,7 +1,6 @@
 /**
- * invariant: platform_settings holds deployment-wide values that belong to
- * no person and no organization setting. Values are stored JSON; whatever
- * is sealed in them stays sealed here.
+ * invariant: values are stored JSON; whatever is sealed in them stays
+ * sealed here.
  *
  * example: the VAPID key pair that signs every push.
  */

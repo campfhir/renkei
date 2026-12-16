@@ -163,7 +163,7 @@ export function loadKeyring(
   return ring;
 }
 
-/** invariant: a `v2`/`v3` envelope's kid, or null for `v1` (or anything else). */
+/** invariant: null for `v1` (or anything else). */
 export function envelopeKeyId(payload: string): string | null {
   const parts = payload.split('.');
   if (parts.length === 5 && (parts[0] === VERSION_V2 || parts[0] === VERSION_V3) && parts[1]) {

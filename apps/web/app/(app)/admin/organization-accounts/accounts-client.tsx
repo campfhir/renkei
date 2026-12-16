@@ -295,7 +295,7 @@ export default function AccountsClient({
   initialAccounts: Account[];
   people: Person[];
   orgs: SalesforceOrgChoice[];
-  /** invariant: why the product sent the admin back without signing in; null when it did not. */
+  /** invariant: null when the product did not send the admin back without signing in. */
   problem: string | null;
 }) {
   const [state, dispatch] = useReducer(reducer, initialAccounts, init);

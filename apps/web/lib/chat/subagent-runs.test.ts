@@ -31,7 +31,6 @@ describe('parseTranscript', () => {
           { type: 'tool_use', id: 'g1', name: 'code_grep', input: { pattern: 'x' } },
           { type: 'bogus' },
         ],
-        // invariant: how long the model call took (delegate.ts keeps it on the message).
         durationMs: 4200,
       },
       {

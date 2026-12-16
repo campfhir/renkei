@@ -1,9 +1,6 @@
 /**
- * invariant: connector 'microsoft' is the Entra app registration
- * (portal.azure.com, App registrations, Web platform, delegated Graph
- * permissions) through which a user grants Renkei their own Outlook access.
- * Client id, directory (tenant) id and scopes are settings; the client secret
- * is sealed with the deployment key.
+ * invariant: client id, directory (tenant) id and scopes are settings; the
+ * client secret is sealed with the deployment key.
  *
  * why: directoryTenantId is required rather than defaulted to `common`. This is
  * a single-org deployment (RENKEI.md Decision #5), and the org-specific

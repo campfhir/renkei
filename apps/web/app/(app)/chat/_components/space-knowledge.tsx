@@ -44,7 +44,6 @@ export default function SpaceKnowledge({
   onSave: () => void;
   onOpenRefine: () => void;
   onRefine: () => void;
-  /** invariant: true while the field holds a code space's standing brief, shown but not kept yet. */
   briefUnsaved: boolean;
   className: string;
 }) {

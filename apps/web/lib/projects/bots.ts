@@ -28,9 +28,9 @@ export interface ProjectBotView {
   agentId: string;
   name: string;
   description: string | null;
-  /** invariant: the subject of the person whose bot it is. */
+  /** invariant: a subject. */
   broughtBy: string;
-  /** invariant: in its person's words; null when they said nothing. */
+  /** invariant: null when its person said nothing. */
   focus: string | null;
   /** invariant: false is switched off by its owner: on the project, but not to be asked. */
   enabled: boolean;

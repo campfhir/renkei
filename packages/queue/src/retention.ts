@@ -12,9 +12,7 @@
 
 import { getDataStore, type QueueTable } from '@renkei/db';
 
-/** invariant: how long a finished message stays readable on the event monitor. */
 export const SETTLED_RETENTION_DAYS = 14;
-/** invariant: how long a dead letter waits to be requeued or purged before it is dropped. */
 export const DEAD_LETTER_RETENTION_DAYS = 30;
 export const SETTLED_RETENTION_SWEEP_MS = 60 * 60_000;
 

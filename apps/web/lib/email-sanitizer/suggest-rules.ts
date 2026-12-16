@@ -28,7 +28,6 @@ export interface RuleSuggestion {
   matchType: ClassifierRule['matchType'];
   matchValue: string;
   senderKey: string | null;
-  /** invariant: one sentence the operator decides from. */
   rationale: string;
 }
 

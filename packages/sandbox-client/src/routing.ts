@@ -69,7 +69,6 @@ function headersOf(value: unknown): Record<string, string> | undefined {
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** invariant: an instance whose heartbeat is older than this is taken for gone. */
 export const SANDBOX_INSTANCE_LIVE_MS = 45_000;
 const CACHE_MS = 10_000;
 
@@ -80,7 +79,7 @@ const cache = new Map<
 /** why: a scope whose last call did not connect has the orchestrator check before answering. */
 const suspect = new Set<string>();
 
-/** invariant: the scope of calls made for no caller, as the orchestrator names it. */
+/** invariant: as the orchestrator names it. */
 const SYSTEM_ROUTE_KEY = 'system';
 const ENSURE_TIMEOUT_MS = 150_000;
 
@@ -305,7 +304,7 @@ async function assignedAddress(subject: string, now: number): Promise<string | n
 export async function sandboxEndpointFor(
   subject: string | null | undefined,
   now: number = Date.now(),
-  /** invariant: read only with an orchestrator: whom the call is for (see `orchestratedEndpoint`). */
+  /** invariant: read only with an orchestrator (see `orchestratedEndpoint`). */
   served?: string | null
 ): Promise<SandboxEndpoint | null> {
   const orchestrator = sandboxOrchestratorConfig();
@@ -512,7 +511,6 @@ export interface SandboxImageStatus {
 }
 
 export interface SandboxOrchestratorStatus {
-  /** invariant: whether callers are configured to use an orchestrator at all. */
   wired: boolean;
   reachable: boolean;
   provider: string | null;
@@ -665,7 +663,7 @@ export async function startSandboxCheck(
   return answer.job ?? notStartedCheck('The orchestrator did not start the test.');
 }
 
-/** invariant: the running test or the last one. Null when there has been none or it cannot be asked. */
+/** invariant: null when there has been no test or it cannot be asked. */
 export async function sandboxCheckStatus(): Promise<SandboxCheckJob | null> {
   const answer = await checkCall('/v1/check/status', {});
   return 'error' in answer ? null : answer.job;

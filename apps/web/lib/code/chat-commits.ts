@@ -27,12 +27,10 @@ export interface ChatCommit {
   sha: string;
   branch: string;
   subject: string;
-  /** invariant: the tool_use id of the commit call, for finding it in the thread. */
   toolUseId: string;
   turnId: string | null;
   /** invariant: when the commit's row was written, close enough to the commit itself. */
   at: string;
-  /** invariant: a push of this branch later in the chat carried the commit. */
   pushedInChat: boolean;
 }
 
@@ -67,7 +65,6 @@ export interface ChatPullRequest {
   title: string | null;
   state: ChatPullRequestState;
   host: 'github' | 'bitbucket';
-  /** invariant: the tool's own "[Open on GitHub/Bitbucket]" link, when it gave one. */
   url: string | null;
   toolUseId: string;
   turnId: string | null;

@@ -14,7 +14,7 @@ import { textOf } from '@renkei/connector-mirth';
 
 export interface PartialChannel {
   channelId: string;
-  /** invariant: metaDataIds (0 = source) the alert watches on this channel. */
+  /** invariant: metaDataIds (0 = source). */
   enabledConnectors: number[];
   disabledConnectors: number[];
 }
@@ -159,10 +159,6 @@ export function coverageOf(alert: AlertSummary, channelId: string): Coverage {
     : { kind: 'none' };
 }
 
-/**
- * invariant: true when some "Channel" protocol action of the alert sends to
- * this channel.
- */
 export function sendsToChannel(alert: AlertSummary, channelId: string): boolean {
   return alert.actionGroups.some((group) =>
     group.actions.some(

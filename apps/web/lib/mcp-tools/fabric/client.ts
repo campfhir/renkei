@@ -25,16 +25,11 @@ import { callerAttrs, type CallerContext } from '../common';
 const LABEL = 'Microsoft Fabric';
 
 export interface FabricAccess {
-  /**
-   * invariant: calls Fabric as the person; the delegate supplies the
-   * credential.
-   */
+  /** invariant: the delegate supplies the credential. */
   fetcher: FabricFetch;
-  /** invariant: the API root: Fabric's own, or the browser suite's stand-in. */
   base: string;
-  /** invariant: the Microsoft account whose grant this rides on (its oid). */
+  /** invariant: a Microsoft account's oid. */
   accountId: string;
-  /** invariant: the person's user principal name, for "connected as". */
   upn: string;
 }
 

@@ -27,9 +27,9 @@ export interface InflightEntry {
   op: string;
 
   subject: string | null;
-  /** invariant: where it points (a checkout's id, a path); null when the request does not say. */
+  /** invariant: null when the request does not say. */
   detail: string | null;
-  /** invariant: when it began, ISO. */
+  /** invariant: ISO. */
   at: string;
 }
 

@@ -54,7 +54,7 @@ export interface HostVariable {
 
 export interface VariableSet {
   variables: HostVariable[];
-  /** invariant: why the set could not be read; null when it was. */
+  /** invariant: null when the set was read. */
   error: string | null;
 }
 
@@ -63,7 +63,7 @@ export interface VariablesPage {
   repository: VariableSet;
   /** invariant: null when no environment was asked for. */
   environment: (VariableSet & { name: string; exists: boolean }) | null;
-  /** invariant: why this person cannot change variables from here; null when they can. */
+  /** invariant: null when this person can change variables from here. */
   needs: string | null;
 }
 

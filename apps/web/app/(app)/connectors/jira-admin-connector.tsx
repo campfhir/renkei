@@ -26,14 +26,8 @@ export default function JiraAdminConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /**
-   * invariant: scopes on the user's previous grant, seeding the picker on
-   * reconnect.
-   */
   priorScopes: string[] | null;
-  /** invariant: links to the organization's space templates. */
   templatesHref: string;
   /**
    * vendor: the Automation API refuses OAuth apps, so an Atlassian API token

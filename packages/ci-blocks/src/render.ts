@@ -30,7 +30,7 @@ export interface BlockUse {
   inputs: Record<string, string>;
 
   environment?: string;
-  /** invariant: the target's runner labels on each host, set for a block that runs on a target. */
+  /** invariant: set for a block that runs on a target. */
   target?: { bitbucket: string[]; github: string[] };
 
   needs?: string[];
@@ -111,7 +111,7 @@ export interface BitbucketStep {
   step: Record<string, unknown>;
   /** invariant: what the pipeline's `definitions.caches` must hold for it. */
   caches: Record<string, { key?: { files: string[] }; path: string }>;
-  /** invariant: the memory its Docker service asks of `definitions.services.docker`; null when it asks none. */
+  /** invariant: null when its Docker service asks none. */
   dockerMemory: number | null;
 }
 

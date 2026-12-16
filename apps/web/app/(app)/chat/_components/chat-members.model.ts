@@ -15,7 +15,6 @@ export interface ChatMembersState {
   askable: AskableAgent[] | null;
   open: boolean;
   query: string;
-  /** invariant: the id of the bot being added or taken out, while the server answers. */
   busy: string | null;
   error: string | null;
 }

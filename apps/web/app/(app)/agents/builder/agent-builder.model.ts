@@ -35,9 +35,8 @@ export interface BuilderState {
   /** invariant: null until the agent is first saved. */
   agentId: string | null;
   /**
-   * invariant: true when the bot is the organization's, not the person's making
-   * it. An admin's choice at the start, sent with the first save and fixed from
-   * then on.
+   * invariant: an admin's choice at the start, sent with the first save and
+   * fixed from then on.
    */
   organization: boolean;
   /** invariant: the builder never flips this: the agents list's toggle does. */
@@ -49,14 +48,10 @@ export interface BuilderState {
   llmModelId: string | null;
   guardrails: string;
   canAskQuestions: boolean;
-  /** invariant: of its act tools, the ones it runs without asking its owner. */
   allowedActions: string[];
-  /** invariant: the servers and orgs it is kept to, by connector key; empty is every one. */
+  /** invariant: by connector key; empty is every one. */
   connectorInstances: string[];
-  /**
-   * invariant: the owner's other bots it works with, by id; chosen on its page,
-   * carried through here.
-   */
+  /** invariant: by id; chosen on its page, carried through here. */
   teammates: string[];
   selection: Selection | null;
   saving: boolean;
@@ -75,10 +70,7 @@ export interface BuilderState {
   draftMode: 'create' | 'revise';
 
   draftId: string | null;
-  /**
-   * invariant: a draft that finished while the page was closed. It is offered,
-   * never applied unasked.
-   */
+  /** invariant: offered, never applied unasked. */
   pendingDraft: { id: string; createdAt: string } | null;
   drafted: boolean;
   draftQuestions: string[];

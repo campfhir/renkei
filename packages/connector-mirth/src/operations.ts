@@ -41,7 +41,6 @@ export type ParamType =
   | 'string[]'
   | 'int[]'
   | 'iso-date'
-  /** invariant: one of the values; `multiple` makes it a repeatable list. */
   | { enum: readonly [string, ...string[]]; multiple?: boolean };
 
 export interface ParamSpec {
@@ -71,7 +70,6 @@ export function toMirthDate(value: string): string | undefined {
 }
 
 export type BodySpec =
-  /** invariant: one verbatim document, the XML the Administrator exports or plain text. */
   | { kind: 'xml' | 'text'; name: string; description: string; required?: boolean }
   /**
    * vendor: one plain value, a string or a flat string→string map, that

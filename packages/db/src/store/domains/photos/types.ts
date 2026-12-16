@@ -1,7 +1,6 @@
 /**
- * invariant: a photo is the picture a bot's owner chose for the bot, or
- * the one a person chose for themselves (migration 235). One photo each,
- * kept as base64 beside what it belongs to.
+ * invariant: one photo per bot and per person, kept as base64 beside what
+ * it belongs to.
  */
 
 /** invariant: `id` is a bot's id or a person's subject. */
@@ -9,9 +8,9 @@ export type PhotoOwner = { kind: 'agent'; id: string } | { kind: 'person'; id: s
 
 export interface PhotoRecord {
   contentType: string;
-  /** invariant: the picture's bytes, base64. */
+  /** invariant: base64. */
   data: string;
-  /** invariant: ISO time it was last set. */
+  /** invariant: ISO time. */
   updatedAt: string;
 }
 

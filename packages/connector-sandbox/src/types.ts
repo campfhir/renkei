@@ -17,7 +17,6 @@ export interface SandboxFileSummary {
   sizeBytes: number;
   /** security: where the bytes came from, for display and audit; never the full URL or a secret. */
   source: string;
-  /** invariant: the batch job this file belongs to, if any; see limits.ts's batch quota pool. */
   batchId: string | null;
   createdAt: Date;
   expiresAt: Date;

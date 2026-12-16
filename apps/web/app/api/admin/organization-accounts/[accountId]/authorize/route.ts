@@ -125,10 +125,8 @@ export async function GET(
 }
 
 /**
- * invariant: the Salesforce org's own consent page, with PKCE as a person's
- * connect to it has (lib/salesforce-connect-authorize.ts). The account is
- * offered every capability the org's connector allows; its ceiling narrows
- * them again where it is used.
+ * invariant: the account is offered every capability the org's connector
+ * allows; its ceiling narrows them again where it is used.
  */
 async function salesforceSignIn(
   accountId: string,

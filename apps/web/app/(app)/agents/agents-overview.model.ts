@@ -23,7 +23,6 @@ export interface OverviewAgent {
   id: string;
   name: string;
   enabled: boolean;
-  /** invariant: shared with the viewer by its owner, rather than the viewer's own. */
   shared: boolean;
 }
 
@@ -42,7 +41,6 @@ export interface OverviewRow {
   waitingName: string | null;
   /** example: "2 d", how long its oldest live task has existed. Null when idle. */
   oldestAge: string | null;
-  /** invariant: the task list, filtered to what the state is about. */
   href: string;
 }
 
@@ -54,14 +52,13 @@ export interface WaitingLine {
    * "needs your go-ahead on “Chase the invoice”".
    */
   needs: string;
-  /** invariant: the bot's waiting tasks. */
   href: string;
 }
 
 export interface Overview {
   /** invariant: every bot, the ones needing attention first. */
   rows: OverviewRow[];
-  /** invariant: only the bots with something live: what "Working now" lists. */
+  /** invariant: only the bots with something live. */
   working: OverviewRow[];
   /** invariant: a count of bots with something stuck. */
   stuck: number;

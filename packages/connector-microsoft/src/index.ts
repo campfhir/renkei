@@ -29,7 +29,6 @@
  * no token in this process, so the connector can never index more than
  * each user can see.
  */
-/** invariant: the key in connector_configs, capability descriptors and event rows. */
 export const MICROSOFT_CONNECTOR = 'microsoft';
 
 export { GRAPH_BASE_URL, graphRequest, graphUrl, type GraphRequestOptions } from './client';

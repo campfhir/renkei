@@ -17,10 +17,6 @@ const ANN: StoreCaller = { kind: 'user', subjects: ['ann'] };
 const SPACE: StoreCaller = { kind: 'space', subjects: ['code-space:p1', 'ann', 'bob'] };
 const SYSTEM: StoreCaller = { kind: 'system', subjects: [] };
 
-/**
- * invariant: every call goes through the wire's JSON and the policy, as a
- * sandbox sees the store.
- */
 function wired(real: DataStore, caller: StoreCaller = ANN) {
   const sent: StoreCall[] = [];
   const as = (who: StoreCaller) =>

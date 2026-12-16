@@ -37,7 +37,6 @@ export async function requestRunCancellation(
   input: {
     agentId: string;
     runId: string;
-    /** invariant: the run's owner_subject, whose grants it acts under. */
     ownerSubject: string;
     /** invariant: the owner, or a grantee troubleshooting for them. */
     canceledBySubject: string;

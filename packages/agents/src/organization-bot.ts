@@ -83,8 +83,7 @@ export function spenderOf(run: RunOwnership): string {
 }
 
 /**
- * invariant: whose card a change the run prepares, or a question it asks,
- * lands on. `org:bots` is every admin's: the web app shows such a card to
+ * invariant: `org:bots` is every admin's: the web app shows such a card to
  * any of them.
  */
 export function deciderOf(run: RunOwnership): string {

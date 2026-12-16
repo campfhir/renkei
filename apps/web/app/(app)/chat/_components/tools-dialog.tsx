@@ -77,7 +77,7 @@ export default function ToolsDialog({
    * — tool-config.ts, tool-prefs.ts).
    */
   kind?: 'chat' | 'code';
-  /** invariant: offer the personal-default actions whatever the context (the new code space form). */
+  /** invariant: offer the personal-default actions whatever the context. */
   saveDefault?: boolean;
   /**
    * invariant: the tier between "nothing chosen on this chat" and the

@@ -27,7 +27,6 @@ export type ChartKind = (typeof CHART_KINDS)[number];
 export const CHART_TITLE_MAX_CHARS = 120;
 export const CHART_NOTE_MAX_CHARS = 300;
 export const CHART_MAX_COLUMNS = 40;
-/** invariant: the most rows a view holds: a table pages through them. */
 export const CHART_MAX_ROWS = 2000;
 /** why: past these a kind's marks stop being readable. */
 export const CHART_MAX_CATEGORIES: Record<ChartKind, number> = {
@@ -49,11 +48,11 @@ export interface ChartSpec {
   subtitle: string;
   columns: string[];
   rows: TableCell[][];
-  /** invariant: the column whose cells name the categories; '' for a table. */
+  /** invariant: '' for a table. */
   x: string;
   /** invariant: one series per column. */
   series: string[];
-  /** invariant: where the data came from and when, shown under the chart; '' when none. */
+  /** invariant: '' when none. */
   note: string;
 }
 
@@ -76,7 +75,6 @@ function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-/** invariant: every filled cell of the column is a number, and at least one is. */
 function isNumeric(rows: readonly TableCell[][], column: number): boolean {
   let seen = false;
   for (const row of rows) {
@@ -230,10 +228,6 @@ export interface StatTile {
   value: number | null;
 }
 
-/**
- * invariant: with one row, a tile per value column; with several, a tile
- * per row, named by its category.
- */
 export function statTilesOf(spec: ChartSpec): StatTile[] {
   const data = chartDataOf(spec);
   if (data.categories.length === 1) {

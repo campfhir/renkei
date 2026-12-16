@@ -115,8 +115,7 @@ describe('GET tasks', () => {
     ]);
     expect(body.wait).toBeNull();
     expect(body.activeTurn).toBeNull();
-    // invariant: `updatedAt` is when the chat was last touched, which is how
-    // a page sees a turn that came and went.
+    // why: `updatedAt` is how a page sees a turn that came and went.
     expect(body.updatedAt).toBe('2026-12-07T10:00:00.000Z');
   });
 

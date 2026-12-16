@@ -21,9 +21,8 @@ import { ok, err } from '@campfhir/safe-functions/helpers';
 import type { Result } from '@campfhir/safe-functions/types';
 
 export interface CompiledScript {
-  /** invariant: what the sandbox runs. Identical to the input when it was already JS. */
+  /** invariant: identical to the input when it was already JS. */
   compiled: string;
-  /** invariant: whether anything was stripped, which decides whether a copy is stored. */
   transformed: boolean;
 }
 

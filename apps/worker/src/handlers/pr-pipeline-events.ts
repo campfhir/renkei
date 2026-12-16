@@ -128,10 +128,6 @@ function keepWatching(subscription: SubscriptionRow): Promise<void> {
   );
 }
 
-/**
- * invariant: terminal means a pipeline that passed or failed, which is what a
- * chat is woken for.
- */
 export function isTerminal(conclusion: PipelineConclusion): boolean {
   return conclusion === 'success' || conclusion === 'failure';
 }

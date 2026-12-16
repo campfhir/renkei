@@ -53,10 +53,6 @@ export function nextBriefingAt(times: BriefingTimes, now: Date, fallbackZone: st
   return null;
 }
 
-/**
- * invariant: how far back a first briefing looks, and the furthest any briefing
- * does.
- */
 const FIRST_LOOK_HOURS = 24;
 const LONGEST_LOOK_HOURS = 72;
 

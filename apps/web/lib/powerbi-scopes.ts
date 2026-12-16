@@ -118,7 +118,6 @@ export const POWERBI_SCOPE_OPTIONS: ScopeOption[] = [
  */
 export const POWERBI_REQUIRED_SCOPES = ['openid', 'profile', 'email', 'offline_access'];
 
-/** invariant: the ceiling a registration starts with: every option ticked by default. */
 export const DEFAULT_POWERBI_SCOPES = [
   ...new Set([
     ...POWERBI_SCOPE_OPTIONS.filter((option) => option.defaultChecked).flatMap(

@@ -96,7 +96,7 @@ export function transferView(record: FileTransferRecord): TransferView {
 
 interface Start {
   artifactId: string;
-  /** invariant: the space the file is read through; null when no space asked. */
+  /** invariant: null when no space asked. */
   viaSpaceId: string | null;
   destinationKind: 'workspace' | 'fileshare' | 'drive' | 'copy';
   destination: Record<string, string>;
@@ -171,7 +171,6 @@ export function startWorkspaceTransfer(
     spaceName: string;
     workspaceId: string;
     path: string;
-    /** invariant: the chat to tell when it ends, when a chat asked. */
     chatId?: string | null;
   }
 ): Promise<UploadOutcome<TransferView>> {
@@ -375,7 +374,6 @@ export async function actOnTransfer(
   return ok(transferView(moved));
 }
 
-/** invariant: an unfinished transfer nothing has touched for this long is cancelled. */
 export const TRANSFER_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const EXPIRY_SWEEP_MS = 60 * 60 * 1000;
 

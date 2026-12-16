@@ -22,14 +22,13 @@ export interface BrowserLaunchPlan {
   executablePath?: string;
   env?: Record<string, string>;
   chromiumSandbox: boolean;
-  /** invariant: set when the browser runs as root, for the log. */
+  /** invariant: set when the browser runs as root. */
   warning?: string;
 }
 
 export function planBrowserLaunch(input: {
   env: NodeJS.ProcessEnv;
   isRoot: boolean;
-  /** invariant: whether the browser uid can create a user namespace. */
   userns: boolean;
 }): BrowserLaunchPlan {
   const { env, isRoot, userns } = input;

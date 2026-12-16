@@ -15,7 +15,7 @@ export interface ScopeGroup {
 export interface ScopeOption {
   /** invariant: stable checkbox identity, never sent to the provider. */
   id: string;
-  /** invariant: the OAuth scopes this capability needs, requested together. */
+  /** invariant: requested together. */
   scopes: string[];
   label: string;
   /**

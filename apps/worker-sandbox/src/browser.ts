@@ -106,8 +106,8 @@ export type LaunchBrowser = (proxyServer: string) => Promise<Browser>;
 
 /**
  * invariant: throws a `secret_unavailable` BrowserOpError saying why not
- * (unknown, locked, wrong host, no such field). Wired in from secrets.ts;
- * absent in a deployment with no secrets subsystem.
+ * (unknown, locked, wrong host, no such field). Absent in a deployment
+ * with no secrets subsystem.
  */
 export type ResolveSecret = (
   target: BrowserTarget,
@@ -125,7 +125,7 @@ export interface BrowserSessionsDeps {
    * nothing more.
    */
   state?: BrowserStateStore | null;
-  /** invariant: the default is the real loopback proxy; tests may hand in a stub. */
+  /** invariant: the default is the real loopback proxy. */
   proxy?: () => Promise<EgressProxy>;
   now?: () => number;
   idleMs?: number;
@@ -134,7 +134,7 @@ export interface BrowserSessionsDeps {
   sweepIntervalMs?: number;
 
   secrets?: ResolveSecret;
-  /** invariant: what this process signs its saved sessions with; default a random id per process. */
+  /** invariant: the default is a random id per process. */
   replica?: string;
 }
 
@@ -144,7 +144,6 @@ interface Session {
   context: BrowserContext;
   page: Page;
   lastUsedAt: number;
-  /** invariant: the tail of this session's serialized work queue. */
   queue: Promise<unknown>;
   /**
    * security: every secret value typed in this session, so it can be blanked
@@ -152,13 +151,10 @@ interface Session {
    * carries it. In memory only, gone with the session.
    */
   secretValues: Set<string>;
-  /** invariant: what each ref in the last snapshot the model received pointed at (see requireRef). */
   refSignatures: Map<string, { sig: string; ordinal: number }>;
-  /** invariant: set by the page's 'crash' event; the next read reports it instead of a blank page. */
   crashed: boolean;
 }
 
-/** invariant: how long after a click/submit/key press a popup is still waited for. */
 const POPUP_WAIT_MS = 500;
 /** why: a ref-recovery walk stamps this attribute, so it never disturbs the model's numbering. */
 const PROBE_ATTRIBUTE = 'data-renkei-probe';
@@ -174,7 +170,6 @@ const DOM_QUIET_TIMEOUT_MS = 5_000;
 const SPARSE_WALK_NODES = 8;
 const SPARSE_WALK_RETRY_MS = 1_500;
 
-/** invariant: why a caller's session went away, which the next `no_session` refusal explains. */
 type SessionLoss = 'idle' | 'evicted' | 'closed' | 'moved' | 'browser_exited';
 
 const LOSS_EXPLANATION: Record<SessionLoss, string> = {
@@ -259,7 +254,7 @@ export class BrowserSessions {
   /** why: each caller's most recent session loss is kept, so the next refusal can say why. */
   private readonly lastLoss = new Map<string, SessionLoss>();
   private browser: Browser | null = null;
-  /** invariant: contexts handed to the crawler; the idle sweep keeps the browser while any is open. */
+  /** invariant: the idle sweep keeps the browser while any is open. */
   private crawlContexts = 0;
   private launching: Promise<Browser> | null = null;
   private proxy: EgressProxy | null = null;
@@ -816,8 +811,6 @@ export class BrowserSessions {
 
   /**
    * invariant: does the action and nothing else, no settle, no snapshot.
-   * `moves` says the step may have moved the page, so the caller waits for it
-   * to load; `popup` is any popup window it armed.
    */
   private async perform(
     session: Session,
@@ -1048,7 +1041,6 @@ export class BrowserSessions {
     return this.single(target, { kind: 'press', key }, maxChars);
   }
 
-  /** invariant: `input` is the scroll step's fields. */
   async scroll(target: BrowserTarget, input: unknown, maxChars: number): Promise<BrowserPageState> {
     const fields = typeof input === 'object' && input !== null ? input : {};
     return this.single(target, { ...fields, kind: 'scroll' }, maxChars);

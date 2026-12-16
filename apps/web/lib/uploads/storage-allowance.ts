@@ -8,11 +8,9 @@
 import { readableByteSize } from '@/lib/byte-size';
 
 export interface StorageUse {
-  /** invariant: the files the person owns. */
   usedBytes: number;
-  /** invariant: what their uploads and copies still on their way have declared. */
   reservedBytes: number;
-  /** invariant: the organization's allowance per person; 0 is no limit. */
+  /** invariant: per person; 0 is no limit. */
   quotaBytes: number;
 }
 
@@ -42,7 +40,6 @@ export function usageWords(use: StorageUse): string {
   return use.quotaBytes > 0 ? `${used} of ${readableByteSize(use.quotaBytes)}` : used;
 }
 
-/** invariant: at nine tenths of the allowance the page says so in amber. */
 export function nearlyFull(use: StorageUse): boolean {
   return use.quotaBytes > 0 && use.usedBytes + use.reservedBytes >= use.quotaBytes * 0.9;
 }

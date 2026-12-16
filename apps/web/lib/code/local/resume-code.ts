@@ -35,10 +35,7 @@ export function parseResumeCode(typed: string): string | null {
 }
 
 export type ResumeMatch<T> =
-  | { found: 'one'; chat: T }
-  | { found: 'none' }
-  /** invariant: more than one chat starts so, and a longer code is needed. */
-  | { found: 'several'; count: number };
+  { found: 'one'; chat: T } | { found: 'none' } | { found: 'several'; count: number };
 
 export function matchResumeCode<T extends { id: string }>(
   chats: readonly T[],

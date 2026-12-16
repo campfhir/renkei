@@ -26,7 +26,6 @@ export type Align = 'left' | 'center' | 'right' | null;
 
 export interface ListItem {
   inlines: Inline[];
-  /** invariant: nested lists and any other blocks under the item. */
   children: Block[];
 }
 
@@ -40,7 +39,6 @@ export type Block =
       header: Inline[][];
       rows: Inline[][][];
       align: Align[];
-      /** invariant: each cell as written, before inline Markdown is read. */
       headerRaw: string[];
       rowsRaw: string[][];
     }

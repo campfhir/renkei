@@ -209,7 +209,6 @@ export const chatClient = {
       attachmentIds: string[];
       llmModelId?: string | null;
       voice?: boolean;
-      /** invariant: the agent the message is addressed to (the composer's @-mention). */
       agentId?: string | null;
       /** invariant: the same on every try of one send (chat_turns.send_id). */
       sendId?: string;

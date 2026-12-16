@@ -113,8 +113,6 @@ export async function prepareCodeHost(request: APIRequestContext): Promise<void>
 }
 
 /**
- * invariant: ends on /connectors.
- *
  * why: the suite's fake consent sends the browser straight back to the
  * callback, and every person is their own fake account.
  */

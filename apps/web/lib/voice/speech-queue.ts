@@ -69,7 +69,6 @@ interface Playing {
   gain: GainNode;
 }
 
-/** invariant: how far ahead of the clock a piece is placed when it starts now. */
 const SCHEDULE_LEAD_S = 0.03;
 /**
  * why: a streamed piece's samples go on the clock in segments at least this
@@ -88,18 +87,14 @@ export class SpeechQueue {
   private listeners = new Set<(state: SpeechQueueState) => void>();
   private lastState: SpeechQueueState = 'idle';
   private settings: Settings = { voice: null, rate: 1, locale: null };
-  /** invariant: which stream of text is playing: a Listen button's, or the live reply's. */
   public owner: string | null = null;
   private context: AudioContext | null = null;
   private master: GainNode | null = null;
   private analyser: AnalyserNode | null = null;
   private samples: Float32Array<ArrayBuffer> | null = null;
-  /** invariant: the clock time the last scheduled piece ends. */
   private lastEnd = 0;
   private levelListeners = new Set<(level: number) => void>();
   private levelFrame = 0;
-  // invariant: the session holder, a loop of silence that plays while a
-  // stream is open or voice mode asks.
   private session: HTMLAudioElement | null = null;
   private sessionUrl: string | null = null;
   private holders = 0;
@@ -269,7 +264,7 @@ export class SpeechQueue {
     this.updateSession();
   }
 
-  /** invariant: loudness from 0 to 1, as often as the screen repaints while playing. */
+  /** invariant: loudness from 0 to 1. */
   subscribeLevel(listener: (level: number) => void): () => void {
     this.levelListeners.add(listener);
     return () => this.levelListeners.delete(listener);
@@ -481,9 +476,7 @@ export class SpeechQueue {
     const segmenter = new PcmSegmenter(Math.round(STREAM_SEGMENT_S * PCM_SAMPLE_RATE));
     const gain = context.createGain();
     gain.connect(this.master);
-    // invariant: `at` is where the next segment goes, null until the piece
-    // has started. `tail.last` is the last segment placed, whose padding is
-    // cut when the stream ends.
+    // invariant: `at` is null until the piece has started.
     let at: number | null = null;
     const tail: {
       last: { samples: Float32Array<ArrayBuffer>; start: number; entry: Playing } | null;

@@ -285,7 +285,6 @@ export function readNewProject(body: unknown): Read<NewProjectRequest> {
   };
 }
 
-/** invariant: `summary` says what a change to a charter in force changes. */
 export interface CharterDraft {
   text: CharterText;
   summary: string | null;

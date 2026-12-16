@@ -8,7 +8,6 @@
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 
-/** invariant: the only transform accepted; advertised as such in server metadata. */
 export const CODE_CHALLENGE_METHODS = ['S256'] as const;
 
 /** vendor: 32 bytes, base64url without padding (RFC 7636 section 4.2). */

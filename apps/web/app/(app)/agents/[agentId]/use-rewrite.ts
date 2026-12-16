@@ -25,7 +25,7 @@ function draftOf(answer: unknown): { status: string; result: unknown } | null {
 
 export function useRewrite(
   agent: StoredAgent,
-  /** invariant: one line for each watch that is on, for the drafting request. */
+  /** invariant: one line for each watch that is on. */
   watchLines: readonly string[]
 ): {
   state: RewriteState;

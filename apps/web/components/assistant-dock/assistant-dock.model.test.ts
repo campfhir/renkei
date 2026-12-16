@@ -169,7 +169,6 @@ describe('the window', () => {
   });
 
   it('shrinks above an on-screen keyboard, and takes its size back when the keyboard goes', () => {
-    // invariant: the visible part of a phone with the keyboard up.
     const keyboard = { width: phone.width, height: 400 };
     const typing = run(
       [

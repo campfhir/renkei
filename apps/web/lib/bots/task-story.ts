@@ -7,7 +7,7 @@
  * mail") with who or what it was about, and its arguments laid out the way
  * an approval card lays them out, not printed as JSON.
  *
- * invariant: pure. The task's page and a bot's Tasks tab draw from it.
+ * invariant: pure.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -20,7 +20,7 @@ import { replyOfAttempts } from '@/lib/chat/agent-ask-view';
 import { aboutOf } from './pending-ask';
 
 export interface TaskAsk {
-  /** invariant: as it was written; null for a task nothing was said to start. */
+  /** invariant: null for a task nothing was said to start. */
   text: string | null;
   /** example: as the bot was told, "Ada Lovelace (ada@example.com)". */
   from: string | null;
@@ -96,7 +96,6 @@ export function taskOutcome(
   }
 }
 
-/** invariant: one line for a row of a list: the first lines of it, markdown marks dropped. */
 export function outcomeLine(text: string | null, max = 220): string | null {
   if (text === null) return null;
   const plain = text
@@ -126,7 +125,6 @@ export interface TaskStep {
   state: 'done' | 'failed' | 'not-made' | 'asked' | 'under-way';
   /** invariant: null when the arguments were not kept whole. */
   call: ProposedCallView | null;
-  /** invariant: the arguments as recorded, for when they could not be laid out. */
   raw: string | null;
 
   result: string | null;

@@ -52,16 +52,11 @@ export interface TokenUsage {
   /** invariant: uncached prompt tokens. */
   input: UsageBuckets;
   output: UsageBuckets;
-  /**
-   * invariant: prompt tokens served from the provider's cache, additive to
-   * `input`.
-   */
+  /** invariant: additive to `input`. */
   cacheRead: UsageBuckets;
-  /** invariant: prompt tokens written to the cache. */
   cacheWrite: UsageBuckets;
 }
 
-/** invariant: what an agent with no ledger rows reads as. */
 export const ZERO_TOKEN_USAGE: TokenUsage = {
   input: ZERO_BUCKETS,
   output: ZERO_BUCKETS,
@@ -83,10 +78,6 @@ export interface AgentToolUsageRow {
   connector: string | null;
   calls: number;
   errors: number;
-  /**
-   * invariant: median and tail latency, in ms: the same pair the tools page
-   * shows.
-   */
   medianMs: number;
   p95Ms: number;
 }
@@ -145,12 +136,6 @@ export interface DailyTokenPoint {
   outputTokens: number;
 }
 
-/**
- * invariant: bucketed by day in `timeZone`, the viewer's, since the person
- * page's trend chart refetches from the browser. The chart buckets this raw
- * series into day, week or month and filters it down to a single id for its
- * per-agent breakdown.
- */
 export async function getAgentTokenTrend(
   agentId: string | readonly string[],
   days: number,
@@ -270,7 +255,6 @@ export function sumRunTotals(rows: readonly RunTokenTotals[]): RunTokenTotals {
   );
 }
 
-/** invariant: read from the durable run log. */
 export interface RunTallies {
   runs: UsageBuckets;
   failures: UsageBuckets;

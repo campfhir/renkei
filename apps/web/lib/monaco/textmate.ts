@@ -107,10 +107,6 @@ function tokensProvider(
   };
 }
 
-/**
- * invariant: Monaco language id to the grammar that colours it, for the
- * languages the highlighter has.
- */
 const grammarOf = new Map<string, string>();
 
 /**
@@ -189,10 +185,7 @@ export function defineTextmateTheme(
   return name;
 }
 
-/**
- * invariant: the theme the highlighter last resolved colours against, by the
- * highlighter's name for it.
- */
+/** invariant: the highlighter's name for the theme. */
 let current: string | null = null;
 
 /**

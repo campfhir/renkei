@@ -1,8 +1,7 @@
 export interface AskingMachine {
   label: string;
-  /** invariant: the machine's key code, as its terminal shows it. */
   code: string;
-  /** invariant: base64; what the person's key is sealed to. */
+  /** invariant: base64. */
   publicKey: string;
   askedAt: string;
 }
@@ -19,9 +18,7 @@ export type SignInPhase =
 export interface SignInState {
   phase: SignInPhase;
   machine: AskingMachine | null;
-  /** invariant: this browser holds the person's user key, which accepting hands on. */
   holdsKey: boolean;
-  /** invariant: why the last press did nothing. */
   error: string | null;
   /**
    * invariant: the code to type into the machine's terminal, once accepted. A
@@ -45,7 +42,6 @@ export type SignInAction =
    */
   | { type: 'accepted'; code: string | null }
   | { type: 'deny-pressed' }
-  /** invariant: `gone` when the sign-in is no longer there to answer. */
   | { type: 'refused'; error: string; gone: boolean };
 
 export const initialSignIn: SignInState = {

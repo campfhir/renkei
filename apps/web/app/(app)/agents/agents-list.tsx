@@ -51,9 +51,7 @@ import {
 export interface SharedAgentCard {
   agent: StoredAgent;
   sharedBy: string;
-  /** invariant: the organization's own, open to the viewer, rather than a colleague's share. */
   organization?: boolean;
-  /** invariant: the viewer can ask it and no more (agents-list.model.ts). */
   askOnly: boolean;
   expiresAt: string | null;
 }
@@ -176,7 +174,6 @@ export function AgentsList({
   live = {},
 }: {
   agents: StoredAgent[];
-  /** invariant: someone else's bots this viewer holds access grants on. */
   shared?: SharedAgentCard[];
   /** invariant: by bot id; a bot not in it has nothing live. */
   live?: Record<string, CardLive>;

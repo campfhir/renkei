@@ -31,7 +31,6 @@ export interface TicketView {
 
 export interface TicketsView {
   tickets: TicketView[];
-  /** invariant: whether the person looking has a Jira connection to read them with. */
   connected: boolean;
 }
 

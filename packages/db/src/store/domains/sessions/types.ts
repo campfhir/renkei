@@ -1,4 +1,3 @@
-/** invariant: a session is an opaque id naming a subject and its roles. */
 export interface SessionRecord {
   id: string;
   subject: string;

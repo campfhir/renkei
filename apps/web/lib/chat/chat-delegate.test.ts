@@ -20,7 +20,6 @@ const testCipher = resourceCipher({
 function provider(replies: LlmResponse[]): {
   provider: LlmProvider;
   requests: LlmToolDef[][];
-  /** invariant: the text of every tool result the sub-agent was handed, per request. */
   handed: string[][];
 } {
   let index = 0;

@@ -17,7 +17,6 @@ import { logger } from '@/lib/logger';
 import { whoIs, whichAgent } from '@/lib/log-actor';
 
 export function notifyAgentShared(input: {
-  /** invariant: who now has access; the notification's reader. */
   granteeSubject: string;
 
   actorSubject: string;

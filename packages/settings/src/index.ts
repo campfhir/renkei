@@ -118,15 +118,11 @@ export interface OrgSettings {
    * why: migration 152 moved these out of the SANDBOX_*_ENABLED
    * environment variables the web app and the worker both used to read.
    */
-  /** invariant: the headless browser behind the sandbox_browser_* tools. */
   sandboxBrowserEnabled: boolean;
-  /** invariant: charts drawn from Mermaid text (sandbox_render_chart, chat_write_chart). */
   sandboxChartsEnabled: boolean;
-  /** invariant: code spaces, a repository cloned on the worker and commands run in it. */
   sandboxWorkspacesEnabled: boolean;
-  /** invariant: containers started beside a code space's checkout; needs workspaces. */
+  /** invariant: needs workspaces. */
   sandboxServicesEnabled: boolean;
-  /** invariant: a caller's Python run over their own staged files (sandbox_run_python). */
   sandboxScriptsEnabled: boolean;
   /**
    * security: accepts scripts running with the worker's network where the
@@ -142,9 +138,9 @@ export interface OrgSettings {
    */
   maxAttachmentBytes: number;
   /**
-   * invariant: the largest file the store takes at all, sent in parts and
-   * never held whole (docs/streaming-uploads-design.md). Never below the
-   * direct limit, which is also what it is until an operator raises it.
+   * invariant: sent in parts and never held whole
+   * (docs/streaming-uploads-design.md). Never below the direct limit, which
+   * is also what it is until an operator raises it.
    */
   maxUploadBytes: number;
   /**
@@ -164,9 +160,7 @@ export interface OrgSettings {
   authorizationCodeTtlSeconds: number;
   refreshTokenTtlDays: number;
   /**
-   * invariant: how long a browser session may go unused before it is
-   * ended (apps/web/lib/session.ts). The absolute 30-day lifetime still
-   * caps it.
+   * invariant: the absolute 30-day lifetime still caps it.
    *
    * why: twelve hours by default, a working day plus slack, so a laptop
    * left signed in overnight on a shared desk is not a signed-in laptop in
@@ -174,9 +168,6 @@ export interface OrgSettings {
    */
   sessionIdleTimeoutMinutes: number;
   /**
-   * invariant: best-effort removal of identifiers from MCP tool results
-   * before they reach a model (@renkei/redaction).
-   *
    * why: on by default. The shipped detectors are precise enough to run
    * untuned, and a protection nobody switches on protects nobody.
    */
@@ -226,20 +217,15 @@ export interface OrgSettings {
    */
   agentUsageRetentionDays: number;
   /**
-   * invariant: days a chat (its messages and attachments) is kept after
-   * its last activity, enforced by the agents worker's sweep. 0 keeps
-   * everything.
+   * invariant: days after a chat's last activity. 0 keeps everything.
    *
    * why: 0 is an explicit opt-in, not the default, since chats carry user
    * and connector content.
    */
   chatRetentionDays: number;
   /**
-   * invariant: how far back the agent optimizer looks for evidence
-   * (captured failures, per-step token spend, recent failed runs). Wider
-   * sees more history; narrower reflects the agent as it is now after an
-   * edit. The failed-run samples it reads are bounded by run retention
-   * regardless.
+   * invariant: the failed-run samples the optimizer reads are bounded by
+   * run retention regardless.
    */
   agentOptimizerWindowDays: number;
   /**
@@ -291,9 +277,7 @@ export interface OrgSettings {
   /** why: the runaway-trigger brake, a ceiling on runs started per day. */
   agentMaxRunsPerDay: number;
   /**
-   * invariant: the upper bound on how long a staged action batch or a
-   * question may wait for the owner before it is treated as declined or
-   * unanswered. The agent may ask for a shorter wait; this ceiling clamps
+   * invariant: the agent may ask for a shorter wait; this ceiling clamps
    * it live at pause time.
    */
   agentApprovalMaxWaitDays: number;
@@ -336,8 +320,7 @@ export interface OrgSettings {
    */
   webexWebhookHealthMinutes: number;
   /**
-   * invariant: days the bored-logs rows are kept before the retention
-   * sweep purges them. 0 keeps them forever.
+   * invariant: 0 keeps the bored-logs rows forever.
    *
    * why: 0 is an explicit opt-in, not the default. Log rows carry request
    * and response bodies (encrypted at rest, but still content), so
@@ -345,10 +328,9 @@ export interface OrgSettings {
    */
   logRetentionDays: number;
   /**
-   * invariant: the minimum severity written to the console and to the
-   * logs table, process-wide. Applied within the sync's poll interval
-   * (`watchLogLevel`, in `./log-level-sync`), not at the next deploy, so a
-   * change takes effect without restarting anything.
+   * invariant: applied within the sync's poll interval (`watchLogLevel`,
+   * in `./log-level-sync`), not at the next deploy, so a change takes
+   * effect without restarting anything.
    */
   logLevel: LogLevel;
   /**
@@ -368,7 +350,6 @@ export interface OrgSettings {
    * and nobody can start one by hand either.
    */
   coachMarksEnabled: boolean;
-  /** invariant: shown where the app names the organization, the sign-in and consent pages. */
   organizationName: string;
   /**
    * why: a one-line chat message or a two-sentence mail has nothing a
@@ -407,13 +388,7 @@ export interface OrgSettings {
   sandboxServiceMemoryBytes: number;
   /** invariant: a process ceiling for each code-space service container. */
   sandboxServicePids: number;
-  /**
-   * invariant: how long an evicted sandbox's archive is kept when nobody
-   * comes back for it (docs/sandbox-orchestrator-design.md); the
-   * orchestrator drops older ones.
-   */
   sandboxArchiveRetentionDays: number;
-  /** invariant: a diagnostic, verbose per-operation logging from the sandbox worker's workspace code. */
   sandboxWorkspacesDebug: boolean;
   /**
    * vendor: AD Manager's legacy /RestAPI/* endpoints (unlock,
@@ -475,9 +450,8 @@ export interface OrgSettings {
 }
 
 export interface BriefingConnectorRule {
-  /** invariant: false means nobody's briefing reads this connector. */
   allowed: boolean;
-  /** invariant: the organization's own words for what to look for; null means the built-in ones. */
+  /** invariant: null means the built-in words. */
   lookFor: string | null;
 }
 

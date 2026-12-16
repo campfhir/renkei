@@ -7,11 +7,7 @@ export interface ImageUserRow {
   subject: string;
   label: string;
   images: number;
-  /**
-   * invariant: the size of the files as kept, the measure the board ranks by.
-   */
   bytes: number;
-  /** invariant: the tokens the provider billed, where it reports any. */
   inputTokens: number;
   outputTokens: number;
 }

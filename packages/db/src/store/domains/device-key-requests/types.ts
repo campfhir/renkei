@@ -1,7 +1,3 @@
-/**
- * invariant: a request is one "send my key to this device" ask
- * (docs/delegate-key-design.md, "Another device").
- */
 export interface DeviceKeyRequestRecord {
   id: string;
   subject: string;
@@ -30,7 +26,7 @@ export interface DeviceKeyRequestStore {
   listPending(subject: string, now: Date): Promise<DeviceKeyRequestRecord[]>;
   /** invariant: goes by when an ask was made; returns how many went. */
   purgeBefore(subject: string, before: Date): Promise<number>;
-  /** invariant: counts the asks made at or after `since`, whatever became of them. */
+  /** invariant: at or after `since`, whatever became of them. */
   countSince(subject: string, since: Date): Promise<number>;
   create(input: {
     subject: string;
@@ -44,7 +40,7 @@ export interface DeviceKeyRequestStore {
   get(subject: string, id: string): Promise<DeviceKeyRequestRecord | null>;
   /** invariant: denies the ask (at `deniedAt`) when given. */
   recordMiss(id: string, attempts: number, deniedAt: Date | null): Promise<void>;
-  /** invariant: clears the sealed key and marks the ask consumed at `at`. */
+  /** invariant: clears the sealed key. */
   consume(id: string, at: Date): Promise<void>;
   /**
    * invariant: only an ask still unsealed, undenied and unexpired at `now`;

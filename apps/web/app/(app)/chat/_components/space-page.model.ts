@@ -34,7 +34,6 @@ export function spaceTabs(space: { variant: 'chat' | 'code'; local: boolean }): 
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }
 
-/** invariant: Chats when `?tab=` names none, or one this space lacks. */
 export function tabFromParam(param: string | null, tabs: SpaceTabItem[]): SpaceTab {
   return tabs.find((tab) => tab.id === param)?.id ?? 'chats';
 }

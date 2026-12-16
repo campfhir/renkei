@@ -1,8 +1,3 @@
-/**
- * invariant: Organization usage and My usage feed it the same buckets. The only
- * difference is whose rows were read, decided server side.
- */
-
 import type { OrgBucket } from '@/app/(app)/admin/usage/window';
 import { formatBytes } from '@/lib/usage/image-window';
 
@@ -31,8 +26,6 @@ const TOKEN_SEGMENTS: {
   { key: 'agentTokens', label: 'Bots', className: 'bg-purple-500' },
   // why: pink, distinct from the Agents purple; the breakdown's Images row and the leaderboard match.
   { key: 'imageTokens', label: 'Images', className: 'bg-pink-500' },
-  // invariant: summaries and picture descriptions the model wrote. Green, apart
-  // from the rest.
   { key: 'documentTokens', label: 'Documents', className: 'bg-emerald-500' },
 ];
 
@@ -40,10 +33,6 @@ interface Segment {
   label: string;
   value: number;
   className: string;
-  /**
-   * invariant: said beside the figure in the tooltip; for images, how many and
-   * how big.
-   */
   detail?: string;
 }
 

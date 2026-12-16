@@ -119,8 +119,7 @@ export default function LibraryView({
   };
 
   // invariant: with a draft the Refine dialog asks as soon as it opens;
-  // with none it waits to be told what to write. The roster loads the
-  // first time only.
+  // with none it waits to be told what to write.
   const openRefine = async () => {
     dispatch({ type: 'refineOpened' });
     if (editor.refine.models) return;

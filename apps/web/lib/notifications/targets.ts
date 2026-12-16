@@ -29,11 +29,9 @@ export interface NotificationTargetRow {
 
 export interface NotificationTarget {
   url: string;
-  /** invariant: true when the link is the provider's own, outside Renkei. */
   external: boolean;
 }
 
-/** invariant: the row's home inside Renkei, whatever the preference says. */
 export function notificationInAppPath(row: NotificationTargetRow): string {
   if (row.refUrl && row.refUrl.startsWith('/') && !row.refUrl.startsWith('//')) return row.refUrl;
   if (isBatchNotificationKind(row.kind)) {

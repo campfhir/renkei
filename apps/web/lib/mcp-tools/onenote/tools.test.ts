@@ -49,7 +49,6 @@ interface Route {
   match: string;
   method?: string;
   body?: unknown;
-  /** invariant: a raw (non-JSON) answer, for page content. */
   text?: string;
   status?: number;
 }

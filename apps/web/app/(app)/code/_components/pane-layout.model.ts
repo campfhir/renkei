@@ -1,9 +1,8 @@
 export const TREE_DEFAULT_PX = 224;
 export const TREE_MIN_PX = 160;
 export const TREE_MAX_PX = 480;
-/** invariant: the editor never gets narrower than this, whatever the tree is dragged to. */
 export const EDITOR_MIN_PX = 320;
-/** invariant: the width of the handle between the tree and the editor, code-pane.tsx's `w-1`. */
+/** invariant: code-pane.tsx's `w-1`. */
 export const HANDLE_PX = 4;
 /** invariant: one arrow press on the handle; Shift moves ten times as far. */
 export const KEY_STEP_PX = 16;
@@ -57,9 +56,7 @@ export function tabsOverflow(scrollWidth: number, clientWidth: number): boolean 
   return scrollWidth > clientWidth + 1;
 }
 
-/** invariant: the code pane beside the chat is never narrower than its tree and editor together. */
 export const CODE_PANE_MIN_PX = TREE_MIN_PX + HANDLE_PX + EDITOR_MIN_PX;
-/** invariant: the chat column beside the code pane keeps at least this much. */
 export const CHAT_MIN_PX = 400;
 
 export const SPLIT_HANDLE_PX = 4;

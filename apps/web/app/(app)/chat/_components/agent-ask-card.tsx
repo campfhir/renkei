@@ -39,7 +39,6 @@ export default function AgentAskCard({
   chatId: string;
   toolUseId: string;
   call: {
-    /** invariant: the tool that made the call: asking a bot in the chat, or bringing one in. */
     name: string;
     state: AskCallState;
     input: unknown;

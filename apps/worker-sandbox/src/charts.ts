@@ -274,7 +274,7 @@ export class ChartRenderer implements ChartVerbs {
     }
   }
 
-  /** invariant: null when the bundle was found nowhere. Read for the boot log. */
+  /** invariant: null when the bundle was found nowhere. */
   get mermaidBundle(): string | null {
     return this.bundle;
   }

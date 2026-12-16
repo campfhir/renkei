@@ -9,7 +9,7 @@ import {
 } from './describe';
 import { findRelationshipPaths } from './relationships';
 
-/** invariant: a custom object of the shape a built-out org has; nothing here is any real org's. */
+/** invariant: nothing here is any real org's. */
 const siteVisit: DescribeSObject = {
   name: 'Site_Visit__c',
   label: 'Site Visit',

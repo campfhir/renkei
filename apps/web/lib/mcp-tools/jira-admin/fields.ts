@@ -15,9 +15,7 @@ import type { JiraAdminAccess } from './client';
 import { errText, jiraAdminGet, rec, records, str, textResult } from './client';
 
 const FIELD_EXPAND = 'lastUsed,screensCount,contextsCount,isLocked';
-/** invariant: contexts described in full; a field with more is summarized. */
 const MAX_CONTEXTS = 20;
-/** invariant: options listed per context before the rest is counted. */
 const MAX_OPTIONS = 100;
 
 const TYPE_LABELS: Record<string, string> = {

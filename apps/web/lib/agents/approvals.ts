@@ -181,10 +181,6 @@ export async function decideApproval(
   input: {
     cardId: string;
     decision: ApprovalDecision;
-    /**
-     * invariant: what the person typed alongside their decision, if anything.
-     * The agent reads it.
-     */
     comment?: string | undefined;
   }
 ): Promise<DecideApprovalResult> {
@@ -227,7 +223,6 @@ export interface PendingQuestion {
   title: string;
 
   message: string;
-  /** invariant: structure beyond the open question, as the model built it. */
   form: FormNode[];
   raisedAt: string;
   waitingUntil: string | null;

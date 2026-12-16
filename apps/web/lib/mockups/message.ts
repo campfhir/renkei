@@ -5,11 +5,6 @@
  */
 export const MOCKUP_MESSAGE_SOURCE = 'renkei-mockup';
 
-/**
- * invariant: how short and how tall a frame may be made to fit the height its
- * document reports. The card and the fullscreen viewer both hold to it
- * (mockup-card.model.ts, mockup-viewer.model.ts).
- */
 export const FRAME_HEIGHT_MIN = 80;
 export const FRAME_HEIGHT_MAX = 6000;
 

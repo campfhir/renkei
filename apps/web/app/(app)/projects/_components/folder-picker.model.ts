@@ -17,7 +17,7 @@ export interface PickerState {
   /** invariant: outermost first. */
   trail: FolderOption[];
   options: FolderOption[];
-  /** invariant: the list being waited for; null when the one shown is current. */
+  /** invariant: null when the list shown is current. */
   asking: string | null;
   error: string | null;
 }
@@ -28,7 +28,7 @@ export type PickerAction =
   | { type: 'answered'; url: string; options: FolderOption[] }
   | { type: 'refused'; url: string; error: string }
   | { type: 'opened'; option: FolderOption }
-  /** invariant: `depth` is how many steps deep to go back to; 0 is the sites. */
+  /** invariant: `depth` 0 is the sites. */
   | { type: 'backTo'; depth: number };
 
 export const initPicker = (): PickerState => ({
@@ -96,7 +96,6 @@ export function optionsUrl(projectId: string, state: PickerState): string {
   return `/api/projects/${projectId}/folder/options${query ? `?${query}` : ''}`;
 }
 
-/** invariant: a folder can be chosen once the person is in a library. */
 export const canChoose = (state: PickerState): boolean => state.library !== null;
 
 /** invariant: null until a library is open. */

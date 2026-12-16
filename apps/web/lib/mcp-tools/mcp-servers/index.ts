@@ -41,15 +41,11 @@ export interface McpServerRegistration {
   name: string;
   url: string;
   transport: 'streamable_http' | 'sse';
-  /**
-   * invariant: whose credential a call carries. The delegate decides; here it
-   * only words the refusals.
-   */
+  /** invariant: the delegate decides; here it only words the refusals. */
   authMode?: McpAuthMode;
   tools: McpListedTool[];
 }
 
-/** invariant: the longest text a single result block may carry back to a model. */
 const MAX_TEXT_CHARS = 100_000;
 
 type Args = Record<string, unknown>;

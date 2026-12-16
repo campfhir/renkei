@@ -34,7 +34,7 @@ import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds
 export const SALESFORCE_CONNECTOR = 'salesforce';
 export { DEFAULT_SALESFORCE_SCOPES };
 
-/** invariant: ready to connect: switched on, with its secret, its ceiling, and the redirect URI. */
+/** invariant: switched on, ready to connect. */
 export interface SalesforceConnectorApp extends SalesforceOrg {
   clientSecret: string;
   /** security: Renkei's own capability ceiling, never sent to Salesforce. */

@@ -160,8 +160,7 @@ export function createWebexUserMessageHandler(
         // which a space-type filter then fails closed on (trigger-filters.ts).
         roomType: message.roomType ?? '',
         messageId: message.id,
-        // invariant: the thread root this message replies under, '' for a
-        // top-level message.
+        // invariant: '' for a top-level message.
         //
         // why: it is the one identifier that lets an agent answer in the same
         // thread (webex_send_message parentId) instead of posting a new

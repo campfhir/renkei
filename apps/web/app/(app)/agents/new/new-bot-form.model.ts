@@ -17,7 +17,6 @@ import {
 } from '@renkei/agents';
 
 export interface WatchChoice {
-  /** invariant: the event's id in the catalog; what the saved watch names. */
   eventId: string;
 
   label: string;
@@ -79,10 +78,6 @@ export interface BotPlan {
   madeFor: string;
   instructions: string;
   tools: string[];
-  /**
-   * invariant: standing rules the draft took out of the job ("never send, only
-   * draft"), or null.
-   */
   guardrails: string | null;
   /** invariant: false for the fallback: the job as written, under "## Goal", and no tools. */
   drafted: boolean;
@@ -102,7 +97,6 @@ export interface NewBotState {
   phase: Phase;
 
   draftId: string | null;
-  /** invariant: how many times the draft has been asked about and was not finished. */
   draftPolls: number;
   plan: BotPlan | null;
 
@@ -120,7 +114,6 @@ export type NewBotAction =
   | { type: 'teammateToggled'; id: string }
   | { type: 'submitted' }
   | { type: 'draftQueued'; draftId: string }
-  /** invariant: the drafting request itself was refused or never arrived. */
   | { type: 'draftStartFailed' }
   /**
    * invariant: the draft was asked about and is still being written, or the

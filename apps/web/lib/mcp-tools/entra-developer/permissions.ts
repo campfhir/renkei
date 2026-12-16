@@ -343,8 +343,6 @@ export async function registerPermissionTools(
           `${str(app.displayName)} requests no API permissions.\nAdd some with entra_add_api_permissions_preview; grant admin consent at ${apiPermissionsLink(str(app.appId))}`
         );
       }
-      // invariant: the application permissions its enterprise application
-      // already holds.
       const granted = new Set<string>();
       const sp = await servicePrincipalForAppId(context, access, str(app.appId));
       if (sp.ok && sp.value) {

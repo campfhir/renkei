@@ -36,7 +36,7 @@ export interface StoredMessage {
   usage: LlmUsage | null;
   timing: MessageTiming | null;
   error: string | null;
-  /** invariant: the compaction pass that folded this message; null when none has. */
+  /** invariant: null when no compaction pass has folded this message. */
   summaryId: string | null;
   createdAt: Date;
   updatedAt: Date;

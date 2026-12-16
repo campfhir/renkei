@@ -63,7 +63,7 @@ export default function BlockEditor({
     if (state.gone) router.push('/admin/ci-blocks');
   }, [state.gone, router]);
 
-  /** invariant: resolves to the block's id, or null when the save was refused. */
+  /** invariant: null when the save was refused. */
   const save = async (): Promise<string | null> => {
     const request = saveRequest(state);
     dispatch({ type: 'sent', busy: 'save' });

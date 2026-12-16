@@ -51,16 +51,11 @@ export async function recordDocumentUsage(input: RecordDocumentUsageInput): Prom
 }
 
 export interface DocumentTotals {
-  /** invariant: OCR reads run, and the pages those reads went over. */
   ocrReads: number;
   pages: number;
-  /** invariant: summaries written of text a file already had. */
   summaries: number;
   pictures: number;
-  /**
-   * invariant: what the model billed for summaries and descriptions. OCR
-   * bills pages, not tokens.
-   */
+  /** invariant: OCR bills pages, not tokens. */
   inputTokens: number;
   outputTokens: number;
 }

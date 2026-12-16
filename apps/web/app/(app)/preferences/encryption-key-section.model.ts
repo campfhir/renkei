@@ -8,7 +8,6 @@ export interface KeySectionState {
   busy: boolean;
   notice: string | null;
   failure: string | null;
-  /** invariant: a new key from a rotation, shown until the person confirms it written down. */
   revealed: string | null;
   confirmRotate: boolean;
   typedCodes: Record<string, string>;
@@ -32,7 +31,7 @@ export type FlowAnswer = { ok: true } | { ok: false; failure: FlowFailure };
 export type KeySectionAction =
   /** invariant: `status` is null when GET /api/keys failed, and the last status stays. */
   | { type: 'refreshed'; status: KeyStatusView | null; deviceHasKey: boolean }
-  /** invariant: a choice that needs the key, on a device without it: nothing is sent. */
+  /** invariant: nothing is sent. */
   | { type: 'no-key'; need: 'extend' | 'share' }
   | { type: 'sent' }
   | { type: 'window-answered'; answer: FlowAnswer; days: number; now: number }
@@ -138,10 +137,6 @@ export function keySectionReducer(
   }
 }
 
-/**
- * invariant: the agents may run unattended while a live instance holds the
- * automation delegation, until a time.
- */
 export function automationOn(status: KeyStatusView): boolean {
   return status.automationInstances.length > 0 && status.automationUntil !== null;
 }

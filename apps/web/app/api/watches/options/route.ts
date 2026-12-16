@@ -35,10 +35,6 @@ export interface WatchOption {
    */
   key: string;
   label: string;
-  /**
-   * invariant: shown beside the label: project type, space key, or library
-   * web URL.
-   */
   hint: string;
 }
 

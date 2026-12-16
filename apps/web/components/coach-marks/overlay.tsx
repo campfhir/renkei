@@ -52,7 +52,6 @@ import {
 import { isVisible } from './visible';
 import { buttonClass } from '@renkei/ui';
 
-/** invariant: how long a step waits for its target to register before showing the card centred. */
 const LOOK_FOR_MS = 2000;
 
 function boxOf(element: Element): Box {
@@ -82,9 +81,8 @@ export default function CoachMarkOverlay({
 }: {
   tour: CoachMarkTour;
   index: number;
-  /** invariant: the anchor's element on screen, or null while it is not. */
+  /** invariant: null while the anchor is not on screen. */
   resolveAnchor: (name: CoachAnchor) => Element | null;
-  /** invariant: bumped as anchors register and unregister; when to ask the registry again. */
   anchorsVersion: number;
   onNext: () => void;
   onBack: () => void;

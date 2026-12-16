@@ -33,12 +33,7 @@ import type { Json } from '@renkei/db';
 import type { Result } from '@campfhir/safe-functions/types';
 
 export interface QueueMessageInput {
-  /**
-   * invariant: the producing connector or subsystem ('webex', 'knowledge',
-   * ...).
-   */
   source: string;
-  /** invariant: the message kind within the source's namespace. */
   type: string;
   payload: Record<string, unknown>;
   /**
@@ -69,10 +64,7 @@ export interface ClaimedMessage {
   source: string;
   type: string;
   payload: Json;
-  /**
-   * invariant: the attempt number of this delivery, already incremented by the
-   * claim.
-   */
+  /** invariant: already incremented by the claim. */
   attempts: number;
 }
 
@@ -140,7 +132,6 @@ export interface DeadLetter {
   type: string;
   payload: Json;
   orderingKey: string | null;
-  /** invariant: deliveries consumed before dead-lettering. */
   attempts: number;
   lastError: string | null;
   deadAt: Date;

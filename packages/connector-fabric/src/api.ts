@@ -73,7 +73,6 @@ export type FabricAnswer =
   | { ok: false; status?: number; code: string; error: string; retryAfterSeconds?: number };
 
 const DEFAULT_RETRY_AFTER_SECONDS = 5;
-/** invariant: the longest wait between polls, whatever Fabric says. */
 export const MAX_RETRY_AFTER_SECONDS = 60;
 const REQUEST_TIMEOUT_MS = 30_000;
 

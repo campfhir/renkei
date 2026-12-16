@@ -37,10 +37,6 @@ const SALT_LENGTH = 32;
 const TAG_LENGTH = 16;
 const NONCE_LENGTH = 12;
 const FILE_KEY_INFO = 'renkei sealed file v3';
-/**
- * invariant: the longest a header can be (a 255-byte key id): what to read from
- * the front of a stored file to have it whole.
- */
 export const SEALED_FILE_HEADER_MAX_BYTES =
   SEALED_FILE_MAGIC.byteLength + 1 + 255 + SALT_LENGTH + 4;
 

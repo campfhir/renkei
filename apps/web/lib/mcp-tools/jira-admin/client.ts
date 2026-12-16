@@ -45,20 +45,14 @@ export const JIRA_ADMIN_API_BASE =
 
 export interface JiraAdminAccess {
   cloudId: string;
-  /** invariant: the site's browser URL (https://x.atlassian.net), for links; may be empty. */
+  /** invariant: the browser URL (https://x.atlassian.net); may be empty. */
   siteUrl: string;
   accountId: string;
 
   auth: AuthedFetch;
-  /**
-   * invariant: names the connection in a refusal's wording; "Jira
-   * Administration" unless set.
-   */
+  /** invariant: "Jira Administration" unless set. */
   label?: string;
-  /**
-   * invariant: where the calls go, in place of the Jira gateway for this
-   * site: the Automation API (automation-client.ts), whose base is its own.
-   */
+  /** invariant: in place of the Jira gateway for this site. */
   baseUrl?: string;
   /**
    * invariant: the credential is the person's own Atlassian API token, not an

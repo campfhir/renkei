@@ -24,7 +24,6 @@ export interface AdManagerInstanceSummary {
   baseUrl: string;
   /** security: off is an explicit operator decision. */
   tlsVerify: boolean;
-  /** invariant: whether an internal CA is pinned; the PEM itself is not in the summary. */
   hasCustomCa: boolean;
   allowInsecureHttp: boolean;
   /**
@@ -70,9 +69,7 @@ export function readInstanceSettings(settings: unknown): AdManagerInstanceSettin
 
 /** invariant: the credentials are stored separately. */
 export interface InstanceConnection {
-  /** invariant: the technician name the token belongs to; display only, no secret. */
   technicianName: string;
-  /** invariant: what the LLM tools may attempt here (permissions.ts). */
   permissions: AdManagerPermission[];
 }
 

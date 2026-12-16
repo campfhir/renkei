@@ -116,7 +116,6 @@ export interface ConfigureIdpView {
   orgName: string;
   domain: string;
   slug: string;
-  /** invariant: the single fixed redirect URI every signup registers with its IdP. */
   callbackUri: string;
   error: string | null;
   values: {

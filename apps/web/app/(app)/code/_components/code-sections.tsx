@@ -194,7 +194,6 @@ export function EnvironmentCard({
   env: CodeEnvVariableView[];
   enabled: boolean;
   canEdit: boolean;
-  /** invariant: lines of a just-pasted .env that were not variables, reported once. */
   envProblems: string[];
 }) {
   const router = useRouter();

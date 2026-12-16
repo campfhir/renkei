@@ -99,7 +99,7 @@ const limiter = new LaneLimiter(
 const mailboxGate = new KeyedGate({ limit: MAILBOX_CONCURRENCY });
 
 export interface GraphFetchOptions {
-  /** invariant: unset means 'background'. Verifiers and MCP tools pass 'interactive'. */
+  /** invariant: unset means 'background'. */
   lane?: RequestLane;
   /**
    * why: a per-attempt ceiling, for requests Graph is legitimately slow to

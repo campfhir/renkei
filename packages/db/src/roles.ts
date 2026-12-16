@@ -82,7 +82,6 @@ export interface RoleSpec {
 }
 
 export interface RoleContext {
-  /** invariant: the database the role may connect to. */
   database: string;
   /** invariant: the role running these statements, which owns the tables. */
   owner: string;

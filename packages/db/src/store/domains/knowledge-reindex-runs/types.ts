@@ -1,8 +1,4 @@
-/**
- * invariant: knowledge_reindex_runs is what the web app asks for and reads
- * back. The embedding worker chains the batches and writes the progress;
- * nothing here touches an embedding.
- */
+/** invariant: nothing here touches an embedding. */
 export interface KnowledgeReindexRunRecord {
   id: string;
   kind: string;
@@ -39,12 +35,9 @@ export interface KnowledgeReindexRunStore {
   markFailed(id: string, error: string): Promise<void>;
   /** invariant: whatever its kind. */
   get(id: string): Promise<KnowledgeReindexRunRecord | null>;
-  /** invariant: for when the first batch began; the run is `running`, started now. */
+  /** invariant: the run is `running`, started now. */
   markRunning(id: string): Promise<void>;
-  /**
-   * invariant: for when the chain stopped on an error; the run is `failed` with
-   * it, finished now.
-   */
+  /** invariant: the run is `failed` with the error, finished now. */
   failRun(id: string, error: string): Promise<void>;
   /**
    * invariant: the tallies are added to the run's, the cursor is replaced, and

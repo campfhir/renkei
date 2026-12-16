@@ -135,15 +135,13 @@ export interface PreviewStartInput {
   workspace: { id: string; cwd: string; home: string; identity: ExecIdentity | null };
   name: string;
   command: string;
-  /** invariant: the first port is the primary; each carries where the web app serves it. */
+  /** invariant: the first port is the primary. */
   ports: PreviewPortRequest[];
   /** invariant: true asks the server for each address's whole path, for an app whose base path that is. */
   basePath?: boolean;
-  /** invariant: the caller's own variables (opened env secrets). */
   env: Record<string, string>;
-  /** invariant: the running services' and other previews' variables, laid over the caller's. */
+  /** invariant: laid over the caller's. */
   extraEnv: Record<string, string>;
-  /** invariant: how long to wait for the first port to accept connections before answering anyway. */
   waitMs: number;
 }
 

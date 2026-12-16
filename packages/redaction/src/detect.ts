@@ -77,9 +77,6 @@ export interface Finding {
 }
 
 /**
- * invariant: how much a match is trusted when two detectors claim the same
- * characters.
- *
  * why: something found behind an explicit label outranks something
  * recognised by shape alone. `MRN: 4111111111111111` is a record number
  * that happens to satisfy Luhn, and reporting it as a payment card would
@@ -97,9 +94,8 @@ interface Candidate extends Finding {
 export interface DetectOptions {
   detectors?: readonly DetectorKey[];
   /**
-   * invariant: extra MRN shapes an org knows about, in the pattern language
-   * of `format.ts` (`MR-#######`), not regular expressions. There is no way
-   * to infer a site's shape.
+   * invariant: in the pattern language of `format.ts` (`MR-#######`), not
+   * regular expressions.
    *
    * security: admin-supplied regular expressions run in a shared
    * multi-tenant process and can be made to backtrack for minutes (see
@@ -112,9 +108,8 @@ export interface DetectOptions {
 }
 
 /**
- * invariant: text already replaced by this module. Detection skips
- * anything overlapping one, so redacting twice is a no-op, not a pseudonym
- * of a pseudonym.
+ * invariant: detection skips anything overlapping one, so redacting twice
+ * is a no-op, not a pseudonym of a pseudonym.
  */
 const TOKEN = /\[[A-Z_]+(?:-[0-9a-f]{8})?\]/g;
 

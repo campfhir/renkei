@@ -36,7 +36,6 @@ export const NO_TOKEN =
   'Administration.';
 
 export interface AutomationAccess extends JiraAdminAccess {
-  /** invariant: the Basic user name the delegate sends. */
   email: string;
 }
 

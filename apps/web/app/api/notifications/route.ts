@@ -39,9 +39,7 @@ export interface NotificationView {
   agentName: string | null;
   runId: string | null;
   /**
-   * invariant: structured facts about the thing the row is about, such as a
-   * batch job's counts and status (lib/notifications/batch-meta.ts). Null for
-   * the agent-run and act kinds.
+   * invariant: null for the agent-run and act kinds.
    */
   meta: unknown;
   readAt: string | null;

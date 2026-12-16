@@ -36,17 +36,11 @@ export default function WidgetCard({
   onModelContext = null,
 }: {
   chatId: string;
-  /** invariant: the preview call this card is the result of; a failure it reports names it. */
   toolUseId: string;
   resourceUri: string;
   toolInput: unknown;
   /** invariant: the card is rendered only once the call has a tool_result block. */
   result: ToolResultBlock;
-  /**
-   * invariant: called when the card's decision landed, with the note row to
-   * show and, when one started, the turn to stream. The thread acts on it
-   * (chat-thread.tsx).
-   */
   onModelContext?: ((outcome: WidgetModelContextOutcome) => void) | null;
 }) {
   const iframeRef = useRef<HTMLIFrameElement>(null);

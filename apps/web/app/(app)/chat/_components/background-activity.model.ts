@@ -13,9 +13,8 @@ export interface BackgroundState {
   sleep: BackgroundSleepView | null;
   watches: BackgroundWatchView[];
   open: boolean;
-  /** invariant: the tool-use ids of the failed sub-agents the person has already looked at. */
+  /** invariant: tool-use ids of failed sub-agents. */
   seen: string[];
-  /** invariant: the failed ones this opening of the panel is showing, seen or not. */
   viewing: string[];
   pending:
     { kind: 'stop'; toolUseId: string } | { kind: 'wake' } | { kind: 'unwatch'; id: string } | null;

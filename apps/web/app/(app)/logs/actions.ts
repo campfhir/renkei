@@ -10,10 +10,7 @@ import { NO_LOWER_BOUND } from './window';
 /** security: resolved from the caller's session, never from the request. */
 export interface LogScope {
   role: 'renkei-operator' | 'renkei-user';
-  /**
-   * invariant: the Jira account the logs are narrowed to. For an operator, null
-   * is tenant-wide.
-   */
+  /** invariant: for an operator, null is tenant-wide. */
   accountId: string | null;
 }
 
@@ -83,7 +80,7 @@ export async function searchLogs(search: LogSearch = EMPTY_SEARCH): Promise<LogS
     ? (accountId ?? undefined)
     : { accountId: ownAccountId, subject: session.subject };
 
-  // invariant: with decrypt configured, secure()-stored attributes
+  // security: with decrypt configured, secure()-stored attributes
   // (failed-request payloads) come back as plaintext in the detail view.
   const cipherResult = resolveLogCipher();
   const cipher = cipherResult.state === 'on' ? cipherResult.cipher : undefined;

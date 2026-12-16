@@ -26,7 +26,7 @@ export interface UsageWindow {
   span: UsageSpan;
   /** invariant: an IANA zone name the caller validated. */
   timeZone: string;
-  /** invariant: the moment the window is read at: the caller's clock, not the database's. */
+  /** invariant: the caller's clock, not the database's. */
   now: Date;
 }
 
@@ -206,9 +206,9 @@ export interface UtilizationTotals {
 }
 
 export interface BotAskerRow {
-  /** invariant: the person who asked; null when a bot or nobody did. */
+  /** invariant: null when a bot or nobody asked. */
   askedBySubject: string | null;
-  /** invariant: the bot that handed the tasks on; null when a person or nobody did. */
+  /** invariant: null when a person or nobody asked. */
   askedByAgentId: string | null;
   /**
    * invariant: what started the tasks nobody asked for (`event`, `schedule`,

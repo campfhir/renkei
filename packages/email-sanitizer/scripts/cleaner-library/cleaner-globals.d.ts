@@ -57,7 +57,6 @@ interface CleanerEvent extends CleanerItemBase {
   isOnline: boolean;
 }
 
-/** invariant: a to-do item from Microsoft To Do or Planner. Bodies are short. */
 interface CleanerTask extends CleanerItemBase {
   kind: 'task';
 }

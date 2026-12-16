@@ -45,7 +45,6 @@ export const PIPELINES_CONFIG_FILE = 'bitbucket-pipelines.yml';
 /** why: committing the file stands on what a code space's pushes already stand on. */
 export const PIPELINES_FILE_SCOPE = 'repository:write';
 
-/** invariant: how many runs the page lists; the card shows the newest of them. */
 export const RUNS_ON_PAGE = 20;
 
 /** vendor: Bitbucket's own rule for a variable name; the same shape as a shell's. */
@@ -66,7 +65,6 @@ export interface DeploymentEnvironment {
   /** vendor: Test, Staging or Production, Bitbucket's own categories. */
   type: string;
   variables: PipelineVariable[];
-  /** invariant: why the variables could not be read, when they could not. */
   error: string | null;
 }
 
@@ -84,7 +82,6 @@ export interface PipelineRun {
   startedBy: string;
   createdOn: string;
   durationSeconds: number | null;
-  /** invariant: the run on bitbucket.org. */
   url: string;
 }
 
@@ -205,7 +202,6 @@ async function readConfigFile(
   return /\b404\b/.test(file.error) ? 'absent' : 'unknown';
 }
 
-/** invariant: a run's state is its result when finished, else the stage it is in. */
 function runState(raw: Record<string, unknown>): string {
   const state = rec(raw.state);
   return str(rec(state.result).name) || str(rec(state.stage).name) || str(state.name);
@@ -216,7 +212,6 @@ async function listRuns(
   fullName: string,
   base: string,
   max: number,
-  /** invariant: only this branch's runs, when given. */
   onBranch?: string
 ): Promise<{ ok: true; runs: PipelineRun[] } | { ok: false; error: string }> {
   const filter = onBranch ? `&target.branch=${encodeURIComponent(onBranch)}` : '';
@@ -291,7 +286,6 @@ export async function readPipelineSetup(
   options: {
     readSwitch: boolean;
     runs?: number;
-    /** invariant: only this branch's runs (a branch's page), not the repository's newest. */
     runsBranch?: string;
   }
 ): Promise<{ ok: true; setup: PipelineSetup } | { ok: false; error: string }> {
@@ -321,7 +315,6 @@ export async function readPipelineSetup(
 }
 
 export interface RunInput {
-  /** invariant: a branch or tag. */
   ref: string;
   refType: 'branch' | 'tag';
   /**
@@ -402,7 +395,6 @@ export async function setPipelinesEnabled(
   return { ok: true, enabled: result.body.enabled === true };
 }
 
-/** invariant: the message is for the page. */
 export function validateVariableInput(
   input: unknown
 ): { ok: true; input: VariableInput } | { ok: false; message: string } {
@@ -589,7 +581,6 @@ export interface VariablesApplied {
   added: string[];
   changed: string[];
   removed: string[];
-  /** invariant: what Bitbucket refused, per key. */
   errors: string[];
 }
 

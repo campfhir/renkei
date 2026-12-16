@@ -20,11 +20,10 @@ import { logger } from '../logger';
 export interface ZoomHostAccess {
   auth: AuthedFetch;
   accountId: string;
-  /** invariant: lowercased; the refId owner segment. */
+  /** invariant: lowercased. */
   hostEmail: string;
   /**
-   * invariant: the grant owner's subject, the ownerSubject for domain events.
-   * Nullable in the schema; a grant without one cannot fire agents.
+   * invariant: nullable in the schema; a grant without one cannot fire agents.
    */
   subject: string | null;
 }

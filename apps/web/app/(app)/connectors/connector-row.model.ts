@@ -5,11 +5,9 @@
 
 export interface RowDetails {
   /**
-   * invariant: the person's own press on the row; null until they have made
-   * one.
+   * invariant: null until the person has pressed the row.
    */
   chosen: boolean | null;
-  /** invariant: something on the row is added but not connected. */
   needsSetup: boolean;
   /** invariant: the address names this row (`/connectors#connector-<key>`). */
   addressed: boolean;

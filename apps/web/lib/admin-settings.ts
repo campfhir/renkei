@@ -36,10 +36,7 @@ export interface SettingsGroup {
   blurb: string;
   /** invariant: in page order. */
   parts: readonly SettingsPart[];
-  /**
-   * invariant: what the page holds besides the form's parts, each saved on its
-   * own: the headings an operator would look for, in page order after the form.
-   */
+  /** invariant: in page order after the form. */
   also: readonly string[];
 }
 
@@ -102,7 +99,6 @@ export function settingsGroup(id: string): SettingsGroup | null {
   return SETTINGS_GROUPS.find((group) => group.id === id) ?? null;
 }
 
-/** invariant: a heading is one of the form's or one beside it (`also`). */
 export function settingsGroupOf(heading: string): SettingsGroup | null {
   return (
     SETTINGS_GROUPS.find(

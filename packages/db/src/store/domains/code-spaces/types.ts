@@ -18,7 +18,6 @@ export interface SizeRequestRecord {
   createdAt: Date;
 }
 
-/** invariant: a gap is a file kind the code pane opened without a language server. */
 export interface CodeLanguageGapRecord {
   extension: string;
   language: string;
@@ -51,13 +50,12 @@ export interface PrSubscriptionRecord {
    */
   instructionSealed: string | null;
   status: string;
-  /** invariant: when the watch ends on its own if nothing more arrives. */
   expiresAt: Date;
 }
 
 /**
- * invariant: how long a subscription lasts with nothing arriving: set when a
- * chat subscribes, and counted again from each thing that arrives.
+ * invariant: set when a chat subscribes, and counted again from each thing
+ * that arrives.
  *
  * why: long on purpose. A pipeline can run for hours and a review can take
  * days.
@@ -93,8 +91,7 @@ export interface ExpiredPrSubscriptionRecord {
 
 /**
  * invariant: past this many failed pipelines on one pull request, the chat
- * subscribed to it gets a note instead of a wake. The worker records and the
- * web app wakes; both read this.
+ * subscribed to it gets a note instead of a wake.
  */
 export const PR_MAX_FAILURE_WAKES = 3;
 
@@ -261,7 +258,7 @@ export interface PrPipelineEventInput {
   subscriptionId: string;
   providerRunId: string;
   conclusion: string;
-  /** invariant: the webhook payload as received; stored as JSON. */
+  /** invariant: as received; stored as JSON. */
   rawPayload: unknown;
   actionTaken: string | null;
   /** invariant: absent means 'pipeline'. */

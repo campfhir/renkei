@@ -27,14 +27,13 @@ export type OpenFile =
   | {
       path: string;
       state: 'ready';
-      /** invariant: the text as the machine has it, as last read or saved. */
       saved: string;
       draft: string;
-      /** invariant: the checksum of `saved`, which a save says it is replacing. */
+      /** invariant: the checksum of `saved`. */
       sha256: string;
       binary: boolean;
       tooLarge: boolean;
-      /** invariant: the text a save on its way to the machine carries; null when none is. */
+      /** invariant: null when no save is on its way to the machine. */
       saving: string | null;
       error: string | null;
       /**
@@ -68,7 +67,6 @@ export type FilesAction =
   | { type: 'saveSent'; content: string }
   | { type: 'saved'; sha256: string; at: number }
   | { type: 'saveFailed'; message: string }
-  /** invariant: the machine refused the save because the file changed there since it was read. */
   | { type: 'saveConflict'; message: string; diskSha256: string | null }
   | { type: 'fileRefreshed'; path: string; read: FileRead };
 
@@ -231,7 +229,6 @@ export interface TreeRow {
   kind: Entry['kind'];
   depth: number;
   open: boolean;
-  /** invariant: the line under a folder whose listing is loading, failed or empty. */
   note: string | null;
 }
 

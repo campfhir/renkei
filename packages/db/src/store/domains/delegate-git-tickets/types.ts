@@ -15,8 +15,7 @@ export interface DelegateGitTicketRecord {
 
 export interface DelegateGitTicketStore {
   insert(ticket: DelegateGitTicketRecord): Promise<void>;
-  /** invariant: found whether expired or not; null when there is none. */
+  /** invariant: found whether expired or not. */
   find(id: string): Promise<DelegateGitTicketRecord | null>;
-  /** invariant: goes by when a ticket expired; returns how many went. */
   deleteExpired(before: Date): Promise<number>;
 }

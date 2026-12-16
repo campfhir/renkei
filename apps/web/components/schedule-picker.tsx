@@ -487,7 +487,7 @@ export function ScheduleEditor({
 }: {
   value: ScheduleConfig;
   onChange: (config: ScheduleConfig) => void;
-  /** invariant: dates included, for the preview. */
+  /** invariant: dates included. */
   calendars: CalendarOption[];
 }) {
   const rules = value.recurrences;

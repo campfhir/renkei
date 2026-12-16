@@ -37,7 +37,7 @@ export interface IndexState {
    *  whichever page is showing. */
   picked: readonly LibraryItem[];
   bulk: Bulk | null;
-  /** invariant: the detach in flight, as "file:space". */
+  /** invariant: as "file:space". */
   detaching: string | null;
 }
 
@@ -402,10 +402,8 @@ export function accessLine(item: Pick<LibraryItem, 'via' | 'sharedWith' | 'space
 }
 
 export interface Acts {
-  /** invariant: gates Share, Replace, Rename and Delete. */
   owner: boolean;
   copy: boolean;
-  /** invariant: gates "Remove from my artifacts", for a person it was shared with. */
   leave: boolean;
   note: string;
 }
@@ -437,7 +435,7 @@ export const FAILURES_NAMED = 5;
 export interface JobLine {
   text: string;
   progress: string | null;
-  /** invariant: 0–1 while it works, for the bar. */
+  /** invariant: 0–1 while it works. */
   fraction: number | null;
   /** invariant: a job that is not live is one something failed in, and it can be closed. */
   live: boolean;

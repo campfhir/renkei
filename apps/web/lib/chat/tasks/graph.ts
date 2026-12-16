@@ -37,10 +37,7 @@ export interface TaskWaitView {
   events: WaitEvent[];
   mode: 'any' | 'all';
   deadlineAt: string | null;
-  /**
-   * invariant: what a sleep is waiting for, in the model's words; null when
-   * it gave none or it could not be opened.
-   */
+  /** invariant: null when the model gave none or it could not be opened. */
   reason?: string | null;
 }
 

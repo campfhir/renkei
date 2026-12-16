@@ -6,18 +6,9 @@
 export interface VoiceUserRow {
   subject: string;
   label: string;
-  /**
-   * invariant: characters of replies read to them, which is what the vendor
-   * bills.
-   */
   speechCharacters: number;
-  /**
-   * invariant: milliseconds of those replies delivered to their speaker, which
-   * is how long they listened.
-   */
   speechMs: number;
   speechCalls: number;
-  /** invariant: milliseconds of their own voice recognised. */
   transcriptionMs: number;
   transcriptionCalls: number;
 }
@@ -34,7 +25,6 @@ export interface RankedVoiceUserRow extends VoiceUserRow {
  */
 export type VoiceMeasure = 'speech' | 'transcription';
 
-/** invariant: both boards rank by time, listened or spoken. */
 export function voiceMeasureOf(row: VoiceUserRow, by: VoiceMeasure): number {
   return by === 'speech' ? row.speechMs : row.transcriptionMs;
 }

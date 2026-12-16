@@ -1,9 +1,6 @@
 /**
- * invariant: keys for the data-portability route tests, on Postgres. A real
- * resource cipher per chat or space (one random key each, so a chat's rows
- * really are sealed and opened), and the delegate's person-only sealing as a
- * reversible stand-in. The tests' jest.mock factories call these; nothing in
- * the app imports this file.
+ * invariant: the tests' jest.mock factories call these; nothing in the app
+ * imports this file.
  */
 
 import { randomBytes } from 'node:crypto';

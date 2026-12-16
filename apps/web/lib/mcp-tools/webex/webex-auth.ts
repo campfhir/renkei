@@ -36,9 +36,7 @@ export interface WebexAccess {
 }
 
 /**
- * invariant: resolved FRESH on every call. The delegate is asked whether the
- * grant exists (its `describe`, which also yields the personEmail the tools and
- * the bot need), and the fetcher it hands back refreshes on its own.
+ * invariant: resolved FRESH on every call.
  *
  * why: exported so the summary collectors and the upload executor reuse the
  * same resolution without going through the MCP tool interface; they carry only

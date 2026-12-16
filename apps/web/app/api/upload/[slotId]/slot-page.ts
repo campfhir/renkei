@@ -65,7 +65,7 @@ export function slotPage(page: {
    * has no file input.
    */
   disabled: boolean;
-  /** invariant: `{ max, direct, parts }` as JSON: what the script goes by. */
+  /** invariant: `{ max, direct, parts }` as JSON. */
   config: string;
 }): string {
   const { heading, note, disabled, config } = page;

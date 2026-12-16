@@ -31,7 +31,6 @@ export interface OnBaseCustomQuery {
   id: string;
   name?: string;
   systemName?: string;
-  /** invariant: usage and purpose prose configured by the OnBase admin. */
   instructions?: string;
   queryType?: string;
 }

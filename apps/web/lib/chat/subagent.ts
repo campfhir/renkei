@@ -245,7 +245,6 @@ export interface SubagentRun {
   tools: SubagentTools;
 
   taskId?: string | null;
-  /** invariant: the call answers at once and the run works on behind the chat. */
   background?: boolean;
 
   context: LocalToolContext;

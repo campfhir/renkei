@@ -236,9 +236,8 @@ export interface StartTurnInput {
 
   attachmentIds?: string[];
   llmModelId?: string | null;
-  /** invariant: the message came from a voice conversation; the reply is written to be heard. */
   voice?: boolean;
-  /** invariant: the person's IANA zone, from their browser (time-zone.ts); null when it did not say. */
+  /** invariant: an IANA zone; null when the browser did not say. */
   timeZone?: string | null;
   /**
    * why: where the person reached the app, from the request that sent the
@@ -264,11 +263,7 @@ export interface StartTurnInput {
    * nothing is posted again (chat_turns.send_id).
    */
   sendId?: string | null;
-  /**
-   * invariant: the agent the person addressed this message to (@-mention in
-   * the composer, agent-asks.ts): the chat hands it the task without asking
-   * again. Ignored unless the person may ask that agent.
-   */
+  /** invariant: ignored unless the person may ask that agent (agent-asks.ts). */
   addressedAgentId?: string | null;
   defer?: (task: () => Promise<void>) => void;
 }
@@ -330,7 +325,6 @@ async function openSendTurn(input: {
         assistantCreatedAt: Date;
         replay?: undefined;
       }
-    /** invariant: another try of the same send opened the turn first; this is its answer. */
     | { replay: StartedTurn },
     'ALREADY_RUNNING' | 'CONTENT_KEY'
   >
@@ -558,7 +552,7 @@ export async function startChatTurn(
     if (opened.val.replay) return ok(opened.val.replay);
     await touchChat(chat.id, {
       titleIfMissing: deriveTitle(text || 'Attachment'),
-      // invariant: the switch is sticky: the chat remembers the model it last used.
+      // why: the switch is sticky: the chat remembers the model it last used.
       llmModelId: llm.modelConfigId,
     });
     started = {
@@ -633,7 +627,6 @@ export interface ExecuteTurnInput {
   resume?: { seed: TurnResumeSeed };
 }
 
-/** invariant: how often the turn row is touched before the runner's own heartbeat takes over. */
 const PREPARING_HEARTBEAT_MS = 2_000;
 
 /**
@@ -1442,7 +1435,7 @@ async function executeTurnBody(
 export async function chatPromptContext(
   chat: ChatRow,
   space: Awaited<ReturnType<typeof getSpaceRow>>,
-  /** invariant: the space's cipher (chat-keys.ts); null when the chat is in no space. */
+  /** invariant: null when the chat is in no space. */
   spaceCipher: ContentCipher | null
 ): Promise<{
   space: Parameters<typeof buildSystemPrompt>[0]['space'];

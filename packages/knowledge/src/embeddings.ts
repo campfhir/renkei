@@ -203,7 +203,7 @@ export class OpenAiCompatibleEmbeddings implements EmbeddingProvider {
  * cutoff hides real answers while a missing one only adds weak ones.
  */
 export interface KnowledgeTuning {
-  /** invariant: the cosine distance past which a semantic-only candidate is dropped and counted as weak. */
+  /** invariant: a cosine distance. */
   maxDistance: number | null;
 }
 

@@ -30,9 +30,7 @@ import { isRecord } from '@renkei/guards';
 const FIELD_SCHEMA_SCOPES = granularJiraScopes('jira_list_fields', true);
 
 export interface JiraField {
-  /** invariant: what the REST payload is keyed by, such as `summary` or `customfield_10016`. */
   id: string;
-  /** invariant: what a person calls it, such as `Story Points`. */
   name: string;
   custom: boolean;
   /** invariant: `schema.type`: number, string, option, array, user, date, timetracking… */
@@ -40,8 +38,6 @@ export interface JiraField {
   /** invariant: `schema.items` for an array field — the type of one member. */
   itemType?: string | undefined;
   /**
-   * invariant: `schema.custom`, the plugin key of a custom field.
-   *
    * vendor: Jira reports a multi-line text custom field as `type: "string"`
    * while its write API requires an Atlassian Document, so the plugin key is
    * the only thing that distinguishes it from a field that really does take a
@@ -50,7 +46,6 @@ export interface JiraField {
   customType?: string | undefined;
   /** invariant: the JQL spellings, which include `cf[10016]`. */
   clauseNames: string[];
-  /** invariant: valid option values for select/option fields (fetched from createmeta). */
   allowedValues?: FieldOption[] | undefined;
 }
 
@@ -605,7 +600,6 @@ export interface FieldUpdates {
   fields: Record<string, unknown>;
   /** example: `Story Points (customfield_10016) → 5`, for the reply. */
   applied: string[];
-  /** invariant: names that did not resolve, or values that did not fit. */
   problems: string[];
   /**
    * invariant: field id → "Valid options: …", for every option-bearing field

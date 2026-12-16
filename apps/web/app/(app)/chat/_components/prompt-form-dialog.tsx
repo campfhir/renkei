@@ -28,7 +28,6 @@ export default function PromptFormDialog({
   title: string;
   variables: PromptVariables;
   onInsert: (text: string) => void;
-  /** invariant: puts the template in the box as written, for the assistant to ask the questions. */
   onAskInChat: () => void;
   onClose: () => void;
 }) {

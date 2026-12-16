@@ -42,10 +42,7 @@ export interface OnBaseApiRequest {
 
 export interface OnBaseAuth {
   readonly kind: 'oauth' | 'denied';
-  /**
-   * invariant: a string result is the user-visible refusal; otherwise the
-   * envelope carries the upstream status and raw body text.
-   */
+  /** invariant: a string result is the user-visible refusal. */
   api(request: OnBaseApiRequest): Promise<WireApiResponse | string>;
   /** invariant: the bytes stay within the org's transfer cap. */
   content(path: string, accept?: string): Promise<WireContentResponse | string>;
@@ -58,7 +55,6 @@ interface OnBaseConnectorSpec {
   label: string;
 }
 
-/** invariant: the tags the delegate answers about the grant itself, not about the OnBase call. */
 const GRANT_VERDICTS: readonly string[] = [
   'NO_GRANT',
   'GRANT_UNREADABLE',

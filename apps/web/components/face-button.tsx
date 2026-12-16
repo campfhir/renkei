@@ -27,9 +27,7 @@ export default function FaceButton({
   label: string;
   title: string;
   endpoint: string;
-  /** invariant: the face, large, for the dialog while there is no photo. */
   placeholder: ReactNode;
-  /** invariant: the face as the page draws it. */
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);

@@ -25,10 +25,6 @@ export interface ConfluenceBody {
 }
 
 export interface AttachedFiles {
-  /**
-   * invariant: the page or blog post the files hang off, which names their
-   * media collection.
-   */
   contentId: string;
   /** invariant: file name -> media file id. */
   byName: ReadonlyMap<string, string>;

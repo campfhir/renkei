@@ -17,10 +17,8 @@ export function saveTiming(
 }
 
 export interface DraftSync {
-  /** invariant: what the server holds, as far as this page knows. */
   saved: string;
   inflight: string | null;
-  /** invariant: a save was asked for while one was in flight, so another goes once it answers. */
   again: boolean;
 }
 

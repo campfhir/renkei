@@ -20,7 +20,6 @@ import { fieldOf, resolveRef } from './records';
 import { resolveObject, resolveOwner } from './schema';
 import type { SalesforceAuth } from './salesforce-auth';
 
-/** invariant: lookup fields named on a card; the rest stay as typed. */
 const MAX_FIELD_IDS = 5;
 
 type Ref = { object?: string; record: string };

@@ -6,8 +6,7 @@ import { getSessionFromRequest } from '@/lib/session';
 import type { LogRow } from '@campfhir/bored-logs';
 
 /**
- * invariant: undefined unless LOG_ENCRYPTION_KEY is set; the cipher is for
- * secure()-stored attributes.
+ * invariant: undefined unless LOG_ENCRYPTION_KEY is set.
  */
 function logCipher(): LogCipher | undefined {
   const resolved = resolveLogCipher();

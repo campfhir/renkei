@@ -22,16 +22,16 @@ export interface PushPayload {
    */
   tag: string;
   /**
-   * invariant: the connector's own link (a Jira issue, a WebEx space). A click
-   * opens it when the person has "open in the source application" on (their
-   * default) and the link really is outside Renkei; see `pushClickTarget`.
+   * invariant: a click opens it when the person has "open in the source
+   * application" on (their default) and the link really is outside Renkei; see
+   * `pushClickTarget`.
    */
   refUrl: string | null;
   icon?: string;
   /**
-   * invariant: the `agent_notifications` row this push announces. With it, a
-   * click goes through the row's open route, which marks it read and then sends
-   * the browser on. Without it a click still lands, but nothing is marked read.
+   * invariant: with it, a click goes through the row's open route, which marks
+   * it read and then sends the browser on. Without it a click still lands, but
+   * nothing is marked read.
    */
   notificationId?: string;
   /**

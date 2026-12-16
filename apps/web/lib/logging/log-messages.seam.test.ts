@@ -24,7 +24,6 @@ const SKIPPED_DIRS = new Set([
   'playwright-report',
 ]);
 
-/** invariant: ids a message never interpolates. The bag carries them; the sentence names the person or thing. */
 const ID_PLACEHOLDERS = [
   'subject',
   'ownerSubject',

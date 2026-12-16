@@ -32,18 +32,17 @@ export type ThemeOwner = 'person' | 'org';
 type Picks = Record<CodeScheme, string | null>;
 
 export interface EditorRule {
-  /** invariant: the row's own handle; never saved. */
+  /** invariant: never saved. */
   id: string;
   /** example: `.sql, .ddl`, as typed. */
   text: string;
-  /** invariant: a pick for each scheme; null draws the usual theme. */
+  /** invariant: null draws the usual theme. */
   light: string | null;
   dark: string | null;
 }
 
 export interface ThemeEditorState {
   owner: ThemeOwner;
-  /** invariant: the person's own, or the organization's. */
   themes: ImportedCodeTheme[];
   /**
    * invariant: as last read. A person is offered them and falls back to
@@ -348,7 +347,7 @@ export function canSaveThemes(state: ThemeEditorState): boolean {
 }
 
 export interface ThemeOption {
-  /** invariant: what picking it stores; null is the fallback. */
+  /** invariant: null is the fallback. */
   ref: string | null;
   label: string;
 }

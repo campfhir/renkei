@@ -23,8 +23,7 @@
 import { validateTriggerDrafts, type TriggerDraft } from './triggers';
 
 /**
- * invariant: in order. `asks` is the question a section answers, which is
- * what the drafting prompt asks the model to fill in.
+ * invariant: in order.
  */
 export const INSTRUCTION_SECTIONS: readonly { heading: string; asks: string }[] = [
   { heading: 'Goal', asks: 'What outcome this bot exists to produce, in one or two sentences.' },
@@ -162,9 +161,8 @@ export interface AgentDraft {
    * security: naming a bot here is the owner's consent. A bot never reaches
    * one it was not given.
    *
-   * invariant: ids of the owner's other bots, which this one is told about
-   * at the start of a task and may hand part of the task to. Absent or empty
-   * is none: it works alone unless a chat puts it beside others.
+   * invariant: ids of the owner's other bots. Absent or empty is none: it
+   * works alone unless a chat puts it beside others.
    */
   teammates?: string[];
 }

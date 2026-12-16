@@ -92,7 +92,6 @@ export function newProjectReducer(
   }
 }
 
-/** invariant: nobody already on the list is suggested. */
 export const teamSuggestions = (state: NewProjectState): Person[] =>
   personSuggestions(
     state.people,

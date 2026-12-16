@@ -21,10 +21,7 @@ export interface OpenToState {
 
   saved: Audience;
   saving: boolean;
-  /**
-   * invariant: holds why the last save was refused, until the next edit or
-   * save.
-   */
+  /** invariant: stays until the next edit or save. */
   error: string | null;
   /** invariant: true from a save going through until the next edit. */
   justSaved: boolean;

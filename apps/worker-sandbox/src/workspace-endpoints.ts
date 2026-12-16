@@ -119,9 +119,8 @@ import { logErrorResponse } from './request-log';
 import { isRecord } from '@renkei/guards';
 
 export interface WorkspaceHandlerDeps {
-  /** invariant: whether this worker can run commands for a caller at all (features.ts); off answers every verb 503. */
+  /** invariant: off answers every verb 503. */
   capable: boolean;
-  /** invariant: whether the organization has code workspaces on (its settings), asked per request. */
   enabledFor: () => Promise<boolean>;
   /**
    * why: the variables of the caller's running services (services.ts) are
