@@ -113,7 +113,6 @@ const nextConfig: NextConfig = {
     return documents.flatMap((document) => {
       const destination = `/api/mcp/.well-known/${document}`;
       return [
-        // vendor: the origin-root form both RFCs define.
         { source: `/.well-known/${document}`, destination },
         // vendor: RFC 8414 path-insert form for an issuer carrying a path (ours is
         // `{base}/api/mcp`), with and without the transport segment a client

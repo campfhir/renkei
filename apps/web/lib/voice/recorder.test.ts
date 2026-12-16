@@ -115,7 +115,6 @@ describe('UtteranceRecorder (auto)', () => {
     feed(SECOND, true);
     feed(12, false);
     expect(pauses).toHaveLength(1);
-    // why: more words, so what was handed over is no longer the whole.
     feed(SECOND, true);
     feed(12, false);
     expect(pauses).toHaveLength(2);

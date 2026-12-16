@@ -50,10 +50,6 @@ export function soundBounds(samples: Float32Array, sampleRate: number): SoundBou
 /**
  * invariant: seconds into `samples`; null when there is no sound in them at
  * all.
- *
- * why: for a piece arriving in segments (speech-queue.ts) this is asked of each
- * segment until one has sound: the silent ones before it are the vendor's
- * padding, not played.
  */
 export function soundStart(samples: Float32Array, sampleRate: number): number | null {
   for (let index = 0; index < samples.length; index += 1) {
@@ -67,8 +63,6 @@ export function soundStart(samples: Float32Array, sampleRate: number): number | 
 /**
  * invariant: seconds into `samples`, capped at the end; null when there is no
  * sound.
- *
- * why: asked of a streamed piece's last segment, to cut the padding after it.
  */
 export function soundEnd(samples: Float32Array, sampleRate: number): number | null {
   for (let last = samples.length - 1; last >= 0; last -= 1) {

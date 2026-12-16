@@ -4,9 +4,6 @@
  * composer and everything in them at that rate. Instead the things that draw a
  * level (the wave, the bars) subscribe to a source and move their own pixels,
  * and nothing else on the page is touched.
- *
- * why: `SpeechQueue` is a source already (its analyser); this is the shape it
- * shares with the microphone, and a small emitter for a recorder to feed.
  */
 
 export interface LevelSource {

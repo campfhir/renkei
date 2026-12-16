@@ -4,9 +4,6 @@
  * every byte to or from them travels through this process
  * (docs/admanager-connector-design.md).
  *
- * security: the web app and its MCP tools reach it over bearer-authenticated
- * HTTP (ADMANAGER_WORKER_URL on the web side).
- *
  * invariant: the env contract. ADMANAGER_WORKER_API_KEY is required:
  * comma-separated bearer keys the web app must present (rotation overlaps like
  * LOG_SHIP_API_KEY). ADMANAGER_WORKER_PORT is the listen port, default 8095.

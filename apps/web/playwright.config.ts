@@ -155,8 +155,6 @@ export default defineConfig({
     baseURL: APP_BASE_URL,
     timezoneId: 'UTC',
     locale: 'en-US',
-    // why: a failure keeps its trace and a screenshot (test-results/; CI uploads
-    // them from a failed shard); a pass leaves nothing behind.
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     channel,
@@ -198,11 +196,6 @@ export default defineConfig({
       timeout: 120_000,
     },
     {
-      // why: the stand-in sandbox worker (e2e/sandbox-stub.mjs) answers for
-      // the Code pages, the chat's sandbox tools, and Bitbucket's and Jira
-      // administration's APIs. It needs no vendor's OAuth: connect flows are
-      // the suite's own fake grants
-      // (packages/provider-grants/src/fake-oauth.ts).
       command: `SANDBOX_STUB_PORT=${SANDBOX_STUB_PORT} node e2e/sandbox-stub.mjs`,
       url: `${SANDBOX_STUB_URL}/health`,
       reuseExistingServer: !process.env.CI,
@@ -215,8 +208,6 @@ export default defineConfig({
       timeout: 30_000,
     },
     {
-      // why: the stand-in model (e2e/llm-stub.mjs) gives the fixed reply that
-      // lets an agent run or a chat turn finish.
       command: 'node e2e/llm-stub.mjs',
       url: `http://127.0.0.1:${LLM_STUB_PORT}/health`,
       reuseExistingServer: !process.env.CI,
