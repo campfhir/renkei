@@ -76,8 +76,6 @@ function fileNameFor(domain: string, target: BrowserStateTarget): string {
 }
 
 /**
- * security: the deployment's key narrowed to this caller by HKDF.
- *
  * invariant: `domain` is the key domain (@renkei/settings getKeyDomain)
  * the saved sessions were first sealed under.
  */

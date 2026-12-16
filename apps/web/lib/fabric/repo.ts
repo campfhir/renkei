@@ -241,7 +241,7 @@ async function proposeOnGithub(
     };
   const baseCommit = await ghJson(auth, ['repository'], `${path}/git/commits/${baseSha}`);
   if (!baseCommit.ok) return baseCommit;
-  // vendor: one commit for every file through the Git data API: a tree over the
+  // why: the Git data API, so every file lands in one commit: a tree over the
   // base's, a commit on it, a branch at it.
   const tree = await ghJson(auth, write, `${path}/git/trees`, {
     method: 'POST',

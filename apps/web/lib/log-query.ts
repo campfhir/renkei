@@ -15,7 +15,6 @@ import { createHash } from 'node:crypto';
  */
 const RESTRICTED_KEYS = ['accountId', 'userId', 'subjectHash'];
 
-/** vendor: level names are the keys of the level-rank map, so membership is the check. */
 const isKnownLevel = (level: string): level is LogLevel => level in LOG_LEVELS;
 
 /**

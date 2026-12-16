@@ -1,6 +1,4 @@
 /**
- * why: the artifact routes share one body each (the grant-routes.ts idiom).
- *
  * security: every route resolves the caller's access through artifact-access.ts
  * and answers 404, never 403, for what they may not see, matching the
  * structural-ownership rule everywhere else; 403 is kept for what they can see

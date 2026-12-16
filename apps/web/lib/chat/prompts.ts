@@ -144,5 +144,4 @@ export async function listPickerPrompts(
   }));
 }
 
-/** why: a convenience for the sidebar-free pages. */
 export { listAccessibleSpaceIds };

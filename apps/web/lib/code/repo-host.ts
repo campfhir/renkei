@@ -1,7 +1,4 @@
 /**
- * why: one interface over a code space's repository host, GitHub or
- * Bitbucket, so everything above this file is provider-blind.
- *
  * invariant: every method answers `{ok: true, ...}` or `{ok: false, error}`
  * and never throws, the "hide if no token or API failure" shape the rest of
  * the Code pages use (lib/code/github-browse.ts).

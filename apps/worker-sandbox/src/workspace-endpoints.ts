@@ -1175,8 +1175,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       ]);
       parts.log = scrubEnv(gitText(log), env);
     }
-    // why: a rebase or merge left half-done, and the files still in
-    // conflict, are the first thing a reader of the status needs to know.
     const operation = await operationState(input);
     parts.inProgress = operation.inProgress;
     parts.conflicts = operation.conflicts.map((path) => scrubEnv(path, env));

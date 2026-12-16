@@ -55,10 +55,6 @@ export const SALESFORCE_PULL_TOOL = 'code_salesforce_pull';
 const PULL_SCOPES = ['sfa-read'];
 const SOAP_TIMEOUT_MS = 120_000;
 const POLL_MS = 3_000;
-/**
- * why: how long Salesforce gets to assemble the zip before the tool says to
- * ask for less.
- */
 const RETRIEVE_WAIT_MS = 5 * 60_000;
 /**
  * vendor: the Metadata API's own ceiling for a retrieve, unzipped, is 400 MB.

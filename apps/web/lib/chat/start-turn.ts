@@ -469,7 +469,6 @@ export async function startChatTurn(
   // turn. A turn already running is not looked at again, so it finishes.
   const block = await checkTokenLimit(input.session.subject, llm.modelConfigId);
   if (block) {
-    // why: the name the person picked it by, from the roster; the vendor's name if that cannot be read.
     const modelLabel = block.llmModelId
       ? ((
           await getDataStore()
@@ -842,7 +841,6 @@ async function executeTurnBody(
       // why: a code chat is told to open the pull request by name, so those
       // tools are offered up front, not behind find_tools.
       ...(defaultsKind === 'code' ? { eager: { tools: CODE_SPACE_EAGER_TOOLS } } : {}),
-      // why: a chat about a project is offered the project's tools by name.
       ...(project ? { eager: { tools: PROJECT_TOOLS } } : {}),
     }).then((surface) => {
       if (released) void surface.release();
@@ -1212,10 +1210,6 @@ async function executeTurnBody(
           message: error instanceof Error ? error.message : String(error),
         })
     );
-    // why: the provider turned the request down for size, so fold the older
-    // history now, rebuild both halves of the prompt that carry it, and let the
-    // runner ask again.
-    //
     // invariant: null means there was nothing worth folding.
     const recoverFromContextOverflow = async () => {
       try {

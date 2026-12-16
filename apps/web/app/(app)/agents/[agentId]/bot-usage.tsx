@@ -1,10 +1,5 @@
 'use client';
 
-/**
- * why: the page draws the default period on the server; a period pressed
- * here asks `getBotUsageReport` again in the browser's own time zone.
- */
-
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
 import { cardClass } from '@renkei/ui';

@@ -142,10 +142,6 @@ export function renderStatus(
   return lines.join('\n');
 }
 
-/**
- * why: where updates come from differs by host, and is what the person may have
- * to set up once.
- */
 function deliveryNote(provider: string): string {
   return provider === ATLASSIAN_BITBUCKET
     ? ' Updates arrive only if the repository’s Bitbucket workspace has Renkei’s webhook, which an administrator registers once under Code spaces → Targets; if nothing ever arrives, that is the first thing to check.'
@@ -225,9 +221,7 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
             `Pull request #${number} is ${read.pr.state}; there is nothing more to watch.`
           );
         }
-        // why: nothing would ever arrive: no check on the head commit and no
-        // pipeline file on it. Only when the host says so: a read that failed
-        // is not "none".
+        // why: only when the host says so: a read that failed is not "none".
         if (
           !watch.reviews &&
           read.pr.checks.length === 0 &&
@@ -362,7 +356,6 @@ export function pullRequestTools(deps: PrToolDeps): LocalTool[] {
           row ? { ...row, instruction, elsewhere } : null,
           events
         );
-        // why: merged or closed: nothing more is to come, so the watch is over.
         if (row && !elsewhere && read.pr.state !== 'open') {
           await getDataStore().codeSpaces.endPrSubscription(row.id, 'resolved');
           return textResult(

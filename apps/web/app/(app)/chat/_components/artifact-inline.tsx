@@ -51,7 +51,6 @@ function isCell(value: unknown): value is PreviewCell {
   return isRecord(value) && typeof value.v === 'string';
 }
 
-/** security: the /preview route's sheet is checked rather than trusted. */
 function sheetOf(body: unknown): PreviewSheet {
   if (!isRecord(body) || !isRecord(body.sheet)) throw new Error('bad preview');
   const { name, rows, widths, sheetCount } = body.sheet;

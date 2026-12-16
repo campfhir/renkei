@@ -485,11 +485,6 @@ export function artifactsOfMeta(
   return out;
 }
 
-/**
- * why: tool schemas a discovery tool (tool-discovery.ts's find_tools) handed
- * back via `_meta.discoveredTools` are folded into the active tool set for
- * the rest of this turn, rather than offered on every turn from the start.
- */
 export function discoveredToolsOfMeta(meta: Record<string, unknown>): LlmToolDef[] {
   const raw = meta.discoveredTools;
   if (!Array.isArray(raw)) return [];

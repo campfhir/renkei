@@ -172,7 +172,6 @@ maybe('chat and space keys through the chat', () => {
     });
     expect(texts(await listMessages(bareId, asViewer.cipher))).toEqual(['after keys']);
 
-    // why: search opens each chat with the viewer's own cipher.
     const chats = [await getChatRow(chatId), await getChatRow(bareId)].flatMap((chat) =>
       chat ? [chat] : []
     );

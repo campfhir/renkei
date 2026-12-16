@@ -1,8 +1,7 @@
 /**
  * why: one long-lived Python per (caller, checkout, notebook), so the code
  * pane can run a notebook a cell at a time and each cell sees what the
- * ones before it defined. What it runs and how it is spoken to is
- * kernel-host.ts.
+ * ones before it defined.
  *
  * security: a kernel is started the way every other process in a checkout
  * is: the caller's own uid, an environment built from nothing plus the
@@ -333,7 +332,7 @@ export class KernelSessions {
   private remember(key: string, how: 'idle' | 'ended'): void {
     this.ended.delete(key);
     this.ended.set(key, how);
-    // why: oldest first out. This is a courtesy to the next run, not a record.
+    // why: a courtesy to the next run, not a record.
     while (this.ended.size > ENDED_MEMORY) {
       const oldest = this.ended.keys().next();
       if (oldest.done) break;
@@ -490,7 +489,6 @@ function died(kernel: Kernel): KernelFailure {
   };
 }
 
-/** security: the host starts the way the checkout's commands start: its uid, an environment from nothing, the prelude's limits. */
 function spawnKernel(input: KernelInput): ChildProcess {
   const runInput: RunInput = {
     cwd: input.rootDir,

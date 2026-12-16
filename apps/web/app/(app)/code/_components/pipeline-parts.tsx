@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * why: the Bitbucket Pipelines panel (pipelines-page.tsx), the GitHub Actions
- * panel (actions-page.tsx), the pipeline builder and the variables editor draw
- * these alike, so a person who learned one has learned the others and a change
- * to a card lands in all of them.
- */
-
 import type { ReactNode } from 'react';
 import ExternalLink from '@/components/external-link';
 import Pill from '@/app/(app)/code/_components/pill';

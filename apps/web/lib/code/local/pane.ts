@@ -120,7 +120,6 @@ export function panePush(target: PaneTarget, input: { branch?: string }) {
   );
 }
 
-/** security: the Files tab's own tools, behind the same owner check as the pane's. */
 export function paneRead(target: PaneTarget, path: string) {
   return paneCall(target.subject, target.spaceId, target.chatId, 'fs_read', { path }, parseFile);
 }

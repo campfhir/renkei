@@ -1,9 +1,3 @@
-/**
- * why: this file owns only the static header. The list below it
- * (`FileshareList`) is a client island, since every row manages its own live
- * connect/disconnect/exposure state.
- */
-
 import ConnectorIcon from '@/components/connector-icon';
 import { ConnectorShell, ConnectorHeading } from './connector-shell';
 import FileshareList, { type ConnectableShareView } from './fileshare-list';

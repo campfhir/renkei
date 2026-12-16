@@ -35,8 +35,7 @@ export async function createLocalCodeSpace(
   const description = optionalString(body.description, 2_000) ?? null;
   const instructions = optionalString(body.instructions, SPACE_INSTRUCTIONS_MAX_CHARS) ?? null;
   // why: nothing is locked on, because a local space needs no git host and
-  // has no sandbox. The tool config is otherwise copied onto the space now,
-  // as for any code space.
+  // has no sandbox.
   const toolConfig =
     (await getDefaultChatTools(subject, { fresh: true, kind: 'code' })) ??
     defaultToolConfig('code');

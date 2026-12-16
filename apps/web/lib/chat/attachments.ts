@@ -658,7 +658,6 @@ export async function openAttachmentStream(
 ): Promise<Result<AttachmentStream, ReadBytesError>> {
   const store = await resolveTenantBlobStore();
   if (!store.ok) return err('UNCONFIGURED' as const);
-  // why: the front of the object says how it is sealed.
   const front = await store.val.getObjectRange(file.blobKey, 0, SEALED_FILE_HEADER_MAX_BYTES);
   if (!front.ok && front.err.type !== 'OUT_OF_RANGE') {
     return front.err.type === 'NOT_FOUND'

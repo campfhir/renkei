@@ -81,13 +81,12 @@ function sendError(response: ServerResponse, status: number, type: string, messa
   sendJson(response, status, { error: { type, message } });
 }
 
-/** security: both streams, bounded; scrubbing is the caller's. */
+/** security: scrubbing is the caller's. */
 export function gitText(result: RunResult): string {
   const text = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n');
   return clipOutput(text, GIT_OUTPUT_MAX_CHARS).text;
 }
 
-/** why: no editor ever: a message git would ask for is taken as given. */
 const NO_EDITOR = { GIT_EDITOR: 'true', GIT_SEQUENCE_EDITOR: 'true' };
 
 export function authorEnv(body: Body): Record<string, string> {

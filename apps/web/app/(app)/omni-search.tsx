@@ -115,7 +115,6 @@ export function OmniSearch({
     query: text,
     artifacts: currentArtifacts(state),
     pages,
-    // why: chat spaces and code spaces come in separate lists from the sidebar.
     spaces: [...(chats?.spaces ?? []), ...(chats?.code.spaces ?? [])],
     chats: allChats ?? chats?.chats ?? [],
     hits: currentHits(state),

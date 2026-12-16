@@ -1,10 +1,4 @@
 /**
- * why: shared by the engine (which snapshots the form onto the question
- * card), the card UI, and the answer checks (question-answers.ts), so all
- * three read a field the same way.
- */
-
-/**
  * invariant: 'text' and 'longtext' differ only in the control's height;
  * both bind a string.
  *

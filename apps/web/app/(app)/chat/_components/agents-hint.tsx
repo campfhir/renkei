@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * why: each agent is a button that addresses the first message to it, so
- * "hand this to the agent that knows the area" is in front of the person
- * before they type.
- */
-
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';

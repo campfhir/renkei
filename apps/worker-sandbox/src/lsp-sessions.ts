@@ -114,7 +114,6 @@ interface Session {
   lastActivity: number;
   pending: Map<string, (response: Record<string, unknown>) => void>;
   nextId: number;
-  /** why: kept for the log when the server dies. */
   stderrTail: string;
 }
 
@@ -831,7 +830,6 @@ export function configurationFor(server: LanguageServerId, item: unknown): unkno
   return null;
 }
 
-/** security: a server starts the way the checkout's commands start: its uid, its directory, an environment from nothing. */
 function spawnServer(input: OpenSessionInput, sessionId: string): ChildProcess {
   const spec = languageServerSpec(input.server);
   const args = serverArgs(spec, { home: input.home, session: sessionId });

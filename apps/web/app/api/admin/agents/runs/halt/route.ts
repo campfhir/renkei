@@ -40,8 +40,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       typeof status === 'string' ? [status] : undefined,
       session.subject
     );
-    // why: an operator ending other people's runs in bulk is audited: who,
-    // which sweep, and what it did.
     recordAuditEvent({
       actorSubject: session.subject,
       action: 'agent.runs_halted',

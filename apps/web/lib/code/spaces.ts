@@ -104,7 +104,6 @@ export async function startSpaceClone(
   return { ok: true, val: cloned.val };
 }
 
-/** why: named for the chat so the branch can be found again. */
 export function chatBranchName(chatId: string): string {
   // why: the id's last group is 48 random bits in a v4 UUID, so no two chats
   // share a branch (the worker answers the same worktree for the same

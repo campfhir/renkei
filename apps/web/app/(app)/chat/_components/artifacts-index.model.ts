@@ -190,10 +190,6 @@ export function indexReducer(state: IndexState, action: IndexAction): IndexState
   }
 }
 
-/**
- * why: the search box waits for typing to pause; a tab or the space asks
- * at once.
- */
 export function filterStep(
   state: IndexState,
   patch: Partial<LibraryFilters>

@@ -184,8 +184,7 @@ export function totalOn(state: HighRiskFormState, groups: ActToolGroup[]): numbe
 /**
  * why: names on the list that no listed tool carries (a connector this
  * person cannot reach, a tool since renamed) are kept and said, rather than
- * dropped silently on the next Save. For 'org' every locked name; for a
- * person, the org's locked names and their own marks.
+ * dropped silently on the next Save.
  */
 export function unlistedNames(state: HighRiskFormState, groups: ActToolGroup[]): string[] {
   const listed = new Set(groups.flatMap((group) => group.tools.map((tool) => tool.name)));

@@ -1,7 +1,5 @@
 /**
- * security: these lines capture API errors, auth failures and tool
- * execution events for admins to query in the admin console. They exclude
- * chat content and request payloads.
+ * security: these lines exclude chat content and request payloads.
  */
 
 import { createLogger, type Logger } from '@campfhir/bored-logs';

@@ -1,11 +1,7 @@
 /**
- * why: a third Entra app registration (entra.microsoft.com → App registrations,
- * Web platform, delegated permissions on "Power BI Service", the API Fabric's
- * scopes live under) with its own row, grant provider (FABRIC) and capability
- * key, as Entra Developer has.
- *
  * vendor: an Entra token is minted for one resource, so Fabric cannot ride the
- * Microsoft 365 grant.
+ * Microsoft 365 grant. In the app registration, Fabric's scopes live under the
+ * "Power BI Service" API.
  *
  * invariant: client id, directory (tenant) id and scopes are settings; the
  * client secret is sealed with the deployment key.

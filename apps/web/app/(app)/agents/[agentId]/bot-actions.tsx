@@ -105,7 +105,6 @@ export default function BotActions({
               </MenuItem>
             ) : null}
             {canShare ? (
-              // why: sharing has a tab of its own; the row takes the person there.
               <Link
                 role="menuitem"
                 href={`/agents/${agentId}?tab=team`}

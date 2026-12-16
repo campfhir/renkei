@@ -52,7 +52,6 @@ export function agentAskCardReducer(
 export function shouldPoll(call: AskCallState, state: AgentAskCardState): boolean {
   if (call !== 'done' || state.missing) return false;
   if (state.ask === null || askIsLive(state.ask.phase)) return true;
-  // why: it answered, but a bot it handed part of the task to is still at work.
   return state.ask.handoffs.some((handoff) => askIsLive(handoff.phase));
 }
 

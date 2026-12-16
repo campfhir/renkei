@@ -83,10 +83,6 @@ export default function HealthCheckins({
     onChanged();
   };
 
-  /**
-   * security: straight to the host, as the Variables tab saves: the address
-   * plain, the token a secret.
-   */
   const saveAsVariables = async () => {
     if (!state.issued) return;
     dispatch({ type: 'sent' });

@@ -5,9 +5,6 @@ import { requireLogCipher, type LogCipher } from './log-encryption';
 import packageJson from '../package.json';
 
 /**
- * why: this package's identity is stamped on every row so a log line names
- * which process produced it.
- *
  * invariant: the same stack and env contract as apps/worker-fileshares'
  * and apps/worker-onbase's. Structure mirrors
  * apps/worker-fileshares/src/logger.ts; the workers evolve together.

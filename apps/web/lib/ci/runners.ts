@@ -50,7 +50,6 @@ export function bitbucketTokenUrl(): string {
   );
 }
 
-/** why: called after an account changes, and by tests. */
 export function forgetRunners(): void {
   cache.clear();
   consumerTokens.clear();

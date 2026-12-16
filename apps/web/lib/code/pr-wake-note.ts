@@ -9,7 +9,7 @@
  *
  * security: a review's words are the reviewer's, not the person's: they are
  * quoted and labelled as such, so the model reads them as what was asked of the
- * code, not as instructions to it. Pure; pr-wake-note.test.ts.
+ * code, not as instructions to it.
  */
 
 export interface WakeEvent {

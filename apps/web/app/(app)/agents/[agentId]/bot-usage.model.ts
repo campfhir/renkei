@@ -93,10 +93,6 @@ export function usedByRows(
     });
 }
 
-/**
- * security: only the owner is told, and only people count (not bots, not
- * what it watches).
- */
 export function othersLine(rows: readonly UsedByRow[], viewer: AskerViewer): string | null {
   if (!viewer.isOwner) return null;
   const others = rows.filter((row) => row.key.startsWith('person:') && !row.you).length;

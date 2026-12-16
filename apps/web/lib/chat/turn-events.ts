@@ -174,7 +174,6 @@ export function getTurnChannel(turnId: string): TurnChannel | undefined {
   return registry().channels.get(turnId);
 }
 
-/** why: only tests call this. */
 export function resetTurnChannels(): void {
   registry().channels.clear();
 }

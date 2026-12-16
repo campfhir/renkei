@@ -491,8 +491,7 @@ const CARRY_ON = /\s*Carry on from here[^\n]*$/;
 /**
  * why: a note the app wrote to wake the chat (a task wait finishing, a sleep
  * ending, a pull request's update) is written for the model, with every
- * task's result or a review's words in it. The thread shows its first line
- * and folds the rest under it.
+ * task's result or a review's words in it.
  *
  * invariant: a null `detail` means the note is that one line.
  */
@@ -754,9 +753,7 @@ export function subagentCardView(
               : 'Helper bot reported';
   const live = progress && progress.status === 'running' ? progress : null;
   const plural = (n: number) => (n === 1 ? '' : 's');
-  // why: folded, the line says what matters now: what it is doing and how far
-  // it is while it works; its report once back; before that, what it was
-  // asked. A background one names its task, where its report will land.
+  // why: a background sub-agent names its task, where its report will land.
   const onTask = taskRef ? `on task ${taskRef}` : null;
   const inline = live
     ? [

@@ -92,7 +92,6 @@ async function cached(
   return fetching;
 }
 
-/** why: for tests, and for an admin who has just changed a screen. */
 export function clearFieldScreenCache(): void {
   cache.clear();
   inFlight.clear();

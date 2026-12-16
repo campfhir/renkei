@@ -310,7 +310,6 @@ export async function checkStored(
       ),
       new Promise<null | 'cancelled'>((resolve) => {
         if (progress?.signal) {
-          // why: as a job it waits until the image is ready, or until it is cancelled.
           onAbort = () => resolve('cancelled');
           if (progress.signal.aborted) onAbort();
           else progress.signal.addEventListener('abort', onAbort, { once: true });

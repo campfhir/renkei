@@ -93,7 +93,6 @@ export interface ChatDelegateOptions {
   resolve?: ResolveSubagentLlm;
 }
 
-/** security: a sub-agent's connector tool only reads, and is not a preview card. */
 function readsOnly(name: string, surface: ChatDelegateSurface): boolean {
   return surface.readOnlyTools.has(name) && !name.endsWith(PREVIEW_SUFFIX);
 }

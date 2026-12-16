@@ -41,7 +41,6 @@ export interface WindowSweepDeps {
   now?: () => Date;
 }
 
-/** why: for marks that did not record a watcher. */
 async function anyWatcherSubject(): Promise<string | null> {
   const [grant] = await getDataStore().providerGrants.listWithMetadata(
     'webex',

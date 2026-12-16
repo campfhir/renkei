@@ -83,7 +83,6 @@ export interface AgentBuilderProps {
   organization?: boolean;
 }
 
-/** why: a drafted schedule with no zone stated is read in the person's own. */
 function localTimezone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
 }
@@ -827,7 +826,6 @@ export function AgentBuilder({
         </div>
       </div>
 
-      {/* why: mobile only; desktop's save bar lives in the rail above. */}
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95 lg:hidden">
         {saveError && !saveModal ? (
           <p

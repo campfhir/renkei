@@ -174,7 +174,6 @@ describe('code_delegate', () => {
     );
     expect(result.isError).toBe(false);
     expect(result.content[0]?.text).toContain('from the fast model');
-    // why: resolved by the chosen config's id, with its own key and settings.
     expect(resolve).toHaveBeenCalledWith('model-2');
     const fast = { provider: 'anthropic', model: 'claude-fast', llmModelId: 'model-2' };
     expect(started).toEqual([fast]);

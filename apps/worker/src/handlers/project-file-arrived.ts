@@ -1,8 +1,4 @@
 /**
- * why: the last step of the move a project manager starts by choosing the
- * folder. apps/web/lib/projects/moving.ts starts one transfer per file, and
- * the transfer handler calls this when Graph says the file is whole.
- *
  * invariant: the copy is checked first (SharePoint must hold every byte), and
  * only then does the project point at it there instead of at the library file.
  * The library file is then deleted, unless something other than this project

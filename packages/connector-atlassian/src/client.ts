@@ -57,7 +57,6 @@ export type AtlassianProduct = 'jira' | 'confluence';
 export interface AtlassianCall {
   product: AtlassianProduct;
   cloudId: string;
-  /** security: the grant's fetcher; the delegate behind it supplies the credential. */
   auth: AuthedFetch;
   /** example: '/rest/api/3/search/jql', the path after the product/cloudId segment. */
   path: string;

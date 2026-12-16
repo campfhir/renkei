@@ -1,10 +1,6 @@
 'use server';
 
 /**
- * why: the human-facing twin of the `search_knowledge` MCP tool, so anyone
- * can see what Renkei has indexed for them without going through an LLM
- * client.
- *
  * security: the searching identity is resolved from the session cookie
  * server-side, never taken from the client, and every candidate still
  * passes through the same live ACL gate `search_knowledge` uses

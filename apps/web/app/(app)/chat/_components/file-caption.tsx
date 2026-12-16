@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * why: the same line under a document's first page as under a generated
- * picture, so every file in a thread is saved the same way, from right
- * beneath it.
- */
-
 import DownloadLink from '@/components/download-link';
 import { Icon, ICONS } from '@/components/icons';
 import { sizeOf } from './file-caption.model';

@@ -1,7 +1,6 @@
 /**
  * why: "Load more" widens the page rather than following a cursor (the host
- * adapter has no next-page token). Each press asks for PAGE more, from the
- * newest, and the answer's `hasMore` decides whether the button stays.
+ * adapter has no next-page token).
  *
  * invariant: a failed read keeps what was shown and says why.
  */

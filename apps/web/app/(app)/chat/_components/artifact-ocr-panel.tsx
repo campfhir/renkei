@@ -29,7 +29,6 @@ export default function OcrPanel({
   const [mountedAt] = useState(() => Date.now());
   const [now, setNow] = useState(mountedAt);
   const [busy, setBusy] = useState(false);
-  // why: the text's link waits here until its file is in hand for the share sheet.
   const textHref = chatClient.attachmentTextUrl(item.id);
   const textName = textFilename(item.filename);
   const textReady = useDownloadReady(textHref, textName);

@@ -155,7 +155,6 @@ export function filesHeading(state: CommitState, files: ChangedRow[]): string {
   return `Files · ${state.selected.size} of ${files.length} selected`;
 }
 
-/** why: unsaved edits are not on disk and so not in the commit: the dialog says so. */
 export function unsavedNotice(dirtyPaths: string[]): string | null {
   if (dirtyPaths.length === 0) return null;
   return dirtyPaths.length === 1

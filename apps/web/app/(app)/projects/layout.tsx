@@ -8,8 +8,7 @@ import ChatFrame from '../chat/_components/chat-frame';
  * why: the same frame the chat and Spaces pages stand in, so the menu and
  * the recent chats stay where they are.
  *
- * security: signed-out visitors go to sign-in from here; every page under
- * it still checks the session for itself.
+ * security: every page under it still checks the session for itself.
  */
 export default async function ProjectsLayout({ children }: { children: ReactNode }) {
   const session = await getSessionFromCookies();

@@ -13,7 +13,7 @@ interface Mention {
   start: number;
   /** invariant: what follows the `@`, up to the caret. */
   query: string;
-  /** why: the caret, so a pick knows where the query ends. */
+  /** invariant: the caret, where the query ends. */
   end: number;
 }
 

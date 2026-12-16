@@ -250,9 +250,6 @@ function documentRefOf(hit: KnowledgeSearchHit): string {
 }
 
 /**
- * why: a long page split across five passages is one result, shown by its
- * best-ranked passage.
- *
  * invariant: the server's order is kept. It is a fusion of meaning and
  * exact words, and a passage found by its words may sit far in vector space
  * and still be the answer. Re-sorting by distance here would undo exactly

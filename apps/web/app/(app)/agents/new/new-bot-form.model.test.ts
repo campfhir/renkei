@@ -160,7 +160,6 @@ describe('Add to my team: the draft', () => {
     // why: the watches are the person's choice: the draft is not asked to
     // suggest any.
     expect(body).not.toHaveProperty('suggestTriggers');
-    // why: what a watch hands the bot is named, so the instructions can use it.
     expect(body.triggerVars).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: 'trigger.subject' }),
@@ -381,8 +380,6 @@ describe('a refused or failed save keeps the form', () => {
       { type: 'nameChanged', value: 'Customer mail 2' },
       { type: 'submitted' }
     );
-    // why: the draft was made for this job and these watches: nothing to work
-    // out again.
     expect(state.phase).toBe('saving');
     expect(saveRequestOf(state)).toMatchObject({
       name: 'Customer mail 2',

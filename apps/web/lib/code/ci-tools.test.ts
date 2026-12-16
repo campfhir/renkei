@@ -155,8 +155,6 @@ describe('code_pipeline_propose', () => {
       ciTools({ repoProvider, repoFullName: 'acme/site', origin: 'https://r.example' }).find(
         (entry) => entry.def.name === 'code_pipeline_propose'
       )?.def.description ?? '';
-    // why: Bitbucket: one stage, which the builder writes; never a deploy
-    // block made a plain step.
     expect(described(ATLASSIAN_BITBUCKET)).toContain('in one stage that names it');
     expect(described(ATLASSIAN_BITBUCKET)).toContain('Never make a deploy block a plain step');
     // vendor: GitHub has no stages: each deploy is a job naming the

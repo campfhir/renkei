@@ -95,7 +95,6 @@ describe('endExpiredPrWatches', () => {
     expect(await notesIn(chatId)).toEqual([
       'Stopped watching pull request #42 (acme/site): nothing arrived for it in a week. Ask here to watch it again.',
     ]);
-    // why: ended once, so a second pass finds nothing.
     expect(await endExpiredPrWatches(NOW)).toBe(0);
     expect(await notesIn(chatId)).toHaveLength(1);
   });

@@ -1,10 +1,7 @@
 /**
- * why: find_tools is the model's way to reach the connectors a chat has
- * enabled beyond the core set (tool-surface.ts's `discoverable`) without
- * every one of them being declared on every turn. Matches ride back as
- * ordinary text and as `_meta.discoveredTools`, which turn-runner.ts reads to
- * add them to the turn's active tool set, callable from the very next model
- * reply.
+ * why: find_tools lets the model reach the connectors a chat has enabled
+ * beyond the core set (tool-surface.ts's `discoverable`) without every one
+ * of them being declared on every turn.
  *
  * invariant: a discovery outlives its turn. recallDiscoveredTools reads the
  * chat's history for what earlier turns surfaced and start-turn.ts offers
@@ -179,8 +176,6 @@ export function findToolsTool(
         .map((entry) => ({
           entry,
           score: scoreOf(
-            // why: a remote MCP server is found by its name and by what its
-            // admin said it is for, as well as by its tools' own words.
             (
               `${entry.connector} ${entry.label ?? ''} ${entry.def.name} ${entry.def.description} ` +
               `${entry.server?.name ?? ''} ${entry.server?.context ?? ''}`

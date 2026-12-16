@@ -138,10 +138,6 @@ export function checkInExample(
   ].join('\n');
 }
 
-/**
- * security: the address goes as a plain variable and the token as a secret, in
- * the environment's own set.
- */
 export function variablesRequest(issued: Issued): {
   scope: 'environment';
   environment: string;

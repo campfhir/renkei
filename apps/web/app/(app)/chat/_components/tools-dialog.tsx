@@ -144,7 +144,6 @@ export default function ToolsDialog({
     []
   );
 
-  // why: the search and the "Saved" word are for one opening of the dialog.
   useEffect(() => {
     if (!open) dispatch({ type: 'closed' });
   }, [open]);

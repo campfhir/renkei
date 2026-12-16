@@ -146,8 +146,6 @@ export function offersReducer(state: OffersState, action: OffersAction): OffersS
     case 'queryTyped':
       return { ...state, query: action.query };
     case 'connectPressed':
-      // why: one at a time: a second press while the first is in flight is
-      // not taken.
       if (state.busy !== null) return state;
       return { ...state, busy: action.offer, error: null };
     case 'connectRefused':

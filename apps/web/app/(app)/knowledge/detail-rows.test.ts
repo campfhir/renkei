@@ -111,7 +111,6 @@ describe('resolved connector metadata', () => {
     expect(byLabel.get('From')).toBe('Evan Jeing <evan.jeing@nems.org>');
     expect(byLabel.get('To')).toBe('Scott Eremia-Roden <scott@nems.org>');
     expect(byLabel.get('Cc')).toBe('Help Desk <help@nems.org>');
-    // why: address-only twins stay out of the reading view.
     expect(byLabel.has('From address')).toBe(false);
   });
 

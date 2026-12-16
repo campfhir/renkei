@@ -456,7 +456,6 @@ export async function applyGithubVariables(
         applied.errors.push(`${change.key}: ${await describeGitHubFailure(put)}`);
         continue;
       }
-      // why: it was a plain variable, and the secret replaces it.
       const stale = variables.has(change.key) ? await drop(variablesBase, change.key) : null;
       if (stale)
         applied.errors.push(

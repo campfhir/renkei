@@ -76,10 +76,6 @@ export async function resolveTenantBlobConfig(): Promise<
   return blobStoreConfig();
 }
 
-/**
- * why: takes any configuration, however it was arrived at: the admin page's
- * test uses this.
- */
 export function blobStoreFor(config: BlobStoreConfig): BlobStore {
   return config.provider === 'local' ? createLocalBlobStore(config) : createAzureBlobStore(config);
 }

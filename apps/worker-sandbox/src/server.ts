@@ -1002,8 +1002,6 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       );
     }
     if (request.method === 'GET' && url.pathname === '/health') {
-      // why: read by the web app's feature resolution (@renkei/sandbox-client
-      // sandboxFeatures) and an operator's curl.
       return sendJson(response, 200, { ok: true, capabilities });
     }
     if (!authorized(request, deps.apiKeys)) {
@@ -1025,8 +1023,6 @@ export function createSandboxServer(deps: SandboxServerDeps): SandboxServer {
       return sendError(response, 405, 'method_not_allowed');
     }
 
-    // why: these two are the orchestrator's, used when it evicts the sandbox
-    // and when it makes the scope a new one (archive.ts).
     if (url.pathname === '/v1/archive' || url.pathname === '/v1/restore') {
       if (!deps.orchestrated) return sendError(response, 404, 'unknown_operation');
       const roots = deps.archiveRoots?.() ?? [disk.getDataRoot(), getWorkspacesRoot()];

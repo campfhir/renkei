@@ -59,7 +59,7 @@ export function onHighlighter(listener: () => void): () => void {
   };
 }
 
-/** why: a count of what has loaded, for `useSyncExternalStore`. */
+/** invariant: a count of what has loaded, for `useSyncExternalStore`. */
 export function highlighterVersion(): number {
   return version;
 }
@@ -79,7 +79,6 @@ function start(): Promise<HighlighterCore> {
   return starting;
 }
 
-/** why: exported for Monaco's tokenizers. */
 export function startedHighlighter(): Promise<HighlighterCore> {
   return start();
 }

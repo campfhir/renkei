@@ -84,7 +84,6 @@ export type PromptEditorAction =
   | { type: 'refineAnswered'; proposal: PromptProposal }
   | { type: 'proposalAccepted' };
 
-/** why: the roster and the model chosen outlive a dialog, so the next one starts from them. */
 function keptRefine(state: PromptEditorState): PromptRefineState {
   return { ...closedRefine, models: state.refine.models, modelId: state.refine.modelId };
 }

@@ -246,8 +246,7 @@ export function createBatchItemHandler(): EventHandler {
         }
       );
     }
-    // why: whichever item lands last finalizes the batch and announces it.
-    // `finalize` is outside the try so an announcement problem is never
+    // why: `finalize` is outside the try so an announcement problem is never
     // recorded as the item having failed.
     await finalize(store.recordItemOutcome(batch.id, claimed.id, outcome));
   };

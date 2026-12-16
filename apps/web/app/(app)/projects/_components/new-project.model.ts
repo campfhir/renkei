@@ -107,8 +107,7 @@ export interface PlannedMilestone {
 
 /**
  * why: the starter is the two ends every project has, agreeing what it is and
- * finishing it on its day, for the person to fill in between. Blank is no
- * milestones at all.
+ * finishing it on its day, for the person to fill in between.
  */
 export function firstPlan(state: Pick<NewProjectState, 'plan' | 'targetDate'>): PlannedMilestone[] {
   if (state.plan === 'blank') return [];

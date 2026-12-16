@@ -215,7 +215,6 @@ export default function MessageList({
    */
   overlay?: {
     onOffer: (offer: JumpOffer) => void;
-    /** why: handed the way to the latest message, for the overlay's own press. */
     jump: RefObject<(() => void) | null>;
   } | null;
 }) {
@@ -879,10 +878,6 @@ function WorkFold({
   );
 }
 
-/**
- * why: shared by the work fold, which lists its steps, and a sub-agent's
- * transcript, which lists its own (subagent-modal.tsx).
- */
 export function StepList({
   steps,
   live = false,

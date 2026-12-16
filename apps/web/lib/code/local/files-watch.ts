@@ -1,8 +1,3 @@
-/**
- * why: `filesWatchEvents` says what to send given what was last sent, so the
- * route (`…/files/watch`) is only the loop around it.
- */
-
 import { getDataStore, type CodeMachineRecord } from '@renkei/db';
 
 export interface WatchedMachine {

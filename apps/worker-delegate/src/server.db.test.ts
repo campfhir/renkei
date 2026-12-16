@@ -207,7 +207,6 @@ describeDb('worker-delegate', () => {
     expect(shredded.json.shredded).toBe(true);
     expect((await op('keys/status', { subject: leaver })).json.enrolled).toBe(false);
 
-    // security: the shred left an access row naming the caller, not the key or the person.
     const events = (await getDataStore().delegateAccessEvents.recent(500)).filter(
       (event) => event.op === 'keys/shred' && event.createdAt.getTime() >= startedAt - 1_000
     );
@@ -261,7 +260,6 @@ describeDb('worker-delegate', () => {
     const madeUp = await op('keys/status', { subject: owner, sessionId: randomUUID() });
     expect(madeUp.status).toBe(403);
     expect(errorType(madeUp.json)).toBe('SESSION_MISMATCH');
-    // security: a delegation for a session that is not the person's binds nothing.
     const stolen = await op('keys/delegate', {
       subject: owner,
       sessionId: friendSessionId,
@@ -308,8 +306,6 @@ describeDb('worker-delegate', () => {
       403
     );
 
-    // security: the agents worker asks about a run's owner: without the run, or with
-    // somebody else's run, it is refused; with the owner's run it is answered.
     const agentId = randomUUID();
     const runId = randomUUID();
     const createdAgent = await getDataStore().agents.create({
@@ -325,7 +321,6 @@ describeDb('worker-delegate', () => {
       allowedActions: [],
     });
     expect(createdAgent).toBe('CREATED');
-    // why: a run started by hand, as the run route queues it.
     await getDataStore().agentRuns.createQueued({
       id: runId,
       agentId,
@@ -760,7 +755,6 @@ describeDb('worker-delegate', () => {
       email: 'dana@example.com',
       cloudId: 'cloud-1',
     });
-    // security: never the secret, and nothing to refresh.
     expect(JSON.stringify(description)).not.toContain('ATATT3x-secret');
 
     const proxied = await fetch(`${base}/v1/api`, {
@@ -944,7 +938,6 @@ describeDb('worker-delegate', () => {
           encryptedSecrets: before.encryptedSecrets,
         });
       } else {
-        // why: nothing was configured: leave it switched off with nothing in it.
         await setConnectorConfig(
           SALESFORCE,
           { enabled: false, settings: {}, secrets: {} },
@@ -1109,7 +1102,6 @@ describeDb('worker-delegate', () => {
     });
     expect(saved.ok).toBe(true);
 
-    // security: nobody but GitHub and Bitbucket; nobody without a grant.
     expect(
       errorType(
         (await op('grant/git-ticket', { provider: 'webex', subject: owner, repo: 'acme/demo' }))
@@ -1326,7 +1318,6 @@ describeDb('worker-delegate', () => {
     expect(moved.status).toBe(409);
     expect(await moved.json()).toMatchObject({ offset: 123 });
 
-    // security: somebody who has not connected the share sends nothing on.
     const before = upstreamCalls.length;
     const stranger = new URLSearchParams(query);
     stranger.set('subject', friend);
@@ -1383,7 +1374,6 @@ describeDb('worker-delegate', () => {
     });
     expect(isRecord(sent) ? sent.subject : null).toBe(owner);
 
-    // security: somebody else: the connection is not theirs.
     const stranger = await op('forward/mirth/api', {
       instanceId: instance.val,
       subject: friend,

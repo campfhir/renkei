@@ -55,8 +55,6 @@ export function digestsMatch(a: unknown, b: unknown): boolean {
  * token, recover the state, and predict other users' bearer tokens: full use of
  * a victim's Jira grant without ever seeing the Atlassian token, defeating the
  * digest-only storage.
- *
- * why: re-exported from @renkei/crypto, where the agents worker shares it.
  */
 export { generateSecret };
 

@@ -1,8 +1,6 @@
 /**
- * vendor: one adapter for everything that speaks the chat-completions dialect:
- * OpenAI itself, Azure AI Foundry's OpenAI-compatible v1 surface, and
- * self-hosted gateways. For Azure AI Foundry, base_url is the resource's v1
- * surface (https://{resource}.openai.azure.com/openai/v1) and `model` is the
+ * vendor: for Azure AI Foundry, base_url is the resource's v1 surface
+ * (https://{resource}.openai.azure.com/openai/v1) and `model` is the
  * deployment name.
  *
  * vendor: off Azure the key rides as both `Authorization: Bearer` and
@@ -130,7 +128,6 @@ function toWireMessages(message: LlmMessage): WireMessage[] {
       flushText();
       wire.push({ role: 'tool', tool_call_id: block.toolUseId, content: block.content });
     } else if (block.type === 'image') {
-      // vendor: vision rides as a data-URL image part in this dialect.
       flushText();
       wire.push({
         role: 'user',
@@ -288,8 +285,7 @@ export class OpenAiProvider implements LlmProvider {
 
   /**
    * why: only the response is returned, because parsing differs between the two
-   * verbs. A 400 naming max_completion_tokens flips the instance to the legacy
-   * field and retries once.
+   * verbs.
    */
   private async post(
     request: LlmRequest,

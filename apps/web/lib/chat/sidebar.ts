@@ -1,5 +1,3 @@
-/** why: loaded by the tenant layout for every page, since the chat list sits in the app menu. */
-
 import { getDataStore } from '@renkei/db';
 import { workspaceBranches } from '@/lib/code/branches';
 import { listAccessibleSpaceIds, listGrantedResources } from './access';

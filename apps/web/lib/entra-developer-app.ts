@@ -1,9 +1,6 @@
 /**
- * why: a second Entra app registration (entra.microsoft.com → App
- * registrations, Web platform, delegated Graph permissions for applications,
- * app role assignments and directory lookups) through which a person grants
- * Renkei the right to provision applications as them. Separate from the
- * Microsoft 365 app on purpose: see entra-developer-scopes.ts.
+ * why: a second Entra app registration, separate from the Microsoft 365 app
+ * on purpose: see entra-developer-scopes.ts.
  *
  * invariant: its own connector_configs row, grant provider (ENTRA_DEVELOPER)
  * and capability key, so connecting one never connects the other. Client id,

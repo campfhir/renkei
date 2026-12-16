@@ -131,8 +131,6 @@ async function wakeChat(
       );
       return true;
     }
-    // why: still answering something else, or refused: back to pending, for a
-    // later pass (a running turn ends; a refusal is retried and logged).
     for (const wake of claimed) {
       await getDataStore().codeSpaces.movePrWake(wake.id, 'woken', 'pending');
     }

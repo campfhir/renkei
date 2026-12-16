@@ -1,9 +1,4 @@
 /**
- * why: as on the owner route
- * (apps/web/app/api/agents/[agentId]/runs/[runId]/stream), the server polls
- * the database and pushes an SSE message to the browser only when a re-read
- * actually differs.
- *
  * invariant: it reads the admin's already-redacted projection
  * (getRunForAdmin) and shows no pause card, since oversight is read-only.
  */

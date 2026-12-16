@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * why: built for long lists. Results are grouped under their library, each
- * group folds after a few rows, a library filter narrows to one, and the
- * arrow keys walk the rows from the search box.
- */
-
 import { useEffect, useReducer, useRef } from 'react';
 import Modal from '@/components/modal';
 import { getJson } from '@/lib/fetch-json';

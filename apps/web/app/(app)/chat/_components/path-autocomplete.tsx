@@ -8,10 +8,6 @@
  * answered in order, so an older answer never overwrites a newer one. They
  * are the checkout's own files once there is a checkout, and the
  * repository's top level from its git host before that.
- *
- * why: the list is portalled to <body> and placed with `position: fixed`
- * (lib/floating.ts). It sits above the box when there is room there, which
- * at the bottom of a chat there is, and below it otherwise.
  */
 
 import {

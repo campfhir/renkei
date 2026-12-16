@@ -99,8 +99,7 @@ export interface AskFormAnswers {
 
 /**
  * why: the card collapses to this, after a reload as well as the moment it was
- * sent, because the message is all that is kept. Null when the text is not an
- * answers message.
+ * sent, because the message is all that is kept.
  */
 export function parseAskFormAnswers(text: string): AskFormAnswers | null {
   if (!isAskFormAnswers(text)) return null;

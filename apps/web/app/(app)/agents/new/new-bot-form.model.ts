@@ -236,8 +236,6 @@ export function newBotReducer(state: NewBotState, action: NewBotAction): NewBotS
   switch (action.type) {
     case 'nameChanged':
       if (!editing) return state;
-      // why: the name's own refusal ("you already have a bot with this name")
-      // goes with the old name.
       return {
         ...state,
         name: action.value,

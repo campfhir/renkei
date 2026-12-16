@@ -1,6 +1,5 @@
 /**
- * why: a pure function over rectangles so the choice is testable without a DOM;
- * the hook beside it measures and re-measures as the page scrolls or resizes.
+ * why: a pure function over rectangles so the choice is testable without a DOM.
  *
  * vendor: iOS Safari keeps the window's height when the on-screen keyboard
  * opens and lets the keys cover the bottom of the page, so a box placed against
@@ -62,7 +61,6 @@ export function placeFloating(
   let placement: 'below' | 'above';
   if (prefer === 'below') placement = fitsBelow || !fitsAbove ? 'below' : 'above';
   else placement = fitsAbove || !fitsBelow ? 'above' : 'below';
-  // why: neither side fits whole, so take the roomier one.
   if (!fitsBelow && !fitsAbove) placement = roomBelow >= roomAbove ? 'below' : 'above';
   const top =
     placement === 'below'
@@ -82,9 +80,6 @@ export function placeFloating(
 }
 
 /**
- * why: measured once the box has rendered, so its own size is known, and again
- * whenever anything scrolls or the window resizes.
- *
  * invariant: null before the first measure. A caller renders the box invisibly
  * (`visibility: hidden`) until then so there is no flash at the wrong place.
  */

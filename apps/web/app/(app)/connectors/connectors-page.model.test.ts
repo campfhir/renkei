@@ -1,9 +1,3 @@
-/**
- * why: moved from e2e/connectors.spec.ts, which added Zoom and WebEx, watched
- * both sit under "Needs setup", connected Zoom and watched it move under
- * "Connected", then disconnected it and watched it move back.
- */
-
 import {
   atlassianProducts,
   suiteOf,

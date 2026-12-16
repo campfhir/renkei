@@ -497,10 +497,8 @@ export class AnthropicProvider implements LlmProvider {
       const text = await response.text().catch(() => '');
       return err(errorKindOf(response.status, text), {
         message: `Anthropic ${response.status}: ${text.slice(0, 500)}`,
-        // security: the full request, URL (query params included), headers and
-        // body, alongside a redacted summary of the body. WireRequestCause's
-        // doc says why the credential in `headers` is the one part a caller
-        // must mask before logging this.
+        // security: the credential in `headers` is the one part a caller must
+        // mask before logging this (WireRequestCause's doc says why).
         cause: { summary: summarizeWireRequest(url, body), url, headers, request: body },
       });
     }

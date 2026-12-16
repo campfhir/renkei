@@ -33,10 +33,6 @@ export function botTabs(): BotTabItem[] {
 /** why: an address written before a tab was renamed still names it the old way. */
 const OLD_TAB_NAMES: Record<string, BotTab> = { shared: 'team' };
 
-/**
- * why: an old link to "Shared with" (`?tab=shared`) opens Team, where
- * sharing is.
- */
 export function tabFromParam(param: string | null, tabs: BotTabItem[]): BotTab {
   const asked = param === null ? null : (OLD_TAB_NAMES[param] ?? param);
   return tabs.find((tab) => tab.id === asked)?.id ?? 'tasks';

@@ -257,7 +257,6 @@ export function greeting(now: Date, timeZone: string, name: string | null): stri
   return first && !/[@|:]/.test(first) ? `Your ${day}, ${first}` : `Your ${day}`;
 }
 
-/** why: the day is only worth drawing when the briefing was written today, where the person is. */
 export function dayShown(briefing: HomeBriefing | null, now: Date, timeZone: string): boolean {
   if (!briefing?.generatedAt) return false;
   const dayOf = (date: Date) =>

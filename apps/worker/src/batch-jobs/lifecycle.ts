@@ -1,10 +1,6 @@
 /**
- * why: a batch has two audiences beyond its own row, announced from one place
- * so they can never drift. The owner gets a notification row and, where
- * their Preferences ask for it, an Outlook mail or a WebEx note, gated by
- * `batchStarted`/`batchFinished`/`batchFailed`. Agents get a
- * `batch/job.started` or `batch/job.completed` domain event, which the
- * interactive worker's dispatch fans out to the owner's event triggers. That
+ * why: a batch has two audiences beyond its own row, its owner and agents,
+ * announced from one place so they can never drift. The agents' domain event
  * is how "OCR the folder overnight, then have an agent file what it produced
  * into OnBase" chains without polling: the completion event carries the
  * batch id, and the agent reads the staged documents out of the sandbox

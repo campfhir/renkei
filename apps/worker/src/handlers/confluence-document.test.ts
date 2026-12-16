@@ -54,7 +54,6 @@ describe('confluenceDocument', () => {
   });
 
   it('keeps the title when the body will not parse', () => {
-    // why: a broken body is not a reason to lose the page.
     expect(confluenceDocument('Runbook', 'not json')).toBe('# Runbook');
   });
 

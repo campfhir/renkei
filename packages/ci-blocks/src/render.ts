@@ -101,7 +101,6 @@ function checkUse(definition: BlockDefinition, use: BlockUse): string[] {
   return errors;
 }
 
-/** why: Bitbucket's own names are its own caches, so a block's cache of that name is suffixed. */
 export function bitbucketCacheName(name: string): string {
   return BITBUCKET_PREDEFINED_CACHES.has(name) ? `${name}-block` : name;
 }

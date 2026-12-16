@@ -298,7 +298,7 @@ async function latestSessionRoles(subject: string): Promise<string[]> {
 
 /**
  * why: the resumes are not awaited, the way a Send's turn runs behind its
- * response. The count of claimed turns is returned for the log and the tests.
+ * response.
  */
 export async function recoverOrphanedTurns(): Promise<number> {
   if (isShuttingDown()) return 0;
@@ -360,8 +360,6 @@ export function startTurnRecovery(intervalMs = RECOVERY_SWEEP_MS): () => void {
       // why: the worker that recorded something waiting to wake a code chat
       // subscribed to a pull request (lib/code/pr-wakes.ts) cannot open a turn.
       await firePendingPrWakes();
-      // why: a watch of a pull request that ran out with nothing arriving
-      // (lib/code/pr-expiry.ts) is ended, so none lasts for ever.
       await endExpiredPrWatches();
     } catch (error) {
       logger.error(

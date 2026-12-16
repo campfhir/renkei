@@ -59,7 +59,6 @@ export const TASK_TOOL_NAMES = {
   sleep: 'chat_sleep',
 } as const;
 
-/** why: the thread and the delegate tell these tools apart by name. */
 export function isTaskTool(name: string): boolean {
   return Object.values(TASK_TOOL_NAMES).some((tool) => tool === name);
 }

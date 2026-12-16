@@ -461,7 +461,6 @@ function LogsTail({
     return () => clearInterval(timer);
   }, [polling, read]);
 
-  // why: kept at the end while following, as a terminal would.
   useEffect(() => {
     if (follow && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
   }, [entries, follow]);

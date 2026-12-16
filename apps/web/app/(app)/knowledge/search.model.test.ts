@@ -304,7 +304,6 @@ describe('the document opened', () => {
     const labels = document?.fields.map((row) => row.label) ?? [];
     expect(labels).toEqual(expect.arrayContaining(['Project', 'Ticket', 'Status']));
     expect(labels).not.toContain('Source');
-    // why: what traces the result comes after what the document says of itself.
     expect(labels.slice(-2)).toEqual(['Reference', 'Match distance']);
   });
 

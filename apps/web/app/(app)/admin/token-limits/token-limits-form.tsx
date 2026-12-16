@@ -126,7 +126,6 @@ export function TokenLimitsForm({ initial }: { initial: TokenLimitsView }) {
   const people = visiblePeople(state);
   const orgProblem = orgLimitProblem(state);
   const zone = view.policy.timeZone;
-  // why: the stored zone is offered even if it is not on the browser's list.
   const zones = useMemo(
     () =>
       timeZoneOptions(

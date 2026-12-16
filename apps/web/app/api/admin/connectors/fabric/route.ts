@@ -1,7 +1,4 @@
 /**
- * why: a third Entra app, separate from Microsoft 365 and Entra Developer (see
- * lib/fabric-app.ts).
- *
  * security: GET reports presence only; secret values never leave the server.
  *
  * invariant: the scopes saved here are the org's ceiling, which a person
@@ -111,8 +108,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
 
   // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
-  // secret is merged with the stored one here and a settings-only save keeps
-  // it. A secret is required only when none is stored yet.
+  // secret is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(FABRIC_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

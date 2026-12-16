@@ -218,8 +218,6 @@ function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
  * example: `src/app.ts#L42C7`, the way a code space's replies are told to
  * name a file (lib/chat/file-links.ts), opens that place in the code pane.
  * Where no pane is there to open it in, it is the reference as text.
- *
- * security: every other link opens elsewhere and never carries a referrer.
  */
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
   const openFile = useOpenFileLink();

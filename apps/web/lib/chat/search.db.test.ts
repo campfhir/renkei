@@ -16,9 +16,6 @@ maybe('searchChatMessages', () => {
   let chatC = '';
   let chatOutside = '';
   let ids: string[] = [];
-  // why: each chat's rows are sealed under that chat's own key, the way the
-  // app writes them, and the search is handed the same ciphers the
-  // sidebar's viewer would get.
   const ciphers = new Map<string, ContentCipher>();
 
   const seal = (chatId: string, blocks: LlmContentBlock[]): string => {
@@ -47,8 +44,6 @@ maybe('searchChatMessages', () => {
 
   beforeAll(async () => {
     const store = getDataStore();
-    // why: the keys are minted in this process: it registers a delegate instance
-    // of its own and enrolls the person as their browser would.
     const instance = await registerTestInstance();
     instanceId = instance.id;
     await enrollTestPerson({

@@ -49,7 +49,6 @@ export async function chatBackground(
     getTaskWait(chatId, cipher),
     chatWatches(chatId),
   ]);
-  // why: the task list is only opened when a run names a task.
   const tasks = runs.some((run) => run.taskId) ? await listTasks(chatId, cipher) : [];
   const agents: BackgroundAgentView[] = runs.map((run) => {
     const task = run.taskId ? tasks.find((t) => t.id === run.taskId) : undefined;

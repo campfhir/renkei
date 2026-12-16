@@ -1037,11 +1037,6 @@ export async function readWorkspaceFile(
   }
 }
 
-/**
- * why: the write and the rename share this, since both can land a path under a
- * folder that is not there yet. The directories are owned like the file or
- * entry landing under them.
- */
 async function ensureParentDirs(
   path: string,
   root: string,
@@ -1253,12 +1248,6 @@ async function pruneUploadPartials(dir: string): Promise<void> {
   }
 }
 
-/**
- * why: the target of the trailing-`/` "New file" convention. It shares
- * `ensureParentDirs` with the write path above, so a nested `some/deep/dir/`
- * gets the same mkdir-p semantics a nested file path does. Idempotent when the
- * directory is already there.
- */
 export async function mkdirWorkspaceFile(
   dir: string,
   relativePath: string,

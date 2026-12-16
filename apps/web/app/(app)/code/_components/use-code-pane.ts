@@ -458,7 +458,6 @@ export function useCodePane({
     if (enabled) refresh();
   }, [refreshKey, enabled, refresh]);
 
-  // why: unsaved edits are lost with the page; say so on the way out.
   useEffect(() => {
     if (dirtyPaths.length === 0) return;
     const warn = (event: BeforeUnloadEvent) => {

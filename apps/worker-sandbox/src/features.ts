@@ -69,7 +69,6 @@ export const ALL_ORG_FEATURES: OrgSandboxFeatures = {
   scriptsAllowNetwork: true,
 };
 
-/** security: everything is off when the settings cannot be read. */
 export async function orgSandboxFeatures(): Promise<OrgSandboxFeatures> {
   const settings = await getOrgSettings();
   if (!settings.ok) return NO_ORG_FEATURES;

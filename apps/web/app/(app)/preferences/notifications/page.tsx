@@ -28,8 +28,6 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
     getDataStore()
       .personalAccount.ownedAgentNames(session.subject)
       .catch(() => []),
-    // why: the Deployments card is for someone with Bitbucket or GitHub
-    // connected.
     hasCodeHost(session.subject),
   ]);
   /*

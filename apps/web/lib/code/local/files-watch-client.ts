@@ -1,8 +1,7 @@
 /**
  * why: one subscription to the files watch (`…/files/watch`, files-watch.ts)
  * is shared by whatever on the page listens, the strip and the Files tab, so
- * the page holds one stream, not one per part. It opens with the first
- * listener and closes with the last.
+ * the page holds one stream, not one per part.
  */
 
 import { isRecord, isString, recordOrNull } from '@renkei/guards';
@@ -53,7 +52,6 @@ export function subscribeFilesWatch(spaceId: string, listener: Listener): () => 
     entry = created;
     open.set(spaceId, entry);
   } else if (entry.last !== undefined) {
-    // why: a listener that joins late hears the machine as it stands.
     listener({ type: 'machine', machine: entry.last });
   }
   entry.listeners.add(listener);

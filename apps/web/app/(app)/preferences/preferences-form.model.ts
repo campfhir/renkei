@@ -343,10 +343,6 @@ export function canSaveGroup(state: PreferencesState, group: NotificationGroup):
   return groupDirty(state, group) && state.groups[group] !== 'saving';
 }
 
-/**
- * why: nothing shows while there is nothing to save or report, so an
- * untouched card carries no button.
- */
 export function groupSaveView(
   state: PreferencesState,
   group: NotificationGroup

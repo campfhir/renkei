@@ -106,20 +106,12 @@ async function resolveWebexUserAccess(ref: GrantRef): Promise<WebexUserGrantAcce
   };
 }
 
-/**
- * why: by account id, because the all-spaces webhook handler has to turn a
- * delivery back into whose webhook it is and whose grant to act with.
- */
 export function resolveWebexUserAccessByAccount(
   accountId: string
 ): Promise<WebexUserGrantAccess | null> {
   return resolveWebexUserAccess({ provider: WEBEX_USER, accountId });
 }
 
-/**
- * why: by subject, because the reply handler knows the run's owner, not their
- * account id.
- */
 export function resolveWebexUserAccessBySubject(
   subject: string
 ): Promise<WebexUserGrantAccess | null> {

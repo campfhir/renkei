@@ -12,8 +12,6 @@ export function anchorId(prefix: string, name: string): string {
 }
 
 /**
- * why: smooth, unless the person asked for less motion.
- *
  * vendor: CSS's scroll-behavior cannot override a script's explicit `behavior`.
  */
 export function scrollMotion(): ScrollBehavior {

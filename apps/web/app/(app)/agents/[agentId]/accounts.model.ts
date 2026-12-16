@@ -52,7 +52,6 @@ export function reducer(state: AccountsState, action: AccountsAction): AccountsS
     case 'saved':
       return { ...state, saved: state.shown, saving: false };
     case 'failed':
-      // why: the change did not happen, so the boxes go back to what is stored.
       return { ...state, shown: state.saved, saving: false, error: action.message };
   }
 }

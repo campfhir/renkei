@@ -54,7 +54,6 @@ export interface EgressProxyDeps {
 const CONNECT_TIMEOUT_MS = 15_000;
 const IDLE_TIMEOUT_MS = 120_000;
 
-/** security: the browser may reach only the web ports and the unprivileged range. */
 function portAllowed(port: number): boolean {
   if (!Number.isInteger(port) || port <= 0 || port > 65535) return false;
   return port === 80 || port === 443 || port >= 1024;
@@ -94,8 +93,6 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
     }
   }
 
-  // security: an https origin is tunnelled only after its target is verified.
-  //
   // invariant: `head` is any bytes the client already sent past the CONNECT
   // line (a TLS ClientHello, typically); they belong upstream.
   function onConnect(request: IncomingMessage, clientSocket: Socket, head: Buffer): void {
@@ -137,9 +134,6 @@ export function startEgressProxy(deps: EgressProxyDeps = {}): Promise<EgressProx
   }
 
   // vendor: for plain http:// the browser sends the absolute URL.
-  //
-  // security: it is forwarded to the verified address, with the original
-  // Host header.
   function onRequest(request: IncomingMessage, response: ServerResponse): void {
     let url: URL;
     try {

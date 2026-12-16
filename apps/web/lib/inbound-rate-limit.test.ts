@@ -55,7 +55,6 @@ describe('checkInboundLimit', () => {
     const verdicts = Array.from({ length: 8 }, (_, i) =>
       checkInboundLimit('ep', requestFrom(`10.0.0.${i}`), RULES, now)
     );
-    // security: it still stops dead at the global limit of 5.
     expect(verdicts.filter((v) => v.allowed)).toHaveLength(5);
     expect(verdicts.slice(5).every((v) => !v.allowed)).toBe(true);
   });

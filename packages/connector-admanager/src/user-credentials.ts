@@ -2,8 +2,7 @@
  * security: a person's credential is sealed under THEIR key (`uenc1:`
  * through @renkei/user-keys, docs/user-encryption-keys-design.md) and
  * under nothing else. It belongs to the one person who connected, is never
- * shared, and is never under a deployment-wide key. The credential's shape
- * lives in credentials.ts.
+ * shared, and is never under a deployment-wide key.
  */
 
 import { openForSubject, sealForSubject, type SealError } from '@renkei/user-keys';

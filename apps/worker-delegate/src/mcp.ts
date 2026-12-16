@@ -276,7 +276,6 @@ export class McpPreparer {
     );
   }
 
-  /** security: an endpoint off the MCP server's own origin must be a public https address. */
   private async guard(server: McpServer, url: string): Promise<void> {
     if (sameOrigin(server.url, url)) return;
     try {

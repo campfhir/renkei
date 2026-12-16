@@ -14,7 +14,7 @@ export interface PathMention {
   start: number;
   /** invariant: what follows the sign, up to the caret. */
   query: string;
-  /** why: the caret, so the replacement knows where the query ends. */
+  /** invariant: the caret, so the replacement knows where the query ends. */
   end: number;
   /** invariant: opened with `#"`, so the spaces typed since are part of the path. */
   quoted: boolean;

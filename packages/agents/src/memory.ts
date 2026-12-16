@@ -1,7 +1,6 @@
 /**
  * why: compaction lives in the agents worker, because it needs the agent's
- * LLM. What is here is shared by the engine, the sweep, and the
- * owner-facing web views.
+ * LLM.
  *
  * security: content is SEALED. Every entry and the summary are `uenc1:`
  * envelopes under the agent owner's automation key
@@ -63,7 +62,6 @@ export interface AgentMemory {
   unavailable: KeyOpError | null;
 }
 
-/** why: the memory is sealed under the owner's automation key. */
 async function ownerSubjectOf(agentId: string): Promise<string | null> {
   const agent = await getDataStore().agents.find(agentId);
   return agent?.ownerSubject ?? null;

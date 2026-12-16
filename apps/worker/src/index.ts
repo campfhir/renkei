@@ -76,9 +76,8 @@ async function main(): Promise<void> {
       component: 'worker/loop',
     }
   );
-  // why: independent of the poll loop below; schedulePeriodicSweep's doc
-  // comment says why. Stopped only once event processing has wound down, so
-  // "stopped" in the log means everything actually stopped.
+  // why: stopped only once event processing has wound down, so "stopped" in
+  // the log means everything actually stopped.
   const stopSweeps = [
     // why: the provider-facing sweeps are list-then-create against external
     // systems, so with several worker replicas they run under an advisory lock:

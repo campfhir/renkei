@@ -58,7 +58,6 @@ export function chatMembersReducer(
     case 'changed':
       return { ...state, members: action.members, busy: null, error: null };
     case 'refused':
-      // why: the list stays as it was, since nothing was added or taken out.
       return { ...state, busy: null, error: action.message };
   }
 }

@@ -564,9 +564,6 @@ function nextRunOfRule(
 }
 
 /**
- * why: the original entry point, kept for callers that hold one rule and
- * for the builder's per-rule preview.
- *
  * invariant: strictly after `from`. Throws when the walk finds nothing,
  * which cannot happen without blackouts.
  */

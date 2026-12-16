@@ -1,8 +1,7 @@
 /**
  * why: a chat's title starts as its first message, trimmed to a sidebar line,
- * so it appears the instant the chat exists. The model then gives the chat
- * one better title beside the first reply (chat-title-tools.ts), and can
- * rename it later on the person's word.
+ * so it appears the instant the chat exists, before the model gives it a
+ * better one (chat-title-tools.ts).
  */
 
 export const TITLE_MAX_CHARS = 60;

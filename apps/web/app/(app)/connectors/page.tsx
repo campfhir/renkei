@@ -167,9 +167,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         }))
       : [];
 
-  // why: Mirth instances follow the same arrangement as file shares: an admin
-  // registers each server, and this person connects it with their own
-  // Mirth account right on the card. Every enabled instance is offered.
   const shownServers = (product: InstanceProduct) =>
     [...shown].some((key) => parseInstanceKey(key)?.product === product);
   const mirthRows = shownServers('mirth')
@@ -191,9 +188,6 @@ export default async function ConnectorsPage(): Promise<React.ReactNode> {
         }))
       : [];
 
-  // why: ADManager Plus instances follow the same arrangement as Mirth: an
-  // admin registers each server, and this person connects it with their
-  // own authtoken right on the card. Every enabled instance is offered.
   const admanagerRows = shownServers('admanager')
     ? await listAdManagerInstancesWithConnection(session.subject)
     : null;

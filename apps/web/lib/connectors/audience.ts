@@ -40,10 +40,6 @@ export function allowedKeys(
   return restrictedKeys(audiences).filter((key) => audiences[key].some((value) => held.has(value)));
 }
 
-/**
- * security: everything closed, returned when the rules or the identity could
- * not be read.
- */
 function closed(restricted?: string[]): AudienceResolution {
   return {
     restrictedConnectors: restricted ?? CONNECTOR_CATALOG.map((entry) => entry.capabilityKey),

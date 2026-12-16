@@ -1,7 +1,4 @@
 /**
- * vendor: Azure AD's preferred_username is accepted as the email when it looks
- * like an address.
- *
  * invariant: a token with no address yields no identity: recorded as absent,
  * never guessed.
  */

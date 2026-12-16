@@ -61,12 +61,6 @@ import {
 } from './composer.model';
 import { badgeClass, buttonClass, chipClass, iconButtonClass } from '@renkei/ui';
 
-/**
- * why: dictation puts what the person says into the box as text, to read
- * over, fix and send like anything typed. It is the lighter way to talk to
- * the chat; the immersive conversation is for anyone who wants the voice
- * read back.
- */
 export interface DictationSetup {
   /** invariant: when detecting, the language to fall back to. */
   locale: string;
@@ -162,11 +156,6 @@ export default function Composer({
    */
   modeControl?: ReactNode;
   voiceControl?: ReactNode;
-  /**
-   * why: the same speaker menu as a second level of the tools menu
-   * (composer-tools-menu.tsx), which stands in for the attach, prompt and
-   * speaker buttons in a narrow composer.
-   */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
   onVoiceOpen?: () => void;
   dictation?: DictationSetup | null;

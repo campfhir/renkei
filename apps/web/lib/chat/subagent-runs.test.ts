@@ -84,7 +84,6 @@ describe('createSubagentRecorder', () => {
     const failing = async () => {
       throw new Error('db down');
     };
-    // why: the run is written for real; its later writes fail, as a dropped connection would.
     registerDataStore({
       ...store,
       chatThreads: {

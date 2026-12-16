@@ -53,7 +53,6 @@ export function envSecretsKey(): Buffer | null {
   return cachedKey;
 }
 
-/** why: test-only: forgets the resolved key so a test can set the environment. */
 export function resetEnvSecretsKeyForTests(): void {
   cachedKey = undefined;
 }

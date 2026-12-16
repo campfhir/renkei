@@ -11,7 +11,7 @@ import type { SpaceView as SpaceViewData } from '@/lib/chat/space-view';
 import ChatPrBadge from '../../code/_components/chat-pr-badge';
 import IssueCards from '../../code/_components/issue-cards';
 
-/** why: only the first rows ask for a PR badge; the rest just don't show one. */
+/** invariant: only the first rows ask for a PR badge; the rest just don't show one. */
 const PR_BADGE_ROW_LIMIT = 10;
 /** why: a code space lists this many chats before "Show more", since the recent ones are the ones looked for. */
 const CHATS_SHOWN = 8;

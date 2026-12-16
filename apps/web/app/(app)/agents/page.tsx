@@ -59,7 +59,6 @@ export default async function AgentsPage({
   ];
   const liveCounts = await listLiveRunCounts(overviewAgents.map((agent) => agent.id));
   const overview = overviewOf(overviewAgents, liveCounts, Date.now());
-  // why: each card's status word comes from the same counts.
   const live = Object.fromEntries(
     overview.rows.map((row) => [
       row.agentId,

@@ -14,10 +14,6 @@
  * lockedHighRiskTools, which operators edit) waits for a person, and so
  * does a task from someone the bot is shared with on "ask me first"
  * (asked-by.ts).
- *
- * why: shared between the engine (which decides when a batch is staged)
- * and the web app (which tells owners what auto-accept will and will not
- * cover), so both answer from the same words.
  */
 
 import type { ActApprovalPolicy } from '@renkei/settings';

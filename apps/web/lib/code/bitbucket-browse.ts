@@ -122,9 +122,9 @@ export async function listRepositories(
 }
 
 /**
- * why: for the new-project form's "Create new repository" tab. The repository
- * starts private with no branches, and a pull request needs a destination, so
- * one initial commit on `main` is made here, the README the only file in it.
+ * why: the repository starts private with no branches, and a pull request
+ * needs a destination, so one initial commit on `main` is made here, the
+ * README the only file in it.
  *
  * vendor: Bitbucket's URL takes the slug, not the display name, so the slug
  * is derived from the name.
@@ -237,8 +237,6 @@ async function nodeOf(auth: BitbucketAuth, base: string, ref: string): Promise<s
 }
 
 /**
- * why: the tree a project page shows before anything is cloned.
- *
  * invariant: directories first, then files with sizes; a few pages at most.
  */
 export async function listSource(
@@ -325,8 +323,6 @@ export async function readReadme(
 const SOURCE_FILE_MAX_CHARS = 200_000;
 
 /**
- * why: what the code pane shows, read-only, before any chat has cloned.
- *
  * invariant: a file that is not text answers `binary`; a long one is cut and
  * says so.
  */

@@ -127,7 +127,6 @@ export interface ImportPreview {
   memories: number;
   chats: number;
   messages: number;
-  /** why: the first few, to show what was understood. */
   sampleMemories: string[];
   sampleChats: { title: string; messages: number }[];
   notes: string[];

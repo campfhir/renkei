@@ -80,8 +80,6 @@ export default function ServerManager() {
       dispatch({ type: 'saveFailed', error: saveError ?? 'The server was not saved.' });
       return;
     }
-    // why: the server is saved by now; its picture is a second step on its own
-    // route.
     const step = iconStep(draft);
     const iconError =
       step === 'upload' && pickedFile.current

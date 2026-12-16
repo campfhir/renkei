@@ -57,10 +57,6 @@ export default function RunActivitySection({ run }: { run: RunDetail }): React.R
                         : ''
                   }
                 >
-                  {/*
-                   * why: the identifier is on the title attribute and the
-                   * friendly name on the face, matching the tools page.
-                   */}
                   <span title={action.tool}>{friendlyToolName(action.tool, null)}</span>
                 </span>
                 {action.failed ? (

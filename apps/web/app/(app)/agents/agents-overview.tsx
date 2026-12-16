@@ -134,7 +134,6 @@ export default function AgentsOverview({
       </section>
     );
   }
-  // why: a short last page is padded to ten, so the pager holds its place.
   const fillers = Array.from({ length: fillerRows(page) }, (_, index) => index);
   return (
     <section aria-labelledby="agents-overview-heading" className="mb-6">

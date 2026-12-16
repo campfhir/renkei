@@ -341,12 +341,10 @@ describe('item handler', () => {
     store.claimItem.mockResolvedValue(item({ status: 'processing' }));
     getBatchJobKind.mockReturnValue({ runItem: jest.fn().mockResolvedValue({ ok: true }) });
 
-    // why: not the last item, so the store returns nothing and nothing is announced.
     store.recordItemOutcome.mockResolvedValueOnce(undefined);
     await handler(event('item', { batchJobId: 'batch-1', itemId: 'item-1' }));
     expect(announceBatchFinished).not.toHaveBeenCalled();
 
-    // why: the last item, so the store hands back the finalized row, announced once.
     const finished = batch({ status: 'succeeded', total: 2, succeeded: 2 });
     store.recordItemOutcome.mockResolvedValueOnce(finished);
     await handler(event('item', { batchJobId: 'batch-1', itemId: 'item-1' }));

@@ -218,7 +218,6 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
       if (id === undefined) return [];
       const reply: HostEffect = { type: 'post', message: { id, result: {} } };
       const text = joinedText(params?.content);
-      // why: a card that said nothing has nothing for the model.
       if (!text) return [reply];
       return [
         reply,

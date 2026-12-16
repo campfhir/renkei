@@ -54,11 +54,8 @@ export default function McpServerCard({ initial }: { initial: McpServerView }) {
     else dispatch({ type: 'refreshed', tools: data.tools, reveal });
   };
 
-  // why: an open server has no connect step to list its tools after, so the
-  // first look at the card asks it.
   useEffect(() => {
     if (listsOnFirstSight(initial)) void refresh(false);
-    // why: once per card, on mount only.
   }, []);
 
   const disconnect = async () => {

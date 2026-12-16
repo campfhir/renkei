@@ -377,7 +377,6 @@ function reachedText(result: CheckResponse): string {
     : `${reached} Nobody is offered this server until an admin signs in for the organization.`;
 }
 
-/** why: the tools are left out where there was no credential in place to ask with. */
 export function checkText(result: CheckResponse): string {
   if (!result.ok) return result.message ?? 'The server could not be checked.';
   const reached = reachedText(result);

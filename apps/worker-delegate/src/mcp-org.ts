@@ -213,7 +213,6 @@ export class OrgCredentials {
       .acquireRefreshLock(provider, LOCK_ACCOUNT, new Date())
       .catch(() => false);
     if (!held) {
-      // why: someone else is asking, so wait them out and use what they stored.
       await waitForLock(provider);
       const again = await this.read(server);
       if (!again.ok) return again;

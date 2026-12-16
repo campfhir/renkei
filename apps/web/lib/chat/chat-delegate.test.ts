@@ -146,7 +146,6 @@ describe('chat_delegate', () => {
       'task',
       'instructions',
       'maxSteps',
-      // why: these two are the chat's task list's (tasks/tools.ts): the task it works, and whether it works in the background.
       'task_id',
       'background',
     ]);

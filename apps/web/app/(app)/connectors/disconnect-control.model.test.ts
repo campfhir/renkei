@@ -1,8 +1,3 @@
-/**
- * why: moved from e2e/connectors.spec.ts ("Keep it" must not disconnect;
- * "Yes, disconnect" does).
- */
-
 import {
   confirmLabel,
   disconnectReducer,

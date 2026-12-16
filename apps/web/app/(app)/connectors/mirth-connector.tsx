@@ -1,9 +1,3 @@
-/**
- * why: this file owns the static heading; what is under it (`MirthList`) is a
- * client island, since it manages its own live connect/disconnect/permission
- * state.
- */
-
 import ConnectorIcon from '@/components/connector-icon';
 import ConnectorStatusBadge from '@/components/connector-status-badge';
 import { Badge } from '@renkei/ui';

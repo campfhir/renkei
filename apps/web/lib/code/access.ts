@@ -74,7 +74,6 @@ export function scopeOptionLabels(
     .map((option) => option.label);
 }
 
-/** why: pure, for the page and the route alike. */
 export function codeSpaceAccessOf(
   row: GrantScopes | undefined,
   provider: string = ATLASSIAN_BITBUCKET
@@ -99,10 +98,6 @@ export function codeSpaceAccessOf(
 
 /**
  * invariant: null when the person has not connected the host.
- *
- * why: for a page that stands on scopes beyond CODE_SPACE_SCOPES (a space's
- * Pipelines setup) and wants to say, in the Connectors page's words, what is
- * missing.
  */
 export async function grantScopes(
   subject: string,

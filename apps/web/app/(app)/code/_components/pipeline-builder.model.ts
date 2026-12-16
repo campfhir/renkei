@@ -281,7 +281,6 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
           withSteps(spec, action.part, (list) => [...list, step])
         ),
         picking: null,
-        // why: what still needs filling in is opened.
         selected: block.definition.inputs.some((input) => input.default === undefined)
           ? { part: action.part, index: steps.length }
           : null,

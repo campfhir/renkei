@@ -5,10 +5,6 @@
  * inputs (`trigger.<key>`) are what the attached triggers provide (an email
  * trigger provides subject/body/from; an API trigger whatever inputs its author
  * named), and are listed fenced as untrusted under "What triggered this run".
- *
- * why: the builder lists both beside the instructions so an author knows what
- * the agent will be handed, and the drafting prompt names them so the
- * instructions it writes refer to them.
  */
 
 export interface VariableDescriptor {

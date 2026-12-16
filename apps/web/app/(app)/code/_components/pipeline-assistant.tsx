@@ -53,7 +53,6 @@ export default function PipelineAssistant({
   const thread = useRef<HTMLOListElement>(null);
   const count = state.messages.length;
   useEffect(() => {
-    // why: the newest answer comes into view inside the panel's own scroll.
     const list = thread.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [count, state.busy]);

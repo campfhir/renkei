@@ -6,7 +6,6 @@ export interface CliBuild {
 }
 
 export interface Machine {
-  /** vendor: `navigator.userAgent`. */
   userAgent: string;
   /**
    * vendor: `navigator.userAgentData.architecture` where the browser gives

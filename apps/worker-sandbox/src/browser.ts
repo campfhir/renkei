@@ -101,7 +101,7 @@ export interface BrowserTarget {
   subject: string;
 }
 
-/** why: the test seam, the subset of a launched browser the session manager relies on. */
+/** why: the test seam. */
 export type LaunchBrowser = (proxyServer: string) => Promise<Browser>;
 
 /**
@@ -913,8 +913,6 @@ export class BrowserSessions {
             const amount = step.amount ?? BROWSER_SCROLL_DEFAULT_PX;
             await page.mouse.wheel(0, step.direction === 'up' ? -amount : amount);
           }
-          // why: smooth scrolling and lazy-loaded content need a beat before a
-          // snapshot reflects the new viewport.
           await page.waitForTimeout(SCROLL_SETTLE_MS);
         } catch (error) {
           if (error instanceof BrowserOpError) throw error;
@@ -969,7 +967,6 @@ export class BrowserSessions {
     return value;
   }
 
-  /** security: the https-only, public-address check every top-level navigation passes first. */
   private async publicUrl(raw: string): Promise<URL> {
     try {
       return await assertPublicHttpsUrl(raw);

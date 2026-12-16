@@ -109,7 +109,6 @@ export async function listExpiredServices(limit: number): Promise<StoredService[
   return (await services().listExpired(new Date(), limit)).map(toStored);
 }
 
-/** why: lets the sweep tell an orphaned container from a claimed one. */
 export async function listClaimedContainerIds(): Promise<Set<string>> {
   return new Set(await services().listClaimedContainerIds());
 }

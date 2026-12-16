@@ -1,8 +1,4 @@
 /**
- * why: the run goes in the background (Next's `after()`); the text is sealed
- * under the file's own key as it is for chat uploads, and the digest is written
- * from it, which is what search reads.
- *
  * invariant: progress is the run's start (artifacts.ocr_started_at), and the
  * estimate is built from the timings of runs that finished
  * (artifact-ocr-estimate.ts).

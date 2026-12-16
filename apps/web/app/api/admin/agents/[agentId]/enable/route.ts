@@ -1,8 +1,6 @@
 /**
- * why: the agent detail page's toggle needs the reverse of
- * disable/route.ts, so an admin who paused an agent (or is looking at one
- * an owner left off) can put it back. Audited the same way, because turning
- * someone else's automation on is just as much an act they will ask about.
+ * why: audited the same way as disable/route.ts, because turning someone
+ * else's automation on is just as much an act they will ask about.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

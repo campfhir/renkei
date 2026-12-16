@@ -1,9 +1,3 @@
-/**
- * why: the panel's rules are tested here; the browser spec
- * (knowledge-panel.spec.ts) keeps only that the panel renders real notes
- * and fits the page.
- */
-
 import {
   bulkRemoval,
   canSave,

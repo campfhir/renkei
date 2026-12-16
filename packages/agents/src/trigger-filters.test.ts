@@ -554,8 +554,6 @@ describe('negated filters', () => {
   });
 
   it('does not apply when the payload cannot be read', () => {
-    // why: unreadable data cannot establish an exclusion, so nothing is
-    // excluded.
     const fields = [except];
     const match = normalizeMatch(fields, { exceptSenders: ['builds@example.com'] });
     expect(matchesFilters(fields, match, {})).toBe(true);

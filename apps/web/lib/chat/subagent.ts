@@ -252,8 +252,6 @@ export interface SubagentRun {
 
 export async function runSubagent(run: SubagentRun): Promise<McpToolResult> {
   const controller = new AbortController();
-  // why: Stop on this one sub-agent (subagent-stops.ts) reaches it through
-  // this controller.
   const unwatch =
     run.context.chatId && run.context.toolUseId
       ? watchSubagentStop(run.context.chatId, run.context.toolUseId, controller)

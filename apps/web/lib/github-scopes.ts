@@ -99,7 +99,6 @@ export const DEFAULT_GITHUB_SCOPES = [
   ),
 ].join(' ');
 
-/** why: falls back to the defaults on drift, the same shape as usableAtlassianCeiling. */
 export function usableGitHubCeiling(stored: string | null | undefined): string[] {
   const known = new Set(ALL_GITHUB_SCOPES);
   const kept = (stored ?? '')

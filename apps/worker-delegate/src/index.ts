@@ -105,8 +105,7 @@ void runWorker({
         );
         process.exit(1);
       });
-    // why: the deployment's signing key is made on the first boot and read on
-    // every later one, so a browser can accept a new instance's key on its say-so.
+    // why: a browser can accept a new instance's key on the deployment's signing key's say-so.
     const signer = loadOrCreateSigningKey(encryptionKey, logger).catch((error: unknown) => {
       logger.error(
         'the delegate signing key could not be loaded; instance lists go unsigned until the next boot: {error}',

@@ -303,10 +303,7 @@ export interface ChatListItem {
   spaceId: string | null;
   /** invariant: null outside a space. */
   spaceName: string | null;
-  /**
-   * why: a chat in a code space is listed with a different mark than one in a
-   * chat space. Null outside one.
-   */
+  /** invariant: null outside a space. */
   spaceKind: 'chat' | 'code' | null;
   spaceLocal?: boolean;
 

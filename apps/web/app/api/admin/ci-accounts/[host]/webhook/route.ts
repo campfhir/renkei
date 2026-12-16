@@ -95,7 +95,6 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     );
   }
   const connector = read.val;
-  // why: the receiving route answers only for a connector that is switched on.
   if (!connector?.enabled) {
     return NextResponse.json(
       {

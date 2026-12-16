@@ -168,10 +168,8 @@ export default function CodePane({
     setShowList(false);
   };
 
-  // why: the tree renamed or deleted a file that happened to be open. The tab
-  // it was in no longer points at anything real, so close it (and for a rename,
-  // open the file at its new path in its place) rather than leaving a stale tab
-  // showing text that no longer lives there.
+  // why: a tab left on a path the tree renamed or deleted would show text that
+  // no longer lives there.
   const renamedOpen = (from: string, to: string) => {
     for (const tab of pane.tabs) {
       if (tab === from) {

@@ -174,8 +174,6 @@ export function reducer(state: ListState, action: ListAction): ListState {
             },
           };
         case 'error':
-          // why: the question was answered by a refusal, so it goes away with
-          // it.
           return { ...settled, confirmStart: null, error: action.answer.message };
         case 'started':
           return {
@@ -204,8 +202,6 @@ export function reducer(state: ListState, action: ListAction): ListState {
     case 'deleteSent':
       return { ...state, busy: action.agentId, error: null };
     case 'deleteAnswered':
-      // why: refused or done, the question is over. A refusal says why over
-      // the cards.
       return { ...state, busy: null, deleting: null, error: action.error };
   }
 }

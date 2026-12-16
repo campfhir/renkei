@@ -173,8 +173,6 @@ describe('loadSourceImage', () => {
 
   it('reads the picture back from this chat’s store, opened under the chat’s key and rebuilt from its pixels', async () => {
     listAttachmentsMock.mockResolvedValue([row({})]);
-    // why: an upload with something riding behind the pixels, sealed as the
-    // store holds it.
     const sealed = chatCipher.sealBytes(
       Buffer.concat([PNG, Buffer.from('<script>alert(1)</script>')])
     );

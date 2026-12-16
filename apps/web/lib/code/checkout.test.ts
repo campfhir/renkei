@@ -175,7 +175,6 @@ describe('startCheckoutPreparation', () => {
     expect(await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' })).toBeNull();
     expect(clone).not.toHaveBeenCalled();
     expect(worktree).not.toHaveBeenCalled();
-    // why: remembered: a second open asks the worker nothing.
     get.mockClear();
     expect(await startCheckoutPreparation({ chatId: 'c1', subject: 'alice' })).toBeNull();
     expect(get).not.toHaveBeenCalled();

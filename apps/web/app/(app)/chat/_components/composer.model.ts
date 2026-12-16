@@ -270,7 +270,6 @@ export function composerReducer<F extends NamedFile>(
     case 'promptsClosed':
       return { ...state, prompts: false };
     case 'questionOffered':
-      // why: as a library prompt does, below what is typed, never over it.
       return { ...state, text: insertPrompt(state.text, action.text) };
     case 'promptPicked':
       return {

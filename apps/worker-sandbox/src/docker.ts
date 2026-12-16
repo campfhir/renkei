@@ -69,7 +69,6 @@ export interface ContainerState {
 }
 
 export interface DockerEngine {
-  /** why: a liveness probe for the boot check. */
   version(): Promise<{ version: string; apiVersion: string }>;
   /** invariant: `tag` is a tag or a `sha256:` digest. */
   pullImage(

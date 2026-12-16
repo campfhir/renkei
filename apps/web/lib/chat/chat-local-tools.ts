@@ -56,25 +56,19 @@ export async function chatLocalTools(
       (await getDataStore().artifacts.listForSpace(context.spaceId)).length > 0);
   if (hasFiles) {
     tools.push(...attachmentTools());
-    // why: searching across them, keeping one for the space, sharing one
-    // (artifact-tools.ts) are the same acts the Artifacts pages offer.
     tools.push(...artifactTools({ inSpace: context.spaceId !== null }));
   }
-  // why: a summary and keywords for a file of this chat that got none as it
-  // was written: offered wherever a file can be here, now or by the end
-  // of the turn.
+  // why: offered wherever a file can be here, now or by the end of the turn.
   if (hasFiles || filesAllowed) tools.push(artifactDescribeTool());
   if (filesAllowed) {
-    // why: the two doors between the chat's files and the sandbox
-    // (sandbox-file-tools.ts): offered whenever the chat has the sandbox
-    // and the deployment runs one, whether or not the chat has files yet —
-    // a picture drawn or a document written THIS turn is a file to stage.
+    // why: offered whether or not the chat has files yet: a picture drawn or
+    // a document written THIS turn is a file to stage.
     const sandbox = toolConfig.connectors.includes('sandbox') && sandboxConfig() !== null;
     // why: where scripts run, chat_write_file says where a richer document comes from.
     const python = sandbox && (await sandboxScriptsServed().catch(() => false));
     tools.push(...fileTools({ python }));
     if (sandbox) tools.push(...sandboxFileTools());
-    // vendor: a picture comes from an image generation model, never a chat one;
+    // why: a picture comes from an image generation model, never a chat one;
     // without one in the org the tool is simply not offered. A failed
     // lookup costs the turn this one tool, not the turn.
     const [imageModels, imagePrefs] = await Promise.all([

@@ -1,8 +1,3 @@
-/**
- * why: shared across the Code pages' cards and detail pages instead of each
- * one carrying its own copy.
- */
-
 import type { ReactNode } from 'react';
 import { badgeToneClass } from '@renkei/ui';
 

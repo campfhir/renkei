@@ -342,7 +342,6 @@ describe('variable writes', () => {
       ok: true,
       variable: { uuid: '{v2}', key: 'NPM_TOKEN_2', secured: true, value: null },
     });
-    // why: the bare uuid was brace-wrapped and encoded; no `value` travelled.
     expect(calls[0].path).toBe(`${REPO}/pipelines_config/variables/%7Bv2%7D`);
     expect(calls[0].json).toEqual({ key: 'NPM_TOKEN_2', secured: true });
   });

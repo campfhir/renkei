@@ -162,7 +162,6 @@ describeDb('mcp/prepare', () => {
     const stored = await getServer(server.id);
     expect(stored.ok && stored.val?.clientId).toBe('registered-client');
     expect(stored.ok && stored.val?.oauth?.tokenEndpoint).toBe(`${AUTH}/token`);
-    // security: the secret is sealed, and only the delegate's key opens it.
     const sealed = await getSealedClientSecret(server.id);
     expect(sealed.ok && sealed.val).toBeTruthy();
     expect(sealed.ok && sealed.val && decrypt(sealed.val, key)).toMatchObject({
@@ -198,7 +197,6 @@ describeDb('mcp/prepare', () => {
     expect(answer.status).toBe(502);
     expect(answer.body).toMatchObject({ error: { type: 'DISCOVERY_FAILED' } });
     expect(JSON.stringify(answer.body)).toContain('private address');
-    // security: nothing is registered with a server the guard refused.
     expect(requests.some((r) => r.url === `${AUTH}/register`)).toBe(false);
   });
 

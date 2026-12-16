@@ -365,10 +365,6 @@ export class ServiceManager {
     return this.reconcile(row);
   }
 
-  /**
-   * why: `since` and `match` let a reader ask for the error it is after rather
-   * than everything.
-   */
   async logs(
     target: store.ServiceTarget,
     name: string,

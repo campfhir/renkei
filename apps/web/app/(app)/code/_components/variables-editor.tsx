@@ -508,7 +508,6 @@ function VariableRow({
           value={row.value}
           onChange={(event) => onValue(event.target.value)}
           disabled={busy || !canEdit || row.removed}
-          // why: a locked value is masked as it is typed, like a password.
           type={row.secured ? 'password' : 'text'}
           spellCheck={false}
           autoCapitalize="off"

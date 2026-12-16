@@ -407,10 +407,7 @@ function AddRow({
   );
 }
 
-/**
- * why: the dialog stays open so several can be added. One that is added leaves
- * the list.
- */
+/** why: the dialog stays open so several can be added. */
 function AddDialog({
   search,
   connectors,

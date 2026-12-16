@@ -27,7 +27,6 @@ import type { ActorFields } from '@renkei/db';
 const COMPONENT = 'worker/batch-jobs-schedule';
 const MAX_PER_PASS = 25;
 
-/** why: the same calendar overlay the agent schedule sweep applies; its comment says why. */
 async function calendarDatesOf(
   calendarId: string,
   schedule: { owner: ActorFields; scheduleId: string; name: string }

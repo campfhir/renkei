@@ -58,12 +58,11 @@ export default function BotTabs({ panels }: { panels: Record<BotTab, ReactNode> 
   useEffect(() => {
     if (tabForHash(window.location.hash, botTabs()) === tab) scrollToHash();
   }, [tab]);
-  // why: the tour's steps on a bot's history and on sharing point at their tabs.
   const tabAnchors: Partial<Record<BotTab, ReturnType<typeof useCoachAnchor>>> = {
     tasks: useCoachAnchor('agent-runs-card'),
     team: useCoachAnchor('agent-share'),
   };
-  // why: on a phone those tabs may be under More: the tour points at More then.
+  // why: on a phone a tab the tour points at may be under More: the tour points at More then.
   const moreAnchor = more.map((id) => tabAnchors[id]).find(Boolean);
 
   return (

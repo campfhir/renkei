@@ -43,7 +43,6 @@ export type ToolPermissionsAction =
 export function initToolPermissions(input: {
   prefs: ChatToolPermissionPrefs;
   locked?: string[];
-  /** why: the listed groups, so their reading tools are told apart. */
   groups?: ActToolGroup[];
 }): ToolPermissionsState {
   const reads = (input.groups ?? []).flatMap((group) =>
@@ -125,11 +124,7 @@ export function saveBody(state: ToolPermissionsState): ChatToolPermissionPrefs {
   return state.prefs;
 }
 
-/**
- * why: a shut fold still says where the decisions are.
- *
- * example: "1 allowed, 1 blocked", or "N ask" when nothing is decided.
- */
+/** example: "1 allowed, 1 blocked", or "N ask" when nothing is decided. */
 export function groupSummary(group: ActToolGroup, prefs: ChatToolPermissionPrefs): string {
   const acts = group.tools.filter((tool) => !tool.read);
   const allowed = acts.filter((tool) => ruleFor(prefs, tool.name) === 'allow').length;

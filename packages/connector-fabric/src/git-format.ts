@@ -7,10 +7,6 @@
  * `notebook-content.py` for a notebook in Fabric's source format,
  * `pipeline-content.json` for a data pipeline.
  *
- * why: Renkei writes these folders into a code project's branch and opens a
- * pull request; merging to an environment branch lets the pipeline's
- * "Fabric: deploy items" block publish them (packages/db migration 189).
- *
  * invariant: pure, no store, no network.
  */
 

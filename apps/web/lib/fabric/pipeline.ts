@@ -169,8 +169,6 @@ export interface FabricPipelinePlans {
 }
 
 /**
- * why: a pipeline file lives on a branch, so Fabric is set up branch by branch.
- *
  * invariant: an environment's branch is the one given, else the first assigned
  * to it. An environment the space does not have, or a branch not assigned to it
  * yet, is added to the space's environments. A string says why it cannot be.

@@ -480,7 +480,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, { pruned: await pruneOrphanResourceKeys() });
     },
 
-    // security: provider tokens never leave this process (grants.ts).
     'oauth/exchange': (body, response) => grants.exchange(body, response),
     'grant/commit': (body, response) => grants.commit(body, response),
     'grant/store': (body, response) => grants.store(body, response),

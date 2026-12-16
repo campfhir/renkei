@@ -49,8 +49,6 @@ const CLOSE_SUFFIX = `\n</${UNTRUSTED_TAG}>`;
 const ESCAPED_CLOSE = new RegExp(`<\\\\/(\\s*${UNTRUSTED_TAG})`, 'gi');
 
 /**
- * why: for showing a person what the model read.
- *
  * invariant: text that is not one whole block comes back as it is.
  */
 export function unfenceUntrusted(text: string): string {

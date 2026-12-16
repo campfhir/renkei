@@ -37,7 +37,6 @@ export async function getOrigin(request?: NextRequest): Promise<Result<string, '
   }
 
   if (!request) {
-    // why: no request to derive from and nothing configured.
     return ok('http://localhost:3000');
   }
 

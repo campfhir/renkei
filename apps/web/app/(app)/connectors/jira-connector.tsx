@@ -12,9 +12,8 @@ import {
 } from '@/lib/atlassian-scopes';
 
 /**
- * why: before connecting, the person may narrow the org's scope ceiling. The
- * authorize route enforces the subset server-side; this picker is the UI
- * over that rule.
+ * security: the authorize route enforces the subset of the org's scope
+ * ceiling server-side; this picker is the UI over that rule.
  *
  * why: connection state arrives as a prop from the page. It used to probe
  * `/api/mcp/status` client-side on mount, a "Checking…" flicker on every

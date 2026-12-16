@@ -102,7 +102,6 @@ const BUTTON_WORDS: Record<TransferAction, string> = {
   cancel: 'Cancel',
 };
 
-/** why: a failed transfer's resume reads as trying again. */
 export function actionLabel(action: TransferAction, status: TransferStatus): string {
   return action === 'resume' && status === 'failed' ? 'Try again' : BUTTON_WORDS[action];
 }

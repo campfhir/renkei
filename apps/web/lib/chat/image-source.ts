@@ -1,8 +1,4 @@
 /**
- * why: when the person's message builds on a picture ("make it bluer", "same
- * bear, but in winter"), the chat model, which can see the conversation, says
- * so with `sourceImage`: a file's name in this chat, or "last".
- *
  * security: the file is rebuilt through the same validators as anything else
  * that comes from outside before it goes to the image model, so a user's upload
  * loses its metadata too. Only this chat's files are searched: nothing from

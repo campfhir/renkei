@@ -5,7 +5,6 @@ jest.mock('@renkei/sandbox-client', () => ({
   sbWriteFile: jest.fn(),
 }));
 jest.mock('@renkei/blob-store', () => ({ resolveTenantBlobStore: jest.fn() }));
-// why: the rows are faked, but the read of their bytes is the real one, over the faked store.
 jest.mock('./attachments', () => ({
   ...jest.requireActual<typeof import('./attachments')>('./attachments'),
   listAttachments: jest.fn(),

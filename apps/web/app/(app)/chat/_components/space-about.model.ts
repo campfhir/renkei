@@ -169,7 +169,6 @@ export function aboutReducer(state: AboutState, action: AboutAction): AboutState
         },
       };
     case 'refineClosed':
-      // why: closing keeps the roster and the chosen model for the next time.
       return {
         ...state,
         refine: { ...closedRefine, models: state.refine.models, modelId: state.refine.modelId },

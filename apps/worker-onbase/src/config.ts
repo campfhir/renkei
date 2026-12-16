@@ -53,10 +53,6 @@ export function parseHttpUrl(value: unknown, allowInsecureHttp: boolean): string
   return url.origin + url.pathname.replace(/\/+$/, '');
 }
 
-/**
- * why: both rows have the identical shape, so this one function and one
- * `OnBaseTenantConfig` type serve either `connector`.
- */
 export async function resolveOnBaseConfig(
   encryptionKey: Buffer,
   connector: string = ONBASE_CONNECTOR

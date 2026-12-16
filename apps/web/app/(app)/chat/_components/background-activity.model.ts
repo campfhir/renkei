@@ -97,7 +97,6 @@ export function backgroundReducer(
         sleep: action.view.sleep,
         watches: action.view.watches,
       };
-      // why: everything it showed has ended, so the panel goes with it.
       return next.open && !hasRows(next) ? close(next) : next;
     }
     case 'seenRestored':

@@ -41,7 +41,6 @@ export interface CheckJobsOptions {
   timeoutMs?: number;
   newId: () => string;
   now?: () => Date;
-  /** why: so each step is also a log line. */
   onStep?: (job: CheckJobView, text: string) => void;
   onEnd?: (job: CheckJobView) => void;
 }

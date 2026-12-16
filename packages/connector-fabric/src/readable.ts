@@ -1,8 +1,3 @@
-/**
- * why: for a model reading a definition through a tool and for the web page's
- * summary line. The raw part stays available beside it.
- */
-
 import { asRecord, isRecord } from '@renkei/guards';
 
 export interface NotebookCell {

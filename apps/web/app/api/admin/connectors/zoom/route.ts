@@ -106,10 +106,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
 
   // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
-  // secret is merged with the stored one here and a settings-only save keeps
-  // it. clientSecret is required only when none is stored yet. secretToken
-  // stays optional overall, but blank means keep the stored token, not clear
-  // it.
+  // secret is merged with the stored one here and a settings-only save keeps it.
+  // secretToken stays optional overall, but blank means keep the stored token,
+  // not clear it.
   const existing = await getConnectorConfig(ZOOM_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

@@ -18,7 +18,6 @@ function edits(a: string[], b: string[]): Op[] | null {
   const m = b.length;
   const max = n + m;
   if (n > MAX_LINES || m > MAX_LINES) return null;
-  // why: Myers, with the V arrays of every step kept for the backtrack.
   const offset = max;
   const trace: Int32Array[] = [];
   let v = new Int32Array(2 * max + 2);

@@ -95,8 +95,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
 
   // why: a blank field keeps the stored token and the identity recorded with
-  // it, so an enable/disable save loses neither. A token is required only when
-  // none is stored yet.
+  // it, so an enable/disable save loses neither.
   const existing = await getConnectorConfig(WEBEX_BOT_CONNECTOR, keyResult.val);
   const stored = existing.ok ? existing.val : null;
   let token = stored?.secrets.botToken ?? '';

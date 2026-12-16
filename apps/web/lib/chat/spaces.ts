@@ -137,8 +137,6 @@ export async function createSpace(input: {
         }
       : {}),
   });
-  // why: the space's instructions, memory and files are sealed under its own
-  // key, wrapped for its owner (chat-keys.ts).
   const key = await createKey('space', { id, ownerSubject: input.ownerSubject });
   if (input.instructions) {
     const sealed = key ? sealText(input.instructions, resourceCipher(key)) : null;

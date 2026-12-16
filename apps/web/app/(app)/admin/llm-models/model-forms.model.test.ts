@@ -1,8 +1,3 @@
-/**
- * why: the rules are tested here; the browser spec (e2e/llm-models.spec.ts)
- * keeps one walk of the page end to end.
- */
-
 import {
   borrowFromId,
   canList,

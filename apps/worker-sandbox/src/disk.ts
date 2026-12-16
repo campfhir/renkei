@@ -51,9 +51,7 @@ function resolvePath(storageKey: string): string {
   return join(dataRoot, storageKey);
 }
 
-/** security: this process's alone. */
 const DIR_MODE = 0o700;
-/** security: this process's alone. */
 const FILE_MODE = 0o600;
 
 export async function ensureDataRoot(): Promise<void> {

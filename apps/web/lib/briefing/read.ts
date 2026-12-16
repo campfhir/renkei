@@ -87,7 +87,6 @@ export async function briefingsAllowed(): Promise<boolean> {
 
 export async function readBriefing(subject: string, now: Date = new Date()): Promise<BriefingView> {
   const prefs = await getBriefingPrefs(subject, { fresh: true });
-  // why: off for them, or for everyone: Home is the chat box either way.
   if (!prefs.enabled || !(await briefingsAllowed())) {
     return {
       enabled: false,

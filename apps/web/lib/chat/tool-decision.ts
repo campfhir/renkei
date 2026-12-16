@@ -1,8 +1,7 @@
 /**
- * why: the whole rule in one place, with no database. A turn builds the
- * layers once (start-turn.ts) and the runner asks this for every call
- * (turn-runner.ts); the Tools dialog and the space's settings word their rows
- * from the same layers.
+ * why: the whole rule in one place, with no database, so the runner
+ * (turn-runner.ts), the Tools dialog and the space's settings all decide
+ * and word their rows from the same layers.
  *
  * invariant: a chat is one of three kinds of session, and the person's own
  * lists are kept per kind: an ordinary chat, a chat space's chat, a code

@@ -93,8 +93,6 @@ export default function VoiceWave({
       // why: a meter: quick to rise, slower to fall.
       const wanted = Math.min(1, Math.max(0, target));
       smoothed += (wanted - smoothed) * (wanted > smoothed ? 0.35 : 0.08);
-      // why: with no sound the wave idles: quickly while thinking, barely at
-      // all when idle.
       const idle = currentTone === 'thinking' ? 0.14 : currentTone === 'idle' ? 0.05 : 0.08;
       const amplitude = idle + smoothed * 0.9;
       const speed = reduceMotion
@@ -121,7 +119,6 @@ export default function VoiceWave({
         context.beginPath();
         for (let x = 0; x <= width; x += 2) {
           const t = x / width;
-          // why: feathered ends: the wave tapers to nothing at both edges.
           const envelope = Math.sin(Math.PI * t) ** 1.4;
           const y =
             middle +

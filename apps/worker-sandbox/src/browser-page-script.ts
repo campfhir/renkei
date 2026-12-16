@@ -349,7 +349,6 @@ export function collectSnapshotInPage(
     }
 
     if (!el.querySelector(STRUCTURE_SELECTOR)) {
-      // why: nothing inside is reported on its own, so the subtree is read as text, a line per visual line.
       pushText(el instanceof HTMLElement ? el.innerText : el.textContent);
       return;
     }

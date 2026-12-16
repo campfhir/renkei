@@ -65,7 +65,6 @@ export async function sendJsonFull<T = unknown>(
   url: string,
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   body?: unknown,
-  /** why: lets the request outlive the page (an unload-time save). */
   keepalive = false
 ): Promise<{ data: T | null; status: number; error: string | null }> {
   try {

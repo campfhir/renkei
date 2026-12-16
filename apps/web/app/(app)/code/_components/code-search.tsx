@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * why: a small client island over a server-rendered page. It only writes the
- * text into the URL (?q=), debounced, which also sends the list back to its
- * first page; the filtering is code-index.model.ts's, on the server.
- */
-
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { codeIndexHref } from './code-index.model';

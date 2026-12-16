@@ -37,9 +37,8 @@ export interface KeyStatusView {
   automationUntil: string | null;
   automationDays: number;
   /**
-   * security: devices asking for the key, for an enrolled device to approve
-   * by typing the code the asking device shows. The code itself is never
-   * listed.
+   * security: the code the asking device shows is never listed; an enrolled
+   * device approves by typing it.
    */
   pendingDevices: { id: string; createdAt: string; userAgent: string | null }[];
   unavailable: boolean;

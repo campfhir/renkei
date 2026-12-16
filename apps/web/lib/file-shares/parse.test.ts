@@ -1,8 +1,6 @@
 /**
  * security: these parsers are the server-side validation the UI preview merely
- * mirrors. Windows spellings normalize, traversal never survives, a partial
- * credential is an error rather than a guess, and delete exposure never
- * survives without write.
+ * mirrors.
  */
 
 import { parseConnectPayload, parseExposurePayload, parseSharePayload } from './parse';

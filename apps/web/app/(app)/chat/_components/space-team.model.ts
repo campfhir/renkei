@@ -43,7 +43,6 @@ export function spaceTeamReducer(state: SpaceTeamState, action: SpaceTeamAction)
     case 'changePressed':
       return { ...state, busy: action.agentId, error: null };
     case 'changed':
-      // why: an agent added closes the picker; a removal leaves it as it was.
       return {
         ...state,
         team: action.team,

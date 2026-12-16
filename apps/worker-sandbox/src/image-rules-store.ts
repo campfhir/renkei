@@ -102,7 +102,6 @@ export async function restoreDefaultImageRules(): Promise<number> {
   );
 }
 
-/** why: the same key the env secrets need. */
 export function registrySecretsKey(): Buffer | null {
   return envSecretsKey();
 }

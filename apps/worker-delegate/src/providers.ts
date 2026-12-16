@@ -64,7 +64,7 @@ export interface ProviderSpec {
   connector: string;
   /** invariant: null when a worker does the exchange (OnBase), or the endpoint varies (`tokenEndpointFor`). */
   tokenEndpoint: string | null;
-  /** security: the hostnames a request may carry this provider's token to. A leading dot allows subdomains. */
+  /** invariant: the hostnames a request may carry this provider's token to. A leading dot allows subdomains. */
   hosts: readonly string[];
   /**
    * invariant: more hosts, for a provider whose API lives on the customer's
@@ -396,7 +396,6 @@ export const STAND_IN_ENV: Readonly<Record<string, readonly string[]>> = {
   [ATLASSIAN_CONFLUENCE]: ['ATLASSIAN_API_BASE_URL'],
   [ATLASSIAN_ADMIN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_ADMIN_API_BASE_URL'],
   [ATLASSIAN_JSM]: ['ATLASSIAN_API_BASE_URL'],
-  // why: the Automation API's stand-in (apps/web/lib/mcp-tools/jira-admin/automation-client.ts).
   [ATLASSIAN_ADMIN_TOKEN]: ['ATLASSIAN_API_BASE_URL', 'JIRA_AUTOMATION_API_BASE_URL'],
   // why: Graph (@renkei/connector-microsoft's GRAPH_BASE_URL), which Entra
   // Developer reads too unless it has a stand-in of its own.

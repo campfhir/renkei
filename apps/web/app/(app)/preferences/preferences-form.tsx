@@ -285,10 +285,6 @@ export default function PreferencesForm({
     });
   }, []);
 
-  /*
-    why: turning the switch on is the moment permission is normally asked for,
-    and the moment this device subscribes and tells the server.
-  */
   async function toggleDesktop(on: boolean) {
     if (!on) {
       dispatch({ type: 'desktopOff' });

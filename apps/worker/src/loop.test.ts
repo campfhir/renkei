@@ -108,7 +108,6 @@ describe('createEventLoop.run', () => {
     }
     loop.stop();
     await running;
-    // why: it kept claiming after the thrown claim, so the error was contained.
     expect(claims).toBeGreaterThan(3);
   });
 });

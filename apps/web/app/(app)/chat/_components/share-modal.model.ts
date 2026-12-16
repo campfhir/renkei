@@ -96,7 +96,6 @@ export function shareReducer(state: ShareState, action: ShareAction): ShareState
     case 'sent':
       return { ...state, busy: true, error: action.clearsError ? null : state.error };
     case 'shared':
-      // why: the fields are cleared, ready for the next person.
       return { ...state, busy: false, chosen: null, query: '', expiresAt: '' };
     case 'revoked':
       return { ...state, busy: false, error: action.error ?? state.error };

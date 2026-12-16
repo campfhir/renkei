@@ -30,9 +30,8 @@ export function cleanTaskTitle(text: unknown): string | null {
     .find((part) => part !== '');
   if (!line) return null;
   if (line.length <= TASK_TITLE_MAX_CHARS) return line;
-  // why: room is left for the "…", then the cut goes back to the last whole
-  // word. One very long word (a pasted address) has no such place and is cut
-  // where the room ends.
+  // why: room is left for the "…". One very long word (a pasted address) has
+  // no whole word to cut back to and is cut where the room ends.
   const room = line.slice(0, TASK_TITLE_MAX_CHARS - 1);
   const endsOnWord = line[room.length] === ' ';
   const lastSpace = room.lastIndexOf(' ');

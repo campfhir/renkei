@@ -31,10 +31,6 @@ import { OpenAiResponsesProvider } from './openai-responses';
 const REQUEST_TIMEOUT_MS = 20_000;
 const TEST_PROMPT = 'Reply with only the single word: ok';
 const MAX_TOKENS = 16;
-/**
- * why: present so the test exercises the same tools-in-the-request shape a real
- * chat turn always sends (see the module doc).
- */
 const TEST_TOOL: LlmToolDef = {
   name: 'test_tool',
   description: 'Unused — present only to verify the model accepts tool definitions.',
@@ -86,9 +82,6 @@ export async function testLlmConnection(
     case 'anthropic':
       provider = new AnthropicProvider(shared);
       break;
-    // why: the same rule as buildProvider() in resolve.ts: the OpenAI-spec
-    // dialect covers OpenAI, Azure AI Foundry's v1 surface and self-hosted
-    // gateways, and 'responses' picks the Responses API adapter instead.
     case 'openai':
       provider =
         config.apiSurface === 'responses'

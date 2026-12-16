@@ -8,11 +8,6 @@ import ToggleControl from './toggle-control';
 import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { WEBEX_SCOPE_GROUPS, WEBEX_USER_SCOPE_OPTIONS } from '@/lib/webex-scopes';
 
-/**
- * why: the connect/reconnect scope picker and the disconnect confirmation are
- * the only pieces that need a client; everything else here is static given
- * the server-known `connected`/`displayName`/`allSpaces`.
- */
 export default function WebexUserConnector({
   connected,
   displayName,

@@ -72,7 +72,6 @@ interface CacheEntry {
 
 const cache = new Map<string, CacheEntry>();
 
-/** why: a test hook, and the admin routes' invalidation on config writes. */
 export function invalidateLlmCache(): void {
   cache.clear();
 }
@@ -166,7 +165,6 @@ function buildProvider(row: ModelRow, apiKey: string): Result<LlmProvider, Resol
   }
 }
 
-/** security: decrypted with the deployment key at the moment of use. */
 function apiKeyOf(row: ModelRow): Result<string, ResolveLlmError> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) return err('CONFIG_ERROR' as const, { message: 'Encryption key missing' });

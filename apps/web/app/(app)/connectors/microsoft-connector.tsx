@@ -13,10 +13,6 @@ import MicrosoftConnectBody from './microsoft-connect-body';
  * that product's scopes, and approving a SharePoint tweak would silently
  * revoke mail, calendar and files, with no error, just tools missing from
  * the list afterwards.
- *
- * why: this component owns only the header and description, which depend on
- * nothing a click changes, so it stays a server component. The live state
- * is in `MicrosoftConnectBody`, a client island.
  */
 export default function MicrosoftConnector({
   connected,
