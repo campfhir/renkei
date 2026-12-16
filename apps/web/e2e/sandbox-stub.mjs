@@ -4288,6 +4288,40 @@ const server = createServer((request, response) => {
     if (/^\/github\/repos\/acme\/actions-demo-[^/]+\//.test(url.pathname)) {
       return handleGitHubActions(request, url, response);
     }
+    // `acme/local-origin-*`: the repository a local folder pushes to, as
+    // the person's own account reads it (local-code-space.spec.ts) — one
+    // pull request open from main, and main's CI run, passed.
+    const localOrigin = /^\/github\/repos\/(acme\/local-origin-[^/]+)\/(pulls|actions\/runs)$/.exec(
+      url.pathname
+    );
+    if (request.method === 'GET' && localOrigin) {
+      if (localOrigin[2] === 'pulls') {
+        return json(response, 200, [
+          {
+            number: 7,
+            title: 'Greet the reader',
+            state: 'open',
+            draft: false,
+            head: { ref: 'main', sha: 'c0ffee0123456789' },
+            base: { ref: 'release' },
+            user: { login: 'ada' },
+            updated_at: '2026-12-01T00:00:00Z',
+          },
+        ]);
+      }
+      return json(response, 200, {
+        total_count: 1,
+        workflow_runs: [
+          {
+            id: 31,
+            status: 'completed',
+            conclusion: 'success',
+            head_branch: 'main',
+            run_started_at: '2026-12-01T00:00:00Z',
+          },
+        ],
+      });
+    }
     return error(response, 404, 'not_found');
   }
   // Jira administration's option endpoints, for applying change requests.

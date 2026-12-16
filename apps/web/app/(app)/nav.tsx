@@ -35,6 +35,8 @@ interface NavProps {
   userName: string;
   userEmail: string | null;
   isOperator: boolean;
+  /** Bitbucket or GitHub is connected: the column offers Code. */
+  hasCodeHost: boolean;
   /** The person's chats, for the Chat section's list; null when the database is down. */
   chats: ChatSidebarData | null;
   /** Version + commit hash for display in sidebar. */
@@ -63,6 +65,7 @@ export default function AppNav({
   userName,
   userEmail,
   isOperator,
+  hasCodeHost,
   chats,
   version,
   children,
@@ -164,8 +167,11 @@ export default function AppNav({
   // The column carries the places a person works; what they configure
   // for themselves is behind their avatar, and what they run for the
   // organization is the Organization page.
-  const facts: NavFacts = useMemo(() => ({ isOperator, toursEnabled }), [isOperator, toursEnabled]);
-  const places = columnPlaces();
+  const facts: NavFacts = useMemo(
+    () => ({ isOperator, toursEnabled, hasCodeHost }),
+    [isOperator, toursEnabled, hasCodeHost]
+  );
+  const places = columnPlaces(facts);
 
   // A step that spotlights something in the menu needs the menu on screen.
   // On a phone the drawer opens for it; on a wide screen a column the

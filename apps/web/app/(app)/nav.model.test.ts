@@ -11,14 +11,15 @@ import {
 const PERSON: NavFacts = {
   isOperator: false,
   toursEnabled: false,
+  hasCodeHost: true,
 };
 const OPERATOR: NavFacts = { ...PERSON, isOperator: true };
 
 const labels = (places: NavPlace[]) => places.map((place) => place.label);
-const column = () => labels(columnPlaces());
+const column = (facts: NavFacts = PERSON) => labels(columnPlaces(facts));
 const account = (facts: NavFacts) => accountPlaces(facts).map(labels);
 const place = (label: string) => {
-  const found = columnPlaces().find((row) => row.label === label);
+  const found = columnPlaces(PERSON).find((row) => row.label === label);
   if (!found) throw new Error(`no ${label} row`);
   return found;
 };
@@ -26,6 +27,12 @@ const place = (label: string) => {
 describe('the column', () => {
   it('is six places for a person, in one list', () => {
     expect(column()).toEqual(['Home', 'New chat', 'Bots', 'Library', 'Projects', 'Spaces', 'Code']);
+  });
+
+  it('has no Code for someone with neither Bitbucket nor GitHub connected, and the search finds none', () => {
+    const without = { ...PERSON, hasCodeHost: false };
+    expect(column(without)).not.toContain('Code');
+    expect(searchPlaces(without).map((row) => row.href)).not.toContain('/code');
   });
 });
 

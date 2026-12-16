@@ -79,6 +79,8 @@ import {
   refusedForRunningTurn,
   refusedForMachineOffline,
   machineAwayNotice,
+  filesWatchRereads,
+  resumeCommand,
   sendWaits,
   type LocalMachine,
   machineOf,
@@ -123,6 +125,10 @@ import { useElementWidth } from '@/lib/use-element-width';
 import { sendJsonFull } from '@/lib/fetch-json';
 import type { ChatNote } from '@/lib/code/note-text';
 import CodePane from '../../code/_components/code-pane';
+import type { WatchedMachine } from '@/lib/code/local/files-watch';
+import { subscribeFilesWatch } from '@/lib/code/local/files-watch-client';
+import { codeSpaceUrl } from '@/lib/code/urls';
+import LocalMachineHeading from '../../code/_components/local-machine-heading';
 import { codeRatioFor, paneLayoutFor } from '../../code/_components/pane-layout.model';
 import { useCodePane } from '../../code/_components/use-code-pane';
 import { FileLinkProvider } from '@/components/file-link-context';
@@ -456,9 +462,13 @@ export default function ChatThread({
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
   // The code pane's layout: beside the chat, or the Code tab.
-  // A local code space has no checkout here: no code pane, none of its panels.
+  // A local code space has no checkout here: none of the code pane's
+  // panels; its pane is the folder on the person's machine instead.
   const codeSpaceId =
     chat.spaceKind === 'code' && !chat.local && chat.spaceId ? chat.spaceId : null;
+  const localSpaceId =
+    chat.spaceKind === 'code' && chat.local && chat.spaceId ? chat.spaceId : null;
+  const paneSpaceId = codeSpaceId ?? localSpaceId;
   const paneMode = paneLayoutFor(frameWidth);
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');
@@ -466,14 +476,14 @@ export default function ChatThread({
   // The chat keeps its minimum width however the saved ratio and the window fall.
   const codeRatio = codeRatioFor(ratio, frameWidth);
   useEffect(() => {
-    if (!codeSpaceId) return;
+    if (!paneSpaceId) return;
     try {
       setPaneOpen(localStorage.getItem(PANE_OPEN_KEY) !== 'closed');
     } catch {
       // Left open.
     }
     setRatio(readRatio());
-  }, [codeSpaceId]);
+  }, [paneSpaceId]);
   const togglePane = useCallback(() => {
     setPaneOpen((open) => {
       try {
@@ -485,7 +495,7 @@ export default function ChatThread({
     });
   }, []);
   const paneVisible =
-    codeSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
+    paneSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
   // Bumped when a turn ends: the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
@@ -495,7 +505,7 @@ export default function ChatThread({
   const runningRef = useRef(false);
   const postNote = useCallback(
     async (note: ChatNote) => {
-      if (!codeSpaceId) return;
+      if (!paneSpaceId) return;
       if (runningRef.current) {
         pendingNotes.current.push(note);
         return;
@@ -508,16 +518,30 @@ export default function ChatThread({
       if (result.data?.message) dispatch({ type: 'row', message: result.data.message });
       else if (result.status === 409) pendingNotes.current.push(note);
     },
-    [codeSpaceId, chat.id]
+    [paneSpaceId, chat.id]
   );
   const pane = useCodePane({
-    spaceId: codeSpaceId,
+    spaceId: localSpaceId && !isOwner ? null : paneSpaceId,
+    local: localSpaceId !== null,
     chatId: chat.id,
     enabled: paneVisible,
     refreshKey: checkoutVersion,
     onNote: (note) => void postNote(note),
   });
   const chatPaths = useMemo(() => chatWrittenPaths(state.messages), [state.messages]);
+  // A local chat's folder, as its machine says: which machine and folder
+  // (over the pane's tree), and when to read it all again.
+  const [watchedMachine, setWatchedMachine] = useState<WatchedMachine | null>(null);
+  useEffect(() => {
+    if (!localSpaceId || !isOwner) return;
+    let connected: boolean | undefined;
+    return subscribeFilesWatch(localSpaceId, (event) => {
+      if (event.type === 'machine') setWatchedMachine(event.machine);
+      const next = filesWatchRereads(connected, event);
+      connected = next.connected;
+      if (next.reread) bumpCheckout();
+    });
+  }, [localSpaceId, isOwner, bumpCheckout]);
   const openPaneFile = pane.open;
   const openInPane = useCallback(
     (path: string) => {
@@ -1238,8 +1262,10 @@ export default function ChatThread({
             onShowCommit: (sha: string) => openCommit(sha),
             onOpenFile: openInPane,
           }
-        : null,
-    [codeSpaceId, openCommit, openInPane]
+        : localSpaceId && isOwner
+          ? { onOpenFile: openInPane }
+          : null,
+    [codeSpaceId, localSpaceId, isOwner, openCommit, openInPane]
   );
   // A sub-agent's transcript, open from its card — in any chat, since any
   // chat may delegate (code_delegate over a checkout, chat_delegate over
@@ -1411,6 +1437,31 @@ export default function ChatThread({
       onAsk={isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null}
       onClose={togglePane}
     />
+  ) : localSpaceId && isOwner ? (
+    <CodePane
+      spaceId={localSpaceId}
+      chatId={chat.id}
+      local
+      railTop={
+        <LocalMachineHeading
+          machine={watchedMachine}
+          resumeCommand={resumeCommand(chat.id)}
+          originUrl={`${codeSpaceUrl(localSpaceId, chat.id, { local: true })}/origin`}
+          refreshKey={checkoutVersion}
+        />
+      }
+      pane={pane}
+      layout={paneMode === 'tabs' ? 'tab' : 'split'}
+      touch={touch}
+      canEdit={isOwner}
+      chatPaths={chatPaths}
+      personName={null}
+      refreshKey={checkoutVersion}
+      backHref={paneMode === 'split' ? backHref : null}
+      onNote={(note) => void postNote(note)}
+      onAsk={isOwner && !running && !sending ? (text) => submit({ text, attachments: [] }) : null}
+      onClose={togglePane}
+    />
   ) : null;
   const canRetry =
     isOwner &&
@@ -1419,7 +1470,7 @@ export default function ChatThread({
     (lastTurn?.status === 'failed' || lastTurn?.status === 'interrupted');
 
   return (
-    <FileLinkProvider value={codeSpaceId ? openFileLink : null}>
+    <FileLinkProvider value={codePane ? openFileLink : null}>
       <div ref={frameRef} className="flex h-full min-h-0 min-w-0">
         {codePane && paneMode === 'split' && paneOpen ? (
           <>
@@ -1524,9 +1575,13 @@ export default function ChatThread({
                   aria-pressed={paneOpen}
                   aria-label={paneOpen ? 'Hide the code' : 'Show the code'}
                   title={
-                    paneOpen
-                      ? 'Hide the repository’s files'
-                      : 'Show the repository’s files beside the chat'
+                    localSpaceId
+                      ? paneOpen
+                        ? 'Hide the folder on your machine'
+                        : 'Show the folder on your machine beside the chat'
+                      : paneOpen
+                        ? 'Hide the repository’s files'
+                        : 'Show the repository’s files beside the chat'
                   }
                   className={`flex shrink-0 items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium ${
                     paneOpen

@@ -50,6 +50,9 @@ const SESSION_GUARDS = [
   'branchContext',
   // lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
   'projectRequest',
+  // lib/code/local/pane-route.ts: chatRequestContext for a local chat's code pane; the chat's
+  // ownership is checked with each call (lib/code/local/pane.ts).
+  'paneRequest',
 ];
 
 /**

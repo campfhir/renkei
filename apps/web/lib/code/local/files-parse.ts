@@ -28,7 +28,15 @@ export interface FileWritten {
 
 export type FilesRefusal = {
   status: number;
-  code: 'machine-offline' | 'not-found' | 'refused' | 'conflict' | 'key' | 'invalid';
+  code:
+    | 'machine-offline'
+    | 'not-found'
+    | 'refused'
+    | 'conflict'
+    | 'key'
+    | 'invalid'
+    | 'exists'
+    | 'outdated';
   message: string;
 };
 

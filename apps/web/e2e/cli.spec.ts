@@ -25,6 +25,7 @@ import { stripVTControlCharacters } from 'node:util';
 import { test, expect } from './fixtures';
 import { APP_BASE_URL } from './constants';
 import { E2E_CLI_DIST } from './server-env';
+import { connectCodeHost, prepareCodeHost } from './support/code-host';
 import { sealToPublicKey } from './support/crypto';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, scripted, stubScript, toolStep } from './support/stub-model';
@@ -185,11 +186,23 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
   const modelId = await addStubModel(page.request, tag);
   const folder = await realpath(await mkdtemp(join(tmpdir(), 'renkei-e2e-folder-')));
   const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
+  const remote = await mkdtemp(join(tmpdir(), 'renkei-e2e-remote-'));
   const run = (args: string[], stdin?: string) =>
     renkei(args, { cwd: folder, configDir, ...(stdin ? { stdin } : {}) });
 
   try {
     await writeFile(join(folder, 'README.md'), `# ${tag}\n`);
+    // A repository with a remote of its own on this machine, so that the
+    // code pane's commit and push run the machine's own git for real.
+    const git = (cwd: string, ...args: string[]) =>
+      execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+    git(remote, 'init', '--bare', '-b', 'main');
+    git(folder, 'init', '-b', 'main');
+    git(folder, 'config', 'user.name', 'Ada Lovelace');
+    git(folder, 'config', 'user.email', 'ada@example.com');
+    git(folder, 'remote', 'add', 'origin', remote);
+    git(folder, 'add', '-A');
+    git(folder, 'commit', '-m', 'First');
 
     // Signing in: the command asks, the page shows which machine and the
     // code the terminal printed, and nothing is typed from one to the other.
@@ -384,6 +397,29 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
           tree.getByRole('button', { name: 'made-on-disk.txt', exact: true })
         ).toBeVisible({ timeout: 15_000 });
 
+        // Beside the chat, the code pane: what changed since the last
+        // commit, committed and pushed by the machine's own git.
+        await page.goto(`/chat/${chatId}`);
+        const paneTree = main.getByRole('tree', { name: 'Files' });
+        await expect(paneTree.getByRole('button', { name: /^README\.md/ })).toContainText('M');
+        await hydrated(page);
+        await main
+          .getByRole('button', { name: /^Commit/ })
+          .filter({ visible: true })
+          .first()
+          .click();
+        const dialog = page.getByRole('dialog', { name: 'Commit changes' });
+        await dialog.getByLabel('Message').fill(`From the page ${tag}`);
+        await dialog.getByRole('button', { name: /^Commit \d+ files/ }).click();
+        const done = page.getByRole('dialog', { name: 'Committed' });
+        await expect(done.getByText(/^Committed [0-9a-f]{7}/)).toBeVisible();
+        await done.getByRole('button', { name: 'Push branch' }).click();
+        await expect(done.getByText(/pushed to origin\/main/)).toBeVisible({ timeout: 30_000 });
+        await done.getByRole('button', { name: 'Done' }).click();
+        await expect(main.getByText('Working tree clean')).toBeVisible();
+        expect(git(remote, 'log', '-1', '--format=%s', 'main')).toBe(`From the page ${tag}`);
+        expect(git(remote, 'show', 'main:made-on-disk.txt')).toBe('hello');
+
         // The box's controls are commands: the models to pick from, and the one picked.
         full.type('/model\r');
         await expect.poll(full.drawn).toContain('Up and Down choose');
@@ -404,6 +440,7 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
   } finally {
     await removeModel(page.request, modelId);
     await rm(folder, { recursive: true, force: true });
+    await rm(remote, { recursive: true, force: true });
     await rm(configDir, { recursive: true, force: true });
   }
 });
@@ -433,13 +470,25 @@ test('a sign-in denied on its page leaves the machine signed out', async ({ page
 
 test('the Connectors page offers the build for the computer the browser is on', async ({
   page,
+  request,
   person,
 }) => {
   test.skip(!goVersion(), 'the builds handed out are made from source, which needs Go');
   expect(person.subject).toBeTruthy();
+  // With no code host connected there is nothing for the CLI to work in:
+  // neither it nor Code is offered.
   await page.goto('/connectors');
-  await hydrated(page);
   const card = page.getByRole('main').getByTestId('cli-card');
+  await expect(page.getByRole('heading', { name: 'For developers' })).toBeVisible();
+  await expect(card).toHaveCount(0);
+  const menu = page.getByRole('navigation', { name: 'Application' });
+  await expect(menu.getByRole('link', { name: 'Bots', exact: true })).toBeVisible();
+  await expect(menu.getByRole('link', { name: 'Code', exact: true })).toHaveCount(0);
+
+  await prepareCodeHost(request);
+  await connectCodeHost(page, 'github');
+  await expect(menu.getByRole('link', { name: 'Code', exact: true })).toBeVisible();
+  await hydrated(page);
   await expect(card.getByRole('heading', { name: 'Renkei CLI' })).toBeVisible();
   await card.getByTestId('cli-card-open').click();
 
