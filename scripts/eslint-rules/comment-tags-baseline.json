@@ -4221,8 +4221,6 @@
   "packages/queue/src/postgres.ts": 19,
   "packages/queue/src/retention.test.ts": 3,
   "packages/queue/src/retention.ts": 5,
-  "packages/rate-limit/src/index.test.ts": 18,
-  "packages/rate-limit/src/index.ts": 19,
   "packages/redaction/src/apply.test.ts": 8,
   "packages/redaction/src/apply.ts": 6,
   "packages/redaction/src/detect.test.ts": 18,
