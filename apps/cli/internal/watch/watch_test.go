@@ -58,3 +58,33 @@ func TestDependenciesAreNotWatched(t *testing.T) {
 	case <-time.After(3 * Settle):
 	}
 }
+
+func TestWhereTheRepositoryStandsIsWatchedButNotItsObjects(t *testing.T) {
+	root := t.TempDir()
+	for _, dir := range []string{".git/objects/ab", ".git/refs/heads"} {
+		_ = os.MkdirAll(filepath.Join(root, dir), 0o755)
+	}
+	told := make(chan struct{}, 10)
+	ctx, done := context.WithCancel(context.Background())
+	defer done()
+	if err := Folder(ctx, root, func() { told <- struct{}{} }); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(50 * time.Millisecond)
+	_ = os.WriteFile(filepath.Join(root, ".git", "objects", "ab", "cdef"), nil, 0o644)
+	select {
+	case <-told:
+		t.Fatal("a new object was told")
+	case <-time.After(3 * Settle):
+	}
+	// A commit moves the branch; a switch rewrites HEAD.
+	_ = os.WriteFile(filepath.Join(root, ".git", "refs", "heads", "main"), []byte("abc\n"), 0o644)
+	waitFor(t, told, "the branch moving")
+	_ = os.WriteFile(filepath.Join(root, ".git", "HEAD"), []byte("ref: refs/heads/main\n"), 0o644)
+	waitFor(t, told, "HEAD")
+	// A push leaves the remote's branch under refs/remotes, made then.
+	_ = os.MkdirAll(filepath.Join(root, ".git", "refs", "remotes", "origin"), 0o755)
+	waitFor(t, told, "the remote's folder")
+	_ = os.WriteFile(filepath.Join(root, ".git", "refs", "remotes", "origin", "main"), []byte("abc\n"), 0o644)
+	waitFor(t, told, "the remote's branch")
+}

@@ -20,9 +20,24 @@ import {
   parseRefusal,
   parseWritten,
   type FilesAnswer,
+  type FilesRefusal,
 } from './files-parse';
 
 export * from './files-parse';
+
+/** The tools a page calls on the machine: the Files tab's, and the code pane's (pane.ts). */
+export type PageTool =
+  | 'fs_list'
+  | 'fs_read'
+  | 'fs_write'
+  | 'fs_tree'
+  | 'fs_create'
+  | 'fs_move'
+  | 'fs_delete'
+  | 'git_state'
+  | 'git_diff'
+  | 'git_commit'
+  | 'git_push';
 
 /** How long a page waits for the machine to answer a call of its own. */
 const PAGE_CALL_MS = 30_000;
@@ -43,12 +58,18 @@ export function pagePath(value: unknown): string | null {
  * Refused when they cannot open the space, or no machine of theirs is
  * connected to it.
  */
-async function pageCall<T>(
+export async function pageCall<T>(
   subject: string,
   spaceId: string,
-  tool: 'fs_list' | 'fs_read' | 'fs_write',
+  tool: PageTool,
   input: Record<string, unknown>,
-  parse: (text: string) => T | null
+  parse: (text: string) => T | null,
+  options: {
+    /** How the machine's refusal reads; the Files tab's by default. */
+    refusal?: (text: string) => FilesRefusal;
+    /** How long to wait for the machine: a push waits on the network. */
+    waitMs?: number;
+  } = {}
 ): Promise<FilesAnswer<T>> {
   const space = await resolveSpaceAccess(subject, spaceId);
   if (!space) return { ok: false, err: { status: 404, code: 'not-found', message: 'Not found' } };
@@ -75,10 +96,10 @@ async function pageCall<T>(
     cipher: space.cipher,
     tool,
     input,
-    waitMs: PAGE_CALL_MS,
+    waitMs: options.waitMs ?? PAGE_CALL_MS,
   });
   const text = answered.content.map((part) => (part.type === 'text' ? part.text : '')).join('');
-  if (answered.isError) return { ok: false, err: parseRefusal(text) };
+  if (answered.isError) return { ok: false, err: (options.refusal ?? parseRefusal)(text) };
   const value = parse(text);
   if (value === null) {
     return {

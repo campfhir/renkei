@@ -199,17 +199,29 @@ export function canDownload(state: TreeState): boolean {
 
 export type MenuAction = 'new-file' | 'rename' | 'download' | 'delete';
 
-/** What a row's "⋯" offers, in order; null when the row has no menu. */
+/**
+ * What a row's "⋯" offers, in order; null when the row has no menu.
+ * `archive` false is a folder on the person's own machine (a local code
+ * space): its files are theirs already, and there is no copy here to zip.
+ */
 export function rowMenu(
   kind: Entry['kind'],
-  can: { write: boolean; download: boolean }
+  can: { write: boolean; download: boolean; archive?: boolean }
 ): MenuAction[] | null {
   if (!can.download) return null;
-  if (kind === 'dir') {
-    return can.write ? ['new-file', 'rename', 'download', 'delete'] : ['download'];
-  }
-  if (kind === 'file') return can.write ? ['rename', 'download', 'delete'] : ['download'];
-  return null;
+  const all: MenuAction[] | null =
+    kind === 'dir'
+      ? can.write
+        ? ['new-file', 'rename', 'download', 'delete']
+        : ['download']
+      : kind === 'file'
+        ? can.write
+          ? ['rename', 'download', 'delete']
+          : ['download']
+        : null;
+  if (!all || can.archive !== false) return all;
+  const offered = all.filter((action) => action !== 'download');
+  return offered.length ? offered : null;
 }
 
 /** A row's Download: a file as itself, a folder as a zip. */

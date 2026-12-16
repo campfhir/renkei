@@ -5,13 +5,17 @@
 //
 // Every folder is watched (the system's own notifications, through
 // fsnotify) but the ones that are rebuilt rather than written — .git,
-// dependencies, build output — and at most maxFolders of them. A burst
-// of changes (a checkout, a build) is told once, after it settles.
+// dependencies, build output — and at most maxFolders of them. Of .git,
+// only what says where the repository stands is watched — its own folder
+// (HEAD, the index) and its refs — so a commit, a switch or a push made
+// in a terminal shows in the code pane too. A burst of changes (a
+// checkout, a build) is told once, after it settles.
 package watch
 
 import (
 	"context"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -63,11 +67,19 @@ func Folder(ctx context.Context, root string, changed func()) error {
 			})
 		}
 		add(root)
+		// The repository's state, not its objects: HEAD and the index sit
+		// in .git itself, branches and what was pushed under refs.
+		if dotGit := filepath.Join(root, ".git"); isDir(dotGit) {
+			if watcher.Add(dotGit) == nil {
+				watched++
+			}
+			add(filepath.Join(dotGit, "refs"))
+		}
 		var settle <-chan time.Time
 		// noted takes one change: a new folder is watched from now on, and
 		// the burst settles Settle after its last change.
 		noted := func(event fsnotify.Event) {
-			if event.Has(fsnotify.Create) {
+			if event.Has(fsnotify.Create) && !isGitFolder(root, event.Name) {
 				add(event.Name)
 			}
 			settle = time.After(Settle)
@@ -106,4 +118,16 @@ func Folder(ctx context.Context, root string, changed func()) error {
 		}
 	}()
 	return nil
+}
+
+func isDir(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
+}
+
+// isGitFolder is a folder made in .git itself (objects, logs, a lock's
+// folder): not watched, as the rest of .git is not. One made under refs
+// is, a new branch's folder.
+func isGitFolder(root, path string) bool {
+	return filepath.Dir(path) == filepath.Join(root, ".git")
 }

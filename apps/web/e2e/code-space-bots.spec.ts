@@ -103,8 +103,9 @@ test('a bot on a code space’s team is let change files, asked with @, and work
       await page.getByRole('button', { name: 'Send', exact: true }).click();
       expect((await turn).postDataJSON()).toMatchObject({ agentId });
 
-      // The bot's own call, on the asking person's machine.
-      const call = await machine.nextCall();
+      // The bot's own call, on the asking person's machine (past the code
+      // pane's reads of the folder as the chat opened).
+      const call = await machine.nextTurnCall();
       expect(call).toMatchObject({
         chatId,
         tool: 'code_write_file',

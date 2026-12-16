@@ -31,6 +31,7 @@ import { UploadQueueProvider } from '@/components/uploads/upload-queue';
 import { AssistantDockProvider } from '@/components/assistant-dock/assistant-dock';
 import { getVersionInfo } from '@/lib/version-info';
 import AppNav from './nav';
+import { hasCodeHost } from '@/lib/code/access';
 import { PhotosProvider } from '@/components/photos';
 import { photoIndex } from '@/lib/photos/store';
 import PreferencesSync from './preferences-sync';
@@ -93,7 +94,8 @@ export default async function TenantLayout({ children }: { children: ReactNode }
   // The menu carries the person's chats on every page, and the coach-mark
   // engine needs to know which tours this person has already settled.
   // A chat list that cannot be read leaves the menu without chats, as it
-  // always has when the database is down.
+  // always has when the database is down. Code is offered to someone with
+  // Bitbucket or GitHub connected; a read that fails leaves it out.
   const [
     identity,
     prefs,
@@ -104,6 +106,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     chats,
     coachMarkProgress,
     photos,
+    codeHost,
   ] = await Promise.all([
     getIdentityDisplay(session.subject),
     getNotificationPrefs(session.subject, { fresh: true }),
@@ -114,6 +117,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
     loadChatSidebar(session.subject, { since: chatSidebarActiveSince() }).catch(() => null),
     listCoachMarkProgress(session.subject),
     photoIndex(),
+    hasCodeHost(session.subject).catch(() => false),
   ]);
   const userName = identity?.displayName ?? identity?.email ?? session.subject;
   const coachMarksEnabled = orgSettings.ok ? orgSettings.val.coachMarksEnabled : true;
@@ -169,6 +173,7 @@ export default async function TenantLayout({ children }: { children: ReactNode }
                       userName={userName}
                       userEmail={identity?.email ?? null}
                       isOperator={isOperator}
+                      hasCodeHost={codeHost}
                       chats={chats}
                       version={version}
                     >

@@ -20,7 +20,7 @@
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import Modal from '@/components/modal';
@@ -50,19 +50,8 @@ import {
   menuItemClass,
   useMenu,
 } from '@renkei/ui';
-import {
-  TREE_DEFAULT_PX,
-  TREE_MAX_PX,
-  TREE_MIN_PX,
-  clampTreeWidth,
-  readTreeWidth,
-  tabsOverflow,
-  widthFromKey,
-  widthFromPointer,
-} from './pane-layout.model';
-
-const TREE_KEY = 'code-pane:tree';
-const TREE_WIDTH_KEY = 'code-pane:tree-width';
+import { TREE_MAX_PX, TREE_MIN_PX, tabsOverflow } from './pane-layout.model';
+import { useTreeRail } from './use-tree-rail';
 
 function nameOf(path: string): string {
   const index = path.lastIndexOf('/');
@@ -90,6 +79,8 @@ export default function CodePane({
   personName,
   refreshKey,
   backHref = null,
+  local = false,
+  railTop = null,
   onNote,
   onAsk,
   onClose,
@@ -115,26 +106,33 @@ export default function CodePane({
    * not in the middle of it, so the chat's title bar hands it over.
    */
   backHref?: string | null;
+  /**
+   * A local code space's chat: the folder is on its owner's machine, read
+   * and written through its CLI — no uploads in flight here, no zip to
+   * download, and commit only when the folder is a git repository.
+   */
+  local?: boolean;
+  /** What heads the rail, over the tree (a local chat's machine and its resume command). */
+  railTop?: ReactNode;
   onNote: (note: ChatNote) => void;
   onAsk: ((text: string) => Promise<boolean>) | null;
   /** Close the pane (beside the chat only). */
   onClose: () => void;
 }) {
-  const base = codeSpaceUrl(spaceId, chatId);
+  const base = codeSpaceUrl(spaceId, chatId, { local });
+  // Where a save goes, in the words the pane uses for it.
+  const where = local ? 'your machine' : 'the checkout';
   const repoTreeRef = useRef<RepoTreeHandle>(null);
   const newFileAnchor = useCoachAnchor('code-tree-new-file');
-  const [treeOpen, setTreeOpen] = useState(true);
+  const { bodyRef, treeOpen, toggleTree, shownTreeWidth, startTreeResize, resizeTreeByKey } =
+    useTreeRail(layout);
   const [showList, setShowList] = useState(pane.active === null);
   const [commitOpen, setCommitOpen] = useState(false);
   const [diffFor, setDiffFor] = useState<string | null>(null);
   const [compareFor, setCompareFor] = useState<string | null>(null);
-  const bodyRef = useRef<HTMLDivElement>(null);
   const tabListRef = useRef<HTMLDivElement>(null);
   const tabMenuButtonRef = useRef<HTMLButtonElement>(null);
   const tabMenuRef = useRef<HTMLDivElement>(null);
-  const [treeWidth, setTreeWidth] = useState(TREE_DEFAULT_PX);
-  // The pane's width as last measured; the tree gives way when it is narrow.
-  const [bodyWidth, setBodyWidth] = useState<number | null>(null);
   const [tabsCrowded, setTabsCrowded] = useState(false);
   const [tabMenuOpen, setTabMenuOpen] = useState(false);
   const closeTabMenu = useCallback(() => {
@@ -146,26 +144,6 @@ export default function CodePane({
   // the editor or the app's sidebar, whichever has room to the viewport's edge.
   useMenu(tabMenuOpen, tabMenuRef, closeTabMenu);
   const tabMenuBox = useFloating(tabMenuOpen, tabMenuButtonRef, tabMenuRef, { align: 'start' });
-  const shownTreeWidth = clampTreeWidth(treeWidth, bodyWidth);
-
-  useEffect(() => {
-    try {
-      setTreeOpen(localStorage.getItem(TREE_KEY) !== 'closed');
-      setTreeWidth(readTreeWidth(localStorage.getItem(TREE_WIDTH_KEY)));
-    } catch {
-      // Left open, at its usual width.
-    }
-  }, []);
-
-  useEffect(() => {
-    const body = bodyRef.current;
-    if (!body) return;
-    const measure = () => setBodyWidth(body.getBoundingClientRect().width);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(body);
-    return () => observer.disconnect();
-  }, [layout]);
 
   // Whether the open files' tabs still fit their row.
   useEffect(() => {
@@ -184,50 +162,6 @@ export default function CodePane({
       ?.querySelector('[role="tab"][aria-selected="true"]')
       ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [pane.active, pane.tabs.length]);
-
-  const startTreeResize = (event: React.PointerEvent<HTMLDivElement>) => {
-    const body = bodyRef.current;
-    if (!body) return;
-    event.preventDefault();
-    const rect = body.getBoundingClientRect();
-    let next = shownTreeWidth;
-    const move = (moveEvent: PointerEvent) => {
-      next = widthFromPointer(moveEvent.clientX, rect.left, rect.width);
-      setTreeWidth(next);
-    };
-    const up = () => {
-      window.removeEventListener('pointermove', move);
-      window.removeEventListener('pointerup', up);
-      saveTreeWidth(next);
-    };
-    window.addEventListener('pointermove', move);
-    window.addEventListener('pointerup', up);
-  };
-  const saveTreeWidth = (width: number) => {
-    try {
-      localStorage.setItem(TREE_WIDTH_KEY, String(width));
-    } catch {
-      // Not remembered, then.
-    }
-  };
-  const resizeTreeByKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (bodyWidth === null) return;
-    const next = widthFromKey(event.key, event.shiftKey, shownTreeWidth, bodyWidth);
-    if (next === null) return;
-    event.preventDefault();
-    setTreeWidth(next);
-    saveTreeWidth(next);
-  };
-  const toggleTree = () => {
-    setTreeOpen((open) => {
-      try {
-        localStorage.setItem(TREE_KEY, open ? 'closed' : 'open');
-      } catch {
-        // Not remembered, then.
-      }
-      return !open;
-    });
-  };
 
   const marks = useMemo(() => {
     const map = new Map<string, FileMark>();
@@ -346,19 +280,27 @@ export default function CodePane({
         type="button"
         onClick={() => void pane.save(active.path)}
         disabled={!activeDirty || active.saving}
-        title="Save to the checkout (⌘S)"
+        title={`Save to ${where} (⌘S)`}
         className={
           layout === 'tab' ? `${primaryButton} h-11 flex-1 justify-center text-sm` : primaryButton
         }
       >
-        {active.saving ? 'Saving…' : layout === 'tab' ? 'Save to checkout' : 'Save'}
+        {active.saving
+          ? 'Saving…'
+          : layout === 'tab'
+            ? local
+              ? 'Save to your machine'
+              : 'Save to checkout'
+            : 'Save'}
       </button>
     </>
   );
 
   const rail = (
     <div className={layout === 'tab' ? 'px-2 py-3' : 'p-2'}>
-      {pane.branch ? (
+      {railTop}
+      {/* A local folder's branch is in its heading, against its upstream. */}
+      {pane.branch && !local ? (
         <h3
           data-testid="pane-branch"
           className="mb-1 flex items-center gap-1.5 px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500"
@@ -368,12 +310,14 @@ export default function CodePane({
         </h3>
       ) : null}
       {/* Large files on their way into this checkout; nothing when there are none. */}
-      <div className="mb-2 empty:hidden">
-        <TransfersPanel
-          source={`/api/transfers?spaceId=${encodeURIComponent(spaceId)}`}
-          refreshKey={refreshKey}
-        />
-      </div>
+      {local ? null : (
+        <div className="mb-2 empty:hidden">
+          <TransfersPanel
+            source={`/api/transfers?spaceId=${encodeURIComponent(spaceId)}`}
+            refreshKey={refreshKey}
+          />
+        </div>
+      )}
       <h3 className="mb-1 flex items-center gap-2 px-1 text-[11px] font-semibold uppercase tracking-wide text-gray-500">
         <span className="flex-1">Files</span>
         {canEdit && pane.available ? (
@@ -392,6 +336,7 @@ export default function CodePane({
         ref={repoTreeRef}
         spaceId={spaceId}
         chatId={chatId}
+        local={local}
         onOpen={openFile}
         selected={pane.active}
         marks={marks}
@@ -424,7 +369,11 @@ export default function CodePane({
     <div className="flex h-full items-center justify-center p-6 text-center text-sm text-gray-500">
       <p>
         Pick a file to read it here.
-        {canEdit ? ' Edit it, save to the checkout, and commit when it is ready.' : ''}
+        {canEdit
+          ? pane.git
+            ? ` Edit it, save to ${where}, and commit when it is ready.`
+            : ` Edit it and save it to ${where}.`
+          : ''}
       </p>
     </div>
   );
@@ -468,7 +417,7 @@ export default function CodePane({
       return (
         <div className="flex h-full min-h-0 flex-col">
           <div className="min-h-0 flex-1 overflow-y-auto">{rail}</div>
-          {canEdit ? (
+          {canEdit && pane.git ? (
             <div className="flex gap-2 border-t border-gray-200 bg-gray-50 px-3 py-2 dark:border-gray-800 dark:bg-gray-900">
               {commitButton}
             </div>
@@ -694,7 +643,7 @@ export default function CodePane({
             </>
           ) : null}
           {saveButtons}
-          {canEdit ? commitButton : null}
+          {canEdit && pane.git ? commitButton : null}
           <button
             type="button"
             onClick={onClose}
@@ -744,7 +693,9 @@ export default function CodePane({
                     onRetry={() => pane.lsp.retry(active.language)}
                   />
                 ) : null}
-                <span className="ml-auto shrink-0">{statusWord(active, activeDirty, canEdit)}</span>
+                <span className="ml-auto shrink-0">
+                  {statusWord(active, activeDirty, canEdit, { where, git: pane.git })}
+                </span>
               </>
             ) : (
               <span className="ml-auto" />
@@ -754,7 +705,7 @@ export default function CodePane({
                 <Counts added={totals.added} deleted={totals.deleted} /> in {pane.changed.length}{' '}
                 file{pane.changed.length === 1 ? '' : 's'}
               </span>
-            ) : pane.available ? (
+            ) : pane.available && pane.git ? (
               <span className="shrink-0">Working tree clean</span>
             ) : null}
           </div>
@@ -826,16 +777,25 @@ function fileHostLabel(source: CodePaneFile['source']): string {
   return source === 'github' ? 'GitHub' : 'Bitbucket';
 }
 
-function statusWord(file: CodePaneFile, dirty: boolean, canEdit: boolean): string {
+function statusWord(
+  file: CodePaneFile,
+  dirty: boolean,
+  canEdit: boolean,
+  saves: { where: string; git: boolean } = { where: 'the checkout', git: true }
+): string {
   if (file.state !== 'ready') return '';
-  if (file.conflict) return 'Changed in the checkout while you were editing';
-  if (dirty) return 'Unsaved edits · Save writes to the checkout';
+  if (file.conflict)
+    return saves.where === 'the checkout'
+      ? 'Changed in the checkout while you were editing'
+      : 'Changed on your machine while you were editing';
+  if (dirty) return `Unsaved edits · Save writes to ${saves.where}`;
   if (file.binary) return 'Binary file';
   if (file.source !== 'checkout')
     return `From ${fileHostLabel(file.source)} · nothing is cloned yet`;
   if (!canEdit) return 'Read-only · only the chat’s owner edits here';
   if (!file.editable) return file.truncated ? 'Too long to edit here' : 'Read-only';
-  return 'Saved to the checkout · not committed until you commit';
+  if (!saves.git) return `Saved to ${saves.where}`;
+  return `Saved to ${saves.where} · not committed until you commit`;
 }
 
 /** The editor with the file's own messages around it: loading, errors, read-only reasons, the conflict banner. */

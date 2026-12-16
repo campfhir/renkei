@@ -44,6 +44,10 @@ type pageRefusal struct {
 	Error string `json:"error"`
 	// Conflict: the file changed on this machine since the page read it.
 	Conflict bool `json:"conflict,omitempty"`
+	// Exists: there is already a file or folder where one was to go.
+	Exists bool `json:"exists,omitempty"`
+	// Missing: there is no such file or folder.
+	Missing bool `json:"missing,omitempty"`
 }
 
 func answerJSON(value any) Answer {
@@ -124,6 +128,8 @@ func pageRead(root string, in Input) Answer {
 	}
 	info, err := os.Stat(at.abs)
 	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return refuse(pageRefusal{Error: "No such file: " + at.shown(), Missing: true})
 	case err != nil:
 		return refuse(pageRefusal{Error: plain(err)})
 	case info.IsDir():

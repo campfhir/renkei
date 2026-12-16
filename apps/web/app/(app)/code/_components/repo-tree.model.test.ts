@@ -114,6 +114,13 @@ describe('the row menu', () => {
     expect(rowMenu('file', reader)).toEqual(['download']);
   });
 
+  it('a folder on the person’s own machine offers no Download: the files are theirs already', () => {
+    const local = { write: true, download: true, archive: false };
+    expect(rowMenu('dir', local)).toEqual(['new-file', 'rename', 'delete']);
+    expect(rowMenu('file', local)).toEqual(['rename', 'delete']);
+    expect(rowMenu('file', { ...local, write: false })).toBeNull();
+  });
+
   it('no menu before a checkout, and none on a link or anything else', () => {
     expect(rowMenu('file', { write: false, download: false })).toBeNull();
     expect(rowMenu('link', editor)).toBeNull();

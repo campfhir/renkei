@@ -60,6 +60,18 @@ export const CHANGELOG: ChangelogRelease[] = [
         detail:
           "Projects are built into every chat, chat space and code space, and no longer listed in the Tools picker. Ask a chat to start a project, move a milestone, a deliverable or the project's target date, put people on it or name its sponsors, answer or send a request, post the update, read or add its files, hand your work to one of your bots, or anything else you could do on the project's pages: what it may do is what your role there allows, a stakeholder included. A bot never starts a project, brings in bots or posts an update, and changing people or answering a request waits for its owner.",
       },
+      {
+        kind: 'changed',
+        title: 'Code and the CLI wait on a code host',
+        detail:
+          'The Code entry in the menu and the Renkei CLI’s download on the Connectors page show once you have Bitbucket or GitHub connected.',
+      },
+      {
+        kind: 'added',
+        title: 'Local code spaces get the code pane',
+        detail:
+          'A chat in a code space on your own machine now has the same code pane as a repository space: the folder’s files in tabs, what changed since the last commit, and a commit and a push through your machine’s own git. When the folder’s origin is on GitHub or Bitbucket, the pane also shows the repository there, with the pull request open from your branch and its latest CI run.',
+      },
     ],
   },
   {
