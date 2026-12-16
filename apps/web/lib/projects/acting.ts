@@ -22,8 +22,11 @@ import { isUuid } from '@/lib/uuid';
 import { canAnswerRequests, canKeepFiles, readRequest, readRequestAnswer } from './asking';
 import { askProjectBot } from './bot-work';
 import {
+  askBotRefusal,
   botDeliverableRefusal,
   botTask,
+  bringBotRefusal,
+  removeBotRefusal,
   helperRefusal,
   leadCandidates,
   PICKUP_ASK,
@@ -32,7 +35,13 @@ import {
 import { charterInForce, charterRefusal, openCharter } from './charter';
 import { pickLeadBot } from './lead-bot';
 import { notifyProject } from './notify';
-import { lockedReason, projectCipher } from './project-keys';
+import {
+  deleteProjectKey,
+  lockedReason,
+  projectCipher,
+  revokeProjectKey,
+  shareProjectKey,
+} from './project-keys';
 import { dayOf } from './plan';
 import { loadProject, ownerRefusal } from './projects';
 import {
@@ -42,6 +51,11 @@ import {
   readDeliverableChange,
   readHelper,
   readMilestone,
+  readBot,
+  readBotFocus,
+  readBotsLead,
+  readBotTask,
+  readMember,
   readMilestoneChange,
   readProjectChange,
   readSendBack,
@@ -51,6 +65,7 @@ import {
   canManagePeople,
   deliverableChangeRefusal,
   isProjectRole,
+  memberChangeRefusal,
   type ProjectRole,
 } from './roles';
 import { settleCharter } from './settle-charter';
@@ -285,6 +300,125 @@ export async function changeProject(actor: ProjectActor, body: unknown): Promise
   return { ok: true };
 }
 
+/** Delete the project, with its plan, charter and people (the project manager). Its key goes with it. */
+export async function deleteProject(actor: ProjectActor): Promise<Done> {
+  if (!canManagePeople(actor.role))
+    return refuse(403, 'read-only', 'Only the project manager deletes the project.');
+  if (!(await getDataStore().projects.delete(actor.project.id))) return NO_PROJECT;
+  await deleteProjectKey(actor.project.id);
+  return { ok: true };
+}
+
+// ——— people and their bots ———
+
+async function membersOf(projectId: string) {
+  const members = await getDataStore().projects.listMembers([projectId]);
+  return members.flatMap((member) =>
+    isProjectRole(member.role) ? [{ subject: member.subject, role: member.role }] : []
+  );
+}
+
+/**
+ * Put a person on the project, or change their role (the project
+ * manager). People come from the organization's directory only; the
+ * project's key is wrapped for them.
+ */
+export async function putMember(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ subject: string; role: ProjectRole }>> {
+  const read = readMember(body);
+  if (!read.ok) return invalid(read.error);
+  const member = read.value;
+  const projectId = actor.project.id;
+  const refusal = memberChangeRefusal(
+    await membersOf(projectId),
+    actor.subject,
+    member.subject,
+    member.role
+  );
+  if (refusal) return refused(refusal);
+  const store = getDataStore();
+  if (!(await store.identities.get(member.subject)))
+    return invalid('That person is not in your organization.');
+  await store.projects.putMember(projectId, { ...member, addedBy: actor.subject });
+  await shareProjectKey(actor.project, actor.subject, member.subject);
+  return { ok: true, subject: member.subject, role: member.role };
+}
+
+/**
+ * Take a person off the project (the project manager, or the person
+ * themselves). Their copy of the key is forgotten; when the person who
+ * started it goes, it becomes a remaining manager's.
+ */
+export async function removeMember(actor: ProjectActor, subject: string): Promise<Done> {
+  if (!subject) return invalid('Say who to take off the project.');
+  const projectId = actor.project.id;
+  const refusal = memberChangeRefusal(await membersOf(projectId), actor.subject, subject, null);
+  if (refusal) return refused(refusal);
+  const store = getDataStore();
+  await store.projects.removeMember(projectId, subject);
+  if (subject === actor.project.ownerSubject) {
+    const heir = (await membersOf(projectId)).find((member) => member.role === 'manager');
+    if (heir) await store.projects.update(projectId, { ownerSubject: heir.subject });
+  }
+  await revokeProjectKey(projectId, subject);
+  return { ok: true };
+}
+
+/**
+ * Bring one of the person's own bots into the project, saying what it is
+ * there for (`focus`); a bot already on it has its focus said again.
+ */
+export async function bringBot(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ agentId: string; name: string }>> {
+  const agentId = readBot(body);
+  if (!agentId) return invalid('Say which bot to bring in.');
+  const store = getDataStore();
+  const bot = await store.agents.find(agentId, { ownerSubject: actor.subject });
+  const refusal = bringBotRefusal(actor.role, actor.subject, bot);
+  if (refusal || !bot) return refused(refusal ?? 'No such bot.');
+  const focus = readBotFocus(body);
+  const added = await store.projects.addBot(
+    actor.project.id,
+    agentId,
+    actor.subject,
+    focus ?? null
+  );
+  if (!added && focus !== undefined)
+    await store.projects.setBotFocus(actor.project.id, agentId, focus);
+  return { ok: true, agentId, name: bot.name };
+}
+
+/** The person's own rule on this project: work given to them goes straight to one of their bots. */
+export async function setBotsLead(
+  actor: ProjectActor,
+  body: unknown
+): Promise<Done<{ lead: boolean }>> {
+  const lead = readBotsLead(body);
+  if (lead === null) return invalid('Say whether your bots take the lead.');
+  const refusal = bringBotRefusal(actor.role, actor.subject, { ownerSubject: actor.subject });
+  if (refusal) return refused(refusal);
+  await getDataStore().projects.setBotsLead(actor.project.id, actor.subject, lead);
+  return { ok: true, lead };
+}
+
+/** Take a bot off (whoever brought it in, or the project manager); it stops its work here. */
+export async function removeBot(actor: ProjectActor, body: unknown): Promise<Done> {
+  const agentId = readBot(body);
+  const store = getDataStore();
+  const bot = (await store.projects.listBots([actor.project.id])).find(
+    (row) => row.agentId === agentId
+  );
+  if (!agentId || !bot) return refuse(404, 'not-found', 'That bot is not on this project.');
+  const refusal = removeBotRefusal(actor.role, actor.subject, bot);
+  if (refusal) return refused(refusal);
+  await store.projects.removeBot(actor.project.id, agentId);
+  return { ok: true };
+}
+
 export async function addMilestone(
   actor: ProjectActor,
   body: unknown
@@ -311,6 +445,14 @@ export async function changeMilestone(
     ...(done === undefined ? {} : { doneAt: done ? new Date() : null }),
   });
   return updated ? { ok: true } : NO_MILESTONE;
+}
+
+/** Remove a milestone with its deliverables (whoever changes the plan). */
+export async function removeMilestone(actor: ProjectActor, milestoneId: string): Promise<Done> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  if (!isUuid(milestoneId)) return NO_MILESTONE;
+  const deleted = await getDataStore().projects.deleteMilestone(actor.project.id, milestoneId);
+  return deleted ? { ok: true } : NO_MILESTONE;
 }
 
 export async function addDeliverable(
@@ -461,6 +603,59 @@ export async function changeDeliverable(
   return { ok: true };
 }
 
+/** Remove a deliverable from the plan (whoever changes the plan). */
+export async function removeDeliverable(actor: ProjectActor, deliverableId: string): Promise<Done> {
+  if (!canChangePlan(actor.role)) return PLAN_ONLY;
+  const deleted =
+    isUuid(deliverableId) &&
+    (await getDataStore().projects.deleteDeliverable(actor.project.id, deliverableId));
+  return deleted ? { ok: true } : NO_DELIVERABLE;
+}
+
+/**
+ * Ask the bot helping with a deliverable for more (the person who
+ * brought it in): a run of the bot on their accounts, what was typed
+ * kept sealed under the project's key.
+ */
+export async function askBot(
+  actor: ProjectActor,
+  deliverableId: string,
+  body: unknown
+): Promise<Done<{ runId: string }>> {
+  const read = readBotTask(body);
+  if (!read.ok) return invalid(read.error);
+  const project = await loadProject(actor.subject, actor.project.id);
+  const milestone = project?.milestones.find((item) =>
+    item.deliverables.some((deliverable) => deliverable.id === deliverableId)
+  );
+  const deliverable = milestone?.deliverables.find((item) => item.id === deliverableId);
+  if (!project || !milestone || !deliverable) return NO_DELIVERABLE;
+  const refusal = askBotRefusal(actor.subject, deliverable, project.bots);
+  if (refusal || !deliverable.helperAgentId)
+    return refused(refusal ?? 'No bot is helping with this deliverable.');
+  const sealing = await sealer(actor);
+  if (!sealing.ok) return sealing;
+  const asked = await askProjectBot({
+    subject: actor.subject,
+    project,
+    deliverable,
+    agentId: deliverable.helperAgentId,
+    task: botTask({
+      ask: read.value,
+      person:
+        project.members.find((member) => member.subject === actor.subject)?.name ?? 'its owner',
+      focus: project.bots.find((bot) => bot.agentId === deliverable.helperAgentId)?.focus ?? null,
+      project,
+      charter: charterInForce(project.charters)?.text ?? null,
+      milestone: milestone.name,
+      deliverable,
+    }),
+    sealed: sealing.seal(read.value),
+  });
+  if (!asked.ok) return refuse(503, 'not-started', `${asked.error} Nothing was asked.`);
+  return { ok: true, runId: asked.runId };
+}
+
 // ——— the charter ———
 
 /** A new version of the charter, as a draft; its id. */
@@ -490,6 +685,17 @@ export async function writeCharter(
  * The version being written: its text changed, or a step taken with it
  * (`{ step }`: send, approve, override, sendBack with a note).
  */
+/** Withdraw the draft being written (its author, or whoever changes the plan). */
+export async function withdrawCharter(actor: ProjectActor, charterId: string): Promise<Done> {
+  const project = await loadProject(actor.subject, actor.project.id);
+  if (!project) return NO_PROJECT;
+  if (openCharter(project.charters)?.id !== charterId) return NO_DRAFT;
+  const refusal = charterRefusal(actor, project, 'withdraw');
+  if (refusal) return refused(refusal);
+  await getDataStore().projects.deleteCharter(actor.project.id, charterId);
+  return { ok: true };
+}
+
 export async function changeCharter(
   actor: ProjectActor,
   charterId: string,

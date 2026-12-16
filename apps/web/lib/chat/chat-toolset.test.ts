@@ -33,16 +33,6 @@ describe('a chat’s toolset, listed and switched one connector at a time', () =
     });
   });
 
-  it('every chat keeps Renkei projects on, whatever it chose', () => {
-    const withProjects = [...options, { key: 'projects', count: 14 }];
-    const rows = toolsetRows(withProjects, { connectors: [] }, null);
-    expect(rows.find((row) => row.key === 'projects')).toMatchObject({ on: true, locked: true });
-    expect(switched(rows, { connectors: [] }, 'projects', false)).toEqual({
-      ok: false,
-      reason: 'locked',
-    });
-  });
-
   it('switching one on keeps the rest as they were', () => {
     const effective = { connectors: ['jira'] };
     const rows = toolsetRows(options, effective, null);

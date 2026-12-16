@@ -29,9 +29,30 @@ import { callerFields } from '../common';
 import { logger } from '@/lib/logger';
 import {
   addDeliverable,
+  addFile,
   addMilestone,
+  answerRequest,
+  askBot,
+  bringBot,
   changeCharter,
   changeProject,
+  changeUpdate,
+  clearFolder,
+  deleteProject,
+  discardUpdate,
+  editFileDetails,
+  folderChoices,
+  moveFiles,
+  putMember,
+  removeBot,
+  removeDeliverable,
+  removeFile,
+  removeMember,
+  removeMilestone,
+  sendRequest,
+  setBotsLead,
+  setFolder,
+  withdrawCharter,
   draftUpdate,
   changeDeliverable,
   changeMilestone,
@@ -42,7 +63,9 @@ import {
   type Done,
   type ProjectActor,
 } from '@/lib/projects/acting';
+import { projectFileText } from '@/lib/projects/ask';
 import { loadBotWork } from '@/lib/projects/bot-work';
+import { folderLabel } from '@/lib/projects/sharepoint';
 import {
   CHARTER_LINE_MAX_CHARS,
   CHARTER_MAX_LINES,
@@ -51,6 +74,7 @@ import {
   openCharter,
 } from '@/lib/projects/charter';
 import { dayOf, health, standing, type ProjectView } from '@/lib/projects/plan';
+import type { FolderQuestion } from '@/lib/projects/sharepoint';
 import { projectCipher } from '@/lib/projects/project-keys';
 import { loadProject, loadProjects, projectAccess, startProject } from '@/lib/projects/projects';
 import {
@@ -117,6 +141,36 @@ const nameIn = (project: ProjectView, subject: string | null): string | null =>
     ? null
     : (project.members.find((member) => member.subject === subject)?.name ?? 'someone who left');
 
+/**
+ * A person named by email or by subject, as their subject: null for an
+ * email nobody in the organization signs in with. A subject is taken as
+ * given; the step it goes to says whether that person can be there.
+ */
+async function personNamed(who: string): Promise<string | null> {
+  const wanted = who.trim();
+  if (!wanted.includes('@')) return wanted || null;
+  return (await getDataStore().identities.findByEmail(wanted))?.subject ?? null;
+}
+
+const sameName = (left: string, right: string) =>
+  left.trim().toLowerCase() === right.trim().toLowerCase();
+
+/** One of the project's files, by its id or its name. */
+const fileNamed = (project: ProjectView, file: string) =>
+  project.files.find((item) => item.id === file || sameName(item.filename, file)) ?? null;
+
+/** A bot on the project, by its id or its name. */
+const botNamed = (project: ProjectView, bot: string) =>
+  project.bots.find((item) => item.agentId === bot || sameName(item.name, bot)) ?? null;
+
+const NOT_A_BOT = 'This is for a person to do on the project, not a bot. Ask your owner.';
+const refusedWith = (error: string): Done<never> => ({
+  ok: false,
+  status: 400,
+  code: 'invalid',
+  error,
+});
+
 export function registerProjectTools(server: McpServer, context: MCPToolContext): void {
   /** Take a step and say how it went; a change is a line in the log. */
   const act = async <T>(
@@ -138,6 +192,13 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     });
     return textResult(said(done));
   };
+
+  /** As `act`, for what only a person does on a project (PROJECT_PERSON_TOOLS): a bot is refused. */
+  const personAct: typeof act = (tool, args, step, said) =>
+    context.agent ? Promise.resolve(errText(NOT_A_BOT)) : act(tool, args, step, said);
+
+  /** The project as the caller sees it, for a step that finds something on it by name. */
+  const viewOf = (actor: ProjectActor) => loadProject(actor.subject, actor.project.id);
 
   server.registerTool(
     'project_list',
@@ -245,7 +306,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
   );
 
   server.registerTool(
-    'project_update',
+    'project_change',
     {
       title: 'Projects · Act — Rename a project, or change its goal or target date',
       description:
@@ -261,7 +322,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     async (args: Record<string, unknown>) => {
       const { name, goal, targetDate } = args;
       return act(
-        'project_update',
+        'project_change',
         args,
         (actor) => changeProject(actor, { name, goal, targetDate }),
         () => 'Project updated.'
@@ -274,7 +335,7 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Read — Read a project: its plan, people and charter',
       description:
-        'One project in full: what it is for, where things stand, its people and their roles, the bots on it, every milestone with its deliverables (id, owner, status, due day, the bot working on it), and the charter in force. Use it for a status report, or to find a deliverableId or a person’s subject.',
+        'One project in full, as the caller sees it on its pages: what it is for, where things stand, its people and their roles, the bots on it, every milestone with its deliverables (id, owner, status, due day, the bot working on it), the charter in force and any being written, its requests (a stakeholder sees only their own), its updates, and its files. Use it for a status report, or to find an id or a person’s subject.',
       annotations: { readOnlyHint: true },
       inputSchema: z.object({ projectId }),
     },
@@ -301,7 +362,9 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           role: ROLE_LABEL[member.role],
           sponsor: member.sponsor,
         })),
+        sponsorsApprove: project.charterApproval,
         bots: project.bots.map((bot) => ({
+          agentId: bot.agentId,
           name: bot.name,
           worksFor: nameIn(project, bot.broughtBy),
           thereFor: bot.focus,
@@ -326,6 +389,29 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
         charterBeingWritten: open
           ? { version: open.version, status: open.status, ...open.text }
           : null,
+        requests: project.requests.map((request) => ({
+          requestId: request.id,
+          askedBy: nameIn(project, request.askedBy),
+          text: request.text,
+          status: request.status,
+          answer: request.note,
+          deliverableId: request.deliverableId,
+        })),
+        updates: project.updates.map((update) => ({
+          updateId: update.id,
+          status: update.status,
+          from: update.periodStart,
+          to: update.periodEnd,
+          text: update.text,
+          postedBy: nameIn(project, update.postedBy),
+        })),
+        files: project.files.map((file) => ({
+          fileId: file.id,
+          name: file.filename,
+          keptIn: file.keptIn,
+          addedBy: nameIn(project, file.addedBy),
+        })),
+        filesFolder: project.folder ? folderLabel(project.folder) : null,
         ...(project.locked ? { locked: project.locked } : {}),
       });
     }
@@ -608,11 +694,11 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
     {
       title: 'Projects · Act — Say yes to the charter, or send it back',
       description:
-        'For a charter that is waiting for its sponsors: `approve` is a sponsor’s yes; `send_back` returns it to its author with a `note` saying what should change. Only for a sponsor of the project. This is a person’s decision: a bot proposes it and its owner accepts.',
+        'For a charter that is waiting for its sponsors: `approve` is a sponsor’s yes; `send_back` returns it to its author with a `note` saying what should change (both for a sponsor); `override` is the project manager approving on the sponsors’ behalf, for when they do not use the app. This is a person’s decision: a bot proposes it and its owner accepts.',
       annotations: { readOnlyHint: false },
       inputSchema: z.object({
         projectId,
-        decision: z.enum(['approve', 'send_back']),
+        decision: z.enum(['approve', 'send_back', 'override']),
         note: z.string().max(500).optional().describe('What should change; needed to send back.'),
       }),
     },
@@ -628,12 +714,586 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           return changeCharter(
             actor,
             open.id,
-            args.decision === 'approve'
-              ? { step: 'approve' }
+            args.decision === 'approve' || args.decision === 'override'
+              ? { step: args.decision }
               : { step: 'sendBack', note: args.note ?? '' }
           );
         },
-        () => (args.decision === 'approve' ? 'Approved.' : 'Sent back with the note.')
+        () => (args.decision === 'send_back' ? 'Sent back with the note.' : 'Approved.')
+      )
+  );
+
+  // ——— the project itself ———
+
+  server.registerTool(
+    'project_sponsors_set',
+    {
+      title: 'Projects · Act — Name the sponsors, and how many of them a charter needs',
+      description:
+        'Name who says yes to the charter (`sponsors`, the whole list as it should now read: subjects from project_read or emails of people on the project) and/or how many of them a charter needs (`approval`: any one, a majority, or all). For the project manager. A bot proposes this and its owner accepts.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        sponsors: z.array(z.string().min(1).max(320)).max(MAX_MEMBERS).optional(),
+        approval: z.enum(['any', 'majority', 'all']).optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_sponsors_set',
+        args,
+        async (actor) => {
+          let sponsors: string[] | undefined;
+          if (Array.isArray(args.sponsors)) {
+            sponsors = [];
+            for (const who of args.sponsors.filter(isString)) {
+              const subject = await personNamed(who);
+              if (!subject) return refusedWith(`Nobody in the organization is ${who}.`);
+              sponsors.push(subject);
+            }
+          }
+          return changeProject(actor, {
+            ...(sponsors ? { sponsors } : {}),
+            ...(args.approval === undefined ? {} : { charterApproval: args.approval }),
+          });
+        },
+        () => 'Sponsors saved.'
+      )
+  );
+
+  server.registerTool(
+    'project_delete',
+    {
+      title: 'Projects · Act — Delete a project',
+      description:
+        'Delete the project with its plan, charter, requests, updates and people. It cannot be undone. For the project manager, and only when the person has said plainly that they want it deleted. A bot proposes this and its owner accepts.',
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: z.object({ projectId }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_delete',
+        args,
+        (actor) => deleteProject(actor),
+        () => 'Project deleted.'
+      )
+  );
+
+  // ——— people and bots ———
+
+  server.registerTool(
+    'project_member_save',
+    {
+      title: 'Projects · Act — Put a person on a project, or change their role',
+      description:
+        'Put someone from the organization on the project, or change the role of someone already on it: `person` is their email or subject, `role` what they are there as. For the project manager. A project always keeps a project manager. A bot proposes this and its owner accepts.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        person: z.string().min(1).max(320).describe('Their email, or their subject.'),
+        role: z
+          .enum(['manager', 'product_owner', 'contributor', 'stakeholder'])
+          .describe(
+            'manager runs the project; product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+          ),
+        note: z.string().max(200).optional().describe('A line on why they are there.'),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_member_save',
+        args,
+        async (actor) => {
+          const subject = await personNamed(String(args.person));
+          if (!subject) return refusedWith('That person is not in your organization.');
+          return putMember(actor, { subject, role: args.role, note: args.note });
+        },
+        (done) => `${String(args.person)} is on the project as ${ROLE_LABEL[done.role]}.`
+      )
+  );
+
+  server.registerTool(
+    'project_member_remove',
+    {
+      title: 'Projects · Act — Take a person off a project, or leave it',
+      description:
+        'Take someone off the project (`person`: their email or subject). The project manager takes anyone off; anyone may take themselves off. A project always keeps a project manager. A bot proposes this and its owner accepts.',
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: z.object({
+        projectId,
+        person: z.string().min(1).max(320).describe('Their email, or their subject.'),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_member_remove',
+        args,
+        async (actor) => {
+          const subject = await personNamed(String(args.person));
+          if (!subject) return refusedWith('That person is not on this project.');
+          return removeMember(actor, subject);
+        },
+        () => 'Taken off the project.'
+      )
+  );
+
+  server.registerTool(
+    'project_bot_bring',
+    {
+      title: 'Projects · Act — Bring one of your bots into a project',
+      description:
+        'Bring one of your own bots into the project (`bot`: its name or agentId), saying what it is there for (`focus`); for a bot already on it, `focus` says that again. For anyone on the project who does work. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        bot: z.string().min(1).max(200).describe('Its name, or its agentId.'),
+        focus: z.string().max(300).nullable().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_bot_bring',
+        args,
+        async (actor) => {
+          const wanted = String(args.bot);
+          const mine = await getDataStore().agents.listNames(actor.subject);
+          const bot = mine.find((item) => item.id === wanted || sameName(item.name, wanted));
+          if (!bot) return refusedWith('You have no bot of that name.');
+          return bringBot(actor, { agentId: bot.id, focus: args.focus });
+        },
+        (done) => `${done.name} is on the project.`
+      )
+  );
+
+  server.registerTool(
+    'project_bot_remove',
+    {
+      title: 'Projects · Act — Take a bot off a project',
+      description:
+        'Take a bot off the project (`bot`: its name or agentId, from project_read); it stops its work there. For whoever brought it in, or the project manager. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, bot: z.string().min(1).max(200) }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_bot_remove',
+        args,
+        async (actor) => {
+          const project = await viewOf(actor);
+          const bot = project ? botNamed(project, String(args.bot)) : null;
+          if (!bot) return refusedWith('That bot is not on this project.');
+          return removeBot(actor, { agentId: bot.agentId });
+        },
+        () => 'The bot is off the project.'
+      )
+  );
+
+  server.registerTool(
+    'project_bots_lead',
+    {
+      title: 'Projects · Act — Let your bots take the lead on your work',
+      description:
+        'Your own rule on this project: with `lead` true, a deliverable given to you goes straight to the one of your bots on the project it suits, which starts on it; false, it waits for you. For anyone on the project who does work. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, lead: z.boolean() }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_bots_lead',
+        args,
+        (actor) => setBotsLead(actor, { lead: args.lead }),
+        (done) => (done.lead ? 'Your bots take the lead now.' : 'Work given to you waits for you.')
+      )
+  );
+
+  // ——— the plan ———
+
+  server.registerTool(
+    'project_milestone_remove',
+    {
+      title: 'Projects · Act — Remove a milestone and its deliverables',
+      description:
+        'Remove a milestone from the plan, with every deliverable under it. For whoever changes the plan (project manager, product owner, or their bot). Only when the person has asked for it.',
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: z.object({ projectId, milestoneId: z.string().uuid() }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_milestone_remove',
+        args,
+        (actor) => removeMilestone(actor, String(args.milestoneId)),
+        () => 'Milestone removed.'
+      )
+  );
+
+  server.registerTool(
+    'project_deliverable_remove',
+    {
+      title: 'Projects · Act — Remove a deliverable',
+      description:
+        'Remove a deliverable from the plan. For whoever changes the plan (project manager, product owner, or their bot). Only when the person has asked for it.',
+      annotations: { readOnlyHint: false, destructiveHint: true },
+      inputSchema: z.object({ projectId, deliverableId }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_deliverable_remove',
+        args,
+        (actor) => removeDeliverable(actor, String(args.deliverableId)),
+        () => 'Deliverable removed.'
+      )
+  );
+
+  server.registerTool(
+    'project_deliverable_hand_to_bot',
+    {
+      title: 'Projects · Act — Hand your deliverable to one of your bots, or take it back',
+      description:
+        'Hand a deliverable that is yours to one of your bots on the project (`bot`: its name or agentId), which starts on it at once; `bot: null` takes it back. You stay its owner. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        deliverableId,
+        bot: z.string().min(1).max(200).nullable(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_deliverable_hand_to_bot',
+        args,
+        async (actor) => {
+          if (args.bot === null)
+            return changeDeliverable(actor, String(args.deliverableId), { helper: null });
+          const project = await viewOf(actor);
+          const bot = project ? botNamed(project, String(args.bot)) : null;
+          if (!bot) return refusedWith('That bot is not on this project.');
+          return changeDeliverable(actor, String(args.deliverableId), { helper: bot.agentId });
+        },
+        () => (args.bot === null ? 'Taken back.' : 'Handed over; the bot has started on it.')
+      )
+  );
+
+  server.registerTool(
+    'project_deliverable_ask_bot',
+    {
+      title: 'Projects · Act — Ask the bot on your deliverable for more',
+      description:
+        'Ask the bot working on one of your deliverables for something more (`task`, in a sentence or two): a run of the bot starts on your accounts, and everyone on the project reads what it answers. For the person who brought the bot in. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, deliverableId, task: z.string().min(1).max(4000) }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_deliverable_ask_bot',
+        args,
+        (actor) => askBot(actor, String(args.deliverableId), { task: args.task }),
+        () => 'Asked. The bot has started; its answer shows on the deliverable.'
+      )
+  );
+
+  // ——— the charter ———
+
+  server.registerTool(
+    'project_charter_withdraw',
+    {
+      title: 'Projects · Act — Withdraw the draft of the charter',
+      description:
+        'Throw away the version of the charter that is being written, sent or not. For its author, or whoever changes the plan. The charter in force stays.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_charter_withdraw',
+        args,
+        async (actor) => {
+          const project = await viewOf(actor);
+          const open = project ? openCharter(project.charters) : null;
+          if (!open) return refusedWith('No version of the charter is being written.');
+          return withdrawCharter(actor, open.id);
+        },
+        () => 'The draft is withdrawn.'
+      )
+  );
+
+  // ——— requests ———
+
+  server.registerTool(
+    'project_request_send',
+    {
+      title: 'Projects · Act — Send a request on a project',
+      description:
+        'Ask for something on the project for the person you are talking with: something they want done or changed (`request`, short and specific, in their words). It goes to the project manager and product owner, who take it on, answer it or decline it; nothing changes until they do. Anyone on the project, stakeholders included. Send it only when they have said they want it sent.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, request: z.string().min(1).max(2000) }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_request_send',
+        args,
+        (actor) => sendRequest(actor, { request: args.request }),
+        () => 'Sent. The project manager and product owner have been told.'
+      )
+  );
+
+  server.registerTool(
+    'project_request_answer',
+    {
+      title: 'Projects · Act — Answer a request',
+      description:
+        'Answer a request on the project (`requestId` from project_read): `take_on` makes it a deliverable named `name` under `milestoneId`; `answer` replies with a `note`; `decline` says why in a `note`. Its asker is told. For the project manager or product owner. A bot proposes this and its owner accepts.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        requestId: z.string().uuid(),
+        answer: z.enum(['take_on', 'answer', 'decline']),
+        note: z.string().max(2000).optional(),
+        name: z.string().max(PROJECT_NAME_MAX_CHARS).optional(),
+        milestoneId: z.string().uuid().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_request_answer',
+        args,
+        (actor) =>
+          answerRequest(actor, String(args.requestId), {
+            answer: args.answer === 'take_on' ? 'accept' : args.answer,
+            note: args.note,
+            name: args.name,
+            milestoneId: args.milestoneId,
+          }),
+        (done) =>
+          done.deliverableId
+            ? `Taken on. deliverableId: ${done.deliverableId}`
+            : 'Answered; the asker has been told.'
+      )
+  );
+
+  // ——— updates ———
+
+  server.registerTool(
+    'project_update_post',
+    {
+      title: 'Projects · Act — Post the project’s update',
+      description:
+        'Post the draft update to everyone on the project, as it is or with `text` as the person wants it to read. A posted update cannot be edited. For the project manager or product owner, and only when they have said to post it. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, text: z.string().max(UPDATE_MAX_CHARS).optional() }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_update_post',
+        args,
+        async (actor) => {
+          const draft = (await viewOf(actor))?.updates.find((item) => item.status === 'draft');
+          if (!draft) return refusedWith('There is no draft to post. Draft one first.');
+          return changeUpdate(actor, draft.id, {
+            post: true,
+            ...(args.text === undefined ? {} : { text: args.text }),
+          });
+        },
+        () => 'Posted. Everyone on the project has been told.'
+      )
+  );
+
+  server.registerTool(
+    'project_update_discard',
+    {
+      title: 'Projects · Act — Throw away the draft update',
+      description:
+        'Throw away the project’s draft update. For the project manager or product owner, or their bot.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_update_discard',
+        args,
+        async (actor) => {
+          const draft = (await viewOf(actor))?.updates.find((item) => item.status === 'draft');
+          if (!draft) return refusedWith('There is no draft update.');
+          return discardUpdate(actor, draft.id);
+        },
+        () => 'The draft is thrown away.'
+      )
+  );
+
+  // ——— files ———
+
+  server.registerTool(
+    'project_file_read',
+    {
+      title: 'Projects · Read — Read one of a project’s files',
+      description:
+        'The text of one of the project’s files (`file`: its name or fileId, from project_read), as the caller may open it in Renkei or in the project’s SharePoint folder. Anyone on the project, stakeholders included.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({ projectId, file: z.string().min(1).max(400) }),
+    },
+    async (args: Record<string, unknown>) => {
+      const actor = await actorOn(context, args.projectId);
+      if (typeof actor === 'string') return errText(actor);
+      const project = await viewOf(actor);
+      const file = project ? fileNamed(project, String(args.file)) : null;
+      if (!file) return errText('The project has no file of that name.');
+      const text = await projectFileText(actor.subject, actor.project.id, file);
+      return text
+        ? textResult(text)
+        : errText(`“${file.filename}” has no text that can be read here.`);
+    }
+  );
+
+  server.registerTool(
+    'project_file_add',
+    {
+      title: 'Projects · Act — Put a file on a project',
+      description:
+        'Put one of the files the person can open in Renkei (a file of this chat or their library, by its `artifactId`) on the project. Everyone on the project but a stakeholder, or their bot.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, artifactId: z.string().uuid() }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_file_add',
+        args,
+        (actor) => addFile(actor, { artifactId: args.artifactId }),
+        () => 'The file is on the project.'
+      )
+  );
+
+  server.registerTool(
+    'project_file_remove',
+    {
+      title: 'Projects · Act — Take a file off a project',
+      description:
+        'Take one of the project’s files off it (`file`: its name or fileId). The file itself stays where it is kept. Everyone on the project but a stakeholder, or their bot.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId, file: z.string().min(1).max(400) }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_file_remove',
+        args,
+        async (actor) => {
+          const project = await viewOf(actor);
+          const file = project ? fileNamed(project, String(args.file)) : null;
+          if (!file) return refusedWith('The project has no file of that name.');
+          return removeFile(actor, file.id);
+        },
+        () => 'The file is off the project.'
+      )
+  );
+
+  server.registerTool(
+    'project_file_details',
+    {
+      title: 'Projects · Act — Say what a project file is about',
+      description:
+        'Give one of the project’s files kept in SharePoint a `title`, a `description` and `tags` (the whole list as it should read). The title is written to SharePoint when the person can write there. Everyone on the project but a stakeholder, or their bot.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        file: z.string().min(1).max(400),
+        title: z.string().max(255).optional(),
+        description: z.string().max(2000).optional(),
+        tags: z.array(z.string().max(60)).max(20).optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      act(
+        'project_file_details',
+        args,
+        async (actor) => {
+          const project = await viewOf(actor);
+          const file = project ? fileNamed(project, String(args.file)) : null;
+          if (!file) return refusedWith('The project has no file of that name.');
+          return editFileDetails(actor, file.id, {
+            title: args.title,
+            description: args.description,
+            tags: args.tags,
+          });
+        },
+        () => 'Saved.'
+      )
+  );
+
+  server.registerTool(
+    'project_folder_options',
+    {
+      title: 'Projects · Read — Find a SharePoint folder for a project’s files',
+      description:
+        'What the project manager chooses the project’s SharePoint folder from, as SharePoint shows it to them: sites by name (`siteQuery`), a site’s libraries (`siteId`), or the folders at a library’s top or inside one (`driveId`, and `folderId`). Each answer is a list of ids and names.',
+      annotations: { readOnlyHint: true },
+      inputSchema: z.object({
+        projectId,
+        siteQuery: z.string().max(100).optional(),
+        siteId: z.string().max(400).optional(),
+        driveId: z.string().max(400).optional(),
+        folderId: z.string().max(400).optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const actor = await actorOn(context, args.projectId);
+      if (typeof actor === 'string') return errText(actor);
+      const question: FolderQuestion = isString(args.driveId)
+        ? {
+            kind: 'folders',
+            driveId: args.driveId,
+            folderId: isString(args.folderId) ? args.folderId : null,
+          }
+        : isString(args.siteId)
+          ? { kind: 'libraries', siteId: args.siteId }
+          : { kind: 'sites', query: isString(args.siteQuery) ? args.siteQuery.trim() : '' };
+      const done = await folderChoices(actor, question);
+      return done.ok ? json(done.options) : errText(done.error);
+    }
+  );
+
+  server.registerTool(
+    'project_folder_set',
+    {
+      title: 'Projects · Act — Keep a project’s files in a SharePoint folder',
+      description:
+        'Choose the SharePoint folder the project keeps its files in (`driveId`, and `folderId` for a folder inside the library; ids from project_folder_options). Files added from then on go there, and the ones kept in Renkei start moving over. With `clear`, new files are kept in Renkei again. For the project manager. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        driveId: z.string().max(400).optional(),
+        folderId: z.string().max(400).nullable().optional(),
+        clear: z.boolean().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) =>
+      args.clear === true
+        ? personAct(
+            'project_folder_set',
+            args,
+            (actor) => clearFolder(actor),
+            () => 'New files are kept in Renkei again.'
+          )
+        : personAct(
+            'project_folder_set',
+            args,
+            (actor) => setFolder(actor, { driveId: args.driveId, folderId: args.folderId ?? null }),
+            (done) => `Files are kept in ${folderLabel(done.folder)} now.`
+          )
+  );
+
+  server.registerTool(
+    'project_files_move',
+    {
+      title: 'Projects · Act — Move a project’s files into its SharePoint folder',
+      description:
+        'Move the files the project still keeps in Renkei into its SharePoint folder, in the background: for the ones that paused or did not move when the folder was chosen. For the project manager. Only a person does this.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({ projectId }),
+    },
+    async (args: Record<string, unknown>) =>
+      personAct(
+        'project_files_move',
+        args,
+        (actor) => moveFiles(actor),
+        (done) => `${done.started} file(s) started moving.`
       )
   );
 }

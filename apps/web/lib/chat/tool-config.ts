@@ -24,11 +24,11 @@
 export const CHAT_CORE_CONNECTORS: readonly string[] = ['agents', 'cards', 'knowledge', 'sandbox'];
 
 /**
- * On in every chat, chat space and code space, whatever the toolset says:
- * Renkei's own projects, where a person starts a project and changes the
- * plans they run (lib/mcp-tools/projects). What anyone may do there is
- * their role's to say, so the tools reach nothing a person could not do
- * on the project's own page. The picker shows them checked and locked.
+ * Built in: on in every chat, chat space and code space, whatever the
+ * toolset says, and never listed in a picker (listChatConnectors leaves
+ * them out), so there is nothing to switch. Renkei's own projects: a
+ * person does from a chat what their role lets them do on the project's
+ * pages (lib/mcp-tools/projects), and nothing more.
  */
 export const ALWAYS_ON_CONNECTORS: readonly string[] = ['projects'];
 
@@ -191,19 +191,21 @@ export function withRequiredConnectors(
   return { connectors: [...new Set([...config.connectors, ...required])].sort() };
 }
 
-/** The connectors a chat of this kind cannot switch off. */
+/**
+ * The connectors a picker shows checked and locked for a chat of this
+ * kind: a code space's git hosts. The built-ins are on as well, but are
+ * not shown at all.
+ */
 export function lockedConnectors(spaceKind: 'chat' | 'code' | null | undefined): readonly string[] {
-  return spaceKind === 'code'
-    ? [...ALWAYS_ON_CONNECTORS, ...CODE_SPACE_CONNECTORS]
-    : ALWAYS_ON_CONNECTORS;
+  return spaceKind === 'code' ? CODE_SPACE_CONNECTORS : [];
 }
 
-/** What a chat in this space gets: its toolset, plus what every chat and the space's kind require. */
+/** What a chat in this space gets: its toolset, the built-ins, and what the space's kind requires. */
 export function spaceToolConfig(
   config: ChatToolConfig,
   spaceKind: 'chat' | 'code' | null | undefined
 ): ChatToolConfig {
-  return withRequiredConnectors(config, lockedConnectors(spaceKind));
+  return withRequiredConnectors(config, [...ALWAYS_ON_CONNECTORS, ...lockedConnectors(spaceKind)]);
 }
 
 /** The jsonb form — a fresh literal, since the pg driver serializes objects itself. */

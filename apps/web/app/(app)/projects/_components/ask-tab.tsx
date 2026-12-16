@@ -70,7 +70,7 @@ export default function AskTab({ state: screen, today }: TabProps) {
         <p className={MUTED}>
           The assistant answers from the plan, the charter and the project’s files.
           {project.myRole === 'stakeholder'
-            ? ' It cannot change anything; when you want something done, it can send a request for you.'
+            ? ' It does what you can do on the project, no more: when you want something done, it can send a request for you.'
             : ''}
         </p>
         <Textarea

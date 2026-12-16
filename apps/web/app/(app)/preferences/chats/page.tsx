@@ -9,7 +9,6 @@ import { getDefaultChatTools } from '@/lib/chat/tool-prefs';
 import { PreferencesSectionBody } from '../section-body';
 import ChatArchiveForm from '../chat-archive-form';
 import DefaultToolsForm from '../default-tools-form';
-import { lockedConnectors } from '@/lib/chat/tool-config';
 import { chatToolOptions } from '../tool-options';
 
 /** Preferences › Chats: archiving old chats, and the tools a new chat starts with. */
@@ -39,7 +38,6 @@ export default async function ChatsPage(): Promise<React.ReactNode> {
         connectors={chatToolOptions(chatConnectors)}
         initialDefault={chatDefault?.connectors ?? null}
         baseline={chatConnectors.filter((option) => option.core).map((option) => option.key)}
-        locked={lockedConnectors('chat')}
       />
     </PreferencesSectionBody>
   );

@@ -11,17 +11,11 @@
  */
 
 import type { NextRequest } from 'next/server';
-import { NextResponse } from 'next/server';
-import { getDataStore } from '@renkei/db';
-import { jsonError, readJsonBody } from '@/lib/chat/route-support';
-import { changeCharter } from '@/lib/projects/acting';
-import { charterRefusal, openCharter } from '@/lib/projects/charter';
-import { loadProject } from '@/lib/projects/projects';
-import { actorOf, answer, noSuchProject, projectRequest } from '@/lib/projects/route-support';
+import { readJsonBody } from '@/lib/chat/route-support';
+import { changeCharter, withdrawCharter } from '@/lib/projects/acting';
+import { actorOf, answer, projectRequest } from '@/lib/projects/route-support';
 
 type Params = { params: Promise<{ projectId: string; charterId: string }> };
-
-const noSuchDraft = () => jsonError(404, 'not-found', 'No such draft of the charter');
 
 export async function PATCH(request: NextRequest, { params }: Params): Promise<Response> {
   const { projectId, charterId } = await params;
@@ -34,12 +28,5 @@ export async function DELETE(request: NextRequest, { params }: Params): Promise<
   const { projectId, charterId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
-  const me = ready.session.subject;
-  const project = await loadProject(me, projectId);
-  if (!project) return noSuchProject();
-  if (openCharter(project.charters)?.id !== charterId) return noSuchDraft();
-  const refusal = charterRefusal({ subject: me, role: ready.access.role }, project, 'withdraw');
-  if (refusal) return jsonError(403, 'refused', refusal);
-  await getDataStore().projects.deleteCharter(projectId, charterId);
-  return NextResponse.json({ ok: true });
+  return answer(await withdrawCharter(actorOf(ready), charterId));
 }

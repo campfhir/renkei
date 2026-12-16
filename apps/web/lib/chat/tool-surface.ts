@@ -36,7 +36,12 @@ import { previewTwinOf } from '@/lib/mcp-tools/act-preview';
 import { connectedInstances, type ConnectedInstance } from '@/lib/connectors/connected-instances';
 import { parseInstanceKey } from '@/lib/connectors/instance-keys';
 import { internalMcpEndpoint } from './internal-origin';
-import { CHAT_ALWAYS_TOOLS, CHAT_CORE_CONNECTORS, type ChatToolConfig } from './tool-config';
+import {
+  ALWAYS_ON_CONNECTORS,
+  CHAT_ALWAYS_TOOLS,
+  CHAT_CORE_CONNECTORS,
+  type ChatToolConfig,
+} from './tool-config';
 
 /**
  * The suffix a preview tool's name carries. Chat used to exclude every
@@ -241,13 +246,16 @@ export interface ConnectorOption {
   instances?: ConnectedInstance[];
 }
 
-/** The picker's data: connectors the person can offer, with tool counts. */
+/**
+ * The picker's data: connectors the person can offer, with tool counts.
+ * The built-ins (ALWAYS_ON_CONNECTORS) are on in every chat and left out.
+ */
 export async function listChatConnectors(subject: string): Promise<ConnectorOption[]> {
   const catalog = await listAvailableTools(subject);
   const counts = new Map<string, number>();
   for (const descriptor of catalog) {
     if (descriptor.appOnly || descriptor.name.endsWith(PREVIEW_SUFFIX)) continue;
-    if (!descriptor.connector) continue;
+    if (!descriptor.connector || ALWAYS_ON_CONNECTORS.includes(descriptor.connector)) continue;
     if (CHAT_ALWAYS_TOOLS.includes(descriptor.name)) continue;
     counts.set(descriptor.connector, (counts.get(descriptor.connector) ?? 0) + 1);
   }

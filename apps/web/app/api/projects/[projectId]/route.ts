@@ -7,14 +7,11 @@
 
 import type { NextRequest } from 'next/server';
 import { NextResponse, after } from 'next/server';
-import { getDataStore } from '@renkei/db';
-import { jsonError, readJsonBody } from '@/lib/chat/route-support';
+import { readJsonBody } from '@/lib/chat/route-support';
 import { canKeepFiles } from '@/lib/projects/asking';
 import { deferDescribe } from '@/lib/projects/describe-file';
-import { deleteProjectKey } from '@/lib/projects/project-keys';
 import { loadProject } from '@/lib/projects/projects';
-import { changeProject } from '@/lib/projects/acting';
-import { canManagePeople } from '@/lib/projects/roles';
+import { changeProject, deleteProject } from '@/lib/projects/acting';
 import { actorOf, answer, noSuchProject, projectRequest } from '@/lib/projects/route-support';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
@@ -43,16 +40,13 @@ export async function DELETE(request: NextRequest, { params }: Params): Promise<
   const { projectId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
-  if (!canManagePeople(ready.access.role))
-    return jsonError(403, 'read-only', 'Only the project manager deletes the project.');
-  const deleted = await getDataStore().projects.delete(projectId);
-  if (!deleted) return noSuchProject();
-  await deleteProjectKey(projectId);
-  logger.info('{actor} deleted the project "{project}", with its plan, charter and people', {
-    component: 'api/projects',
-    ...who(ready.session),
-    project: ready.access.project.name,
-    projectId,
-  });
-  return NextResponse.json({ ok: true });
+  const done = await deleteProject(actorOf(ready));
+  if (done.ok)
+    logger.info('{actor} deleted the project "{project}", with its plan, charter and people', {
+      component: 'api/projects',
+      ...who(ready.session),
+      project: ready.access.project.name,
+      projectId,
+    });
+  return answer(done);
 }

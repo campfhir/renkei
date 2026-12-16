@@ -50,9 +50,9 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'added',
-        title: 'Start a project, and change its plan, from any chat',
+        title: 'Do from any chat what you can do on a project',
         detail:
-          "Every chat, chat space and code space now has the Renkei projects tools, always on: ask a chat to start a project (you become its project manager, with the people and first milestones you name), or to move a milestone, a deliverable or the project's own target date on a project you run. What a chat may change is what your role on the project allows. A bot never starts a project; a project manager's bot may move the target date.",
+          "Projects are built into every chat, chat space and code space, and no longer listed in the Tools picker. Ask a chat to start a project, move a milestone, a deliverable or the project's target date, put people on it or name its sponsors, answer or send a request, post the update, read or add its files, hand your work to one of your bots, or anything else you could do on the project's pages: what it may do is what your role there allows, a stakeholder included. A bot never starts a project, brings in bots or posts an update, and changing people or answering a request waits for its owner.",
       },
     ],
   },

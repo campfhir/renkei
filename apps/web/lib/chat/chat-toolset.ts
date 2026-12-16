@@ -20,7 +20,7 @@ export interface ToolsetRow {
   /** How many tools it brings. */
   tools: number;
   on: boolean;
-  /** On whatever the chat says: Renkei's projects, and a code space's git hosts. */
+  /** On whatever the chat says: a code space's git hosts. */
   locked: boolean;
 }
 
