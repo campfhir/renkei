@@ -1,27 +1,29 @@
 /**
- * Re-encrypt every value the deployment keys seal under the CURRENT key of
- * its ring — the second step of rotating TOKEN_ENCRYPTION_KEY (and the
- * CONTENT / SANDBOX_ENV_SECRETS keys), DEPLOYMENT.md "Rotating
- * TOKEN_ENCRYPTION_KEY". The logic is ../src/rewrap.ts; this is the CLI.
+ * why: the second step of rotating TOKEN_ENCRYPTION_KEY (and the CONTENT /
+ * SANDBOX_ENV_SECRETS keys), DEPLOYMENT.md "Rotating TOKEN_ENCRYPTION_KEY":
+ * every value the deployment keys seal is re-encrypted under the CURRENT
+ * key of its ring. The logic is ../src/rewrap.ts; this is the CLI.
  *
- * Run from packages/user-keys with DATABASE_URL and the rings set — the
- * new key FIRST, the old one behind it:
+ * example: run from packages/user-keys with DATABASE_URL and the rings
+ * set, the new key FIRST and the old one behind it:
  *
  *   TOKEN_ENCRYPTION_KEYS=<new>,<old> pnpm rewrap --dry-run   # count only
  *   TOKEN_ENCRYPTION_KEYS=<new>,<old> pnpm rewrap
  *
- * `--aad` instead re-seals rows written before the AAD release as `v3`
- * envelopes bound to their purpose (audit R-04; DEPLOYMENT.md). Run it once
- * every service runs that release, with the current rings:
+ * CONTENT_ENCRYPTION_KEYS and SANDBOX_ENV_SECRETS_KEYS the same way when
+ * those are set apart from the token key.
+ *
+ * example: `--aad` instead re-seals rows written before the AAD release
+ * as `v3` envelopes bound to their purpose (audit R-04; DEPLOYMENT.md).
+ * Run it once every service runs that release, with the current rings:
  *
  *   pnpm rewrap --aad --dry-run
  *   pnpm rewrap --aad
  *
- * CONTENT_ENCRYPTION_KEYS and SANDBOX_ENV_SECRETS_KEYS the same way when
- * those are set apart from the token key. Batched and resumable: run it
- * again after an interruption and it finishes what is left. Exits 1 when
- * any row could not be opened by the ring, so a rotation runbook can gate
- * dropping the old key on a clean run.
+ * invariant: batched and resumable: run it again after an interruption and
+ * it finishes what is left. Exits 1 when any row could not be opened by
+ * the ring, so a rotation runbook can gate dropping the old key on a clean
+ * run.
  */
 
 import { closeDataStore } from '@renkei/db';

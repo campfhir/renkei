@@ -33,10 +33,7 @@ export function chosenOptions<Option extends MultiSelectOption>(
 
 export type MultiSelectKeyAnswer =
   /** invariant: the focus stays in the box. */
-  | { type: 'close' }
-  | { type: 'toggle'; id: string }
-  | { type: 'remove'; id: string }
-  | null;
+  { type: 'close' } | { type: 'toggle'; id: string } | { type: 'remove'; id: string } | null;
 
 /**
  * invariant: Enter takes an option only when the typed word leaves exactly one;

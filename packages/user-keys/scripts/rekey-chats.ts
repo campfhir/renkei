@@ -1,35 +1,37 @@
 /**
- * The rollout sweep for per-user keys (docs/user-encryption-keys-design.md):
- * give every chat and space a key and move their rows under it, move
- * every person's own memory under their key, and move every person's
- * connector credential under their own key. Batched and resumable —
- * killing it mid-run loses nothing but progress, and a row already under
- * its target key is skipped, so it can run again any time.
+ * why: the rollout sweep for per-user keys
+ * (docs/user-encryption-keys-design.md). It is the one reader of the
+ * retired forms: the application opens only the keyed envelopes (`renc2`
+ * on chat and space rows, `uenc1` on a person's values), so a row still
+ * in the old deployment-key form (`renc1`, bare secretbox) or in plaintext
+ * renders as "content unavailable" or does not open until this sweep has
+ * moved it.
  *
- * THIS IS THE ONE READER OF THE RETIRED FORMS. The application opens only
- * the keyed envelopes (`renc2` on chat and space rows, `uenc1` on a
- * person's values); a row still in the old deployment-key form (`renc1`,
- * bare secretbox) or in plaintext renders as "content unavailable" / does
- * not open until this sweep has moved it. Run it as part of the deploy
- * that ships strict readers, from packages/user-keys, with DATABASE_URL
- * and the keys set (the master chain: USER_KEY_ENCRYPTION_KEY, else
- * CONTENT_ENCRYPTION_KEY, else TOKEN_ENCRYPTION_KEY; the content key for
- * the `renc1` rows; and TOKEN_ENCRYPTION_KEY for the credentials):
+ * invariant: batched and resumable. Killing it mid-run loses nothing but
+ * progress, and a row already under its target key is skipped, so it can
+ * run again any time.
+ *
+ * invariant: a chat's or space's key is wrapped for its owner and for
+ * everyone the resource is currently shared with, under MANAGED keys
+ * (legacy.ts): the sweep runs before anyone has enrolled, and enrollment
+ * moves each person's wrappings to the key they hold. A person already
+ * enrolled is skipped here: their rows are theirs to move, and `enroll`
+ * did. `chat_summaries.content` predates both envelopes and may be
+ * plaintext: such a row is sealed too.
+ *
+ * invariant: the rows come and go through the data store
+ * (legacyEnvelopes); what is opened and re-sealed, and under which key, is
+ * decided here.
+ *
+ * example: run it as part of the deploy that ships strict readers, from
+ * packages/user-keys, with DATABASE_URL and the keys set (the master
+ * chain: USER_KEY_ENCRYPTION_KEY, else CONTENT_ENCRYPTION_KEY, else
+ * TOKEN_ENCRYPTION_KEY; the content key for the `renc1` rows; and
+ * TOKEN_ENCRYPTION_KEY for the credentials):
  *
  *   DATABASE_URL=postgres://… pnpm rekey-chats            # chats only
  *   DATABASE_URL=postgres://… pnpm rekey-chats --connectors
  *   DATABASE_URL=postgres://… pnpm rekey-chats --all
- *
- * A chat's or space's key is wrapped for its owner and for everyone the
- * resource is currently shared with, under MANAGED keys (legacy.ts): the
- * sweep runs before anyone has enrolled, and enrollment moves each
- * person's wrappings to the key they hold. A person already enrolled is
- * skipped here — their rows are theirs to move, and `enroll` did.
- * `chat_summaries.content` predates both envelopes and may be plaintext:
- * such a row is sealed too.
- *
- * The rows come and go through the data store (legacyEnvelopes); what is
- * opened and re-sealed, and under which key, is decided here.
  */
 
 import { closeDataStore, getDataStore, type LegacyEnvelopeCredentialTable } from '@renkei/db';

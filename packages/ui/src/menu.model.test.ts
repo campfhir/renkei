@@ -1,4 +1,3 @@
-
 import { menuKey } from './menu.model';
 
 describe('a key in an open menu', () => {
