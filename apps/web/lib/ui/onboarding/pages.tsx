@@ -70,8 +70,6 @@ export function onboardingFormPage(view: OnboardingFormView): ReactNode {
 
       <Section title="Then, its details">
         <form method="post" action="/onboard">
-          {/* security: the link itself is the authorization; see the file
-              comment. */}
           <input type="hidden" name="token" value={view.token} />
 
           <fieldset>
