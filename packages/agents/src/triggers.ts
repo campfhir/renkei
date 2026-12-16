@@ -234,7 +234,7 @@ export function triggerDraftIssue(value: unknown): string | null {
       return at === -1 ? null : `input ${at + 1} needs a string "name" and a string "label"`;
     }
     default:
-      return `"kind" must be "event", "schedule", "bot" or "api" (got ${shownValue(draft.kind)})`;
+      return `"kind" must be "event", "schedule", "agent" or "api" (got ${shownValue(draft.kind)})`;
   }
 }
 

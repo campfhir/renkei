@@ -99,7 +99,8 @@ export async function resolveSite(
     // Graph addresses a site as {hostname}:{server-relative path}. Anything
     // past the site root (a page, a library view) is not part of its address.
     const segments = parsed.pathname.split('/').filter(Boolean);
-    const siteIndex = segments.indexOf('sites');
+    // A site made for a team lives under /teams/, not /sites/.
+    const siteIndex = segments.findIndex((segment) => segment === 'sites' || segment === 'teams');
     const sitePath =
       siteIndex === -1 ? '' : `/${segments.slice(siteIndex, siteIndex + 2).join('/')}`;
     path = sitePath ? `/sites/${parsed.hostname}:${sitePath}` : `/sites/${parsed.hostname}`;

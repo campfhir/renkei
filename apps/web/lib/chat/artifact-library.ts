@@ -751,7 +751,9 @@ export async function replaceArtifactBytes(input: {
     return err(temp.err.type === 'TOO_LARGE' ? ('INVALID' as const) : ('STORE' as const));
   }
   // The old digest described the old bytes: it starts over.
-  await getDataStore().artifacts.adoptContent(row.id, temp.val.id);
+  const adopted = await getDataStore().artifacts.adoptContent(row.id, temp.val.id);
+  // Deleted meanwhile: the row still names its old bytes, so they stay.
+  if (!adopted) return err('NOT_FOUND' as const);
   const dropped = await store.val.deleteObject(row.blobKey);
   if (!dropped.ok) {
     logger.warn(

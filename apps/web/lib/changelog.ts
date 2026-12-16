@@ -50,6 +50,12 @@ export const CHANGELOG: ChangelogRelease[] = [
     entries: [
       {
         kind: 'fixed',
+        title: 'A SharePoint team site is found by its link',
+        detail:
+          "A pasted link to a site under /teams/ was read as the organization's root site, so files were looked for in the wrong place. It now opens the site the link names. Replacing a file that was deleted in the meantime also no longer removes its stored bytes, and a rejected trigger names the kinds that are accepted.",
+      },
+      {
+        kind: 'fixed',
         title: 'Slides of a damaged PowerPoint are read in order',
         detail:
           'A deck whose slide list could not be read had its text taken in filename order, which put slide 10 before slide 2. Its slides are now read by number. Start-up errors about the database also say what went wrong instead of "[object Object]".',

@@ -165,6 +165,14 @@ describe('triggerDraftIssue explains the rejection', () => {
     }
   });
 
+  it('names only kinds it would accept', () => {
+    const issue = triggerDraftIssue({ kind: 'cron' }) ?? '';
+    const named = [...issue.split('(got')[0].matchAll(/"([a-z]+)"/g)].map((match) => match[1]);
+    for (const kind of named.filter((word) => word !== 'kind')) {
+      expect(triggerDraftIssue({ kind })).not.toContain('"kind" must be');
+    }
+  });
+
   it('carries the rule number and the recurrence reason for a bad schedule', () => {
     // The four-attempt discovery this replaces: a rejected rule said only
     // "Malformed trigger", so the grammar had to be guessed key by key.
