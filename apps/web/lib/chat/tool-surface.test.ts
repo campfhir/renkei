@@ -306,24 +306,29 @@ describe('spaceToolConfig', () => {
     // The code default, when nothing was chosen — both already in it.
     expect(
       spaceToolConfig(effectiveToolConfig(null, null, null, 'code'), 'code').connectors
-    ).toEqual([...CODE_SPACE_DEFAULT_CONNECTORS]);
+    ).toEqual([...new Set([...CODE_SPACE_DEFAULT_CONNECTORS, 'projects'])].sort());
     // A chat that chose without them still gets them.
     expect(spaceToolConfig({ connectors: ['jira'] }, 'code').connectors).toEqual([
       'atlassian-bitbucket',
       'github',
       'jira',
+      'projects',
     ]);
     // A chat that turned everything off still gets them.
     expect(spaceToolConfig({ connectors: [] }, 'code').connectors).toEqual([
       'atlassian-bitbucket',
       'github',
+      'projects',
     ]);
   });
 
-  it('leaves a chat space, or no space, alone', () => {
-    const chosen = { connectors: ['jira'] };
-    expect(spaceToolConfig(chosen, 'chat')).toBe(chosen);
-    expect(spaceToolConfig(chosen, null)).toBe(chosen);
-    expect(spaceToolConfig(chosen, undefined)).toBe(chosen);
+  it('carries Renkei projects in every chat, chat space or none, whatever was chosen', () => {
+    for (const kind of ['chat', null, undefined] as const) {
+      expect(spaceToolConfig({ connectors: ['jira'] }, kind).connectors).toEqual([
+        'jira',
+        'projects',
+      ]);
+      expect(spaceToolConfig({ connectors: [] }, kind).connectors).toEqual(['projects']);
+    }
   });
 });

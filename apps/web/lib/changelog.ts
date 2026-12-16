@@ -46,6 +46,17 @@ export interface ChangelogRelease {
 
 export const CHANGELOG: ChangelogRelease[] = [
   {
+    date: '2026-12-16',
+    entries: [
+      {
+        kind: 'added',
+        title: 'Start a project, and change its plan, from any chat',
+        detail:
+          "Every chat, chat space and code space now has the Renkei projects tools, always on: ask a chat to start a project (you become its project manager, with the people and first milestones you name), or to move a milestone, a deliverable or the project's own target date on a project you run. What a chat may change is what your role on the project allows. A bot never starts a project; a project manager's bot may move the target date.",
+      },
+    ],
+  },
+  {
     date: '2026-12-15',
     entries: [
       {

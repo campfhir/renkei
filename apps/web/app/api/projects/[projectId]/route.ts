@@ -13,10 +13,9 @@ import { canKeepFiles } from '@/lib/projects/asking';
 import { deferDescribe } from '@/lib/projects/describe-file';
 import { deleteProjectKey } from '@/lib/projects/project-keys';
 import { loadProject } from '@/lib/projects/projects';
-import { readProjectChange } from '@/lib/projects/requests';
-import { canChangePlan, canManagePeople } from '@/lib/projects/roles';
-import { noSuchProject, projectRequest } from '@/lib/projects/route-support';
-import { settleCharter } from '@/lib/projects/settle-charter';
+import { changeProject } from '@/lib/projects/acting';
+import { canManagePeople } from '@/lib/projects/roles';
+import { actorOf, answer, noSuchProject, projectRequest } from '@/lib/projects/route-support';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
@@ -37,38 +36,7 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<R
   const { projectId } = await params;
   const ready = await projectRequest(request, projectId);
   if (!ready.ok) return ready.response;
-  if (!canChangePlan(ready.access.role))
-    return jsonError(
-      403,
-      'read-only',
-      'Only the project manager and product owner change the project.'
-    );
-  const read = readProjectChange(await readJsonBody(request));
-  if (!read.ok) return jsonError(400, 'invalid', read.error);
-  const { sponsors, ...change } = read.value;
-  const store = getDataStore();
-  if (sponsors !== undefined || change.charterApproval !== undefined) {
-    if (!canManagePeople(ready.access.role))
-      return jsonError(
-        403,
-        'read-only',
-        'Only the project manager names the sponsors and how they approve.'
-      );
-  }
-  if (sponsors !== undefined) {
-    const members = await store.projects.listMembers([projectId]);
-    if (sponsors.some((subject) => !members.some((member) => member.subject === subject)))
-      return jsonError(400, 'invalid', 'A sponsor is someone on the project. Add them first.');
-  }
-  if (Object.keys(change).length > 0 && !(await store.projects.update(projectId, change)))
-    return noSuchProject();
-  if (sponsors !== undefined) await store.projects.setSponsors(projectId, sponsors);
-  if (sponsors !== undefined || change.charterApproval !== undefined) {
-    // Fewer sponsors, or an easier rule, can be enough for a charter that was waiting.
-    const project = await loadProject(ready.session.subject, projectId);
-    if (project) await settleCharter(project);
-  }
-  return NextResponse.json({ ok: true });
+  return answer(await changeProject(actorOf(ready), await readJsonBody(request)));
 }
 
 export async function DELETE(request: NextRequest, { params }: Params): Promise<Response> {

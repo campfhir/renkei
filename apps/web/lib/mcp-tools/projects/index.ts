@@ -1,7 +1,9 @@
 /**
- * Projects, as tools: reading a project and its plan, and doing on it
- * what the caller may — moving a deliverable along, changing the plan,
- * drafting the charter, and proposing a sign-off or a yes to a charter.
+ * Projects, as tools: starting one, reading a project and its plan, and
+ * doing on it what the caller may — changing its name, goal and target
+ * date, moving a deliverable along, changing the plan, drafting the
+ * charter, and proposing a sign-off or a yes to a charter. Every chat
+ * has them, whatever its toolset (tool-config.ts's ALWAYS_ON_CONNECTORS).
  *
  * The caller is a person on the project, or one of their bots that
  * they brought into it: a bot does there what its person may do, and
@@ -13,10 +15,13 @@
  * `project_charter_decide`) a bot's run can only stage for its owner:
  * the run engine never lets them through unasked
  * (@renkei/agents' project-work.ts, which also names these tools).
+ * Starting a project (`project_create`) is a person's alone: whoever
+ * starts one is its project manager, and a bot is no one's manager.
  */
 
 import { UPDATE_MAX_CHARS } from '@/lib/projects/updates';
 import { z } from 'zod';
+import { isRecord, isString } from '@renkei/guards';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { getDataStore } from '@renkei/db';
 import type { MCPToolContext } from '../common';
@@ -26,6 +31,7 @@ import {
   addDeliverable,
   addMilestone,
   changeCharter,
+  changeProject,
   draftUpdate,
   changeDeliverable,
   changeMilestone,
@@ -46,7 +52,13 @@ import {
 } from '@/lib/projects/charter';
 import { dayOf, health, standing, type ProjectView } from '@/lib/projects/plan';
 import { projectCipher } from '@/lib/projects/project-keys';
-import { loadProject, loadProjects, projectAccess } from '@/lib/projects/projects';
+import { loadProject, loadProjects, projectAccess, startProject } from '@/lib/projects/projects';
+import {
+  MAX_MEMBERS,
+  PROJECT_GOAL_MAX_CHARS,
+  PROJECT_NAME_MAX_CHARS,
+  readNewProject,
+} from '@/lib/projects/requests';
 import { ROLE_LABEL } from '@/lib/projects/roles';
 
 /** The connector key the project capabilities register under. */
@@ -148,6 +160,111 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
           health: health(project, today),
           targetDate: project.targetDate,
         }))
+      );
+    }
+  );
+
+  server.registerTool(
+    'project_create',
+    {
+      title: 'Projects · Act — Start a project',
+      description:
+        'Start a project, with you as its project manager: its name, what it is for, the day it should be done by, the people on it with their roles (by email; people in the organization only), and a first plan of milestones, each with its deliverables. Everything but the name can be added later, on the project’s page or with the other project tools. Check project_list first so the person does not get a second project of the same name. Returns the projectId. Only a person starts a project, never a bot.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        name: z.string().min(1).max(PROJECT_NAME_MAX_CHARS),
+        goal: z
+          .string()
+          .max(PROJECT_GOAL_MAX_CHARS)
+          .optional()
+          .describe('What the project is for.'),
+        targetDate: day.optional().describe('The day it should be done by.'),
+        people: z
+          .array(
+            z.object({
+              email: z.string().min(1).max(320),
+              role: z
+                .enum(['product_owner', 'contributor', 'stakeholder'])
+                .describe(
+                  'product_owner signs work off; contributor does the work; stakeholder follows it and asks.'
+                ),
+            })
+          )
+          .max(MAX_MEMBERS)
+          .optional()
+          .describe('The other people on it. You are its project manager without being listed.'),
+        milestones: z
+          .array(
+            z.object({
+              name: z.string().min(1).max(PROJECT_NAME_MAX_CHARS),
+              dueDate: day.optional(),
+              deliverables: z
+                .array(z.string().min(1).max(PROJECT_NAME_MAX_CHARS))
+                .max(50)
+                .optional(),
+            })
+          )
+          .max(50)
+          .optional()
+          .describe(
+            'The first plan, in order. Deliverables start with nobody; give them out after.'
+          ),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      if (!context.subject) return errText(NO_SUBJECT);
+      if (context.agent)
+        return errText('Only a person starts a project. Ask your owner to start it.');
+      const members: { subject: string; role: unknown }[] = [];
+      const unknown: string[] = [];
+      for (const person of Array.isArray(args.people) ? args.people : []) {
+        const email = isRecord(person) && isString(person.email) ? person.email.trim() : '';
+        const identity = email ? await getDataStore().identities.findByEmail(email) : null;
+        if (identity) members.push({ subject: identity.subject, role: person.role });
+        else unknown.push(email || 'someone with no address');
+      }
+      if (unknown.length > 0)
+        return errText(
+          `Nobody in the organization signs in as ${unknown.join(', ')}. Nothing was started; check the address or leave them out.`
+        );
+      const read = readNewProject({ ...args, members });
+      if (!read.ok) return errText(`${read.error} Nothing was started.`);
+      const started = await startProject(context.subject, read.value);
+      if (!started.ok) return errText(`${started.error} Nothing was started.`);
+      logger.info('{caller} started the project "{project}" with {people} other people on it', {
+        component: 'mcp/tool',
+        ...callerFields(context),
+        project: read.value.name,
+        projectId: started.projectId,
+        people: read.value.members.length,
+      });
+      return textResult(
+        `Project started, with you as its project manager. projectId: ${started.projectId}. Its page: /projects/${started.projectId}`
+      );
+    }
+  );
+
+  server.registerTool(
+    'project_update',
+    {
+      title: 'Projects · Act — Rename a project, or change its goal or target date',
+      description:
+        'Change the project itself: its `name`, its `goal` (null for none), or the `targetDate` it should be done by (null for none). For whoever changes the plan (project manager, product owner, or their bot). Milestone and deliverable dates are project_milestone_save and project_deliverable_update.',
+      annotations: { readOnlyHint: false },
+      inputSchema: z.object({
+        projectId,
+        name: z.string().min(1).max(PROJECT_NAME_MAX_CHARS).optional(),
+        goal: z.string().max(PROJECT_GOAL_MAX_CHARS).nullable().optional(),
+        targetDate: day.nullable().optional(),
+      }),
+    },
+    async (args: Record<string, unknown>) => {
+      const { name, goal, targetDate } = args;
+      return act(
+        'project_update',
+        args,
+        (actor) => changeProject(actor, { name, goal, targetDate }),
+        () => 'Project updated.'
       );
     }
   );

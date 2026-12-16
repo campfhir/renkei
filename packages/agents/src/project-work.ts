@@ -27,6 +27,7 @@ export const PROJECT_READ_TOOLS = [
 /** Changes a bot makes as its person would, without asking, on a run started from a project. */
 export const PROJECT_WORK_TOOLS = [
   'project_deliverable_update',
+  'project_update',
   'project_deliverable_add',
   'project_deliverable_ticket',
   'project_milestone_save',
@@ -39,6 +40,12 @@ export const PROJECT_OWNER_DECIDES_TOOLS = [
   'project_deliverable_sign_off',
   'project_charter_decide',
 ] as const;
+
+/**
+ * Starting a project: a person's alone (whoever starts one manages it),
+ * so it is never given to a run; a bot that calls it is refused.
+ */
+export const PROJECT_START_TOOL = 'project_create';
 
 export const PROJECT_TOOLS: readonly string[] = [
   ...PROJECT_READ_TOOLS,

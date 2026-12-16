@@ -43,9 +43,16 @@ import {
   readHelper,
   readMilestone,
   readMilestoneChange,
+  readProjectChange,
   readSendBack,
 } from './requests';
-import { canChangePlan, deliverableChangeRefusal, isProjectRole, type ProjectRole } from './roles';
+import {
+  canChangePlan,
+  canManagePeople,
+  deliverableChangeRefusal,
+  isProjectRole,
+  type ProjectRole,
+} from './roles';
 import { settleCharter } from './settle-charter';
 import { sendBackRefusal, signersOf, signsOff } from './sign-off';
 import {
@@ -236,6 +243,47 @@ async function leadOn(
 }
 
 // ——— the plan ———
+
+/**
+ * Change the project itself: its name, goal and target date (whoever
+ * changes the plan), its sponsors and how many of them a charter needs
+ * (the project manager). A sponsor is someone on the project; fewer
+ * sponsors, or an easier rule, can be enough for a charter that was
+ * waiting.
+ */
+export async function changeProject(actor: ProjectActor, body: unknown): Promise<Done> {
+  if (!canChangePlan(actor.role))
+    return refuse(
+      403,
+      'read-only',
+      'Only the project manager and product owner change the project.'
+    );
+  const read = readProjectChange(body);
+  if (!read.ok) return invalid(read.error);
+  const { sponsors, ...change } = read.value;
+  const choosesSponsors = sponsors !== undefined || change.charterApproval !== undefined;
+  if (choosesSponsors && !canManagePeople(actor.role))
+    return refuse(
+      403,
+      'read-only',
+      'Only the project manager names the sponsors and how they approve.'
+    );
+  const store = getDataStore();
+  const projectId = actor.project.id;
+  if (sponsors !== undefined) {
+    const members = await store.projects.listMembers([projectId]);
+    if (sponsors.some((subject) => !members.some((member) => member.subject === subject)))
+      return invalid('A sponsor is someone on the project. Add them first.');
+  }
+  if (Object.keys(change).length > 0 && !(await store.projects.update(projectId, change)))
+    return NO_PROJECT;
+  if (sponsors !== undefined) await store.projects.setSponsors(projectId, sponsors);
+  if (choosesSponsors) {
+    const project = await loadProject(actor.subject, projectId);
+    if (project) await settleCharter(project);
+  }
+  return { ok: true };
+}
 
 export async function addMilestone(
   actor: ProjectActor,

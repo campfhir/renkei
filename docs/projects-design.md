@@ -224,6 +224,18 @@ projects") for its other runs, a scheduled status report or a
 requirements pass among them; there every change waits for its owner
 unless they allowed it.
 
+**Every chat has them too, always on** (`ALWAYS_ON_CONNECTORS`,
+`lib/chat/tool-config.ts`; the tool picker shows them checked and
+locked), in a chat, a chat space or a code space: a person asks a chat
+to do what they could do on the project's page, held to their role the
+same way. Outside a project's own chat they sit behind `find_tools`.
+Two tools are for the project itself rather than its plan:
+`project_create` starts one (a person only, never a bot: whoever starts
+it is its project manager; people are named by email), and
+`project_update` changes its name, goal and target date (whoever changes
+the plan, and their bot, through `changeProject`, the same step the
+project's PATCH route takes).
+
 A person can still ask the bot for something in the box under "Work so
 far". Asks are kept with the deliverable (`project_bot_asks`, what was
 typed sealed under the project key) and shown with the bot's answers to

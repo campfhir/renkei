@@ -13,7 +13,7 @@ import { getSessionFromCookies } from '@/lib/session';
 import { signInUrl } from '@/lib/sign-in-url';
 import { listChatConnectors } from '@/lib/chat/tool-surface';
 import { getDefaultChatTools } from '@/lib/chat/tool-prefs';
-import { CODE_SPACE_CONNECTORS, CODE_SPACE_DEFAULT_CONNECTORS } from '@/lib/chat/tool-config';
+import { CODE_SPACE_DEFAULT_CONNECTORS, lockedConnectors } from '@/lib/chat/tool-config';
 import { listHighRiskToolGroups } from '@/lib/chat/permission-catalog';
 import { listChatModels } from '@/lib/chat/models';
 import CodeThemesEditor from '@/components/code-themes-editor';
@@ -76,7 +76,7 @@ export default async function CodePreferencesPage(): Promise<React.ReactNode> {
         initialDefault={codeDefault?.connectors ?? null}
         kind="code"
         baseline={CODE_SPACE_DEFAULT_CONNECTORS}
-        locked={CODE_SPACE_CONNECTORS}
+        locked={lockedConnectors('code')}
       />
       <CodeWatchForm initial={codeWatch} />
       <HighRiskForm

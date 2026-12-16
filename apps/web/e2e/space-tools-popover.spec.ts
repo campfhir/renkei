@@ -51,6 +51,10 @@ test('a new chat in a space starts from the space’s toolset, not the person’
   const dialog = page.getByRole('dialog', { name: 'Tools' });
   await expect(page.getByRole('checkbox', { name: /Renkei bots/ })).toBeChecked();
   await expect(page.getByRole('checkbox', { name: /Renkei cards/ })).not.toBeChecked();
+  // Projects are on in every chat, whatever the toolset: checked, and not for switching off.
+  const projects = page.getByRole('checkbox', { name: /Renkei projects/ });
+  await expect(projects).toBeChecked();
+  await expect(projects).toBeDisabled();
 
   await reviewShot(page, {
     path: path.join(SCREENS, testInfo.project.name, 'space-tools-popover-01-inherits-space.png'),

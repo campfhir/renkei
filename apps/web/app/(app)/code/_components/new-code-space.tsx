@@ -22,7 +22,7 @@ import { useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { DEFAULT_CODE_INSTRUCTIONS } from '@/lib/code/default-instructions';
-import { CODE_SPACE_CONNECTORS } from '@/lib/chat/tool-config';
+import { lockedConnectors } from '@/lib/chat/tool-config';
 import ToolsDialog from '../../chat/_components/tools-dialog';
 import type { BrowseProject, BrowseWorkspace, RepoChoice } from '@/lib/code/bitbucket-browse';
 import type { GitHubAccount } from '@/lib/code/github-browse';
@@ -261,7 +261,7 @@ export default function NewCodeSpace({
               onChange={(next) => dispatch({ type: 'connectors', connectors: next })}
               context="space"
               kind="code"
-              locked={CODE_SPACE_CONNECTORS}
+              locked={lockedConnectors('code')}
               saveDefault
             />
             <span className="text-xs text-gray-500">

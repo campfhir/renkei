@@ -9,7 +9,7 @@
  */
 
 import type { McpServer } from '@modelcontextprotocol/server';
-import { PROJECT_TOOLS } from '@renkei/agents';
+import { PROJECT_START_TOOL, PROJECT_TOOLS } from '@renkei/agents';
 import { useTestDataStore } from '@renkei/db/testing';
 import { registerProjectTools } from './index';
 import type { MCPToolContext } from '../common';
@@ -25,6 +25,7 @@ jest.mock('@/lib/projects/project-keys', () => ({
       open: (stored: string) => stored,
     }),
   lockedReason: () => null,
+  createProjectKey: () => Promise.resolve(undefined),
 }));
 jest.mock('@/lib/projects/notify', () => ({ notifyProject: () => undefined }));
 jest.mock('@/lib/projects/bot-work', () => ({
@@ -132,8 +133,8 @@ async function portal(): Promise<{ projectId: string; emails: string; flow: stri
 const statusOf = async (projectId: string, id: string) =>
   (await db.store.projects.listDeliverables([projectId])).find((row) => row.id === id)?.status;
 
-it('registers exactly the tools the run engine knows as the project tools', () => {
-  expect([...as(ADA).keys()].sort()).toEqual([...PROJECT_TOOLS].sort());
+it('registers exactly the tools the run engine knows as the project tools, and starting one', () => {
+  expect([...as(ADA).keys()].sort()).toEqual([...PROJECT_TOOLS, PROJECT_START_TOOL].sort());
 });
 
 describe('who sees a project', () => {
@@ -339,5 +340,94 @@ describe('bots taking the lead', () => {
       ownerSubject: KAT,
     });
     expect(asked).toEqual([]);
+  });
+});
+
+describe('starting a project from a chat', () => {
+  const people = async () => {
+    await db.store.identities.upsert({
+      subject: KAT,
+      email: 'kat@example.com',
+      displayName: 'Kat',
+      idpGroups: [],
+    });
+  };
+
+  it('makes the person its project manager, with the people and the first plan they named', async () => {
+    await people();
+    const started = await call(as(ADA), 'project_create', {
+      name: 'Billing revamp',
+      goal: 'One invoice a month',
+      targetDate: '2031-06-30',
+      people: [{ email: 'kat@example.com', role: 'contributor' }],
+      milestones: [{ name: 'Design', dueDate: '2031-03-01', deliverables: ['Invoice layout'] }],
+    });
+    expect(started.isError).toBe(false);
+    const projectId = /projectId: ([0-9a-f-]{36})/.exec(started.text)?.[1] ?? '';
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read).toMatchObject({
+      name: 'Billing revamp',
+      goal: 'One invoice a month',
+      targetDate: '2031-06-30',
+      yourRole: 'Project manager',
+      milestones: [
+        { name: 'Design', dueDate: '2031-03-01', deliverables: [{ name: 'Invoice layout' }] },
+      ],
+    });
+    expect(read.people.map((person: { role: string }) => person.role).sort()).toEqual([
+      'Contributor',
+      'Project manager',
+    ]);
+  });
+
+  it('starts nothing when someone named is not in the organization', async () => {
+    const before = (await db.store.projects.listForMember(ADA)).length;
+    const refused = await call(as(ADA), 'project_create', {
+      name: 'Billing revamp',
+      people: [{ email: 'nobody@example.com', role: 'contributor' }],
+    });
+    expect(refused).toMatchObject({
+      isError: true,
+      text: expect.stringMatching(/nobody@example.com/),
+    });
+    expect((await db.store.projects.listForMember(ADA)).length).toBe(before);
+  });
+
+  it('is never a bot’s to do', async () => {
+    const refused = await call(as(ADA, PLANNER), 'project_create', { name: 'Billing revamp' });
+    expect(refused).toMatchObject({ isError: true, text: expect.stringMatching(/Only a person/) });
+  });
+});
+
+describe('changing the project’s own timeline', () => {
+  it('the project manager, or their bot, moves the target date and renames it', async () => {
+    const { projectId } = await portal();
+    const moved = await call(as(ADA, PLANNER), 'project_update', {
+      projectId,
+      targetDate: '2031-09-30',
+      name: 'Client portal v2',
+    });
+    expect(moved).toEqual({ isError: false, text: 'Project updated.' });
+    const read = JSON.parse((await call(as(ADA), 'project_read', { projectId })).text);
+    expect(read).toMatchObject({ name: 'Client portal v2', targetDate: '2031-09-30' });
+    await call(as(ADA), 'project_update', { projectId, targetDate: null });
+    expect(JSON.parse((await call(as(ADA), 'project_read', { projectId })).text).targetDate).toBe(
+      null
+    );
+  });
+
+  it('a contributor, or their bot, cannot', async () => {
+    const { projectId } = await portal();
+    for (const caller of [as(KAT), as(KAT, WRITER)]) {
+      const refused = await call(caller, 'project_update', { projectId, targetDate: '2031-09-30' });
+      expect(refused.text).toMatch(/Only the project manager and product owner/);
+    }
+  });
+
+  it('says so when nothing is to change', async () => {
+    const { projectId } = await portal();
+    expect((await call(as(ADA), 'project_update', { projectId })).text).toMatch(
+      /Nothing to change/
+    );
   });
 });

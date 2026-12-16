@@ -17,7 +17,6 @@
 
 import { PROJECT_TOOLS } from '@renkei/agents';
 import { projectAsk } from '@/lib/projects/ask';
-import { PROJECTS_CONNECTOR } from '@/lib/mcp-tools/projects';
 import { after } from 'next/server';
 import {
   getDataStore,
@@ -87,7 +86,6 @@ import {
   CODE_SPACE_EAGER_TOOLS,
   effectiveToolConfig,
   spaceToolConfig,
-  withRequiredConnectors,
 } from './tool-config';
 import { getDefaultChatTools } from './tool-prefs';
 import { getChatToolPermissionPrefs } from './permission-prefs';
@@ -822,11 +820,8 @@ async function executeTurnBody(
       ),
       space?.kind
     );
-    const toolConfig = !project
-      ? chosenTools
-      : project.readOnly
-        ? { connectors: [] }
-        : withRequiredConnectors(chosenTools, [PROJECTS_CONNECTOR]);
+    // A stakeholder's chat on a project has only its reading tools (lib/projects/ask.ts).
+    const toolConfig = project?.readOnly ? { connectors: [] } : chosenTools;
     // A code space's turn is a working session with far higher limits
     // than an ordinary chat's (lib/code/turn.ts); the tool surface lives
     // as long as the turn may.
