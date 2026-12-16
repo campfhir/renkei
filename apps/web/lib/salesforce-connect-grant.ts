@@ -1,10 +1,11 @@
 /**
- * Disconnect the caller from one Salesforce connector (org), of either type. Subject-scoped:
- * the session decides whose connection goes, never a parameter — the
- * connector key only says which of their connections. The delegate revokes
- * the refresh token at that org before deleting its copy, so a disconnected
- * connection is gone in Salesforce too. Works for a connector an admin has
- * switched off or removed as well, so nobody is left holding a grant.
+ * security: subject-scoped. The session decides whose connection goes, never
+ * a parameter; the connector key only says which of their connections.
+ *
+ * why: the delegate revokes the refresh token at that org before deleting
+ * its copy, so a disconnected connection is gone in Salesforce too. It
+ * works for a connector an admin has switched off or removed as well, so
+ * nobody is left holding a grant.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,8 +33,8 @@ export async function disconnectSalesforce(
     await listSalesforceConnectors(kind),
     kind.provider
   );
-  // `-` names connections to an org that is no longer a connector (removed
-  // by an admin): a person can still revoke them. No key can be `-`.
+  // invariant: `-` names connections to an org that is no longer a connector
+  // (removed by an admin): a person can still revoke them. No key can be `-`.
   const wanted = connector === '-' ? null : connector;
   const mine = connections.filter((connection) => connection.connector === wanted);
   if (mine.length === 0) {

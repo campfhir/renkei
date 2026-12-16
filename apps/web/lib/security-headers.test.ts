@@ -1,12 +1,10 @@
 /**
- * The response headers every page carries. The rule table is read back
- * under different environments, and then — what security-headers.spec.ts
- * checked against a running server before — through next.config.ts the
- * way Next applies it: the config's own `headers()` and `poweredByHeader`,
- * each rule's `source` matched by Next's path matcher, later rules
- * overriding earlier ones for the same key. A rule that is written but
- * never applied (a source that matches nothing, a config that forgets to
- * return the rules) fails here.
+ * why: the rule table is read back through next.config.ts the way Next
+ * applies it (the config's own `headers()` and `poweredByHeader`, each rule's
+ * `source` matched by Next's path matcher, later rules overriding earlier
+ * ones for the same key), which a browser spec used to check against a
+ * running server. A rule that is written but never applied (a source that
+ * matches nothing, a config that forgets to return the rules) fails here.
  */
 
 import { getPathMatch } from 'next/dist/shared/lib/router/utils/path-match';
@@ -96,14 +94,15 @@ describe('security header rules', () => {
       const headers = headerMap(rule.headers);
       expect(headers['X-Frame-Options']).toBe('SAMEORIGIN');
       expect(headers['Content-Security-Policy-Report-Only']).toContain("frame-ancestors 'self'");
-      // The documents set a CSP of their own (the mockup route's carries its
-      // `sandbox`): a header from the config would replace it.
+      // why: the documents set a CSP of their own (the mockup route's carries
+      // its `sandbox`), and a header from the config would replace it.
       expect(headers['Content-Security-Policy']).toBeUndefined();
     }
   });
 
   it('puts the enforced directives on every route but the framed ones', () => {
-    // `/:path((?!a|b).*)`: the lookahead is the whole of the rule's reach.
+    // example: `/:path((?!a|b).*)`: the lookahead is the whole of the rule's
+    // reach.
     const lookahead = enforcedRule.source.match(/^\/:path\(\(\?!(.*)\)\.\*\)$/)?.[1];
     expect(lookahead).toBeDefined();
     const matches = new RegExp(`^/(?!${lookahead}).*$`);
@@ -127,7 +126,10 @@ describe('security header rules', () => {
 });
 
 describe('next.config.ts applies the rules', () => {
-  /** The headers Next would send for `path`: every matching rule, in order, last key wins. */
+  /**
+   * vendor: Next sends every matching rule in order, and the last one wins a
+   * key.
+   */
   async function headersFor(path: string): Promise<Record<string, string>> {
     const rules = (await nextConfig.headers?.()) ?? [];
     const sent: Record<string, string> = {};

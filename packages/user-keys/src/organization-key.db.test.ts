@@ -1,10 +1,3 @@
-/**
- * The organization's key against a real database (skipped without
- * DATABASE_URL): the first admin's sign-in makes it, the next admin gets
- * it through the first with nobody handing it over, it opens while any
- * one admin's key is held and for nobody when none is, and an admin who
- * leaves stops being a way in.
- */
 
 import { randomUUID } from 'node:crypto';
 import { getDataStore } from '@renkei/db';
@@ -43,7 +36,7 @@ describe('the organization key', () => {
     return { subject, ...enrolled };
   }
 
-  /** The person is gone from the app: no session, and their background window is over. */
+  /** invariant: gone from the app means no session, and the background window over. */
   async function away(person: { subject: string; sessionId: string }): Promise<void> {
     await getDataStore().sessions.delete(person.sessionId);
     await revokeAutomation(person.subject);
@@ -71,7 +64,8 @@ describe('the organization key', () => {
     const ada = await admin('ada');
     await joinOrganizationKey(ada.subject);
     const first = await openOrganizationKey();
-    // Ada closes her browser; her background window is what the delegate still holds.
+    // why: Ada closes her browser; her background window is what the delegate
+    // still holds.
     await getDataStore().sessions.delete(ada.sessionId);
     const grace = await admin('grace');
     expect(await joinOrganizationKey(grace.subject)).toMatchObject({ ok: true, val: 'joined' });
@@ -102,7 +96,7 @@ describe('the organization key', () => {
       ok: false,
       err: { type: 'NEEDS_ADMIN' },
     });
-    // Her next sign-in is all it takes.
+    // why: her next sign-in is all it takes.
     await delegateTestSession({ subject: ada.subject, keys: ada.keys, instances: targets() });
     expect(await openForOrganization(sealed.val)).toMatchObject({
       ok: true,
@@ -120,12 +114,14 @@ describe('the organization key', () => {
       ok: true,
       val: 'what the bot remembered',
     });
-    // Nothing of the organization's is a person's own: there is no session scope.
+    // invariant: nothing of the organization's is a person's own: there is no
+    // session scope.
     expect(await sealForSubject('org:bots', 'x', 'session')).toMatchObject({
       ok: false,
       err: { type: 'NEEDS_SESSION' },
     });
-    // A person's value is not the organization's, whoever asks for it by that name.
+    // security: a person's value is not the organization's, whoever asks for it
+    // by that name.
     const hers = await sealForSubject(ada.subject, 'hers');
     if (!hers.ok) throw new Error('did not seal');
     expect(await openForSubject('org:bots', hers.val)).toMatchObject({

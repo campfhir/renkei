@@ -1,8 +1,3 @@
-/**
- * Token limits: when a week begins, what counts against a limit, what a
- * boost and an exemption change, and which limit stops new work.
- */
-
 import type { DataStore } from '@renkei/db';
 import { useTestDataStore } from '@renkei/db/testing';
 import { DEFAULT_ORG_SETTINGS, invalidateSettingsCache, isTimeZone, setOrgSettings } from './index';
@@ -37,7 +32,7 @@ const policy: TokenLimitPolicy = {
   models: {},
 };
 
-// A Wednesday.
+// why: 11 November 2026 is a Wednesday.
 const now = utc('2026-11-11T15:30:00');
 
 function inputs(overrides: Partial<TokenLimitInputs> = {}): TokenLimitInputs {
@@ -69,9 +64,7 @@ describe('when a period begins', () => {
   });
 
   it('follows the day and time the organization chose', () => {
-    // Friday 17:30 UTC.
     expect(weekStart(now, 5, 17 * 60 + 30)).toEqual(utc('2026-11-06T17:30:00'));
-    // Sunday.
     expect(weekStart(now, 0, 0)).toEqual(utc('2026-11-08T00:00:00'));
   });
 
@@ -105,16 +98,16 @@ describe('resets told in the organization’s time zone', () => {
   });
 
   it('a zone ahead of UTC resets before UTC midnight', () => {
-    // Monday 09:00 in Kolkata (UTC+5:30) is 03:30 UTC.
+    // why: Kolkata is UTC+5:30, so Monday 09:00 there is 03:30 UTC.
     expect(weekStart(now, 1, 9 * 60, KOLKATA)).toEqual(utc('2026-11-09T03:30:00'));
   });
 
   it('the reset keeps its wall-clock time across a daylight-saving change', () => {
-    // Clocks in New York go back on Sunday 1 November 2026.
+    // vendor: clocks in New York go back on Sunday 1 November 2026.
     const before = weekBounds(utc('2026-10-28T12:00:00'), 1, 9 * 60, NEW_YORK);
     expect(before.startsAt).toEqual(utc('2026-10-26T13:00:00'));
     expect(before.resetsAt).toEqual(utc('2026-11-02T14:00:00'));
-    // And forward on Sunday 8 March 2026.
+    // vendor: and forward on Sunday 8 March 2026.
     const spring = weekBounds(utc('2026-03-04T12:00:00'), 1, 9 * 60, NEW_YORK);
     expect(spring.startsAt).toEqual(utc('2026-03-02T14:00:00'));
     expect(spring.resetsAt).toEqual(utc('2026-03-09T13:00:00'));
@@ -123,7 +116,7 @@ describe('resets told in the organization’s time zone', () => {
   it('the month begins on the 1st at midnight there', () => {
     expect(monthStart(now, NEW_YORK)).toEqual(utc('2026-11-01T04:00:00'));
     expect(nextMonthStart(now, NEW_YORK)).toEqual(utc('2026-12-01T05:00:00'));
-    // 02:00 UTC on 1 December is still November in New York.
+    // why: 02:00 UTC on 1 December is still November in New York.
     expect(monthStart(utc('2026-12-01T02:00:00'), NEW_YORK)).toEqual(utc('2026-11-01T04:00:00'));
     expect(nextMonthStart(utc('2026-12-31T23:00:00'), KOLKATA)).toEqual(utc('2027-01-31T18:30:00'));
   });

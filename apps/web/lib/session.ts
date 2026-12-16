@@ -1,10 +1,9 @@
 /**
- * Server-side browser sessions.
- *
- * The cookie carries only an opaque random id; subject and roles live in the
- * database. This is deliberate: the previous scheme put roles in an unsigned,
- * non-httpOnly cookie, so a client could self-grant renkei-operator by editing
- * document.cookie. Nothing derived from a session may be read from the cookie.
+ * security: the cookie carries only an opaque random id; subject and roles
+ * live in the database. The previous scheme put roles in an unsigned,
+ * non-httpOnly cookie, so a client could self-grant renkei-operator by
+ * editing document.cookie. Nothing derived from a session may be read from
+ * the cookie.
  */
 
 import { randomUUID } from 'crypto';
@@ -20,23 +19,22 @@ import { logger } from '@/lib/logger';
 const COOKIE_NAME = 'renkei_session';
 
 /**
- * How long a signed-in browser stays signed in. Deliberately independent of
- * the IdP's access-token `expires_in` (often as little as an hour): the
- * session cookie names an opaque row in our own `sessions` table, not the
- * IdP token itself, and nothing here ever uses the access token again after
- * sign-in. Tying the two together meant every session — this app installed
- * as a standalone PWA most of all, since it is opened intermittently rather
- * than kept alive in a tab — silently expired within the hour and looked
- * like the app "forgot" the sign-in.
+ * why: deliberately independent of the IdP's access-token `expires_in` (often
+ * as little as an hour). The session cookie names an opaque row in our own
+ * `sessions` table, not the IdP token itself, and nothing here ever uses the
+ * access token again after sign-in. Tying the two together meant every
+ * session silently expired within the hour and looked like the app "forgot"
+ * the sign-in, most of all when installed as a standalone PWA, which is
+ * opened intermittently rather than kept alive in a tab.
  */
-export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60; // 30 days
+export const SESSION_TTL_SECONDS = 30 * 24 * 60 * 60;
 
 /**
- * The org's idle timeout, in milliseconds: how long a session may go
- * without a request before it is ended, well inside the absolute lifetime
- * above. From org settings (`sessionIdleTimeoutMinutes`, default 12 hours),
- * cached there; falls back to the default when the settings read fails so
- * a settings outage never lengthens anyone's session.
+ * invariant: in milliseconds: how long a session may go without a request
+ * before it is ended, well inside the absolute lifetime above.
+ *
+ * why: falls back to the default when the settings read fails, so a settings
+ * outage never lengthens anyone's session.
  */
 async function idleTimeoutMs(): Promise<number> {
   const settings = await getOrgSettings();
@@ -46,7 +44,6 @@ async function idleTimeoutMs(): Promise<number> {
   return minutes * 60 * 1000;
 }
 
-/** The one session cookie this deployment sets. */
 export function sessionCookieName(): string {
   return COOKIE_NAME;
 }
@@ -57,13 +54,18 @@ export interface Session {
   roles: string[];
   expiresAt: Date;
   /**
-   * Who the subject is, for log lines and audit rows: the recorded display
-   * name and email beside the id (`who(session)` in lib/log-actor.ts turns
-   * it into log attributes). Resolved once per request from the identity
-   * cache, never from the cookie.
+   * invariant: the recorded display name and email beside the id, for log
+   * lines and audit rows (`who(session)` in lib/log-actor.ts turns it into
+   * log attributes).
+   *
+   * security: resolved once per request from the identity cache, never from
+   * the cookie.
    */
   actor: Actor;
-  /** When this browser session began, i.e. the sign-in it came from; absent only on a hand-built one. */
+  /**
+   * invariant: the sign-in this browser session came from; absent only on a
+   * hand-built one.
+   */
   createdAt?: Date;
 }
 
@@ -109,10 +111,10 @@ export async function createSession(
 }
 
 /**
- * Resolve a session id to its owner. Returns null when the session is unknown,
- * expired, idle past the org's timeout, or belongs to a different tenant —
- * callers must fail closed on null. An expired or idle row is deleted rather
- * than left to accumulate.
+ * security: null when the session is unknown, expired or idle past the org's
+ * timeout. Callers must fail closed on null.
+ *
+ * why: an expired or idle row is deleted rather than left to accumulate.
  */
 export async function getSessionById(sessionId: string): Promise<Session | null> {
   const sessions = getDataStore().sessions;
@@ -132,10 +134,10 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
     return null;
   }
 
-  // Idle timeout: `last_used_at` moves on every resolution (below), so a
-  // session this far behind has had no request at all for that long. Ended
-  // the same way as an expired one — the row goes, the next request has no
-  // session, and sign-in is the only way back.
+  // invariant: `last_used_at` moves on every resolution (below), so a session
+  // this far behind has had no request at all for that long. It ends the same
+  // way as an expired one: the row goes, the next request has no session, and
+  // sign-in is the only way back.
   const idleFor = now.getTime() - row.lastUsedAt.getTime();
   if (idleFor > (await idleTimeoutMs())) {
     await sessions.delete(sessionId);
@@ -160,7 +162,7 @@ export async function getSessionById(sessionId: string): Promise<Session | null>
   };
 }
 
-/** For route handlers, which receive the request directly. */
+/** why: for route handlers, which receive the request directly. */
 export async function getSessionFromRequest(request: NextRequest): Promise<Session | null> {
   const sessionId = request.cookies.get(sessionCookieName())?.value;
   if (!sessionId) return null;
@@ -168,12 +170,14 @@ export async function getSessionFromRequest(request: NextRequest): Promise<Sessi
 }
 
 /**
- * For server components, which read cookies from the async store. One
- * lookup per request: the app layout, a section's layout and the page
- * each check the session (lib/route-auth-coverage.test.ts holds every
- * page to it), and each check used to be its own SELECT and UPDATE of
- * the row. React's cache() shares the first answer with the rest of the
- * same render; outside a render (tests) it simply calls through.
+ * why: one lookup per request. The app layout, a section's layout and the
+ * page each check the session (lib/route-auth-coverage.test.ts holds every
+ * page to it), and each check used to be its own SELECT and UPDATE of the
+ * row.
+ *
+ * vendor: React's cache() shares the first answer with the rest of the same
+ * render; outside a render (tests) it simply calls through. Server components
+ * read cookies from the async store.
  */
 export const getSessionFromCookies = cache(async (): Promise<Session | null> => {
   const cookieStore = await cookies();

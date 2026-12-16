@@ -1,9 +1,9 @@
 /**
- * The outcome enumeration's load-bearing promises: every set ends in a
- * catch-all, codes never collide within a tool, and resolution prefers the
- * registration site over the curated seed over the generic default —
- * because saved agents key their failure handling on these codes, and a
- * source that silently shadowed another would re-route someone's handling.
+ * why: saved agents key their failure handling on these codes, and a source
+ * that silently shadowed another would re-route someone's handling. So
+ * every set ends in a catch-all, codes never collide within a tool, and
+ * resolution prefers the registration site over the curated seed over the
+ * generic default.
  */
 
 import {
@@ -34,13 +34,13 @@ describe('CURATED_OUTCOMES', () => {
     for (const [tool, outcomes] of Object.entries(CURATED_OUTCOMES)) {
       const codes = outcomes.failures.map((f) => f.code);
       expect(new Set(codes).size).toBe(codes.length);
-      // Context for a failure: which tool broke the invariant.
+      // why: the throw names which tool broke the invariant.
       if (new Set(codes).size !== codes.length) throw new Error(tool);
     }
   });
 
   it('keeps the generic conditions alongside the specific ones', () => {
-    // The builder promises "here are the ways this can fail" — a curated
+    // why: the builder promises "here are the ways this can fail". A curated
     // entry narrows nothing, it only adds.
     for (const outcomes of Object.values(CURATED_OUTCOMES)) {
       const codes = new Set(outcomes.failures.map((f) => f.code));
@@ -89,7 +89,7 @@ describe('resolveOutcomes', () => {
     const outcomes = resolveOutcomes('jira_create_issue', 'act', {
       outcomes: { success: {}, failures: [{ code: 'missing-everything-else' }] },
     });
-    // Falls through to the curated entry.
+    // why: the malformed declaration falls through to the curated entry.
     expect(outcomes.failures.map((f) => f.code)).toContain('project-not-found');
   });
 

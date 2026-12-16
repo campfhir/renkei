@@ -3,7 +3,6 @@ import { DockerSandboxProvider, dockerState } from './docker-provider';
 
 type Handler = (body: unknown) => { status: number; body?: unknown };
 
-/** A scripted engine: each `METHOD path-prefix` answers what the test says. */
 function engine(routes: Record<string, Handler>) {
   const calls: Array<{ method: string; path: string; body: unknown }> = [];
   const transport: EngineTransport = {
@@ -76,7 +75,7 @@ describe('the Docker provider', () => {
         RestartPolicy: { Name: 'no' },
       },
     });
-    // No way to the engine from inside: nothing is mounted.
+    // security: no way to the engine from inside, so nothing is mounted.
     expect(JSON.stringify(calls[0]!.body)).not.toContain('docker.sock');
   });
 

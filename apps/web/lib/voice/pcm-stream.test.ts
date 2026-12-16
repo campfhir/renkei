@@ -1,12 +1,5 @@
-/**
- * The streamed samples come out exactly as they went in, whatever the
- * chunking: a sample split across two chunks, chunks too small for a
- * segment of their own, and the remainder at the end.
- */
-
 import { PcmSegmenter, pcm16ToFloat } from './pcm-stream';
 
-/** `values` as little-endian 16-bit PCM bytes. */
 function bytesOf(values: number[]): Uint8Array {
   const out = new Uint8Array(values.length * 2);
   const view = new DataView(out.buffer);

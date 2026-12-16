@@ -13,7 +13,7 @@ describe('typedNumber', () => {
   });
 
   it('withholds on a lone minus, so typing -3 keeps its sign', () => {
-    // The whole bug: "-" parsed to NaN, fell back to 0, and the next
+    // why: the whole bug: "-" parsed to NaN, fell back to 0, and the next
     // keystroke produced 3 instead of -3.
     expect(typedNumber('-')).toBeNull();
   });
@@ -38,8 +38,8 @@ describe('settledNumber', () => {
     expect(settledNumber('50', 3, clamp)).toBe(10);
     expect(settledNumber('0', 3, clamp)).toBe(1);
     expect(settledNumber('2.6', 3, clamp)).toBe(3);
-    // Nothing typed: the fallback is returned UNnormalized, because it was
-    // already a settled value.
+    // why: with nothing typed the fallback is returned unnormalized, because it
+    // was already a settled value.
     expect(settledNumber('', 7, clamp)).toBe(7);
   });
 });

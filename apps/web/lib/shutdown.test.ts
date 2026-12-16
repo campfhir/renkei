@@ -1,8 +1,3 @@
-/**
- * The shutdown hook: every subscriber hears it once, a late subscriber
- * hears it at once, the wait is bounded, and a second signal is nothing.
- */
-
 import { beginShutdown, isShuttingDown, onShutdown, resetShutdownForTests } from './shutdown';
 
 beforeEach(() => {

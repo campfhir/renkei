@@ -1,18 +1,16 @@
 /**
- * Transfers: a stored file put somewhere else in the background
- * (docs/streaming-uploads-design.md, "Transfers"). This starts one, lists
- * a person's, and applies pause, resume and cancel; the moving is the
- * worker's (apps/worker/src/handlers/file-transfers.ts), told by a
- * message on the events queue that names the row.
+ * invariant: this starts, lists and steers a transfer; the moving is the
+ * worker's (apps/worker/src/handlers/file-transfers.ts), told by a message on
+ * the events queue that names the row (docs/streaming-uploads-design.md,
+ * "Transfers").
  *
- * A transfer is its starter's: only they see it and act on it. Whether
- * they may read the file and write to the destination is decided when it
- * starts, by the caller for the destination (a code space's route or
- * tool; for a share, that the person has connected it) and here for the
- * file.
+ * security: a transfer is its starter's: only they see it and act on it.
+ * Whether they may read the file and write to the destination is decided when
+ * it starts, by the caller for the destination (a code space's route or tool;
+ * for a share, that the person has connected it) and here for the file.
  *
- * A copy the person will own (`startCopyTransfer`) is a transfer into
- * the file store itself: an upload is started in their name, which mints
+ * invariant: a copy the person will own (`startCopyTransfer`) is a transfer
+ * into the file store itself: an upload is started in their name, which mints
  * the copy's key, and the worker fills it part by part. Cancelling the
  * transfer gives the upload up.
  */
@@ -45,7 +43,6 @@ import {
 
 const COMPONENT = 'transfers';
 
-/** How many of a person's transfers the list shows, the newest first. */
 export const TRANSFER_LIST_LIMIT = 100;
 
 const ok = <T>(val: T): UploadOutcome<T> => ({ ok: true, val });
@@ -54,7 +51,6 @@ const refused = (status: number, code: string, message: string) => {
   return { ok: false as const, refusal };
 };
 
-/** Log attributes naming who is acting: `who(session)`, or a tool's caller fields. */
 export type Acting = ActorFields;
 
 function enqueue(transferId: string) {
@@ -62,12 +58,12 @@ function enqueue(transferId: string) {
     source: 'filetransfers',
     type: 'move',
     payload: { transferId },
-    // A transfer's slices never overlap, whoever queued them.
+    // invariant: a transfer's slices never overlap, whoever queued them.
     orderingKey: `filetransfer:${transferId}`,
   });
 }
 
-/** Where it is going, in words: "data/scan.tiff in Billing API", "/in/scan.tiff on Scans". */
+/** example: "data/scan.tiff in Billing API", "/in/scan.tiff on Scans". */
 function destinationWords(record: FileTransferRecord): string {
   const { path, spaceName, shareName } = record.destination;
   if (record.destinationKind === 'copy') {
@@ -98,23 +94,21 @@ export function transferView(record: FileTransferRecord): TransferView {
   };
 }
 
-/** Where a new transfer goes, with the words the log says it in. */
 interface Start {
   artifactId: string;
-  /** The space the file is read through, when a space asked. */
+  /** invariant: the space the file is read through; null when no space asked. */
   viaSpaceId: string | null;
   destinationKind: 'workspace' | 'fileshare' | 'drive' | 'copy';
   destination: Record<string, string>;
-  /** "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
+  /** example: "Billing API at data/scan.tiff", "Scans at /in/scan.tiff". */
   place: string;
 }
 
-/** Checks the person may read the file, keeps the row and tells the worker. */
 async function start(acting: Acting, input: Start): Promise<UploadOutcome<TransferView>> {
   if (!isUuid(input.artifactId)) return refused(404, 'not-found', 'No such file.');
   const access = await resolveArtifactAccess(acting.subject, input.artifactId, input.viaSpaceId);
   if (!access) return refused(404, 'not-found', 'No such file.');
-  // Resolving the cipher also mends a missing wrapping of the key for
+  // why: resolving the cipher also mends a missing wrapping of the key for
   // this person, which is how the worker will open it.
   if (access.cipher.unavailable) {
     return refused(
@@ -145,7 +139,7 @@ async function start(acting: Acting, input: Start): Promise<UploadOutcome<Transf
   };
   const queued = await enqueue(id);
   if (!queued.ok) {
-    // Not a row nothing will ever pick up.
+    // why: not left as a row nothing will ever pick up.
     await transfers.transition(id, ['queued'], 'failed', 'It could not be queued.');
     logger.error(
       '{actor} asked for "{file}" to be copied to {place}, but it could not be queued; nothing was copied',
@@ -158,14 +152,16 @@ async function start(acting: Acting, input: Start): Promise<UploadOutcome<Transf
   return created ? ok(transferView(created)) : refused(500, 'gone', 'The transfer was not kept.');
 }
 
-/** Stands in a path for the file's own name, known only once the file is read. */
+/**
+ * why: the file's own name is known only once the file is read, so this
+ * stands in a path for it.
+ */
 const NAME = '\u0000name';
 const fillName = (text: string, filename: string): string => text.replace(NAME, filename);
 
 /**
- * Starts moving one of the person's readable files into a code space's
- * checkout at `path`. The caller has already decided they may write
- * there and found the checkout.
+ * security: the caller has already decided the person may write there and
+ * found the checkout.
  */
 export function startWorkspaceTransfer(
   acting: Acting,
@@ -175,7 +171,7 @@ export function startWorkspaceTransfer(
     spaceName: string;
     workspaceId: string;
     path: string;
-    /** The chat to tell when it ends, when a chat asked. */
+    /** invariant: the chat to tell when it ends, when a chat asked. */
     chatId?: string | null;
   }
 ): Promise<UploadOutcome<TransferView>> {
@@ -195,10 +191,8 @@ export function startWorkspaceTransfer(
 }
 
 /**
- * Starts copying one of the person's readable files into `folder` on a
- * share they have connected, under the file's own name. The share is
- * written with their own credential, piece by piece; the file server
- * decides whether the write lands.
+ * security: the share is written with the person's own credential, piece by
+ * piece; the file server decides whether the write lands.
  */
 export async function startShareTransfer(
   acting: Acting,
@@ -221,10 +215,9 @@ export async function startShareTransfer(
 }
 
 /**
- * Starts copying one of the person's readable files into a OneDrive or
- * SharePoint folder under the file's own name, written with the grant of
- * the Microsoft account named. The caller found the folder with that
- * grant (a tool that minted an upload slot for it).
+ * security: written with the grant of the Microsoft account named. The caller
+ * found the folder with that grant (a tool that minted an upload slot for
+ * it).
  */
 export function startDriveTransfer(
   acting: Acting,
@@ -233,11 +226,11 @@ export function startDriveTransfer(
     accountId: string;
     driveId: string;
     parentItemId: string;
-    /** What Graph does when the folder has the name already: rename, replace or fail. */
+    /** vendor: what Graph does when the folder has the name already: rename, replace or fail. */
     ifNameTaken: string;
     /**
-     * The project whose file this is, moving to the project's SharePoint
-     * folder: the worker tells the project when it has arrived.
+     * invariant: set when the file is a project's, moving to the project's
+     * SharePoint folder: the worker tells the project when it has arrived.
      */
     projectId?: string;
   }
@@ -258,18 +251,19 @@ export function startDriveTransfer(
   });
 }
 
-/** "report (copy).pdf": a copy's name when the person gave none. */
+/** example: "report (copy).pdf", a copy's name when the person gave none. */
 function copyName(filename: string): string {
   const dot = filename.lastIndexOf('.');
   return dot > 0 ? `${filename.slice(0, dot)} (copy)${filename.slice(dot)}` : `${filename} (copy)`;
 }
 
 /**
- * Starts a copy the person will own of a file someone shared with them,
- * for a file too large to copy while they wait: the same bytes under a
- * key of their own, written in the background. The copy shows in their
- * artifacts when the last part is in; it is stored without its text, as
- * an upload that large is, and is attached to nothing.
+ * why: for a file too large to copy while the person waits, so the same bytes
+ * are written under a key of their own in the background.
+ *
+ * invariant: the copy shows in their artifacts when the last part is in; it
+ * is stored without its text, as an upload that large is, and is attached to
+ * nothing.
  */
 export async function startCopyTransfer(
   acting: Acting,
@@ -287,7 +281,7 @@ export async function startCopyTransfer(
   }
   const filename = input.filename ? cleanFilename(input.filename) : copyName(access.row.filename);
   const uploader = { subject: acting.subject };
-  // The upload checks the size against what the organization allows and
+  // why: the upload checks the size against what the organization allows and
   // mints the copy's key; the worker sends its parts.
   const upload = await startUpload(uploader, {
     filename,
@@ -307,17 +301,12 @@ export async function startCopyTransfer(
   return started;
 }
 
-/** Gives up the upload a cancelled copy was filling: its blocks and its key. */
 async function giveUpCopy(record: FileTransferRecord): Promise<void> {
   const { uploadId } = record.destination;
   if (record.destinationKind !== 'copy' || !isString(uploadId)) return;
   await abandonUpload({ subject: record.ownerSubject }, uploadId);
 }
 
-/**
- * The person's transfers, the newest first: all of them, or those into
- * one code space's checkout (the list in its code pane).
- */
 export async function listTransfers(
   subject: string,
   only: { spaceId?: string | null } = {}
@@ -329,7 +318,7 @@ export async function listTransfers(
   return wanted.map(transferView);
 }
 
-/** One of the person's transfers; anyone else's reads as not there. */
+/** security: anyone else's transfer reads as not there. */
 async function own(subject: string, transferId: string): Promise<FileTransferRecord | null> {
   if (!isUuid(transferId)) return null;
   const record = await getDataStore().fileTransfers.get(transferId);
@@ -345,9 +334,8 @@ export async function getTransfer(
 }
 
 /**
- * Pause, resume or cancel. A pause or cancel takes effect at the
- * worker's next piece; what has reached the workspace stays there, so a
- * resume carries on from it.
+ * invariant: a pause or cancel takes effect at the worker's next piece; what
+ * has reached the workspace stays there, so a resume carries on from it.
  */
 export async function actOnTransfer(
   acting: Acting,
@@ -380,18 +368,17 @@ export async function actOnTransfer(
       );
       return refused(503, 'queue', 'The transfer could not be queued. Try again.');
     }
-    // A cancel that could not be queued is still a cancel: the partial
+    // why: a cancel that could not be queued is still a cancel: the partial
     // file stays until the sandbox prunes it.
   }
   logger.info('{actor} asked to {action} the transfer of "{file}"', about);
   return ok(transferView(moved));
 }
 
-/** An unfinished transfer nothing has touched for this long is cancelled. */
+/** invariant: an unfinished transfer nothing has touched for this long is cancelled. */
 export const TRANSFER_IDLE_MS = 7 * 24 * 60 * 60 * 1000;
 const EXPIRY_SWEEP_MS = 60 * 60 * 1000;
 
-/** Cancels transfers idle past the limit and has the worker clear what they left; answers how many. */
 export async function cancelIdleTransfers(now = Date.now(), limit = 50): Promise<number> {
   const transfers = getDataStore().fileTransfers;
   const idle = await transfers.listIdle(new Date(now - TRANSFER_IDLE_MS), limit);
@@ -417,7 +404,6 @@ export async function cancelIdleTransfers(now = Date.now(), limit = 50): Promise
   return cancelled;
 }
 
-/** The hourly sweep (instrumentation.ts); answers how to stop it. */
 export function startTransferExpirySweep(intervalMs = EXPIRY_SWEEP_MS): () => void {
   const timer = setInterval(() => {
     cancelIdleTransfers().catch((error: unknown) => {

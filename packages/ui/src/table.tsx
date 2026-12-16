@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * A table of data a person can sort by a press on a heading, search, and
- * page through (table.model.ts says what each does). Numbers are set to
- * the right in aligned figures; an empty cell is blank.
+ * invariant: numbers are set to the right in aligned figures; an empty cell is
+ * blank.
  */
 
 import { useReducer } from 'react';
@@ -22,9 +21,8 @@ import {
 export interface DataTableProps {
   columns: readonly string[];
   rows: readonly (readonly TableCell[])[];
-  /** Rows to a page. */
   pageSize?: number;
-  /** A search box over the table; on by default once there is more than a page. */
+  /** invariant: on by default once there is more than a page. */
   searchable?: boolean;
   className?: string;
 }

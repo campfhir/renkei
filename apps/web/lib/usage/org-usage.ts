@@ -1,28 +1,16 @@
 /**
- * Organization-wide utilization: tokens by surface (chat, chat spaces,
- * code spaces, agents) and by model, how much of the org is actually
- * using it, and the leaderboards an operator needs — who spends the most,
- * which agents cost the most, and which agents get the most tool-call
- * work done per token. The tenant-wide counterpart to
- * `user-utilization.ts`, read from the same content-free ledgers.
+ * invariant: a `UsageWindow` is whole calendar days in the viewer's zone,
+ * possibly ending before today, read at the `now` the request was made at. A
+ * null `ownerSubject` always widens a read to the whole tenant, matching
+ * `getAgentUsageSummaries`'s convention; a subject narrows the same query to
+ * that person's own chats, agents and tool calls.
  *
- * Every read takes a `UsageWindow` (whole calendar days in the viewer's
- * zone, possibly ending before today — "yesterday" — read at the `now` the
- * request was made at) and most take an
- * optional `ownerSubject` that narrows the same query to one person's own
- * chats, agents and tool calls. That is how Organization Usage scopes to
- * a selected person and how "My usage" reuses the same SQL for the
- * caller's own subject. Null is always what widens back to the whole
- * tenant, matching `getAgentUsageSummaries`'s convention.
- *
- * The one thing `llm_calls` (085) cannot say on its own is which CHAT a
- * `purpose = 'chat'` row belongs to — that ledger carries no chat id, only
- * a subject. So the chat/space/code-space split is read instead
- * from `chat_turns` (092), which already carries `input_tokens` and
- * `output_tokens` per turn and links back through `chats.space_id` to a
- * `spaces.kind`. Both ledgers are written from the same accumulated
- * totals at the end of a turn (`turn-runner.ts`), so they agree; only the
- * grouping differs.
+ * why: `llm_calls` (085) carries no chat id, only a subject, so it cannot say
+ * which chat a `purpose = 'chat'` row belongs to. The chat/space/code-space
+ * split is read from `chat_turns` (092) instead, which has tokens per turn and
+ * links through `chats.space_id` to a `spaces.kind`. Both ledgers are written
+ * from the same accumulated totals at the end of a turn (`turn-runner.ts`), so
+ * they agree; only the grouping differs.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -39,18 +27,11 @@ import type {
 } from '@renkei/db';
 
 /**
- * The record shapes come from the data store's usage domain
- * (packages/db/src/store/domains/usage/types.ts):
- *
- *   - OrgTokenTotals: every kind of spend the org has — chat, chat
- *     spaces, code spaces, agents, images (only models that report
- *     tokens count: gpt-image does, FLUX does not) and documents (summaries
- *     and picture descriptions; OCR bills pages, counted on the Documents
- *     card instead);
- *   - OrgActivityTotals: runs and tool calls, plus — org-wide only — how
- *     many people spent anything against how many have ever signed in;
- *   - OrgDay: one bucket of the trend chart and activity calendar;
- *   - TopAgentRow, OrgToolRow, ModelTokenRow: the leaderboards' rows.
+ * invariant: in OrgTokenTotals, images count only for models that report tokens
+ * (gpt-image does, FLUX does not), and documents are summaries and picture
+ * descriptions; OCR bills pages, counted on the Documents card instead. In
+ * OrgActivityTotals, the count of people who spent anything against those who
+ * have ever signed in is org-wide only.
  */
 export type {
   ModelTokenRow,
@@ -64,10 +45,6 @@ export type {
   UsageWindow,
 };
 
-/**
- * Token totals by surface — org-wide when `ownerSubject` is null, or
- * narrowed to one person's own chats, spaces and agents when it isn't.
- */
 export async function getSurfaceTokenTotals(
   window: UsageWindow,
   ownerSubject: string | null = null
@@ -76,10 +53,8 @@ export async function getSurfaceTokenTotals(
 }
 
 /**
- * Runs and tool calls over the window, plus — org-wide only — how many
- * people spent anything against how many have ever signed in. Scoped to
- * one person the two user counts are meaningless and come back as 0; the
- * page shows that person's active days instead.
+ * invariant: scoped to one person, the two user counts are meaningless and come
+ * back as 0; the page shows that person's active days instead.
  */
 export async function getOrgActivityTotals(
   window: UsageWindow,
@@ -89,14 +64,10 @@ export async function getOrgActivityTotals(
 }
 
 /**
- * The series behind the trend chart and the activity calendar, one row
- * per calendar day (or per hour, for a one-day window) in the viewer's
- * zone with every surface's tokens plus runs and tool calls. Active-user
- * counts are deliberately NOT part of this series: summing a day's
- * distinct subjects across a multi-day bucket would count the same person
- * once per day they were active, which is a different (and less honest)
- * number than the period's actual reach — that number comes from
- * `getOrgActivityTotals` instead, computed once over the whole window.
+ * why: active-user counts are not part of this series. Summing a day's distinct
+ * subjects across a multi-day bucket would count the same person once per day
+ * they were active, not the period's actual reach. That number comes from
+ * `getOrgActivityTotals`, computed once over the whole window.
  */
 export async function getOrgDailySeries(
   window: UsageWindow,
@@ -109,15 +80,17 @@ export async function getOrgDailySeries(
 export interface TopUserRow {
   subject: string;
   label: string;
-  /** Tokens across the person's own chats, chat spaces and code spaces. */
+  /** invariant: the person's own chats, chat spaces and code spaces. */
   chatTokens: number;
-  /** Tokens across the agents this person owns — separate, foldable into the rank on request. */
+  /** invariant: the agents this person owns. */
   agentTokens: number;
-  /** `chatTokens`, plus `agentTokens` when the caller asked to include them. */
+  /**
+   * invariant: `chatTokens`, plus `agentTokens` when the caller asked to
+   * include them.
+   */
   totalTokens: number;
 }
 
-/** Each subject's display label: the name, else the email, else the subject itself. */
 export async function labelsBySubject(): Promise<Map<string, string>> {
   const identities = await getDataStore().identities.list();
   return new Map(
@@ -128,18 +101,14 @@ export async function labelsBySubject(): Promise<Map<string, string>> {
   );
 }
 
-/** A subject's label, from `labelsBySubject`. */
 export function labelOf(labels: Map<string, string>, subject: string): string {
   return labels.get(subject) ?? subject;
 }
 
 /**
- * People ranked by how much they've spent — chat, space and
- * code-space tokens by default, with agent spend folded into the same
- * rank when `includeAgents` is set. Both figures are always returned so a
- * UI can show the split even while ranking on the combined total. With no
- * `limit` every spender comes back, ranked, so a caller can find where
- * one person stands without a second query.
+ * why: both figures are always returned, so a UI can show the split even while
+ * ranking on the combined total. With no `limit` every spender comes back, so a
+ * caller can find where one person stands without a second query.
  */
 export async function getTopUsers(
   window: UsageWindow,
@@ -168,7 +137,6 @@ export interface PersonOption {
   label: string;
 }
 
-/** Everyone who has signed in, for the person picker — names only. */
 export async function listPeople(): Promise<PersonOption[]> {
   const identities = await getDataStore().identities.list();
   return identities
@@ -177,9 +145,8 @@ export async function listPeople(): Promise<PersonOption[]> {
 }
 
 /**
- * Agents ranked by token spend over the window — the org's biggest agent
- * bills, or one person's when scoped (`llm_calls.subject` is the run's
- * owner, so an agent shows under whoever pays for it).
+ * invariant: `llm_calls.subject` is the run's owner, so a scoped read shows an
+ * agent under whoever pays for it.
  */
 export async function getTopAgentsByTokens(
   window: UsageWindow,
@@ -197,25 +164,21 @@ export interface EfficientAgentRow {
   toolCalls: number;
   tokensPerRun: number;
   toolCallsPerRun: number;
-  /** Tool calls per 1,000 tokens spent — higher means more work done per token. */
+  /**
+   * invariant: tool calls per 1,000 tokens spent; higher means more work done
+   * per token.
+   */
   efficiency: number;
 }
 
 /**
- * Agents doing the most actual work per token: among SUCCEEDED runs only
- * (a cheap run that fails proves nothing), tool calls per token spent —
- * an agent that runs cheaply but never calls a tool (nothing to check, or
- * nothing to do) is not "efficient" by this measure, it's idle. Weighting
- * by tool calls rather than ranking on raw tokens-per-run alone is the
- * point: it separates an agent that gets real work done cheaply from one
- * that is merely cheap.
+ * why: only succeeded runs count, since a cheap run that fails proves nothing.
+ * The rank is tool calls per token rather than tokens per run, because an agent
+ * that runs cheaply but never calls a tool is idle, not efficient: it separates
+ * an agent that gets real work done cheaply from one that is merely cheap.
  *
- * `minSucceededRuns` keeps a single lucky run from topping the list —
- * three by default, low enough for a new agent to qualify within a normal
- * reporting window.
- *
- * `ownerSubject` narrows to one person's own agents; null ranks every
- * agent in the tenant.
+ * why: `minSucceededRuns` keeps a single lucky run from topping the list. Three
+ * is low enough for a new agent to qualify within a normal reporting window.
  */
 export async function getMostEfficientAgents(
   window: UsageWindow,
@@ -245,10 +208,9 @@ export async function getMostEfficientAgents(
 }
 
 /**
- * The most-used tools over the window — org-wide (the same ranking the
- * tools page's "org top" card shows), or everything one person did as
- * themselves: their own calls from a chat client and their agents' calls,
- * which run under a token bound to the owner.
+ * invariant: scoped to one person, this is everything done as them: their own
+ * calls from a chat client and their agents' calls, which run under a token
+ * bound to the owner.
  */
 export async function getTopToolsOrg(
   window: UsageWindow,
@@ -259,13 +221,13 @@ export async function getTopToolsOrg(
 }
 
 /**
- * Token spend by model over the window — the breakdown that makes a token
- * count mean something as a cost, since a million tokens on a frontier
- * model and a million on a small one are not the same bill. Reads every
- * `llm_calls` row (chat, agents and optimizer passes alike), so the total
- * here is the whole ledger, not just the surfaces the chat split can
- * name. Scoped to one person on request. Largest first; rows written
- * before the model was recorded surface as one null-model row.
+ * why: a token count only means a cost per model; a million tokens on a
+ * frontier model and a million on a small one are not the same bill.
+ *
+ * invariant: reads every `llm_calls` row (chat, agents and optimizer passes
+ * alike), so the total is the whole ledger, not just the surfaces the chat
+ * split can name. Rows written before the model was recorded come back as one
+ * null-model row.
  */
 export async function getTokensByModel(
   window: UsageWindow,

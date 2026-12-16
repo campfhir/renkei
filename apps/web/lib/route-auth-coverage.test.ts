@@ -38,13 +38,17 @@ const SESSION_GUARDS = [
   'getSessionFromCookies',
   'getSessionFromRequest',
   'chatRequestContext',
-  // why: lib/code/route-access.ts: chatRequestContext plus the space's access, for the code pane's routes.
+  // why: lib/code/route-access.ts: chatRequestContext plus the space's access, for the
+  // code pane's routes.
   'codeSpaceContext',
-  // why: lib/code/pipelines-access.ts: codeProjectContext plus the Bitbucket grant, for a project's Pipelines routes.
+  // why: lib/code/pipelines-access.ts: codeProjectContext plus the Bitbucket grant, for a
+  // project's Pipelines routes.
   'pipelinesSpaceContext',
-  // why: lib/ci/pipeline-builder-access.ts: codeSpaceContext plus the host and, for a write, the editor role.
+  // why: lib/ci/pipeline-builder-access.ts: codeSpaceContext plus the host and, for a
+  // write, the editor role.
   'builderContext',
-  // why: lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the branch assigned to an environment.
+  // why: lib/ci/pipeline-builder-access.ts: builderContext for one branch's pipeline, the
+  // branch assigned to an environment.
   'branchContext',
   // why: lib/projects/route-support.ts: chatRequestContext plus the caller's role on the project.
   'projectRequest',

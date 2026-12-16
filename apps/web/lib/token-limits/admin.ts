@@ -1,9 +1,6 @@
 /**
- * What the Token limits page shows an operator: the organization's limits,
- * the models a limit can be put on, and every person with what they have
- * used this week and this month, whether they are exempt, and the boosts
- * they hold. One read for the page and for each route's answer, so the
- * screen always redraws from what is stored.
+ * why: one read for the page and for each route's answer, so the screen
+ * always redraws from what is stored.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -18,7 +15,7 @@ export interface TokenLimitBoostView {
   id: string;
   period: 'week' | 'month';
   tokens: number;
-  /** ISO instant the boost's period ends. */
+  /** invariant: ISO instant the boost's period ends. */
   expiresAt: string;
   note: string | null;
 }
@@ -41,14 +38,14 @@ export interface TokenLimitModelView {
 
 export interface TokenLimitAdminView {
   policy: TokenLimitPolicy;
-  /** ISO instants. */
+  /** invariant: ISO instants. */
   weekResetsAt: string;
   monthResetsAt: string;
   models: TokenLimitModelView[];
   people: TokenLimitPersonView[];
 }
 
-/** Null when the settings or the store could not be read. */
+/** invariant: null when the settings or the store could not be read. */
 export async function readTokenLimitAdminView(
   now: Date = new Date()
 ): Promise<TokenLimitAdminView | null> {
@@ -87,7 +84,8 @@ export async function readTokenLimitAdminView(
             note: boost.note,
           })),
       }))
-      // Who is spending most this month first; then by name, then subject.
+      // invariant: who is spending most this month first; then by name, then
+      // subject.
       .sort(
         (a, b) =>
           b.monthUsed - a.monthUsed ||

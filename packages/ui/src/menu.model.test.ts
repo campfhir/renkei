@@ -1,6 +1,3 @@
-/**
- * A menu's keys, as a person at a keyboard meets them.
- */
 
 import { menuKey } from './menu.model';
 

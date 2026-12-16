@@ -1,8 +1,3 @@
-/**
- * How a file reaches an upload slot: which slots may be minted for a
- * large file, and what the page does with a file of a given size.
- */
-
 import { slotLimit, slotRoute, slotStreams } from './slot-plan';
 
 const MIB = 1_048_576;
@@ -19,7 +14,8 @@ it('a share and a drive folder take a file in pieces; a form destination does no
 it('a streaming slot is minted up to the largest upload, any other up to the direct limit', () => {
   expect(slotLimit('fileshare-file', limits)).toBe(limits.largest);
   expect(slotLimit('jira-attachment', limits)).toBe(limits.direct);
-  // A largest upload set under the direct limit does not shrink a slot.
+  // invariant: a largest upload set under the direct limit does not shrink a
+  // slot.
   expect(slotLimit('fileshare-file', { direct: 100, largest: 10 })).toBe(100);
 });
 

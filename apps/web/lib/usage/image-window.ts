@@ -1,32 +1,26 @@
 /**
- * The DB-free side of image usage: how a byte count reads, and who ranks
- * where. Shared by the two usage pages' viewers (client components), so
- * nothing here touches a database. The twin of voice-window.ts.
+ * invariant: nothing here touches a database. The two usage pages' viewers
+ * (client components) import it.
  */
 
 export interface ImageUserRow {
   subject: string;
   label: string;
-  /** Pictures drawn for them. */
   images: number;
-  /** The files as kept — the measure the board ranks by. */
+  /**
+   * invariant: the size of the files as kept, the measure the board ranks by.
+   */
   bytes: number;
-  /** Tokens the provider billed, where it reports any. */
+  /** invariant: the tokens the provider billed, where it reports any. */
   inputTokens: number;
   outputTokens: number;
 }
 
 export interface RankedImageUserRow extends ImageUserRow {
-  /** 1-based position among everyone with any images in the window. */
+  /** invariant: 1-based, among everyone with any images in the window. */
   rank: number;
 }
 
-/**
- * The leaderboard: everyone with any images, biggest total first (name
- * breaks a tie), the top few kept, plus the selected person's own row and
- * rank whether or not it made the top — the shape `rankVoiceUsers` gives
- * the voice boards.
- */
 export function rankImageUsers(
   rows: readonly ImageUserRow[],
   subject: string | null,
@@ -45,10 +39,11 @@ export function rankImageUsers(
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
 
 /**
- * Bytes as a person reads them, 1024 to the step like the file chips:
- * `812 B`, `48 KB`, `3.4 MB`, `1.20 GB`. Whole numbers where the number is
- * already large, so a column of them lines up; a figure that would round
- * up to the next unit's 1024 moves to that unit instead.
+ * why: 1024 to the step, like the file chips. Whole numbers where the number is
+ * already large, so a column of them lines up. A figure that would round up to
+ * the next unit's 1024 moves to that unit instead.
+ *
+ * example: `812 B`, `3.4 MB`, `1.20 GB`.
  */
 export function formatBytes(bytes: number): string {
   let value = Math.max(0, bytes);
@@ -63,10 +58,8 @@ export function formatBytes(bytes: number): string {
 }
 
 /**
- * The rows the board shows: the top, and the selected person appended
- * when they rank below it. `gapAtRank` is the rank before which an
- * ellipsis says ranks were skipped, or null. The same rule voice-window's
- * `boardRows` applies to the voice boards.
+ * invariant: `gapAtRank` is the rank before which an ellipsis says ranks were
+ * skipped, or null when none were.
  */
 export function boardRows(
   top: RankedImageUserRow[],

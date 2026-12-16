@@ -1,18 +1,16 @@
 /**
- * An upload slot's file sent in parts (docs/streaming-uploads-design.md,
- * "Upload slots"): for a file over the direct attachment limit, on a
- * slot whose destination takes a file in pieces (slot-plan.ts).
+ * security: the slot's bearer is the only credential, as on the one-request
+ * path (app/api/upload/[slotId]/route.ts): the first request claims the slot
+ * (`receiving`, single-use) and starts an upload in the store for the person
+ * the slot was minted for (uploads.ts, under a key of their own, opened
+ * through their delegation: nobody is signed in here); each part proves the
+ * bearer again.
  *
- * The slot's bearer is the only credential, as on the one-request path
- * (app/api/upload/[slotId]/route.ts): the first request claims the slot
- * (`receiving`, single-use) and starts an upload in the store for the
- * person the slot was minted for (uploads.ts, under a key of their own,
- * opened through their delegation: nobody is signed in here); each part
- * proves the bearer again; finishing makes the file the person's
- * artifact and starts its copy to the slot's destination as a transfer
- * (lib/transfers/transfers.ts). The upload is therefore never lost to a
- * destination that stumbles: the file is in the store, and the transfer
- * is theirs to resume.
+ * why: finishing makes the file the person's artifact and starts its copy to
+ * the slot's destination as a transfer (lib/transfers/transfers.ts), so the
+ * upload is never lost to a destination that stumbles: the file is in the
+ * store, and the transfer is theirs to resume
+ * (docs/streaming-uploads-design.md, "Upload slots").
  */
 
 import { getDataStore, type UploadSlotRecord } from '@renkei/db';
@@ -38,7 +36,7 @@ import {
 
 const COMPONENT = 'uploads/slot';
 
-/** Wrong token, expired, already used, not receiving or no such slot: one answer. */
+/** security: wrong token, expired, already used, not receiving or no such slot: one answer. */
 const NOT_VALID: UploadRefusal = {
   status: 410,
   code: 'slot',
@@ -51,13 +49,12 @@ async function directLimit(): Promise<number> {
   return settings.ok ? settings.val.maxAttachmentBytes : 20_971_520;
 }
 
-/** The upload a receiving slot's parts go to, kept on its destination. */
+/** invariant: the upload a receiving slot's parts go to is kept on the slot's destination. */
 function uploadIdOf(slot: UploadSlotRecord): string | null {
   const { uploadId } = asRecord(slot.destination);
   return isString(uploadId) ? uploadId : null;
 }
 
-/** The slot this bearer is receiving parts for, with its upload. */
 async function receivingSlot(
   slotId: string,
   token: string
@@ -69,10 +66,8 @@ async function receivingSlot(
 }
 
 /**
- * Claims the slot for a file of `sizeBytes` sent in parts and answers
- * the plan: how many parts, how long each. A slot that cannot take the
- * file this way is spent all the same, with why, as a one-request
- * upload that fails is.
+ * invariant: a slot that cannot take the file this way is spent all the same,
+ * with why, as a one-request upload that fails is.
  */
 export async function startSlotUpload(
   slotId: string,
@@ -123,7 +118,6 @@ export async function startSlotUpload(
   return started;
 }
 
-/** One part of a receiving slot's file. */
 export async function storeSlotPart(
   slotId: string,
   token: string,
@@ -142,7 +136,6 @@ export async function storeSlotPart(
   );
 }
 
-/** Starts the copy of the stored file to where the slot says it goes. */
 async function forward(
   acting: Acting,
   slot: UploadSlotRecord,
@@ -181,10 +174,8 @@ export interface FinishedSlotUpload {
 }
 
 /**
- * Every part is in: the file becomes the person's artifact and its copy
- * to the destination starts. The slot ends `completed` when the copy is
- * on its way, `failed` (the file kept all the same) when it could not
- * be started.
+ * invariant: the slot ends `completed` when the copy is on its way, `failed`
+ * (the file kept all the same) when it could not be started.
  */
 export async function finishSlotUpload(
   slotId: string,
@@ -193,7 +184,7 @@ export async function finishSlotUpload(
   const receiving = await receivingSlot(slotId, token);
   if (!receiving) return refused(NOT_VALID);
   const { slot, uploadId } = receiving;
-  // Parts still missing leave the slot receiving: they may yet be sent.
+  // why: parts still missing leave the slot receiving: they may yet be sent.
   const stored = await completeUpload({ subject: slot.subject }, uploadId);
   if (!stored.ok) return stored;
 

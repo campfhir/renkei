@@ -1,22 +1,13 @@
-/**
- * Reading the image ledger (migration 132) the way the usage pages read
- * the voice ledger: totals over a span in the viewer's zone, org-wide or
- * for one person, and everyone's totals for the leaderboard of who draws
- * the most (by the bytes of the pictures kept, with the tokens the
- * provider billed beside it).
- */
-
 import { getDataStore } from '@renkei/db';
 import { labelOf, labelsBySubject } from './org-usage';
 import type { UsageWindow } from './user-utilization';
 import type { ImageUserRow } from './image-window';
 
 export interface ImageTotals {
-  /** Pictures drawn. */
   images: number;
-  /** The files as kept. */
+  /** invariant: the size of the files as kept. */
   bytes: number;
-  /** What the provider billed, where it reports tokens (gpt-image does, FLUX does not). */
+  /** vendor: gpt-image reports the tokens it billed, FLUX does not. */
   inputTokens: number;
   outputTokens: number;
 }
@@ -35,7 +26,6 @@ export async function getImageTotals(
   return getDataStore().usage.imageTotals(window, ownerSubject);
 }
 
-/** Everyone who had an image drawn in the span; unranked. */
 export async function getImageUsers(window: UsageWindow): Promise<ImageUserRow[]> {
   const [usage, labels] = await Promise.all([
     getDataStore().usage.imageBySubject(window),

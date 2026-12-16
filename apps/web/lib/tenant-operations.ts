@@ -16,15 +16,18 @@ export interface TenantOidc {
   operatorIdpValue?: string | null;
   userIdpValue?: string | null;
   /**
-   * The id_token claim carrying a person's groups, read at sign-in for
-   * connector audience rules. Absent means groups are not read at all:
-   * nobody is in any group, and a connector scoped to an audience is open
-   * to nobody. There is no conventional claim to assume.
+   * invariant: the id_token claim carrying a person's groups, read at sign-in
+   * for connector audience rules. Absent means groups are not read at all:
+   * nobody is in any group, and a connector scoped to an audience is open to
+   * nobody. There is no conventional claim to assume.
    */
   groupsClaim?: string | null;
 }
 
-/** The claim-mapping half of the OIDC config: editable without the client secret. */
+/**
+ * why: the claim-mapping half of the OIDC config, editable without the client
+ * secret.
+ */
 export interface TenantOidcClaims {
   roleClaim?: string | null;
   operatorIdpValue?: string | null;
@@ -32,7 +35,6 @@ export interface TenantOidcClaims {
   groupsClaim?: string | null;
 }
 
-/** The row a save writes, the secret sealed. */
 function configInput(oidc: TenantOidc, sealedSecret: string): OidcConfigInput {
   return {
     id: randomUUID(),
@@ -42,13 +44,16 @@ function configInput(oidc: TenantOidc, sealedSecret: string): OidcConfigInput {
     roleClaim: oidc.roleClaim,
     operatorIdpValue: oidc.operatorIdpValue || null,
     userIdpValue: oidc.userIdpValue || null,
-    // Persisted on first-run setup too: with it left NULL nobody would be
-    // in any group until an operator re-saved the mapping.
+    // why: persisted on first-run setup too: with it left NULL nobody would
+    // be in any group until an operator re-saved the mapping.
     groupsClaim: oidc.groupsClaim || null,
   };
 }
 
-/** The OIDC client secret is sealed bound to its purpose (audit R-04); a row sealed before opens as legacy. */
+/**
+ * security: the OIDC client secret is sealed bound to its purpose (audit
+ * R-04); a row sealed before opens as legacy.
+ */
 const OIDC_SECRET_AAD = aadFor(AAD_PURPOSE.oidcClientSecret);
 
 function sealClientSecret(secret: string, key: Keyring): string {
@@ -56,15 +61,15 @@ function sealClientSecret(secret: string, key: Keyring): string {
 }
 
 /**
- * Configure the identity provider only if there is none.
+ * why: the first-run setup path needs this rather than `setTenantOidc`. That
+ * one upserts, so two racing callers would both pass a "not configured yet"
+ * check and the later write would silently replace the earlier. Letting the
+ * store decide makes first-write-wins actually true: `oidc_config` holds one
+ * row (a unique index on a constant), so the second insert conflicts and does
+ * nothing.
  *
- * Resolves to false when a configuration already existed, leaving it
- * untouched. The first-run setup path needs this rather than
- * `setTenantOidc`: that one upserts, so two racing callers would both pass a
- * "not configured yet" check and the later write would silently replace the
- * earlier. Letting the store decide makes first-write-wins actually true:
- * `oidc_config` holds one row (a unique index on a constant), so the second
- * insert conflicts and does nothing.
+ * invariant: resolves to false when a configuration already existed, leaving
+ * it untouched.
  */
 export async function createTenantOidcIfAbsent(
   oidc: TenantOidc
@@ -86,9 +91,6 @@ export async function setTenantOidc(
   return ok();
 }
 
-/**
- * Store OIDC role mapping (IDP role -> renkei role).
- */
 export async function setOidcRoleMapping(
   idpRole: string,
   renkeiRole: string
@@ -101,9 +103,6 @@ export async function setOidcRoleMapping(
   return ok();
 }
 
-/**
- * Get renkei role for an IDP role.
- */
 export async function getOidcRoleMapping(
   idpRole: string
 ): Promise<Result<string | null, 'DB_ERROR'>> {
@@ -115,9 +114,6 @@ export async function getOidcRoleMapping(
   return ok(rowResult.val || null);
 }
 
-/**
- * The identity provider configuration, client secret decrypted.
- */
 export async function getTenantOidc(): Promise<
   Result<TenantOidc | null, 'DB_ERROR' | 'INVALID_ENCRYPTION_KEY' | 'DECRYPTION_ERROR'>
 > {
@@ -146,10 +142,10 @@ export async function getTenantOidc(): Promise<
 }
 
 /**
- * The claim mappings alone, for the admin settings page. The full
- * setTenantOidc needs the client secret and is what first-run setup uses;
- * changing which claim carries groups should not demand
- * re-entering a secret or re-running discovery.
+ * why: the claim mappings alone, because the full setTenantOidc needs the
+ * client secret and is what first-run setup uses. Changing which claim
+ * carries groups should not demand re-entering a secret or re-running
+ * discovery.
  */
 export async function getTenantOidcClaims(): Promise<Result<TenantOidcClaims | null, 'DB_ERROR'>> {
   const rowResult = await wrapAsync(() => getDataStore().oidcConfig.get(), 'DB_ERROR' as const);
@@ -164,10 +160,7 @@ export async function getTenantOidcClaims(): Promise<Result<TenantOidcClaims | n
   });
 }
 
-/**
- * The issuer and claim mappings, for the admin settings page; null before
- * first-run setup. No secret.
- */
+/** invariant: null before first-run setup. No secret. */
 export async function getTenantOidcSummary(): Promise<
   Result<(TenantOidcClaims & { issuer: string }) | null, 'DB_ERROR'>
 > {
@@ -184,7 +177,7 @@ export async function getTenantOidcSummary(): Promise<
   });
 }
 
-/** Update only the claim mappings; false when there is no OIDC row to update. */
+/** invariant: false when there is no OIDC row to update. */
 export async function setTenantOidcClaims(
   claims: TenantOidcClaims
 ): Promise<Result<boolean, 'DB_ERROR'>> {

@@ -1,13 +1,11 @@
 /**
- * The org's voice service, resolved from its `connector_configs` row the
- * way web search and embeddings are: read through the short cache, turned
- * into a typed config by @renkei/voice, null whenever it is not there, not
- * enabled, or not filled in — and null is what "voice is not available
- * here" means to every page and route.
+ * invariant: the config is null whenever it is not there, not enabled, or not
+ * filled in, and null is what "voice is not available here" means to every page
+ * and route.
  *
- * The voice list is cached longer (an hour) because the vendor's catalog
- * changes rarely and every chat page would otherwise ask for it: one call
- * per org per hour, whichever person opens the picker.
+ * why: the voice list is cached longer (an hour) because the vendor's catalog
+ * changes rarely and every chat page would otherwise ask for it: one call per
+ * org per hour, whichever person opens the picker.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -25,10 +23,6 @@ import { logger } from '@/lib/logger';
 
 export { VOICE_CONNECTOR };
 
-/**
- * The org's voice configuration, or null when voice is not provisioned —
- * not configured, switched off, or missing a required field.
- */
 export async function resolveVoiceConfig(): Promise<VoiceConfig | null> {
   const keyResult = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!keyResult.ok) {
@@ -49,7 +43,6 @@ export async function voiceConfigured(): Promise<boolean> {
   return (await resolveVoiceConfig()) !== null;
 }
 
-/** The provider for the org, or null when voice is not provisioned. */
 export async function resolveVoiceProvider(): Promise<{
   config: VoiceConfig;
   provider: VoiceProvider;
@@ -64,7 +57,10 @@ const VOICES_CACHE_TTL_MS = 60 * 60_000;
 interface VoicesCacheEntry {
   voices: VoiceInfo[];
   expiresAt: number;
-  /** Which config produced the list — a changed region or key drops it. */
+  /**
+   * invariant: which config produced the list; a changed region or key drops
+   * it.
+   */
   fingerprint: string;
 }
 
@@ -75,9 +71,9 @@ function fingerprintOf(config: VoiceConfig): string {
 }
 
 /**
- * The org's voice catalog, cached for an hour. Only a successful listing is
- * cached — a vendor outage must not be remembered as "no voices" — and a
- * failure hands back the error so the picker can say why it is empty.
+ * why: only a successful listing is cached, since a vendor outage must not be
+ * remembered as "no voices". A failure hands back the error so the picker can
+ * say why it is empty.
  */
 export async function listVoicesCached(resolved: {
   config: VoiceConfig;
@@ -102,7 +98,10 @@ export async function listVoicesCached(resolved: {
   return result;
 }
 
-/** Drop the cached voice list — after the admin form saves. */
+/**
+ * why: called after the admin form saves, so the next listing uses the new
+ * config.
+ */
 export function invalidateVoicesCache(): void {
   voicesCache = null;
 }

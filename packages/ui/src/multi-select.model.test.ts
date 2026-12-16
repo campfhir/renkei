@@ -43,7 +43,7 @@ describe('a multi-select box', () => {
     });
     expect(multiSelectKey('Enter', 'i', [], OPTIONS)).toBeNull();
     expect(multiSelectKey('Enter', 'zoom', [], [])).toBeNull();
-    // An empty box with one option is not a choice somebody made.
+    // why: an empty box with one option is not a choice somebody made.
     expect(multiSelectKey('Enter', '', [], [OPTIONS[0]])).toBeNull();
   });
 

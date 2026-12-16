@@ -1,19 +1,16 @@
 /**
- * Org-admin management of the Salesforce connectors of one type — CRM or
- * admin (lib/salesforce-kinds.ts), each on its own config row
- * (lib/salesforce-app.ts):
- * one per Salesforce org — production, each sandbox — each with its own My
- * Domain, consumer key and secret, on/off switch and capability ceiling,
- * and what it keeps away from the model (hidden objects and fields, and the
- * Restricted-classification switch — @renkei/connector-salesforce policy.ts).
+ * invariant: serves one connector type, CRM or admin
+ * (lib/salesforce-kinds.ts), each on its own config row
+ * (lib/salesforce-app.ts). Each type's route file is one line:
+ * `salesforceConnectorsRoute(kind)`.
  *
- * GET lists them, reporting only whether a secret is stored — secrets never
- * leave the server. PUT adds one (no `key`) or saves one (`key`), merging a
- * blank secret with the stored one. DELETE ?key= removes one; people's
- * connections to it stop working at once (the delegate carries no token for
- * an org that is not a connector), and it disappears from their cards.
+ * security: GET reports only whether a secret is stored: secrets never leave
+ * the server. PUT merges a blank secret with the stored one.
  *
- * Each type's route file is one line: `salesforceConnectorsRoute(kind)`.
+ * invariant: PUT adds a connector when there is no `key` and saves one when
+ * there is. DELETE ?key= removes one: people's connections to it stop
+ * working at once (the delegate carries no token for an org that is not a
+ * connector), and it disappears from their cards.
  */
 
 import { type NextRequest, NextResponse } from 'next/server';
@@ -61,7 +58,7 @@ async function load(
   return { ok: true, key: keyResult.val, config: configResult.val };
 }
 
-/** Saves the list; the type is switched on while it has any connector. */
+/** invariant: the type is switched on while it has any connector. */
 async function save(
   kind: SalesforceKind,
   key: Buffer,
@@ -145,9 +142,9 @@ async function put(kind: SalesforceKind, request: NextRequest): Promise<NextResp
       { status: 400 }
     );
   }
-  // Which tools are off in this org: names of this type's tools only, and a
-  // save that says nothing about them (a script's, an older form's) keeps
-  // what is stored.
+  // invariant: which tools are off in this org: names of this type's tools
+  // only, and a save that says nothing about them (a script's, an older
+  // form's) keeps what is stored.
   let disabledTools = orgs.find((org) => org.key === existingKey)?.disabledTools ?? [];
   if ('disabledTools' in body) {
     const submitted = body.disabledTools;
@@ -165,7 +162,7 @@ async function put(kind: SalesforceKind, request: NextRequest): Promise<NextResp
   );
   if (!checked.ok) return NextResponse.json({ error: checked.error }, { status: 400 });
 
-  // Secrets survive settings-only saves: a blank secret keeps the stored one.
+  // invariant: secrets survive settings-only saves: a blank secret keeps the stored one.
   const secrets = { ...(loaded.config?.secrets ?? {}) };
   const secretName = orgSecretName(checked.org.key);
   if (typeof body.clientSecret === 'string' && body.clientSecret.trim()) {
@@ -206,7 +203,6 @@ async function remove(kind: SalesforceKind, request: NextRequest): Promise<NextR
   return NextResponse.json({ connector: kind.key, removed: key });
 }
 
-/** The GET, PUT and DELETE handlers for one connector type's admin route. */
 export function salesforceConnectorsRoute(kind: SalesforceKind) {
   return {
     GET: (_request: NextRequest) => get(kind),

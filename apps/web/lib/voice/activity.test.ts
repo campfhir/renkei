@@ -1,9 +1,3 @@
-/**
- * The spoken line for a tool call, pinned for the shapes that exist:
- * connector tools by verb and noun, the code tools' own sentences, the
- * chat's own tools by name, and a fallback that is at least true.
- */
-
 import { spokenActivity, spokenAsk } from './activity';
 
 describe('spokenActivity', () => {

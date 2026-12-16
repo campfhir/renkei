@@ -1,41 +1,41 @@
 /**
- * Rotating an org-level root key (DEPLOYMENT.md, "Rotating
- * TOKEN_ENCRYPTION_KEY"): every value the deployment keys seal — connector
- * secrets, model API keys, OIDC client secrets, the VAPID private key,
- * knowledge chunks, a code space's environment secrets and registry
- * credentials, a remote MCP server's client secret and the delegate's
- * signing key — is re-encrypted under the CURRENT key of its ring. A ring
- * is `<current>,<previous>,...` (`TOKEN_ENCRYPTION_KEYS` and the like,
+ * why: rotating an org-level root key (DEPLOYMENT.md, "Rotating
+ * TOKEN_ENCRYPTION_KEY") means re-encrypting every value the deployment
+ * keys seal under the current key of its ring. A ring is
+ * `<current>,<previous>,...` (`TOKEN_ENCRYPTION_KEYS` and the like,
  * packages/crypto secretbox.ts): the previous key opens what is still
  * under it, the current key seals the result as a `v2` envelope naming
  * itself, and once nothing names the previous key it can be dropped.
  *
- * Batched, resumable and idempotent: a row is selected only while its
- * envelope is `v1` or names some other key, so a run killed halfway loses
- * nothing but progress, and a second run finds only what the first did
- * not finish. A row that no key of the ring opens is reported and left as
- * it is — that is a key that was dropped too early, and the fix is to put
- * it back behind the current one, not to lose the row.
+ * invariant: batched, resumable and idempotent. A row is selected only
+ * while its envelope is `v1` or names some other key, so a run killed
+ * halfway loses nothing but progress, and a second run finds only what
+ * the first did not finish. A row that no key of the ring opens is
+ * reported and left as it is: that is a key that was dropped too early,
+ * and the fix is to put it back behind the current one, not to lose the
+ * row.
  *
- * `--aad` mode (audit R-04, "secretbox envelopes carry no associated data"):
- * the same walk, but every row of a target that has a purpose
- * (`RewrapTarget.aad`) is re-sealed as a `v3` envelope BOUND to that purpose
- * (and its row where the writer binds one), whatever it was before: legacy
- * `v1`/`v2`, or `v3` under an older key. It is the operator step that makes
- * rows sealed before the AAD release relocation-proof; run it once after
- * every service runs the AAD release (older readers cannot open `v3`), then
- * optionally set RENKEI_REQUIRE_AAD=1. Targets without a purpose
- * (sandbox secrets, registry credentials, VAPID) are left alone in this
- * mode. A plain rotation keeps whatever binding a row has: a `v3` row is
- * opened and re-sealed under its own AAD, a legacy row stays legacy.
+ * security: `--aad` mode (audit R-04, "secretbox envelopes carry no
+ * associated data") is the operator step that makes rows sealed before
+ * the AAD release relocation-proof. Every row of a target that has a
+ * purpose (`RewrapTarget.aad`) is re-sealed as a `v3` envelope bound to
+ * that purpose (and its row where the writer binds one), whatever it was
+ * before: legacy `v1`/`v2`, or `v3` under an older key. Run it once after
+ * every service runs the AAD release (older readers cannot open `v3`),
+ * then optionally set RENKEI_REQUIRE_AAD=1.
  *
- * The transient sealed files the sandbox worker keeps on its own disk
- * (unlocked secret keys, browser sessions — each under a key derived from
- * the root for one owner, for a window of hours) are not here: they expire
- * on their own, and a window that straddles the rotation simply asks its
- * owner to unlock or sign in again. Encrypted log attributes are not here
- * either: `LOG_ENCRYPTION_KEYS` keeps old rows readable, and retention
- * ages them out.
+ * invariant: targets without a purpose (sandbox secrets, registry
+ * credentials, VAPID) are left alone in `--aad` mode. A plain rotation
+ * keeps whatever binding a row has: a `v3` row is opened and re-sealed
+ * under its own AAD, a legacy row stays legacy.
+ *
+ * why: the transient sealed files the sandbox worker keeps on its own
+ * disk (unlocked secret keys, browser sessions, each under a key derived
+ * from the root for one owner, for a window of hours) are not here: they
+ * expire on their own, and a window that straddles the rotation simply
+ * asks its owner to unlock or sign in again. Encrypted log attributes are
+ * not here either: `LOG_ENCRYPTION_KEYS` keeps old rows readable, and
+ * retention ages them out.
  */
 
 import { getDataStore, type SealedEnvelopeTable } from '@renkei/db';
@@ -54,38 +54,37 @@ import {
 
 export const REWRAP_BATCH = 200;
 
-/** Which deployment key seals a target's values. */
 export type RingName = 'token' | 'content' | 'sandbox';
 
 export interface RewrapRings {
-  /** TOKEN_ENCRYPTION_KEYS / TOKEN_ENCRYPTION_KEY. */
+  /** invariant: from TOKEN_ENCRYPTION_KEYS / TOKEN_ENCRYPTION_KEY. */
   token: Keyring;
-  /** CONTENT_ENCRYPTION_KEYS / _KEY, else the token ring. */
+  /** invariant: from CONTENT_ENCRYPTION_KEYS / _KEY, else the token ring. */
   content: Keyring;
-  /** SANDBOX_ENV_SECRETS_KEYS / _KEY, else the token ring. */
+  /** invariant: from SANDBOX_ENV_SECRETS_KEYS / _KEY, else the token ring. */
   sandbox: Keyring;
 }
 
-/** One column of envelopes: the table, how a row is addressed, and the marker before the envelope. */
 export interface RewrapTarget {
   table: SealedEnvelopeTable;
-  /** The key columns, in the order rows are walked; text columns only. */
+  /** invariant: the key columns, in the order rows are walked; text columns only. */
   idColumns: readonly string[];
   column: string;
-  /** What precedes the secretbox envelope in the stored value (`renc1:`, `env1.`, ...). */
+  /** example: what precedes the secretbox envelope in the stored value: `renc1:`, `env1.`. */
   prefix: string;
   ring: RingName;
   /**
-   * The associated data this column's writer binds, from the row's id
-   * columns; absent for columns that still seal without it.
+   * invariant: the associated data this column's writer binds, from the
+   * row's id columns; absent for columns that still seal without it.
    */
   aad?: (id: readonly string[]) => string;
 }
 
-/** Every column the deployment keys seal, by the `encrypt(` callers that write it. */
+/** invariant: every column the deployment keys seal, each named with the `encrypt(` caller that writes it. */
 export const REWRAP_TARGETS: readonly RewrapTarget[] = [
-  // packages/connector-config: every org-wide connector's secrets (and the
-  // Organization → Storage account key, which is a connector row).
+  // invariant: written by packages/connector-config: every org-wide
+  // connector's secrets (and the Organization → Storage account key, which
+  // is a connector row).
   {
     table: 'connector_configs',
     idColumns: ['connector'],
@@ -94,17 +93,17 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     ring: 'token',
     aad: (id) => aadFor(AAD_PURPOSE.connectorConfig, id[0]),
   },
-  // apps/web/app/api/admin/llm-models: a model's API key.
+  // invariant: written by apps/web/app/api/admin/llm-models: a model's API key.
   {
     table: 'llm_model_configs',
     idColumns: ['id'],
     column: 'encrypted_secrets',
     prefix: '',
     ring: 'token',
-    // Purpose only: the create route may copy a sibling row's blob.
+    // why: purpose only, because the create route may copy a sibling row's blob.
     aad: () => aadFor(AAD_PURPOSE.llmModelKey),
   },
-  // apps/web/lib/tenant-operations.ts: the OIDC client secret.
+  // invariant: written by apps/web/lib/tenant-operations.ts: the OIDC client secret.
   {
     table: 'oidc_config',
     idColumns: ['id'],
@@ -113,17 +112,17 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     ring: 'token',
     aad: () => aadFor(AAD_PURPOSE.oidcClientSecret),
   },
-  // packages/knowledge: chunk bodies, `renc1:` + envelope (packages/crypto content.ts).
+  // invariant: written by packages/knowledge: chunk bodies, `renc1:` + envelope (packages/crypto content.ts).
   {
     table: 'knowledge_chunks',
     idColumns: ['id'],
     column: 'content',
     prefix: 'renc1:',
     ring: 'content',
-    // Purpose only: the chunk id is assigned after sealing.
+    // why: purpose only, because the chunk id is assigned after sealing.
     aad: () => aadFor(AAD_PURPOSE.knowledgeChunk),
   },
-  // apps/worker-sandbox/src/env-secrets.ts: a code space's environment values.
+  // invariant: written by apps/worker-sandbox/src/env-secrets.ts: a code space's environment values.
   {
     table: 'sandbox_env_secrets',
     idColumns: ['id'],
@@ -131,7 +130,7 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     prefix: 'env1.',
     ring: 'sandbox',
   },
-  // apps/worker-sandbox/src/image-rules-store.ts: a private registry's pull credential.
+  // invariant: written by apps/worker-sandbox/src/image-rules-store.ts: a private registry's pull credential.
   {
     table: 'code_service_image_rules',
     idColumns: ['id'],
@@ -139,9 +138,10 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     prefix: 'reg1.',
     ring: 'sandbox',
   },
-  // apps/web/app/api/admin/mcp-servers and the delegate's dynamic client
-  // registration (apps/worker-delegate/src/mcp.ts): a remote MCP server's
-  // OAuth client secret, read by the delegate on every token refresh.
+  // invariant: written by apps/web/app/api/admin/mcp-servers and the
+  // delegate's dynamic client registration (apps/worker-delegate/src/mcp.ts):
+  // a remote MCP server's OAuth client secret, read by the delegate on
+  // every token refresh.
   {
     table: 'mcp_servers',
     idColumns: ['id'],
@@ -149,8 +149,9 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
     prefix: '',
     ring: 'token',
   },
-  // apps/worker-delegate/src/signing.ts: the private half of the instance
-  // list's signing key; unreadable, the delegate cannot sign the list.
+  // invariant: written by apps/worker-delegate/src/signing.ts: the private
+  // half of the instance list's signing key; unreadable, the delegate
+  // cannot sign the list.
   {
     table: 'delegate_signing_keys',
     idColumns: ['id'],
@@ -161,27 +162,27 @@ export const REWRAP_TARGETS: readonly RewrapTarget[] = [
 ];
 
 export interface RewrapCounts {
-  /** Rows now sealed under the current key by this run. */
+  /** invariant: rows now sealed under the current key by this run. */
   rewrapped: number;
-  /** Rows no key of the ring opened; listed by id in `unreadable`. */
+  /** invariant: rows no key of the ring opened; listed by id in `unreadable`. */
   skipped: number;
   unreadable: string[];
 }
 
 export interface RewrapReport {
   targets: Record<string, RewrapCounts>;
-  /** platform_settings.vapid_keys, the one JSON-held envelope. */
+  /** invariant: platform_settings.vapid_keys, the one JSON-held envelope. */
   vapid: RewrapCounts;
 }
 
 export interface RewrapOptions {
   dryRun?: boolean;
-  /** Re-seal every row of a target that has a purpose as a `v3` envelope bound to it (see the header). */
+  /** invariant: re-seals every row of a target that has a purpose as a `v3` envelope bound to it (see the header). */
   aad?: boolean;
   log?: (line: string) => void;
 }
 
-/** The three rings from the environment, each falling back as its readers do. */
+/** invariant: each ring falls back as its readers do. */
 export function rewrapRingsFromEnv(
   env: NodeJS.ProcessEnv = process.env
 ): { ok: true; val: RewrapRings } | { ok: false; message: string } {
@@ -203,8 +204,8 @@ export function rewrapRingsFromEnv(
 }
 
 /**
- * Whether a stored value is already as the run wants it: under the ring's
- * current key and, in `--aad` mode, bound (`v3`).
+ * invariant: current means under the ring's current key and, in `--aad`
+ * mode, bound (`v3`).
  */
 export function isCurrent(
   stored: string,
@@ -219,10 +220,10 @@ export function isCurrent(
 }
 
 /**
- * The value under the current key, or null when no key of the ring opens it.
- * `aad` is the associated data of the row's purpose, when it has one:
- * a `v3` value opens only under it and is sealed again under it; a legacy
- * value is sealed legacy unless `bind` asks for it to be bound.
+ * invariant: null when no key of the ring opens the value. `aad` is the
+ * associated data of the row's purpose, when it has one: a `v3` value
+ * opens only under it and is sealed again under it; a legacy value is
+ * sealed legacy unless `bind` asks for it to be bound.
  */
 export function rewrapValue(
   stored: string,
@@ -243,7 +244,7 @@ export function rewrapValue(
   return prefix + encrypt(opened.val, ring, bind ? aad : undefined);
 }
 
-/** One target, walked in key order in batches of REWRAP_BATCH; only rows not yet under the current key are read. */
+/** invariant: rows are walked in key order, and only rows not yet under the current key are read. */
 export async function rewrapTarget(
   target: RewrapTarget,
   ring: Keyring,
@@ -253,9 +254,9 @@ export async function rewrapTarget(
   const log = options.log ?? (() => undefined);
   const store = getDataStore().sealedEnvelopes;
   if (options.aad && !target.aad) return counts;
-  // In --aad mode a row is done only once it is a v3 under the current key;
-  // otherwise v2 under it is done, and a v3 under it (whose bound form the
-  // pattern cannot exclude) is skipped below.
+  // invariant: in --aad mode a row is done only once it is a v3 under the
+  // current key; otherwise v2 under it is done, and a v3 under it (whose
+  // bound form the pattern cannot exclude) is skipped below.
   const notCurrent = `${target.prefix}${options.aad ? 'v3' : 'v2'}.${keyId(ring)}.%`;
   let last: string[] | null = null;
   for (;;) {
@@ -274,7 +275,7 @@ export async function rewrapTarget(
         log(`  ${target.table}.${target.column} ${idOf}: no key of the ring opens it; left as is`);
         continue;
       }
-      // Only if nobody rewrote it meanwhile (a saved form, another run).
+      // why: only if nobody rewrote it meanwhile (a saved form, another run).
       if (!options.dryRun) await store.replaceIfUnchanged(target, row.id, stored, next);
       counts.rewrapped += 1;
     }
@@ -292,7 +293,7 @@ function hasEncryptedPrivateKey(value: unknown): value is { encryptedPrivateKey:
   );
 }
 
-/** platform_settings.vapid_keys holds its envelope inside a JSON value (packages/notifications vapid.ts). */
+/** why: platform_settings.vapid_keys holds its envelope inside a JSON value (packages/notifications vapid.ts), so no target reaches it. */
 export async function rewrapVapid(
   ring: Keyring,
   options: RewrapOptions = {}
@@ -325,7 +326,6 @@ export async function rewrapVapid(
   return counts;
 }
 
-/** Every target, then the VAPID row; the report says what moved and what nothing opened. */
 export async function rewrapAll(
   rings: RewrapRings,
   options: RewrapOptions = {}

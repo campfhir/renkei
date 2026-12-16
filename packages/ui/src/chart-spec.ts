@@ -1,11 +1,9 @@
 /**
- * A chart as it is asked for: what kind, a table of data, and which of
- * its columns are the categories and which the values. Pure — the chat
- * tool that takes the request, the page that draws it and a Power BI
- * visual built from a query's answer all read it through here, so a
- * request the tool accepted is one the page can draw.
+ * invariant: pure. The chat tool that takes the request, the page that
+ * draws it and a Power BI visual built from a query's answer all read it
+ * through here, so a request the tool accepted is one the page can draw.
  *
- * The data is a table as a query answers it (`columns`, then `rows` of
+ * why: the data is a table as a query answers it (`columns`, then `rows` of
  * cells in that order), so rows are bound as they came and never retyped.
  */
 
@@ -29,9 +27,9 @@ export type ChartKind = (typeof CHART_KINDS)[number];
 export const CHART_TITLE_MAX_CHARS = 120;
 export const CHART_NOTE_MAX_CHARS = 300;
 export const CHART_MAX_COLUMNS = 40;
-/** The most rows a view holds: a table pages through them. */
+/** invariant: the most rows a view holds: a table pages through them. */
 export const CHART_MAX_ROWS = 2000;
-/** The most categories each kind can show before its marks stop being readable. */
+/** why: past these a kind's marks stop being readable. */
 export const CHART_MAX_CATEGORIES: Record<ChartKind, number> = {
   bar: 60,
   'stacked-bar': 60,
@@ -47,15 +45,15 @@ export const CHART_MAX_CATEGORIES: Record<ChartKind, number> = {
 export interface ChartSpec {
   kind: ChartKind;
   title: string;
-  /** A line under the title; '' when none. */
+  /** invariant: '' when none. */
   subtitle: string;
   columns: string[];
   rows: TableCell[][];
-  /** The column whose cells name the categories; '' for a table. */
+  /** invariant: the column whose cells name the categories; '' for a table. */
   x: string;
-  /** The columns whose cells are the values, one series each. */
+  /** invariant: one series per column. */
   series: string[];
-  /** Where the data came from and when, under the chart; '' when none. */
+  /** invariant: where the data came from and when, shown under the chart; '' when none. */
   note: string;
 }
 
@@ -78,7 +76,7 @@ function text(value: unknown, max: number): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
-/** Whether every filled cell of a column is a number, and at least one is. */
+/** invariant: every filled cell of the column is a number, and at least one is. */
 function isNumeric(rows: readonly TableCell[][], column: number): boolean {
   let seen = false;
   for (const row of rows) {
@@ -146,12 +144,12 @@ export function parseChartSpec(input: unknown): ChartSpecParse {
   };
   if (kind === 'table') return { ok: true, spec: { ...base, x: '', series: [] } };
 
-  // The categories: the column named, or the first.
+  // invariant: left out, the categories are the first column.
   const x = input.x === undefined || input.x === null ? names[0] : text(input.x, 200);
   if (!names.includes(x)) {
     return { ok: false, message: `x must name a column: ${names.join(', ')}.` };
   }
-  // The values: the columns named, or every column of numbers beside x.
+  // invariant: left out, the values are every column of numbers beside x.
   let series: string[];
   if (input.series === undefined || input.series === null) {
     series = names.filter((name, index) => name !== x && isNumeric(cells, index));
@@ -207,7 +205,6 @@ export function parseChartSpec(input: unknown): ChartSpecParse {
   return { ok: true, spec: { ...base, x, series } };
 }
 
-/** A spec's categories and series, as the chart components take them. */
 export function chartDataOf(spec: ChartSpec): ChartData {
   const xColumn = spec.columns.indexOf(spec.x);
   return {
@@ -234,8 +231,8 @@ export interface StatTile {
 }
 
 /**
- * The headline numbers of a `stats` view: with one row, a tile per value
- * column; with several, a tile per row, named by its category.
+ * invariant: with one row, a tile per value column; with several, a tile
+ * per row, named by its category.
  */
 export function statTilesOf(spec: ChartSpec): StatTile[] {
   const data = chartDataOf(spec);
@@ -246,12 +243,11 @@ export function statTilesOf(spec: ChartSpec): StatTile[] {
   return data.categories.map((label, index) => ({ label, value: first?.values[index] ?? null }));
 }
 
-/** The question a preview offers the chat about one value a person picked. */
 export function followUpQuestion(
   spec: ChartSpec,
   picked: { category: string; series: string; value: number | null }
 ): string {
-  // A whole category was picked (a point along a line): no one series to name.
+  // why: a whole category was picked (a point along a line), so there is no one series to name.
   const what =
     spec.series.length > 1 && picked.series
       ? `${picked.series} for ${picked.category}`

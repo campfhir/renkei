@@ -1,9 +1,9 @@
 /**
- * The Docker provider against a real engine, under the real orchestrator:
- * a sandbox is made, answers, is suspended, resumed and removed. Skipped
- * unless SANDBOX_LIVE_DOCKER_HOST names an engine
- * (`unix:///var/run/docker.sock`); the image is a stand-in that answers
- * `/health` on the worker's port, so the sandbox image need not be built:
+ * invariant: skipped unless SANDBOX_LIVE_DOCKER_HOST names an engine
+ * (`unix:///var/run/docker.sock`).
+ *
+ * why: the image is a stand-in that answers `/health` on the worker's
+ * port, so the sandbox image need not be built:
  *
  *   docker pull node:24-alpine
  *   SANDBOX_LIVE_DOCKER_HOST=unix:///var/run/docker.sock pnpm test docker-provider.live
@@ -18,7 +18,6 @@ const host = process.env.SANDBOX_LIVE_DOCKER_HOST;
 const image = process.env.SANDBOX_LIVE_DOCKER_IMAGE ?? 'node:24-alpine';
 const live = host ? describe : describe.skip;
 
-/** A worker's worth of `/health`: says it is up, and which key it was started with. */
 const STAND_IN = `require('http').createServer((q, s) => {
   s.setHeader('content-type', 'application/json');
   s.end(JSON.stringify({ ok: true, capabilities: { browser: false }, key: process.env.SANDBOX_WORKER_API_KEY }));
@@ -45,7 +44,7 @@ live.each(['stop', 'pause'] as const)(
       host,
     });
     const db = useTestDataStore({ per: 'file' });
-    // The idle rules run on this clock; the engine and the worker on the real one.
+    // why: the idle rules run on this clock; the engine and the worker on the real one.
     let skew = 0;
     const orchestrator = new Orchestrator({
       provider,

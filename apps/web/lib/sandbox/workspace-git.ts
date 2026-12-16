@@ -1,14 +1,11 @@
 /**
- * How a code workspace reaches its git host: through the delegate
- * (docs/delegate-key-design.md). `resolveWorkspaceGitAccess` dispatches on
- * the space's `repo.provider` (migration 102's `repo_provider`, one of
- * ATLASSIAN_BITBUCKET or GITHUB) to the matching provider's own scope
- * rule, then asks the delegate for a git TICKET (`grant/git-ticket`): a
- * proxy base the sandbox worker's git uses in place of the host for the
- * one clone, pull or push. The delegate attaches the person's token on the
- * way to GitHub or Bitbucket; the sandbox holds no credential at all, and
- * nothing of the person's outlives the call — the ticket is bound to one
- * person, one host and one direction, and expires in minutes.
+ * security: the sandbox holds no credential at all. A code workspace reaches
+ * its git host through the delegate (docs/delegate-key-design.md), which
+ * hands out a git ticket (`grant/git-ticket`): a proxy base the sandbox
+ * worker's git uses in place of the host for the one clone, pull or push. The
+ * delegate attaches the person's token on the way to GitHub or Bitbucket. The
+ * ticket is bound to one person, one host and one direction, and expires in
+ * minutes, so nothing of the person's outlives the call.
  */
 
 import { ATLASSIAN_BITBUCKET, GITHUB } from '@renkei/provider-grants';
@@ -17,24 +14,25 @@ import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import { grantRefusalText } from '@/lib/grant-refusals';
 
 export interface WorkspaceGitAccess {
-  /** Where git goes instead of the host, for this one operation. */
+  /** invariant: where git goes instead of the host, for this one operation. */
   gitProxy: GitProxy;
   username: string;
 }
 
 type GitContext = Pick<MCPToolContext, 'subject' | 'origin'> & {
   provider: string;
-  /** `owner/repo` (or `workspace/repo`): the one repository the ticket reaches. */
+  /**
+   * invariant: `owner/repo` (or `workspace/repo`): the one repository the
+   * ticket reaches.
+   */
   repo: string;
   bitbucketScopes?: string[];
   githubScopes?: string[];
 };
 
 /**
- * The grant as a git credential, or the refusal to relay — dispatched by
- * `context.provider` to the matching host's own scope rule. `write` asks
- * for the host's write-level repository scope (a push) rather than its
- * read-level one (a clone or pull).
+ * invariant: `write` asks for the host's write-level repository scope (a
+ * push) rather than its read-level one (a clone or pull).
  */
 export async function resolveWorkspaceGitAccess(
   context: GitContext,
@@ -96,25 +94,18 @@ async function resolveHostGitAccess(
   return { gitProxy: ticket.val, username };
 }
 
-/** The https clone URL for `workspace/repo` on Bitbucket Cloud. */
 export function bitbucketCloneUrl(workspace: string, repoSlug: string): string {
   return `https://bitbucket.org/${encodeURIComponent(workspace)}/${encodeURIComponent(repoSlug)}.git`;
 }
 
-/** The https clone URL for `owner/repo` on GitHub. */
 export function githubCloneUrl(owner: string, repo: string): string {
   return `https://github.com/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}.git`;
 }
 
-/** The clone URL for `owner/repo` (or `workspace/repo`) on the given provider. */
 export function cloneUrlFor(provider: string, owner: string, repo: string): string {
   return provider === GITHUB ? githubCloneUrl(owner, repo) : bitbucketCloneUrl(owner, repo);
 }
 
-/**
- * The commit author for a person: their org email when known, else a
- * no-reply address on their username at the repository's own host.
- */
 export function commitAuthorFor(
   username: string,
   userEmail: string | undefined,

@@ -1,16 +1,16 @@
 /**
- * Reading the components a proposal changes whole — a record type, a
- * business process, a global value set, a standard value set — and the
- * hash each `component-unchanged` precondition compares on apply
- * (plan.ts). Record types and processes come from the Tooling API's
- * `Metadata` (a one-row query each); a global value set likewise; a
- * standard value set has no whole read anywhere, so it is assembled from
- * the field's describe and, for the sets with flags (stages, statuses,
- * priorities), the status objects that carry them. A custom report type
- * has no Tooling API object at all, so it is read with the Metadata API's
- * SOAP readMetadata, whose envelope — the session goes in it — the
- * delegate writes (apps/worker-delegate/src/salesforce-soap.ts). A report
- * is read the same way, by its folder and developer name.
+ * invariant: each read gives the hash a `component-unchanged` precondition
+ * compares on apply (plan.ts).
+ *
+ * vendor: record types and processes come from the Tooling API's `Metadata`
+ * (a one-row query each); a global value set likewise. A standard value
+ * set has no whole read anywhere, so it is assembled from the field's
+ * describe and, for the sets with flags (stages, statuses, priorities),
+ * the status objects that carry them. A custom report type has no Tooling
+ * API object at all, so it is read with the Metadata API's SOAP
+ * readMetadata, whose envelope (the session goes in it) the delegate
+ * writes (apps/worker-delegate/src/salesforce-soap.ts). A report is read
+ * the same way, by its folder and developer name.
  */
 
 import {
@@ -35,17 +35,13 @@ import { describeObject, invalidateDescribe } from '@/lib/mcp-tools/salesforce/s
 import { fingerprintOf, toolingQuery } from './tooling';
 
 export interface LiveReportType {
-  /** The developer name, without `__c`. */
+  /** invariant: the developer name, without `__c`. */
   name: string;
-  /** As readMetadata gives it, sections and their columns always arrays. */
+  /** invariant: as readMetadata gives it, sections and their columns always arrays. */
   metadata: Record<string, unknown>;
   fingerprint: string;
 }
 
-/**
- * A custom report type whole, by its developer name (with or without
- * `__c`), through the delegate's readMetadata; null when there is none.
- */
 export async function readReportType(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -81,16 +77,15 @@ export async function readReportType(
 
 export interface LiveMetadata {
   fullName: string;
-  /** As readMetadata gives it: a repeated element is an array, one alone an object. */
+  /** vendor: as readMetadata gives it: a repeated element is an array, one alone an object. */
   metadata: Record<string, unknown>;
   fingerprint: string;
 }
 
 /**
- * Any component whole, by type and full name, through the delegate's
- * readMetadata — for the ones a deploy replaces whole and the Tooling API
- * does not hand over (a permission set's record types, a profile's login
- * hours and IP ranges). Null when the name names nothing.
+ * why: for the components a deploy replaces whole and the Tooling API does
+ * not hand over (a permission set's record types, a profile's login hours
+ * and IP ranges).
  */
 export async function readWholeMetadata(
   context: SalesforceCallContext,
@@ -125,9 +120,9 @@ export async function readWholeMetadata(
 }
 
 export interface LiveReport {
-  /** `Folder/Developer_Name`, as a deploy names it. */
+  /** example: `Folder/Developer_Name`, as a deploy names it. */
   fullName: string;
-  /** As readMetadata gives it, the lists a change touches always arrays. */
+  /** invariant: as readMetadata gives it, the lists a change touches always arrays. */
   metadata: Record<string, unknown>;
   fingerprint: string;
 }
@@ -135,9 +130,8 @@ export interface LiveReport {
 const REPORT_FULL_NAME = /^[A-Za-z][A-Za-z0-9_]{0,79}\/[A-Za-z][A-Za-z0-9_]{0,79}$/;
 
 /**
- * A report whole, by its folder's and its own developer name
- * (`Program_Reports/Visits_by_Outcome`), through the delegate's
- * readMetadata; null when there is none.
+ * example: `Program_Reports/Visits_by_Outcome` names a report by its
+ * folder's and its own developer name.
  */
 export async function readReport(
   context: SalesforceCallContext,
@@ -180,7 +174,7 @@ export interface RecordTypeRef {
   description: string;
 }
 
-/** An object's record types (not the master), by label. */
+/** invariant: not the master. */
 export async function listRecordTypes(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -202,7 +196,6 @@ export async function listRecordTypes(
   }));
 }
 
-/** A record type by developer name or label among an object's, or why not. */
 export function findRecordType(types: RecordTypeRef[], ref: string): RecordTypeRef | string {
   const wanted = ref.trim().toLowerCase();
   const match = types.find(
@@ -216,7 +209,9 @@ export function findRecordType(types: RecordTypeRef[], ref: string): RecordTypeR
 
 export interface LiveWhole {
   id: string;
-  /** The member name within its object (a record type's developer name, a process's name). */
+  /**
+   * invariant: the member name within its object (a record type's developer name, a process's name).
+   */
   name: string;
   metadata: Record<string, unknown>;
   fingerprint: string;
@@ -232,7 +227,6 @@ async function oneMetadataRow(
   return found.records[0] ?? null;
 }
 
-/** One record type, whole. */
 export async function readRecordType(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -253,7 +247,6 @@ export async function readRecordType(
   };
 }
 
-/** One business process, whole. */
 export async function readBusinessProcess(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -274,7 +267,7 @@ export async function readBusinessProcess(
   };
 }
 
-/** An object's business processes (Opportunity, Lead, Case, Solution), by name. */
+/** vendor: Opportunity, Lead, Case and Solution are the objects with business processes. */
 export async function listBusinessProcesses(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -297,7 +290,7 @@ export interface LiveGlobalValueSet extends LiveWhole {
   label: string;
 }
 
-/** A global value set by its API name, whole; the member name keeps any namespace. */
+/** invariant: the member name keeps any namespace. */
 export async function readGlobalValueSet(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -321,7 +314,7 @@ export async function readGlobalValueSet(
   };
 }
 
-/** The Metadata API's forecast categories, from the names OpportunityStage reports. */
+/** vendor: the Metadata API's forecast categories, from the names OpportunityStage reports. */
 function forecastCategory(name: string): string {
   switch (name) {
     case 'Best Case':
@@ -333,7 +326,7 @@ function forecastCategory(name: string): string {
   }
 }
 
-/** The status object carrying a set's flags, with how to read each row's. */
+/** invariant: the status object carrying a set's flags, with how to read each row's. */
 const STATUS_OBJECTS: Record<
   string,
   {
@@ -375,9 +368,9 @@ export interface LiveStandardValueSet {
 }
 
 /**
- * A standard value set as it can be read: the field's values from a fresh
- * describe (active ones), with each value's flags from its status object
- * where the set has them — the stages with their inactive ones too.
+ * vendor: the describe gives only a field's active values. Each value's
+ * flags come from its status object where the set has them, and the stages
+ * come with their inactive ones too.
  */
 export async function readStandardValueSet(
   context: SalesforceCallContext,
@@ -410,7 +403,7 @@ export async function readStandardValueSet(
       return flags ? { ...entry, flags } : entry;
     });
     if (set === 'OpportunityStage') {
-      // The stages the describe leaves out (inactive), so the set keeps them inactive.
+      // why: the stages the describe leaves out (inactive), so the set keeps them inactive.
       for (const row of rows) {
         if (row.IsActive === false && !values.some((v) => v.value === str(row.ApiName))) {
           values.push({
@@ -426,7 +419,9 @@ export async function readStandardValueSet(
   return { set, values, fingerprint: fingerprintOf(values) };
 }
 
-/** A profile by name, with the full name its Metadata API file has ("Admin" for System Administrator). */
+/**
+ * vendor: a profile's Metadata API file has a full name of its own ("Admin" for System Administrator).
+ */
 export async function readProfile(
   context: SalesforceCallContext,
   access: SalesforceAccess,

@@ -1,11 +1,3 @@
-/**
- * The barge-in rules, pinned: a reply being read is cut only by words
- * the recognizer heard — not a sound, not a backchannel, not its own
- * echo; a reply still being worked out is never cut, and what is said
- * queues; a sound under the voice that never became words is dropped,
- * and one that did cuts the reply when it closes.
- */
-
 import {
   beginUtterance,
   closeUtterance,
@@ -39,7 +31,6 @@ describe('readsAsWords', () => {
     expect(readsAsWords('Uh-huh, go on.')).toBe(false);
     expect(readsAsWords('I see.')).toBe(false);
     expect(readsAsWords('Thank you.')).toBe(false);
-    // One real word among them is enough.
     expect(readsAsWords('Yeah, but what about OPS-44?')).toBe(true);
     expect(readsAsWords('Okay stop.')).toBe(true);
   });
@@ -47,9 +38,9 @@ describe('readsAsWords', () => {
   it('does not take the reply’s own words, heard through the microphone, for the person', () => {
     expect(readsAsWords('rotating the Zoom webhook secret', REPLY)).toBe(false);
     expect(readsAsWords('Two issues slipped out', REPLY)).toBe(false);
-    // Short snippets are not compared: "in progress" is the person's to say too.
+    // why: short snippets are not compared: "in progress" is the person's to
+    // say too.
     expect(readsAsWords('in progress', REPLY)).toBe(true);
-    // A run of words not in the reply is the person.
     expect(readsAsWords('what about the file share one', REPLY)).toBe(true);
   });
 
@@ -71,7 +62,8 @@ describe('barge-in', () => {
     const utterance = beginUtterance(speaking);
     expect(holdUtterance(utterance, speaking, 'Wait, what about', REPLY)).toBe(true);
     expect(utterance.interrupted).toBe(true);
-    // The reply stopped on the interrupt; the assistant is idle by the close.
+    // why: the reply stopped on the interrupt, so the assistant is idle by the
+    // close.
     expect(closeUtterance(utterance, idle, 'Wait, what about the other one?', REPLY)).toBe('send');
   });
 
@@ -86,7 +78,7 @@ describe('barge-in', () => {
     const utterance = beginUtterance(speaking);
     expect(holdUtterance(utterance, speaking, 'Mm-hm.', REPLY)).toBe(false);
     expect(closeUtterance(utterance, speaking, 'Mm-hm, yeah.', REPLY)).toBe('drop');
-    // Even once the reply has finished: it was never a message.
+    // why: it drops even once the reply has finished: it was never a message.
     expect(closeUtterance(utterance, idle, 'Okay.', REPLY)).toBe('drop');
   });
 
@@ -100,9 +92,7 @@ describe('barge-in', () => {
 
   it('words that only came after the first judgement cut the reply at the close', () => {
     const utterance = beginUtterance(speaking);
-    // A throat cleared: nothing in the snippet.
     expect(holdUtterance(utterance, speaking, '', REPLY)).toBe(false);
-    // ...then a sentence, with the reply still being read.
     expect(closeUtterance(utterance, speaking, 'Hang on, which sprint?', REPLY)).toBe('interrupt');
     expect(utterance.interrupted).toBe(true);
   });
@@ -118,9 +108,7 @@ describe('barge-in', () => {
     expect(holdUtterance(utterance, thinking, 'And also OPS-44.', '')).toBe(false);
     expect(utterance.interrupted).toBe(false);
     expect(closeUtterance(utterance, thinking, 'And also OPS-44.', '')).toBe('send');
-    // Even when the reply starts reading before the person has finished.
     expect(closeUtterance(utterance, speaking, 'And also OPS-44.', REPLY)).toBe('send');
-    // And even a bare "okay" said to a thinking assistant is theirs to send.
     expect(closeUtterance(beginUtterance(thinking), thinking, 'Okay.', '')).toBe('send');
   });
 

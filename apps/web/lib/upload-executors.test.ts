@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/consistent-type-assertions */
 /**
- * Per-kind upload dispatch. Every executor acts under the requesting user's
- * OWN stored grants, and the drive/draft executors must switch to Graph
- * upload sessions past the simple-upload ceilings (4 MB drive, 3 MB inline
- * message attachment) — base64's implicit cap is gone.
+ * security: every executor acts under the requesting user's own stored
+ * grants.
+ *
+ * vendor: Graph's simple-upload ceilings are 4 MB for a drive item and 3 MB
+ * for an inline message attachment; past them the drive and draft executors
+ * must switch to upload sessions.
  */
 
 jest.mock('@renkei/crypto', () => ({
@@ -17,9 +19,10 @@ jest.mock('@renkei/provider-grants', () => ({
   ONBASE_ADMIN: 'onbase-admin',
   readAtlassianMetadata: jest.fn(() => ({ cloudId: 'cloud-1' })),
 }));
-// The delegate, faked at the client boundary: `describe` stands in for the
-// grant row, and the fetcher it hands out is a real AuthedFetch whose
-// grantKey names the grant — what the executors pass on, never a token.
+// why: the delegate is faked at the client boundary: `describe` stands in for
+// the grant row, and the fetcher it hands out is a real AuthedFetch whose
+// grantKey names the grant, which is what the executors pass on, never a
+// token.
 const mockDescribe = jest.fn();
 jest.mock('@renkei/delegate-client', () => {
   const actual =
@@ -44,7 +47,7 @@ jest.mock('@/lib/mcp-tools/graph/client', () => ({
       ? { ...(value as Record<string, unknown>) }
       : {},
 }));
-// Whether an organization account may still make changes is
+// why: whether an organization account may still make changes is
 // lib/organization-accounts' to say, on its own database tests.
 jest.mock('@/lib/organization-accounts/connection', () => ({
   organizationAccountMayChange: jest.fn(),
@@ -125,7 +128,6 @@ function slotOf(kind: string, destination: unknown): UploadSlotRow {
   };
 }
 
-/** A fetcher as the delegate would hand it out for a resolved grant, recording its calls. */
 function fakeAuth(
   grantKey: string,
   send: (url: string, init?: RequestInit) => Promise<Response> = async () =>
@@ -153,8 +155,8 @@ beforeEach(() => {
   webexBotClient.mockReset();
   webexBotClient.mockResolvedValue(null);
   MockWebexClient.mockReset();
-  // Every Atlassian grant exists unless a test says otherwise; the account
-  // id echoes the one asked for (or the JSM grant's own, by subject).
+  // invariant: every Atlassian grant exists unless a test says otherwise; the
+  // account id echoes the one asked for (or the JSM grant's own, by subject).
   mockDescribe.mockImplementation(async (grant: { provider: string; accountId?: string }) => ({
     ok: true,
     val: {
@@ -184,7 +186,8 @@ describe('jira-attachment', () => {
     expect(url).toBe(
       'https://api.atlassian.com/ex/jira/cloud-1/rest/api/3/issue/PROJ-1/attachments'
     );
-    // The slot's own Jira grant, as a fetcher — never a token.
+    // security: the slot's own Jira grant goes on as a fetcher, never a
+    // token.
     expect(typeof auth).toBe('function');
     expect(auth.grantKey).toBe('atlassian:acct-1');
     expect(init.body).toBeInstanceOf(FormData);
@@ -224,7 +227,7 @@ describe('jsm-attachment', () => {
 
     expect(outcome.ok).toBe(true);
     expect(jiraFetch).toHaveBeenCalledTimes(3);
-    // The JSM grant is preferred, looked up by the slot's subject.
+    // invariant: the JSM grant is preferred, looked up by the slot's subject.
     expect(mockDescribe.mock.calls[0]![0]).toEqual({
       provider: 'atlassian-jsm',
       subject: 'subject-1',
@@ -260,7 +263,8 @@ describe('confluence-attachment', () => {
     expect(String(confluenceUpload.mock.calls[0]![2])).toBe(
       '/rest/api/content/12345/child/attachment'
     );
-    // The resolved access rides through whole: the fetcher is the client's to use.
+    // invariant: the resolved access rides through whole: the fetcher is the
+    // client's to use.
     expect((confluenceUpload.mock.calls[0]![1] as { auth: AuthedFetch }).auth).toBe(confluenceAuth);
   });
 });
@@ -405,7 +409,8 @@ describe('onedrive/sharepoint documents', () => {
     expect(outcome.ok).toBe(true);
     expect(outcome.detail).toContain('item-1');
     expect(graphUploadViaSession).not.toHaveBeenCalled();
-    // The Graph helpers take the grant's fetcher where the token used to go.
+    // security: the Graph helpers take the grant's fetcher where the token
+    // used to go.
     expect(graphPutContent.mock.calls[0]![1]).toBe(graphAuth);
     expect(String(graphPutContent.mock.calls[0]![2])).toContain(
       '/drives/d1/items/p1:/report.pdf:/content'
@@ -514,7 +519,8 @@ describe('webex-attachment', () => {
   const realFetch = global.fetch;
 
   beforeEach(() => {
-    // The multipart POST goes through the grant's fetcher, never raw fetch.
+    // security: the multipart POST goes through the grant's fetcher, never
+    // raw fetch.
     global.fetch = jest.fn(async () => {
       throw new Error('unexpected raw fetch');
     }) as unknown as typeof fetch;
@@ -538,13 +544,14 @@ describe('webex-attachment', () => {
 
     expect(outcome.ok).toBe(true);
     expect(outcome.detail).toContain('report.pdf');
-    // Posted as the user: without the ledger row their own webhook would
+    // why: posted as the user: without the ledger row their own webhook would
     // re-ingest it as something they typed.
     expect(recordSentWebexMessage).toHaveBeenCalledWith('msg-room', 'acct-1');
     expect(webexBotClient).not.toHaveBeenCalled();
     const [url, init] = webexAuth.calls.mock.calls[0] as [string, RequestInit];
     expect(url).toBe('https://webexapis.com/v1/messages');
-    // No Authorization of our own: the delegate attaches the credential.
+    // security: no Authorization of our own: the delegate attaches the
+    // credential.
     expect(init.headers).toBeUndefined();
     expect(init.body).toBeInstanceOf(FormData);
     const form = init.body as FormData;
@@ -610,8 +617,8 @@ describe('webex-attachment', () => {
   });
 
   it('phrases a delegate refusal in the resolver’s words, not as a WebEx status', async () => {
-    // The grant died between the describe and the send: the delegate
-    // answers for itself, marked by x-delegate-error.
+    // invariant: when the grant dies between the describe and the send, the
+    // delegate answers for itself, marked by x-delegate-error.
     resolveWebexAccess.mockResolvedValue({
       auth: fakeAuth(
         'webex:subject-1',
@@ -649,8 +656,9 @@ describe('webex-attachment to self', () => {
   });
 
   beforeEach(() => {
-    // Anything that reaches raw fetch here is a bug: the self path speaks
-    // through the bot client or WebexClient, never the multipart POST above.
+    // why: anything that reaches raw fetch here is a bug: the self path
+    // speaks through the bot client or WebexClient, never the multipart POST
+    // above.
     global.fetch = jest.fn(async () => {
       throw new Error('unexpected raw fetch');
     }) as unknown as typeof fetch;
@@ -712,7 +720,8 @@ describe('webex-attachment to self', () => {
 
     expect(outcome.ok).toBe(true);
     expect(postMessage).toHaveBeenCalledTimes(1);
-    // No markdown on the slot: the file goes alone, with an empty body.
+    // invariant: with no markdown on the slot the file goes alone, with an
+    // empty body.
     expect(sendNoteToSelf).toHaveBeenCalledWith('', expectedFile);
   });
 
@@ -764,8 +773,8 @@ describe('fileshare-file', () => {
   );
 
   it('relays the file server refusal at byte-arrival time', async () => {
-    // The slot was minted earlier; by POST time the server says no — the
-    // worker runs the write on the caller's own credential and relays it.
+    // why: the slot was minted earlier and by POST time the server says no:
+    // the worker runs the write on the caller's own credential and relays it.
     fsWriteFile.mockResolvedValue({
       ok: false,
       err: { kind: 'op' as const, type: 'access_denied', message: undefined, status: 403 },
@@ -816,7 +825,6 @@ const SLOT_ID = '00000000-0000-4000-8000-000000000001';
 
 const db = useTestDataStore();
 
-/** The test's store holding one claimed slot, as the route leaves it before finishing. */
 async function storeWithClaimedSlot(expiresAt = new Date(Date.now() + 60_000)) {
   await db.seed({
     upload_slots: [
@@ -879,7 +887,6 @@ describe('a drive refusal for now gives the slot back', () => {
       result: 'Locked (423).',
       completedAt: null,
     });
-    // Its bearer claims it once more.
     expect(await store.uploadSlots.claim(SLOT_ID, { tokenHash: 'hash' })).not.toBeNull();
   });
 

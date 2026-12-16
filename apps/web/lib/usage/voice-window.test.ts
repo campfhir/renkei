@@ -1,10 +1,3 @@
-/**
- * The voice boards' arithmetic, pinned: a duration reads the way a
- * person says it, a board ranks by one measure and drops the people with
- * none of it, and the selected person appears below the top with the
- * ellipsis only when ranks were actually skipped.
- */
-
 import { boardRows, formatDuration, rankVoiceUsers, type VoiceUserRow } from './voice-window';
 
 const row = (subject: string, speech: number, transcription: number): VoiceUserRow => ({

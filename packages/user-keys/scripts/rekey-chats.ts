@@ -60,7 +60,10 @@ function fail(message: string): never {
   process.exit(1);
 }
 
-/** A `renc1` row's text, or a pre-envelope plaintext (summaries only); null when it cannot be opened. */
+/**
+ * invariant: a pre-envelope plaintext is taken for summaries only; null when
+ * the row cannot be opened.
+ */
 function openLegacy(stored: string, contentKey: Buffer, plaintextAllowed: boolean): string | null {
   if (isEncryptedContent(stored)) {
     const opened = decryptContent(stored, contentKey);
@@ -75,7 +78,6 @@ interface Resealer {
   skipped: () => number;
 }
 
-/** The resource's key, minted for its owner and wrapped for its grantees; the resealer over it. */
 async function resealerFor(
   kind: 'chat' | 'space',
   resource: { id: string; ownerSubject: string },
@@ -112,14 +114,14 @@ async function resealerFor(
   };
 }
 
-/** The files of a chat or a space: their extracted text under the home's key. */
 async function resealAttachments(
   keyKind: 'chat' | 'space',
   keyRef: string,
   resealer: Resealer
 ): Promise<void> {
   const store = getDataStore().legacyEnvelopes;
-  // A row still under its chat's or space's key names it (migration 163).
+  // invariant: a row still under its chat's or space's key names it (migration
+  // 163).
   for (const row of await store.attachments(keyKind, keyRef, KEYED)) {
     const next = resealer.reseal(row.extractedText, false);
     if (next !== undefined) {
@@ -169,7 +171,6 @@ async function rekeyChat(
   return { rows: resealer.rows(), skipped: resealer.skipped() };
 }
 
-/** A space: its instructions, its memory, and its files under the space's key. */
 async function rekeySpace(
   space: { id: string; ownerSubject: string; instructions: string | null },
   contentKey: Buffer
@@ -205,7 +206,7 @@ async function rekeySpaces(contentKey: Buffer): Promise<void> {
   );
 }
 
-/** A person's own memory: `renc1` rows moved directly under the person's key. */
+/** invariant: `renc1` rows move directly under the person's key. */
 async function rekeyUserMemories(contentKey: Buffer): Promise<void> {
   const store = getDataStore().legacyEnvelopes;
   const rows = await store.userMemories(USER_SEALED);
@@ -252,7 +253,6 @@ async function rekeyChats(): Promise<void> {
   await rekeyUserMemories(contentKey);
 }
 
-/** One credential table: every row not yet under its owner's key, re-sealed. */
 async function rekeyCredentials(
   table: LegacyEnvelopeCredentialTable,
   legacyKey: Buffer

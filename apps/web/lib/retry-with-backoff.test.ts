@@ -328,19 +328,9 @@ describe('retryWithBackoff', () => {
 
       expect(onRetry).toHaveBeenCalledTimes(2);
 
-      expect(onRetry).toHaveBeenNthCalledWith(
-        1,
-        1,
-        expect.any(Error),
-        10
-      );
+      expect(onRetry).toHaveBeenNthCalledWith(1, 1, expect.any(Error), 10);
 
-      expect(onRetry).toHaveBeenNthCalledWith(
-        2,
-        2,
-        expect.any(Error),
-        20
-      );
+      expect(onRetry).toHaveBeenNthCalledWith(2, 2, expect.any(Error), 20);
     });
   });
 

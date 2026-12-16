@@ -124,6 +124,6 @@ it('a reset is written with its zone', () => {
   expect(formatReset('nonsense')).toBe('');
   expect(formatReset('2026-11-16T05:00:00.000Z', 'America/New_York')).toBe('Mon 16 Nov, 00:00 EST');
   expect(formatReset('2026-07-06T04:00:00.000Z', 'America/New_York')).toBe('Mon 6 Jul, 00:00 EDT');
-  // A zone this runtime does not know still says something true.
+  // why: a zone this runtime does not know still says something true.
   expect(formatReset('2026-11-16T00:00:00.000Z', 'Mars/Olympus')).toBe('Mon 16 Nov, 00:00 UTC');
 });

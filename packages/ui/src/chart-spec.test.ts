@@ -1,7 +1,3 @@
-/**
- * What a chart request must say before it is drawn, and what it is read as.
- */
-
 import {
   chartDataOf,
   followUpQuestion,
@@ -144,7 +140,7 @@ describe('the follow-up question', () => {
     expect(followUpQuestion(spec, { category: 'Q3', series: 'North', value: 30 })).toBe(
       'In “Sales by quarter”, tell me more about North for Q3.'
     );
-    // A point along a line picks the whole category.
+    // why: a point along a line picks the whole category.
     expect(followUpQuestion(spec, { category: 'Q3', series: '', value: 30 })).toBe(
       'In “Sales by quarter”, tell me more about Q3.'
     );

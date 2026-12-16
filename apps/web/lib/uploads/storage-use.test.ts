@@ -1,9 +1,3 @@
-/**
- * What a person stores against the allowance: the files they own and
- * what their open uploads have declared, never anyone else's, beside the
- * organization's allowance.
- */
-
 const getOrgSettings = jest.fn();
 jest.mock('@renkei/settings', () => ({
   DEFAULT_ORG_SETTINGS: { storageQuotaBytes: 107_374_182_400 },

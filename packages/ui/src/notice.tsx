@@ -1,8 +1,3 @@
-/**
- * A notice: a line or two the person should not miss, in a tinted box —
- * something went wrong (error), something to know before acting
- * (warning), something that worked (success), or plain information.
- */
 
 import type { HTMLAttributes } from 'react';
 import { cx } from './cx';
@@ -27,7 +22,7 @@ export interface NoticeProps extends HTMLAttributes<HTMLDivElement> {
   tone?: NoticeTone;
 }
 
-/** An error or a warning is announced to a screen reader as it appears. */
+/** invariant: an error or a warning is announced to a screen reader as it appears. */
 export function Notice({ tone = 'info', className, role, ...rest }: NoticeProps) {
   const announced = tone === 'error' || tone === 'warning' ? 'alert' : 'status';
   return <div role={role ?? announced} className={cx(noticeClass(tone), className)} {...rest} />;

@@ -1,9 +1,3 @@
-/**
- * A file written to the store in parts: the parts, in any order, sealed
- * into blocks that together are the sealed file; a part that is the
- * wrong length, has no key, or belongs to an upload given up stores
- * nothing; and a commit done twice is still done.
- */
 
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -36,7 +30,6 @@ async function* once(bytes: Uint8Array): AsyncGenerator<Uint8Array> {
   yield bytes;
 }
 
-/** An open upload of `sizeBytes` in megabyte parts. */
 async function started(sizeBytes: number): Promise<UploadRecord> {
   const id = randomUUID();
   await db.store.uploads.start({
@@ -65,7 +58,6 @@ const seal = sealPartWith(KEY_ID, KEY);
 const part = (plain: Buffer, upload: UploadRecord, index: number) =>
   plain.subarray(index * MIB, index * MIB + (partLength(upload, index) ?? 0));
 
-/** The stored blob, opened with the key. */
 async function opened(blobKey: string): Promise<Buffer> {
   const object = await blobs.getObject(blobKey);
   if (!object.ok) throw new Error(object.err.message);
@@ -86,7 +78,7 @@ it('parts stored in any order, one of them twice, commit to the file that was se
   expect(await db.store.uploads.parts(upload.id)).toEqual([0, 1, 2]);
   expect(await commitUploadBlocks(blobs, upload)).toEqual({ ok: true });
   expect((await opened(upload.blobKey)).equals(plain)).toBe(true);
-  // A second commit finds no blocks and the blob there: still done.
+  // why: a second commit finds no blocks and the blob there: still done.
   expect(await commitUploadBlocks(blobs, upload)).toEqual({ ok: true });
 });
 

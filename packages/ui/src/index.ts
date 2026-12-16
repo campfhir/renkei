@@ -1,8 +1,7 @@
 /**
- * Renkei's UI components: plain React styled with the Tailwind classes the
- * app uses, light and dark. Nothing here imports Next or reaches the
- * network, so the same components draw the app's own screens and a chat
- * preview (lib/mockups/document.ts makes this package importable there).
+ * invariant: nothing here imports Next or reaches the network, so the same
+ * components draw the app's own screens and a chat preview
+ * (lib/mockups/document.ts makes this package importable there).
  */
 
 export * from './cx';

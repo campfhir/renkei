@@ -1,9 +1,7 @@
 /**
- * Narrowing helpers for untyped REST payloads.
- *
- * `String(value)` on an unknown field silently produces `[object Object]` when
- * Jira returns a shape that changed; these return the fallback instead, so a
- * surprise never reaches the model as a plausible-looking string.
+ * why: `String(value)` on an unknown field silently produces `[object Object]`
+ * when Jira returns a shape that changed. These return the fallback instead, so
+ * a surprise never reaches the model as a plausible-looking string.
  */
 
 export function asString(value: unknown, fallback = ''): string {

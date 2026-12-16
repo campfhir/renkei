@@ -1,9 +1,3 @@
-/**
- * The Tooling API reads every admin read and precondition shares: one page
- * of a `/tooling/query`, and the hash that tells whether a component moved
- * since a proposal read it.
- */
-
 import { createHash } from 'node:crypto';
 import { soqlString } from '@renkei/connector-salesforce';
 import {
@@ -16,12 +10,11 @@ import {
   type SalesforceCallContext,
 } from '@/lib/mcp-tools/salesforce/client';
 
-/** A hash of a component's metadata as read, to tell whether it moved since. */
+/** why: a hash of a component's metadata as read tells whether it moved since. */
 export function fingerprintOf(metadata: unknown): string {
   return createHash('sha256').update(JSON.stringify(metadata)).digest('hex');
 }
 
-/** A Tooling API query (`/tooling/query`), one page. */
 export async function toolingQuery(
   context: SalesforceCallContext,
   access: SalesforceAccess,
@@ -32,7 +25,9 @@ export async function toolingQuery(
   return { ok: true, records: recs(rec(result.body).records) };
 }
 
-/** The key the Tooling API files an object's fields and layouts under: its name, or 01I… for a custom one. */
+/**
+ * vendor: the Tooling API files an object's fields and layouts under its name, or 01I… for a custom one.
+ */
 export async function entityKey(
   context: SalesforceCallContext,
   access: SalesforceAccess,

@@ -1,4 +1,3 @@
-/** How a file is cut into parts: the sizes, the count, and what is left to send. */
 
 import {
   MAX_PARTS,

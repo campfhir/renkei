@@ -1,17 +1,16 @@
 /**
- * The rule for a base URL an operator gives an organisation-wide service —
- * the LLM, embeddings, OCR and web-search endpoints. Every prompt, tool
- * result, document text and knowledge passage goes there with the API key,
- * so the transport is not a free-text field:
- *
- *  - https is accepted for any host. Private gateways are legitimate here,
- *    so (unlike safeFetch) a private address is not refused;
- *  - plain http is accepted only for a host that resolves to a private
- *    network and nothing public (checkInsecureTransport, the same rule the
- *    Mirth, ADManager and OnBase instances follow);
- *  - link-local and cloud-metadata addresses are refused outright, whatever
- *    the scheme: no model gateway lives there, and an operator-controlled
- *    URL that does is a probe of the host's own infrastructure.
+ * security: every prompt, tool result, document text and knowledge passage
+ * goes to an organisation-wide service's base URL (the LLM, embeddings, OCR
+ * and web-search endpoints) with the API key, so the transport is not a
+ * free-text field:
+ * - https is accepted for any host. Private gateways are legitimate here, so
+ *   (unlike safeFetch) a private address is not refused;
+ * - plain http is accepted only for a host that resolves to a private
+ *   network and nothing public (checkInsecureTransport, the same rule the
+ *   Mirth, ADManager and OnBase instances follow);
+ * - link-local and cloud-metadata addresses are refused outright, whatever
+ *   the scheme: no model gateway lives there, and an operator-controlled URL
+ *   that does is a probe of the host's own infrastructure.
  */
 
 import net from 'node:net';
@@ -19,13 +18,16 @@ import { checkInsecureTransport, type AddressLookup } from '@/lib/insecure-trans
 
 const METADATA_HOSTS = new Set(['metadata.google.internal', 'metadata', 'instance-data']);
 
-/** An IPv4 169.254/16, IPv6 fe80::/10, or an IPv4-mapped IPv6 spelling of 169.254/16. */
+/**
+ * invariant: link-local is IPv4 169.254/16, IPv6 fe80::/10, or an IPv4-mapped
+ * IPv6 spelling of 169.254/16.
+ */
 function isLinkLocal(host: string): boolean {
   if (net.isIPv4(host)) return host.startsWith('169.254.');
   if (!net.isIPv6(host)) return false;
   const lower = host.toLowerCase();
   if (/^fe[89ab][0-9a-f]:/.test(lower)) return true;
-  // ::ffff:a9fe:xxxx (hex) or ::ffff:169.254.x.x (dotted)
+  // example: ::ffff:a9fe:xxxx (hex) or ::ffff:169.254.x.x (dotted)
   return /^::ffff:(a9fe:[0-9a-f]{1,4}|169\.254\.\d+\.\d+)$/.test(lower);
 }
 

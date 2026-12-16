@@ -1,7 +1,5 @@
 /**
- * The Organization → Storage page's server side: reading and writing the
- * org's blob store row and probing a configuration before it is saved.
- * Shared by the two admin routes so they cannot drift on what a valid
+ * why: shared by the two admin routes so they cannot drift on what a valid
  * row is.
  */
 
@@ -20,7 +18,7 @@ import {
 import { isRecord } from '@renkei/guards';
 
 export interface StorageView {
-  /** A row exists for the org. */
+  /** invariant: a row exists for the org. */
   configured: boolean;
   enabled: boolean;
   provider: 'azure';
@@ -28,7 +26,10 @@ export interface StorageView {
   container: string | null;
   endpoint: string | null;
   hasKey: boolean;
-  /** The deployment's environment carries a store the org falls back to. */
+  /**
+   * invariant: the deployment's environment carries a store the org falls
+   * back to.
+   */
   environmentFallback: boolean;
 }
 
@@ -63,7 +64,7 @@ export interface StorageInput {
   account: string;
   container: string;
   endpoint: string | null;
-  /** Empty keeps the stored key. */
+  /** invariant: empty keeps the stored key. */
   key: string | null;
 }
 
@@ -100,7 +101,7 @@ export function parseStorageInput(body: unknown): StorageInput | string {
   };
 }
 
-/** The row as it would be saved from this input — the stored key when none was typed. */
+/** invariant: the stored key is kept when none was typed. */
 export async function mergeStorage(
   input: StorageInput
 ): Promise<{ settings: Record<string, unknown>; secrets: Record<string, string> } | 'ERROR'> {
@@ -138,8 +139,8 @@ export async function saveStorage(input: StorageInput): Promise<StorageView | st
 }
 
 /**
- * Proves a configuration works before it is saved: the container is
- * created if missing, a probe object is written, read and deleted. Any
+ * why: proves a configuration works before it is saved. The container is
+ * created if missing, and a probe object is written, read and deleted. Any
  * step failing comes back as a plain sentence.
  */
 export async function testStorage(input: StorageInput): Promise<{ ok: boolean; detail: string }> {
@@ -149,7 +150,8 @@ export async function testStorage(input: StorageInput): Promise<{ ok: boolean; d
   const config = blobStoreConfigOfRow(merged.settings, merged.secrets);
   if (!config.ok)
     return { ok: false, detail: config.err.message ?? 'The configuration is incomplete.' };
-  // The Storage page configures Azure; the local backend is the environment's alone.
+  // invariant: the Storage page configures Azure; the local backend is the
+  // environment's alone.
   if (config.val.provider !== 'azure') {
     return { ok: false, detail: 'The Storage page configures Azure Blob Storage.' };
   }
@@ -177,7 +179,8 @@ export async function testStorage(input: StorageInput): Promise<{ ok: boolean; d
   const put = await store.putObject(probeKey, probe, 'text/plain');
   if (!put.ok) return { ok: false, detail: `Writing a probe failed: ${why(put.err)} ${at}` };
   const got = await store.getObject(probeKey);
-  // Whatever the read said, the probe was written: never leave it behind.
+  // invariant: whatever the read said, the probe was written: never leave it
+  // behind.
   const removed = await store.deleteObject(probeKey);
   if (!got.ok) {
     return { ok: false, detail: `Writing worked, reading back failed: ${why(got.err)} ${at}` };

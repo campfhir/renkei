@@ -1,59 +1,52 @@
 /**
- * The disk image Azure sandboxes boot from, made to match the
- * orchestrator's own build.
- *
- * A sandbox's worker and the orchestrator speak a protocol of their own
- * (its sealed boot, the data store calls it makes through the
+ * why: a sandbox's worker and the orchestrator speak a protocol of their
+ * own (its sealed boot, the data store calls it makes through the
  * orchestrator), so a sandbox must run the same build as the orchestrator
- * that made it: an older image half works and then fails in ways that say
- * nothing about why. An Azure sandbox boots only from a disk image in its
- * sandbox group, which the platform builds by pulling a container image —
- * so the orchestrator asks the group for one built from
+ * that made it. An older image half works and then fails in ways that say
+ * nothing about why.
+ *
+ * vendor: an Azure sandbox boots only from a disk image in its sandbox
+ * group, which the platform builds by pulling a container image. So the
+ * orchestrator asks the group for one built from
  * `<image repository>:<its own commit>`, named for that build, and makes
  * sandboxes only once it is Ready.
  *
- * `ensureDiskImage` is the one way that happens: on the orchestrator's
- * start, when the organization's setup is saved or changed, and when an
- * operator asks for it again from Organization → Sandboxes. A Ready image
- * for the build is reused (a restart imports nothing); one still building
- * is waited for; otherwise one is created and waited for. A failed build
- * is never stood in for by an older image.
+ * invariant: `ensureDiskImage` is the one way that happens: on the
+ * orchestrator's start, when the organization's setup is saved or changed,
+ * and when an operator asks for it again from Organization → Sandboxes. A
+ * Ready image for the build is reused (a restart imports nothing); one
+ * still building is waited for; otherwise one is created and waited for. A
+ * failed build is never stood in for by an older image.
  */
 
-/** A disk image as the group lists it — only what is read here. */
 export interface DiskImageView {
   id: string;
-  /** The `name` label the image was created with, when it has one. */
+  /** invariant: the `name` label the image was created with, when it has one. */
   name: string | null;
-  /** The container image it was built from. */
   base: string | null;
-  /** The platform's word: Ready (or Succeeded), Failed, or one of its in-between states. */
+  /** vendor: the platform's word: Ready (or Succeeded), Failed, or one of its in-between states. */
   state: string;
   message: string | null;
 }
 
-/** The part of a sandbox group's disk images this module uses. */
 export interface DiskImageClient {
   list(): Promise<DiskImageView[]>;
   get(id: string): Promise<DiskImageView | null>;
-  /** Start building one from `base`, labelled `name`; its id, once the group has one. */
+  /** invariant: resolves to the new image's id once the group has one, not once it is built. */
   create(base: string, name: string): Promise<string>;
 }
 
-/** What the group should hold for this build. */
 export interface DiskImagePlan {
-  /** The container image to build it from, e.g. `docker.io/acme/renkei-sandbox:<sha>`. */
+  /** example: `docker.io/acme/renkei-sandbox:<sha>`. */
   base: string;
-  /** The label it is known by. */
   name: string;
-  /** The orchestrator's commit, for what is said about it. */
+  /** invariant: the orchestrator's commit, used only in what is said about the image. */
   build: string;
 }
 
 /**
- * The image this build's sandboxes boot from: the repository's image
- * tagged with the full commit, as CI publishes it, under a name of the
- * build's own.
+ * invariant: the base is the repository's image tagged with the full
+ * commit, as CI publishes it.
  */
 export function diskImagePlanFor(repository: string, commit: string): DiskImagePlan {
   return {
@@ -75,9 +68,8 @@ function isFailed(state: string): boolean {
 export interface EnsureDiskImageOptions {
   client: DiskImageClient;
   plan: DiskImagePlan;
-  /** Told each state the image passes through, for what the page and /health say. */
+  /** why: told each state the image passes through, for what the page and /health say. */
   onProgress?: (progress: { id: string | null; state: string }) => void;
-  /** How long a build may take before this gives up on it. */
   timeoutMs?: number;
   pollMs?: number;
   now?: () => number;
@@ -88,8 +80,7 @@ const DEFAULT_TIMEOUT_MS = 30 * 60_000;
 const DEFAULT_POLL_MS = 5_000;
 
 /**
- * The id of a Ready disk image built from `plan.base`: one already in the
- * group, one still building waited for, or one made now. Throws, with the
+ * invariant: answers the id of a Ready image only. Throws, with the
  * platform's own words where it gave some, when none can be had.
  */
 export async function ensureDiskImage(options: EnsureDiskImageOptions): Promise<string> {
@@ -108,8 +99,8 @@ export async function ensureDiskImage(options: EnsureDiskImageOptions): Promise<
     options.onProgress?.({ id: ready.id, state: ready.state });
     return ready.id;
   }
-  // One still building (another start of this orchestrator began it) is
-  // waited for; a failed one is left where it is, and a new one made.
+  // why: one still building (another start of this orchestrator began it)
+  // is waited for; a failed one is left where it is, and a new one made.
   let id = mine.find((image) => !isFailed(image.state))?.id ?? null;
   if (!id) {
     options.onProgress?.({ id: null, state: 'Creating' });
@@ -144,14 +135,13 @@ export async function ensureDiskImage(options: EnsureDiskImageOptions): Promise<
   }
 }
 
-/** Where one disk image's preparation is, for /health and the Sandboxes page. */
 export interface DiskImageStatus {
   build: string;
   base: string;
   state: 'preparing' | 'ready' | 'failed';
-  /** The group's id for it, once it has one. */
+  /** invariant: null until the group has an id for it. */
   diskImageId: string | null;
-  /** The platform's word while preparing; why, when failed. */
+  /** invariant: the platform's word while preparing; why, when failed. */
   detail: string | null;
 }
 
@@ -161,16 +151,18 @@ interface Run {
 }
 
 /**
- * Preparations, one per sandbox group and build: a second ask while one
- * runs joins it, a finished one is answered at once, and a failed one is
- * tried again only when asked to be (`again`). Shared by the orchestrator's
- * own setup and Test connection, so a test of the stored group waits on
- * the same import rather than starting another.
+ * invariant: one preparation per sandbox group and build. A second ask
+ * while one runs joins it, a finished one is answered at once, and a
+ * failed one is tried again only when asked to be (`again`).
+ *
+ * why: shared by the orchestrator's own setup and Test connection, so a
+ * test of the stored group waits on the same import rather than starting
+ * another.
  */
 export class DiskImagePreparer {
   private readonly runs = new Map<string, Run>();
 
-  /** The image for `key` (a sandbox group and a build), prepared once. */
+  /** invariant: `key` names a sandbox group and a build. */
   prepare(
     key: string,
     plan: DiskImagePlan,
@@ -205,13 +197,13 @@ export class DiskImagePreparer {
         throw error;
       }
     );
-    // A failure is read from the status and from whoever awaits it, never left unhandled.
+    // why: a failure is read from the status and from whoever awaits it, never left unhandled.
     promise.catch(() => undefined);
     this.runs.set(key, { promise, status });
     return promise;
   }
 
-  /** Where the preparation for `key` is; null when none was asked for. */
+  /** invariant: null when no preparation was asked for. */
   status(key: string): DiskImageStatus | null {
     const run = this.runs.get(key);
     return run ? { ...run.status } : null;

@@ -1,9 +1,11 @@
 /**
- * A person's Salesforce connections — one grant per Salesforce connector
- * (org) they connected — read from provider_grants without opening any
- * token: the rows' metadata (which connector, which org, the username) and
- * the capabilities they asked for are plain columns. The grant's account id
- * is `<orgId>/<userId>`; `connector` is the Salesforce connector's key.
+ * security: read from provider_grants without opening any token: the rows'
+ * metadata (which connector, which org, the username) and the capabilities
+ * they asked for are plain columns.
+ *
+ * invariant: one grant per Salesforce connector (org) a person connected.
+ * The grant's account id is `<orgId>/<userId>`; `connector` is the
+ * Salesforce connector's key.
  */
 
 import { getDataStore } from '@renkei/db';
@@ -12,7 +14,7 @@ import { orgForInstance, type SalesforceOrg } from '@renkei/connector-salesforce
 
 export interface SalesforceConnection {
   accountId: string;
-  /** The Salesforce connector (org) this connection is to, or null when no connector matches it any more. */
+  /** invariant: null when no connector matches it any more. */
   connector: string | null;
   displayName: string;
   username: string;
@@ -20,7 +22,9 @@ export interface SalesforceConnection {
   requestedScopes: string[];
 }
 
-/** `provider` is the connector type's grant provider: the CRM's by default, or `salesforce-admin`. */
+/**
+ * invariant: `provider` is the connector type's grant provider: the CRM's by default, or `salesforce-admin`.
+ */
 export async function listSalesforceConnections(
   subject: string,
   connectors: readonly SalesforceOrg[],
@@ -33,7 +37,7 @@ export async function listSalesforceConnections(
         ? Object.fromEntries(Object.entries(row.metadata))
         : {};
     const parsed = readSalesforceMetadata(metadata);
-    // The connector the grant names, while it still is that connector's org;
+    // why: the connector the grant names, while it still is that connector's org;
     // otherwise whichever connector now has its org (re-added under a new key).
     const named = typeof metadata.connector === 'string' ? metadata.connector : '';
     const byInstance = orgForInstance(connectors, parsed.instanceUrl);

@@ -1,13 +1,9 @@
 /**
- * One home for each shared look (./index.ts). The web app once spelled its
- * primary button a dozen ways in 134 files and defined `inputClass` 32
- * times; this scans its components for a class string that is exactly one
- * of this package's looks, written out by hand again. Use the helper
- * (`buttonClass()`, `cardClass()`, `fieldClass()`, `badgeClass()`,
- * `iconButtonClass()`, `menuClass()`…) or the component.
+ * why: the web app once spelled its primary button a dozen ways in 134 files
+ * and defined `inputClass` 32 times.
  *
- * Only exact copies fail: the same classes in any order, give or take
- * `disabled:opacity-50`. A look that differs on purpose is not a copy.
+ * invariant: only exact copies fail: the same classes in any order, give or
+ * take `disabled:opacity-50`. A look that differs on purpose is not a copy.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -34,7 +30,7 @@ const key = (classes: string) =>
     .sort()
     .join(' ');
 
-/** Each look, by its sorted class set → the call that makes it. */
+/** invariant: keyed by a look's sorted class set; the value is the call that makes it. */
 const LOOKS = new Map<string, string>();
 for (const variant of ['primary', 'secondary', 'danger', 'dangerSolid'] as const) {
   for (const size of ['sm', 'md', 'lg'] as const) {
@@ -82,7 +78,10 @@ function components(dir: string): string[] {
 
 const scanned = ['app', 'components'].flatMap((folder) => components(join(WEB, folder)));
 
-/** A class string written out whole: a static className, or a quoted constant. */
+/**
+ * invariant: matches only a class string written out whole: a static className,
+ * or a quoted constant.
+ */
 const WRITTEN = /className="([^"{}]+)"|=\s*\n?\s*'([^'\n]+)';/g;
 
 describe('the shared looks have one home', () => {

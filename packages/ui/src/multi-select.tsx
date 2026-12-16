@@ -1,13 +1,9 @@
 'use client';
 
 /**
- * A box to narrow by several of a handful of options: what is chosen sits
- * in it as pills, each taken out by a press; the list under it ticks
- * options on and off, and typing narrows the list. Nothing chosen means
- * everything, which the placeholder says ("All sources").
- *
- * The list stays open while options are ticked; Done, Escape or a press
- * outside closes it. What a key and a tick do is multi-select.model.ts.
+ * invariant: nothing chosen means everything, which the placeholder says ("All
+ * sources"). The list stays open while options are ticked; Done, Escape or a
+ * press outside closes it.
  */
 
 import { useEffect, useId, useRef, useState } from 'react';
@@ -25,15 +21,15 @@ import {
 import { menuClass, menuItemClass } from './surface';
 
 export interface MultiSelectProps {
-  /** What the box narrows, for a screen reader: "Sources". */
+  /** example: "Sources", what the box narrows, for a screen reader. */
   label: string;
   options: readonly MultiSelectOption[];
-  /** The chosen option ids, in the order they were chosen. */
+  /** invariant: in the order they were chosen. */
   chosen: readonly string[];
   onChange: (chosen: string[]) => void;
-  /** The box's words while nothing is chosen: "All sources". */
+  /** example: "All sources", the box's words while nothing is chosen. */
   placeholder: string;
-  /** And once something is: "Add a source". */
+  /** example: "Add a source", its words once something is. */
   addHint: string;
   className?: string;
 }
@@ -67,7 +63,7 @@ export function MultiSelect({
   function onKey(event: React.KeyboardEvent<HTMLInputElement>) {
     const answer = multiSelectKey(event.key, typed, chosen, matching);
     if (!answer) return;
-    // Enter must not send the form the box sits in; Escape stops at the
+    // why: Enter must not send the form the box sits in; Escape stops at the
     // list, so a dialog around it stays open.
     event.preventDefault();
     if (answer.type === 'close') {

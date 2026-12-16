@@ -1,19 +1,21 @@
 /**
- * Renkei's own capability bundles for the Salesforce CRM connector, grouped
- * into checkboxes via ScopePicker — the GitHub shape, not Atlassian's.
+ * vendor: Salesforce's OAuth scopes are coarse: `api` is the whole REST
+ * surface, and nothing narrower separates "update a contact" from "delete a
+ * thousand". What Salesforce itself enforces is the person's own permissions
+ * (object access, field-level security, sharing), on every call.
  *
- * Salesforce's OAuth scopes are coarse: `api` is the whole REST surface, and
- * nothing narrower separates "update a contact" from "delete a thousand".
- * What Salesforce itself enforces is the person's own permissions (object
- * access, field-level security, sharing), on every call. So these "scopes"
- * name nothing Salesforce reads: they are Renkei's bookkeeping — what
- * requested_scopes records, and what the tool gate (salesforce/scopes.ts)
- * narrows by. The OAuth request always carries SALESFORCE_OAUTH_SCOPES.
+ * invariant: these "scopes" name nothing Salesforce reads. They are Renkei's
+ * bookkeeping: what requested_scopes records, and what the tool gate
+ * (lib/mcp-tools/salesforce/scopes.ts) narrows by. The OAuth request always
+ * carries SALESFORCE_OAUTH_SCOPES.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
-/** What the authorize URL asks Salesforce for: the REST API, a refresh token, the identity URL. */
+/**
+ * vendor: `api` is the REST API, `refresh_token` a refresh token, `id` the
+ * identity URL.
+ */
 export const SALESFORCE_OAUTH_SCOPES = 'api refresh_token id';
 
 export const SALESFORCE_SCOPE_GROUPS: ScopeGroup[] = [
@@ -86,8 +88,8 @@ export const SALESFORCE_SCOPE_OPTIONS: ScopeOption[] = [
 ];
 
 /**
- * The capabilities that change nothing in Salesforce: what is left of a
- * connection whose holder allows reading only (an organization account
+ * invariant: the capabilities that change nothing in Salesforce: what is left
+ * of a connection whose holder allows reading only (an organization account
  * with a read-only ceiling).
  */
 export const SALESFORCE_READ_SCOPES: readonly string[] = ['sf-records-read', 'sf-reports'];
@@ -104,10 +106,6 @@ export const DEFAULT_SALESFORCE_SCOPES = [
   ),
 ].join(' ');
 
-/**
- * The org's stored ceiling, kept to capabilities this catalog knows; the
- * defaults when nothing usable is stored.
- */
 export function usableSalesforceCeiling(stored: string | null | undefined): string[] {
   const known = new Set(ALL_SALESFORCE_SCOPES);
   const usable = (stored ?? '').split(/\s+/).filter((scope) => known.has(scope));

@@ -1,24 +1,19 @@
 /**
- * A test sandbox: what Test connection on Organization → Sandboxes does
- * after the provider answers. It makes one real sandbox from the setup
- * being tried, the way the orchestrator makes every sandbox — the same
- * image, size, port and environment (`sandboxWorkerEnv`) — and waits for
- * its worker to come up the way a real one does: it asks this
- * orchestrator for its sealed environment at the callback address, then
- * answers `/health` through whatever the provider puts in front of it.
- * Then it is removed, whatever happened.
+ * why: Test connection on Organization → Sandboxes makes one real sandbox
+ * the way the orchestrator makes every sandbox (the same image, size,
+ * port and environment, `sandboxWorkerEnv`) and waits for its worker the
+ * way a real one comes up, so a passing test says what a first real call
+ * needs: the image is the sandbox image and boots, the sandbox reaches
+ * the orchestrator at the address the setup gives it, its sealed boot
+ * opens what it is handed, and the orchestrator can call its worker. A
+ * failing one says which of those did not happen.
  *
- * So a passing test says what a first real call needs: the image is the
- * sandbox image and boots, the sandbox reaches the orchestrator at the
- * address the setup gives it, its sealed boot opens what it is handed,
- * and the orchestrator can call its worker. A failing one says which of
- * those did not happen.
- *
- * A test sandbox has no row in `sandboxes`: it is known only to the
- * `TrialSandboxes` registry of the process running the test, which is
- * what lets its worker's bootstrap and data store calls in (with no one
- * to serve, as a sandbox just made has). If the process dies mid-test,
- * the sweep removes the machine as one without a record, after its grace.
+ * invariant: a test sandbox has no row in `sandboxes`. It is known only
+ * to the `TrialSandboxes` registry of the process running the test, which
+ * is what lets its worker's bootstrap and data store calls in (with no
+ * one to serve, as a sandbox just made has). If the process dies
+ * mid-test, the sweep removes the machine as one without a record, after
+ * its grace.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -33,8 +28,8 @@ import {
 } from './provider';
 
 /**
- * What a sandbox is created with: its own key, its id and where the
- * orchestrator is — nothing else; the rest it asks for, sealed.
+ * security: a sandbox is created with its own key, its id and where the
+ * orchestrator is, and nothing else. The rest it asks for, sealed.
  */
 export function sandboxWorkerEnv(
   masterKey: string,
@@ -58,13 +53,11 @@ interface Trial {
   bootstrapped: boolean;
 }
 
-/** The test sandboxes this process has made and not yet removed. */
 export class TrialSandboxes {
   private readonly trials = new Map<string, Trial>();
 
   constructor(private readonly masterKey: string) {}
 
-  /** Know a test sandbox by its id until `done` is called. */
   register(
     sandboxId: string,
     env: Record<string, string>
@@ -79,7 +72,6 @@ export class TrialSandboxes {
     };
   }
 
-  /** The test sandbox calling, when `presentedKey` is its own; null otherwise. */
   authenticate(sandboxId: string, presentedKey: string): { id: string; kind: SandboxKind } | null {
     const trial = this.trials.get(sandboxId);
     if (!trial) return null;
@@ -89,7 +81,6 @@ export class TrialSandboxes {
     return { id: sandboxId, kind: trial.kind };
   }
 
-  /** What the test sandbox's worker is started with, sealed for it alone; null for one unknown. */
   sealedEnvironment(sandboxId: string): string | null {
     const trial = this.trials.get(sandboxId);
     if (!trial) return null;
@@ -98,7 +89,7 @@ export class TrialSandboxes {
   }
 }
 
-/** What the worker's `/health` answered: its status, or 0 when nothing answered. */
+/** invariant: the status the worker's `/health` answered, 0 when nothing answered. */
 export type TrialProbe = (
   address: string,
   headers: Record<string, string>
@@ -124,21 +115,18 @@ export interface TrySandboxOptions {
   provider: SandboxProvider;
   trials: TrialSandboxes;
   masterKey: string;
-  /** Where the sandbox reaches this orchestrator: the setup's callback address. */
   callbackUrl: string;
-  /** What every sandbox's worker is handed, sealed. */
   env: Record<string, string>;
-  /** What the sandbox is made from, in words: `the disk image "…"`. */
+  /** example: `the disk image "…"`, put into the sentences a person reads. */
   source: string;
   newId: () => string;
-  /** How long the sandbox gets to come up and answer. */
   timeoutMs?: number;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   probe?: TrialProbe;
-  /** Cancels the test: the sandbox is removed and the answer says it was cancelled. */
+  /** invariant: on abort the sandbox is removed and the answer says it was cancelled. */
   signal?: AbortSignal;
-  /** Told each step as it is reached, in a sentence: for the page and the log. */
+  /** invariant: each step is a sentence, for the page and the log. */
   onStep?: (step: string) => void;
 }
 
@@ -150,9 +138,8 @@ function messageOf(error: unknown): string {
 }
 
 /**
- * Make a test sandbox from the setup, wait for its worker to answer,
- * remove it. A failed try is an answer, in a sentence that says how far
- * it got.
+ * invariant: a failed try is an answer, not a throw, in a sentence that
+ * says how far it got.
  */
 export async function trySandbox(
   options: TrySandboxOptions

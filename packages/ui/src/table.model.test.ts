@@ -1,6 +1,3 @@
-/**
- * What a data table does when a person sorts, searches and pages it.
- */
 
 import {
   cellText,

@@ -1,18 +1,17 @@
 /**
- * Where uploaded bytes actually go. The /api/upload route authenticates and
- * claims a slot, then hands the bytes here; each executor forwards them to
- * the slot's destination UNDER THE REQUESTING USER'S OWN STORED GRANTS —
- * the same resolution the MCP transport uses, so an upload can do nothing
- * its requester's tools could not.
+ * security: each executor forwards the bytes to the slot's destination under
+ * the requesting user's own stored grants, the same resolution the MCP
+ * transport uses, so an upload can do nothing its requester's tools could
+ * not.
  *
- * No token is read here (docs/delegate-key-design.md): every provider call
- * rides an `AuthedFetch` from the delegate, which attaches the credential,
- * refreshes it when due and retries once on a 401; OnBase calls name the
- * uploader by subject and the delegate attaches their token on the way to
- * the OnBase worker.
+ * security: no token is read here (docs/delegate-key-design.md): every
+ * provider call rides an `AuthedFetch` from the delegate, which attaches the
+ * credential, refreshes it when due and retries once on a 401; OnBase calls
+ * name the uploader by subject and the delegate attaches their token on the
+ * way to the OnBase worker.
  *
- * Every upstream call is bounded (jiraFetch/confluence/graph carry the
- * fetch-guard timeouts; upload-session chunks carry their own).
+ * invariant: every upstream call is bounded (jiraFetch/confluence/graph carry
+ * the fetch-guard timeouts; upload-session chunks carry their own).
  */
 
 import { getDataStore } from '@renkei/db';
@@ -47,9 +46,9 @@ import { timeoutSignal, UPLOAD_TIMEOUT_MS, isTimeoutError } from '@/lib/mcp-tool
 import type { MCPToolContext } from '@/lib/mcp-tools/common';
 import { isRecord } from '@renkei/guards';
 
-/** Graph's simple-PUT ceiling for drive items; past it → upload session. */
+/** vendor: Graph's simple-PUT ceiling for drive items; past it, an upload session. */
 const DRIVE_SIMPLE_UPLOAD_MAX = 4 * 1024 * 1024;
-/** Graph's inline fileAttachment ceiling for messages; past it → session. */
+/** vendor: Graph's inline fileAttachment ceiling for messages; past it, a session. */
 const MESSAGE_ATTACHMENT_INLINE_MAX = 3 * 1024 * 1024;
 const WEBEX_API_BASE = 'https://webexapis.com/v1';
 
@@ -67,8 +66,8 @@ export interface UploadOutcome {
   ok: boolean;
   detail: string;
   /**
-   * The destination refused for now (a locked file, a rate limit, an
-   * outage), not for good: the slot is given back for another send until
+   * invariant: the destination refused for now (a locked file, a rate limit,
+   * an outage), not for good: the slot is given back for another send until
    * it expires, instead of being spent.
    */
   retryable?: boolean;
@@ -79,10 +78,10 @@ function destinationOf(slot: UploadSlotRow): Record<string, unknown> {
 }
 
 /**
- * The Atlassian gateway fetcher + cloud id for a slot: the JSM grant when
- * the kind wants it and the user connected one, otherwise the main Jira
- * grant. The delegate's `describe` is the existence probe and the source
- * of the cloud id; the fetcher it hands back refreshes on its own.
+ * invariant: the JSM grant when the kind wants it and the user connected one,
+ * otherwise the main Jira grant. The delegate's `describe` is the existence
+ * probe and the source of the cloud id; the fetcher it hands back refreshes
+ * on its own.
  */
 async function resolveAtlassian(
   slot: UploadSlotRow,
@@ -139,9 +138,10 @@ async function jsmAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   const base = `${ATLASSIAN_GATEWAY}/jira/${access.cloudId}`;
 
   try {
-    // The servicedeskapi flow is two-legged: multipart to the SERVICE DESK's
-    // attachTemporaryFile, then attach the returned temporary ids to the
-    // request as JSON (ported from the retired jsm_add_request_attachment).
+    // vendor: the servicedeskapi flow is two-legged: multipart to the service
+    // desk's attachTemporaryFile, then attach the returned temporary ids to
+    // the request as JSON (ported from the retired
+    // jsm_add_request_attachment).
     const reqResponse = await jiraFetch(
       `${base}/rest/servicedeskapi/request/${encodeURIComponent(requestKey)}`,
       access.auth
@@ -190,7 +190,7 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
   if (!contentId) return { ok: false, detail: 'The upload slot carries no content id.' };
   const through = await accountStillMayChange(slot, destination, 'confluence', 'Confluence');
   if (!through.ok) return { ok: false, detail: through.refusal };
-  // resolveConfluenceAccess reads only the subject and the organization
+  // why: resolveConfluenceAccess reads only the subject and the organization
   // account from the context.
   const context = {
     ...graphContextOf(slot),
@@ -219,10 +219,10 @@ async function confluenceAttachment(slot: UploadSlotRow, bytes: Buffer): Promise
 }
 
 /**
- * A drive's refusal, said so the model can tell the person what to do. A
- * 423 on an Office file is usually someone holding it open (desktop Excel
- * or Word, or a check-out), not a fault here, and a fresh request is needed
- * because the slot is spent.
+ * why: said so the model can tell the person what to do.
+ *
+ * vendor: a 423 on an Office file is usually someone holding it open (desktop
+ * Excel or Word, or a check-out), not a fault here.
  */
 function driveRefusal(error: string): UploadOutcome {
   const retryable = retryableDriveError(error);
@@ -239,13 +239,13 @@ function driveRefusal(error: string): UploadOutcome {
 }
 
 /**
- * Whether a drive's refusal may pass on a later send of the same bytes: a
- * lock (423), an edit that crossed this one (409), a rate limit (429), the
- * service failing (5xx) or no answer at all. A 404, 403 or a taken name
- * will say the same again, so the slot is spent on those.
+ * invariant: a refusal may pass on a later send of the same bytes when it is
+ * a lock (423), an edit that crossed this one (409), a rate limit (429), the
+ * service failing (5xx) or no answer at all. A 404, 403 or a taken name will
+ * say the same again, so the slot is spent on those.
  */
 export function retryableDriveError(error: string): boolean {
-  // A full drive (507) stays full for longer than a slot lives.
+  // why: a full drive (507) stays full for longer than a slot lives.
   if (/\b507\b/.test(error)) return false;
   if (/\((409|423|429|5\d\d)\)/.test(error)) return true;
   if (/Graph answered (409|5\d\d)\b/.test(error)) return true;
@@ -253,9 +253,9 @@ export function retryableDriveError(error: string): boolean {
 }
 
 /**
- * The Graph access a drive upload goes out on: the person's own grant, or
- * for a SharePoint upload asked through the organization's account, that
- * account while it still may (`accountStillMayChange`).
+ * invariant: the person's own grant, or for a SharePoint upload asked through
+ * the organization's account, that account while it still may
+ * (`accountStillMayChange`).
  */
 async function driveAccess(
   slot: UploadSlotRow,
@@ -270,11 +270,13 @@ async function driveAccess(
 }
 
 /**
- * The organization account an upload was asked through, now the file is
- * here: its service account's id while it is still open to everyone the
- * work is for and still may make changes; null when the caller's own
- * connection was used; refused, with why, when the account no longer may
- * (an admin may have narrowed it since the slot was made).
+ * security: checked again now the file is here, because an admin may have
+ * narrowed the account since the slot was made.
+ *
+ * invariant: answers the service account's id while the account is still open
+ * to everyone the work is for and still may make changes; null when the
+ * caller's own connection was used; a refusal, with why, when the account no
+ * longer may.
  */
 async function accountStillMayChange(
   slot: UploadSlotRow,
@@ -301,7 +303,8 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
   const destination = destinationOf(slot);
   const driveId = str(destination.driveId);
   const parentItemId = str(destination.parentItemId);
-  // Set when the request named an existing file to overwrite in place.
+  // invariant: set when the request named an existing file to overwrite in
+  // place.
   const replaceItemId = str(destination.replaceItemId);
   if (!driveId || (!parentItemId && !replaceItemId)) {
     return { ok: false, detail: 'The upload slot carries no drive destination.' };
@@ -331,7 +334,7 @@ async function driveDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
       detail: `Uploaded "${str(uploaded.body.name) || slot.filename}" — itemId: ${str(uploaded.body.id)}.`,
     };
   }
-  // Past the simple-PUT ceiling Graph requires an upload session.
+  // vendor: past the simple-PUT ceiling Graph requires an upload session.
   const uploaded = await graphUploadViaSession(
     access.auth,
     `${item}/createUploadSession`,
@@ -392,11 +395,11 @@ async function outlookDraftAttachment(slot: UploadSlotRow, bytes: Buffer): Promi
 }
 
 /**
- * WebEx multipart send: the one file WebEx allows per message, alongside
- * whatever roomId/toPersonEmail/markdown/parentId webex_request_attachment_
- * upload recorded as the destination. resolveWebexAccess reads only
- * tenantId + subject, which is all a slot row carries — the multipart POST
- * itself goes through the grant's fetcher, which attaches the credential.
+ * vendor: WebEx allows one file per message.
+ *
+ * why: resolveWebexAccess reads only tenantId + subject, which is all a slot
+ * row carries. The multipart POST itself goes through the grant's fetcher,
+ * which attaches the credential.
  */
 async function webexAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const destination = destinationOf(slot);
@@ -445,7 +448,7 @@ async function webexAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<Uplo
       detail: `WebEx API answered ${response.status}${body ? `: ${body.slice(0, 300)}` : ''}.`,
     };
   }
-  // Posted as the user, so the ledger must know it — or their own webhook
+  // why: posted as the user, so the ledger must know it, or their own webhook
   // re-ingests it as something they typed (see sent-ledger.ts).
   const sent = rec(await response.json().catch(() => ({})));
   await recordSentWebexMessage(str(sent.id), slot.account_id);
@@ -453,12 +456,13 @@ async function webexAttachment(slot: UploadSlotRow, bytes: Buffer): Promise<Uplo
 }
 
 /**
- * A file the user asked to have sent to themself, in the same order
- * webex_note_to_self delivers text: as a direct message from the org's bot
- * when there is one (it arrives unread — lib/webex-bot.ts says why), else
- * into the user's own "Note to Self" space on their grant. The bytes
- * could not ride the tool call, so the two-step delivery happens here at
- * byte-arrival time instead.
+ * why: the bytes could not ride the tool call, so the two-step delivery
+ * happens here at byte-arrival time.
+ *
+ * invariant: the same order webex_note_to_self delivers text: a direct
+ * message from the org's bot when there is one (it arrives unread;
+ * lib/webex-bot.ts says why), else the user's own "Note to Self" space on
+ * their grant.
  */
 async function webexNoteToSelfAttachment(
   slot: UploadSlotRow,
@@ -506,11 +510,11 @@ async function webexNoteToSelfAttachment(
 }
 
 /**
- * File-share write: the fileshare worker resolves the CALLER'S own stored
- * credential at byte-arrival time — a connection removed between slot mint
- * and POST means the write fails, since a slot must never outlive the
- * access that minted it — and the file server judges the write as that
- * account. This executor only names the destination.
+ * security: the fileshare worker resolves the caller's own stored credential
+ * at byte-arrival time. A connection removed between slot mint and POST means
+ * the write fails, since a slot must never outlive the access that minted it,
+ * and the file server judges the write as that account. This executor only
+ * names the destination.
  */
 async function fileshareFile(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const destination = destinationOf(slot);
@@ -540,16 +544,14 @@ async function fileshareFile(slot: UploadSlotRow, bytes: Buffer): Promise<Upload
 }
 
 /**
- * Stage uploaded bytes into OnBase (POST /documents/uploads, then the file
- * parts), and record the staging reference on the slot so
- * onbase_archive_document can complete the three-step archive. Nothing is
- * a document yet — OnBase stores staged files transiently until archived.
+ * vendor: OnBase stores staged files transiently until archived; nothing is a
+ * document yet. The staging reference is recorded on the slot so
+ * onbase_archive_document can complete the three-step archive.
  *
- * Every call names the uploader by subject: the delegate opens their
- * OnBase grant (refreshing it, and retrying once on a 401 — the tools'
- * session-lifecycle defensiveness, now the delegate's) and the worker
- * reuses their OnBase session rather than opening one (and taking a
- * license) per chunk of a multi-part upload.
+ * why: every call names the uploader by subject: the delegate opens their
+ * OnBase grant (refreshing it, and retrying once on a 401) and the worker
+ * reuses their OnBase session instead of opening one, and taking a license,
+ * per chunk of a multi-part upload.
  */
 async function onbaseDocument(slot: UploadSlotRow, bytes: Buffer): Promise<UploadOutcome> {
   const extension = slot.filename.includes('.')
@@ -570,14 +572,15 @@ async function onbaseDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Uploa
     const parsed: unknown = JSON.parse(staged.val.body);
     if (isRecord(parsed)) stagingRef = parsed;
   } catch {
-    // handled by the id check below
+    // why: handled by the id check below.
   }
   const onbaseUploadId = str(stagingRef.id);
   if (!onbaseUploadId) {
     return { ok: false, detail: 'OnBase staged the upload but returned no reference.' };
   }
 
-  // Respect the server's part size; a single part when it names none.
+  // vendor: the server names the part size, which is respected; a single part
+  // when it names none.
   const filePartSize =
     typeof stagingRef.filePartSize === 'number' && stagingRef.filePartSize > 0
       ? stagingRef.filePartSize
@@ -600,7 +603,8 @@ async function onbaseDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Uploa
     }
   }
 
-  // The staging reference rides the slot so the archive step can find it.
+  // why: the staging reference rides the slot so the archive step can find
+  // it.
   const destination = destinationOf(slot);
   await getDataStore().uploadSlots.setDestination(slot.id, { ...destination, onbaseUploadId });
 
@@ -613,12 +617,11 @@ async function onbaseDocument(slot: UploadSlotRow, bytes: Buffer): Promise<Uploa
 }
 
 /**
- * Record an outcome on a claimed slot — the status/result write every
- * caller needs after executeUpload runs (or after a caller-side refusal,
- * like an oversized `sandbox_send_to_upload` payload, that never reaches
- * executeUpload at all). Split out so /api/upload/[slotId]'s token-claimed
- * POST and sandbox_send_to_upload's ownership-claimed tool call share one
- * finish path instead of two copies of the same UPDATE.
+ * why: split out so /api/upload/[slotId]'s token-claimed POST and
+ * sandbox_send_to_upload's ownership-claimed tool call share one finish path
+ * instead of two copies of the same UPDATE. A caller-side refusal that never
+ * reaches executeUpload (an oversized `sandbox_send_to_upload` payload) is
+ * recorded here too.
  */
 export async function finalizeUploadSlot(
   slot: { id: string },
@@ -636,11 +639,10 @@ export async function finalizeUploadSlot(
     };
   }
   await store.uploadSlots.finish(slot.id, { ok: outcome.ok, detail: outcome.detail });
-  // Expired while it was being sent: spent after all.
+  // why: expired while it was being sent: spent after all.
   return outcome.retryable ? { ...outcome, retryable: false } : outcome;
 }
 
-/** executeUpload, then finalizeUploadSlot — the common case for both callers. */
 export async function completeUploadSlot(
   slot: UploadSlotRow,
   bytes: Buffer

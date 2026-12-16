@@ -1,5 +1,3 @@
-/** A file sent at offsets: what goes next, where to carry on, and when to give up. */
-
 import {
   afterPiece,
   nextPiece,

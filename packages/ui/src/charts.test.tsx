@@ -1,8 +1,3 @@
-/**
- * What the charts draw, as markup: a mark per value, a legend only where
- * there is more than one series, every value reachable without a pointer,
- * and a chart request drawn as the kind it asks for.
- */
 
 import { renderToStaticMarkup } from 'react-dom/server';
 import {
@@ -76,7 +71,8 @@ describe('BarChart', () => {
 describe('LineChart', () => {
   it('draws a line per series and breaks it at a gap', () => {
     const markup = html(<LineChart data={SALES} />);
-    // North is one run; South's two values have a gap between, so two dots.
+    // why: North is one run; South's two values have a gap between, so two
+    // dots.
     expect(count(markup, 'stroke-linejoin="round"')).toBe(1);
     expect(markup).toContain('stroke-[#257de0]');
   });
@@ -91,7 +87,7 @@ describe('HorizontalBarChart', () => {
   it('draws a row per category with its number beside the bar', () => {
     const markup = html(<HorizontalBarChart data={ONE} />);
     expect(markup).toContain('aria-label="North, Q3: 30"');
-    // The longest bar fills its track.
+    // why: the longest bar fills its track.
     expect(markup).toContain('width:100%');
   });
 });
@@ -144,7 +140,7 @@ describe('Stat and Sparkline', () => {
     );
     expect(markup).toContain('Revenue');
     expect(markup).toContain('12.9K');
-    // The full number is one hover away.
+    // why: the full number is one hover away.
     expect(markup).toContain('title="12,900"');
     expect(markup).toContain('text-green-700');
     expect(markup).toContain('vs May');

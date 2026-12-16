@@ -1,10 +1,10 @@
 /**
- * One file's bytes sent to a route, with progress and a way to stop.
- * `fetch` reports nothing about an upload while it runs, so this is an
- * XMLHttpRequest whose upload events feed `onProgress`; an aborted
- * `signal` cancels the request. Resolves with the status and the parsed
- * JSON body (null when there was none); rejects only when the network
- * failed or the send was aborted (`DOMException` named AbortError).
+ * vendor: `fetch` reports nothing about an upload while it runs, so this is
+ * an XMLHttpRequest whose upload events feed `onProgress`.
+ *
+ * invariant: resolves with the status and the parsed JSON body (null when
+ * there was none); rejects only when the network failed or the send was
+ * aborted (`DOMException` named AbortError).
  */
 export interface UploadResponse {
   status: number;

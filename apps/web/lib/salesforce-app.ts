@@ -1,23 +1,22 @@
 /**
- * The organization's Salesforce connectors, from the database.
+ * invariant: one Salesforce connector per Salesforce org the organization
+ * works in (production, and each sandbox), all of the same type, each
+ * self-contained: its own My Domain, its own External Client App (consumer
+ * key in settings, secret sealed under `clientSecret:<key>`), its own
+ * on/off switch and capability ceiling, and each person connects each one
+ * separately. They live as a list (`settings.orgs`, parsed by
+ * @renkei/connector-salesforce) on the `salesforce` connector config row,
+ * whose own `enabled` is the type's switch; Renkei publishes no packaged app.
  *
- * One Salesforce connector per Salesforce org the organization works in —
- * production, and each sandbox — all of the same type, each self-contained:
- * its own My Domain, its own External Client App (consumer key in
- * settings, secret sealed under `clientSecret:<key>`), its own on/off switch
- * and capability ceiling, and each person connects each one separately.
- * They live as a list (`settings.orgs`, parsed by @renkei/connector-salesforce)
- * on the `salesforce` connector config row, whose own `enabled` is the
- * type's switch; Renkei publishes no packaged app.
+ * security: a connector's My Domain is its whole host story: authorize,
+ * token and revoke live there, a token's instance_url must equal it (the
+ * OAuth callback refuses anything else), and the delegate lets that
+ * connector's tokens travel to that host alone
+ * (apps/worker-delegate/src/providers.ts).
  *
- * A connector's My Domain is its whole host story: authorize, token and
- * revoke live there, a token's instance_url must equal it (the OAuth
- * callback refuses anything else), and the delegate lets that connector's
- * tokens travel to that host alone (apps/worker-delegate/src/providers.ts).
- *
- * The admin connector (`salesforce-admin`) is the same shape on its own
- * config row: each function takes the connector type (lib/salesforce-kinds.ts),
- * the CRM by default.
+ * invariant: the admin connector (`salesforce-admin`) is the same shape on
+ * its own config row: each function takes the connector type
+ * (lib/salesforce-kinds.ts), the CRM by default.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -35,15 +34,15 @@ import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds
 export const SALESFORCE_CONNECTOR = 'salesforce';
 export { DEFAULT_SALESFORCE_SCOPES };
 
-/** A connector ready to connect: switched on, with its secret, its ceiling, and the redirect URI. */
+/** invariant: ready to connect: switched on, with its secret, its ceiling, and the redirect URI. */
 export interface SalesforceConnectorApp extends SalesforceOrg {
   clientSecret: string;
-  /** Renkei's own capability ceiling — never sent to Salesforce. */
+  /** security: Renkei's own capability ceiling, never sent to Salesforce. */
   ceiling: string[];
   redirectUri: string;
 }
 
-/** Every connector of a type the organization registered (on or off), or [] when none or unreadable. */
+/** invariant: every connector of the type, on or off; [] when none or unreadable. */
 export async function listSalesforceConnectors(
   kind: SalesforceKind = SALESFORCE_CRM_KIND
 ): Promise<SalesforceOrg[]> {
@@ -54,7 +53,7 @@ export async function listSalesforceConnectors(
   return orgsFromSettings(configResult.val.settings);
 }
 
-/** One connector, switched on and fully configured, or null. */
+/** invariant: null unless switched on and fully configured. */
 export async function getSalesforceConnector(
   origin: string,
   key: string,

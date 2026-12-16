@@ -1,11 +1,7 @@
 /**
- * Form fields: a text input, a textarea and a select that look alike, the
- * label above one and the hint under it. `Field` puts the three together
- * and ties the label to its control.
- *
- * Three sizes: `md` in a form that is the page (a connector's settings),
- * `sm` in a dense one (a row editor, a dialog), `xs` in a toolbar or a
- * table cell, where the text is small too.
+ * invariant: three sizes: `md` in a form that is the page (a connector's
+ * settings), `sm` in a dense one (a row editor, a dialog), `xs` in a toolbar or
+ * a table cell, where the text is small too.
  */
 
 import {
@@ -25,7 +21,6 @@ const PAD: Record<FieldSize, string> = {
   md: 'px-3 py-2 text-sm',
 };
 
-/** A control's classes; full width unless `fit`. */
 export function fieldClass(size: FieldSize = 'md', fit = false): string {
   return cx(
     !fit && 'w-full',
@@ -40,7 +35,7 @@ export const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 export const errorClass = 'mt-1 text-xs text-red-700 dark:text-red-300';
 
 interface Sized {
-  /** `uiSize`, not `size`: an <input> and a <select> have a `size` of their own. */
+  /** why: `uiSize`, not `size`: an <input> and a <select> have a `size` of their own. */
   uiSize?: FieldSize;
 }
 
@@ -71,9 +66,9 @@ export function Select({
 export interface FieldProps {
   label: ReactNode;
   hint?: ReactNode;
-  /** What is wrong with the value; shown in place of the hint. */
+  /** invariant: shown in place of the hint. */
   error?: ReactNode;
-  /** The control, given the id the label points at. */
+  /** invariant: the control is given the id the label points at. */
   children: (id: string) => ReactNode;
 }
 

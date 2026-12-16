@@ -1,11 +1,13 @@
 /**
- * The delegate, in-process, for the database tests: the web app only ever
- * reaches it over HTTP, so a test starts the real server on a loopback
- * port and points the process-wide client at it. Tests then exercise the
- * same wire the app uses, against the same database. The test registers a
- * delegate instance of its own (a keypair in this process), and every
- * person a test acts as must be ENROLLED first — `enrollPerson` does what
- * their browser would — because nothing is derived any more.
+ * why: the web app only ever reaches the delegate over HTTP, so a test starts
+ * the real server on a loopback port and points the process-wide client at
+ * it. Tests then exercise the same wire the app uses, against the same
+ * database.
+ *
+ * invariant: the test registers a delegate instance of its own (a keypair in
+ * this process), and every person a test acts as must be enrolled first
+ * (`enrollPerson` does what their browser would), because nothing is derived
+ * any more.
  */
 
 import type { Server } from 'node:http';
@@ -30,9 +32,9 @@ import {
 } from '@renkei/delegate-client';
 
 /**
- * Register the delegate for the describe block this is called in: started
- * in its beforeAll (the data store reconnects lazily, so a sibling block's
- * afterAll closing the database is no obstacle), stopped in its afterAll.
+ * why: started in the describe block's beforeAll and stopped in its afterAll.
+ * The data store reconnects lazily, so a sibling block's afterAll closing the
+ * database is no obstacle.
  */
 export function useTestDelegate(): {
   enroll: (subject: string) => Promise<BrowserKeys>;
@@ -58,7 +60,10 @@ export interface TestDelegate {
   url: string;
   apiKey: string;
   instance: TestInstance;
-  /** Enroll a person as their browser would, with a session delegation to this instance. */
+  /**
+   * invariant: as their browser would, with a session delegation to this
+   * instance.
+   */
   enrollPerson(subject: string): Promise<BrowserKeys>;
   stop(): Promise<void>;
 }

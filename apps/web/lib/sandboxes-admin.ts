@@ -1,11 +1,7 @@
 /**
- * The Organization → Sandboxes page's server side: reading and writing
- * the organization's sandbox setup (the `sandbox-orchestrator` connector
- * config, its secrets sealed with the deployment key) and having the
- * orchestrator try a setup before it is saved. Shared by the two admin
- * routes so they cannot drift on what a valid row is; what a valid row
- * IS lives in @renkei/sandbox-client's orchestrator-config.ts, which the
- * orchestrator reads the row back with.
+ * why: shared by the two admin routes so they cannot drift on what a valid
+ * row is. What a valid row is lives in @renkei/sandbox-client's
+ * orchestrator-config.ts, which the orchestrator reads the row back with.
  */
 
 import { loadKeyring } from '@renkei/crypto';
@@ -30,10 +26,12 @@ import {
   type SandboxOrchestratorStatus,
 } from '@renkei/sandbox-client';
 
-/** The setup as the page shows it, with what the orchestrator says of itself. */
 export interface SandboxesView extends OrchestratorView {
   orchestrator: SandboxOrchestratorStatus;
-  /** Test connection's job: the one running, or the last one — so a page opened again shows it. */
+  /**
+   * invariant: the test running, or the last one, so a page opened again
+   * shows it.
+   */
   check: SandboxCheckJob | null;
 }
 
@@ -54,7 +52,7 @@ export async function readSandboxes(): Promise<SandboxesView | 'ERROR'> {
   return { ...orchestratorViewOfRow(row.val), orchestrator, check };
 }
 
-/** The row as it would be saved from this input: typed secrets over the stored ones. */
+/** invariant: typed secrets go over the stored ones. */
 async function merged(
   input: OrchestratorInput
 ): Promise<{ settings: Record<string, unknown>; secrets: Record<string, string> } | string> {
@@ -67,7 +65,10 @@ async function merged(
   return { settings: { ...input.settings }, secrets };
 }
 
-/** A message that is the operator's to fix (a 400), as against one that is ours (a 500). */
+/**
+ * invariant: an input problem is the operator's to fix (a 400), as against
+ * one that is ours (a 500).
+ */
 export function isInputProblem(message: string): boolean {
   return message.startsWith('Enter ');
 }
@@ -89,11 +90,10 @@ export async function saveSandboxes(input: OrchestratorInput): Promise<Sandboxes
 }
 
 /**
- * Starts trying the setup the operator is ABOUT to save — the form's
- * fields, the stored secrets where none were typed — on the orchestrator,
- * which asks the provider whether it answers and makes a test sandbox. It
- * runs there as a job; this answers it at once (one already running, if
- * there is one). Nothing is stored. A setup that could not be saved is
+ * invariant: tries the setup the operator is about to save (the form's
+ * fields, the stored secrets where none were typed) and stores nothing. The
+ * orchestrator runs it as a job, and this answers at once, with the one
+ * already running if there is one. A setup that could not be saved is
  * answered as a test that ended before it began.
  */
 export async function testSandboxes(input: OrchestratorInput): Promise<SandboxCheckJob> {
@@ -102,20 +102,17 @@ export async function testSandboxes(input: OrchestratorInput): Promise<SandboxCh
   return startSandboxCheck(row);
 }
 
-/** The test running, or the last one; null when there has been none. */
+/** invariant: null when there has been no test. */
 export function sandboxesTestStatus(): Promise<SandboxCheckJob | null> {
   return sandboxCheckStatus();
 }
 
-/** Cancel the running test (its sandbox is removed before it ends). */
+/** invariant: a cancelled test's sandbox is removed before it ends. */
 export function cancelSandboxesTest(id: string | null): Promise<SandboxCheckJob | null> {
   return cancelSandboxCheck(id);
 }
 
-/**
- * Has the orchestrator prepare the stored setup's disk image again (after
- * a failed build), then reads the setup back with what it says now.
- */
+/** why: for after a failed build of the stored setup's disk image. */
 export async function prepareSandboxesImage(): Promise<SandboxesView | 'ERROR'> {
   await prepareSandboxImage();
   return readSandboxes();

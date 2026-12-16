@@ -1,9 +1,3 @@
-/**
- * A card: the bordered box most of the app's content sits in. With a
- * `title` it gets a heading row, and `actions` sit at that row's end (a
- * status pill, a button).
- */
-
 import type { HTMLAttributes, ReactNode } from 'react';
 import { cx } from './cx';
 
@@ -11,7 +5,7 @@ export type CardPadding = 'none' | 'md' | 'lg';
 
 const PADDING: Record<CardPadding, string> = { none: '', md: 'p-4', lg: 'p-6' };
 
-/** A card's classes, for a box that is not a <div> (a <section>, a <li>). */
+/** why: for a box that is not a <div> (a <section>, a <li>). */
 export function cardClass(padding: CardPadding = 'md'): string {
   return cx(
     'rounded-lg border border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-950',
@@ -21,7 +15,7 @@ export function cardClass(padding: CardPadding = 'md'): string {
 
 export interface CardProps extends Omit<HTMLAttributes<HTMLDivElement>, 'title'> {
   title?: ReactNode;
-  /** What sits at the end of the heading row. */
+  /** invariant: sits at the end of the heading row. */
   actions?: ReactNode;
   padding?: CardPadding;
 }

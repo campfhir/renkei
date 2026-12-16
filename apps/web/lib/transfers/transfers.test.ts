@@ -1,16 +1,3 @@
-/**
- * Starting a copy to a share: only onto a share the person has connected,
- * to the folder under the file's own name, as a row the worker is told
- * of.
- *
- * The idle sweep: an unfinished transfer nothing has moved for a week is
- * cancelled with why, and the worker is told so it clears what was left;
- * a fresh one, and one that already ended, are left alone.
- *
- * A copy the person will own: an upload in their name that a transfer
- * fills, refused for the owner, and given up when it is cancelled.
- */
-
 const enqueue = jest.fn(async () => ({ ok: true }));
 jest.mock('@renkei/queue', () => ({
   webhookEventsQueue: () => ({ producer: { enqueue } }),

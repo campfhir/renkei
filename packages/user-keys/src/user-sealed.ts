@@ -1,6 +1,6 @@
 /**
- * Values that belong to exactly one person and are never shared, sealed
- * directly under one of their keys:
+ * invariant: values that belong to exactly one person and are never
+ * shared are sealed directly under one of their keys:
  *
  *   uenc1:   under the AUTOMATION key — a connector credential, an OAuth
  *            token: what the person's agents and the delegate's token
@@ -8,10 +8,11 @@
  *   upriv1:  under the USER key — the person's own memory: what nothing
  *            unattended should read. Opens under a session delegation only.
  *
- * There is no other form: a value without an envelope does not open, and
- * a value under somebody else's key fails its authentication tag.
+ * security: there is no other form: a value without an envelope does not
+ * open, and a value under somebody else's key fails its authentication
+ * tag.
  *
- * What stands where a person would for the organization (`org:bots`, the
+ * invariant: what stands where a person would for the organization (`org:bots`, the
  * owner of a bot the organization owns) has no key of its own: its
  * values go under the organization's key (`oenc1:`, organization-key.ts),
  * which opens through whichever admin's key is held. With none held it
@@ -31,7 +32,6 @@ import {
 
 export const PRIVATE_ENVELOPE_PREFIX = 'upriv1:';
 
-/** Which of the person's keys a value goes under; see the module comment. */
 export type SealScope = 'automation' | 'session';
 
 export type SealError = Exclude<KeyError, 'NO_USER_KEY'>;
@@ -41,7 +41,6 @@ export function isUserSealed(value: string): boolean {
   return value.startsWith(USER_ENVELOPE_PREFIX) || value.startsWith(PRIVATE_ENVELOPE_PREFIX);
 }
 
-/** Seal a person's own value under the key its scope names. */
 export async function sealForSubject(
   subject: string,
   plaintext: string,
@@ -62,7 +61,6 @@ export async function sealForSubject(
   return ok(USER_ENVELOPE_PREFIX + encrypt(plaintext, ring.val.automationKey));
 }
 
-/** Open a person's value under the key its envelope names; anything else is an error. */
 export async function openForSubject(
   subject: string,
   stored: string

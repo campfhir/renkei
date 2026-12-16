@@ -1,10 +1,9 @@
 /**
- * The browser's sender for a file uploaded in parts
- * (docs/streaming-uploads-design.md): starts the upload, sends the parts
- * a few at a time with `file.slice` (so the browser never reads the file
- * whole either), sends a part that failed again, and completes. What
- * goes next and when it has failed are upload.model.ts's; this makes the
- * requests and tells the model what happened.
+ * why: parts are cut with `file.slice`, so the browser never reads the file
+ * whole either (docs/streaming-uploads-design.md).
+ *
+ * invariant: what goes next and when it has failed are upload.model.ts's;
+ * this makes the requests and tells the model what happened.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -25,11 +24,11 @@ import {
 } from './upload.model';
 import { partLength } from './plan';
 
-/** Where an upload lands, as the one-shot upload's query says it. */
+/** invariant: where an upload lands, as the one-shot upload's query says it. */
 export interface UploadHome {
   chatId?: string;
   spaceId?: string;
-  /** A chat upload that is also made the person's artifact. */
+  /** invariant: a chat upload that is also made the person's artifact. */
   keep?: boolean;
   mode?: 'always' | 'on_demand';
 }
@@ -42,7 +41,10 @@ export interface UploadedFile {
 const UPLOADS = '/api/uploads';
 const CANCELLED = 'The upload was cancelled.';
 
-/** A part's answer says sending it again can help: the connection or the server stumbled, not the upload. */
+/**
+ * invariant: retryable means the connection or the server stumbled, not the
+ * upload, so sending the part again can help.
+ */
 function retryable(status: number): boolean {
   return status === 0 || status === 400 || status === 408 || status === 429 || status >= 500;
 }
@@ -104,11 +106,10 @@ export async function uploadInParts(
         retryable: true,
       });
     }
-    // Failed, with attempts left: wait before it is offered again.
+    // why: failed, with attempts left: wait before it is offered again.
     if (state.phase === 'sending') await pause(retryDelayMs(state, index));
   };
 
-  // Each lane takes the next part the model offers until it offers none.
   const lane = async (): Promise<void> => {
     for (;;) {
       if (cancelled()) return;
@@ -118,16 +119,17 @@ export async function uploadInParts(
       await sendPart(index);
     }
   };
-  // A lane that finds nothing to take may stop while another's part is
-  // still to fail and be offered again, so the lanes are run until the
-  // model says there is nothing left to send.
+  // why: a lane that finds nothing to take may stop while another's part is
+  // still to fail and be offered again, so the lanes are run until the model
+  // says there is nothing left to send.
   while (state.phase === 'sending' && !readyToComplete(state) && !cancelled()) {
     await Promise.all(Array.from({ length: PART_LANES }, lane));
   }
 
   if (cancelled()) dispatch({ type: 'failed', error: CANCELLED });
   if (state.phase === 'failed' || !readyToComplete(state)) {
-    // Given up: the server drops the parts it holds rather than keep them a week.
+    // why: given up: the server drops the parts it holds rather than keep
+    // them a week.
     void sendJsonFull(`${UPLOADS}/${upload.id}`, 'DELETE', undefined, true);
     return { data: null, error: state.error ?? 'Upload failed' };
   }
