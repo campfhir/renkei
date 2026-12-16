@@ -1,10 +1,11 @@
 /**
- * Disconnect the caller's own Microsoft Fabric grant. Subject-scoped: the
- * session decides whose grant dies, never a parameter. Nothing is indexed
- * and nothing subscribed, so the grant row is the whole story; a
- * definition fetch still running ends failed at its next poll, when the
- * delegate has no grant to send it with. Microsoft 365 and Entra Developer
- * are not touched.
+ * security: subject-scoped: the session decides whose grant dies, never a
+ * parameter.
+ *
+ * why: nothing is indexed and nothing subscribed, so the grant row is all
+ * there is to delete. A definition fetch still running ends failed at its
+ * next poll, when the delegate has no grant to send it with. Microsoft 365
+ * and Entra Developer are not touched.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

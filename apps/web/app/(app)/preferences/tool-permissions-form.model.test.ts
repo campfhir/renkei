@@ -1,10 +1,7 @@
 /**
- * "What a chat may do" on the Preferences page (tool-permissions-form.model.ts):
- * Ask, Allow or Block per tool, a connector-wide "all", a shut fold that
- * still says where the decisions are, decisions kept for tools no longer
- * listed, and Save — on only when something changed, sending both lists,
- * showing what was stored. chat-permission.spec.ts used to press through
- * these; the route's side is app/api/chat/chats/[chatId]/turns/[turnId]/permission/route.test.ts.
+ * why: chat-permission.spec.ts used to press through these rules. The route's
+ * side is
+ * app/api/chat/chats/[chatId]/turns/[turnId]/permission/route.test.ts.
  */
 
 import { ruleFor, type ActToolGroup } from '@/lib/chat/permission-rules';
@@ -171,10 +168,12 @@ describe('what a chat may do', () => {
     expect(saveBody(blocked)).toEqual({ alwaysAllow: [], alwaysDeny: ['chat_memory_list'] });
     expect(groupSummary(groups[0], blocked.prefs)).toBe('1 blocked');
 
-    // Allow on a reading tool stores nothing: it is simply back to running.
+    // invariant: Allow on a reading tool stores nothing: it is simply back to
+    // running.
     const back = fold([{ type: 'set-rule', name: 'chat_memory_list', rule: 'allow' }], blocked);
     expect(saveBody(back)).toEqual({ alwaysAllow: [], alwaysDeny: [] });
-    // "All of …: Allow" never puts a reading tool on the allowed list.
+    // invariant: "All of …: Allow" never puts a reading tool on the allowed
+    // list.
     const all = fold([{ type: 'set-all', group: groups[0], rule: 'allow' }], start);
     expect(saveBody(all)).toEqual({ alwaysAllow: ['chat_memory_remember'], alwaysDeny: [] });
   });

@@ -8,7 +8,6 @@ import { listSchedules } from '@renkei/batch-jobs-store';
 import LocalTime from '@/components/local-time';
 import { badgeToneClass, buttonClass } from '@renkei/ui';
 
-/** Your recurring batch-job schedules — the agent triggers list's precedent, applied to batch jobs. */
 export default async function BatchJobSchedulesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) {

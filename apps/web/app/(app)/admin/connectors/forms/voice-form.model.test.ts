@@ -1,10 +1,3 @@
-/**
- * The admin Voice connector form (voice-form.model.ts), as an admin
- * setting it up would describe it. The browser spec (voice.spec.ts)
- * keeps that the form renders the stored configuration on the real
- * server and that Test connection reaches the route and draws its answer.
- */
-
 import {
   canTest,
   initialVoiceForm,

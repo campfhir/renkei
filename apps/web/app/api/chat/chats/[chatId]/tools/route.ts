@@ -1,10 +1,8 @@
 /**
- * One chat's toolset, connector by connector (lib/chat/chat-toolset.ts):
- * GET lists what the person can offer the chat and what is on for its
- * next turn; PUT switches one (`{ connector, on }`) and answers the list
- * again. The CLI's `/tools`; the page's Tools dialog sets the whole list
- * on the chat itself. Anyone who reads the chat reads the list; its
- * owner switches.
+ * why: PUT switches one connector for the CLI's `/tools`; the page's Tools
+ * dialog sets the whole list on the chat itself (lib/chat/chat-toolset.ts).
+ *
+ * security: anyone who reads the chat reads the list; its owner switches.
  */
 
 import type { NextRequest } from 'next/server';

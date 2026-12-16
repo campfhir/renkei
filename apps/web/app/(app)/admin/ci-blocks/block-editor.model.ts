@@ -1,14 +1,7 @@
 /**
- * A building block's editor (block-editor.tsx): the form a person fills
- * in, the definition it makes, what is wrong with it as they type, the
- * block as each host's pipeline file would get it, and what Save, Publish,
- * Discard and Delete send and leave on screen. Tested in
- * block-editor.model.test.ts.
- *
- * A draft saves as it stands; Publish is offered only once the definition
- * reads whole (@renkei/ci-blocks names what does not), and publishes what
- * is on screen — the component saves first when there is something
- * unsaved.
+ * invariant: a draft saves as it stands. Publish is offered only once the
+ * definition reads whole (@renkei/ci-blocks names what does not), and publishes
+ * what is on screen: the component saves first when there is something unsaved.
  */
 
 import {
@@ -40,19 +33,19 @@ export interface InputRow {
 export interface VariableRow {
   name: string;
   secured: boolean;
-  /** The commands run without it, so a pipeline is not told to set it. */
+  /** invariant: the commands run without it, so a pipeline is not told to set it. */
   optional: boolean;
   description: string;
 }
 export interface ArtifactRow {
   name: string;
-  /** Paths, comma- or newline-separated as typed. */
+  /** invariant: comma- or newline-separated, as typed. */
   paths: string;
 }
 export interface CacheRow {
   name: string;
   path: string;
-  /** Key files, comma-separated as typed. */
+  /** invariant: comma-separated, as typed. */
   keyFiles: string;
 }
 
@@ -63,13 +56,13 @@ export interface BlockForm {
   kind: BlockKind;
   runsOn: 'hosted' | 'target';
   image: string;
-  /** A hosted block that builds or runs containers. */
+  /** invariant: a hosted block that builds or runs containers. */
   docker: boolean;
-  /** Megabytes for Docker on Bitbucket, as typed; empty is Bitbucket's own 1024. */
+  /** invariant: megabytes for Docker on Bitbucket, as typed; empty is Bitbucket's own 1024. */
   dockerMemory: string;
   inputs: InputRow[];
   variables: VariableRow[];
-  /** Artifacts it takes, comma-separated as typed. */
+  /** invariant: comma-separated, as typed. */
   consumes: string;
   produces: ArtifactRow[];
   caches: CacheRow[];
@@ -82,7 +75,7 @@ export interface BlockVersionView {
   publishedAt: string;
 }
 
-/** What GET /api/admin/ci-blocks/[id] answers. */
+/** invariant: what GET /api/admin/ci-blocks/[id] answers. */
 export interface BlockDetailView {
   id: string;
   key: string;
@@ -98,12 +91,12 @@ export interface BlockDetailView {
 type Busy = 'save' | 'publish' | 'discard' | 'delete' | 'draft';
 
 export interface BlockEditorState {
-  /** Null until the block is first saved. */
+  /** invariant: null until the block is first saved. */
   blockId: string | null;
   loading: boolean;
   loadError: string | null;
   form: BlockForm;
-  /** The form as last saved or loaded; what "unsaved" compares against. */
+  /** invariant: the form as last saved or loaded; what "unsaved" compares against. */
   saved: BlockForm | null;
   latestVersion: number;
   hasDraft: boolean;
@@ -112,9 +105,9 @@ export interface BlockEditorState {
   busy: Busy | null;
   notice: string | null;
   error: string | null;
-  /** What the server said stops a publish. */
+  /** invariant: what the server said stops a publish. */
   problems: string[];
-  /** Deleted: the component goes back to the list. */
+  /** invariant: true once deleted; the component goes back to the list. */
   gone: boolean;
 }
 
@@ -188,7 +181,6 @@ const splitList = (value: string): string[] =>
     .map((part) => part.trim())
     .filter(Boolean);
 
-/** A stored definition as the form shows it, around the block's own key, name and description. */
 export function formFromDefinition(
   definition: unknown,
   block: { key: string; name: string; description: string | null; kind: string }
@@ -233,9 +225,9 @@ export function formFromDefinition(
   };
 }
 
-/** The definition the form makes, as the server keeps it. */
 export function definitionOf(form: BlockForm): Record<string, unknown> {
-  // Docker is a hosted block's to ask for; what is typed that is no number goes as typed, to be refused by name.
+  // why: Docker is a hosted block's to ask for; what is typed that is no number
+  // goes as typed, to be refused by name.
   const memory = form.dockerMemory.trim();
   const docker = { ...(memory ? { memory: /^\d+$/.test(memory) ? Number(memory) : memory } : {}) };
   return {
@@ -307,7 +299,8 @@ export function blockEditorReducer(
     case 'loadFailed':
       return { ...state, loading: false, loadError: action.error };
     case 'field':
-      // The key names the block in every pipeline: fixed once it exists.
+      // why: the key names the block in every pipeline, so it is fixed once it
+      // exists.
       if (action.field === 'key' && state.blockId) return state;
       return editing(state, { ...state.form, [action.field]: action.value });
     case 'kind':
@@ -400,9 +393,6 @@ export function blockEditorReducer(
   }
 }
 
-// ——— what the screen derives ———
-
-/** What stops this block from being published, as the person types: the definition's problems, then the key's and name's. */
 export function problemsOf(state: BlockEditorState): string[] {
   const problems: string[] = [];
   if (!state.blockId && !/^[a-z][a-z0-9-]{1,79}$/.test(state.form.key.trim())) {
@@ -416,7 +406,7 @@ export function problemsOf(state: BlockEditorState): string[] {
   return problems;
 }
 
-/** The block as the chosen host's pipeline file would get it, with sample values; null while it does not read. */
+/** invariant: null while the definition does not read. */
 export function previewOf(state: BlockEditorState): string | null {
   const read = readBlockDefinition(definitionOf(state.form));
   if (!read.ok) return null;
@@ -438,7 +428,7 @@ export function isDirty(state: BlockEditorState): boolean {
   return state.saved === null || JSON.stringify(state.saved) !== JSON.stringify(state.form);
 }
 
-/** Save draft: a name and a kind are enough; the definition may be half-finished. */
+/** invariant: a draft saves with its definition half-finished. */
 export function canSave(state: BlockEditorState): boolean {
   return (
     state.busy === null &&
@@ -449,7 +439,6 @@ export function canSave(state: BlockEditorState): boolean {
   );
 }
 
-/** Publish: something new to publish, and a definition that reads whole. */
 export function canPublish(state: BlockEditorState): boolean {
   return (
     state.busy === null &&
@@ -470,7 +459,6 @@ export function statusOf(state: BlockEditorState): string {
     : `v${state.latestVersion} published`;
 }
 
-/** What Save sends: a new block's POST, or an existing one's PUT. */
 export function saveRequest(state: BlockEditorState): {
   url: string;
   method: 'POST' | 'PUT';
@@ -491,7 +479,6 @@ export function saveRequest(state: BlockEditorState): {
       };
 }
 
-/** Lines a host's notes say about where this block runs. */
 export function hostNoteOf(state: BlockEditorState): string {
   if (state.form.runsOn === 'target') {
     return state.host === 'bitbucket'

@@ -1,9 +1,6 @@
 /**
- * Images, in three numbers: how many pictures were drawn, how much space
- * they take (the files as kept, in KB/MB/GB), and the tokens the image
- * provider billed for them — which only some report (gpt-image does,
- * FLUX does not). Shared by My usage and Organization usage, which
- * differ only in whose numbers these are. The twin of voice-usage-card.tsx.
+ * vendor: only some image providers report the tokens they billed
+ * (gpt-image does, FLUX does not).
  */
 
 import { formatTokens } from '@/lib/format-tokens';

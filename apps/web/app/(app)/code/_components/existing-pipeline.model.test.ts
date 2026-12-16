@@ -60,7 +60,6 @@ describe('the branch’s own pipeline files', () => {
       loading: true,
       draft: null,
     });
-    // The one already open, or one the branch does not have, changes nothing.
     expect(run([{ type: 'picked', name: 'ci.yml' }], changed)).toBe(changed);
     expect(run([{ type: 'picked', name: 'nope.yml' }], changed)).toBe(changed);
   });
@@ -98,7 +97,6 @@ describe('the branch’s own pipeline files', () => {
 describe('editing the file', () => {
   it('starts from the branch’s text, with a commit message naming the file', () => {
     expect(editing.draft).toEqual({ text: CI, message: 'Update ci.yml' });
-    // Not before the file is read, and not twice.
     expect(run([{ type: 'editStarted' }], opened).draft).toBeNull();
     expect(run([{ type: 'editStarted' }], changed)).toBe(changed);
   });
@@ -150,7 +148,6 @@ describe('editing the file', () => {
       text: `${CI}# and a cache\n`,
       committed: { ref: 'main', url: 'https://github.com/a/b/blob/main/ci.yml' },
     });
-    // Editing again starts from it, and the last commit's line goes.
     const again = run([{ type: 'editStarted' }], committed);
     expect(again.draft?.text).toBe(`${CI}# and a cache\n`);
     expect(again.committed).toBeNull();

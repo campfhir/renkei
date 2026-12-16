@@ -1,14 +1,5 @@
 /**
- * One project's screen (project-screen.tsx) and one deliverable's
- * (deliverable-screen.tsx): the project as last loaded, the one form
- * that is open — a milestone, a deliverable, a person, the charter, a
- * note something is sent back with, the project's own details — and
- * what is in flight.
- *
- * The screen makes the calls and dispatches what the person did and what
- * the server answered. What each role is offered, who is suggested, and
- * what a form sends are here, and tested in project-screen.model.test.ts.
- * The rules themselves are lib/projects' (roles.ts, charter.ts,
+ * invariant: the rules themselves are lib/projects' (roles.ts, charter.ts,
  * sign-off.ts): the routes refuse by them and this offers by them.
  */
 
@@ -62,14 +53,12 @@ export const PROJECT_TABS: { id: ProjectTab; label: string }[] = [
   { id: 'files', label: 'Files' },
 ];
 
-/** The tab an address names; Overview for none or one it does not know. */
 export const tabOf = (value: string | undefined): ProjectTab =>
   PROJECT_TABS.find((tab) => tab.id === value)?.id ?? 'overview';
 
-/** The one form open on the screen. Dates are as a date field holds them: a day, or empty. */
+/** invariant: dates are as a date field holds them: a day, or empty. */
 export type Form =
   | { kind: 'project'; name: string; goal: string; targetDate: string }
-  /** The yes-or-no before a project is deleted. */
   | { kind: 'deleteProject' }
   | { kind: 'milestone'; name: string; dueDate: string }
   | { kind: 'editMilestone'; id: string; name: string; dueDate: string }
@@ -83,32 +72,23 @@ export type Form =
   | { kind: 'editDeliverable'; id: string; name: string; ownerSubject: string; dueDate: string }
   | { kind: 'person'; query: string; chosen: Person | null; role: ProjectRole; note: string }
   | { kind: 'editPerson'; subject: string; name: string; role: ProjectRole; note: string }
-  /** The yes-or-no before a person is taken off, or leaves. */
   | { kind: 'removePerson'; subject: string; name: string }
-  /** One of this person's own bots to bring in, and what it is there for. */
   | { kind: 'bot'; chosen: string; focus: string }
-  /** The yes-or-no before a bot is taken off the project. */
   | { kind: 'removeBot'; agentId: string; name: string }
-  /** Who says yes to the charter, and how many of them it needs. */
   | { kind: 'sponsors'; chosen: string[]; rule: ApprovalRule }
-  /** The yes-or-no before the project manager approves on the sponsors' behalf. */
   | { kind: 'overrideCharter'; id: string }
   /**
-   * A version of the charter being written: a new one (`id` null) or
-   * the open draft. Each list is a box of lines. `summary` says what a
-   * change to a charter in force changes, and is asked for only then.
+   * invariant: `id` null is a new version, else the open draft. `summary`
+   * says what a change to a charter in force changes, and is asked for
+   * only then.
    */
   | ({ kind: 'charter'; id: string | null; summary: string; changes: boolean } & CharterBoxes)
-  /** The yes-or-no before a draft of the charter is thrown away. */
   | { kind: 'withdrawCharter'; id: string }
-  /** The sponsor sending the charter back, with what should change. */
   | { kind: 'returnCharter'; id: string; note: string }
-  /** A deliverable sent back, with what is missing. */
   | { kind: 'sendBack'; id: string; name: string; note: string }
-  /** What done looks like for a deliverable, a line each. */
   | { kind: 'doneWhen'; id: string; name: string; lines: string };
 
-/** A charter's text as its form holds it: the lists as typed, one item a line. */
+/** invariant: the lists are held as typed, one item a line. */
 export type CharterBoxes = Record<keyof CharterText, string>;
 
 export type FormField =
@@ -124,7 +104,6 @@ export type FormField =
   | 'focus'
   | keyof CharterText;
 
-/** One of the person's own bots, as the bring-in form lists it. */
 export interface MyBot {
   id: string;
   name: string;
@@ -133,12 +112,12 @@ export interface MyBot {
 
 export interface ScreenState {
   project: ProjectView;
-  /** The subject of the person looking. */
+  /** invariant: the subject of the person looking. */
   me: string;
   form: Form | null;
-  /** The organization's people, to add from; empty until they are loaded. */
+  /** invariant: empty until they are loaded. */
   people: Person[];
-  /** This person's own bots, to bring in from; null until they are loaded. */
+  /** invariant: null until they are loaded. */
   myBots: MyBot[] | null;
   busy: boolean;
   error: string | null;
@@ -151,15 +130,12 @@ export type ScreenAction =
   | { type: 'roleChanged'; role: ProjectRole }
   | { type: 'personChosen'; person: Person }
   | { type: 'personUnchosen' }
-  /** A person ticked or unticked as a sponsor. */
   | { type: 'sponsorToggled'; subject: string }
   | { type: 'ruleChanged'; rule: ApprovalRule }
   | { type: 'peopleLoaded'; people: Person[] }
   | { type: 'botsLoaded'; bots: MyBot[] }
   | { type: 'botChosen'; agentId: string }
-  /** A change went out. */
   | { type: 'sent' }
-  /** It was made: the project as it is now. */
   | { type: 'saved'; project: ProjectView }
   | { type: 'failed'; error: string };
 
@@ -225,12 +201,10 @@ export function screenReducer(state: ScreenState, action: ScreenAction): ScreenS
   }
 }
 
-// ——— what the person looking is offered ———
-
 export interface Offers {
-  /** Milestones, deliverables, dates, who has what; the project's name and goal. */
+  /** invariant: covers milestones, deliverables, dates, who has what; the project's name and goal. */
   plan: boolean;
-  /** Adding people and changing roles; deleting the project. */
+  /** invariant: covers adding people and changing roles; deleting the project. */
   people: boolean;
 }
 
@@ -240,19 +214,14 @@ export const offers = (project: ProjectView): Offers => ({
 });
 
 export interface DeliverableOffers {
-  /** How far along this person may say it is; empty when that is not theirs to say. */
+  /** invariant: empty when how far along it is is not theirs to say. */
   statuses: DeliverableStatus[];
-  /** Take it, as one nobody has. */
   take: boolean;
-  /** Hand it in for a look: theirs to move, and not handed in or done yet. */
   handIn: boolean;
-  /** Sign it off, or send it back with a note: handed in, and theirs to judge. */
   review: boolean;
-  /** Tick off, or rewrite, what done looks like. */
   doneWhen: boolean;
 }
 
-/** What this person may do with one deliverable, beyond what changing the plan allows. */
 export function deliverableOffers(
   project: ProjectView,
   me: string,
@@ -277,7 +246,6 @@ export function deliverableOffers(
   };
 }
 
-/** A deliverable and the milestone it is under, by id; null when the plan has none such. */
 export function findDeliverable(
   project: ProjectView,
   deliverableId: string
@@ -289,7 +257,7 @@ export function findDeliverable(
   return null;
 }
 
-/** The list a deliverable's lines now make: a line that was there keeps its tick. */
+/** invariant: a line that was there keeps its tick. */
 export function doneWhenFrom(typed: string, before: readonly DoneWhenItem[]): DoneWhenItem[] {
   return linesOf(typed).map((text) => ({
     text,
@@ -297,28 +265,22 @@ export function doneWhenFrom(typed: string, before: readonly DoneWhenItem[]): Do
   }));
 }
 
-/** Whether this person may bring a bot of theirs in: anyone who does work on the project. */
 export const mayBringBot = (project: ProjectView, me: string): boolean =>
   bringBotRefusal(project.myRole, me, { ownerSubject: me }) === null;
 
-/** This person's bots that are not on the project yet, for the bring-in form. */
 export function bringable(state: ScreenState): MyBot[] {
   const on = new Set(state.project.bots.map((bot) => bot.agentId));
   return (state.myBots ?? []).filter((bot) => !on.has(bot.id));
 }
 
-/** Whether this person may take a bot off the project. */
 export const mayRemoveBot = (project: ProjectView, me: string, bot: ProjectBotView): boolean =>
   removeBotRefusal(project.myRole, me, bot) === null;
 
 export interface LeadOffers {
-  /** Offered the rule at all: they do work here and have a bot on the project. */
   offered: boolean;
-  /** Their bots take the lead on work given to them. */
   on: boolean;
 }
 
-/** This person's "my bots take the lead" rule on the project. */
 export function leadOffers(project: ProjectView, me: string): LeadOffers {
   return {
     offered: mayBringBot(project, me) && project.bots.some((bot) => bot.broughtBy === me),
@@ -327,15 +289,11 @@ export function leadOffers(project: ProjectView, me: string): LeadOffers {
 }
 
 export interface HelperOffers {
-  /** The bot the deliverable was handed to; null for none. */
   helper: ProjectBotView | null;
-  /** The bots this person may hand it to: their own, when the deliverable is theirs; else empty. */
   options: ProjectBotView[];
-  /** Why this person cannot ask the bot for work; null when they can. */
   askRefusal: string | null;
 }
 
-/** A deliverable's bot: which it is, who may hand the work over, and who may ask it. */
 export function helperOffers(
   project: ProjectView,
   me: string,
@@ -350,26 +308,19 @@ export function helperOffers(
 }
 
 export interface CharterOffers {
-  /** Start a version: "Write the charter" for the first, "Suggest a change" after; null when not offered. */
   write: 'Write the charter' | 'Suggest a change' | null;
-  /** Change the open draft, or throw it away. */
   edit: boolean;
-  /** Send the open draft to the sponsor; `sendRefusal` says why not when it is theirs but not ready. */
   send: boolean;
   sendRefusal: string | null;
-  /** Say yes to it: a sponsor who has not yet, while it waits. */
   approve: boolean;
-  /** Send it back with a note: a sponsor, while it waits. */
   sendBack: boolean;
-  /** Approve it on the sponsors' behalf: the project manager, while it waits. */
   override: boolean;
-  /** Name the sponsors and how many of them a charter needs. */
   sponsors: boolean;
 }
 
 /**
- * Where a waiting charter stands, in a line: "Waiting for Alan Turing",
- * "1 of 2 sponsors have said yes; it needs both", and so on.
+ * example: "Waiting for Alan Turing", or "1 of 2 sponsors have said yes;
+ * it needs both".
  */
 export function approvalLine(project: ProjectView, charter: CharterView): string {
   const count = approvalCount(project, charter);
@@ -418,11 +369,6 @@ const boxes = (text: CharterText): CharterBoxes => ({
   risks: text.risks.join('\n'),
 });
 
-/**
- * The charter form as it opens: the open draft to go on with, else a
- * new version starting from the charter in force (a change to it), else
- * from nothing.
- */
 export function charterForm(project: ProjectView): Form {
   const open: CharterView | null = openCharter(project.charters);
   const inForce = charterInForce(project.charters);
@@ -444,15 +390,12 @@ const charterTextOf = (form: CharterBoxes): CharterText => ({
   risks: linesOf(form.risks),
 });
 
-/** The people a deliverable can be given to: everyone on the project who does work. */
 export const ownerOptions = (project: ProjectView): MemberView[] =>
   project.members.filter((member) => canOwnWork(member.role));
 
-/** Who a deliverable belongs to, by name; null when it is nobody's (or theirs has left). */
 export const ownerOf = (project: ProjectView, deliverable: DeliverableView): MemberView | null =>
   project.members.find((member) => member.subject === deliverable.ownerSubject) ?? null;
 
-/** The people on a project in each role, the roles in their order, each as they joined. */
 export function membersByRole(
   project: ProjectView
 ): { role: ProjectRole; members: MemberView[] }[] {
@@ -463,15 +406,13 @@ export function membersByRole(
 }
 
 export interface MemberOffers {
-  /** Change their role or what they are there for. */
   change: boolean;
-  /** Take them off the project, and what that press is called. */
   remove: 'Remove' | 'Leave' | null;
 }
 
 /**
- * What this person may do about one member. The only project manager is
- * offered neither a way out nor a step down for themselves.
+ * invariant: the only project manager is offered neither a way out nor a
+ * step down for themselves.
  */
 export function memberOffers(project: ProjectView, me: string, member: MemberView): MemberOffers {
   const refusal = (role: ProjectRole | null) =>
@@ -483,14 +424,12 @@ export function memberOffers(project: ProjectView, me: string, member: MemberVie
   };
 }
 
-/** The roles this member can be given: all four, less the ones that would leave no manager. */
 export function roleOptions(project: ProjectView, me: string, subject: string): ProjectRole[] {
   return PROJECT_ROLES.filter(
     (role) => memberChangeRefusal(project.members, me, subject, role) === null
   );
 }
 
-/** The people a search suggests for the add-a-person form: nobody already on the project. */
 export function memberSuggestions(state: ScreenState): Person[] {
   if (state.form?.kind !== 'person') return [];
   return personSuggestions(
@@ -500,8 +439,6 @@ export function memberSuggestions(state: ScreenState): Person[] {
   );
 }
 
-// ——— what a form sends ———
-
 export interface Call {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
@@ -510,7 +447,6 @@ export interface Call {
 
 const day = (value: string): string | null => value || null;
 
-/** What the open form's Save sends; null while it is not ready to be sent. */
 export function formCall(state: ScreenState): Call | null {
   const { form } = state;
   if (!form || state.busy) return null;
@@ -636,7 +572,6 @@ export function formCall(state: ScreenState): Call | null {
   }
 }
 
-/** The calls a press makes without a form. */
 export const calls = (projectId: string) => {
   const base = `/api/projects/${projectId}`;
   return {
@@ -655,9 +590,7 @@ export const calls = (projectId: string) => {
       body: { done },
     }),
     removeMilestone: (id: string): Call => ({ method: 'DELETE', url: `${base}/milestones/${id}` }),
-    /** This person's bots take the lead on work given to them, or stop. */
     botsLead: (lead: boolean): Call => ({ method: 'PATCH', url: `${base}/bots`, body: { lead } }),
-    /** Send the draft to the sponsor, or (the sponsor) approve it. */
     charterStep: (id: string, step: 'send' | 'approve'): Call => ({
       method: 'PATCH',
       url: `${base}/charter/${id}`,

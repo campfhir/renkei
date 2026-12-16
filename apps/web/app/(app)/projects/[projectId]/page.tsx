@@ -10,9 +10,8 @@ import ProjectScreen from '../_components/project-screen';
 import { tabOf } from '../_components/project-screen.model';
 
 /**
- * One project: how it stands, its plan and its people, a tab each
- * (`?tab=plan`, `?tab=people`). Someone who is not on it gets the same
- * not-found as for a project that does not exist.
+ * invariant: someone who is not on it gets the same not-found as for a
+ * project that does not exist.
  */
 export default async function ProjectPage({
   params,
@@ -27,7 +26,8 @@ export default async function ProjectPage({
   if (!session) redirect(signInUrl(`/projects/${projectId}`));
   const project = await loadProject(session.subject, projectId);
   if (!project) notFound();
-  // Files in SharePoint still waiting to be described are, as someone who keeps them looks.
+  // why: files in SharePoint still waiting to be described are, as someone
+  // who keeps them looks.
   if (tabOf(tab) === 'files' && project.folder && canKeepFiles(project.myRole))
     deferDescribe(session.subject, projectId, after);
   return (

@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonCards, SkeletonText } from '@/components/skeleton';
 
-/** One agent, as an operator sees it. */
 export default function AdminAgentsAgentidLoading() {
   return (
     <PageSkeleton label="Loading bot…" back actions={1}>

@@ -1,9 +1,9 @@
 /**
- * A signed-in user's own mail classification history — never another
- * user's. The identity spine (getIdentityEmail) resolves the caller's own
- * email from their session, and every downstream query filters on it; there
- * is no parameter that could widen this to someone else's mail. See
- * packages/email-sanitizer/src/persistence/log.ts for the enforcement.
+ * security: a signed-in user's own mail classification history, never another
+ * user's. The caller's email is resolved from their session (getIdentityEmail)
+ * and every downstream query filters on it; no parameter can widen this to
+ * someone else's mail. packages/email-sanitizer/src/persistence/log.ts enforces
+ * it.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -15,9 +15,8 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * A spot check, not a browsable archive — with good classification there's
- * rarely anything to review, so this deliberately shows only a handful at a
- * time rather than paging through everything.
+ * why: a spot check, not a browsable archive. With good classification there is
+ * rarely anything to review, so only a handful show at a time.
  */
 const MAX_PAGE_SIZE = 5;
 

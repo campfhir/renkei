@@ -41,23 +41,19 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The Salesforce connectors — one per Salesforce org the organization works
- * in (production, each sandbox), all of the same type and each
- * self-contained: its own External Client App, My Domain, switch and
- * ceiling. The capability boxes are Renkei's own ceiling
- * (salesforce-scopes.ts): Salesforce's OAuth scopes cannot tell a read from
- * a delete, so the narrowing is ours, and each person's Salesforce
- * permissions still decide every call.
+ * invariant: one connector per Salesforce org the organization works in
+ * (production, each sandbox), each self-contained: its own External Client
+ * App, My Domain, switch and ceiling.
  *
- * One form for both types (lib/salesforce-kinds.ts). The CRM's connectors
- * also say what they keep away from the model; the admin's say whether a
- * production org takes change requests.
+ * vendor: Salesforce's OAuth scopes cannot tell a read from a delete, so the
+ * capability boxes are Renkei's own ceiling (salesforce-scopes.ts), and each
+ * person's Salesforce permissions still decide every call.
  */
 export function SalesforceForm({ origin }: { origin: string | null }) {
   return <SalesforceConnectorsForm origin={origin} kind={SALESFORCE_CRM_KIND} />;
 }
 
-/** The Salesforce admin connectors: the same list, on their own config row and apps. */
+/** invariant: the admin connectors have a config row and apps of their own. */
 export function SalesforceAdminForm({ origin }: { origin: string | null }) {
   return <SalesforceConnectorsForm origin={origin} kind={SALESFORCE_ADMIN_KIND} />;
 }
@@ -128,7 +124,7 @@ function SalesforceConnectorsForm({
             onDone={() => {
               setEditing(null);
               reload();
-              // The page lists an audience per org below this form.
+              // why: the page lists an audience per org below this form.
               router.refresh();
             }}
             onCancel={() => setEditing(null)}

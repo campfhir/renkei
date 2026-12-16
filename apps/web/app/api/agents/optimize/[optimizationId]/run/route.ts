@@ -1,9 +1,8 @@
 /**
- * Do the analysis. Called by the agents worker, never by a browser — the
- * draft run route's twin, with the same authentication: the worker's
- * agent-application bearer token names a SUBJECT, the row is read under
- * that subject, and so the pass can only ever read the run content its
- * owner may read.
+ * security: called by the agents worker, never by a browser, with the draft
+ * run route's authentication. The worker's agent-application bearer token
+ * names a subject and the row is read under that subject, so the pass can
+ * only ever read the run content its owner may read.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -66,8 +65,9 @@ export async function POST(
       result: outcome.report,
       usage: outcome.usage,
     });
-    // The pass's own spend, in the same ledger the page it serves reads —
-    // attributed to the owner who asked, against the agent it was about.
+    // why: the pass's own spend goes in the same ledger the page it serves
+    // reads, attributed to the owner who asked, against the agent it was
+    // about.
     await recordLlmCall({
       subject: record.subject,
       agentId: optimization.agentId,

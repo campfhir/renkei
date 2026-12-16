@@ -1,11 +1,10 @@
 /**
- * Org-admin CRUD over sandboxed cleaner scripts — `(email) => string`
- * functions run in the QuickJS WASM sandbox as a cleaning stage. Saving
- * validates the SOURCE (it must parse and be a function) but not runtime
- * behavior; the test route exists for that, and a failing script in
- * production is a recorded no-op, never lost mail. Audited: a script
- * rewrites what gets indexed for the whole org, which is exactly the kind
- * of change someone later asks "who did that" about.
+ * invariant: saving validates the source (it must parse and be a function) but
+ * not runtime behavior. The test route exists for that, and a failing script in
+ * production is a recorded no-op, never lost mail.
+ *
+ * why: audited, because a script rewrites what gets indexed for the whole org,
+ * the kind of change someone later asks "who did that" about.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -71,10 +70,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Types come off first, and everything downstream — validation, storage,
-  // the sandbox — sees the JavaScript. Validating the TypeScript source
-  // instead would pass here and then fail in QuickJS, which has no idea
-  // what an annotation is.
+  // why: types come off first, so validation, storage and the sandbox all see
+  // the JavaScript. Validating the TypeScript source instead would pass here
+  // and then fail in QuickJS, which does not know what an annotation is.
   const built = await compileCleanerScript(script);
   if (!built.ok) {
     return NextResponse.json(
@@ -91,8 +89,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     ...(typeof payload.id === 'string' && payload.id ? { id: payload.id } : {}),
     name,
     script,
-    // Only stored when the strip actually changed something — a plain-JS
-    // script keeps a null here and reads back as its own source.
+    // invariant: null means the strip changed nothing; a plain-JS script reads
+    // back as its own source.
     compiled: built.val.transformed ? built.val.compiled : null,
     enabled: payload.enabled !== false,
     appliesTo,
@@ -115,7 +113,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     actorSubject: access.subject,
     action: 'sanitizer.script_saved',
     targetKind: 'cleaner-script',
-    // The reach is the part someone audits after the fact: the same script
+    // why: the reach is the part someone audits after the fact. The same script
     // over mail alone and over every kind are very different decisions.
     targetLabel: `${name} (${describeKinds(appliesTo)})`,
   });

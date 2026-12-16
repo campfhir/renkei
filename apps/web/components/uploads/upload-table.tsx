@@ -1,15 +1,12 @@
 'use client';
 
 /**
- * A batch's files as a table, live: each row says where its file goes
- * and how far it has got — queued, a bar while it uploads, a tick once
- * it has landed, or why it failed, with a way to send it again. The
- * summary line above counts what is done and what failed, and "Failed"
- * narrows the rows to the failures so their reasons can be read
- * without scrolling past what worked. Shared by the dialog an upload
- * starts from and the one the title bar's indicator opens. What the
- * summary and each row say is upload-queue.model.ts (`tableView`,
- * `rowView`).
+ * why: "Failed" narrows the rows to the failures, so their reasons can be read
+ * without scrolling past what worked.
+ *
+ * invariant: shared by the dialog an upload starts from and the one the title
+ * bar's indicator opens. What the summary and each row say is
+ * upload-queue.model.ts (`tableView`, `rowView`).
  */
 
 import { Icon, ICONS } from '@/components/icons';

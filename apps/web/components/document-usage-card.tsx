@@ -1,9 +1,6 @@
 /**
- * Documents, in the numbers a person can act on: how many reads OCR did
- * (and the pages they went over), how many summaries and picture
- * descriptions the model wrote for files they uploaded, and what the model
- * billed for those. The twin of image-usage-card.tsx. OCR bills pages, so
- * its reads are counted, not priced; the tokens are the model's.
+ * invariant: OCR bills pages, so its reads are counted, not priced; the
+ * tokens are the model's.
  */
 
 import { formatTokens } from '@/lib/format-tokens';

@@ -1,20 +1,18 @@
 'use client';
 
 /**
- * The live body of the browser-secrets card — where a person hands the
- * sandbox browser a login it may TYPE on their behalf without the model
- * ever seeing it. Adding one asks for a name, the hosts it may be typed
- * on, and its fields (username/password by default); Renkei seals it
- * under a passphrase it generates and shows ONCE here — copy it into a
- * password manager, because unlocking again later needs it and nothing
- * in Renkei stores it. A secret starts unlocked for the window chosen
- * and locks itself when that lapses (or on Lock, or when the worker
- * restarts); Revoke deletes it. None of this is reachable through MCP.
+ * security: the sandbox browser may type the login on the person's behalf
+ * without the model ever seeing it. Renkei seals it under a passphrase it
+ * generates and shows once here; unlocking again later needs it and
+ * nothing in Renkei stores it. None of this is reachable through MCP.
  *
- * Split out of sandbox-secrets.tsx so that file's outer card chrome can be
- * a server component; the "Add secret" button lives in the same header row
- * as the title here rather than there, since it depends on the `adding`
- * state this component owns.
+ * invariant: a secret starts unlocked for the window chosen and locks itself
+ * when that lapses (or on Lock, or when the worker restarts); Revoke
+ * deletes it.
+ *
+ * why: split out of sandbox-secrets.tsx so that file's outer card chrome can
+ * be a server component. The "Add secret" button is in the header row here
+ * since it depends on the `adding` state this component owns.
  */
 
 import ConnectorIcon from '@/components/connector-icon';
@@ -78,7 +76,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
   const [draft, setDraft] = useState<CreateDraft>(EMPTY_DRAFT);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  /** The generated passphrase of the secret just created — shown once, then gone. */
+  /** security: the generated passphrase of the secret just created, shown once, then gone. */
   const [revealed, setRevealed] = useState<{ name: string; passphrase: string } | null>(null);
   const [unlocking, setUnlocking] = useState<{
     id: string;
@@ -192,7 +190,7 @@ export default function SandboxSecretsBody({ secrets: initialSecrets }: { secret
     <>
       <div className="flex items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 text-base font-semibold">
-          {/* A sandbox feature, so Renkei's own mark (connector-logos.ts). */}
+          {/* why: a sandbox feature, so Renkei's own mark (connector-logos.ts). */}
           <ConnectorIcon capabilityKey="sandbox" label="Browser secrets" size={20} />
           Browser secrets
         </h2>

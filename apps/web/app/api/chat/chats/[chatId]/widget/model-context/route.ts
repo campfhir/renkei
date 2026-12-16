@@ -1,11 +1,11 @@
 /**
- * A widget card's `ui/update-model-context` (bridge.ts's `updateModelContext`)
- * — what the person did on the card. Recorded as a note row AND, when the
- * chat can take one, the user row of a new turn (widget-tools.ts), so the
- * model replies to the decision the way it would to a message: the
- * response carries the note for the thread and the turn's ids to stream
- * from, exactly as Send's does (turns/route.ts), or `turn: null` when
- * only the note could be written.
+ * why: what the person did on the card is recorded as a note row AND, when
+ * the chat can take one, the user row of a new turn (widget-tools.ts), so the
+ * model replies to the decision the way it would to a message.
+ *
+ * invariant: the response carries the note for the thread and the turn's ids
+ * to stream from, exactly as Send's does (turns/route.ts), or `turn: null`
+ * when only the note could be written.
  */
 
 import type { NextRequest } from 'next/server';

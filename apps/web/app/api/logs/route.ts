@@ -2,11 +2,9 @@ import { getLogShipping } from '@/lib/log-ingest';
 import { logger } from '@/lib/logger';
 
 /**
- * Ingest endpoint for e2e-encrypted log shipping — the worker (and any future
- * application) POSTs sealed batches here; verified records land in the logs
- * table with the shipper's own application/version. Auth is the shared
- * LOG_SHIP_API_KEY bearer gate; the sibling /api/logs/register endpoint
- * completes the pipeline.
+ * security: auth is the shared LOG_SHIP_API_KEY bearer gate. Only verified
+ * records land in the logs table, under the shipper's own application and
+ * version.
  */
 export async function POST(request: Request): Promise<Response> {
   const shipping = await getLogShipping();

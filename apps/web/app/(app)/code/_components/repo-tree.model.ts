@@ -1,15 +1,3 @@
-/**
- * The code pane's file tree (repo-tree.tsx): the folders as last listed,
- * which are open, where the listing came from, the one New file / Rename
- * dialog, and a failed move.
- *
- * The component reads the folders, sends the creates, renames, moves and
- * deletes, and handles the drags; everything the tree decides from what
- * it has — what a dialog's name sends or refuses, which rows are dimmed,
- * which ghosts a folder shows, what a row's "⋯" menu offers, where a drop
- * or a move lands — is here, and tested in repo-tree.model.test.ts.
- */
-
 export interface Entry {
   path: string;
   kind: 'file' | 'dir' | 'link' | 'other';
@@ -22,7 +10,10 @@ export type Listing =
 
 export type Source = 'checkout' | 'bitbucket' | 'github';
 
-/** How the working tree has a file: modified against HEAD, added (untracked), or gone. */
+/**
+ * invariant: how the working tree has a file: modified against HEAD, added
+ * (untracked), or gone.
+ */
 export type FileMark = 'M' | 'A' | 'D';
 
 export type Dialog =
@@ -32,7 +23,7 @@ export type Dialog =
 export interface TreeState {
   listings: Record<string, Listing>;
   open: Record<string, boolean>;
-  /** null until the first listing answers. */
+  /** invariant: null until the first listing answers. */
   source: Source | null;
   dialog: Dialog | null;
   busy: boolean;
@@ -41,24 +32,20 @@ export interface TreeState {
 }
 
 export type TreeAction =
-  /** A folder is being read with its loading line showing. */
   | { type: 'loading'; path: string }
   | { type: 'listed'; path: string; entries: Entry[]; source: Source }
   | { type: 'listFailed'; path: string; message: string }
-  /** A folder row pressed: open becomes closed and closed open. */
   | { type: 'toggled'; path: string }
-  /** A folder shown open because something just landed in it. */
   | { type: 'revealed'; folder: string }
   | { type: 'newFile'; folder: string }
   | { type: 'rename'; path: string }
   | { type: 'nameChanged'; name: string }
   | { type: 'dialogClosed' }
-  /** The dialog's name was refused before anything was sent. */
+  /** invariant: refused here, before anything was sent. */
   | { type: 'refused'; error: string }
   | { type: 'sent' }
-  /** The create or rename was refused by the server: the dialog stays, with why. */
+  /** invariant: refused by the server: the dialog stays, with why. */
   | { type: 'failed'; error: string }
-  /** The create or rename went through; a new file's folder opens to show it. */
   | { type: 'done'; folder: string }
   | { type: 'moveStarted' }
   | { type: 'moveFailed'; path: string; error: string };
@@ -83,7 +70,7 @@ export function folderOf(path: string): string {
   return index < 0 ? '' : path.slice(0, index);
 }
 
-/** A path under a folder ('' is the root). */
+/** invariant: '' is the root. */
 export function under(folder: string, name: string): string {
   return folder ? `${folder}/${name}` : name;
 }
@@ -151,17 +138,15 @@ export function treeReducer(state: TreeState, action: TreeAction): TreeState {
   }
 }
 
-/** Pressing a folder row reads it when it opens and was never read. */
 export function toggleReads(state: TreeState, path: string): boolean {
   return !state.open[path] && !state.listings[path];
 }
 
-/** What the dialog's Create or Rename does with the name as typed. */
 export type Submission =
   | { kind: 'refused'; error: string }
   | { kind: 'create'; folder: string; body: { path: string } }
   | { kind: 'rename'; folder: string; body: { from: string; to: string } }
-  /** A rename to the same name: the dialog just closes. */
+  /** invariant: a rename to the same name: the dialog just closes. */
   | { kind: 'unchanged' };
 
 export function submission(dialog: Dialog): Submission {
@@ -172,13 +157,13 @@ export function submission(dialog: Dialog): Submission {
       error: dialog.kind === 'new-file' ? 'Say what to call it.' : 'Say the new name.',
     };
   }
-  // The server refuses ".." too (validateWorkspacePath); this is the
-  // same rule without the round trip.
+  // why: the server refuses ".." too (validateWorkspacePath); this is the same
+  // rule without the round trip.
   if (trimmed.split('/').some((part) => part === '..')) {
     return { kind: 'refused', error: 'A path cannot leave the workspace ("..").' };
   }
   if (dialog.kind === 'new-file') {
-    // A trailing "/" is kept: the route makes a folder for it.
+    // why: a trailing "/" is kept: the route makes a folder for it.
     return { kind: 'create', folder: dialog.folder, body: { path: under(dialog.folder, trimmed) } };
   }
   const folder = folderOf(dialog.path);
@@ -187,12 +172,10 @@ export function submission(dialog: Dialog): Submission {
   return { kind: 'rename', folder, body: { from: dialog.path, to } };
 }
 
-/** Rows can be changed only in a checkout, and only by someone who may edit. */
 export function canWrite(state: TreeState, canEdit: boolean): boolean {
   return canEdit && state.source === 'checkout';
 }
 
-/** A download reads the checkout: anyone who sees the tree, once there is one. */
 export function canDownload(state: TreeState): boolean {
   return state.source === 'checkout';
 }
@@ -200,9 +183,9 @@ export function canDownload(state: TreeState): boolean {
 export type MenuAction = 'new-file' | 'rename' | 'download' | 'delete';
 
 /**
- * What a row's "⋯" offers, in order; null when the row has no menu.
- * `archive` false is a folder on the person's own machine (a local code
- * space): its files are theirs already, and there is no copy here to zip.
+ * invariant: null when the row has no menu. `archive` false is a folder on the
+ * person's own machine (a local code space): its files are theirs already, and
+ * there is no copy here to zip.
  */
 export function rowMenu(
   kind: Entry['kind'],
@@ -224,7 +207,6 @@ export function rowMenu(
   return offered.length ? offered : null;
 }
 
-/** A row's Download: a file as itself, a folder as a zip. */
 export function downloadLink(
   archiveBase: string,
   path: string,
@@ -237,22 +219,20 @@ export function downloadLink(
   };
 }
 
-/** What Delete asks before it goes. */
 export function deletePrompt(path: string, kind: Entry['kind']): string {
   const label = kind === 'dir' ? `“${nameOf(path)}” and everything in it` : `“${nameOf(path)}”`;
   return `Delete ${label}? This can't be undone.`;
 }
 
 /**
- * A row is dimmed when the host reports it gitignored or any folder
- * above it is: a folder's listing does not always repeat the flag for
- * what is inside an ignored folder.
+ * vendor: a folder's listing does not always repeat the gitignored flag for
+ * what is inside an ignored folder, so a row is also dimmed when any folder
+ * above it is.
  */
 export function rowIgnored(insideIgnored: boolean, entry: Entry): boolean {
   return insideIgnored || entry.ignored === true;
 }
 
-/** Files the working tree deleted in `folder`, drawn as struck-through rows, by name. */
 export function ghostsFor(
   marks: ReadonlyMap<string, FileMark> | undefined,
   folder: string
@@ -279,20 +259,18 @@ export function sizeLabel(value: number): string {
   return `${(value / 1_048_576).toFixed(1)} MB`;
 }
 
-/** `path` may move into `folder`: not into itself, under itself, or where it already is. */
 export function canMoveInto(path: string, folder: string): boolean {
   if (folderOf(path) === folder) return false;
   if (folder === path || folder.startsWith(`${path}/`)) return false;
   return true;
 }
 
-/** The rename a row dropped on `folder` sends; null when it stays where it is. */
+/** invariant: null when it stays where it is. */
 export function moveRequest(path: string, folder: string): { from: string; to: string } | null {
   if (!canMoveInto(path, folder)) return null;
   return { from: path, to: under(folder, nameOf(path)) };
 }
 
-/** Files dropped from outside the page on `folder`: where each lands, and the batch's title. */
 export function dropUpload(folder: string, names: string[]): { title: string; paths: string[] } {
   return {
     title: `Add files to ${folder || 'the repository root'}`,

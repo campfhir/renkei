@@ -1,6 +1,5 @@
 /**
- * One CI target — operators only.
- *
+ * example:
  *   PUT { name, description?, labels } → { ok }; 400 { error, problems }; 409 for a taken name
  *   DELETE → { ok }; pipelines already written keep their runs-on labels
  */

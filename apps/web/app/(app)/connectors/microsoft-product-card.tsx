@@ -8,27 +8,19 @@ import { productPanel } from './microsoft-product-card.model';
 import { badgeClass, insetClass } from '@renkei/ui';
 
 /**
- * One Microsoft product, as a panel NESTED inside the Microsoft 365 card —
- * Outlook, OneDrive, SharePoint, Teams, OneNote or the directory.
+ * vendor: these are several products over one consent, and a re-consent
+ * replaces the grant.
  *
- * The nesting is the design. These are several products over ONE consent, and
- * an earlier pass had them as four sibling cards, each with its own Approve
- * button. That version worked but had to keep apologising for itself: every
- * card needed a sentence explaining that approving there would submit the
- * other three cards' selections too, because a re-consent REPLACES the grant
- * and a per-card URL would have silently revoked everything it omitted.
+ * why: a panel nested inside the Microsoft 365 card. An earlier pass had
+ * four sibling cards, each with its own Approve button, and every card
+ * needed a sentence explaining that approving there would submit the
+ * other cards' selections too, because a per-card URL would have silently
+ * revoked everything it omitted.
  *
- * Containment says the same thing without the sentence. The products are
- * visibly inside one connection, and the connect/disconnect/re-authorize
- * controls sit once at the bottom of the container that owns them. A panel
- * here holds only what is genuinely its own: its capabilities, and its own
- * controls (watched libraries, re-index, progress).
- *
- * A product whose options are all outside the org's ceiling renders NOTHING,
- * rather than an empty panel. A capability the org withheld is not this
- * user's business, and an empty panel invites a support ticket about a
- * feature they were never going to get. The counts, the badge and that
- * rule are microsoft-product-card.model.ts.
+ * why: a product whose options are all outside the org's ceiling renders
+ * nothing. A capability the org withheld is not this person's business,
+ * and an empty panel invites a support ticket about a feature they were
+ * never going to get.
  */
 export default function MicrosoftProductCard({
   capabilityKey,
@@ -44,35 +36,31 @@ export default function MicrosoftProductCard({
   onToggle,
   children,
 }: {
-  /** Capability-registry key this product's tools are gated on. */
   capabilityKey: string;
-  /** Logo filename stem — not the key: Outlook and the directory share one key. */
+  /** why: a filename stem, not the key: Outlook and the directory share one key. */
   logo: string;
   title: string;
   summary: string;
-  /** This product's scope groups, for the picker's headings. */
   groups: ScopeGroup[];
-  /** Only this product's options — the panel never sees the others. */
+  /** invariant: only this product's options; the panel never sees the others. */
   options: ScopeOption[];
-  /** The org's allowed scopes; the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
   connected: boolean;
-  /** Scopes recorded on the user's grant, or null if never recorded. */
+  /** invariant: null if scopes were never recorded on the grant. */
   authorized: string[] | null;
   checked: ReadonlySet<string>;
   onToggle: (optionId: string, on: boolean) => void;
-  /** Product-specific controls — watches, re-index, progress. */
   children?: ReactNode;
 }) {
   const panel = productPanel({ options, ceiling, authorized, checked, connected });
   if (!panel) return null;
   const { pickable } = panel;
 
-  // `panel.pending`: selections that have not been through Microsoft's
+  // why: `panel.pending` is a selection that has not been through Microsoft's
   // consent screen yet. Without the badge the checkboxes look like settings
-  // that saved themselves — they are a draft until re-authorized, and the
-  // badge is what tells someone WHICH product they changed when the button
-  // is four panels away.
+  // that saved themselves, and the badge tells someone which product they
+  // changed when the button is four panels away.
   return (
     <ConnectorShell nested>
       <div className="flex items-center justify-between gap-3">
@@ -114,9 +102,9 @@ export default function MicrosoftProductCard({
           options={pickable}
           authorized={authorized}
           connectorLabel="Microsoft 365"
-          // One product of a connector-wide grant: the other panels' scopes
-          // are held but not explainable from here, and must not be counted
-          // as sign-in permissions.
+          // security: one product of a connector-wide grant. The other panels' scopes
+          // are held but not explainable from here, and must not be counted as
+          // sign-in permissions.
           scoped
           emptyLabel={`Nothing granted for ${title}. Tick what you want below, then re-authorize.`}
           changeHint={

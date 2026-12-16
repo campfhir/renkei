@@ -1,7 +1,7 @@
 /**
- * Cancel the running Test connection. The orchestrator stops it and
- * removes its test sandbox; the job ends once that is done, so the page
- * keeps reading it until it says cancelled.
+ * why: the orchestrator stops the test and removes its test sandbox, and the
+ * job ends only once that is done, so the page keeps reading it until it says
+ * cancelled.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

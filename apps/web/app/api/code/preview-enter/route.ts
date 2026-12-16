@@ -1,12 +1,7 @@
 /**
- * The app's half of the preview host's sign-in handoff
- * (lib/code/preview-host.ts): a signed-in person on the app's own origin is
- * given a ticket that lives a minute and sent to the preview host's
- * `/enter`, which sets that host's cookie and goes on to the preview they
- * asked for. Someone not signed in signs in first and comes back here.
- *
- * The ticket names only who they are; whether they may see the preview is
- * checked on the preview host, on every request.
+ * security: the ticket lives a minute and names only who the person is.
+ * Whether they may see the preview is checked on the preview host, on every
+ * request.
  */
 
 import { NextResponse, type NextRequest } from 'next/server';

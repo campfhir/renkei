@@ -1,18 +1,17 @@
 /**
- * A remote MCP server's picture, by the server's slug — so anything that
- * knows only a capability key (`mcp-<slug>`) can draw it
- * (`mcpIconSources`, components/connector-icon.tsx).
+ * why: keyed by the server's slug, so anything that knows only a capability key
+ * (`mcp-<slug>`) can draw it (`mcpIconSources`, components/connector-icon.tsx).
  *
- * The plain address answers with the picture to prefer: a redirect to the
- * one kept elsewhere where the admin gave an address, else the uploaded
- * one. `?uploaded=1` answers with the uploaded one alone, which is what a
- * page asks for when the picture kept elsewhere did not load. With neither
- * it is a 404 and the page draws the server's initial.
+ * invariant: the plain address answers with the picture to prefer: a redirect
+ * to the one kept elsewhere where the admin gave an address, else the uploaded
+ * one. `?uploaded=1` answers with the uploaded one alone, which is what a page
+ * asks for when the picture kept elsewhere did not load. With neither it is a
+ * 404 and the page draws the server's initial.
  *
- * An uploaded picture is somebody's file. It is served as a picture and
- * nothing else: its own media type (checked against its bytes on upload),
- * `nosniff`, and a policy that lets an SVG opened on its own run no script
- * and load nothing. Drawn in an `<img>`, an SVG runs nothing anyway.
+ * security: an uploaded picture is somebody's file. It is served as a picture
+ * and nothing else: its own media type (checked against its bytes on upload),
+ * `nosniff`, and a policy that lets an SVG opened on its own run no script and
+ * load nothing. Drawn in an `<img>`, an SVG runs nothing anyway.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +20,7 @@ import { getSessionFromRequest } from '@/lib/session';
 
 type Params = { params: Promise<{ slug: string }> };
 
-/** A page of connectors asks for the same few pictures over and over. */
+/** why: a page of connectors asks for the same few pictures over and over. */
 const CACHE = 'private, max-age=300';
 
 function none(): NextResponse {

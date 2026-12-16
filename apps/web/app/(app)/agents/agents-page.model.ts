@@ -1,13 +1,14 @@
 /**
- * Paging the bots page, ten at a time: "Working now" (?inflight=, the
- * name the link has always had) and the bot cards (?page=) page
- * independently, each link keeping the other's place. Pure; the page has
- * every bot in hand already, so a page is a slice, and a page past the
- * end shows the last.
+ * invariant: "Working now" (?inflight=, the name the link has always had) and
+ * the bot cards (?page=) page independently, each link keeping the other's
+ * place.
  *
- * The cards page as one list — the viewer's own bots, then the ones
- * shared with them — so the "Shared with you" heading shows on whichever
- * page reaches it.
+ * why: the page has every bot in hand already, so a page is a slice, and a
+ * page past the end shows the last.
+ *
+ * invariant: the cards page as one list, the viewer's own bots then the ones
+ * shared with them, so the "Shared with you" heading shows on whichever page
+ * reaches it.
  */
 
 export { pageFromParam } from './[agentId]/runs/runs-page.model';
@@ -16,16 +17,15 @@ export const AGENTS_PAGE_SIZE = 10;
 
 export interface ListPage<T> {
   rows: T[];
-  /** The page shown: the one asked for, or the last when that is past the end. */
+  /** invariant: the page asked for, or the last when that is past the end. */
   page: number;
   pageCount: number;
   hasPrevious: boolean;
   hasNext: boolean;
-  /** "11–20 of 34", or null when there is nothing to page. */
+  /** example: "11–20 of 34". Null when there is nothing to page. */
   range: string | null;
 }
 
-/** Page `requested` of `items`, `size` to a page. */
 export function listPage<T>(
   items: readonly T[],
   requested: number,
@@ -45,11 +45,7 @@ export function listPage<T>(
   };
 }
 
-/**
- * Page `requested` of the cards: own bots first, then shared ones, cut
- * where the page falls — `agents` and `shared` are what this page holds of
- * each.
- */
+/** invariant: `agents` and `shared` are what this page holds of each. */
 export function cardsPage<A, S>(
   agents: readonly A[],
   shared: readonly S[],
@@ -65,10 +61,7 @@ export function cardsPage<A, S>(
   };
 }
 
-/**
- * A link to the bots page at these two pages (page 1 left out of the
- * URL), landing at `hash` when given, e.g. the cards' anchor.
- */
+/** invariant: page 1 is left out of the URL. */
 export function agentsPageHref(
   { inflight, page }: { inflight: number; page: number },
   hash?: string
@@ -81,10 +74,10 @@ export function agentsPageHref(
 }
 
 /**
- * Blank rows to pad a short last page to a full one, so a paged list keeps
- * the same height on every page and its pager (and what follows it) stays
- * where it was. None when there is only one page: nothing pages, so
- * nothing needs to hold still.
+ * why: padding a short last page to a full one keeps a paged list the same
+ * height on every page, so its pager (and what follows it) stays where it
+ * was. None when there is only one page: nothing pages, so nothing needs to
+ * hold still.
  */
 export function fillerRows(page: ListPage<unknown>, size = AGENTS_PAGE_SIZE): number {
   return page.pageCount > 1 ? Math.max(0, size - page.rows.length) : 0;

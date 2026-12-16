@@ -67,7 +67,7 @@ describe('asking', () => {
     expect(asked.draft).toBe('');
     expect(asked.busy).toBe(true);
     expect(canAsk(run([{ type: 'draft', text: 'more' }], asked))).toBe(false);
-    // A second question while busy is not taken.
+
     expect(run([{ type: 'asked', id: 'q2', text: 'more' }], asked).messages).toHaveLength(1);
   });
 
@@ -102,7 +102,7 @@ describe('asking', () => {
       { type: 'progressed', job: 'job-1', step: 'Reading package.json' },
     ]);
     expect(started).toMatchObject({ busy: true, job: 'job-1', step: 'Reading package.json' });
-    // Another job's steps are not this one's.
+
     expect(run([{ type: 'progressed', job: 'job-0', step: 'x' }], started).step).toBe(
       'Reading package.json'
     );
@@ -123,7 +123,7 @@ describe('asking', () => {
     expect(
       run([{ type: 'failed', job: 'job-1', error: 'interrupted' }], abandoned).error
     ).toBeNull();
-    // A new question's job is followed instead.
+
     const next = run(
       [
         { type: 'asked', id: 'q2', text: 'Again' },
@@ -201,7 +201,7 @@ describe('a proposal', () => {
       unfinished: ['production, step 1: Fill in “service_name”.'],
       applied: false,
     });
-    // Once applied it says so, and a block already on screen as proposed is not listed again.
+
     const applied = run([{ type: 'applied', id: 'a1' }], state);
     expect(proposalCard(applied, applied.messages[1], proposed, (k) => k)).toMatchObject({
       applied: true,
@@ -302,7 +302,7 @@ describe('a pipeline written by hand: the conversation is about its file', () =>
       text: 'It now runs on pull requests as well.',
       file: { summary: 'Adds the pull_request trigger.', name: 'ci.yml', text: edited },
     });
-    // An answer in words alone carries none.
+
     const words = run(
       [{ type: 'answered', id: 'a1', job: 'job-1', answer: answer({ proposal: null }) }],
       asked
@@ -320,7 +320,7 @@ describe('a pipeline written by hand: the conversation is about its file', () =>
     });
     const applied = run([{ type: 'applied', id: 'a1' }], answered);
     expect(fileCard(applied, applied.messages[1])?.applied).toBe(true);
-    // The person's own turn has no file.
+
     expect(fileCard(answered, answered.messages[0])).toBeNull();
   });
 
@@ -359,7 +359,7 @@ describe('a pipeline written by hand: the conversation is about its file', () =>
     const applied = run([{ type: 'applied', id: 'a1' }], answered);
     const after = askFileRequest(applied, { name: 'ci.yml', text: edited });
     expect(after.conversation[1].text).toContain('The person put it in the editor.)');
-    // And the file it is asked about is the one now in the editor.
+
     expect(after.file.text).toBe(edited);
   });
 });

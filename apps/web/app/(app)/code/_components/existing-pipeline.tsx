@@ -1,18 +1,8 @@
 'use client';
 
 /**
- * A branch's pipeline that was not built here — a
- * `bitbucket-pipelines.yml` or GitHub workflows written in another editor,
- * or before the space came to Renkei — as the Pipeline tab opens on it
- * (pipeline-builder.tsx decides when; existing-pipeline.model.ts holds
- * what this shows and sends).
- *
- * The file as it is on the branch, read with the person's own grant; an
- * editor that commits straight to the branch, by hand or with the
- * assistant's proposal put into it (the assistant in the dock works on
- * this file, as text); a block of YAML ready to copy into it, which lets
- * Renkei record its deployments; and, said plainly, what building
- * from blocks instead would do to the file.
+ * invariant: the file is read with the person's own grant, and the editor
+ * commits straight to the branch.
  */
 
 import { useEffect, type Dispatch } from 'react';
@@ -60,18 +50,14 @@ export default function ExistingPipeline({
   spaceId: string;
   host: ExistingHost;
   branch: string;
-  /** The environment the branch is assigned to. */
   environment: string;
   canEdit: boolean;
-  /** Build from blocks instead. */
   onBuild: () => void;
-  /** Open the assistant, which works on the file open here. */
   onAskAssistant: () => void;
 }) {
   const selected = state.selected;
   const url = selected ? fileUrl(host, spaceId, branch, selected) : null;
 
-  // The file open, as it is on the branch.
   useEffect(() => {
     if (!selected || !url) return;
     let live = true;
@@ -119,12 +105,12 @@ export default function ExistingPipeline({
     dispatch({ type: 'reportRead', step: result.data });
   };
 
-  // The block is there to copy as soon as the file is: preparing it also
+  // why: the block is there to copy as soon as the file is. Preparing it also
   // tells Renkei which repository's reports are this space's.
   const wanted = canEdit && !state.report && !state.reportBusy && !state.reportError;
   useEffect(() => {
     if (wanted) void takeReportStep();
-    // Asked once, when first wanted.
+    // why: asked once, when first wanted.
   }, [wanted]);
 
   const copy = async (text: string) => {
@@ -132,7 +118,7 @@ export default function ExistingPipeline({
       await navigator.clipboard.writeText(text);
       dispatch({ type: 'copied' });
     } catch {
-      // No clipboard here: the text is on screen to select.
+      // why: no clipboard here; the text is on screen to select.
     }
   };
 

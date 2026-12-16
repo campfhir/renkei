@@ -1,11 +1,3 @@
-/**
- * The admin's list of remote MCP servers (GET/POST /api/admin/mcp-servers,
- * DELETE …/[serverId]), on a test database: what mcp-servers.spec.ts used
- * to check by filling the /admin/mcp form — a server on the legacy SSE
- * transport and an open one (no sign-in) are kept as added and listed back
- * with their transport, sign-in, tool prefix and context, never a secret.
- */
-
 jest.mock('@/lib/access', () => ({
   ROLE_OPERATOR: 'renkei-operator',
   checkAccess: jest.fn(),

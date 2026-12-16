@@ -34,23 +34,23 @@ export interface ToolSetupHandle {
   state: ToolSetupState;
   dispatch: (action: ToolSetupAction) => void;
   /**
-   * Saves which tools are off, given the boxes the form just saved as its
-   * ceiling. Answers why it did not go through, or null.
+   * invariant: called with the boxes the form just saved as its ceiling.
+   * Answers why it did not go through, or null.
    */
   save: (checked: ReadonlySet<string>) => Promise<string | null>;
-  /** The tools that are not on, given the form's ticked boxes; null until the tools are read. */
+  /** invariant: null until the tools are read. */
   disabled: (checked: ReadonlySet<string>) => string[] | null;
 }
 
 /**
- * A registration's tools, read once, and the save of which are off — the
- * calls behind <ToolSetup>. The form keeps its ticked boxes and its own
- * save; it calls `save` here once that went through.
+ * invariant: the form keeps its ticked boxes and its own save, and calls
+ * `save` here once that went through.
  *
- * Where one registration holds several instances, each with tools of its
- * own switched off (a Salesforce org), the form passes that instance's
- * list as `ofInstance` and saves `disabled(checked)` with the instance
- * itself: nothing is read from or written to the organization-wide list.
+ * invariant: where one registration holds several instances, each with
+ * tools of its own switched off (a Salesforce org), the form passes that
+ * instance's list as `ofInstance` and saves `disabled(checked)` with the
+ * instance itself: nothing is read from or written to the
+ * organization-wide list.
  */
 export function useToolSetup(
   configKey: ToolSetupKey,
@@ -86,7 +86,7 @@ export function useToolSetup(
     return () => {
       cancelled = true;
     };
-    // The instance's list is read once, with the tools: later picks are the page's.
+    // why: the instance's list is read once, with the tools: later picks are the page's.
   }, [url, spec]);
 
   const { tools, off } = state;
@@ -117,10 +117,9 @@ const sectionHead =
   'flex flex-wrap items-center gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-800';
 const quiet = 'text-sm text-gray-600 dark:text-gray-400';
 const boxClass = 'h-5 w-5 flex-none';
-/** Past this many tools a group starts folded, so the page opens on its headings. */
+/** why: past this many tools a group starts folded, so the page opens on its headings. */
 const FOLD_OVER = 30;
 
-/** A group's box: ticked when all its tools are on, a dash when only some are. */
 function GroupBox({
   id,
   group,
@@ -147,12 +146,9 @@ function GroupBox({
 }
 
 /**
- * A registration's setup by tool, where a form used to list its
- * capability boxes: the admin ticks the tools people may be offered, and
- * the page says which scopes that takes at the provider. Ticking a tool
- * ticks the boxes it stands on in the form (`checked`, `onToggle` — the
- * form still saves the ceiling from them); a tool left off is offered to
- * nobody. The rules are tool-setup.model.ts.
+ * invariant: ticking a tool ticks the boxes it stands on in the form
+ * (`checked`, `onToggle`), and the form still saves the ceiling from them. A
+ * tool left off is offered to nobody.
  */
 export function ToolSetup({
   setup,
@@ -163,7 +159,7 @@ export function ToolSetup({
   setup: ToolSetupHandle;
   checked: ReadonlySet<string>;
   onToggle: (optionId: string, on: boolean) => void;
-  /** The ceiling as last saved, to say which scopes are no longer needed. */
+  /** why: the ceiling as last saved, to say which scopes are no longer needed. */
   storedCeiling?: string | null;
 }) {
   const { spec, state, dispatch } = setup;
@@ -172,7 +168,7 @@ export function ToolSetup({
   const { tools } = state;
 
   if (!tools) {
-    // Without the tools the boxes are still the ceiling: the form stays usable.
+    // why: without the tools the boxes are still the ceiling, so the form stays usable.
     return state.error ? (
       <div className="space-y-3">
         <Notice tone="warning">

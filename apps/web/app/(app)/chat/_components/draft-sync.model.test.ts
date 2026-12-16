@@ -1,9 +1,3 @@
-/**
- * When the composer's unsent text is saved (draft-sync.model.ts).
- * chat-draft.spec.ts keeps that a draft really reaches the server and comes
- * back on reload and on another device, and that clearing removes it.
- */
-
 import { initialDraftSync, saveAnswered, saveRequested, saveTiming } from './draft-sync.model';
 
 describe('when a draft is saved', () => {

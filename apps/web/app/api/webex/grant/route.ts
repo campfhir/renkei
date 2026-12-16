@@ -1,7 +1,6 @@
 /**
- * Disconnect the caller's own WebEx user grant. Subject-scoped: the session
- * decides whose grant dies, never a parameter — one user cannot revoke
- * another's authorization from here.
+ * security: the session decides whose grant dies, never a parameter, so one
+ * user cannot revoke another's authorization from here.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -28,7 +27,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: 'Nothing to disconnect' });
   }
 
-  // WebEx offers no revocation endpoint for a user token; the delegate
+  // vendor: WebEx offers no revocation endpoint for a user token; the delegate
   // deletes the grant and the token expires on its own.
   const deleted = await delegateGrants().delete({
     provider: WEBEX_USER,

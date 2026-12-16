@@ -1,8 +1,8 @@
 /**
- * What a chat has going on in the background (lib/chat/background.ts):
- * its background sub-agents and its sleep, for the indicator above the
- * message box, which asks every few seconds while there is something to
- * show. Anyone who may read the chat may read it.
+ * why: the indicator above the message box asks every few seconds while
+ * there is something to show.
+ *
+ * security: anyone who may read the chat may read it.
  */
 
 import type { NextRequest } from 'next/server';

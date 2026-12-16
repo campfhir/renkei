@@ -4,22 +4,23 @@ import { checkInboundLimit } from '@/lib/inbound-rate-limit';
 import { logger } from '@/lib/logger';
 
 /**
- * Where a browser sends Content-Security-Policy violation reports
- * (lib/security-headers.ts names it as the policy's `report-uri` and as the
- * `csp` Reporting-Endpoints entry). The policy is report-only until its
- * reports say what the real surface is, and a policy that reports nowhere
- * says nothing.
+ * why: the policy is report-only until its reports say what the real surface
+ * is, and a policy that reports nowhere says nothing. lib/security-headers.ts
+ * names this route as the `report-uri` and as the `csp` Reporting-Endpoints
+ * entry.
  *
- * Unauthenticated by nature — the browser sends it with no credentials — so
- * it does the least it can: read a bounded body, keep the few fields that
- * name the directive and the blocked resource's origin (never a full URL,
- * whose query could carry anything), log them, and answer 204. A flood is
- * throttled like every other unauthenticated endpoint.
+ * security: unauthenticated by nature, since the browser sends a report with
+ * no credentials. So it reads a bounded body, keeps only the directive and
+ * the blocked resource's origin (never a full URL, whose query could carry
+ * anything), and is throttled like every other unauthenticated endpoint.
  */
 
 const MAX_BODY_BYTES = 16 * 1024;
 
-/** The origin of a URL, or the keyword a report uses instead ("inline", "eval"); nothing else. */
+/**
+ * vendor: a report names some blocked resources by a keyword ("inline",
+ * "eval") instead of a URL.
+ */
 function originOf(value: unknown): string | undefined {
   if (typeof value !== 'string' || !value) return undefined;
   try {
@@ -29,7 +30,10 @@ function originOf(value: unknown): string | undefined {
   }
 }
 
-/** Both report formats: the legacy `{ "csp-report": {…} }` and Reporting API `[{ type, body }]`. */
+/**
+ * vendor: browsers send two formats, the legacy `{ "csp-report": {…} }` and
+ * the Reporting API's `[{ type, body }]`.
+ */
 function violationsOf(body: unknown): Record<string, unknown>[] {
   if (Array.isArray(body)) {
     return body.flatMap((entry) =>

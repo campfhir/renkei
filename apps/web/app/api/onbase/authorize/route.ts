@@ -1,21 +1,16 @@
 /**
- * Start an OnBase user-grant flow: "let Renkei read and file documents as
- * me." Authorization Code with PKCE (S256) against the customer's own
- * Hyland IdP — the grant type Hyland's documentation recommends for
- * anything a user logs into.
+ * vendor: Authorization Code with PKCE (S256) is the grant type Hyland's
+ * documentation recommends for anything a user logs into. The authorization
+ * endpoint is not a constant: it comes from OIDC discovery, fetched live
+ * through the OnBase worker, because the customer's own Hyland IdP usually
+ * lives on a private network the web app must not dial. The user's browser can
+ * reach the IdP, which lives on the same network, so the redirect works even
+ * though this server could never fetch that URL itself. The IdP exposes one
+ * opaque API scope (the configured scope name), plus openid for identity and
+ * offline_access for a refresh token, so there is no scope picker.
  *
- * Two things distinguish this from the SaaS authorize routes. The
- * authorization endpoint is not a constant: it comes from OIDC discovery,
- * fetched live through the OnBase worker (the IdP usually lives on a
- * private network the web app must not dial). And the flow carries a PKCE
- * code_verifier, stored on the single-use state row so the shared callback
- * can present it at the token endpoint. The USER'S BROWSER can reach the
- * IdP — it lives on the same network — so the redirect works even though
- * this server could never fetch that URL itself.
- *
- * There is no scope picker: the IdP exposes one opaque API scope (the
- * configured scope name), plus openid for identity and offline_access for
- * a refresh token.
+ * invariant: the PKCE code_verifier rides the single-use state row, so the
+ * shared callback can present it at the token endpoint.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,8 +25,8 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // The resulting grant is bound to whoever completes this flow, so the
-  // caller must already be signed in.
+  // security: the resulting grant is bound to whoever completes this flow, so
+  // the caller must already be signed in.
   const session = await getSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
@@ -60,9 +55,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Live discovery through the worker — no cached endpoint in settings, so
-  // a stale URL cannot outlive the IdP that issued it. The worker holds its
-  // own short cache.
+  // why: live discovery through the worker, with no cached endpoint in
+  // settings, so a stale URL cannot outlive the IdP that issued it. The worker
+  // holds its own short cache.
   const discovered = await obDiscover({});
   if (!discovered.ok) {
     const failure = onbaseClientFailure(discovered.err);
@@ -87,8 +82,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // PKCE (RFC 7636): S256 challenge derived from a 32-byte verifier. The
-  // verifier survives the redirect on the state row, never in the URL.
+  // security: PKCE (RFC 7636), an S256 challenge derived from a 32-byte
+  // verifier. The verifier survives the redirect on the state row, never in the
+  // URL.
   const codeVerifier = randomBytes(32).toString('base64url');
   const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
   const scopes = onbaseAuthorizeScopes(app);
@@ -124,6 +120,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       clientId: app.clientId,
     }
   );
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

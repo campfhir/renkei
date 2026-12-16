@@ -1,6 +1,5 @@
 import { PageSkeleton, Skeleton, SkeletonRows } from '@/components/skeleton';
 
-/** Notifications: a day heading, then its rows; twice. */
 export default function NotificationsLoading() {
   return (
     <PageSkeleton label="Loading notifications…">

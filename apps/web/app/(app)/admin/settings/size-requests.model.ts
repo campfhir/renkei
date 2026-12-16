@@ -1,16 +1,12 @@
 /**
- * The admin's "Checkout size requests" list on Settings (size-requests.tsx):
- * which requests wait and which were recently decided, what one row's
- * Approve and Deny send, and what a refusal leaves on the row. The
- * component makes the POST and refreshes the page; this is tested in
- * size-requests.model.test.ts. The server's side (only a pending request
- * is decided, an approval within 1–64 GB) is route tests beside
- * app/api/admin/sandbox-size-requests/[id].
+ * invariant: the server decides only a pending request, and approves only
+ * within 1–64 GB (route tests beside
+ * app/api/admin/sandbox-size-requests/[id]).
  */
 
 export const GB = 1_073_741_824;
 
-/** A byte count as the list says it: "24 GB", "1.5 GB". */
+/** example: "24 GB", "1.5 GB". */
 export function gbText(bytes: number): string {
   const n = bytes / GB;
   return `${Number.isInteger(n) ? n : n.toFixed(1)} GB`;
@@ -24,7 +20,10 @@ export interface ListedRequest {
   decisionNote: string | null;
 }
 
-/** The waiting requests, and the ten most recently decided (the server lists pending first, then newest). */
+/**
+ * invariant: the server lists pending first, then newest, so the decided ones
+ * kept are the ten most recent.
+ */
 export function partitionRequests<T extends ListedRequest>(
   requests: T[]
 ): { pending: T[]; decided: T[] } {
@@ -34,7 +33,7 @@ export function partitionRequests<T extends ListedRequest>(
   };
 }
 
-/** One decided request, as its line says it: "Monorepo — 20 GB approved (note)". */
+/** example: "Monorepo — 20 GB approved (note)". */
 export function decidedLine(request: ListedRequest): string {
   return `${request.spaceName} — ${gbText(request.requestedBytes)} ${request.status}${
     request.decisionNote ? ` (${request.decisionNote})` : ''
@@ -42,7 +41,7 @@ export function decidedLine(request: ListedRequest): string {
 }
 
 export interface RowState {
-  /** "Approve up to (GB)": what was asked, until the admin changes it. */
+  /** invariant: what was asked, until the admin changes it. */
   approveGb: number;
   note: string;
   busy: boolean;
@@ -79,7 +78,7 @@ export type DecisionBody =
   | { decision: 'approved'; note: string; approvedBytes: number }
   | { decision: 'denied'; note: string };
 
-/** What Approve or Deny sends: an approval carries the size, a denial only the note. */
+/** invariant: an approval carries the size, a denial only the note. */
 export function decisionBody(state: RowState, decision: 'approved' | 'denied'): DecisionBody {
   return decision === 'approved'
     ? { decision, note: state.note, approvedBytes: state.approveGb * GB }

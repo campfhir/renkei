@@ -1,8 +1,6 @@
 /**
- * Finish a slot's file sent in parts: with every part in, the file is
- * the person's artifact and its copy to the slot's destination starts in
- * the background. Answered as the one-request path answers: `ok` and a
- * `detail` in words.
+ * invariant: answered as the one-request path answers: `ok` and a `detail` in
+ * words.
  */
 
 import type { NextRequest } from 'next/server';
@@ -22,7 +20,7 @@ export async function POST(
   const finished = await finishSlotUpload(slotId, bearerOf(request));
   if (!finished.ok) return refusalResponse(finished.refusal);
   const { stored } = finished.val;
-  // The summary and keywords for the search index, asked for after the reply.
+
   deferDigest(stored.row.ownerSubject, [stored.row], after);
   return NextResponse.json(
     { ok: finished.val.ok, detail: finished.val.detail, transfer: finished.val.transfer },

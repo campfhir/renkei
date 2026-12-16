@@ -1,7 +1,6 @@
 /**
- * "Load more" at the bottom of the sidebar's chat list: the next page of
- * the viewer's own chats older than `?before=`, the cursor the initial
- * sidebar load (or the previous page) handed back.
+ * invariant: `?before=` is the cursor the initial sidebar load, or the
+ * previous page, handed back. The page holds only the viewer's own chats.
  */
 
 import type { NextRequest } from 'next/server';

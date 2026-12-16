@@ -1,12 +1,11 @@
 /**
- * Reachability test for the OnBase Administration configuration —
- * operator-gated, and it tests the UNSAVED form payload, falling back to
- * the stored row for anything the body omits: the admin is testing what
- * they are ABOUT to save, not what was saved last. The actual dialing
- * happens in the OnBase worker (`connector: 'onbase-admin'` picks the
- * Administration API's probe path and config row there, not the Document
- * API's); a failed test is a successful request, so failures come back as
- * ok:false fields at HTTP 200.
+ * why: tests the unsaved form payload, falling back to the stored row for
+ * anything the body omits: the admin is testing what they are about to save,
+ * not what was saved last. A failed test is a successful request, so failures
+ * come back as ok:false fields at HTTP 200.
+ *
+ * invariant: `connector: 'onbase-admin'` picks the Administration API's probe
+ * path and config row in the OnBase worker, not the Document API's.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -12,18 +12,13 @@ import {
 } from '@/lib/atlassian-scopes';
 
 /**
- * The user's Jira grant: status, connect, disconnect. Disconnecting talks to
- * the existing /api/mcp/grant route.
+ * why: before connecting, the person may narrow the org's scope ceiling. The
+ * authorize route enforces the subset server-side; this picker is the UI
+ * over that rule.
  *
- * Before connecting, the user may narrow the org's scope ceiling — hide the
- * capabilities they don't want Renkei to have. The authorize route enforces
- * the subset server-side; this picker is the honest UI over that rule.
- *
- * Connection state arrives as a prop from the page, same as its JSM,
- * Confluence and Bitbucket siblings — this used to probe
- * `/api/mcp/status` client-side on mount instead (a "Checking…"
- * flicker on every load for data the page already had from the same
- * `provider_grants` row it reads for the other three products).
+ * why: connection state arrives as a prop from the page. It used to probe
+ * `/api/mcp/status` client-side on mount, a "Checking…" flicker on every
+ * load for data the page already had from the same `provider_grants` row.
  */
 export default function JiraConnector({
   connected,
@@ -33,9 +28,8 @@ export default function JiraConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/mcp/authorize`;
@@ -66,9 +60,8 @@ export default function JiraConnector({
           connectLabel="Connect Jira"
           scopesAnchor="jira-scopes"
           connectAnchor="jira-connect"
-          // Some checkbox combinations ask for more than Atlassian's consent
-          // address can carry: warn before the person finds out as a
-          // CloudFront error page.
+          // vendor: some checkbox combinations ask for more than Atlassian's consent
+          // address can carry, and the person finds out as a CloudFront error page.
           urlBudget={{
             ...ATLASSIAN_CONSENT_BUDGET,
             message: (
@@ -117,7 +110,6 @@ export default function JiraConnector({
   );
 }
 
-/** Jira added by the person where the organization has not set it up: the row says so. */
 export function JiraNotEnabled() {
   return (
     <ConnectorShell anchor="card-jira">

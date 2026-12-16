@@ -1,10 +1,8 @@
 /**
- * A chat whose reply holds Jira preview cards (MCP Apps widgets,
- * lib/mcp-tools/widgets.ts), made the way a person's assistant makes one:
- * Jira connected for the person (connectJira, ./connectors.ts), then a real turn on the
- * stand-in model whose prompt scripts `jira_create_issue_preview` — a
- * preview reaches no vendor, so the card's tool result is the app's own.
- * Its `previewId`s are read back from the chat as the page reads it.
+ * why: a preview reaches no vendor, so the card's tool result is the app's
+ * own: a real turn on the stand-in model whose prompt scripts
+ * `jira_create_issue_preview`, with Jira connected for the person
+ * (connectJira, ./connectors.ts).
  */
 
 import { expect, type Page } from '@playwright/test';
@@ -25,8 +23,8 @@ export const preview = (input: Record<string, unknown>) => ({
 });
 
 /**
- * A chat whose first reply calls the previews in `steps[0]`, allowed once
- * as the person would; answers its id and each card's previewId in order.
+ * invariant: the previews are the calls in `steps[0]`, allowed once as the
+ * person would; the previewIds are answered in the cards' order.
  */
 export async function previewChat(
   page: Page,
@@ -61,7 +59,6 @@ export async function previewChat(
   return { chatId, previewIds };
 }
 
-/** The chat's turns so far, counted off its messages, and whether one is running. */
 export async function turnsOf(
   page: Page,
   chatId: string

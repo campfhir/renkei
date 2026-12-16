@@ -1,12 +1,7 @@
 /**
- * Enrollment: the browser generated the person's user key, keypair and
- * automation key, wrapped the private and automation keys under the user
- * key, and sealed the user key (session) and the automation key
- * (automation) to every live delegate instance. This route hands all of
- * that to the delegate, which checks it against the delegation sealed to
- * itself, moves the person's rows from a pre-enrollment key if they had
- * one, and records it. No key passes through here in the clear: public
- * key, wrappings and sealed boxes only.
+ * security: no key passes through here in the clear: public key, wrappings
+ * and sealed boxes only. The delegate checks them against the delegation
+ * sealed to itself before it records anything.
  */
 
 import type { NextRequest } from 'next/server';

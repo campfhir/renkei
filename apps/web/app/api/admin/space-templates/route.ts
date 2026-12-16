@@ -1,8 +1,6 @@
 /**
- * The org's own code-space templates (code_space_templates) —
- * operator-only to write; the built-ins are shipped in code and are
- * listed here too (read-only) so the admin page can show the whole
- * catalog in one place.
+ * why: the built-ins are shipped in code and are listed here too, read-only,
+ * so the admin page can show the whole catalog in one place.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

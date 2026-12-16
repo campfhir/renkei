@@ -1,18 +1,5 @@
 'use client';
 
-/**
- * The two searchable pickers of the voice settings — the language, and
- * the voice — shared by the composer's speaker menu (small) and the
- * Preferences page (full size). Each is one combobox: a button showing
- * the choice, and under it a search box over a grouped list. Languages
- * group their regions ("English" → British, American, Australian…), with
- * the person's own language first; voices group under language and
- * region, the chosen language first, each row with the vendor's word on
- * the voice and a play button to hear it say a sentence in its language.
- * Typing searches all of it at once: a name, a country, "Deutsch", a word
- * like "warm" from a description.
- */
-
 import { useCallback, useEffect, useId, useMemo, useReducer, useRef, type ReactNode } from 'react';
 import type { VoiceInfo } from '@renkei/voice';
 import { Icon, ICONS } from '@/components/icons';
@@ -43,16 +30,16 @@ import { badgeToneClass, fieldClass } from '@renkei/ui';
 export type PickerSize = 'sm' | 'md';
 
 interface ComboboxProps<T> {
-  /** For the button's label and the list's; also what a screen reader calls it. */
+  /** invariant: the button's label and the list's, and what a screen reader calls it. */
   label: string;
-  /** What the button shows: the current choice. */
+
   display: ReactNode;
   groups: Group<T>[];
   keyOf: (item: T) => string;
   selectedKey: string | null;
   matches: (item: T, query: string) => boolean;
   renderItem: (item: T, active: boolean) => ReactNode;
-  /** A control at the row's end that is not the choice — the play button. */
+  /** invariant: a control at the row's end that is not the choice (the play button). */
   trailing?: (item: T, active: boolean) => ReactNode;
   onSelect: (item: T) => void;
   placeholder: string;
@@ -85,8 +72,8 @@ function Combobox<T>({
   const shown = useMemo(() => shownGroups(groups, matches, query), [groups, matches, query]);
   const flat = useMemo(() => flatItems(shown), [shown]);
 
-  // Opening: the search box takes the keyboard, and the choice is the
-  // active row, so Enter keeps it and the list is scrolled to it.
+  // why: on opening the choice is the active row, so Enter keeps it and the
+  // list is scrolled to it.
   const openList = () =>
     dispatch({ type: 'open', selectedIndex: selectedIndex(groups, keyOf, selectedKey) });
   useEffect(() => {
@@ -156,9 +143,11 @@ function Combobox<T>({
                   const item = flat[active];
                   if (item !== undefined) choose(item);
                 } else if (event.key === 'Escape') {
-                  // Only the picker closes; the menu around it stays open.
-                  // Its dismiss listener sits on document, the same node
-                  // React's own do under the app router, so only an
+                  // why: only the picker closes; the menu around it stays
+                  // open.
+                  //
+                  // vendor: the menu's dismiss listener sits on document, the
+                  // same node React's own do under the app router, so only an
                   // immediate stop keeps the key from reaching it.
                   event.preventDefault();
                   event.nativeEvent.stopImmediatePropagation();
@@ -210,12 +199,14 @@ function Combobox<T>({
                           isActive ? 'bg-blue-600 text-white' : 'text-gray-800 dark:text-gray-200'
                         }`}
                       >
-                        {/* mousedown, not click: the search box keeps focus. Stopped
-                            immediately, not just prevented from bubbling further: an
-                            ancestor menu's own dismiss-on-outside-click listener sits on
-                            the same document node React's does (see the Escape handling
-                            above), so a plain stopPropagation still lets it run and close
-                            the menu this picker lives in. */}
+                        {/* why: mousedown, not click, so the search box
+                            keeps focus. Stopped immediately, not just kept
+                            from bubbling: an ancestor menu's
+                            dismiss-on-outside-click listener sits on the
+                            same document node React's does (see the Escape
+                            handling above), so a plain stopPropagation
+                            still lets it run and close the menu this picker
+                            lives in. */}
                         <button
                           type="button"
                           tabIndex={-1}
@@ -257,9 +248,8 @@ export function LanguagePicker({
   size,
   disabled,
 }: {
-  /** Every locale on offer — the voices' and the defaults. */
   locales: string[];
-  /** The chosen locale, resolved (never null). */
+  /** invariant: resolved, never null. */
   value: string;
   defaultLocale: string;
   onChange: (locale: string) => void;
@@ -321,15 +311,15 @@ export function VoicePicker({
   disabled,
 }: {
   voices: VoiceInfo[];
-  /** The chosen voice id; null is the org's default. */
+  /** invariant: a voice id; null is the org's default. */
   value: string | null;
   defaultVoice: string;
-  /** The chosen language: its voices lead the list. */
+  /** invariant: the chosen language; its voices lead the list. */
   locale: string;
   onChange: (voice: VoiceInfo | null) => void;
-  /** The voice being played right now, if any; its play button shows Stop. */
+  /** invariant: the id of the voice being played right now, if any; its play button shows Stop. */
   previewing: string | null;
-  /** Play (or stop) a voice's sample sentence. */
+
   onPreview: (voice: VoiceInfo) => void;
   size: PickerSize;
   disabled?: boolean;

@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonCards } from '@/components/skeleton';
 
-/** One run: its steps, each a card of output. */
 export default function AgentsAgentidRunsRunidLoading() {
   return (
     <PageSkeleton label="Loading task…" back>

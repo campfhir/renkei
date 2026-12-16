@@ -1,9 +1,6 @@
 /**
- * One batch-job schedule: read, edit (name/source folder/recurrence/enabled),
- * or delete — session-scoped like the collection route (batch-job-schedules/route.ts).
- *
- * next_run_at is recomputed server-side whenever the recurrence changes or a
- * disabled schedule is re-enabled — the client only ever sends a
+ * invariant: next_run_at is recomputed server-side whenever the recurrence
+ * changes or a disabled schedule is re-enabled. The client only ever sends a
  * ScheduleConfig, never a timestamp.
  */
 
@@ -84,7 +81,7 @@ export async function PUT(
     updates.name = name;
   }
 
-  // The config is replaced wholesale, so any one of its fields arriving
+  // why: the config is replaced wholesale, so any one of its fields arriving
   // means the whole shape must be present and valid.
   const changingConfig =
     body.shareId !== undefined ||
@@ -142,8 +139,8 @@ export async function PUT(
     if (!parsed)
       return NextResponse.json({ error: 'scheduleConfig is malformed' }, { status: 400 });
     newScheduleConfig = parsed;
-    // See the collection route's own comment: the store stays
-    // dependency-light and just wants a JSON-safe Record.
+    // why: the store stays dependency-light and wants only a JSON-safe Record,
+    // as in the collection route.
     const parsedRecord: Record<string, unknown> = { ...parsed };
     updates.scheduleConfig = parsedRecord;
   }
@@ -155,8 +152,8 @@ export async function PUT(
     updates.enabled = body.enabled;
   }
 
-  // Recompute next_run_at whenever the recurrence changed, or a disabled
-  // schedule is being re-enabled (its stored next_run_at may be stale).
+  // why: a disabled schedule's stored next_run_at may be stale, so
+  // re-enabling recomputes it as a changed recurrence does.
   const reEnabling = updates.enabled === true && !existing.enabled;
   if (newScheduleConfig || reEnabling) {
     const effectiveConfig = newScheduleConfig ?? parseScheduleConfig(existing.schedule_config);

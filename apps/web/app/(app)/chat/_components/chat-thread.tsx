@@ -1,25 +1,18 @@
 'use client';
 
 /**
- * The thread: header, messages, composer — and the stream that keeps it
- * moving. State is the reducer in lib/chat/stream-events.ts fed by one
- * EventSource per running turn; the browser handles reconnects (and
- * resends Last-Event-ID) itself, and we close the source ourselves the
- * moment a turn_end arrives because a server-closed EventSource would
- * otherwise reconnect forever.
+ * vendor: the browser reconnects an EventSource itself (and resends
+ * Last-Event-ID), and would reconnect a server-closed one forever, so the
+ * page closes the source the moment a turn_end arrives.
  *
- * A chat exists before this mounts — "+ New" creates an empty one and
- * lands on its address — so the first Send is a turn like any other: no
+ * why: a chat exists before this mounts ("+ New" creates an empty one and
+ * lands on its address), so the first Send is a turn like any other: no
  * address change, no reload, nothing lost mid-reply.
  *
- * In a code space's chat the page also holds the **code pane**
- * (code/_components/code-pane.tsx): beside the chat, about 70% of the
- * main column with a drag handle between and the ratio remembered, when
- * the column is wide enough; under the title bar as the Code tab of a
- * Chat | Code switch when it is not. Both are decided by the column's
- * measured width, never the window's, so a laptop with the app menu open
- * gets the tabs too. The pane's state lives here (use-code-pane.ts) so it
- * survives the move between the two.
+ * why: the code pane sits beside the chat or under a Chat | Code switch by
+ * the column's measured width, never the window's, so a laptop with the app
+ * menu open gets the tabs too. The pane's state lives here
+ * (use-code-pane.ts) so it survives the move between the two.
  */
 
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react';
@@ -143,17 +136,18 @@ interface ThreadProps {
   initialChat: ChatView;
   initialMessages: ChatMessageView[];
   models: ModelOption[];
-  /** The org has file storage; without it the composer offers no uploads. */
+  /** invariant: false when the org has no file storage; the composer then offers no uploads. */
   uploadsEnabled: boolean;
-  /** More files than this in one chat is a mass upload: the composer warns first. */
+  /**
+   * invariant: more files than this in one chat is a mass upload, and the composer warns first.
+   */
   massUploadThreshold: number;
-  /** The org has a voice service, and how this person has it set; null shows nothing about voice. */
+  /** invariant: null shows nothing about voice. */
   voice: VoiceAvailability | null;
-  /** Address the first message to this agent (an agent's "Ask in a chat", `?agent=`). */
+
   addressAgentId?: string | null;
 }
 
-/** A code space's page lives under Code; a chat space's under Chat. */
 function spaceHref(spaceId: string, kind: 'chat' | 'code' | null): string {
   return kind === 'code' ? `/code/${spaceId}` : `/spaces/${spaceId}`;
 }
@@ -162,21 +156,20 @@ function parseEvent(data: string): ChatStreamEvent | null {
   try {
     const parsed: unknown = JSON.parse(data);
     if (typeof parsed === 'object' && parsed !== null && 'type' in parsed) {
-      // The server built this from the same union; a malformed frame is
+      // why: the server built this from the same union; a malformed frame is
       // dropped by the reducer's exhaustive switch returning state as-is.
       return JSON.parse(data);
     }
   } catch (error) {
     clientLogger.warn('chat/stream', 'malformed stream frame', error);
-    // Ignored: the next frame or the safety-net snapshot corrects the view.
+    // why: ignored, because the next frame or the safety-net snapshot corrects the view.
   }
   return null;
 }
 
-/** How often a chat suspended on its tasks, or watching a pull request, looks for the turn that wakes it. */
+/** invariant: also how often a chat watching a pull request looks for the turn that wakes it. */
 const TASK_WAKE_POLL_MS = 5_000;
 
-/** The chat pane keeps its compact title bar under this width. */
 const COMPACT_MAX_PX = 640;
 const PANE_OPEN_KEY = 'code-pane:open';
 const PANE_RATIO_KEY = 'code-pane:ratio';
@@ -191,7 +184,6 @@ function readRatio(): number {
   }
 }
 
-/** The files the chat's own tools wrote in this thread, for the commit dialog's tags. */
 function chatWrittenPaths(messages: ChatMessageView[]): Set<string> {
   const paths = new Set<string>();
   for (const message of messages) {
@@ -227,29 +219,28 @@ export default function ChatThread({
     initialChat.activeTurn?.status === 'running' ? initialChat.activeTurn.id : null
   );
   const [sending, setSending] = useState(false);
-  // The background indicator floats over the thread's foot: while it is
-  // drawn the thread leaves room for it and hands it "Jump to latest".
+  // why: the background indicator floats over the thread's foot, so while it
+  // is drawn the thread leaves room for it and hands it "Jump to latest".
   const [backgroundShown, setBackgroundShown] = useState(false);
   const [jumpOffered, setJumpOffered] = useState<JumpOffer>('none');
   const jumpToLatest = useRef<(() => void) | null>(null);
   const threadOverlay = useMemo(() => ({ onOffer: setJumpOffered, jump: jumpToLatest }), []);
-  // A question a chart or mockup in the thread offered, on its way to the message box.
+  // invariant: a question a chart or mockup in the thread offered, on its way to the message box.
   const [offered, setOffered] = useState<{ text: string } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [share, setShare] = useState(false);
   const [moving, setMoving] = useState(false);
-  // The task list (lib/chat/tasks/), opened from the More menu, and whether
-  // the chat's model is suspended on it: the thread then watches for the
-  // turn that wakes it, which no Send of this page started.
+  // why: while the chat's model is suspended on its task list
+  // (lib/chat/tasks/), the thread watches for the turn that wakes it, which
+  // no Send of this page started.
   const [tasksOpen, setTasksOpen] = useState(false);
   const [taskWait, setTaskWait] = useState(initialChat.taskWait === true);
-  // A pull request the chat watches wakes it the same way (code/pr-wakes.ts);
-  // the indicator above the message box says whether there is one.
+  // why: a pull request the chat watches wakes it the same way (code/pr-wakes.ts).
   const [watching, setWatching] = useState((initialChat.background?.watches.length ?? 0) > 0);
-  // The chat's `updatedAt` as this page last read it: a later one is a turn it missed.
+  // invariant: the chat's `updatedAt` as this page last read it; a later one
+  // is a turn it missed.
   const seenAt = useRef(initialChat.updatedAt);
-  // The send path's state (chat-thread.model.ts): the queue, the prompt
-  // being edited or resent, and the rename / delete / branch dialogs.
+
   const [sendState, sendDispatch] = useReducer(threadSendReducer, initialChat, initialThreadSend);
   const {
     queue,
@@ -260,8 +251,8 @@ export default function ChatThread({
     manageBusy,
     manageError,
   } = sendState;
-  // The roster, re-read when a turn ends or a send is refused: a turn can
-  // take the person to a token limit, and the picker should say so before
+  // why: the roster is re-read when a turn ends or a send is refused. A turn
+  // can take the person to a token limit, and the picker should say so before
   // they choose that model again.
   const [models, setModels] = useState(initialModels);
   const refreshModels = useCallback(async () => {
@@ -275,25 +266,22 @@ export default function ChatThread({
     initialChat.toolConfig?.connectors ?? null
   );
   const isOwner = chat.role === 'owner';
-  // A local code space's chat: the viewer's machine, null while it is
-  // not connected (undefined for any other chat). The chat's watch keeps
-  // it current; while it is away a Send waits in the queue.
+  // invariant: in a local code space's chat, null while the viewer's machine
+  // is not connected; undefined for any other chat. While it is away a Send
+  // waits in the queue.
   const [machine, setMachine] = useState<LocalMachine | undefined>(
     initialChat.local ? (initialChat.machine ?? null) : undefined
   );
-  // Agents in chat (lib/chat/agent-asks.ts): the owner of an ordinary chat
-  // or chat space's chat may hand one of their agents a task — `@` in the
-  // composer, a name in the empty chat, Reply on an agent's card. In a
-  // code space's chat the bot works on the space's files (`#` is a path's).
+  // invariant: only a chat's owner may hand one of their agents a task
+  // (lib/chat/agent-asks.ts). In a code space's chat the bot works on the
+  // space's files (`#` is a path's).
   const agentsOffered = isOwner;
   const [addressRequest, setAddressRequest] = useState<AddressRequest | null>(null);
   const addressAgent = useCallback((agent: AskableAgent) => {
     setAddressRequest((current) => ({ agent, nonce: (current?.nonce ?? 0) + 1 }));
   }, []);
   const running = activeTurnId !== null;
-  // The bots in this chat (chat-members.tsx): their faces in the header,
-  // and — when the chat is a conversation with one bot — who the composer
-  // keeps writing to.
+
   const chatMembers = useChatMembers({
     chatId: chat.id,
     spaceId: chat.spaceId,
@@ -310,7 +298,7 @@ export default function ChatThread({
     const bot = directWith(chatMembers.members, firstPrompt);
     return bot ? askableOf(bot) : null;
   }, [chatMembers.members, firstPrompt]);
-  // A chat can be made temporary only before its first message, and never in a space.
+  // invariant: a chat can be made temporary only before its first message, and never in a space.
   const temporaryOffered = !chat.spaceId && state.messages.length === 0 && !running;
   const wasRunning = useRef(running);
   useEffect(() => {
@@ -319,11 +307,10 @@ export default function ChatThread({
   }, [running, refreshModels]);
 
   /*
-    Voice, when the org has it: one speech queue for the thread (a reply
-    being read live, or a Listen button's), this person's preferences,
-    and whether the immersive voice conversation is open. With `voice`
-    null none of this renders and none of it runs.
-  */
+   * invariant: one speech queue for the thread, whether a reply is being read
+   * live or a Listen button asked. With `voice` null none of this renders and
+   * none of it runs.
+   */
   const [voicePrefs, setVoicePrefs] = useState<VoicePrefs>(
     voice?.prefs ?? {
       voice: null,
@@ -337,8 +324,8 @@ export default function ChatThread({
     }
   );
   const [voiceMode, setVoiceMode] = useState(false);
-  // This device's echo-cancellation choice: read once mounted (there is
-  // no storage on the server), written the moment it is changed.
+  // why: this device's echo-cancellation choice is read once mounted, because
+  // there is no storage on the server.
   const [echoCancellation, setEchoCancellationState] = useState(true);
   useEffect(() => {
     setEchoCancellationState(getEchoCancellation());
@@ -347,8 +334,7 @@ export default function ChatThread({
     setEchoCancellationState(on);
     setEchoCancellation(on);
   }, []);
-  // Likewise this device's microphone and speaker, where the browser
-  // lets a page choose; null is the system default.
+  // invariant: null is the system default.
   const [microphone, setMicrophoneState] = useState<string | null>(null);
   const [audioOutput, setAudioOutputState] = useState<string | null>(null);
   useEffect(() => {
@@ -368,7 +354,7 @@ export default function ChatThread({
     state: 'idle',
     owner: null,
   });
-  // Keyed on whether voice exists, never on the prop object: every
+  // why: keyed on whether voice exists, never on the prop object. Every
   // turn_end refreshes the page's server data, which hands this a new
   // `voice` object, and a queue rebuilt on that would fall silent in the
   // middle of the reply it was reading.
@@ -388,10 +374,12 @@ export default function ChatThread({
   useEffect(() => {
     speechQueue?.setOutputDevice(audioOutput);
   }, [speechQueue, audioOutput]);
-  // The language the person was last heard speaking, when detection is
-  // on: replies are read in it, in a voice that can, so a turn in Japanese
-  // after one in English is answered aloud in Japanese. It stands until
-  // the next utterance, or until the Language preference is changed.
+  // why: with detection on, replies are read in the language the person was
+  // last heard speaking, in a voice that can, so a turn in Japanese after one
+  // in English is answered aloud in Japanese.
+  //
+  // invariant: it stands until the next utterance, or until the Language
+  // preference is changed.
   const [heardLocale, setHeardLocale] = useState<string | null>(null);
   useEffect(() => {
     setHeardLocale(null);
@@ -412,8 +400,8 @@ export default function ChatThread({
     messages: state.messages,
     activeTurnId,
   });
-  // Voice settings changed outside this menu (the model, on the person's
-  // word; another tab): this copy is read again.
+  // why: voice settings can change outside this menu (the model, on the
+  // person's word; another tab), so this copy is read again.
   useEffect(() => {
     if (!voiceAvailable) return;
     return subscribePreferencesChanged(({ documents }) => {
@@ -425,15 +413,15 @@ export default function ChatThread({
   }, [voiceAvailable]);
   const changeVoicePrefs = useCallback(
     (next: VoicePrefs) => {
-      // Only what this menu changed: a field the Preferences page saved
-      // meanwhile stays as it saved it.
+      // why: only what this menu changed is sent, so a field the Preferences page
+      // saved meanwhile stays as it saved it.
       const patch = changedFields(voicePrefs, next);
       setVoicePrefs(next);
       if (Object.keys(patch).length > 0) void voiceClient.savePrefs(patch);
     },
     [voicePrefs]
   );
-  /** Read one earlier reply aloud, in pieces so the first is heard at once. */
+  /** why: in pieces, so the first is heard at once. */
   const listen = useCallback(
     (key: string, markdown: string) => {
       if (!speechQueue) return;
@@ -449,10 +437,10 @@ export default function ChatThread({
   const stopReading = useCallback(() => speechQueue?.stop(), [speechQueue]);
   const pauseReading = useCallback(() => speechQueue?.pause(), [speechQueue]);
   const resumeReading = useCallback(() => speechQueue?.resume(), [speechQueue]);
-  // Below `sm` the title bar keeps only Tools as a button of its own and
-  // folds the rest into an overflow menu, so the chat's name stays
-  // readable — measured on the chat's own column once it is there, since
-  // beside the code pane the column is far narrower than the window.
+  // why: below `sm` the title bar keeps only Tools as a button of its own and
+  // folds the rest into an overflow menu, so the chat's name stays readable.
+  // It is measured on the chat's own column once that is there, since beside
+  // the code pane the column is far narrower than the window.
   const mediaCompact = !useMediaQuery('(min-width: 640px)', true);
   const frameRef = useRef<HTMLDivElement>(null);
   const chatColumnRef = useRef<HTMLDivElement>(null);
@@ -461,8 +449,7 @@ export default function ChatThread({
   const compact = chatWidth !== null ? chatWidth < COMPACT_MAX_PX : mediaCompact;
   const touch = useMediaQuery('(pointer: coarse)');
   const lastPrompt = useRef<ComposerSubmit | null>(null);
-  // The code pane's layout: beside the chat, or the Code tab.
-  // A local code space has no checkout here: none of the code pane's
+  // why: a local code space has no checkout here, so none of the code pane's
   // panels; its pane is the folder on the person's machine instead.
   const codeSpaceId =
     chat.spaceKind === 'code' && !chat.local && chat.spaceId ? chat.spaceId : null;
@@ -473,14 +460,14 @@ export default function ChatThread({
   const [paneOpen, setPaneOpen] = useState(true);
   const [paneTab, setPaneTab] = useState<'chat' | 'code'>('chat');
   const [ratio, setRatio] = useState(DEFAULT_RATIO);
-  // The chat keeps its minimum width however the saved ratio and the window fall.
+  // invariant: the chat keeps its minimum width however the saved ratio and the window fall.
   const codeRatio = codeRatioFor(ratio, frameWidth);
   useEffect(() => {
     if (!paneSpaceId) return;
     try {
       setPaneOpen(localStorage.getItem(PANE_OPEN_KEY) !== 'closed');
     } catch {
-      // Left open.
+      // why: without storage the pane is left open.
     }
     setRatio(readRatio());
   }, [paneSpaceId]);
@@ -489,18 +476,18 @@ export default function ChatThread({
       try {
         localStorage.setItem(PANE_OPEN_KEY, open ? 'closed' : 'open');
       } catch {
-        // Not remembered, then.
+        // why: without storage the choice is not remembered.
       }
       return !open;
     });
   }, []);
   const paneVisible =
     paneSpaceId !== null && (paneMode === 'split' ? paneOpen : paneTab === 'code');
-  // Bumped when a turn ends: the checkout changed, so the pane reads again.
+  // why: a turn's end means the checkout changed, so the pane reads again.
   const [checkoutVersion, setCheckoutVersion] = useState(0);
   const bumpCheckout = useCallback(() => setCheckoutVersion((version) => version + 1), []);
-  // What the person did from the pane, for the transcript — held while a
-  // turn runs (the runner is the only writer then) and sent when it ends.
+  // why: notes of what the person did from the pane are held while a turn
+  // runs (the runner is the only writer then) and sent when it ends.
   const pendingNotes = useRef<ChatNote[]>([]);
   const runningRef = useRef(false);
   const postNote = useCallback(
@@ -529,8 +516,7 @@ export default function ChatThread({
     onNote: (note) => void postNote(note),
   });
   const chatPaths = useMemo(() => chatWrittenPaths(state.messages), [state.messages]);
-  // A local chat's folder, as its machine says: which machine and folder
-  // (over the pane's tree), and when to read it all again.
+
   const [watchedMachine, setWatchedMachine] = useState<WatchedMachine | null>(null);
   useEffect(() => {
     if (!localSpaceId || !isOwner) return;
@@ -551,7 +537,7 @@ export default function ChatThread({
     },
     [openPaneFile, paneMode, paneOpen, togglePane]
   );
-  // A file named in a reply (markdown.tsx's MarkdownLink) opens at its place.
+
   const openFileLink = useCallback(
     (link: FileLink) => {
       openPaneFile(
@@ -566,12 +552,12 @@ export default function ChatThread({
     [openPaneFile, paneMode, paneOpen, togglePane]
   );
 
-  // The menu's chat list is the layout's server data, and "+ New" made
-  // this chat before anything was said in it: the first turn's start
-  // re-reads the list so the chat is in the menu while its reply is still
-  // coming (menuRefreshOnTurnStart says when). Counted here, not off
-  // `state.messages`: by the time the turn's id is set, the optimistic
-  // prompt row is already in the thread.
+  // why: the menu's chat list is the layout's server data, and "+ New" made
+  // this chat before anything was said in it. The first turn's start re-reads
+  // the list so the chat is in the menu while its reply is still coming
+  // (menuRefreshOnTurnStart says when). Counted here, not off
+  // `state.messages`: by the time the turn's id is set, the optimistic prompt
+  // row is already in the thread.
   const messagesBefore = useRef(initialMessages.length);
   const loadedRunning = useRef(initialChat.activeTurn?.status === 'running');
   useEffect(() => {
@@ -580,18 +566,17 @@ export default function ChatThread({
       messagesBefore: messagesBefore.current,
       loadedRunning: loadedRunning.current,
     });
-    // One re-read per chat: the row is listed from here on.
+    // why: one re-read per chat; the row is listed from here on.
     messagesBefore.current = Math.max(messagesBefore.current, 1);
     if (refresh) router.refresh();
   }, [activeTurnId, router]);
 
-  // The turn whose preference change was already announced live, and the
-  // thread's rows as the stream's handler sees them at the turn's end.
+  // invariant: the turn whose preference change was already announced live.
   const announcedPreferences = useRef<string | null>(null);
   const messagesRef = useRef(state.messages);
   messagesRef.current = state.messages;
 
-  // One EventSource per running turn.
+  // invariant: one EventSource per running turn.
   useEffect(() => {
     if (!activeTurnId) return;
     const source = new EventSource(chatClient.streamUrl(chat.id, activeTurnId));
@@ -599,14 +584,14 @@ export default function ChatThread({
       const parsed = parseEvent(event.data);
       if (!parsed) return;
       dispatch(parsed);
-      // The model changed the person's preferences: everything that
-      // renders from them hears it here (lib/preferences-events.ts).
+      // why: everything that renders from the person's preferences hears the
+      // model's change to them here (lib/preferences-events.ts).
       if (parsed.type === 'preferences_changed') {
         announcedPreferences.current = parsed.turnId;
         announcePreferencesChanged({ documents: parsed.documents });
       }
       if (parsed.type === 'turn_end') {
-        // A browser that missed the live event (it reconnected mid-turn)
+        // why: a browser that missed the live event (it reconnected mid-turn)
         // still has the call in the turn's rows.
         if (announcedPreferences.current !== parsed.turnId) {
           announcePreferencesChanged({
@@ -616,16 +601,16 @@ export default function ChatThread({
         source.close();
         setActiveTurnId(null);
         setCheckoutVersion((version) => version + 1);
-        // Did the reply end by suspending on its tasks (chat_task_wait)?
+        // why: the reply may have ended by suspending on its tasks (chat_task_wait).
         void chatClient.getTasks(chat.id).then((result) => {
           if (result.data) setTaskWait(result.data.wait !== null);
         });
-        // The sidebar's title and ordering come from the server.
+        // why: the sidebar's title and ordering come from the server.
         router.refresh();
       }
     });
     source.onerror = () => {
-      // The browser retries on its own; nothing to do but wait — unless it gave up.
+      // vendor: the browser retries on its own; a CLOSED source is one it gave up on.
       if (source.readyState === EventSource.CLOSED) {
         clientLogger.warn('chat/stream', 'stream closed and will not reconnect', undefined, {
           chatId: chat.id,
@@ -636,7 +621,6 @@ export default function ChatThread({
     return () => source.close();
   }, [chat, activeTurnId, router]);
 
-  /** The chat as just read: its running turn is followed, or the rows this page lacks are taken. */
   const takeUp = useCallback((fresh: { chat: ChatView; messages: ChatMessageView[] }): boolean => {
     seenAt.current = fresh.chat.updatedAt;
     const turn = fresh.chat.activeTurn ?? null;
@@ -649,7 +633,7 @@ export default function ChatThread({
       setActiveTurnId(turn.id);
       return true;
     }
-    // Started and already answered: take the rows we lack.
+    // why: started and already answered, so only the rows this page lacks are taken.
     const known = new Set(messagesRef.current.map((message) => message.id));
     for (const message of fresh.messages) {
       if (!known.has(message.id)) dispatch({ type: 'row', message });
@@ -657,8 +641,8 @@ export default function ChatThread({
     return false;
   }, []);
 
-  // A local chat's watch: whether the machine is connected, and the turns
-  // its CLI starts (it sends the queue), followed here like one of ours.
+  // why: a local chat's machine starts turns of its own (its CLI sends the
+  // queue); they are followed here like one of ours.
   const followingRef = useRef(activeTurnId);
   followingRef.current = activeTurnId;
   useEffect(() => {
@@ -685,17 +669,17 @@ export default function ChatThread({
     return () => source.close();
   }, [initialChat.local, chat.id, takeUp]);
 
-  // A chat suspended on its tasks is woken by the server (tasks/wake.ts):
+  // why: a chat suspended on its tasks is woken by the server (tasks/wake.ts):
   // a background sub-agent finished, a task was completed, the wait timed
   // out. So is one watching a pull request, by what arrives on it
-  // (code/pr-wakes.ts). Ask now and then, and follow the woken turn like
-  // one of our own.
+  // (code/pr-wakes.ts). No Send of this page starts that turn, so the page
+  // asks now and then and follows it like one of its own.
   const lookingForWake = looksForWake({ running, taskWait, watching });
   useEffect(() => {
     if (!lookingForWake) return;
     let cancelled = false;
     const look = async () => {
-      // A watch can last days: a tab nobody is looking at asks nothing.
+      // why: a watch can last days, so a tab nobody is looking at asks nothing.
       if (!taskWait && document.hidden) return;
       const result = await chatClient.getTasks(chat.id);
       if (cancelled || !result.data) return;
@@ -720,9 +704,9 @@ export default function ChatThread({
     };
   }, [lookingForWake, taskWait, chat.id, takeUp]);
 
-  // Stopping a watch from the indicator has the server tell the chat, in a
-  // note turn of its own (watches/[watchId]/stop): follow that turn, or
-  // take its rows if it has already been answered.
+  // why: stopping a watch from the indicator has the server tell the chat, in
+  // a note turn of its own (watches/[watchId]/stop). That turn is followed,
+  // or its rows taken if it has already been answered.
   const followStoppedWatch = useCallback(async () => {
     if (runningRef.current) return;
     const fresh = await chatClient.getChat(chat.id);
@@ -734,7 +718,7 @@ export default function ChatThread({
     if (running || pendingNotes.current.length === 0) return;
     const held = pendingNotes.current;
     pendingNotes.current = [];
-    // Several saves of one file while a turn ran are one note.
+    // invariant: several saves of one file while a turn ran are one note.
     const edited = new Set<string>();
     const notes: ChatNote[] = [];
     for (const note of held) {
@@ -747,7 +731,7 @@ export default function ChatThread({
     })();
   }, [running, postNote]);
 
-  /** The optimistic prompt row and the turn to follow: the stream only carries the reply. */
+  /** why: the stream only carries the reply, so the prompt row is drawn optimistically. */
   const begin = useCallback(
     (started: { turnId: string; userMessageId: string }, input: ComposerSubmit, seq: number) => {
       dispatch({
@@ -786,12 +770,10 @@ export default function ChatThread({
   );
 
   /**
-   * A card's decision, or its failure (widget-card.tsx, mockup-card.tsx;
-   * lib/chat/card-errors.ts), landed: the note row goes
-   * in the thread where the person's message would, and when the server
-   * opened a turn on it, that turn streams like any reply — the same
-   * snapshot-then-listen as begin(), with the server's own row in place
-   * of an optimistic one. With no turn (no usable model), the note alone.
+   * why: when the server opened a turn on a card's decision or failure, that
+   * turn streams like any reply: the same snapshot-then-listen as begin(),
+   * with the server's own note row in place of an optimistic one. With no
+   * turn (no usable model), the note alone.
    */
   const beginWidgetTurn = useCallback((outcome: WidgetModelContextOutcome) => {
     if (!outcome.turn) {
@@ -813,17 +795,11 @@ export default function ChatThread({
     setActiveTurnId(outcome.turn.turnId);
   }, []);
 
-  /**
-   * Force a compaction pass: /compact, or "Compact this conversation" from
-   * the prompt picker. Rides the same turn machinery as a reply (an
-   * optimistic compaction_progress event stands in for begin()'s
-   * optimistic prompt row — there is no message of its own to show yet).
-   */
-  // The last send whose answer was lost (a dropped connection, a server
-  // restarting): pressing Send again on the same thing names its id, so a
-  // try that did reach the server is not posted twice.
+  // why: a send's answer can be lost (a dropped connection, a server
+  // restarting). Pressing Send again on the same thing names its id, so a try
+  // that did reach the server is not posted twice.
   const lostSend = useRef<LostSend | null>(null);
-  /** The id for a send of `request`, and what to note of how it went. */
+
   const sendIdOfRequest = useCallback((request: string, given?: string) => {
     const sendId = given ?? sendIdFor(lostSend.current, request, crypto.randomUUID());
     return {
@@ -834,6 +810,11 @@ export default function ChatThread({
     };
   }, []);
 
+  /**
+   * why: a compaction pass has no message of its own to show yet, so an
+   * optimistic compaction_progress event stands in for begin()'s optimistic
+   * prompt row.
+   */
   const forceCompact = useCallback(
     async (given?: string): Promise<boolean> => {
       setError(null);
@@ -856,23 +837,24 @@ export default function ChatThread({
     [chat.id, sendIdOfRequest]
   );
 
-  // The last queue id drawn (the queue itself is further down).
+  // invariant: the last queue id drawn, not the next.
   const nextQueueId = useRef(lastQueueId(initialChat.queue));
   /**
-   * Send, and the message it became — for a voice correction to name later;
-   * null when it could not be sent. Refused because a turn this page had
-   * not heard of is running (the server woke the chat), the message is
-   * held first in the queue behind that turn, under `queuedAs` when it
-   * came out of the queue, and the turn is followed.
+   * invariant: resolves to the message it became, for a voice correction to
+   * name later; null when it could not be sent.
+   *
+   * why: a Send refused for a turn this page had not heard of (the server
+   * woke the chat) is held first in the queue behind that turn, under its
+   * queue id when it came out of the queue, and the turn is followed.
    */
   const send = useCallback(
     async (
       input: ComposerSubmit,
       queued?: { id: number; sendId?: string }
     ): Promise<{ userMessageId: string } | { queued: number } | null> => {
-      // A slash command, not a message — /compact runs the same fold a
-      // person could ask the model for in plain language, directly rather
-      // than waiting on the model to decide to call the tool.
+      // why: /compact runs the same fold a person could ask the model for in
+      // plain language, directly rather than waiting on the model to decide to
+      // call the tool.
       if (isCompactCommand(input.text)) {
         return (await forceCompact()) ? { userMessageId: '' } : null;
       }
@@ -884,7 +866,7 @@ export default function ChatThread({
       answered(started.status);
       setSending(false);
       if (refusedForMachineOffline(started)) {
-        // The machine went away before the page heard: held until it is back.
+        // why: the machine went away before the page heard; the message is held until it is back.
         setMachine(null);
         const id = queued?.id ?? (nextQueueId.current += 1);
         sendDispatch({ type: 'sendHeld', id, sendId, input });
@@ -893,7 +875,7 @@ export default function ChatThread({
       if (refusedForRunningTurn(started)) {
         const fresh = await chatClient.getChat(chat.id);
         if (fresh.data) {
-          // Followed and held in one go, so the queue never sees a free model between the two.
+          // why: followed and held in one go, so the queue never sees a free model between the two.
           takeUp(fresh.data);
           const id = queued?.id ?? (nextQueueId.current += 1);
           sendDispatch({ type: 'sendHeld', id, sendId, input });
@@ -917,17 +899,12 @@ export default function ChatThread({
   );
 
   /**
-   * While a turn is running — a reply OR a compaction pass, `running`
-   * covers both — a new Send queues instead of being rejected, and the
-   * moment `running` goes false this effect drains the next one on its
-   * own: nobody has to click anything for a queued message to go out.
-   * Each item keeps its own id so the composer can list them and let the
-   * person remove any one, not just clear the whole queue.
+   * why: each queued item keeps its own id so the composer can list them and
+   * let the person remove any one, not just clear the whole queue.
    */
-  // Held server-side (queued-sends.ts) so a reload, or the chat opened
-  // elsewhere, still finds what is waiting: seeded from the page's load,
-  // rewritten below on every change. Ids are drawn here, at once: a voice
-  // ticket names its queue place before the reducer has run.
+  // why: the queue is held server-side (queued-sends.ts) so a reload, or the
+  // chat opened elsewhere, still finds what is waiting. Ids are drawn here,
+  // at once: a voice ticket names its queue place before the reducer has run.
   const savedQueue = useRef(JSON.stringify(initialChat.queue));
   const queueWrites = useRef<Promise<unknown>>(Promise.resolve());
   useEffect(() => {
@@ -935,14 +912,14 @@ export default function ChatThread({
     const serialised = JSON.stringify(queue);
     if (serialised === savedQueue.current) return;
     savedQueue.current = serialised;
-    // One write at a time, in order: the last state must be the last write.
+    // invariant: one write at a time, in order: the last state must be the last write.
     queueWrites.current = queueWrites.current.then(async () => {
       const saved = await chatClient.saveQueue(chat.id, queue);
       if (saved.error) setError('Your queued messages could not be saved.');
     });
   }, [queue, isOwner, chat.id]);
-  // What each queued message became once it went out, for a voice
-  // correction that names the queue place (correctVoiceSend below).
+  // invariant: what each queued message became once it went out, for a voice
+  // correction that names the queue place.
   const queuedSent = useRef(new Map<number, string>());
   const queueOrSend = useCallback(
     (input: ComposerSubmit): Promise<boolean> => {
@@ -967,17 +944,17 @@ export default function ChatThread({
   const removeQueued = useCallback((id: number) => {
     sendDispatch({ type: 'queuedRemoved', id });
   }, []);
-  // A reply still being read aloud counts as running for the queue: a
+  // why: a reply still being read aloud counts as running for the queue. A
   // turn that starts while the voice is mid-sentence would silence it
   // (use-reply-speech.ts begins a fresh stream), and a person who spoke
   // over a reply still being worked out asked for their words to wait,
   // not to cut the answer short.
   const readingReply = speech.owner === LIVE_REPLY_OWNER && speech.state !== 'idle';
   useEffect(() => {
-    // Asked of the queue itself, not of the state mirrored from it: the
+    // why: asked of the queue itself, not of the state mirrored from it. The
     // reply's reading begins in an effect of this same commit
     // (useReplySpeech, declared above), one render before the mirror
-    // knows — and the turn's end and its last words arrive together.
+    // knows, and the turn's end and its last words arrive together.
     // `readingReply` is in the dependencies so the reading's end runs
     // this again.
     const next = nextToSend(queue, {
@@ -1001,9 +978,8 @@ export default function ChatThread({
   const queueView = queueViewOf(queue);
 
   /**
-   * Resend a prompt as it was, or with the text now in the box: the server
-   * removes that row and everything after it, then starts a turn; the
-   * page drops the same rows and follows the new turn as after Send.
+   * invariant: the server removes that row and everything after it before it
+   * starts the turn; the page drops the same rows.
    */
   const resend = useCallback(
     async (message: ChatMessageView, input: ComposerSubmit | null): Promise<boolean> => {
@@ -1050,7 +1026,7 @@ export default function ChatThread({
         return null;
       }
       setChat((current) => ({ ...current, title: next }));
-      // The menu's list carries the name too.
+      // why: the menu's list carries the name too.
       router.refresh();
       return next;
     },
@@ -1088,8 +1064,8 @@ export default function ChatThread({
   }, [chat.id, router, runManage]);
 
   /**
-   * Answer the tool call the turn is waiting on. Returns the error to show,
-   * or null: the stream's tool_permission_decided event clears the card.
+   * invariant: resolves to the error to show, or null. The stream's
+   * tool_permission_decided event clears the card.
    */
   const decidePermission = useCallback(
     async (toolUseId: string, decision: ToolPermissionDecision): Promise<string | null> => {
@@ -1101,10 +1077,10 @@ export default function ChatThread({
         decision
       );
       if (result.error) {
-        // Answered elsewhere already (another tab, a timeout): the next
-        // stream event or snapshot removes the card on its own.
-        // A lasting allow for a tool the organization locks is refused
-        // with its own code: the ask still stands, so say why and keep it.
+        // why: a 409 means it was answered elsewhere already (another tab, a
+        // timeout), so the card goes. A lasting allow for a tool the organization
+        // locks is refused with its own code: the ask still stands, so say why and
+        // keep it.
         if (result.status === 409 && result.data?.code !== 'locked') {
           dispatch({ type: 'tool_permission_decided', turnId: activeTurnId, toolUseId, decision });
           return null;
@@ -1117,21 +1093,19 @@ export default function ChatThread({
   );
 
   const stop = useCallback(async () => {
-    // Stopping the reply stops the reading of it too.
+    // invariant: stopping the reply stops the reading of it too.
     speechQueue?.stop();
     if (!activeTurnId) return;
     await chatClient.cancelTurn(chat.id, activeTurnId);
   }, [chat.id, activeTurnId, speechQueue]);
 
   /**
-   * A voice utterance: sent as any message is, or queued behind a running
-   * reply — and either way named by a ticket, because its words may yet
-   * be corrected. Voice mode recognises an utterance in the set language
-   * first and asks which language it was behind that; when the answer is
-   * another language, the words heard in it replace what went out:
-   * the queued text, or the message itself, resent (as an edit is) with
-   * the reply to the wrong words removed — after that reply is stopped,
-   * if it is still running.
+   * why: a voice utterance is named by a ticket because its words may yet be
+   * corrected. Voice mode recognises an utterance in the set language first
+   * and asks which language it was behind that. When the answer is another
+   * language, the words heard in it replace what went out: the queued text,
+   * or the message itself, resent as an edit is, with the reply to the wrong
+   * words removed after it is stopped if it is still running.
    */
   const voiceSend = useCallback(
     async (text: string): Promise<VoiceSendTicket | null> => {
@@ -1155,7 +1129,7 @@ export default function ChatThread({
       if ('queued' in ticket) {
         const sentAs = queuedSent.current.get(ticket.queued);
         if (!sentAs) {
-          // Still waiting its turn: only the words change.
+          // why: still waiting its turn, so only the words change.
           sendDispatch({ type: 'queuedTextCorrected', id: ticket.queued, text });
           return;
         }
@@ -1169,8 +1143,8 @@ export default function ChatThread({
     [running, stop]
   );
   useEffect(() => {
-    // The resend waits for the reply to the wrong words to be over: the
-    // server refuses a resend while a turn runs.
+    // why: the server refuses a resend while a turn runs, so the resend waits
+    // for the reply to the wrong words to be over.
     if (!correction || running) return;
     setCorrection(null);
     const message = state.messages.find((row) => row.id === correction.messageId);
@@ -1192,8 +1166,9 @@ export default function ChatThread({
     },
     [chat.id]
   );
-  // Auto mode (lib/chat/auto-mode.ts): kept on the chat row, read by the
-  // next Send; a switch flipped mid-turn does not change the running one.
+  // invariant: auto mode (lib/chat/auto-mode.ts) is kept on the chat row and
+  // read by the next Send; a switch flipped mid-turn does not change the
+  // running one.
   const changeAutoMode = useCallback(
     async (on: boolean) => {
       setAutoMode(on);
@@ -1201,8 +1176,8 @@ export default function ChatThread({
     },
     [chat.id]
   );
-  // Temporary (lib/chat/temporary.ts): only while the chat is empty; the
-  // route refuses it after the first message, and the switch is gone then.
+  // invariant: temporary (lib/chat/temporary.ts) only while the chat is empty.
+  // The route refuses it after the first message, and the switch is gone then.
   const changeTemporary = useCallback(
     async (on: boolean) => {
       setChat((current) => ({ ...current, temporary: on }));
@@ -1223,12 +1198,12 @@ export default function ChatThread({
   );
 
   const currentModel = models.find((model) => model.id === modelId) ?? null;
-  // Untitled until its first reply names it; a space's says which.
+
+  // why: a chat is untitled until its first reply names it.
   const title = chat.title ?? (chat.spaceName ? `New chat in ${chat.spaceName}` : 'New chat');
-  // A chat in a space has a way back to it.
+
   const backHref = chat.spaceId && chat.spaceName ? spaceHref(chat.spaceId, chat.spaceKind) : null;
-  // A chat in a code space: its checkout's changes and environment are
-  // a button away in the title bar.
+
   const codeTools = useCodeChatTools({
     spaceId: codeSpaceId,
     chatId: chat.id,
@@ -1239,8 +1214,8 @@ export default function ChatThread({
     spaceName: chat.spaceName,
     onCheckoutChanged: bumpCheckout,
   });
-  // A new chat in the space: through the API, which gives a code space's
-  // chat its own worktree; outside one, the page that creates it.
+  // why: through the API, which gives a code space's chat its own worktree;
+  // outside a space, the page that creates it.
   const startNewChat = useCallback(async () => {
     if (!chat.spaceId) {
       router.push(`/chat/new`);
@@ -1267,19 +1242,18 @@ export default function ChatThread({
           : null,
     [codeSpaceId, localSpaceId, isOwner, openCommit, openInPane]
   );
-  // A sub-agent's transcript, open from its card — in any chat, since any
-  // chat may delegate (code_delegate over a checkout, chat_delegate over
-  // the chat's reading tools).
+  // why: in any chat, since any chat may delegate (code_delegate over a
+  // checkout, chat_delegate over the chat's reading tools).
   const [subagent, setSubagent] = useState<string | null>(null);
-  // The branch under the title: the page's word until the first look at
-  // the checkout, then whatever the last look said.
-  // BranchPickerModal (the overflow menu's mobile picker) unmounts on a
-  // successful switch, taking its own optimistic state with it — this
-  // override stands in until router.refresh() lands fresh data,
-  // matching what the inline dropdown does for itself in place.
+  // invariant: the branch under the title is the page's word until the first
+  // look at the checkout, then whatever the last look said.
+  //
+  // why: BranchPickerModal unmounts on a successful switch, taking its own
+  // optimistic state with it. This override stands in until router.refresh()
+  // lands fresh data.
   const [branchOverride, setBranchOverride] = useState<string | null>(null);
   const liveBranch = codeSpaceId ? (codeTools.branch ?? chat.spaceBranch) : null;
-  // Once the live source catches up (router.refresh() landed, or a tool
+  // why: once the live source catches up (router.refresh() landed, or a tool
   // call moved the branch some other way), it wins again.
   useEffect(() => setBranchOverride(null), [liveBranch]);
   const branch = branchOverride ?? liveBranch;
@@ -1287,7 +1261,7 @@ export default function ChatThread({
     { label: 'New chat', icon: ICONS.plus, onSelect: () => void startNewChat() },
     { label: 'Tasks', icon: ICONS.checkboxChecked, onSelect: () => setTasksOpen(true) },
   ];
-  // A temporary chat stands outside spaces (lib/chat/temporary.ts).
+  // invariant: a temporary chat stands outside spaces (lib/chat/temporary.ts).
   if (!chat.spaceId) {
     overflow.push({
       label: 'New temporary chat',
@@ -1297,9 +1271,9 @@ export default function ChatThread({
   }
   if (codeSpaceId) {
     overflow.push({ label: 'Environment', icon: ICONS.chip, onSelect: codeTools.openEnvironment });
-    // Its environments, with each branch's pipeline, runs and variables; a new tab keeps the chat.
+    // why: a new tab keeps the chat.
     overflow.push({
-      // Named as the host names them: Actions on GitHub, Pipelines on Bitbucket.
+      // vendor: named as the host names them: Actions on GitHub, Pipelines on Bitbucket.
       label: chat.spaceHost === 'github' ? 'Actions' : 'Pipelines',
       icon: ICONS.deploy,
       onSelect: () => window.open(`/code/${codeSpaceId}/environments`, '_blank', 'noopener'),
@@ -1315,9 +1289,7 @@ export default function ChatThread({
           <ChangesBadge tools={codeTools} />
         ) : undefined,
     });
-    // The title bar's own inline switcher (below) hides below `lg` for
-    // want of room — this is its only path on a narrow screen, and works
-    // at every width, the same way Rename lives beside the pencil below.
+
     if (isOwner) {
       overflow.push({
         label: 'Switch branch',
@@ -1325,8 +1297,7 @@ export default function ChatThread({
         onSelect: () => sendDispatch({ type: 'branchOpened' }),
       });
     }
-    // The space's own server, when a chat or a person has one up: opens
-    // in a new tab, signed in, through the app's relay.
+
     for (const preview of codeTools.previews) {
       overflow.push({
         label: preview.label,
@@ -1337,8 +1308,8 @@ export default function ChatThread({
   }
   if (isOwner) {
     overflow.push({ label: 'Share', icon: ICONS.share, onSelect: () => setShare(true) });
-    // The sidebar row's menu offers the same move; a code space's chats
-    // and a temporary chat are never moved (chat-nav.model.ts's rowActions).
+    // invariant: the sidebar row's menu offers the same move; a code space's
+    // chats and a temporary chat are never moved (chat-nav.model.ts's rowActions).
     if (rowActions(chat).includes('move')) {
       overflow.push({
         label: 'Move to space…',
@@ -1364,15 +1335,14 @@ export default function ChatThread({
     });
   }
   const lastTurn = state.turn;
-  // For voice mode: the tool calls in flight by name, and whether the
-  // model is mid-thought with nothing said yet. Read off the messages,
-  // not the turn view: a turn started from this page has no view until a
-  // snapshot arrives, and the calls are in flight before then.
+  // why: read off the messages, not the turn view. A turn started from this
+  // page has no view until a snapshot arrives, and the calls are in flight
+  // before then.
   const voiceActivity = useMemo((): VoiceActivity[] => {
     if (state.pendingToolCalls.length === 0) return [];
-    // Each call with what the model said just before it, if anything: a
-    // voice turn is asked to introduce its calls, and the page announces
-    // only the ones it did not.
+    // why: each call is kept with what the model said just before it. A voice
+    // turn is asked to introduce its calls, and the page announces only the
+    // ones it did not.
     const calls = new Map<string, { name: string; said: string | null }>();
     for (const message of state.messages) {
       let said: string | null = null;
@@ -1395,7 +1365,7 @@ export default function ChatThread({
     const last = streaming?.blocks[streaming.blocks.length - 1];
     return last?.type === 'thinking' || last?.type === 'redacted_thinking';
   }, [running, state.messages]);
-  // The handle between the panes: drag to resize, the ratio kept per browser.
+
   const startResize = useCallback(
     (event: React.PointerEvent<HTMLDivElement>) => {
       const frame = frameRef.current;
@@ -1413,7 +1383,7 @@ export default function ChatThread({
         try {
           localStorage.setItem(PANE_RATIO_KEY, String(next));
         } catch {
-          // Not remembered, then.
+          // why: without storage the ratio is not remembered.
         }
       };
       window.addEventListener('pointermove', move);
@@ -1520,13 +1490,11 @@ export default function ChatThread({
               }
               canRename={isOwner}
               onRename={rename}
-              /* No inline switcher here: the title bar has no reliable
-                 room for one (a wide viewport still narrows this column
-                 when the code pane sits beside it), so switching always
-                 goes through "Switch branch" in the overflow menu (the
-                 `overflow` items above) and this stays the plain
-                 read-only label ChatTitle renders on its own from
-                 `space.branch`. */
+              /*
+               * why: no inline switcher here. The title bar has no reliable room for one
+               * (a wide viewport still narrows this column when the code pane sits beside
+               * it), so switching always goes through "Switch branch" in the overflow menu.
+               */
             />
             {chat.temporary ? (
               <TemporaryChatMark chatId={chat.id} updatedAt={chat.updatedAt} running={running} />
@@ -1596,8 +1564,8 @@ export default function ChatThread({
             ) : null}
             {chatMembers.control}
             <ArtifactsMenu artifacts={state.artifacts} />
-            {/* Uploads running from Add files (or a drop on the tree): shown
-                at every width, since the sends outlive the dialog. */}
+            {/* why: shown at every width, since uploads from Add files (or a drop on
+                the tree) outlive the dialog. */}
             <UploadIndicator compact={compact} />
             {compact ? (
               isOwner ? (
@@ -1755,7 +1723,7 @@ export default function ChatThread({
                 </div>
               ) : null}
 
-              {/* Floats over the foot of the thread, just above the message box. */}
+              {/* why: floats over the foot of the thread, just above the message box. */}
               <div className="relative h-0">
                 <BackgroundActivity
                   chatId={chat.id}
@@ -1806,7 +1774,7 @@ export default function ChatThread({
                           spaceId: chat.spaceId,
                           conversationWith,
                           addressRequest,
-                          // Only an empty chat takes `?agent=`: a reload later leaves it alone.
+                          // invariant: only an empty chat takes `?agent=`; a reload later leaves it alone.
                           preferAgentId: state.messages.length === 0 ? addressAgentId : null,
                         }
                       : null
@@ -1974,7 +1942,7 @@ export default function ChatThread({
             currentSpaceId={chat.spaceId}
             onMoved={(space) => {
               setMoving(false);
-              // The page holds its own copy of the chat: the header follows at once.
+              // why: the page holds its own copy of the chat, so the header follows at once.
               setChat((current) => ({
                 ...current,
                 spaceId: space?.id ?? null,
@@ -2070,7 +2038,7 @@ function EmptyState({
 }: {
   hasModel: boolean;
   temporary: boolean;
-  /** Agents in chat: suggest the person's agents by name; null where they are not offered. */
+  /** invariant: null where agents are not offered. */
   agents: { spaceId: string | null; onAsk: (agent: AskableAgent) => void } | null;
 }) {
   return (

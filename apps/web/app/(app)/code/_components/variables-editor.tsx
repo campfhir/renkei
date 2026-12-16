@@ -1,23 +1,14 @@
 'use client';
 
 /**
- * The Variables tab of a code space's Environments page: the variables
- * its pipelines run with, on its host — Bitbucket Pipelines or GitHub
- * Actions. Two sets, each a card of rows: the repository's own, which
- * every branch's runs get, and the deployment environment's (the host's
- * environment of the same name as the one picked), which only the jobs
- * deploying it get.
+ * vendor: the repository's set goes to every branch's runs; a deployment
+ * environment's set (the host's environment of the same name as the one
+ * picked) only to the jobs deploying it.
  *
- * A row is a name, a value and a lock; locked, it is saved as a secret,
- * and its value is never shown again. Rows are typed in, or read from a
- * `.env` file the person picks, or the bulk edit box (the set as `.env`
- * text: lines add and replace, a commented line removes): either is read
- * and parsed here in the browser, its rows land in the table to be looked
- * over and locked, and nothing is sent until Save — which goes to the space's
- * variables route and from there to the host. No model takes part.
- *
- * What the editor decides — what a file adds, what Save sends, when it
- * can be pressed — is variables-editor.model.ts.
+ * security: a locked row is saved as a secret and its value is never shown
+ * again. A `.env` file or the bulk edit box is parsed here in the browser,
+ * and nothing is sent until Save, which goes to the space's variables route
+ * and from there to the host. No model takes part.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -58,7 +49,6 @@ interface VariableSet {
   error: string | null;
 }
 
-/** What GET /api/code/spaces/[id]/variables answers. */
 interface VariablesData {
   host: 'bitbucket' | 'github';
   repository: VariableSet;
@@ -66,7 +56,6 @@ interface VariablesData {
   needs: string | null;
 }
 
-/** A variable the page was sent to set: which, in which set, and whether it is a secret. */
 export interface VariableAsk {
   name: string;
   scope: 'repository' | 'environment';
@@ -86,7 +75,7 @@ export default function VariablesEditor({
   ask = null,
 }: {
   spaceId: string;
-  /** The space's environment picked on the page. */
+
   environment: string;
   ask?: VariableAsk | null;
 }) {
@@ -174,9 +163,12 @@ function VariableSetCard({
   title: string;
   hint: string;
   set: VariableSet;
-  /** The host's name, when it has no deployment environment of this name yet. */
+  /**
+   * invariant: the host's name, set when it has no deployment environment of
+   * this name yet.
+   */
   missingOn?: string | null;
-  /** The space's environment whose set this is; null for the repository's. */
+  /** invariant: null for the repository's set. */
   environment: string | null;
   canEdit: boolean;
   ask: VariableAsk | null;
@@ -195,7 +187,7 @@ function VariableSetCard({
   useEffect(() => {
     if (asked && canEdit) dispatch({ type: 'asked', name: asked, secured: askedSecured });
   }, [asked, askedSecured, canEdit]);
-  // Sent here to set one variable: its row's value takes the cursor.
+
   useEffect(() => {
     const input = focused.current;
     if (state.focus === null || !input) return;
@@ -210,7 +202,7 @@ function VariableSetCard({
       dispatch({ type: 'failed', error: problem });
       return;
     }
-    // Read here, in the browser; nothing is sent until Save.
+    // security: read here, in the browser; nothing is sent until Save.
     dispatch({ type: 'fileRead', name: file.name, text: await file.text() });
   };
 
@@ -228,7 +220,6 @@ function VariableSetCard({
     dispatch({ type: 'saved', outcome: result.data, variables: now?.variables ?? [] });
   };
 
-  /** Make the host's deployment environment, with no variable in it yet. */
   const make = async () => {
     dispatch({ type: 'sent' });
     const result = await sendJsonFull<Applied>(url, 'PUT', {
@@ -264,7 +255,8 @@ function VariableSetCard({
             <input
               ref={picker}
               type="file"
-              // An environment file has no one extension: .env, .env.production, prod.env, a .txt.
+              // why: an environment file has no one extension: .env,
+              // .env.production, prod.env, a .txt.
               accept=".env,.txt,text/plain,*/*"
               className="sr-only"
               aria-label={`An environment file for ${title}`}
@@ -516,7 +508,7 @@ function VariableRow({
           value={row.value}
           onChange={(event) => onValue(event.target.value)}
           disabled={busy || !canEdit || row.removed}
-          // A locked value is masked as it is typed, like a password.
+          // why: a locked value is masked as it is typed, like a password.
           type={row.secured ? 'password' : 'text'}
           spellCheck={false}
           autoCapitalize="off"
@@ -566,5 +558,5 @@ function VariableRow({
   );
 }
 
-/** A padlock with its shackle swung open: a plain value. */
+/** invariant: a padlock with its shackle swung open means a plain value. */
 const UNLOCKED = 'M6 11h12v10H6zM9 11V7a3 3 0 0 1 5.6-1.5';

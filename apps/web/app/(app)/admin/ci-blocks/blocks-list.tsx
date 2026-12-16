@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * The Building blocks list: the organization's catalogue of pipeline
- * steps, narrowed by kind or words, each opening its editor. What it
- * shows and filters is blocks-list.model.ts.
- */
-
 import Link from 'next/link';
 import { useEffect, useReducer } from 'react';
 import { getJson } from '@/lib/fetch-json';

@@ -5,7 +5,6 @@ const TABS = [
   { id: 'sources', label: 'Sources', href: '/knowledge/sources' },
 ] as const;
 
-/** The two halves of Knowledge: what it finds, and what it is built from. */
 export default function KnowledgeTabs({ current }: { current: (typeof TABS)[number]['id'] }) {
   return (
     <nav

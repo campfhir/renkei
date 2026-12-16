@@ -1,23 +1,16 @@
 'use client';
 
 /**
- * Which connectors this chat may use, in a dialog. The default for the
- * chat's kind is on when nothing has been chosen — the person's saved
- * chat default, else the core set, in an ordinary chat; their saved
- * code-space default, else the code default, in a code space's chat
- * or on a code space — and toggling anything pins an explicit list on
- * the chat. The list comes from the person's own catalog, so a
- * connector they have not linked never appears here — except one the
- * chat's space requires (`locked`, e.g. Bitbucket in a code space),
- * which is shown checked and cannot be unchecked, or, when the person
- * has not linked it, as missing, with where to link it.
+ * invariant: toggling anything pins an explicit list on the chat. The
+ * list comes from the person's own catalog, so a connector they have not
+ * linked never appears, except one the chat's space requires (`locked`,
+ * e.g. Bitbucket in a code space): shown checked and not uncheckable, or,
+ * when the person has not linked it, as missing, with where to link it.
  *
- * A dialog rather than a popover: the catalog has grown past what a
+ * why: a dialog rather than a popover: the catalog has grown past what a
  * popover can show without running off the screen, so the list scrolls
- * in a box of its own under the explanation, and the actions — Reset to
- * defaults, Save as my default, Clear my default, Done — stay put in a
- * footer whatever the list's length or the screen's height. A search
- * box above the list narrows it by name as you type.
+ * in a box of its own and the actions stay put in a footer whatever the
+ * list's length or the screen's height.
  */
 
 import React, { useEffect, useReducer, useState } from 'react';
@@ -67,47 +60,43 @@ export default function ToolsDialog({
   trigger = true,
   chatId,
 }: {
-  /** null = the core set. */
   selected: string[] | null;
   onChange: (next: string[] | null) => void;
   /**
-   * 'chat' (the default) offers "Save as my default" / "Clear my default" —
-   * both write the person's own cross-chat preference. 'space' hides
-   * them: a space's toolset is its own stored setting (already saved the
-   * moment a box here is toggled), not a stand-in for that personal
-   * default, and letting this dialog write the user-level preference from
-   * inside a space's settings reads as "set this space's default" when
-   * it is actually changing something else entirely.
+   * why: 'space' hides "Save as my default" / "Clear my default", which
+   * write the person's own cross-chat preference. A space's toolset is its
+   * own stored setting, saved the moment a box here is toggled; writing
+   * the user-level preference from inside a space's settings would read as
+   * "set this space's default" while changing something else.
    */
   context?: 'chat' | 'space';
   /**
-   * Which defaults apply when nothing is chosen, and which personal default
+   * invariant: which defaults apply when nothing is chosen, and which personal default
    * the save actions write: 'chat' (the person's chat default, else the
    * core set) or 'code' (their code-space default, else the code default
    * — tool-config.ts, tool-prefs.ts).
    */
   kind?: 'chat' | 'code';
-  /** Offer the personal-default actions whatever the context (the new code space form). */
+  /** invariant: offer the personal-default actions whatever the context (the new code space form). */
   saveDefault?: boolean;
   /**
-   * The chat's space's own toolset (null outside a space, or when the
-   * space has none) — the tier between "nothing chosen on this chat" and
-   * the person's personal default, matching the server's chat ?? space ??
+   * invariant: the tier between "nothing chosen on this chat" and the
+   * person's personal default, matching the server's chat ?? space ??
    * userDefault ?? default chain (tool-config.ts's effectiveToolConfig).
-   * Only meaningful in `context: 'chat'`; a space's own dialog has no
-   * higher tier than personal/built-in.
+   * Null outside a space, or when the space has none. Only meaningful in
+   * `context: 'chat'`; a space's own dialog has no higher tier than
+   * personal/built-in.
    */
   spaceDefault?: string[] | null;
   /**
-   * Connectors that are always on in this chat, whatever is chosen — a
-   * code space's Bitbucket and GitHub (tool-config.ts's
-   * CODE_SPACE_CONNECTORS). The server adds them to every turn's
-   * toolset too; here they render checked and disabled so the picker
-   * says what the turn will do.
+   * invariant: always on in this chat, whatever is chosen: a code space's
+   * Bitbucket and GitHub (tool-config.ts's CODE_SPACE_CONNECTORS). The
+   * server adds them to every turn's toolset too; here they render checked
+   * and disabled so the picker says what the turn will do.
    */
   locked?: readonly string[];
   /**
-   * Opened from elsewhere — a menu item (the space page's "⋯" → Tools):
+   * invariant: when opened from elsewhere (the space page's "⋯" → Tools),
    * the caller holds whether it is open and gets told when it should
    * close, and `trigger: false` leaves out the button.
    */
@@ -115,9 +104,9 @@ export default function ToolsDialog({
   onOpenChange?: (open: boolean) => void;
   trigger?: boolean;
   /**
-   * The chat this dialog is about, when it is one (its owner's view): the
-   * dialog then also lists what was allowed or blocked in this chat from
-   * its permission cards, with a way to take each back.
+   * invariant: set when the dialog is about one chat (its owner's view):
+   * the dialog then also lists what was allowed or blocked in this chat
+   * from its permission cards, with a way to take each back.
    */
   chatId?: string;
 }) {
@@ -147,7 +136,6 @@ export default function ToolsDialog({
     });
   }, [loadNeeded]);
 
-  // Defaults changed outside this dialog: load them again.
   useEffect(
     () =>
       subscribePreferencesChanged(({ documents }) => {
@@ -156,7 +144,7 @@ export default function ToolsDialog({
     []
   );
 
-  // The search and the "Saved" word are for one opening of the dialog.
+  // why: the search and the "Saved" word are for one opening of the dialog.
   useEffect(() => {
     if (!open) dispatch({ type: 'closed' });
   }, [open]);
@@ -208,7 +196,7 @@ export default function ToolsDialog({
         <Modal title="Tools" onClose={() => setOpen(false)}>
           <div className="flex max-h-[75vh] flex-col text-sm" data-testid="tools-dialog">
             <p className="mb-2 text-xs text-gray-500">{explanation}</p>
-            {/* A fresh look each time: the box empties when the dialog closes. */}
+
             {hasConnectors(state) ? (
               <input
                 type="search"

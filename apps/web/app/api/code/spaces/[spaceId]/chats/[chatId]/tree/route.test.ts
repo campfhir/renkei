@@ -1,13 +1,7 @@
 /**
- * Concurrent chats in a code space, on a test database: every chat works
- * in a worktree of its own on the sandbox worker. Reached through a chat,
- * the tree route reads THAT chat's worktree — never the space's base
- * clone or another chat's — and a chat that is not the space's is not
- * reachable through it; deleting a chat (DELETE /api/chat/chats/:id) takes
- * its worktree with it and only its own. code-concurrent-chats.spec.ts
- * checked these through the sandbox stub before. The worktrees' isolation
- * itself (git) is the worker's (apps/worker-sandbox); the stub the browser
- * suite runs only imitates it, so nothing here or there needs real git.
+ * why: the worktrees' isolation itself (git) is the sandbox worker's
+ * (apps/worker-sandbox), and the stub the browser suite runs only imitates
+ * it, so nothing here needs real git: the worker is a double.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -37,12 +31,10 @@ const sandbox = jest.requireMock<{
 
 const ME = 'coder@example.com';
 
-/** The sandbox worker's workspaces: the space's base clone and each chat's worktree. */
 const BASE = '00000000-0000-4000-8000-00000000ba5e';
 const FIRST = '00000000-0000-4000-8000-000000000001';
 const SECOND = '00000000-0000-4000-8000-000000000002';
 
-/** What each checkout holds: the base clone, and a file only the first chat made. */
 const FILES: Record<string, string[]> = {
   [BASE]: ['README.md'],
   [FIRST]: ['README.md', 'only-in-first.txt'],
@@ -129,7 +121,7 @@ describe('two chats in one code space', () => {
   it('a file made in one chat’s worktree is in that chat’s tree and not the other’s', async () => {
     expect((await treeOf(firstChatId)).paths).toContain('only-in-first.txt');
     expect((await treeOf(secondChatId)).paths).not.toContain('only-in-first.txt');
-    // Each chat's tree is read from its own worktree.
+
     expect(sandbox.sbWorkspaceLs.mock.calls.map(([, { id }]) => id)).toEqual([FIRST, SECOND]);
   });
 
@@ -168,7 +160,7 @@ describe('two chats in one code space', () => {
       { subject: `code-space:${spaceId}` },
       FIRST
     );
-    // The other chat still reads its worktree.
+
     expect((await treeOf(secondChatId)).status).toBe(200);
   });
 });

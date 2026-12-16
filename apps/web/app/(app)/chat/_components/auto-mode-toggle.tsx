@@ -1,12 +1,13 @@
 'use client';
 
 /**
- * The Auto switch beside the model picker, in a code space's chat:
- * on, the chat works a task through unattended — its tools run without
- * asking, and a reply that ends with the task still open is told to
- * carry on until the model marks it complete (lib/chat/auto-mode.ts).
- * A pill that reads as pressed, with the same words in its title so a
- * person knows what they are switching on before they do.
+ * invariant: with Auto on, the chat works a task through unattended. Its
+ * tools run without asking, and a reply that ends with the task still
+ * open is told to carry on until the model marks it complete
+ * (lib/chat/auto-mode.ts).
+ *
+ * why: the title says the same words, so a person knows what they are
+ * switching on before they do.
  */
 
 import { Icon, ICONS } from '@/components/icons';

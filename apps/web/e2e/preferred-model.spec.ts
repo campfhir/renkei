@@ -1,34 +1,21 @@
 /**
- * Models as a person meets them: the composer's picker on a long roster,
- * the model a new chat starts on, and what happens to the people on a
- * model when an operator removes it.
+ * why: the rules are elsewhere. The picker is
+ * chat/_components/model-select.model.test.ts's. The pickers that set a
+ * preference are preferences/chat-model-form.model.test.ts's,
+ * preferences/code-model-form.model.test.ts's and
+ * chat/_components/space-model.model.test.ts's. The removal dialog is
+ * admin/llm-models/model-forms.model.test.ts's; what the server moves,
+ * refuses and writes to each person is
+ * api/admin/llm-models/[modelId]/route.test.ts's and
+ * lib/agents/model-removed-notification.test.ts's.
  *
- * Where the rules went:
- *   - the picker — what a search keeps, what the arrow keys and Enter act
- *     on, when a pick closes the menu, where the menu sits and how tall it
- *     may be — is chat/_components/model-select.model.test.ts;
- *   - which model a new chat starts on (its space's, else in a code
- *     space its owner's preferred code space model, else its owner's
- *     preferred chat model, else the organization default; a pick no
- *     longer on offer passed over) is lib/chat/preferred-model.test.ts,
- *     and the pickers that set them are
- *     preferences/chat-model-form.model.test.ts,
- *     preferences/code-model-form.model.test.ts and
- *     chat/_components/space-model.model.test.ts;
- *   - the removal dialog's wording, options and request are
- *     admin/llm-models/model-forms.model.test.ts; what the server moves,
- *     refuses and writes to each person is
- *     api/admin/llm-models/[modelId]/route.test.ts and
- *     lib/agents/model-removed-notification.test.ts.
+ * invariant: a new chat starts on its space's model, else in a code space
+ * its owner's preferred code space model, else its owner's preferred chat
+ * model, else the organization default; a pick no longer on offer is passed
+ * over (lib/chat/preferred-model.test.ts).
  *
- * What stays is what only a browser shows: the menu inside a phone's
- * screen with its list scrolling in it, a searched pick reaching the
- * server, a saved preference and a space's model on the next chat's
- * composer, and the removal end to end — the dialog, the delete, the
- * note on the other person's Notifications page.
- *
- * The roster is organization-wide: every model here carries the test's
- * own tag and goes again afterwards.
+ * invariant: the roster is organization-wide, so every model here carries
+ * the test's own tag and goes again afterwards.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -55,7 +42,7 @@ test.beforeEach(({}, testInfo) => {
 
 test.afterEach(async ({ page, person: _person }) => {
   for (const id of added) {
-    // One the test removed through the page is already gone.
+    // why: one the test removed through the page is already gone.
     const listed = await page.request.get('/api/admin/llm-models');
     const { models } = await listed.json();
     if (models.some((model: { id: string }) => model.id === id)) {
@@ -71,7 +58,6 @@ async function addModel(page: Page, name: string): Promise<{ id: string; label: 
   return { id, label };
 }
 
-/** The composer's model button, which names the model in use. */
 const modelButton = (page: Page) => page.getByRole('button', { name: 'Model', exact: true });
 
 test('chat: the model picker searches a long roster and stays inside a phone screen', async ({
@@ -89,8 +75,6 @@ test('chat: the model picker searches a long roster and stays inside a phone scr
   const menu = page.getByRole('menu', { name: 'Model' });
   await expect(menu).toBeVisible();
 
-  // A search narrows the roster to this test's one model; picking it is
-  // saved on the chat.
   await menu.getByRole('searchbox', { name: 'Search models' }).fill(`ginkgo ${tag}`);
   await expect(menu.getByRole('menuitemradio')).toHaveCount(1);
   const saved = page.waitForResponse(
@@ -103,16 +87,14 @@ test('chat: the model picker searches a long roster and stays inside a phone scr
   await expect(menu).toBeHidden();
   await expect(modelButton(page)).toContainText(ginkgo.label);
 
-  // A search nothing matches says so instead of showing an empty box.
   await modelButton(page).click();
   await menu.getByRole('searchbox', { name: 'Search models' }).fill(`no such model ${tag}`);
   await expect(menu.getByRole('status')).toContainText('No model matches');
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
 
-  // On a short phone screen the picker opens the chat's settings, with
-  // the roster one level in: the menu ends inside the screen on every
-  // side, and the roster scrolls inside it.
+  // why: on a short phone screen the picker opens the chat's settings, with
+  // the roster one level in.
   await page.setViewportSize({ width: 390, height: 600 });
   await modelButton(page).click();
   await page
@@ -127,7 +109,7 @@ test('chat: the model picker searches a long roster and stays inside a phone scr
   expect(box!.y).toBeGreaterThanOrEqual(0);
   const list = menu.getByTestId('model-list');
   expect(await list.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
-  // The last of this test's models is reached by scrolling the list, not the page.
+
   const last = menu.getByRole('menuitemradio', { name: new RegExp(models[8]!.label) });
   await last.scrollIntoViewIfNeeded();
   await expect(last).toBeInViewport();
@@ -141,7 +123,6 @@ test('chat: a new chat starts on the preferred model, and on its space’s own f
   const preferred = await addModel(page, 'Preferred');
   const spaces = await addModel(page, 'Spaces');
 
-  // Preferences: pick the model new chats start on.
   await page.goto('/preferences/models');
   const section = page.getByRole('region', { name: 'Chat model' });
   await section.getByLabel('Preferred chat model').selectOption(preferred.id);
@@ -152,7 +133,6 @@ test('chat: a new chat starts on the preferred model, and on its space’s own f
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);
   await expect(modelButton(page)).toContainText(preferred.label);
 
-  // A space with no model of its own: its chats take the preference.
   const created = await page.request.post('/api/spaces', {
     data: { name: `Model space ${tag}` },
   });
@@ -162,7 +142,6 @@ test('chat: a new chat starts on the preferred model, and on its space’s own f
   await page.waitForURL(/\/chat\/[0-9a-f-]{36}/);
   await expect(modelButton(page)).toContainText(preferred.label);
 
-  // Give the space its own model: its next chat starts on that one.
   await page.goto(`/spaces/${spaceId}?tab=settings`);
   const picker = page.getByLabel('Model — what new chats in this space start on');
   const patched = page.waitForResponse(
@@ -196,11 +175,9 @@ test('code: a new chat in a code space starts on the preferred code space model'
   });
   expect(preferring.ok(), await preferring.text()).toBe(true);
 
-  // With no code space model picked, a code chat takes the chat model.
   await page.goto(`/chat/${await createChat(page.request, { spaceId })}`);
   await expect(modelButton(page)).toContainText(chats.label);
 
-  // Preferences › Code spaces: "same as my chat model" names it; pick another.
   await page.goto('/preferences/code');
   const section = page.getByRole('region', { name: 'Code space model' });
   const picker = section.getByLabel('Preferred code space model');
@@ -216,7 +193,6 @@ test('code: a new chat in a code space starts on the preferred code space model'
   expect((await saved).request().postDataJSON()).toEqual({ codeModel: { modelId: code.id } });
   await expect(section.getByText('Saved.')).toBeVisible();
 
-  // The next chat in the code space starts on it; a chat outside one does not.
   await page.goto(`/chat/${await createChat(page.request, { spaceId })}`);
   await expect(modelButton(page)).toContainText(code.label);
   await page.goto('/chat/new');
@@ -233,7 +209,6 @@ test('admin: removing a model moves the people on it to a replacement and tells 
   const going = await addModel(page, 'Going');
   const staying = await addModel(page, 'Staying');
 
-  // Somebody else prefers the model and has a chat on it.
   const other = await createPerson(request, { displayName: `Model User ${tag}` });
   const preferring = await request.patch('/api/preferences', {
     headers: other.headers,
@@ -247,7 +222,6 @@ test('admin: removing a model moves the people on it to a replacement and tells 
   expect(chat.status()).toBe(201);
   const { chatId } = await chat.json();
 
-  // Remove asks who is on it, offers a replacement, and says they will be told.
   await page.goto('/admin/llm-models');
   await page.getByRole('button', { name: `Remove ${going.label}`, exact: true }).click();
   const dialog = page.getByRole('dialog', { name: `Remove “${going.label}”` });
@@ -269,8 +243,6 @@ test('admin: removing a model moves the people on it to a replacement and tells 
     page.getByRole('button', { name: `Remove ${going.label}`, exact: true })
   ).toHaveCount(0);
 
-  // The other person: told on their Notifications page, their preference
-  // and their chat on the replacement.
   const context = await browser.newContext({ reducedMotion: 'reduce' });
   await signIn(context, other);
   const theirs = await context.newPage();

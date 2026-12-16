@@ -1,18 +1,16 @@
 /**
- * A bot the organization owns. An admin makes one, says on its page who
- * it is open to, and a colleague on that list asks it: the task is the
- * colleague's, so the change it prepares waits on the colleague, not on
- * the admin, and the bot is in the colleague's list of bots. Somebody
- * not on the list never hears of it.
+ * invariant: a task is whoever asked's. A change the bot prepares for a
+ * colleague waits on the colleague, not on the admin who made the bot.
  *
- * Who is what to such a bot is lib/agents/organization-bots.test.ts's,
- * and what the "Open to" tab allows is open-to.model.test.ts's; this is
- * the path end to end: the bot made as the organization's, the tab on
- * the real server, a run on the organization's key, and the card where
- * it belongs.
+ * security: somebody the bot is not open to never hears of it; starting it
+ * answers 404.
  *
- * Bot names are unique across the organization: this one carries the
- * test's own tag and is removed again.
+ * why: who is what to such a bot is lib/agents/organization-bots.test.ts's,
+ * and what the "Open to" tab allows is open-to.model.test.ts's; this is the
+ * path end to end.
+ *
+ * invariant: bot names are unique across the organization, so this one
+ * carries the test's own tag and is removed again.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -24,10 +22,9 @@ import { createPerson, type Person } from './support/person';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel, stubScript, toolStep } from './support/stub-model';
 
-// Making a bot the organization's is an admin's.
+// why: making a bot the organization's is an admin's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** The titles of the cards waiting on a person, read as that person. */
 async function cardTitlesOf(request: APIRequestContext, person: Person): Promise<string[]> {
   const response = await request.get(`${APP_BASE_URL}/api/actionable-items?archived=1`, {
     headers: person.headers,
@@ -88,7 +85,6 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     expect(created.status(), await created.text()).toBe(201);
     agentId = (await created.json()).agentId;
 
-    // The admin's page of it says whose it is, and who it is open to: nobody yet.
     await page.goto(`/agents/${agentId}?tab=team`);
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name })).toBeVisible();
@@ -96,14 +92,12 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     await expect(main).toContainText('Nobody yet: only admins can ask it.');
     await hydrated(page);
 
-    // Nobody but an admin can start it.
     const refused = await request.post(`${APP_BASE_URL}/api/agents/${agentId}/invoke`, {
       headers: colleague.headers,
       data: {},
     });
     expect(refused.status()).toBe(404);
 
-    // A group by name on the page, then the colleague by name through the same route.
     await main.getByLabel('Add to Groups').fill('service-desk');
     await main.getByLabel('Add to Groups').press('Enter');
     const saved = page.waitForResponse(
@@ -119,7 +113,6 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     });
     expect(opened.ok(), await opened.text()).toBe(true);
 
-    // It is among the colleague's bots, and not the stranger's.
     const botsOf = async (person: Person): Promise<string> => {
       const response = await request.get(`${APP_BASE_URL}/agents`, { headers: person.headers });
       return response.text();
@@ -132,7 +125,6 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     });
     expect(strangers.status()).toBe(404);
 
-    // The colleague asks it. The change it prepares waits on the colleague.
     const started = await request.post(`${APP_BASE_URL}/api/agents/${agentId}/invoke`, {
       headers: colleague.headers,
       data: {},
@@ -142,7 +134,6 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
     await expect.poll(() => cardTitlesOf(request, colleague), { timeout: 60_000 }).toContain(title);
     expect((await feedItems(page.request)).map((item) => item.title)).not.toContain(title);
 
-    // The admin asks it too: that task is the admin's own.
     await runAgent(page.request, agentId ?? '');
     await expect
       .poll(async () => (await feedItems(page.request)).map((item) => item.title), {
@@ -150,7 +141,6 @@ test('an admin opens the organization’s bot to a colleague, whose task and who
       })
       .toContain(title);
 
-    // On a phone the tab still fits.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(`/agents/${agentId}?tab=team`);
     await expect(page.getByRole('main')).toContainText('Open to 1 person and everyone in 1 group.');
@@ -168,7 +158,7 @@ test('the organization’s bot is offered a schedule to start on, and nothing th
   page,
   person: _person,
 }) => {
-  // Which bot is offered what is agent-builder.model.test.ts's; this is
+  // why: which bot is offered what is agent-builder.model.test.ts's; this is
   // the builder an admin opens, on the real server, showing it.
   await page.goto('/agents/new/full?organization=1');
   await hydrated(page);

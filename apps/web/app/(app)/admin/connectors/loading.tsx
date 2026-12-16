@@ -1,6 +1,5 @@
 import { PageSkeleton, Skeleton, SkeletonRows } from '@/components/skeleton';
 
-/** Connector setup: the search box, then a divided list per category. */
 export default function AdminConnectorsLoading() {
   return (
     <PageSkeleton label="Loading connectors…" width="4xl">

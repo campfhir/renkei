@@ -1,16 +1,14 @@
 'use client';
 
 /**
- * The schedule editor — a LIST of structured rules (union, earliest wins)
- * plus the schedule-wide knobs: timezone, start date, active hours (windows
- * an "every hour" rule must land in), and blackouts (an org holiday
- * calendar and/or extra dates, with a skip/shift policy).
+ * invariant: the rules are a union, earliest wins. Active hours are windows
+ * an "every hour" rule must land in.
  *
- * No cron anywhere: the structured objects are what the server stores and
- * computes next_run_at from. The live "next run" preview calls the SAME
- * computeNextRunForSchedule the server and sweep use — imported from
- * @renkei/agents, pure and browser-safe — so the preview can never
- * disagree with what will actually happen.
+ * why: no cron anywhere. The structured objects are what the server stores
+ * and computes next_run_at from. The live "next run" preview calls the same
+ * computeNextRunForSchedule the server and sweep use (imported from
+ * @renkei/agents, pure and browser-safe), so the preview can never disagree
+ * with what will happen.
  */
 
 import RemoveButton from '@/components/remove-button';
@@ -53,9 +51,9 @@ function timezoneOptions(current: string): string[] {
 }
 
 /**
- * The flat rule-kind vocabulary — every kind visible in ONE select, the
- * verto presentation. Nesting the monthly forms behind an "Every month"
- * mode select hid them well enough to read as missing.
+ * why: every kind is visible in one select, the verto presentation. Nesting
+ * the monthly forms behind an "Every month" mode select hid them well
+ * enough to read as missing.
  */
 type RuleKind =
   | 'hour'
@@ -85,12 +83,11 @@ function ruleKindOf(rule: Recurrence): RuleKind {
   }
 }
 
-/** One rule's editing row: kind, its conditional fields, the time. */
 function RuleRow({ rule, onChange }: { rule: Recurrence; onChange: (rule: Recurrence) => void }) {
   const at = 'at' in rule ? rule.at : '09:00';
 
-  // A kind change wipes the variant's fields and re-defaults them (the
-  // verto pattern), always carrying the time across.
+  // invariant: a kind change wipes the variant's fields and re-defaults
+  // them (the verto pattern), always carrying the time across.
   const switchKind = (kind: RuleKind) => {
     switch (kind) {
       case 'hour':
@@ -239,7 +236,6 @@ function describeBlackout(entry: BlackoutEntry): string {
   return '?';
 }
 
-/** The extra-dates chip editor: one-off, range, or annual entries. */
 function BlackoutEditor({
   blackouts,
   onChange,
@@ -328,7 +324,7 @@ function BlackoutEditor({
   );
 }
 
-/** '24:00' has no Date to format, and reads more clearly as "midnight". */
+/** why: '24:00' has no Date to format, and reads more clearly as "midnight". */
 function formatClock(hhmm: string): string {
   if (hhmm === '24:00') return 'midnight';
   const [hour, minute] = hhmm.split(':').map(Number);
@@ -337,7 +333,10 @@ function formatClock(hhmm: string): string {
   );
 }
 
-/** Consecutive days collapse to a range: Mon,Tue,Wed,Fri → "Mon–Wed, Fri". */
+/**
+ * example: consecutive days collapse to a range: Mon,Tue,Wed,Fri gives
+ * "Mon–Wed, Fri".
+ */
 function describeWeekdays(weekdays: Weekday[]): string {
   const sorted = [...weekdays].sort((a, b) => a - b);
   const ranges: string[] = [];
@@ -366,7 +365,6 @@ function describeWindow(window: ActiveHoursWindow): string {
   return `${clock} · ${describeWeekdays(window.weekdays)}`;
 }
 
-/** The active-hours chip editor: start/end time pickers, day toggles, capped, removable. */
 function ActiveHoursEditor({
   windows,
   onChange,
@@ -489,12 +487,12 @@ export function ScheduleEditor({
 }: {
   value: ScheduleConfig;
   onChange: (config: ScheduleConfig) => void;
-  /** The org's holiday calendars, dates included (for the preview). */
+  /** invariant: dates included, for the preview. */
   calendars: CalendarOption[];
 }) {
   const rules = value.recurrences;
   const setRules = (recurrences: Recurrence[]) => onChange({ ...value, recurrences });
-  // Two schedule triggers on one page must not share a radio group.
+  // why: two schedule triggers on one page must not share a radio group.
   const policyGroup = useId();
 
   const calendarDates = useMemo(
@@ -502,8 +500,8 @@ export function ScheduleEditor({
     [calendars, value.calendarId]
   );
 
-  // The preview: same function, same inputs as the server. Computed with
-  // and without blackouts so a shifted date can say what it shifted from.
+  // why: the same function and inputs as the server. Computed with and
+  // without blackouts so a shifted date can say what it shifted from.
   const preview = useMemo(() => {
     try {
       const next = computeNextRunForSchedule(value, new Date(), blackoutPredicate(calendarDates));

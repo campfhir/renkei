@@ -1,13 +1,3 @@
-/**
- * One ADManager Plus instance's edit page (instance-config-form.tsx), with
- * no network or React: the draft as the stored instance fills it, the
- * transport-security banner (from what is STORED, not what is typed), what
- * Save, Test and Delete leave on screen, and the rule that a load landing
- * after the person started typing does not put the stored values back.
- * The draft itself (what Save sends, the URL preview) is
- * ../instance-list.model.ts. Tested in instance-config-form.model.test.ts.
- */
-
 import { INSECURE_MODE_LABELS, insecureTransportModes } from '@/lib/insecure-transport-modes';
 import {
   editDraft,
@@ -17,7 +7,7 @@ import {
   type ProbeResponse,
 } from '../instance-list.model';
 
-/** What GET /api/admin/admanager/<id> answers under `instance`. */
+/** invariant: what GET /api/admin/admanager/<id> answers under `instance`. */
 export interface StoredInstance {
   id: string;
   name: string;
@@ -31,13 +21,13 @@ export interface StoredInstance {
 }
 
 export interface InstanceFormState {
-  /** null until the first load answers. */
+  /** invariant: null until the first load answers. */
   draft: InstanceDraft | null;
-  /** The person changed the draft since it was last loaded or saved. */
+  /** invariant: true when the person changed the draft since it was last loaded or saved. */
   edited: boolean;
   busy: boolean;
   status: { kind: 'ok' | 'error'; text: string } | null;
-  /** The protections the STORED instance has switched off, as the banner names them. */
+  /** invariant: the protections the STORED instance has switched off, not what is typed. */
   insecure: string[];
 }
 
@@ -53,14 +43,11 @@ export type InstanceFormAction =
   | { type: 'loaded'; instance: StoredInstance }
   | { type: 'load-failed'; error: string }
   | { type: 'edit'; patch: Partial<InstanceDraft> }
-  /** Save, Test or Delete went out. */
   | { type: 'sent' }
   | { type: 'saved' }
   | { type: 'tested'; probe: ProbeResponse }
-  /** Save, Test or Delete was refused, or did not answer. */
   | { type: 'failed'; error: string };
 
-/** The draft a stored instance opens as: no CA pasted, the template blank when none is set. */
 export function draftFromInstance(instance: StoredInstance): InstanceDraft {
   return {
     ...emptyDraft(),
@@ -84,9 +71,9 @@ export function instanceFormReducer(
       const insecure = insecureTransportModes(action.instance).map(
         (mode) => INSECURE_MODE_LABELS[mode]
       );
-      // A load that lands after the person started typing (a second mount,
-      // a slow first answer) keeps what they typed; the banner still follows
-      // what is stored.
+      // why: a load that lands after the person started typing (a second
+      // mount, a slow first answer) keeps what they typed; the banner still
+      // follows what is stored.
       if (state.draft && state.edited) return { ...state, insecure };
       return { ...state, draft: draftFromInstance(action.instance), edited: false, insecure };
     }
@@ -99,7 +86,8 @@ export function instanceFormReducer(
     case 'sent':
       return { ...state, busy: true, status: null };
     case 'saved':
-      // What was typed is stored: the next load is the truth again.
+      // why: what was typed is now stored, so the next load is the truth
+      // again.
       return { ...state, busy: false, edited: false, status: { kind: 'ok', text: 'Saved.' } };
     case 'tested':
       return {

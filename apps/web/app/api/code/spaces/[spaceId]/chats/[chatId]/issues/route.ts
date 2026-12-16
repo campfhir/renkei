@@ -1,11 +1,7 @@
 /**
- * Issue cards for a chat's most recent pull request — a Jira issue and
- * a GitHub issue, guessed from the PR's title (or the space's branch,
- * lib/code/issue-refs.ts's detectIssueRefs) and fetched live, with the
- * signed-in person's own grant on each connector. Either — or both —
- * comes back null on no usable token, an API failure, or simply no
- * match: never an error the UI has to render, per the "hide the
- * component" requirement this feature started from.
+ * why: either card, or both, comes back null on no usable token, an API
+ * failure or no match, never an error: the requirement this feature started
+ * from was to hide the component rather than render a failure.
  */
 
 import type { NextRequest } from 'next/server';

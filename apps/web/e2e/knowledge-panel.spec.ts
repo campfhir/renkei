@@ -1,13 +1,14 @@
 /**
- * An agent's Knowledge panel in a browser: real notes render, one press
- * reaches the panel's model, and nothing overflows. What the panel does
- * with selection, drafts and deletes is knowledge-panel.model.test.ts's
- * (app/(app)/agents/[agentId]/). The notes are added the way the panel's own form adds them
- * (POST /api/agents/:id/knowledge), embedded synchronously by the
- * organization's embedding provider — the stand-in model's /embeddings
- * (e2e/llm-stub.mjs), configured through the admin route and left on.
- * One note carries a long unbroken id, which is what used to overflow the
- * card: min-w-0 cannot break a string with no break opportunity.
+ * why: what the panel does with selection, drafts and deletes is
+ * knowledge-panel.model.test.ts's (app/(app)/agents/[agentId]/). Here real
+ * notes render, one press reaches the panel's model, and nothing overflows.
+ *
+ * why: one note carries a long unbroken id, which is what used to overflow
+ * the card: min-w-0 cannot break a string with no break opportunity.
+ *
+ * invariant: the notes are embedded synchronously by the organization's
+ * embedding provider, the stand-in model's /embeddings (e2e/llm-stub.mjs),
+ * configured through the admin route and left on.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -18,7 +19,7 @@ import { reviewShot } from './support/screens';
 
 const LONG = 'ref-9f2c1a7e4b8d40f1a6c3e5079bd21c8a4f6e9012345678abcdef0123456789';
 
-// Configuring the embedding provider is an operator's.
+// why: configuring the embedding provider is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 test('knowledge panel: selection, purge, and no overflow', async ({
@@ -46,7 +47,6 @@ test('knowledge panel: selection, purge, and no overflow', async ({
     expect(note.status(), await note.text()).toBe(201);
   }
 
-  // Knowledge is on the bot's "What it knows" tab, which the address names.
   await page.goto(`/agents/${agentId}?tab=knows`);
   await expect(page.getByRole('tab', { name: 'What it knows' })).toHaveAttribute(
     'aria-selected',
@@ -54,14 +54,12 @@ test('knowledge panel: selection, purge, and no overflow', async ({
   );
   await expect(page.getByText('Short note')).toBeVisible();
 
-  // The selection toolbar and the purge affordance both exist.
   await expect(page.getByText('Select all')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Clear knowledge' })).toBeVisible();
 
   await page.getByRole('checkbox', { name: 'Select Short note' }).check();
   await expect(page.getByRole('button', { name: 'Delete 1' })).toBeVisible();
 
-  // Nothing may spill horizontally out of the page.
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth <= document.documentElement.clientWidth
   );

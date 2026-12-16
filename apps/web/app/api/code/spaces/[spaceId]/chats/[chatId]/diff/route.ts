@@ -1,6 +1,6 @@
 /**
- * The same route as the space's own (`/diff`), reached through a chat:
- * the chat's worktree is the checkout it works in, rather than the
- * space's base clone. The handler reads `chatId` from the path.
+ * why: the space's own route (`/diff`), reached through a chat. The handler
+ * reads `chatId` from the path and works in the chat's worktree rather than
+ * the space's base clone.
  */
 export { GET } from '../../../diff/route';

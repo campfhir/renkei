@@ -1,8 +1,7 @@
 /**
- * How a Bitbucket delivery proves itself to the webhook route: Bitbucket's
- * signature under the connector's webhook secret, and nothing else — the
- * secret carried in a header, as a webhook added by hand once did, is
- * refused. And which events are queued: the rest are acknowledged.
+ * security: a delivery proves itself by Bitbucket's signature under the
+ * connector's webhook secret and nothing else. The secret carried in a header,
+ * as a webhook added by hand once did, is refused.
  */
 
 const mockEnqueue = jest.fn();

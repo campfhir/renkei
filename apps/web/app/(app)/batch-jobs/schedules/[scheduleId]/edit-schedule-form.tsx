@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * Edit a batch-job schedule's name, source/grouping, recurrence, or enabled
- * state, or delete it — the schedule twin of new-schedule-form.tsx, plus
- * the fields a fresh schedule has no history for yet.
- */
-
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendJson } from '@/lib/fetch-json';
@@ -61,7 +55,7 @@ export default function EditScheduleForm({
   const [afterProcessing, setAfterProcessing] = useState<AfterProcessingValue>(
     initialSource.afterProcessing
   );
-  const [ready, setReady] = useState(true); // an existing schedule already has a valid source
+  const [ready, setReady] = useState(true); // why: an existing schedule already has a valid source
   const [scheduleConfig, setScheduleConfig] = useState<ScheduleConfig>(initialScheduleConfig);
   const [enabled, setEnabled] = useState(initialEnabled);
   const [busy, setBusy] = useState(false);

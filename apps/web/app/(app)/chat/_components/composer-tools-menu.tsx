@@ -1,19 +1,10 @@
 'use client';
 
 /**
- * The composer's tools as one "+" button, for a phone: the row also
- * carries the settings chip, Stop and Send, so attaching a file, prompt
- * libraries, the speaker and the switch for where uploads go fold into a
- * single menu of two levels — the first names them (Attach a file, Prompt
- * libraries, Voice), the second is the voice panel itself, with a way
- * back. Attach and Prompt libraries act at once; the switch flips and
- * leaves the menu open to show it; only Voice has more to show. The microphone and Ask an agent
- * stay in the row beside it. Those rules are composer-tools-menu.model.ts,
- * tested beside it.
- *
- * The composer draws this in a narrow composer only (its separate buttons
- * come back above 30rem), and only when there is more than the prompt
- * picker to fold in.
+ * why: on a phone the row also carries the settings chip, Stop and Send,
+ * so attaching a file, prompt libraries, the speaker and the switch for
+ * where uploads go fold into a single menu. The switch flips and leaves
+ * the menu open to show it.
  */
 
 import { useCallback, useReducer, useRef, type ReactNode } from 'react';
@@ -42,11 +33,11 @@ export default function ComposerToolsMenu({
   canAttach: boolean;
   onAttach: () => void;
   onPrompts: () => void;
-  /** The switch for where uploads go, in a space's chat: on keeps them in artifacts. */
+  /** invariant: on keeps the uploads in artifacts. */
   drop?: { name: string; on: boolean; onSwitch: () => void } | null;
-  /** The voice panel, as the menu's second level; absent when the org has no speaker menu. */
+  /** invariant: absent when the org has no speaker menu. */
   voicePanel?: (level: { onBack: () => void; onClose: () => void }) => ReactNode;
-  /** The click that opens the voice level, to unlock playback. */
+  /** why: the click that opens the voice level is what unlocks playback. */
   onVoiceOpen?: () => void;
 }) {
   const [state, dispatch] = useReducer(toolsMenuReducer, initialToolsMenu);

@@ -1,9 +1,8 @@
 /**
- * A bot's work on a deliverable. Anyone on the project reads what it
- * was asked and what it answered (`GET`); the person who brought the
- * bot in asks it for more (`POST { task }`), which starts a run of the
- * bot on their accounts, as asking it in a chat does. What they typed
- * is kept sealed under the project's key.
+ * invariant: asking starts a run of the bot on the asker's accounts, as asking
+ * it in a chat does.
+ *
+ * security: what they typed is kept sealed under the project's key.
  */
 
 import type { NextRequest } from 'next/server';

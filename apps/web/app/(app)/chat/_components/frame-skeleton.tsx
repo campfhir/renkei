@@ -1,16 +1,11 @@
 /**
- * The loading shapes for pages inside the chat frame (chat/layout.tsx and
- * code/layout.tsx): the h-12 title bar under the top bar, then a thread,
- * an index of divided lists, or a page of bordered sections.
- *
- * Plain elements only, so each `loading.tsx` that uses these stays a
- * static, prefetchable fallback.
+ * invariant: plain elements only, so each `loading.tsx` that uses these
+ * stays a static, prefetchable fallback.
  */
 
 import type { ReactNode } from 'react';
 import { LoadingRegion, Skeleton, SkeletonRows, SkeletonText } from '@/components/skeleton';
 
-/** The title bar every framed page opens with: a back chevron, a title, buttons at the right. */
 export function FrameHeaderSkeleton({
   back = false,
   actions = 2,
@@ -34,10 +29,6 @@ export function FrameHeaderSkeleton({
   );
 }
 
-/**
- * A chat: a few turns — the person's bubble on the right, the
- * assistant's prose on the left — and the composer on the bottom edge.
- */
 export function ThreadSkeleton(): ReactNode {
   return (
     <LoadingRegion label="Loading chat…" className="flex h-full min-h-0 flex-col">
@@ -59,17 +50,12 @@ export function ThreadSkeleton(): ReactNode {
   );
 }
 
-/**
- * An index in the frame — Spaces, Prompt libraries, Code, Memory: the
- * title bar with its "New …" button, an introductory line, then one or
- * two groups, each an eyebrow over a divided list.
- */
 export function FramedIndexSkeleton({
   label = 'Loading…',
   groups = [3, 2],
 }: {
   label?: string;
-  /** Rows per group. */
+  /** invariant: rows per group. */
   groups?: number[];
 }): ReactNode {
   return (
@@ -90,10 +76,6 @@ export function FramedIndexSkeleton({
   );
 }
 
-/**
- * A space or a library: the title bar with a back chevron, then a
- * column of bordered sections (About, Files, Memory, Chats…).
- */
 export function FramedSectionsSkeleton({
   label = 'Loading…',
   sections = 4,
@@ -103,7 +85,6 @@ export function FramedSectionsSkeleton({
   label?: string;
   sections?: number;
   actions?: number;
-  /** A file tree on the left, as a code space has. */
   aside?: boolean;
 }): ReactNode {
   const column = (

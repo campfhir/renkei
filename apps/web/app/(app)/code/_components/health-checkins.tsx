@@ -1,19 +1,13 @@
 'use client';
 
 /**
- * An environment's health check-ins, on its card of the Environments page.
+ * why: check-ins are optional, and the application developer's to implement
+ * (lib/ci/health-rules.ts has the interface). Until a token is issued nothing
+ * shows but the way to set it up.
  *
- * Optional, and the application developer's to implement: the application
- * tells Renkei how it is, with a token issued here for this environment
- * (lib/ci/health-rules.ts has the interface). Until a token is issued
- * nothing shows but the way to set it up; once one is, the environment
- * says how its application last said it was — or that a check-in is late.
- *
- * A token is shown once, here, when it is issued: Renkei keeps only its
- * hash. It can be copied, or saved straight to the host as the
- * environment's secret for the pipeline to hand to the application; that
- * save goes through the space's variables route, not through a model.
- * What this decides is health-checkins.model.ts.
+ * security: a token is shown once, here, when it is issued. Renkei keeps only
+ * its hash. Saving it to the host as the environment's secret goes through the
+ * space's variables route, not through a model.
  */
 
 import { useReducer } from 'react';
@@ -51,12 +45,11 @@ export default function HealthCheckins({
 }: {
   spaceId: string;
   environment: string;
-  /** The environment's check-ins; null when no token was issued for it. */
+  /** invariant: null when no token was issued for it. */
   health: HealthView | null;
   canEdit: boolean;
-  /** The page's clock; null until it is in the browser. */
+  /** invariant: the page's clock; null until it is in the browser. */
   now: number | null;
-  /** A token was issued or taken away: read the page again. */
   onChanged: () => void;
 }) {
   const [state, dispatch] = useReducer(healthUiReducer, initialHealthUi);
@@ -90,7 +83,10 @@ export default function HealthCheckins({
     onChanged();
   };
 
-  /** Straight to the host, as the Variables tab saves: the address plain, the token a secret. */
+  /**
+   * security: straight to the host, as the Variables tab saves: the address
+   * plain, the token a secret.
+   */
   const saveAsVariables = async () => {
     if (!state.issued) return;
     dispatch({ type: 'sent' });
@@ -115,7 +111,7 @@ export default function HealthCheckins({
       await navigator.clipboard.writeText(text);
       dispatch({ type: 'copied', what });
     } catch {
-      // No clipboard here: the text is on screen to select.
+      // why: no clipboard here; the text is on screen to select.
     }
   };
 

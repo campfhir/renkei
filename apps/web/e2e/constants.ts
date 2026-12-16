@@ -1,77 +1,75 @@
 /**
- * Shared by playwright.config.ts and the specs.
+ * why: the suite runs one app server per Playwright worker, each on its own
+ * database (renkei_e2e_w<i>, copied from the migrated test template when the
+ * server starts), so nothing a test writes org-wide reaches a test in another
+ * worker. A dev server (`npx playwright test` locally) is one server for
+ * every worker: `next dev` instances would share .next/dev.
  *
- * The suite runs one app server per Playwright worker, each on its own
- * database (renkei_e2e_w<i>, copied from the migrated test template when
- * the server starts), so nothing a test writes org-wide reaches a test in
- * another worker. A dev server (`npx playwright test` locally) is one
- * server for every worker: `next dev` instances would share .next/dev.
- *
- * The seed token is no secret: it only opens the sign-in route
- * (app/api/test/session) on a server whose database is one of the suite's
- * own (@renkei/db's e2eDatabaseActive), which holds nothing but what the
- * suite staged.
+ * security: the seed token is no secret. It only opens the sign-in route
+ * (app/api/test/session) on a server whose database is one of the suite's own
+ * (@renkei/db's e2eDatabaseActive), which holds nothing but what the suite
+ * staged.
  */
 
 export const E2E_WORKERS = 4;
 /**
- * The app servers playwright.config.ts starts: one per worker on a build,
- * one dev server for them all. Every worker inherits what decides it.
+ * invariant: one per worker on a build, one dev server for them all. Every
+ * worker inherits what decides it.
  */
-export const APP_SERVERS =
-  !process.env.E2E_PREBUILT && !process.env.CI ? 1 : E2E_WORKERS;
-/** E2E_APP_PORT moves them, so several checkouts can each run their own. */
+export const APP_SERVERS = !process.env.E2E_PREBUILT && !process.env.CI ? 1 : E2E_WORKERS;
+/** why: E2E_APP_PORT moves them, so several checkouts can each run their own. */
 export const APP_PORT_BASE = Number(process.env.E2E_APP_PORT ?? 3100);
 
-/** Server `index`'s port; its delegate listens on the next one up. */
+/** invariant: a server's delegate listens on the next port up. */
 export function appPort(index: number): number {
   return APP_PORT_BASE + 10 * index;
 }
 
 /**
- * The server this process talks to: a Playwright worker's own (its
- * TEST_PARALLEL_INDEX, which a restarted worker keeps), or the first one
- * in the config's process.
+ * invariant: a Playwright worker's own server (its TEST_PARALLEL_INDEX, which
+ * a restarted worker keeps), or the first one in the config's process.
  */
 export const APP_INDEX = Number(process.env.TEST_PARALLEL_INDEX ?? 0) % APP_SERVERS;
 export const APP_PORT = appPort(APP_INDEX);
 export const APP_BASE_URL = `http://127.0.0.1:${APP_PORT}`;
 export const E2E_SEED_TOKEN = 'e2e-seed-token';
 /**
- * The key the app presents to its in-process delegate
- * (lib/embedded-delegate.ts): named up front, so the dev server's
+ * why: the key the app presents to its in-process delegate
+ * (lib/embedded-delegate.ts) is named up front, so the dev server's
  * environment never changes under it.
  */
 export const E2E_DELEGATE_API_KEY = 'e2e-delegate-key';
 /**
- * TOKEN_ENCRYPTION_KEY of the suite's servers (the org-wide secrets key:
- * connector and model API keys), fixed for the same reason: a dev server
- * whose environment changes rebuilds. A test key, for databases that hold
- * fixtures only.
+ * why: fixed for the same reason: a dev server whose environment changes
+ * rebuilds.
+ *
+ * security: a test key, for databases that hold fixtures only.
  */
 export const E2E_TOKEN_ENCRYPTION_KEY = 'cmVua2VpLWUyZS1tZW1vcnktdG9rZW4ta2V5LTMyYiE=';
-/** LOG_ENCRYPTION_KEY of the suite's servers, which keep their log table too. */
+/** why: the suite's servers keep their log table too. */
 export const E2E_LOG_ENCRYPTION_KEY = 'cmVua2VpLWUyZS1sb2ctZW5jcnlwdGlvbi1rZXktMzI=';
 /**
- * The stand-in model (e2e/llm-stub.mjs): an OpenAI-compatible base URL to
- * give a model on the admin roster, and the one reply it ever makes — an
- * agent run's finish_run summary, or a chat turn's text.
+ * invariant: the stand-in model (e2e/llm-stub.mjs) is given to the admin
+ * roster by an OpenAI-compatible base URL, and makes one reply only: an agent
+ * run's finish_run summary, or a chat turn's text.
  */
 /**
- * The sandbox stub (e2e/sandbox-stub.mjs), which also stands in for
- * Bitbucket and Jira administration. SANDBOX_STUB_PORT moves it, for a
- * checkout that runs its own copy beside another's.
+ * invariant: the sandbox stub (e2e/sandbox-stub.mjs) also stands in for
+ * Bitbucket and Jira administration.
+ *
+ * why: SANDBOX_STUB_PORT moves it, for a checkout that runs its own copy
+ * beside another's.
  */
 export const SANDBOX_STUB_PORT = Number(process.env.SANDBOX_STUB_PORT ?? 8092);
 export const SANDBOX_STUB_URL = `http://127.0.0.1:${SANDBOX_STUB_PORT}`;
 export const LLM_STUB_PORT = Number(process.env.E2E_LLM_STUB_PORT ?? 8094);
 export const LLM_STUB_BASE_URL = `http://127.0.0.1:${LLM_STUB_PORT}/v1`;
 export const LLM_STUB_REPLY = 'The stub model finished the work.';
-/** What it says of a picture it is asked to digest. */
+/** invariant: what the stand-in model says of a picture it is asked to digest. */
 export const LLM_STUB_PICTURE = 'A picture the stub model looked at.';
 /**
- * The SETUP_SECRET the server runs with, so setup.spec.ts can present the
- * right one and a wrong one. An exported environment wins, the way every
- * other variable the config passes through does.
+ * why: fixed, so setup.spec.ts can present the right one and a wrong one. An
+ * exported environment wins, the way every other variable the config passes
+ * through does.
  */
 export const E2E_SETUP_SECRET = process.env.SETUP_SECRET || 'e2e-setup-secret-0123456789abcdef';

@@ -29,36 +29,28 @@ import { scrollToHash } from '@/lib/hash-scroll';
 import { countClass, menuClass, menuItemClass, useMenu } from '@renkei/ui';
 
 interface NavProps {
-  /** Display name from the identity spine, falling back to email/subject. */
-  /** The signed-in person: whose photo the account button shows. */
   userSubject: string;
   userName: string;
   userEmail: string | null;
   isOperator: boolean;
-  /** Bitbucket or GitHub is connected: the column offers Code. */
   hasCodeHost: boolean;
-  /** The person's chats, for the Chat section's list; null when the database is down. */
+  /** invariant: null when the database is down. */
   chats: ChatSidebarData | null;
-  /** Version + commit hash for display in sidebar. */
   version: string;
   children: ReactNode;
 }
 
-/** The same breakpoint collapsible-section.tsx flips on, so the app moves together. */
+/**
+ * why: the same breakpoint collapsible-section.tsx flips on, so the app moves
+ * together.
+ */
 const NARROW = '(max-width: 1023.98px)';
 const PINNED_KEY = 'renkei:nav-pinned';
 
 /**
- * The app-wide navigation and the frame around every page: a top bar with
- * the hamburger, org name and the user; the menu itself, one list of the
- * places a person works over their recent chats (which rows, and which
- * one a path is on, is nav.model.ts's). On a wide screen the menu is a column that
- * stays open beside the page (the hamburger tucks it away, and the choice
- * is remembered in this browser); below `lg` it is the drawer that slides
- * in from the left edge. The account menu behind the avatar holds the
- * person's own settings and records, and — for operators only — the way
- * to the Organization page; the pages behind it still guard themselves,
- * the nav just does not advertise doors the user cannot open.
+ * security: the account menu shows the way to the Organization page to
+ * operators only, but the pages behind it still guard themselves. The nav just
+ * does not advertise doors the user cannot open.
  */
 export default function AppNav({
   userSubject,
@@ -74,12 +66,10 @@ export default function AppNav({
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(true);
   const [menuOpen, setMenuOpen] = useState(false);
-  // Reads the layout's poller for the badge on the avatar.
   const { unread, needsYou } = useNotifications();
   const badge = badgeCount(unread, needsYou);
-  // The Tutorials door only exists while the org has the tours switched on;
-  // the target is what a tour is pointing at right now, for the menu to
-  // come out for.
+  // invariant: the target is what a tour is pointing at right now, for the menu
+  // to come out for.
   const { enabled: toursEnabled, activeTarget } = useCoachMarks();
   const [signingOut, setSigningOut] = useState(false);
   const pathname = usePathname();
@@ -87,9 +77,8 @@ export default function AppNav({
   const drawerRef = useRef<HTMLElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
-  // The places a tour may point at in the nav, registered with the
-  // coach-mark engine while they are on screen. The menu renders twice
-  // (drawer and column), so a group's anchor is carried by both copies.
+  // why: the menu renders twice (drawer and column), so a group's anchor is
+  // carried by both copies.
   const menuButtonAnchor = useCoachAnchor('nav-menu-button');
   const accountAnchor = useCoachAnchor('nav-account');
   const workspaceAnchor = useCoachAnchor('nav-workspace');
@@ -101,20 +90,19 @@ export default function AppNav({
     'account-tutorials': tutorialsAnchor,
   };
 
-  // The avatar menu closes on navigation, Escape, and any click outside it.
   useEffect(() => setMenuOpen(false), [pathname]);
-  // A deep link into a page (a setting, a connector) lands on its element.
+  // why: a deep link into a page (a setting, a connector) lands on its element.
   useEffect(() => scrollToHash(), [pathname]);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
   useMenu(menuOpen, menuRef, closeMenu);
 
-  // Whether the column stays open on a wide screen is this browser's
+  // why: whether the column stays open on a wide screen is this browser's
   // choice; read after mount, as the server cannot know it.
   useEffect(() => {
     try {
       if (window.localStorage.getItem(PINNED_KEY) === '0') setPinned(false);
     } catch {
-      // No storage: the column simply starts open every visit.
+      // why: no storage, so the column simply starts open every visit.
     }
   }, []);
   const togglePinned = () => {
@@ -122,20 +110,19 @@ export default function AppNav({
       try {
         window.localStorage.setItem(PINNED_KEY, value ? '0' : '1');
       } catch {
-        // Not remembered, still toggled.
+        // why: not remembered, still toggled.
       }
       return !value;
     });
   };
 
-  // The chat list is the layout's server data, and only a router.refresh()
+  // why: the chat list is the layout's server data, and only a router.refresh()
   // moves it. A phone freezes a backgrounded tab, so a reply that finished
-  // while the person was in another app never reached the turn_end refresh
-  // in the chat thread; coming back to the tab (or restoring it from the
+  // while the person was in another app never reached the turn_end refresh in
+  // the chat thread. Coming back to the tab (or restoring it from the
   // back-forward cache) re-reads the list here, once for both copies of it.
   useEffect(() => {
     if (chats === null) return;
-    // When a return re-reads is chat-nav.model.ts's shouldRefreshOnReturn.
     const onReturn = (event: ReturnEvent) => {
       const page = { visible: document.visibilityState === 'visible', online: navigator.onLine };
       if (shouldRefreshOnReturn(event, page)) router.refresh();
@@ -151,8 +138,8 @@ export default function AppNav({
     };
   }, [chats, router]);
 
-  // The drawer closes on navigation, on Escape, and traps initial focus so a
-  // keyboard user is not left tabbing through content hidden behind it.
+  // why: the drawer takes focus when it opens so a keyboard user is not left
+  // tabbing through content hidden behind it.
   useEffect(() => setOpen(false), [pathname]);
   useEffect(() => {
     if (!open) return;
@@ -164,21 +151,19 @@ export default function AppNav({
     return () => document.removeEventListener('keydown', onKey);
   }, [open]);
 
-  // The column carries the places a person works; what they configure
-  // for themselves is behind their avatar, and what they run for the
-  // organization is the Organization page.
   const facts: NavFacts = useMemo(
     () => ({ isOperator, toursEnabled, hasCodeHost }),
     [isOperator, toursEnabled, hasCodeHost]
   );
   const places = columnPlaces(facts);
 
-  // A step that spotlights something in the menu needs the menu on screen.
-  // On a phone the drawer opens for it; on a wide screen a column the
-  // hamburger has tucked away comes back for it. Both go when the step
-  // moves on — the drawer only if the tour opened it, the column without
-  // touching the remembered choice. The overlay finds the anchor once it
-  // is in view; nothing here tells it to.
+  // why: a step that spotlights something in the menu needs the menu on screen.
+  // On a phone the drawer opens for it; on a wide screen a column the hamburger
+  // has tucked away comes back for it.
+  //
+  // invariant: both go when the step moves on: the drawer only if the tour
+  // opened it, the column without touching the remembered choice. The overlay
+  // finds the anchor once it is in view; nothing here tells it to.
   const menuAnchors: (CoachAnchor | undefined)[] = [
     'nav-workspace',
     'nav-chat',
@@ -202,8 +187,6 @@ export default function AppNav({
     }
   }, [wanted, isNarrow]);
 
-  // The account menu: the person's own settings and records, then the
-  // organization's doors for operators. Groups are separated by rules.
   const accountGroups = accountPlaces(facts);
 
   async function signOut() {
@@ -220,7 +203,6 @@ export default function AppNav({
     }
   }
 
-  // Every place in the menu, for the top bar's search to find by name.
   const pages: OmniPage[] = searchPlaces(facts).map(({ href, label, icon }) => ({
     href,
     label,
@@ -236,7 +218,8 @@ export default function AppNav({
             <li key={place.href}>
               <Link
                 href={place.href}
-                // A row that makes something is opened by a press alone.
+                // why: a row that makes something is opened by a press alone,
+                // never fetched ahead.
                 prefetch={place.creates ? false : undefined}
                 aria-current={here ? 'page' : undefined}
                 className={`flex min-w-0 items-center gap-3 rounded-lg px-3 py-2 text-sm ${
@@ -266,11 +249,10 @@ export default function AppNav({
         })}
       </ul>
       {/*
-          The person's chats, under their own day headings, keep room for
-          four of them below the rows above and take what is left of the
-          column; the list scrolls, the rows and the version under it do
-          not (nav-chat-scroll.spec.ts).
-      */}
+       * invariant: the chats keep room for four of them below the rows above
+       * and take what is left of the column. The list scrolls; the rows and
+       * the version under it do not (nav-chat-scroll.spec.ts).
+       */}
       {chats ? (
         <div
           className="mb-3 flex min-h-[14.5rem] flex-1 flex-col border-t border-gray-200 pt-3 dark:border-gray-800"
@@ -283,7 +265,6 @@ export default function AppNav({
         </div>
       ) : null}
 
-      {/* Pinned to the foot of the menu: the chat list above scrolls, this does not. */}
       <p
         className="mt-auto shrink-0 truncate border-t border-gray-200 px-2 pt-1.5 text-xs text-gray-500 dark:border-gray-800"
         title={version}
@@ -293,7 +274,7 @@ export default function AppNav({
     </>
   );
 
-  // Below lg the column does not exist, so the hamburger opens the drawer;
+  // why: below lg the column does not exist, so the hamburger opens the drawer;
   // above it, the same button shows or hides the column.
   const columnOpen = (pinned || revealed) && !isNarrow;
 
@@ -313,7 +294,6 @@ export default function AppNav({
           <span className="h-0.5 w-5 rounded bg-gray-700 dark:bg-gray-300" />
         </button>
 
-        {/* The mark leads home at any width; its name makes room for the search on a phone. */}
         <Link
           href={`/`}
           aria-label="Renkei"
@@ -341,11 +321,13 @@ export default function AppNav({
               <PersonFace subject={userSubject} name={userName} />
             </button>
             {/*
-                Blue, not red. Red means an error everywhere else in this app
-                — the issue counts on every builder node — and an unread
-                notification is not one. It counts what is waiting on the
-                person's OK beside what is unread: both are in Notifications.
-              */}
+             * why: blue, not red. Red means an error everywhere else in this
+             * app (the issue counts on every builder node), and an unread
+             * notification is not one.
+             *
+             * invariant: it counts what is waiting on the person's OK beside
+             * what is unread: both are in Notifications.
+             */}
             {badge > 0 ? (
               <span
                 aria-label={badgeLabel(unread, needsYou)}
@@ -415,7 +397,6 @@ export default function AppNav({
         </div>
       </header>
 
-      {/* Backdrop, below lg only */}
       <div
         onClick={() => setOpen(false)}
         className={`fixed inset-0 z-40 bg-black/40 transition-opacity lg:hidden ${
@@ -424,11 +405,13 @@ export default function AppNav({
         aria-hidden="true"
       />
 
-      {/* Slides in from the left edge via `left`, not `transform` — a
-          transform on this ancestor would create a new containing block
-          for any `position: fixed` dialog opened from within it (e.g. the
-          chat list's rename modal), clipping it to the drawer's own
-          narrow, scrollable box instead of the viewport. */}
+      {/*
+       * vendor: the drawer slides in via `left`, not `transform`. A transform
+       * on this ancestor would create a new containing block for any
+       * `position: fixed` dialog opened from within it (e.g. the chat list's
+       * rename modal), clipping it to the drawer's own narrow, scrollable box
+       * instead of the viewport.
+       */}
       <nav
         ref={drawerRef}
         tabIndex={-1}
@@ -455,7 +438,6 @@ export default function AppNav({
       </nav>
 
       <div className="flex items-start">
-        {/* The column — the same menu, standing beside the page from lg up */}
         {pinned || revealed ? (
           <nav
             aria-label="Application"
@@ -464,8 +446,10 @@ export default function AppNav({
             {menu}
           </nav>
         ) : null}
-        {/* Wide enough for the log and grant tables; narrow pages center a
-            max-w-3xl block of their own inside it. */}
+        {/*
+         * why: wide enough for the log and grant tables; narrow pages center a
+         * max-w-3xl block of their own inside it.
+         */}
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-6 sm:px-6">
           {children}
         </main>

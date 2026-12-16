@@ -1,10 +1,12 @@
 /**
- * Every inbound webhook route refuses the cheap cases BEFORE it reads the
- * database or decrypts a connector config (lib/webhook-intake.ts): a
- * missing or malformed signature header, a body over the cap, a flood.
- * The data store is mocked to throw on any use, so the assertion is literal:
- * none of these requests may reach it. And when the store does fail, the
- * per-account routes answer 500, so the sender retries rather than drops.
+ * invariant: every inbound webhook route refuses the cheap cases before it
+ * reads the database or decrypts a connector config (lib/webhook-intake.ts): a
+ * missing or malformed signature header, a body over the cap, a flood. When the
+ * store does fail, the per-account routes answer 500, so the sender retries
+ * rather than drops.
+ *
+ * why: the data store is mocked to throw on any use, so the assertion is
+ * literal: none of these requests may reach it.
  */
 
 jest.mock('@renkei/db', () => ({
@@ -34,10 +36,6 @@ const { readConnectorConfigCached: mockReadConfig } = jest.requireMock<{
 const ACCOUNT = 'acct-1';
 const HEX64 = 'a'.repeat(64);
 
-/**
- * Every route's context, as a superset: a handler that destructures only
- * `tenantId` accepts it, and the two per-account routes read both.
- */
 type RouteParams = { accountId: string };
 type Handler = (
   request: NextRequest,
@@ -49,9 +47,9 @@ interface Route {
   post: Handler;
   path: string;
   params: RouteParams;
-  /** Headers that pass the shape check (so the body cap case gets that far). */
+  /** why: these pass the shape check, so the body cap case gets that far. */
   validHeaders: Record<string, string>;
-  /** A credential header present but of the wrong shape; null when the provider has none. */
+  /** invariant: null when the provider has no credential header. */
   malformedHeaders: Record<string, string> | null;
 }
 
@@ -169,8 +167,8 @@ describe.each(ROUTES)('$name webhook: body cap and throttle', (route) => {
   });
 
   it('answers 429 once the per-client window is spent, before the database', async () => {
-    // Spend the budget with requests that fail cheaply (no body of note);
-    // only the verdict matters here.
+    // why: the budget is spent with requests that fail cheaply (no body of
+    // note); only the verdict matters here.
     for (let i = 0; i < WEBHOOK_LIMITS.perClient.limit; i += 1) {
       await deliver(route, {
         headers: route.validHeaders,

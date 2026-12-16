@@ -1,8 +1,7 @@
 /**
- * "Test connection" for the voice form: lists the vendor's voices with the
- * stored configuration and reports how many came back — the one call that
- * proves the region, endpoint and key agree, without synthesising anything
- * or spending on a transcription.
+ * why: listing the vendor's voices is the one call that proves the region,
+ * endpoint and key agree, without synthesising anything or spending on a
+ * transcription.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

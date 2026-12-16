@@ -1,13 +1,9 @@
 /**
- * Preferences at four widths: grouped into sections behind a sidebar inside
- * the main area on a wide screen, and on a phone a section list that opens
- * each section with a link back. Notifications is the long section: each
+ * why: Notifications is the long section, so it is the one measured: each
  * connector's kinds of action open as a table, a row per kind and a column
- * per channel, inside a panel as wide as the page, not the viewport. What
- * is measured is that nothing spills out sideways, at a phone's width as
- * at an ultrawide's.
+ * per channel.
  *
- * Which section a path is, the groups, and the overview's lines are
+ * why: which section a path is, the groups, and the overview's lines are
  * preferences/preferences-nav.model.test.ts's.
  */
 
@@ -23,7 +19,10 @@ const WIDTHS = [
   { name: 'ultrawide', width: 2560, height: 1200 },
 ];
 
-/** The app's menu becomes a drawer below this width, and Preferences' sidebar a section list. */
+/**
+ * invariant: below this width the app's menu becomes a drawer, and
+ * Preferences' sidebar a section list.
+ */
 const WIDE = 1024;
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -52,13 +51,13 @@ for (const size of WIDTHS) {
     const main = page.getByRole('main');
     const sidebar = main.getByRole('navigation', { name: 'Preferences sections' });
 
-    // The section list: every group, each section a link with where it stands.
     await page.goto(`/preferences`);
     await expect(main.getByRole('heading', { level: 1, name: 'Preferences' })).toBeVisible();
     for (const group of ['General', 'Tools & automation', 'Notifications', 'Account']) {
       await expect(main.getByRole('heading', { level: 2, name: group })).toBeVisible();
     }
-    // The person's own state, not the organization's (the locked list is shared).
+    // why: the person's own state is looked at, not the organization's: the
+    // locked list is shared.
     await expect(main.getByRole('link', { name: /^Chats/ }).last()).toContainText(
       'Never archived automatically'
     );
@@ -66,19 +65,17 @@ for (const size of WIDTHS) {
     await shot(page, testInfo, `prefs-${size.name}-sections.png`);
 
     if (size.width >= WIDE) {
-      // A wide screen: the sidebar beside the section, the current one marked.
       await sidebar.getByRole('link', { name: 'Notifications', exact: true }).click();
       await expect(page).toHaveURL(/\/preferences\/notifications$/);
       await expect(
         sidebar.getByRole('link', { name: 'Notifications', exact: true })
       ).toHaveAttribute('aria-current', 'page');
-      // Its cards listed under it, a link to each.
+
       await expect(sidebar.getByRole('link', { name: 'Pop-ups' })).toHaveAttribute(
         'href',
         '#notify-popups'
       );
     } else {
-      // A phone: no sidebar; a section opens from the list, with a way back.
       await expect(sidebar).toBeHidden();
       await main.getByRole('link', { name: /^Notifications/ }).click();
       await expect(page).toHaveURL(/\/preferences\/notifications$/);
@@ -90,20 +87,17 @@ for (const size of WIDTHS) {
       ).toBeVisible();
     }
 
-    // Everything sits under one Notifications heading.
     const group = main.getByRole('region', { name: 'Notifications' });
     await expect(group.getByRole('heading', { name: 'Bot tasks' })).toBeVisible();
     await expect(group.getByRole('heading', { name: 'Things your bots do' })).toBeVisible();
     await expect(group.getByRole('heading', { name: 'Pop-ups' })).toBeVisible();
 
-    // Each connector's kinds of action are a table of rows (one per kind,
-    // a column per channel); nothing may spill out of the viewport sideways.
     const measure = async (connector: string) => {
       await main.locator('details', { hasText: connector }).first().locator('summary').click();
       return page.evaluate(() => {
         const rows = [...document.querySelectorAll('details[open] table tbody tr')];
-        // A table wider than a phone scrolls inside its own region (the
-        // table's parent): that region is what must fit.
+        // why: a table wider than a phone scrolls inside its own region (the
+        // table's parent), so that region is what must fit.
         const regions = [...document.querySelectorAll('details[open] table')].map(
           (table) => table.parentElement
         );
@@ -130,7 +124,6 @@ for (const size of WIDTHS) {
     await main.locator('details', { hasText: 'WebEx' }).first().locator('summary').click();
     await shot(page, testInfo, `prefs-${size.name}.png`);
 
-    // The new sections fit too: Agents and Code spaces.
     await page.goto(`/preferences/agents`);
     await expect(main.getByRole('region', { name: 'Runs without asking' })).toBeVisible();
     expect(await overflows(page)).toBe(false);

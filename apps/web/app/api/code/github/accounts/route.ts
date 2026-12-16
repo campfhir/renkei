@@ -1,5 +1,3 @@
-/** The accounts (organizations/user accounts) Renkei's GitHub App is installed on for the signed-in person — for the new-space form's browser. */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getSessionFromRequest } from '@/lib/session';
 import { githubAuthFor, listAccounts } from '@/lib/code/github-browse';

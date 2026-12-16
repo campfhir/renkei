@@ -1,11 +1,12 @@
 /**
- * Test connection on Organization → Sandboxes, as a job the orchestrator
- * runs (it can take minutes: a disk image built for this release, a test
- * sandbox that boots). POST starts trying the setup the operator is ABOUT
- * to save — the form's fields, the stored secrets where none were typed —
- * and answers the job at once; GET answers the job running, or the last
- * one, which the page reads every few seconds until it ends. Nothing is
- * stored. A test that failed is a successful request: its job says so.
+ * why: a job the orchestrator runs, because it can take minutes: a disk image
+ * built for this release, a test sandbox that boots. POST answers the job at
+ * once; GET answers the job running, or the last one, which the page reads
+ * every few seconds until it ends.
+ *
+ * invariant: POST tries the setup the operator is about to save: the form's
+ * fields, the stored secrets where none were typed. Nothing is stored. A test
+ * that failed is a successful request: its job says so.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

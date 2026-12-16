@@ -1,52 +1,31 @@
 'use client';
 
 /**
- * The repository's folders and files as a tree, one directory fetched as
- * it is opened (`…/code/spaces/[id]/tree?path=`), directories first —
- * from the checkout on the sandbox once a chat has made one, and from
- * the repository's git host (Bitbucket or GitHub) on the project's
- * branch before that, so the shape of the repository is there to look
- * at without cloning anything. `.git` itself is never listed — the
- * checkout's own bookkeeping, not something to browse or edit here.
+ * why: the tree is read from the checkout on the sandbox once a chat has made
+ * one, and from the repository's git host on the project's branch before that,
+ * so the shape of the repository is there to look at without cloning anything.
+ * A change of `refreshKey` (a turn ended) reads every open folder again, since
+ * that is when the checkout changes.
  *
- * The code pane is its only caller: `onOpen` makes every file a button,
- * `selected` marks the one open, `marks` puts an M, A or D beside files
- * the working tree has changed, and a change of `refreshKey` (a turn
- * ended) reads every open folder again, since that is when the checkout
- * changes. A file the working tree no longer has (`marks` says D) does
- * not vanish from the tree — a live directory listing can only show
- * what is still on disk — it is drawn in as a struck-through "ghost" row
- * alongside whatever the listing did return, so a folder with a lot of
- * uncommitted change still reads as one tree rather than a diff to
- * puzzle over separately; the pane wires `onDeletedClick` so clicking one
- * opens its diff, the only thing left to look at once a file is gone. An
- * entry the host reports as gitignored is drawn dimmed for the same
- * reason: still there, never hidden, but visually out of the way.
+ * why: a file the working tree no longer has (`marks` says D) is drawn as a
+ * struck-through ghost row, because a live listing can only show what is still
+ * on disk. A folder with a lot of uncommitted change then still reads as one
+ * tree. Clicking a ghost opens its diff, the only thing left to look at. An
+ * entry the host reports as gitignored is dimmed for the same reason: still
+ * there, never hidden.
  *
- * Every row has a "⋯" once there is a checkout: Download (a file as
- * itself, a folder as a zip of everything in it, ignored files too,
- * from …/code/spaces/[id]/archive) for anyone who can see the tree;
- * `canEdit` adds New file (folders)/Rename/Delete
- * against …/code/spaces/[id]/files (POST create, PATCH rename, DELETE
- * remove) — only once there is a checkout to edit (`source ===
- * 'checkout'`; before a clone the tree is the git host's own read-only
- * view, nothing here to change). Renaming or deleting the file open in
- * the pane needs the pane's own tab state updated too, so those two
- * ride up through `onRenamed`/`onDeleted` rather than being handled
- * here alone. The root-level "New file" action has no button of its
- * own here — the pane puts one inline with its "Files" heading instead
- * — so it rides a ref handle (`newFile()`) rather than a prop.
+ * why: renaming or deleting the file open in the pane needs the pane's own tab
+ * state updated too, so those two ride up through `onRenamed`/`onDeleted`. The
+ * root-level "New file" has no button here (the pane puts one beside its
+ * "Files" heading), so it rides a ref handle (`newFile()`) rather than a prop.
+ * Dropped files go through the app's upload queue (components/uploads) so the
+ * title bar shows their progress.
  *
- * With a checkout to edit the tree also takes drops. Files from the
- * desktop dropped on a folder (or on a file: its folder) land there,
- * sent through the app's upload queue (components/uploads) so the
- * title bar shows their progress; dropped anywhere else in the tree
- * they land at the root. A row dragged inside the tree moves: onto a
- * folder puts the file or folder in it, onto the root area puts it at
- * the top (PATCH …/files, the same move a rename is). Each lands as
- * the checkout's uncommitted change, like everything else here; the
- * folders concerned are read again and `onChanged` tells the pane to
- * refresh its marks.
+ * invariant: `.git` itself is never listed. Rows change and drops land only
+ * once there is a checkout (`source === 'checkout'`); before a clone the tree
+ * is the git host's own read-only view. A drop or a move lands as the
+ * checkout's uncommitted change; the folders concerned are read again and
+ * `onChanged` tells the pane to refresh its marks.
  */
 
 import { codeSpaceUrl } from '@/lib/code/urls';
@@ -98,20 +77,15 @@ export type { FileMark } from './repo-tree.model';
 export { canMoveInto } from './repo-tree.model';
 
 export interface RepoTreeHandle {
-  /** Opens the "New file" dialog for the root folder — the pane's own
-   * header button triggers this rather than rendering a button here. */
   newFile: () => void;
 }
 
-/** The drag's own data type: a path inside this tree. */
 const TREE_PATH_TYPE = 'application/x-renkei-tree-path';
 
-/** The drag carries files from outside the page (the desktop, another app). */
 function carriesFiles(transfer: DataTransfer): boolean {
   return Array.from(transfer.types).includes('Files');
 }
 
-/** The drag carries a row of this tree. */
 function carriesTreePath(transfer: DataTransfer): boolean {
   return Array.from(transfer.types).includes(TREE_PATH_TYPE);
 }
@@ -120,32 +94,31 @@ const RepoTree = forwardRef<
   RepoTreeHandle,
   {
     spaceId: string;
-    /** A chat's worktree to show instead of the space's base clone. */
+    /** invariant: a chat's worktree to show instead of the space's base clone. */
     chatId?: string | null;
-    /** A local code space's chat: the folder is on its owner's machine (no zip to download). */
+    /**
+     * invariant: a local code space's chat: the folder is on its owner's
+     * machine (no zip to download).
+     */
     local?: boolean;
-    /** Open a file; without it the tree is a look. */
+    /** invariant: without it the tree is a look. */
     onOpen?: ((path: string) => void) | null;
-    /** The file open in the pane, highlighted. */
     selected?: string | null;
-    /** Files the working tree has changed, by path. */
     marks?: ReadonlyMap<string, FileMark>;
-    /** Read every open folder again when this changes. */
     refreshKey?: number;
-    /** Taller rows for a finger. */
     touch?: boolean;
-    /** New file / rename / delete / drops, once there is a checkout to edit. */
     canEdit?: boolean;
-    /** The open file was renamed — old path, new path. A folder's move
-     * comes through too, with the folder's paths; the pane re-points
-     * tabs under it. */
+    /**
+     * invariant: a folder's move comes through too, with the folder's paths;
+     * the pane re-points tabs under it.
+     */
     onRenamed?: (from: string, to: string) => void;
-    /** The open file was deleted. */
     onDeleted?: (path: string) => void;
-    /** A ghost (deleted, uncommitted) row was clicked — there is nothing
-     * left to open, so the pane shows its diff instead. */
+    /**
+     * why: a ghost (deleted, uncommitted) row has nothing left to open, so the
+     * pane shows its diff instead.
+     */
     onDeletedClick?: (path: string) => void;
-    /** The checkout changed from here (a drop, a move): the pane reads its marks again. */
     onChanged?: () => void;
   }
 >(function RepoTree(
@@ -172,9 +145,8 @@ const RepoTree = forwardRef<
   const queue = useOptionalUploadQueue();
   const [state, dispatch] = useReducer(treeReducer, initialTree);
   const { listings, open, dialog, busy, dialogError, moveError } = state;
-  /** The folder a drag is over ('' for the root), highlighted. */
+  /** invariant: '' is the root. */
   const [dropTarget, setDropTarget] = useState<string | null>(null);
-  /** The row being dragged inside the tree, while it is. */
   const [dragging, setDragging] = useState<{ path: string; kind: Entry['kind'] } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
@@ -210,8 +182,8 @@ const RepoTree = forwardRef<
     void load('');
   }, [load]);
 
-  // A turn ended: the folders on screen may have new files. Read them
-  // again in place, without a loading flash.
+  // why: a turn ended, so the folders on screen may have new files. They are
+  // read again in place, without a loading flash.
   const firstRefresh = useRef(true);
   useEffect(() => {
     if (firstRefresh.current) {
@@ -230,7 +202,6 @@ const RepoTree = forwardRef<
     if (reads) void load(path);
   };
 
-  /** Shows a folder's contents, reading them if they were never read. */
   const reveal = useCallback(
     (folder: string) => {
       if (!folder) return;
@@ -281,7 +252,6 @@ const RepoTree = forwardRef<
     if (kind === 'file') onDeleted?.(path);
   };
 
-  /** Files from outside the page, dropped on `folder`: each lands at its name there. */
   const uploadInto = (folder: string, files: File[]) => {
     if (!queue || files.length === 0) return;
     const plan = dropUpload(
@@ -304,7 +274,6 @@ const RepoTree = forwardRef<
     });
   };
 
-  /** A row of the tree dropped on `folder`: moved there, under its own name. */
   const moveInto = async (path: string, folder: string) => {
     const body = moveRequest(path, folder);
     if (!body) return;
@@ -321,7 +290,6 @@ const RepoTree = forwardRef<
     onChanged?.();
   };
 
-  /** A row's "⋯" items, from what the model says it offers. */
   const menuItems = (path: string, kind: 'file' | 'dir', actions: MenuAction[]) =>
     actions.map((action) => {
       switch (action) {
@@ -349,7 +317,7 @@ const RepoTree = forwardRef<
       }
     });
 
-  /** The drop handlers for a target folder ('' is the root). */
+  /** invariant: '' is the root. */
   const dropProps = (folder: string) => {
     if (!canWrite) return {};
     const accepts = (transfer: DataTransfer) =>
@@ -364,7 +332,7 @@ const RepoTree = forwardRef<
         if (dropTarget !== folder) setDropTarget(folder);
       },
       onDragLeave: (event: DragEvent<HTMLElement>) => {
-        // Leaving for a child element is not leaving the target.
+        // why: leaving for a child element is not leaving the target.
         const related = event.relatedTarget;
         if (related instanceof Node && event.currentTarget.contains(related)) return;
         if (dropTarget === folder) setDropTarget(null);
@@ -372,9 +340,9 @@ const RepoTree = forwardRef<
       onDrop: (event: DragEvent<HTMLElement>) => {
         const files = Array.from(event.dataTransfer.files);
         const path = event.dataTransfer.getData(TREE_PATH_TYPE) || dragging?.path || '';
-        // A row let go over where it already is (or over itself) is not
-        // this folder's drop: left alone, it reaches the box around the
-        // tree, whose target is the root.
+        // why: a row let go over where it already is (or over itself) is not
+        // this folder's drop: left alone, it reaches the box around the tree,
+        // whose target is the root.
         if (files.length === 0 && (!path || !canMoveInto(path, folder))) return;
         event.preventDefault();
         event.stopPropagation();
@@ -389,7 +357,6 @@ const RepoTree = forwardRef<
     };
   };
 
-  /** What makes a row draggable inside the tree. */
   const dragProps = (entry: Entry) => {
     if (!canWrite || (entry.kind !== 'file' && entry.kind !== 'dir')) return {};
     return {
@@ -455,11 +422,10 @@ const RepoTree = forwardRef<
   const renderEntry = (entry: Entry, depth: number, inheritedIgnored: boolean) => {
     const name = nameOf(entry.path);
     const indent = { paddingLeft: `${depth * 12 + 4}px` };
-    // A directory's own listing only reports its own children's ignored
-    // status — an ignored ancestor's subtree, once expanded, is not
-    // guaranteed to have every descendant re-flagged by the host's git
-    // query. Inheriting from the parent here is what makes the whole
-    // subtree read as ghosted, regardless of that per-directory quirk.
+    // vendor: a directory's listing reports only its own children's ignored
+    // status; inside an ignored folder the host's git query does not always
+    // flag every descendant again. Inheriting from the parent makes the whole
+    // subtree read as dimmed.
     const ignored = rowIgnored(inheritedIgnored, entry);
     const dimmed = ignored ? 'opacity-50' : '';
     const beingDragged = dragging?.path === entry.path ? 'opacity-40' : '';
@@ -550,7 +516,6 @@ const RepoTree = forwardRef<
         items={menuItems(entry.path, 'file', fileActions)}
       />
     ) : null;
-    // A drop on a file goes to the folder the file is in.
     const fileDrop = dropProps(folderOf(entry.path));
 
     if (onOpen && entry.kind === 'file') {
@@ -634,7 +599,7 @@ const RepoTree = forwardRef<
     <div
       {...dropProps('')}
       data-drop-target={rootIsTarget ? 'true' : undefined}
-      // The root takes drops anywhere in the tree's box, including the
+      // why: the root takes drops anywhere in the tree's box, including the
       // empty space under the last row.
       className={`min-h-16 rounded pb-4 ${rootIsTarget ? dropHighlight : ''}`}
     >

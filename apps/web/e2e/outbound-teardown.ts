@@ -1,13 +1,12 @@
 /**
- * Fails the run when an app server tried to reach the internet: every
- * request e2e/outbound-guard.mjs refused is a line in its log, and each one
- * is a vendor call that still needs a base-URL variable pointed at the
- * sandbox stub (e2e/server-env.ts) and an answer there
+ * why: every request e2e/outbound-guard.mjs refused is a line in its log,
+ * and each one is a vendor call that still needs a base-URL variable pointed
+ * at the sandbox stub (e2e/server-env.ts) and an answer there
  * (e2e/sandbox-stub.mjs). The specs that made them may have passed on the
  * refusal; the run does not.
  *
- * Playwright empties test-results/ as a run starts, so the log holds this
- * run's requests only.
+ * vendor: Playwright empties test-results/ as a run starts, so the log holds
+ * this run's requests only.
  */
 
 import { readFile } from 'node:fs/promises';

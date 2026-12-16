@@ -4,31 +4,19 @@ import { ConnectorShell, ConnectorHeading } from './connector-shell';
 import MicrosoftConnectBody from './microsoft-connect-body';
 
 /**
- * The user's own Microsoft 365 connection: one card, containing a panel per
- * product — Outlook, OneDrive, SharePoint, Teams, OneNote, the directory — and
- * one set of
- * connect / disconnect / re-authorize controls at its foot.
+ * vendor: Microsoft issues a single consent covering every product, and a
+ * re-consent replaces it instead of adding to it. So there is exactly one
+ * authorize URL, built from the union of every panel's selections.
  *
- * The shape follows the grant. Microsoft issues a SINGLE consent covering
- * every product, and a re-consent REPLACES it rather than adding to it. So
- * there is exactly one authorize URL, built from the union of every panel's
- * selections. An earlier pass gave each product its own card and its own
- * Approve button, which was a trap dressed as symmetry: a per-card URL would
- * carry only that product's scopes, and approving a SharePoint tweak would
- * silently revoke mail, calendar and files — no error, no warning, just tools
- * quietly missing from the list afterwards. Every card had to carry a
- * paragraph explaining that its button did something other than what its
- * position implied.
+ * why: one card holding a panel per product. An earlier pass gave each
+ * product its own card and Approve button: a per-card URL would carry only
+ * that product's scopes, and approving a SharePoint tweak would silently
+ * revoke mail, calendar and files, with no error, just tools missing from
+ * the list afterwards.
  *
- * Containing the panels states it structurally instead. The products are
- * visibly inside one connection; the control that acts on the whole
- * connection sits at the bottom of the thing it acts on, once.
- *
- * This component owns only the header and description, which depend on
- * nothing a click changes — `connected`/`displayName` arrive server-rendered
- * from the page, same as every other card here. The scope selection lifted
- * across panels, and the connect/re-authorize/disconnect controls that read
- * it, live in `MicrosoftConnectBody` (a client island) below.
+ * why: this component owns only the header and description, which depend on
+ * nothing a click changes, so it stays a server component. The live state
+ * is in `MicrosoftConnectBody`, a client island.
  */
 export default function MicrosoftConnector({
   connected,
@@ -39,14 +27,13 @@ export default function MicrosoftConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
   /**
-   * Which products' panels to show, by capability key — the ones this
-   * person added or connected. The consent is still one consent: a hidden
-   * panel's scopes are simply not offered, the same as unticking them.
+   * invariant: capability keys of the products this person added or connected.
+   * The consent is still one consent: a hidden panel's scopes are not offered,
+   * the same as unticking them.
    */
   shownKeys: string[];
 }) {

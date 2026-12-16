@@ -1,8 +1,7 @@
 /**
- * The organization's CI building blocks (lib/ci/blocks.ts) — operators
- * only: the catalogue to read, and a new block, its definition a draft
- * until it is published.
+ * invariant: a new block's definition is a draft until it is published.
  *
+ * example:
  *   GET  → { blocks: BlockSummary[] }
  *   POST { key, name, description?, kind, definition } → 201 { id }; 409 for a taken key
  */

@@ -7,12 +7,9 @@ import { signInUrl } from '@/lib/sign-in-url';
 import NewCodeSpace from '../_components/new-code-space';
 
 /**
- * A new code space: a name, a repository from the person's own
- * Bitbucket or GitHub, a branch, the `.env` its commands run with, and
- * the instructions every chat in it should know. Creating it starts the
- * clone; the space page follows it. Without a connection on at least
- * one host that carries what a space runs on (lib/code/access.ts) the
- * person is sent back to the Code page, which says what to connect.
+ * invariant: without a connection on at least one host that carries what a
+ * space runs on (lib/code/access.ts), the person is sent back to the Code
+ * page, which says what to connect.
  */
 export default async function NewCodeSpacePage() {
   const session = await getSessionFromCookies();

@@ -1,16 +1,12 @@
 'use client';
 
 /**
- * The Pulls card on a code space's page: how many pull requests are
- * open, and the one most recently updated. (Watching a pull request's
- * pipelines and reviews is the chat's job — code_pr_subscribe,
- * lib/code/pr-tools.ts — not a switch on this card.) Read once on open, with the person's own
- * grant on whichever host the repository is on (repo-host.ts) — on no
- * usable token or an API failure, the card stays and shows the reason
- * (an error-surfacing card, not
- * hiding it: "GitHub is not connected. Connect it on the Connectors
- * page, then try again." is exactly the thing a person needs to see,
- * not silence). What the card shows when is pulls-summary.model.ts.
+ * why: watching a pull request's pipelines and reviews is the chat's job
+ * (code_pr_subscribe, lib/code/pr-tools.ts), not a switch on this card.
+ *
+ * invariant: read once on open, with the person's own grant on whichever host
+ * the repository is on (repo-host.ts). On no usable token or an API failure the
+ * card stays and shows the reason.
  */
 
 import Link from 'next/link';
@@ -30,14 +26,7 @@ import {
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 
-export default function PullsSummary({
-  href,
-  spaceId,
-}: {
-  /** The space's Pulls page. */
-  href: string;
-  spaceId: string;
-}) {
+export default function PullsSummary({ href, spaceId }: { href: string; spaceId: string }) {
   const [state, dispatch] = useReducer(pullsSummaryReducer, initialPullsSummary);
   const { summary, error } = state;
 

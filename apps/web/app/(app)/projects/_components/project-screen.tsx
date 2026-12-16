@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * One project: its name and how it is going, then a tab each for where
- * things stand, the plan, the charter and the people. Every change is one call, after
- * which the project is read again and drawn as it now is. What each
- * person is offered and what a form sends are project-screen.model.ts's.
+ * invariant: every change is one call, after which the project is read
+ * again and drawn as it now is.
  */
 
 import { useEffect, useReducer, type Dispatch } from 'react';
@@ -39,13 +37,10 @@ import {
   type ScreenState,
 } from './project-screen.model';
 
-/** What every tab is handed: the screen's state, and the two ways to change it. */
 export interface TabProps {
   state: ScreenState;
   dispatch: Dispatch<ScreenAction>;
-  /** Make a call, then read the project again; whether it went through. */
   act: (call: Call | null) => Promise<boolean>;
-  /** Read the project again, after a change made some other way (a file sent up). */
   reread: () => Promise<void>;
   today: string;
 }
@@ -56,11 +51,6 @@ const TAB_OFF =
 const TAB_IDS = PROJECT_TABS.map((item) => item.id);
 const TAB = '-mb-px shrink-0 border-b-2 pb-2 whitespace-nowrap';
 
-/**
- * A project screen's state and its one way of changing the project: make
- * the call, then read the project again. Shared by the project's own
- * screen and a deliverable's.
- */
 export function useProjectScreen(loaded: ProjectView, me: string, today: string): TabProps {
   const router = useRouter();
   const [state, dispatch] = useReducer(screenReducer, { project: loaded, me }, initScreen);
@@ -92,7 +82,7 @@ export function useProjectScreen(loaded: ProjectView, me: string, today: string)
   const reread = async () => {
     const fresh = await getJson<ProjectView>(`/api/projects/${project.id}`);
     if (!fresh.data) {
-      // The project is gone, or this person is no longer on it: back to the list.
+      // why: no data means the project is gone, or this person is no longer on it.
       router.push('/projects');
       router.refresh();
       return;
@@ -131,9 +121,7 @@ export default function ProjectScreen({
   const { state, dispatch } = tabProps;
   const { project } = state;
   const may = offers(project);
-  // On a narrow screen the tabs that do not fit go under More.
   const { row, ruler, shown, more } = useTabOverflow(TAB_IDS, tab);
-  // Whoever answers requests sees how many are waiting.
   const waitingRequests = canAnswerRequests(project.myRole) ? openRequests(project.requests) : 0;
   const tabHref = (id: ProjectTab) =>
     id === 'overview' ? `/projects/${project.id}` : `/projects/${project.id}?tab=${id}`;

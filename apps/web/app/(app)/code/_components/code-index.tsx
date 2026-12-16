@@ -23,15 +23,23 @@ export default function CodeIndex({
   canCreate,
   accessNotice,
 }: {
-  /** Every space the person can open (what the search and pages slice). */
   spaces: SpaceListItem[];
   query: CodeIndexQuery;
   view: CodeIndexView;
-  /** The deployment runs code workspaces; without them nothing here can be made. */
+  /**
+   * invariant: the deployment runs code workspaces; without them nothing here
+   * can be made.
+   */
   enabled: boolean;
-  /** This person's Bitbucket or GitHub connection carries what a project runs on (lib/code/access.ts). */
+  /**
+   * invariant: this person's Bitbucket or GitHub connection carries what a
+   * project runs on (lib/code/access.ts).
+   */
   canCreate: boolean;
-  /** When it does not: what to connect, said the Connectors page's way. */
+  /**
+   * invariant: when `canCreate` is false: what to connect, said the Connectors
+   * page's way.
+   */
   accessNotice: string | null;
 }) {
   const newAnchor = useCoachAnchor('code-new');
@@ -92,7 +100,6 @@ export default function CodeIndex({
   );
 }
 
-/** One table of spaces with its own pager: mine, or the ones shared with me (with their owner). */
 function SpaceTable({
   title,
   label,
@@ -102,13 +109,16 @@ function SpaceTable({
   hrefFor,
 }: {
   title: string;
-  /** The frame's accessible name; the pager's is "<label> pages". */
+  /** invariant: the frame's accessible name; the pager's is "<label> pages". */
   label: string;
   group: CodeIndexGroup;
   showOwner: boolean;
-  /** What an empty table says when there is nothing at all (a search that finds nothing says so). */
+  /**
+   * invariant: what an empty table says when there is nothing at all (a search
+   * that finds nothing says so).
+   */
   empty: string;
-  /** The list's URL with this table on that page. */
+
   hrefFor: (page: number) => string;
 }) {
   const { paging } = group;
@@ -164,19 +174,18 @@ function SpaceTable({
 }
 
 /**
- * Every row and card is a fixed height — long names and descriptions
- * truncate — so a table's visible height is a whole number of them: five
- * rows of mine, three shared with me (a page is ten; the rest scrolls
- * inside, the headings and the pager staying put). From `sm` up the body is
- * the table's heading (about 2.1rem) and its rows (3.5rem each); below it,
- * the cards (5.75rem each, 0.5rem apart and around).
+ * invariant: every row and card is a fixed height (long names and descriptions
+ * truncate), so a table's visible height is a whole number of them: five rows
+ * of mine, three shared with me. A page is ten; the rest scrolls inside, the
+ * headings and the pager staying put. From `sm` up the body is the table's
+ * heading (about 2.1rem) and its rows (3.5rem each); below it, the cards
+ * (5.75rem each, 0.5rem apart and around).
  */
 const ROW_HEIGHT = 'h-14';
 const CARD_HEIGHT = 'h-[5.75rem]';
 const MINE_BODY = 'h-[31.75rem] sm:h-[19.6rem]';
 const SHARED_BODY = 'h-[19.25rem] sm:h-[12.6rem]';
 
-/** One space as a table row: from the `sm` breakpoint up. */
 function Row({ space, showOwner }: { space: SpaceListItem; showOwner: boolean }) {
   return (
     <tr className={`${ROW_HEIGHT} border-t border-gray-100 dark:border-gray-800`}>
@@ -216,7 +225,6 @@ function Row({ space, showOwner }: { space: SpaceListItem; showOwner: boolean })
   );
 }
 
-/** One space as a card, on a phone: the whole card is the link. */
 function Card({ space, showOwner }: { space: SpaceListItem; showOwner: boolean }) {
   return (
     <li className={CARD_HEIGHT}>

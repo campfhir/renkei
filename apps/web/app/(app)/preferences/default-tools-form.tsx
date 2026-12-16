@@ -1,17 +1,14 @@
 'use client';
 
 /**
- * The person's saved default toolsets — the actual, discoverable home for
- * the preferences that tools-dialog.tsx's "Save as my default" / "Clear
- * my default" links write to. Those links exist for convenience mid-chat;
- * this section is where someone finds and changes the setting on its own,
- * without needing to already be in a chat. Rendered twice: once for new
- * chats (`kind` 'chat', falling back to the core set) and once for new
- * code spaces ('code', falling back to the code default, with Bitbucket
- * locked on — a new code space is given this toolset when it is made).
+ * why: tools-dialog.tsx's "Save as my default" / "Clear my default" links
+ * write these preferences mid-chat, for convenience; this section is where
+ * someone finds and changes the setting without already being in a chat.
  *
- * The connectors are a table a person searches and ticks; what a tick, the
- * search and Save do is default-tools-form.model.ts.
+ * invariant: rendered twice: for new chats (`kind` 'chat', falling back to
+ * the core set) and for new code spaces ('code', falling back to the code
+ * default, with Bitbucket locked on). A new code space is given this
+ * toolset when it is made.
  */
 
 import { useReducer } from 'react';
@@ -39,13 +36,13 @@ export default function DefaultToolsForm({
   locked = [],
 }: {
   connectors: ToolOption[];
-  /** null = no saved default yet — the built-in default for the kind applies. */
+  /** invariant: null is no saved default yet; the built-in default for the kind applies. */
   initialDefault: string[] | null;
-  /** Which default this section is: for new chats, or for new code spaces. */
+
   kind?: 'chat' | 'code';
-  /** The built-in default shown when nothing is saved. */
+
   baseline: readonly string[];
-  /** Always on for this kind (a code space's Bitbucket): checked, and not a choice. */
+  /** invariant: always on for this kind (a code space's Bitbucket): checked, and not a choice. */
   locked?: readonly string[];
 }) {
   const [state, dispatch] = useReducer(

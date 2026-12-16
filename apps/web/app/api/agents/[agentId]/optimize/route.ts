@@ -1,10 +1,10 @@
 /**
- * Start an optimization pass over one agent, and read the latest one.
+ * security: owner only. A grantee sees the agent but not its run content, and
+ * the pass reads run content.
  *
- * Owner only — a grantee sees the agent but not its run content, and the
- * pass reads run content. Starting is a job (a row plus a queue message,
- * the draft route's shape); the agents worker calls back into
- * `optimize/[optimizationId]/run` to do the work, and the page polls GET.
+ * why: starting is a job (a row plus a queue message, the draft route's
+ * shape). The agents worker calls back into `optimize/[optimizationId]/run`
+ * to do the work, and the page polls GET.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -40,15 +40,15 @@ export async function POST(
   if (overLimit)
     return NextResponse.json({ error: overLimit, code: 'token-limit' }, { status: 429 });
 
-  // One at a time: a second pass while the first runs would spend a second
-  // model call on the same evidence for the same answer.
+  // why: one at a time. A second pass while the first runs would spend a
+  // second model call on the same evidence for the same answer.
   const running = await inFlightOptimization(agentId);
   if (running) {
     return NextResponse.json({ optimizationId: running.id, status: 'queued' }, { status: 202 });
   }
 
-  // The org's window, frozen onto the row: the report says what it looked
-  // at even if the setting changes afterwards.
+  // why: the org's window is frozen onto the row, so the report says what it
+  // looked at even if the setting changes afterwards.
   const settings = await getOrgSettings();
   if (!settings.ok) {
     logger.error(
@@ -111,8 +111,8 @@ export async function GET(
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-  // Owner-scoped by the read itself: a grantee (or anyone else) gets null,
-  // which is the same answer as "no pass yet".
+  // security: owner-scoped by the read itself. A grantee (or anyone else)
+  // gets null, which is the same answer as "no pass yet".
   const optimization = await latestOptimization(session.subject, agentId);
   return NextResponse.json({ optimization });
 }

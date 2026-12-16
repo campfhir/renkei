@@ -5,8 +5,8 @@ import { readUserMemory } from '@/lib/chat/user-memory';
 import MemoryIndex from '../_components/memory-index';
 
 /**
- * Memory: alongside Spaces and Prompt libraries under Chat, not tucked
- * inside Preferences — it is what chats do, not a setting about them.
+ * why: memory sits beside Spaces and Prompt libraries under Chat, not inside
+ * Preferences: it is what chats do, not a setting about them.
  */
 export default async function ChatMemoryPage() {
   const session = await getSessionFromCookies();

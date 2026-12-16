@@ -1,28 +1,9 @@
 'use client';
 
 /**
- * A notebook (`.ipynb`) in the code pane, worked in as a notebook: its
- * cells drawn in place of the file's JSON — markdown rendered, code
- * coloured with its execution count beside it, each code cell's outputs
- * underneath (text, tables, images, tracebacks) — and edited where they
- * are. A code cell is always a text box; a text cell opens as one on a
- * double click. Cells are added between any two, moved and removed. The
- * JSON stays one press away as Source (the pane's own editor, handed in
- * as `source`).
- *
- * Cells run one at a time in the notebook's kernel, a Python the sandbox
- * keeps for this notebook (`…/notebook/kernel`): ▶ or Shift+Enter runs a
- * cell with what the earlier ones defined still there, Run all runs
- * them top to bottom, Stop interrupts the running cell and drops the
- * rest, Restart ends the kernel so the next run starts clean. Packages
- * installs with pip into the kernel's environment. A run sends the
- * cell's text as it stands — saved or not — and its outputs come back
- * into the notebook as an edit: everything here is unsaved until the
- * pane's Save, and uncommitted until a commit, like any other file.
- *
- * What may be pressed, the order cells run in and what each answer
- * leaves on screen are notebook-view.model.ts; reading and changing the
- * file's text is lib/code/notebook.ts.
+ * invariant: a run sends the cell's text as it stands, saved or not, and its
+ * outputs come back into the notebook as an edit. Everything here is unsaved
+ * until the pane's Save, and uncommitted until a commit, like any other file.
  */
 
 import { useEffect, useMemo, useReducer, useRef, type KeyboardEvent, type ReactNode } from 'react';
@@ -69,7 +50,10 @@ const stopButton = `${buttonClass('dangerSolid', 'sm')} flex h-7 shrink-0 items-
 const cellButton =
   'flex h-6 w-6 items-center justify-center rounded text-gray-500 hover:bg-gray-200 hover:text-gray-800 disabled:opacity-40 dark:hover:bg-gray-700 dark:hover:text-gray-100';
 
-/** The text metrics the code box and the colouring under it must share to the pixel. */
+/**
+ * invariant: the code box and the colouring under it must share these text
+ * metrics to the pixel.
+ */
 const codeText =
   'm-0 whitespace-pre-wrap break-words px-3 py-2 font-mono text-xs leading-5 [overflow-wrap:anywhere] [tab-size:4]';
 
@@ -83,22 +67,23 @@ export default function NotebookView({
   onSave,
 }: {
   file: CodePaneFile;
-  /** `…/notebook/kernel` of the checkout the pane shows. */
+  /** invariant: `…/notebook/kernel` of the checkout the pane shows. */
   kernelUrl: string;
   canEdit: boolean;
-  /** A touch screen: taller controls, cell actions always showing. */
+
   touch: boolean;
-  /** The file's JSON in the pane's editor, for the Source view. */
+  /** invariant: the file's JSON in the pane's editor, for the Source view. */
   source: ReactNode;
   onChange: (text: string) => void;
-  /** Save the file to the checkout (⌘S in a cell). */
+
   onSave: () => void;
 }) {
   const [state, dispatch] = useReducer(notebookViewReducer, initialNotebookView);
   const parsed = useMemo(() => parseNotebook(file.text), [file.text]);
   const notebook = parsed.ok ? parsed.notebook : null;
-  // The file's text as of the latest render: a cell's outputs come back
-  // long after the render that sent it, into whatever the text is by then.
+  // why: a cell's outputs come back long after the render that sent it, into
+  // whatever the text is by then, so this holds the text as of the latest
+  // render.
   const text = useRef(file.text);
   text.current = file.text;
   const change = useRef(onChange);
@@ -131,7 +116,7 @@ export default function NotebookView({
     return { status: response.status, body: answer };
   };
 
-  // Whether the notebook already has a kernel (a reload, another tab).
+  // why: a reload or another tab may have left the notebook a kernel already.
   useEffect(() => {
     if (!fromCheckout) return;
     let gone = false;
@@ -146,7 +131,6 @@ export default function NotebookView({
     };
   }, [kernelUrl, path, fromCheckout]);
 
-  // The model says which cell runs; this sends it and brings its outputs back.
   const inFlight = useRef<number | null>(null);
   const running = state.running;
   useEffect(() => {
@@ -154,7 +138,7 @@ export default function NotebookView({
     inFlight.current = running;
     const index = running;
     const code = cellSource(text.current, index) ?? '';
-    // As Jupyter does: the old output goes when the cell starts.
+    // vendor: as Jupyter does, the old output goes when the cell starts.
     const cleared = setCellRun(text.current, index, [], null);
     if (cleared !== null) change.current(cleared);
     void post({ action: 'execute', code })
@@ -179,7 +163,7 @@ export default function NotebookView({
         if (next !== null) change.current(next);
         dispatch({ type: 'cellFinished', index, run: answer.run });
       });
-    // `post` reads only the path and the URL, both fixed for this mount.
+    // why: `post` reads only the path and the URL, both fixed for this mount.
   }, [running]);
 
   const run = (cells: number[]) => {
@@ -223,7 +207,6 @@ export default function NotebookView({
     }
   };
 
-  /** Apply a change to the file's text, when it took. */
   const edit = (next: string | null): boolean => {
     if (next === null) return false;
     onChange(next);
@@ -235,7 +218,7 @@ export default function NotebookView({
     if (edit(insertCell(text.current, after, cell, id))) {
       dispatch({ type: 'cellInserted', index: after + 1, cell });
       if (cell === 'code') {
-        // The new cell exists after the next paint; put the caret in it.
+        // why: the new cell exists only after the next paint.
         requestAnimationFrame(() => cellRefs.current.get(after + 1)?.focus());
       }
     }
@@ -522,18 +505,17 @@ export default function NotebookView({
   );
 }
 
-/** The thin row between two cells where a new one goes. */
 function AddRow({
   at,
   onAdd,
   locked,
   always,
 }: {
-  /** The cell the new one follows; -1 for the top. */
+  /** invariant: the cell the new one follows; -1 for the top. */
   at: number;
   onAdd: (after: number, cell: 'code' | 'markdown') => void;
   locked: boolean;
-  /** Shown without hovering: the end of the notebook, a touch screen. */
+  /** invariant: shown without hovering at the end of the notebook and on a touch screen. */
   always: boolean;
 }) {
   const button = `${buttonClass('secondary')} flex h-5 items-center gap-1 bg-white text-[11px] dark:bg-gray-900`;
@@ -593,12 +575,12 @@ function Cell({
   language: string;
   status: 'running' | 'queued' | 'failed' | 'idle';
   readOnly: boolean;
-  /** Cells are running: no moving or removing. */
+  /** invariant: cells are running, so none may be moved or removed. */
   locked: boolean;
   touch: boolean;
   first: boolean;
   last: boolean;
-  /** A text cell open as text. */
+
   editing: boolean;
   runBlocked: string | null;
   register: (element: HTMLTextAreaElement | null) => void;
@@ -627,7 +609,7 @@ function Cell({
       if (cell.type === 'code') event.currentTarget.blur();
       else onEdit(false);
     } else if (event.key === 'Tab' && !event.shiftKey && cell.type === 'code') {
-      // Code is indented with Tab; Escape lets the keyboard leave the cell.
+      // why: Tab indents code, so Escape is how the keyboard leaves the cell.
       event.preventDefault();
       const box = event.currentTarget;
       box.setRangeText('    ', box.selectionStart, box.selectionEnd, 'end');
@@ -639,7 +621,8 @@ function Cell({
     <div
       className={`flex items-center gap-0.5 ${
         touch
-          ? // No hover on a touch screen: the actions sit above the cell, always there.
+          ? // why: no hover on a touch screen, so the actions sit above the
+            // cell, always there.
             'mb-0.5 justify-end'
           : 'absolute right-1 top-1 z-10 rounded-md border border-gray-200 bg-white/95 p-0.5 opacity-0 shadow-sm group-focus-within:opacity-100 group-hover:opacity-100 dark:border-gray-700 dark:bg-gray-900/95'
       }`}
@@ -782,7 +765,7 @@ function Cell({
             }`}
           >
             {touch ? null : actions}
-            {/* The colours: the same text, drawn under the box that is typed in. */}
+
             <pre aria-hidden={!readOnly || undefined} className={`${codeText} min-h-9`}>
               {drawnText(drawn, cell.source)}
               {'\n'}
@@ -846,7 +829,8 @@ function Output({ output }: { output: NotebookOutput }) {
       return <NotebookHtml html={output.html} />;
     case 'image':
       return (
-        // A data URI from the notebook itself: nothing for an image optimiser to do.
+        // why: a data URI from the notebook itself leaves nothing for an image
+        // optimiser to do.
         <img
           src={output.src}
           alt="Cell output"

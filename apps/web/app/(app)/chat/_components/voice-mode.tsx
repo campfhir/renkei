@@ -1,47 +1,30 @@
 'use client';
 
 /**
- * The immersive voice conversation: the chat, with the microphone as the
- * composer and the speaker as the message list. Opens over the thread,
- * listens through lib/voice/recorder.ts, sends each utterance as a turn
- * exactly as typing it would (so it lands in the same chat, with the same
- * tools, model and space), and reads the reply as it streams. The
- * recognition starts at the utterance's first real pause, before the
- * recorder has decided it is over, so the words are usually back by then
- * and the turn goes out the moment it is. It is asked in the set language
- * first, from the endpoint that answers fastest; when the person may be
- * speaking another, which language it was is asked behind that, and a
- * different answer corrects what was sent (see Recognition).
+ * why: an utterance is sent as a turn exactly as typing it would, so it lands
+ * in the same chat with the same tools, model and space, and leaving voice
+ * mode leaves a chat that reads exactly like the conversation went.
  *
- * Interruptions are the point, and so is not interrupting on a cough.
- * The rules are lib/voice/barge-in.ts's, and the recognizer is the
- * judge, not the microphone's loudness: once the person has made enough
- * sound over a reply being read aloud, that sound is transcribed, and
- * only if it reads as words — not a cough, not a "mm-hm", not the
- * reply's own echo — does the voice stop and the turn get cancelled,
- * what they said being sent once they pause; while a reply is still
- * being worked out — the model thinking, a tool call running, nothing
- * of the answer read yet — talking cancels nothing, and what is said
- * queues as the next message, sent when the reply is done; and a sound
- * under the voice that never became words is dropped, not sent. The
- * thread underneath keeps every message, so leaving voice mode leaves a
- * chat that reads exactly like the conversation went.
+ * why: recognition starts at the utterance's first real pause, before the
+ * recorder has decided it is over, so the words are usually back by then and
+ * the turn goes out the moment it is.
  *
- * With the walkie-talkie preference (`pushToTalk`) the microphone waits
- * for a press instead of a voice: Talk opens the microphone and the
- * recording, Done closes and sends it, and a ten-second silence closes
- * it unasked. Pressing Talk over a reply interrupts it the way speaking
- * over it does.
+ * why: the recognizer judges an interruption, not the microphone's loudness
+ * (lib/voice/barge-in.ts). Enough sound over a reply being read aloud is
+ * transcribed, and only words stop the voice and cancel the turn: not a cough,
+ * not a "mm-hm", not the reply's own echo. While a reply is still being worked
+ * out, talking cancels nothing and what is said queues as the next message. A
+ * sound under the voice that never became words is dropped, not sent.
  *
- * When the microphone is open is what decides how a Bluetooth headset
- * sounds: any open microphone puts it on its hands-free profile, mono
- * and narrow, for as long as the track lives. So the microphone is only
- * open when it can be used. Press-to-talk closes it between takes. With
- * echo cancellation off — the setting for exactly such a headset — it is
- * closed while the assistant thinks and speaks and opened again the
- * moment the assistant is done, and Stop is the way to have it back
- * sooner. Only with echo cancellation on, where talking over a reply is
+ * vendor: any open microphone puts a Bluetooth headset on its hands-free
+ * profile, mono and narrow, for as long as the track lives. So the microphone
+ * is open only when it can be used. Press-to-talk closes it between takes.
+ * With echo cancellation off, the setting for exactly such a headset, it is
+ * closed while the assistant thinks and speaks, and Stop is the way to have it
+ * back sooner. Only with echo cancellation on, where talking over a reply is
  * how it is interrupted, does it stay open throughout.
+ *
+ * invariant: with `pushToTalk` a ten-second silence closes a take unasked.
  */
 
 import { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -94,32 +77,25 @@ import { buttonClass, iconButtonClass } from '@renkei/ui';
 export type { VoiceActivity } from './voice-mode.model';
 
 /**
- * What a sent utterance can later be corrected by: the message it became,
- * or its place in the thread's queue while a reply was still running.
+ * invariant: what a sent utterance can later be corrected by: the message it
+ * became, or its place in the thread's queue while a reply was still running.
  */
 export type VoiceSendTicket = { message: string } | { queued: number };
 
 /**
- * The recognizer's two answers to an utterance. `quick` is the words in
- * the set language, from the endpoint that answers fastest — what is
- * sent. `detection`, when the person may be speaking another language,
- * is the slower answer that says which language it was, and the words
- * in it: it arrives behind the first and, when the language differs,
- * corrects what was sent (the recorder in one language hears another as
- * noise). Null when the language is not in question.
+ * invariant: `quick` is the words in the set language, from the endpoint that
+ * answers fastest, and is what is sent. `detection` is null when the language
+ * is not in question.
+ *
+ * why: the recorder in one language hears another as noise. So `detection`,
+ * the slower answer, says which language it was and the words in it, and
+ * corrects what was sent when the language differs.
  */
 interface Recognition {
   quick: ReturnType<typeof voiceClient.transcribe>;
   detection: ReturnType<typeof voiceClient.transcribe> | null;
 }
 
-/**
- * The session's rules — phases, labels, what an utterance becomes, when a
- * correction applies, when the microphone is released — are
- * voice-mode.model.ts's; this component holds the recorder, the
- * recognizer's calls, the speaker and the timers, and dispatches what
- * they report.
- */
 export default function VoiceMode({
   locale,
   detectLanguage,
@@ -142,69 +118,71 @@ export default function VoiceMode({
   onInterrupt,
   onClose,
 }: {
-  /** The language to listen for — or, when detecting, the one to fall back to. */
+  /** invariant: the language to listen for or, when detecting, the one to fall back to. */
   locale: string;
-  /** Hear which language each utterance is in, rather than assume `locale`. */
+
   detectLanguage: boolean;
-  /** The language an utterance was heard in, so the reply can be spoken in it. */
+  /** why: the language an utterance was heard in, so the reply can be spoken in it. */
   onHeard: (locale: string) => void;
   queue: SpeechQueue;
-  /** The assistant's wave colour, this person's preference. */
+  /** invariant: the assistant's wave colour, by this person's preference. */
   accent: WaveAccent;
-  /** The person's own wave colour while they are the one being heard. */
+  /** invariant: the person's own wave colour, worn while they are the one being heard. */
   userAccent: WaveAccent;
   /**
-   * This device's echo-cancellation choice. Off, the microphone is closed
-   * to speech while the assistant talks — its own voice would otherwise
-   * interrupt it — and Stop is how a reply is cut short.
+   * why: off, the microphone is closed to speech while the assistant talks,
+   * since its own voice would otherwise interrupt it, and Stop is how a reply
+   * is cut short.
    */
   echoCancellation: boolean;
-  /** This device's chosen microphone, or null for the default. */
+  /** invariant: null is the default microphone. */
   microphone: string | null;
-  /** Walkie-talkie: Talk starts a recording and Done ends it; nothing starts on its own. */
+  /**
+   * invariant: walkie-talkie. Talk starts a recording and Done ends it;
+   * nothing starts on its own.
+   */
   pushToTalk: boolean;
   queueState: SpeechQueueState;
-  /** A turn is in flight (a reply is being written). */
+
   running: boolean;
-  /** The latest reply's Markdown, for the transcript panel. */
+  /** invariant: the latest reply's Markdown. */
   replyText: string;
-  /** Tool calls running right now, oldest first; announced as they start. */
+  /** invariant: oldest first. */
   activity: VoiceActivity[];
-  /** The model is thinking, with nothing said yet. */
+  /** invariant: the model is thinking, with nothing said yet. */
   thinking: boolean;
-  /** The ask the running turn is parked behind, if any: shown, spoken, and answerable by voice. */
+  /** invariant: the ask the running turn is parked behind, if any. */
   permission: PermissionPrompt | null;
-  /** Messages waiting behind the running reply (the thread's queue), sent when it is done. */
+  /** invariant: messages waiting behind the running reply (the thread's queue). */
   queued: number;
-  /** Send an utterance as a message; null when it could not be sent. */
+  /** invariant: resolves null when the utterance could not be sent. */
   onSend: (text: string) => Promise<VoiceSendTicket | null>;
   /**
-   * The utterance was heard in another language, and these are its
-   * words: replace what was sent — the queued text, or the message
-   * itself, resent with every reply after it removed.
+   * invariant: replaces what was sent: the queued text, or the message itself,
+   * resent with every reply after it removed.
    */
   onCorrect: (ticket: VoiceSendTicket, text: string) => void;
-  /** Stop the reply: silence the voice and cancel the turn. */
+  /** invariant: silences the voice and cancels the turn. */
   onInterrupt: () => void;
   onClose: () => void;
 }) {
   const [state, dispatch] = useReducer(voiceModeReducer, initialVoiceMode);
   const phase = phaseOf(state, { queueState, running });
-  // The microphone's loudness reaches the wave by subscription, never
+  // why: the microphone's loudness reaches the wave by subscription, never
   // through state: a render per reading would redraw the whole overlay.
   const micLevels = useRef(new LevelEmitter());
   const recorder = useRef<UtteranceRecorder | null>(null);
-  // The recognition started at the utterance's pause (recorder.ts's
-  // onSpeechPause), for the close to take rather than start its own —
-  // numbered with the utterance it is of, so a stale one is never taken.
+  // why: started at the utterance's pause (recorder.ts's onSpeechPause) for
+  // the close to take rather than start its own. Numbered with the utterance
+  // it is of, so a stale one is never taken.
   const early = useRef<{ seq: number; result: Recognition } | null>(null);
-  // The last utterance sent, so a language correction arriving after a
-  // newer one went out corrects nothing: resending the older would drop
-  // the newer.
+  // why: a language correction arriving after a newer utterance went out
+  // corrects nothing: resending the older would drop the newer.
   const lastSentSeq = useRef<number | null>(null);
   const spokenReply = replyText ? speakableText(replyText) : '';
   const responding = isResponding({ queueState, spokenReply, activityCount: activity.length });
-  // The latest values, for callbacks the recorder holds across renders.
+  // why: callbacks the recorder holds across renders read the latest values
+  // here.
   const latest = useRef({
     queueState,
     responding,
@@ -231,18 +209,18 @@ export default function VoiceMode({
     responding: latest.current.responding,
     asking: latest.current.permission !== null,
   });
-  // The utterance being heard, from its first sound: what it started over,
-  // and whether it cut the reply. Numbered, so a judgement of its sound
-  // that comes back after it has closed is left to the close.
+  // why: an utterance keeps what it started over and whether it cut the reply.
+  // It is numbered, so a judgement of its sound that comes back after it has
+  // closed is left to the close.
   const utterance = useRef<Utterance>(beginUtterance({ responding: false, asking: false }));
   const utteranceSeq = useRef(0);
-  // When the voice last had something to say, for the dead-air check.
+
   const lastVoiceAt = useRef(Date.now());
 
   /**
-   * Say something in the reply's own stream, so it lands in order with
-   * the text around it. Only while that stream is open: after a Stop the
-   * person asked for silence, and a narration would break it.
+   * why: said in the reply's own stream, so it lands in order with the text
+   * around it. Only while that stream is open: after a Stop the person asked
+   * for silence, and a narration would break it.
    */
   const narrate = useCallback(
     (text: string) => {
@@ -253,7 +231,7 @@ export default function VoiceMode({
     [queue]
   );
 
-  /** Answer the ask; said back so the person knows it was heard. */
+  /** why: said back so the person knows it was heard. */
   const decide = useCallback(
     async (decision: ToolPermissionDecision) => {
       const ask = latest.current.permission;
@@ -267,8 +245,6 @@ export default function VoiceMode({
   );
 
   useEffect(() => {
-    // Ask at once in the set language; with the language in question,
-    // ask which it was as well, behind that (see Recognition).
     const recognise = (wav: ArrayBuffer): Recognition => ({
       quick: voiceClient.transcribe(wav, { locale, detectLanguage: false }),
       detection: detectLanguage
@@ -280,30 +256,32 @@ export default function VoiceMode({
       deviceId: microphone,
       mode: pushToTalk ? 'manual' : 'auto',
       onSpeechStart: () => {
-        // A take was interrupted by the press that opened it (toggleTake).
+        // why: a take was interrupted by the press that opened it
+        // (toggleTake).
         if (pushToTalk) {
           dispatch({ type: 'take-started' });
           return;
         }
-        // A sound. Nothing is cut yet: a cough is not an interruption.
+        // why: nothing is cut yet: a cough is not an interruption.
         utteranceSeq.current += 1;
         utterance.current = beginUtterance(assistantState());
       },
       onSpeechHeld: (wav) => {
-        // Enough sound to judge (lib/voice/barge-in.ts): only over a reply
-        // being read is the sound so far sent to be recognised, and words
-        // silence the reply and drop the turn.
+        // why: only over a reply being read is the sound so far sent to be
+        // recognised (lib/voice/barge-in.ts): words silence the reply and drop
+        // the turn.
         if (pushToTalk || !holdWorthJudging(assistantState())) return;
         const current = utterance.current;
         const seq = utteranceSeq.current;
         void (async () => {
-          // Words or not is the question, in whichever language: the
+          // why: words or not is the question, in whichever language, so the
           // quick answer is enough.
           const result = await voiceClient.transcribe(wav, {
             locale,
             detectLanguage: false,
           });
-          // Closed meanwhile: the close judges the whole of it instead.
+          // why: closed meanwhile, so the close judges the whole of it
+          // instead.
           if (seq !== utteranceSeq.current || result.error) return;
           const heard = result.data?.text ?? '';
           if (holdUtterance(current, assistantState(), heard, latest.current.spokenReply)) {
@@ -312,10 +290,10 @@ export default function VoiceMode({
         })();
       },
       onSpeechPause: (wav) => {
-        // Likely the end of the utterance, with the close most of a
-        // second away: recognise what there is now, so the words are
-        // back by the time the close asks for them. Speech after this
-        // makes it stale, and the close (told so) recognises afresh.
+        // why: likely the end of the utterance, with the close most of a
+        // second away. Recognising what there is now has the words back by the
+        // time the close asks for them. Speech after this makes it stale, and
+        // the close (told so) recognises afresh.
         if (pushToTalk) return;
         early.current = { seq: utteranceSeq.current, result: recognise(wav) };
       },
@@ -379,7 +357,7 @@ export default function VoiceMode({
       },
       onSpeechEnd: () => {
         dispatch({ type: 'take-ended' });
-        // Push-to-talk: the microphone is only open for the take.
+        // why: with push-to-talk the microphone is only open for the take.
         if (pushToTalk) {
           instance.stop();
           micLevels.current.emit(0);
@@ -387,7 +365,7 @@ export default function VoiceMode({
       },
       onLevel: (next) => micLevels.current.emit(next),
       onError: (message) => {
-        // Without a microphone there is no voice mode — unless it is only
+        // why: without a microphone there is no voice mode, unless it is only
         // wanted per take, when the next Talk can try again.
         dispatch({ type: 'microphone-failed', message, pushToTalk });
       },
@@ -406,11 +384,9 @@ export default function VoiceMode({
       early.current = null;
       dispatch({ type: 'recorder-reset' });
     };
-    // decide and narrate are stable for the queue's lifetime.
+    // why: decide and narrate are stable for the queue's lifetime.
   }, [locale, detectLanguage, echoCancellation, microphone, pushToTalk]);
 
-  // The line under the wave says what is being done right now, and a
-  // call the model did not introduce is announced as it starts.
   useEffect(() => {
     const { narration } = announceActivity(latest.current.announced, activity);
     dispatch({ type: 'activity-changed', activity });
@@ -420,7 +396,7 @@ export default function VoiceMode({
     if (!running) dispatch({ type: 'turn-finished' });
   }, [running]);
 
-  // A long quiet while the reply is worked out gets a word, so a slow
+  // why: a long quiet while the reply is worked out gets a word, so a slow
   // answer is not mistaken for a dropped one.
   useEffect(() => {
     if (queueState === 'speaking') lastVoiceAt.current = Date.now();
@@ -434,18 +410,17 @@ export default function VoiceMode({
     return () => clearInterval(timer);
   }, [running, permission, narrate]);
 
-  // The ask, spoken the moment it is raised.
   const askId = permission?.pending.toolUseId ?? null;
   useEffect(() => {
     if (!askId || !permission) return;
     dispatch({ type: 'ask-raised' });
     narrate(askNarration(permission.pending.name));
-    // Spoken once per ask, not on every re-render carrying it.
+    // why: spoken once per ask, not on every re-render carrying it.
   }, [askId, narrate]);
 
-  // Without echo cancellation the microphone is released while the
-  // assistant works, so a headset can play the reply in stereo. Stop
-  // makes "after" now.
+  // why: without echo cancellation the microphone is released while the
+  // assistant works, so a headset can play the reply in stereo. Stop makes
+  // "after" now.
   const busy = running || queueState !== 'idle';
   useEffect(() => {
     const instance = recorder.current;
@@ -465,13 +440,13 @@ export default function VoiceMode({
     }
   }, [pushToTalk, echoCancellation, busy, phase]);
 
-  // The speaker stays open for the whole conversation, so a reply's first
+  // why: the speaker stays open for the whole conversation, so a reply's first
   // word is not lost to a headset waking up (lib/voice/speech-queue.ts).
   useEffect(() => queue.hold(), [queue]);
 
-  // The speaker's own voice must not read as the person talking: with
-  // echo cancellation, a higher bar while it speaks; without, no
-  // listening at all until it has finished.
+  // why: the speaker's own voice must not read as the person talking: with
+  // echo cancellation, a higher bar while it speaks; without, no listening at
+  // all until it has finished.
   useEffect(() => {
     recorder.current?.holdWhileSpeaking(queueState === 'speaking');
   }, [queueState]);
@@ -491,7 +466,6 @@ export default function VoiceMode({
     onClose();
   }, [queue, onClose]);
 
-  /** Push-to-talk's Talk/Done (voice-mode.model.ts's takePress). */
   const opening = state.opening;
   const toggleTake = useCallback(() => {
     const instance = recorder.current;
@@ -539,7 +513,7 @@ export default function VoiceMode({
   const asking = permission !== null;
   const label = labelOf(phase, state, { pushToTalk, echoCancellation, asking });
   const tone: WaveTone = toneOf(phase, muted, pushToTalk);
-  // Whose sound the wave follows: the speaker's, the microphone's, or none.
+
   const waveLevels = tone === 'speaking' ? queue : tone === 'listening' ? micLevels.current : null;
   const working = workingLine({
     running,
@@ -548,7 +522,7 @@ export default function VoiceMode({
     activityLine: state.activityLine,
     thinking,
   });
-  // What waits behind this reply, said once so the person knows they were heard.
+
   const queuedNote = queuedLine(queued, busy);
   const hint = hintOf({ phase, transcript, spokenReply, pushToTalk });
 
@@ -575,9 +549,9 @@ export default function VoiceMode({
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-6">
-        {/* The wave wears the assistant's colour when it is the assistant's
-            turn — writing or speaking — and the person's while they are
-            the one being heard, so the two are never confused. */}
+        {/* why: the wave wears the assistant's colour on the assistant's
+            turn, writing or speaking, and the person's while they are the
+            one being heard, so the two are never confused. */}
         <VoiceWave
           levels={waveLevels}
           tone={tone}
@@ -620,7 +594,8 @@ export default function VoiceMode({
                 >
                   {deciding === 'once' ? 'Allowing…' : 'Allow once'}
                 </button>
-                {/* A tool the organization locks can only be allowed once. */}
+                {/* invariant: a tool the organization locks can only be
+                    allowed once. */}
                 {permission.pending.locked ? null : (
                   <button
                     type="button"

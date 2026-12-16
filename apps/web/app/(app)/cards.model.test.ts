@@ -1,9 +1,7 @@
 /**
- * What the home feed's approval cards say about a proposed batch, and
- * what a decided card leaves behind. These were actionable-cards.spec.ts's
- * rules — the structured issue and email cards, the JSON-safe fallback,
- * never "[object Object]" — which the spec now leaves to this file,
- * keeping one card rendered end to end on the real server.
+ * why: these were actionable-cards.spec.ts's rules. The spec now leaves
+ * them to this file and keeps one card rendered end to end on the real
+ * server.
  */
 
 import {
@@ -111,7 +109,7 @@ describe('a Jira issue call', () => {
       ])
     );
     expect(everyValue(view).join('\n')).not.toContain('[object Object]');
-    // The header carries these; they are not repeated as raw rows.
+    // why: the header carries these; they are not repeated as raw rows.
     expect(view.rows.map((row) => row.label)).not.toEqual(
       expect.arrayContaining(['projectKey', 'issueType'])
     );

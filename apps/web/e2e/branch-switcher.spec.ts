@@ -1,24 +1,16 @@
 /**
- * Switching a code chat's worktree to another branch — the chat's title
- * bar, through "Switch branch" in its overflow menu, which opens
- * branch-switcher.tsx's `BranchPickerModal`. There is no other picker:
- * the title bar has no reliable room for an inline one (a wide viewport
- * still narrows this column when the code pane sits beside it), so the
- * modal is the one path at every width, and the space screen carries
- * no branch picker, or mention of a branch, at all — it is about the
- * repository as a whole. Every chat in a space has its own worktree
- * and so its own switcher.
+ * why: the modal (branch-switcher.tsx's `BranchPickerModal`, from "Switch
+ * branch" in the title bar's overflow menu) is the one picker at every
+ * width. The title bar has no reliable room for an inline one: a wide
+ * viewport still narrows this column when the code pane sits beside it. The
+ * space screen carries no branch picker, or mention of a branch, because it
+ * is about the repository as a whole; every chat in a space has its own
+ * worktree and so its own switcher.
  *
- * The space and its two chats are the test's own person's, made through
- * the Code routes after connecting Bitbucket (e2e/support/code-host.ts);
- * a first turn in each chat clones the repository and gives the chat its
- * worktree, as it does for a person. The branch routes themselves are
- * mocked at the browser edge, as before.
- *
- * What the dialog does with each answer — a refusal shown with its
- * reason, a dirty checkout offering "Discard changes and switch to …",
- * the discard retrying the same switch, the branch already on not
- * pickable — is app/(app)/code/_components/branch-switcher.model.test.ts.
+ * why: a first turn in each chat clones the repository and gives the chat
+ * its worktree, as it does for a person. The branch routes themselves are
+ * mocked at the browser edge. What the dialog does with each answer is
+ * app/(app)/code/_components/branch-switcher.model.test.ts.
  */
 
 import path from 'node:path';
@@ -31,7 +23,7 @@ import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
@@ -44,7 +36,6 @@ interface Ids {
   modelId: string;
 }
 
-/** The space, both chats, each with its own worktree off a ready checkout. */
 async function stage(
   page: Page,
   request: import('@playwright/test').APIRequestContext,
@@ -68,7 +59,6 @@ async function stage(
   return { ...names, spaceId, activeChatId: chatIds[0], otherChatId: chatIds[1], modelId };
 }
 
-/** The branch route, mocked: `feature/x` is offered and switching to it succeeds. */
 async function mockBranchRoute(page: Page, spaceId: string): Promise<void> {
   await page.route(`**/api/code/spaces/${spaceId}/chats/*/branch`, async (route) => {
     if (route.request().method() === 'GET') {
@@ -124,31 +114,26 @@ test.describe('branch switcher', () => {
   test('the space screen carries no branch mention; each chat switches its own worktree through its overflow menu', async ({
     page,
   }, testInfo) => {
-    // The phone width the old `mobile` project gave, as a resized viewport on one project.
+    // why: the old `mobile` project is gone; its phone width is a resized
+    // viewport in desktop-dark.
     const mobile = testInfo.project.name === 'desktop-dark';
     if (mobile) await page.setViewportSize(MOBILE_VIEWPORT);
     await mockBranchRoute(page, ids.spaceId);
     const main = page.getByRole('main');
 
-    // ── The space screen: about the repository as a whole, no branch
-    //    picker or mention of one in the Repository card ──
     await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.spaceName })).toBeVisible();
     const repository = main.locator('section', {
       has: page.getByRole('heading', { level: 2, name: 'Repository' }),
     });
     await expect(repository).toContainText('acme/billing-service');
-    // The card's only control is the checkout-size request (size-request.tsx);
-    // nothing on it picks or names a branch.
+
     await expect(
       repository.getByRole('button').filter({ hasNotText: 'Ask for more space' })
     ).toHaveCount(0);
     await expect(repository.getByText(/main|feature/)).toHaveCount(0);
     await shot(page, testInfo, 'branch-switcher-space-no-mention.png');
 
-    // ── The active chat's title bar: a plain read-only label, and
-    //    "Switch branch" in the overflow menu opens the picker as a
-    //    modal — the only path, at any width ──
     await page.goto(`/chat/${ids.activeChatId}`);
     await expect(page.getByRole('heading', { name: ids.activeChatTitle })).toBeVisible();
     const chatBranch = main.locator('[data-testid="chat-branch"]');
@@ -165,8 +150,6 @@ test.describe('branch switcher', () => {
     await expect(chatBranch).toContainText('feature/x');
     await shot(page, testInfo, 'branch-switcher-chat-switched.png');
 
-    // ── Another chat in the same space has its own worktree, so its own
-    //    label and its own "Switch branch" entry ──
     await page.goto(`/chat/${ids.otherChatId}`);
     await expect(page.getByRole('heading', { name: ids.otherChatTitle })).toBeVisible();
     await expect(main.locator('[data-testid="chat-branch"]')).toBeVisible();

@@ -1,4 +1,4 @@
-/** One of a deliverable's tickets: take it off the deliverable. Jira is not touched. */
+/** invariant: taking a ticket off a deliverable does not touch Jira. */
 
 import type { NextRequest } from 'next/server';
 import { unlinkTicket } from '@/lib/projects/acting';

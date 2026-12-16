@@ -1,10 +1,3 @@
-/**
- * The composer's folded tools button on a phone (composer-tools-menu.model.ts).
- * composer-tools-menu.spec.ts keeps that it is the one button at phone width
- * and the separate buttons at desktop width, that the row fits, Escape, and
- * one walk through the real menu.
- */
-
 import {
   foldsTools,
   initialToolsMenu,

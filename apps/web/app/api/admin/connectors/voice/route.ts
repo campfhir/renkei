@@ -1,10 +1,8 @@
 /**
- * Org-admin configuration of the voice connector — the speech service
- * behind the chat's read-aloud and voice mode. Same shape as web-search
- * and embeddings: one org-wide region (or custom endpoint) and key, no
- * OAuth. GET reports presence only; the key never leaves the server. See
- * packages/voice/src/config.ts for the settings/secrets keys this mirrors
- * — lib/voice/config.ts reads this same connector_configs row.
+ * security: GET reports presence only; the key never leaves the server.
+ *
+ * invariant: the settings and secrets keys mirror packages/voice/src/config.ts;
+ * lib/voice/config.ts reads this same connector_configs row.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,7 +29,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'voice';
 
 function settingString(settings: Record<string, unknown> | undefined, key: string): string | null {
@@ -157,8 +154,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted key is merged with the stored one here.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // key is merged with the stored one here and a settings-only save keeps it.
   const existing = await getConnectorConfig(VOICE_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const submittedKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';

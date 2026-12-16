@@ -1,17 +1,16 @@
 'use client';
 
 /**
- * What a mockup's document says to the page that frames it, and the one
- * hook that listens (lib/mockups/document.ts's HOST_SCRIPT is the other
- * end). The card and the fullscreen viewer each frame the same document,
- * and both need the same things: how tall it is, the zoom and Escape the
- * frame would otherwise swallow while the mockup has the keyboard or the
- * trackpad, a question the mockup offers the chat, and an error its code
- * threw.
+ * why: the card and the fullscreen viewer frame the same document and need
+ * the same things from it, so one hook listens (lib/mockups/document.ts's
+ * HOST_SCRIPT is the other end).
  *
- * Every message is checked against `event.source`, so only the frame this
- * component holds can speak to it; the frame has an opaque origin, so its
- * origin is no help.
+ * vendor: a frame swallows zoom and Escape while the mockup has the keyboard
+ * or the trackpad, so the document sends them on.
+ *
+ * security: every message is checked against `event.source`, so only the
+ * frame this component holds can speak to it. The frame has an opaque origin,
+ * so its origin is no help.
  */
 
 import { useEffect, type RefObject } from 'react';
@@ -26,12 +25,14 @@ export type FrameMessage =
   | { type: 'zoom'; deltaY: number }
   | { type: 'zoom-step'; direction: -1 | 0 | 1 }
   | { type: 'escape' }
-  /** The mockup offers the chat a question (`renkei.ask`), already made safe to show. */
+  /** security: `text` has been through offeredQuestion, so it is safe to show. */
   | { type: 'ask'; text: string }
-  /** The mockup's code threw: what it said, already made safe to tell the model. */
+  /**
+   * security: `text` has been through cardErrorText, so it is safe to tell
+   * the model.
+   */
   | { type: 'error'; text: string };
 
-/** How short and how tall a frame may be made to fit its document. */
 export function parseFrameMessage(data: unknown): FrameMessage | null {
   if (!isRecord(data)) return null;
   const { source, type, height, deltaY, direction, text } = data;
@@ -72,14 +73,12 @@ export function useFrameMessages(
   }, [frame, onMessage]);
 }
 
-/** The page behind a mockup's frame, per theme: the document's own background (lib/mockups/document.ts). */
+/**
+ * invariant: the same as the document's own background, per theme
+ * (lib/mockups/document.ts).
+ */
 export const FRAME_BACKGROUND: Record<MockupTheme, string> = { light: '#fff', dark: '#0a0a0a' };
 
-/**
- * The theme a mockup's frame is asked to draw in: the page's own, for a
- * mockup that follows it, and light for one designed for a white page.
- * Changes with the page's theme while the card is open.
- */
 export function useMockupTheme(request: MockupRequest): MockupTheme {
   const dark = useMonacoDark();
   return dark && followsTheme(request) ? 'dark' : 'light';

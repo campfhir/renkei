@@ -1,22 +1,13 @@
 /**
- * The chat composer's attachment staging, in a browser: chips, the counter
- * chip, the mass-upload warning and the file list as they look (screenshots
- * in a review run, on a desktop and a phone, fitting the phone's width), and one real pass —
- * files chosen, the warning confirmed, every file reaching the upload route
- * and the scanned ones the OCR route, the list opened and closed with
- * Escape. The upload and OCR routes are answered at the browser edge
- * (page.route) — there is no blob store or OCR vendor in e2e.
+ * why: the upload and OCR routes are answered at the browser edge
+ * (page.route), because there is no blob store or OCR vendor in e2e.
  *
- * The rules are composer.model.test.ts's now: the threshold (at it nothing
+ * why: the rules are composer.model.test.ts's: the threshold (at it nothing
  * asks; past it, counting what is staged and uploading), Cancel uploading
  * nothing, two chips vs one counter from the third file, the warning's
  * words, the progress and OCR counts, OCR batches of twelve, each file's
  * text status, removing from the list. The manifest and OCR server logic
  * are covered by the unit tests beside attachments.ts.
- *
- * The chat is the test's own person's (the browser suite's `person`
- * fixture), made through the chat's own route. Mobile is a resized
- * Chromium viewport, not the `mobile` project (AGENTS.md).
  */
 
 import { createHash } from 'node:crypto';
@@ -43,12 +34,10 @@ function uuidFrom(seed: string): string {
 async function openChat(page: Page) {
   const chatId = await createChat(page.request, { title: 'Applicant review' });
   const uploaded: string[] = [];
-  /** Each started upload's file name, by its id. */
+  /** invariant: keyed by a started upload's id; the value is its file name. */
   const names = new Map<string, string>();
   const ocrRequests: string[][] = [];
-  // The upload in parts, answered here: the start says one part, the part
-  // is taken, and the completion is the stored file (a scan needing OCR
-  // when its name says so).
+  // invariant: the completion answers a scan needing OCR when the file's name says so.
   await page.route('**/api/uploads', async (route) => {
     const { filename, sizeBytes } = route.request().postDataJSON();
     names.set(uuidFrom(`upload:${filename}`), filename);
@@ -125,7 +114,6 @@ test('composer: files staged as chips, then a mass upload confirmed, uploaded an
   const input = page.getByRole('main').locator('input[type="file"]');
   const warning = page.getByRole('alertdialog', { name: 'Large upload' });
 
-  // Two chips, then the counter chip: how they look.
   await input.setInputFiles(pdfs(2, 0, 'first'));
   await expect(page.getByRole('link', { name: /\.pdf$/ })).toHaveCount(2);
   await shot(page, testInfo, 'mass-upload-two-chips');
@@ -134,7 +122,6 @@ test('composer: files staged as chips, then a mass upload confirmed, uploaded an
   await expect(counter).toBeVisible();
   await shot(page, testInfo, 'mass-upload-counter-chip');
 
-  // The one real pass: past the threshold, confirmed, every file up and the scans read.
   await input.setInputFiles(pdfs(14, 3));
   await expect(warning).toBeVisible();
   await shot(page, testInfo, 'mass-upload-warning');
@@ -156,7 +143,6 @@ test('composer: files staged as chips, then a mass upload confirmed, uploaded an
   await page.keyboard.press('Escape');
   await expect(list).toHaveCount(0);
 
-  // Phone width: the counter, the warning and the list fit without side-scroll.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await shot(page, testInfo, 'mass-upload-counter-chip-mobile');
   await input.setInputFiles(pdfs(11, 0, 'more'));
@@ -179,7 +165,7 @@ test('files dropped on the thread, not the box, are attached', async ({
   person: _person,
 }) => {
   const { uploaded } = await openChat(page);
-  // Somewhere above the composer: the thread's empty state.
+
   const thread = page
     .getByRole('main')
     .getByText(/What are you working on\?|No model is configured/)
@@ -190,12 +176,10 @@ test('files dropped on the thread, not the box, are attached', async ({
     return transfer;
   });
 
-  // Held over the thread, the whole chat column says where the files go.
   await thread.dispatchEvent('dragenter', { dataTransfer: transfer });
   await thread.dispatchEvent('dragover', { dataTransfer: transfer });
   await expect(page.getByTestId('chat-drop-overlay')).toBeVisible();
 
-  // Let go: the file goes to the upload route and comes back as a chip.
   await thread.dispatchEvent('drop', { dataTransfer: transfer });
   await expect(page.getByTestId('chat-drop-overlay')).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'dropped.pdf' })).toBeVisible();

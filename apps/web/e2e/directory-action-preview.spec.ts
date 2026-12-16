@@ -1,26 +1,17 @@
 /**
- * The ADManager Plus connector's own preview card (directory-action-preview.ts),
- * inside the real chat thread, rendered by the real /api/chat/widgets route
- * from the real built bundle. The person asks in a chat on the stand-in
- * model and the turn runs for real; what ADManager's preview tool would
- * have answered the model with — it needs an ADManager connection the
- * suite's server cannot make — is handed to the page as that turn's rows
- * at the stream's browser edge (e2e/support/tool-cards.ts). The confirm
- * button's `tools/call` is answered there too (for real it would reach
- * ADManager); the note and the model's reply after it are real.
+ * why: ADManager's preview tool needs an ADManager connection the suite's
+ * server cannot make. What it would have answered the model with is handed to
+ * the page as the turn's rows at the stream's browser edge
+ * (e2e/support/tool-cards.ts), and the confirm button's `tools/call` is
+ * answered there too. The turn, the note and the model's reply after it are
+ * real.
  *
- * The card's rules — what a preview shows (whose account, the second
- * person, every group and its count, a password, a changed attribute),
- * which receipt it opens on, exactly what Confirm sends, and the receipt
- * and model note that confirming or cancelling leaves — are in
- * lib/mcp-widgets/src/directory-action-preview.model.ts and its
- * .model.test.ts. What is left here is what only a browser shows:
- *  - a group list with dozens or hundreds of entries (copying membership
- *    from a long-tenured account) stays inside a bounded, scrollable region
- *    in the real iframe, and the frame shrinks back once decided;
- *  - it fits a phone's width;
- *  - one Confirm press end to end: the full list reaches the server and
- *    the decision opens a turn the model answers.
+ * why: the card's rules (what a preview shows, which receipt it opens on, what
+ * Confirm sends, what confirming or cancelling leaves) are
+ * lib/mcp-widgets/src/directory-action-preview.model.test.ts. Left here is what
+ * only a browser shows: a group list of dozens or hundreds stays inside a
+ * bounded, scrollable region in the real iframe, the frame shrinks back once
+ * decided, it fits a phone, and one Confirm press goes end to end.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -42,11 +33,13 @@ const DIRECTORY_ACTION_PREVIEW_URI = widgetUri(
   'directory-action-preview'
 );
 
-// Staging the stand-in model on the roster is an operator's.
+// why: staging the stand-in model on the roster takes an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** 120 plausible AD group names — plenty to prove the pill list scrolls
- *  instead of either dropping entries or stretching the card unusably tall. */
+/**
+ * why: 120 is plenty to show the pill list scrolls instead of dropping entries
+ * or stretching the card unusably tall.
+ */
 const MANY_GROUPS = Array.from({ length: 120 }, (_, i) => `Dept-${String(i + 1).padStart(3, '0')}`);
 
 const COPY_GROUPS_INPUT = {
@@ -91,7 +84,6 @@ function previewCard(previewId: string): ToolCard {
   };
 }
 
-/** A chat of the person's own on the stand-in model, the card shown as the reply. */
 async function openCardChat(page: Page, modelId: string, tag: string) {
   const title = `AD directory action (${tag})`;
   const chatId = await createChat(page.request, { modelId, title });
@@ -119,13 +111,12 @@ function noteLine(page: Page, text: string) {
 }
 
 /**
- * The host iframe (widget-card.tsx) sizes itself from `size-changed`
- * messages the card posts after it renders, with its own 120ms CSS
- * transition on top — a check inside the iframe's own document (anything
- * through `frameLocator`) can be satisfied well before that outer element
- * has grown or shrunk to match, which raced a full-page screenshot ahead
- * of the host's resize and clipped a still-growing card. Poll the host
- * element itself so a shot only happens once it has actually caught up.
+ * why: the host iframe (widget-card.tsx) sizes itself from `size-changed`
+ * messages the card posts after it renders, with its own 120ms CSS transition
+ * on top. A check inside the iframe's document (anything through
+ * `frameLocator`) can hold well before the outer element has caught up, which
+ * let a full-page screenshot clip a still-growing card. So poll the host
+ * element itself.
  */
 function cardHeight(page: Page): Promise<number> {
   return page
@@ -168,15 +159,12 @@ test('a long group list stays inside a bounded, scrollable pane, with every grou
     await expect(frame.locator('.card-title')).toHaveText(
       'Copy groups from Sam Source to Jane Doe'
     );
-    // The count is visible without scrolling, and every one of the 120
-    // pills is drawn (nothing silently dropped to keep the card short)
-    // even though only a handful are in view at once.
+
     await expect(frame.locator('.group-count')).toHaveText('(120)');
     await expect(frame.locator('.chip-row .chip')).toHaveCount(120);
 
-    // The list is bounded, not free to grow the card past a reviewable
-    // height: the pill container's rendered height is capped well short
-    // of what 120 wrapped pills would take unclipped.
+    // why: 150 is well short of what 120 wrapped pills would take unclipped, so
+    // the list is bounded and cannot grow the card past a reviewable height.
     const listBox = await frame.locator('.chip-row').boundingBox();
     expect(listBox).not.toBeNull();
     expect(listBox?.height ?? Infinity).toBeLessThan(150);
@@ -188,24 +176,20 @@ test('a long group list stays inside a bounded, scrollable pane, with every grou
 
     await confirmButton.click();
     await expect(frame.locator('.done-headline')).toHaveText('Added Jane Doe to 120 groups.');
-    // The card collapses back down once it's decided, rather than leaving
-    // a tall iframe with a two-line receipt floating in blank space below
-    // it — bridge.ts's watchSize note documents exactly this failure mode
-    // and why it measures document.body's own rendered height (which
-    // shrinks with its content) instead of the frame's last-set size.
+    // why: a decided card must collapse, not leave a tall iframe with a
+    // two-line receipt over blank space. bridge.ts's watchSize measures
+    // document.body's own rendered height, which shrinks with its content, for
+    // this reason.
     await waitForCardHeightBelow(page, 150);
     await shot(page, testInfo, 'directory-action-preview-done.png');
 
-    // The press reached the server with the full, unclipped list — the
-    // scroll region is presentation only.
     expect(confirmCall.value).toMatchObject({
       name: 'admanager_add_user_to_groups_confirm',
       arguments: { groupNames: MANY_GROUPS },
     });
 
-    // The decision opened a turn of its own, and the model answered it.
     await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
-    // The decision row draws no line of its own: the card's receipt shows it.
+
     await expect(
       noteLine(
         page,

@@ -11,14 +11,11 @@ import {
 } from '@/lib/entra-developer-scopes';
 
 /**
- * The user's grant on the Entra Developer app registration — application
- * provisioning on a SECOND Entra app with directory-wide permissions, so it
- * connects separately from Microsoft 365 even for someone already
- * connected there. A card of its own rather than a panel inside the
- * Microsoft 365 card: that card is one consent covering every product, and
- * this is a different consent on a different app. Same shape as the Jira
- * Administration and GitHub cards: connection state server-rendered,
- * connect link with scope narrowing, confirm-gated disconnect.
+ * why: application provisioning runs on a second Entra app with
+ * directory-wide permissions, so it connects separately from Microsoft 365
+ * even for someone already connected there. It is a card of its own, not a
+ * panel inside the Microsoft 365 card: that card is one consent covering
+ * every product, and this is a different consent on a different app.
  */
 export default function EntraDeveloperConnector({
   connected,
@@ -28,9 +25,12 @@ export default function EntraDeveloperConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
+  /**
+   * invariant: scopes on the user's previous grant, seeding the picker on
+   * reconnect.
+   */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/entra-developer/authorize`;

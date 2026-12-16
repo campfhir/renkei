@@ -1,10 +1,5 @@
 /**
- * The Organization console at a desktop's width and a phone's: its areas
- * behind a sidebar inside the main area on a wide screen, and on a phone
- * the area list as the /admin page, each area opening with a link back.
- * Someone without the operator role gets no sidebar at all.
- *
- * Which area a path is in, the groups, and Settings' own groups are
+ * why: which area a path is in, the groups, and Settings' own groups are
  * admin/admin-nav.model.test.ts's.
  */
 
@@ -49,7 +44,6 @@ test.describe('an operator', () => {
     );
     await shot(page, testInfo, 'admin-desktop-overview.png');
 
-    // An area opens beside the sidebar, and is the one marked.
     await sidebar.getByRole('link', { name: 'Holiday calendars' }).click();
     await expect(page).toHaveURL(/\/admin\/calendars$/);
     await expect(sidebar.getByRole('link', { name: 'Holiday calendars' })).toHaveAttribute(
@@ -61,7 +55,6 @@ test.describe('an operator', () => {
       'page'
     );
 
-    // Settings is its groups: listed on its page, and under it in the sidebar.
     await sidebar.getByRole('link', { name: 'Settings', exact: true }).click();
     await page.waitForURL(/\/admin\/settings$/);
     await expect(main.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
@@ -69,7 +62,6 @@ test.describe('an operator', () => {
     await expect(groups.getByRole('link')).toHaveCount(6);
     await shot(page, testInfo, 'admin-desktop-settings.png');
 
-    // A group is a page of its own, holding its parts of the form and nothing else's.
     await sidebar.getByRole('link', { name: 'Access & limits' }).click();
     await page.waitForURL(/\/admin\/settings\/access$/);
     await expect(sidebar.getByRole('link', { name: 'Access & limits' })).toHaveAttribute(
@@ -105,7 +97,6 @@ test.describe('an operator', () => {
     await expect(page).toHaveURL(/\/admin$/);
     await expect(main.getByRole('heading', { level: 1, name: 'Organization' })).toBeVisible();
 
-    // Settings: its groups are the list, and a group links back to Settings.
     await page.goto(`/admin/settings`);
     await shot(page, testInfo, 'admin-mobile-settings.png');
     await main.getByRole('link', { name: /^Sandbox & code/ }).click();

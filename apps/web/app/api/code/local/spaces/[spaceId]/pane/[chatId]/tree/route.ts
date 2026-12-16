@@ -1,8 +1,3 @@
-/**
- * A local chat's code pane: one folder of the space, on its owner's own
- * machine, as a repository's `…/tree` answers it (lib/code/local/pane.ts).
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/chat/route-support';

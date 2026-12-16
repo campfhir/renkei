@@ -1,14 +1,9 @@
 'use client';
 
 /**
- * Which model this person's new chats in a code space start on. A code
- * space with a model of its own comes first; this is what its chats
- * fall back to, ahead of the preferred chat model (chat-model-form.tsx).
- * "Same as my chat model" is no preference. The page leaves the section
- * out when the org has no chat model at all.
- *
- * What it decides — Save on or off, what Save sends, what the picker
- * offers — is code-model-form.model.ts, tested in node.
+ * invariant: a code space with a model of its own comes first; this is what
+ * its chats fall back to, ahead of the preferred chat model
+ * (chat-model-form.tsx). "Same as my chat model" is no preference.
  */
 
 import { useReducer } from 'react';
@@ -37,7 +32,7 @@ export default function CodeModelForm({
 }: {
   initial: CodeModelPrefs;
   models: CodeModelOption[];
-  /** The person's preferred chat model: what "same as my chat model" names. */
+  /** invariant: the person's preferred chat model: what "same as my chat model" names. */
   chatModelId: string | null;
 }) {
   const [state, dispatch] = useReducer(

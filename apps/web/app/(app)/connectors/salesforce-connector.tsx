@@ -8,14 +8,9 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { SALESFORCE_CRM_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
 
 /**
- * A person's connection to ONE Salesforce connector — one org, production
- * or a sandbox — in the organization's own Salesforce, with the person's
- * own access there. The page renders one card per connector, each
- * connected separately; the GitHub/Entra Developer card shape otherwise:
- * connection state server-rendered, a connect link that narrows Renkei's
- * capabilities within this connector's ceiling, confirm-gated disconnect.
- *
- * The same card serves the admin connector (`kind`), which only reads.
+ * invariant: a connection is to one Salesforce connector (one org, production
+ * or a sandbox), with the person's own access there. The same card serves
+ * the admin connector (`kind`), which only reads.
  */
 export default function SalesforceConnector({
   kind = SALESFORCE_CRM_KIND,
@@ -31,18 +26,16 @@ export default function SalesforceConnector({
 }: {
   kind?: SalesforceKind;
   connectorKey: string;
-  /** The connector's name (Production, UAT…). */
+  /** example: Production, UAT. */
   name: string;
   sandbox: boolean;
-  /** The org's My Domain host, so a person signs in to the right org. */
+  /** why: the org's My Domain host, so a person signs in to the right org. */
   orgHost: string;
   connected: boolean;
   displayName: string | null;
-  /** The Salesforce username of the connection, shown beside the name. */
   username: string | null;
-  /** This connector's allowed capabilities — the most a person can grant. */
+  /** invariant: this connector's allowed capabilities, the most a person can grant. */
   ceiling: string[];
-  /** Capabilities on the person's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const admin = kind.key !== SALESFORCE_CRM_KIND.key;
@@ -134,7 +127,7 @@ export default function SalesforceConnector({
   );
 }
 
-/** Connections to orgs an admin has since removed: shown so a person can revoke them. */
+/** why: connections to orgs an admin has since removed are shown so a person can revoke them. */
 export function SalesforceOrphanedConnections({
   kind = SALESFORCE_CRM_KIND,
   connections,

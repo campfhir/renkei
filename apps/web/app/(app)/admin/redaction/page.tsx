@@ -4,13 +4,10 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import RedactionForm from './redaction-form';
 
 /**
- * Org-admin configuration for the redaction gate (see @renkei/redaction).
- *
- * Content-free by construction, like the email sanitizer page next to it: it
- * configures which detectors run, and never shows what any of them matched. A
- * page that displayed examples of caught identifiers would put them back on a
- * screen, in a browser cache, and in a screenshot — undoing the thing it is
- * configuring.
+ * security: content-free by construction, like the email sanitizer page next
+ * to it. It configures which detectors run, and never shows what any of them
+ * matched. A page that displayed examples of caught identifiers would put
+ * them back on a screen, in a browser cache, and in a screenshot.
  */
 export default async function AdminRedactionPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

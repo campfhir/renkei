@@ -16,11 +16,6 @@ const { getOrgSettings: mockGetOrgSettings } = jest.requireMock<{ getOrgSettings
 
 const db = useTestDataStore();
 
-/**
- * The test's data store, recording every client registration, which is the
- * one write this route makes; the client also lands in the store, so the
- * success test can read it back.
- */
 function stubStore() {
   const inserted: NewOAuthClient[] = [];
   const store = db.store;
@@ -49,11 +44,6 @@ function requestWith(options: { referer?: string; redirectUris?: string[] } = {}
   });
 }
 
-/**
- * Registration consults the organization's own setting; with it off the
- * route refuses before anything is written, and with it on a client row is
- * the only thing it writes.
- */
 describe('POST /api/oauth/register (system-level)', () => {
   beforeEach(() => {
     mockGetOrgSettings.mockReset().mockResolvedValue({ ok: true, val: { enableDcr: true } });

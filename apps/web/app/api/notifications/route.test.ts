@@ -1,10 +1,8 @@
 /**
- * One person's notification feed through its route (GET/POST/DELETE
- * /api/notifications), on a test database. These were notifications.spec.ts's
- * and chat-notifications.spec.ts's server answers: the feed newest first,
- * somebody else's rows never shown and never touched, "Mark all as read"
- * reaching rows past the page, "Show more" paging backward, and a delete
- * that sticks.
+ * why: these were the server answers notifications.spec.ts and
+ * chat-notifications.spec.ts checked: the feed newest first, somebody else's
+ * rows never shown and never touched, "Mark all as read" reaching rows past the
+ * page, "Show more" paging backward, and a delete that sticks.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -28,11 +26,14 @@ beforeEach(() => {
   mockGetSession.mockResolvedValue({ subject: ME, roles: ['renkei-user'] });
 });
 
-/** The id of `subject`'s `index`th row: a uuid, as the database keeps it, telling whose it is. */
+/**
+ * invariant: the id is a uuid, as the database keeps it, that tells whose row
+ * it is.
+ */
 const nid = (subject: string, index: number) =>
   `00000000-0000-4000-8000-${subject === ME ? 'a' : 'b'}${String(index).padStart(11, '0')}`;
 
-/** `count` rows for `subject`, the first the newest, a minute apart. */
+/** invariant: the first row is the newest, each a minute apart. */
 async function seed(subject: string, count: number): Promise<string[]> {
   const ids: string[] = [];
   for (let index = 0; index < count; index += 1) {

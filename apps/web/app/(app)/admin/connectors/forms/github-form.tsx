@@ -30,12 +30,11 @@ interface GitHubConfig {
 }
 
 /**
- * Org-admin setup for Renkei's GitHub App — the Bitbucket connector's
- * shape (client id/secret, a scope ceiling, a redirect override), plus
- * `appSlug` so the form can show the App's own install/settings link. A
- * GitHub App's real permissions live on the App's registration itself,
- * not on anything this form sends — the scope picker below is Renkei's
- * own capability ceiling (github-scopes.ts), never sent to GitHub.
+ * vendor: a GitHub App's real permissions live on the App's registration
+ * itself, not on anything this form sends.
+ *
+ * invariant: the scope picker is Renkei's own capability ceiling
+ * (github-scopes.ts), never sent to GitHub.
  */
 export function GitHubForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/github`;
@@ -88,7 +87,8 @@ export function GitHubForm({ origin }: { origin: string | null }) {
     const failure =
       (await putJson(url, {
         clientId: clientId.trim(),
-        // Blank means keep the stored secret — omit it from the payload.
+        // invariant: blank keeps the stored secret: the server leaves it alone when the
+        // field is omitted.
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
         ...(webhookSecret.trim() ? { webhookSecret: webhookSecret.trim() } : {}),
         enabled,

@@ -16,13 +16,12 @@ import {
 } from '@/lib/setup-secret';
 
 /**
- * How recent the operator's sign-in must be to replace the identity
- * provider: whoever controls it controls who becomes an operator, so a
- * cookie that has been lying around is not enough.
+ * security: how recent the operator's sign-in must be to replace the identity
+ * provider. Whoever controls it controls who becomes an operator, so a cookie
+ * that has been lying around is not enough.
  */
 const RECENT_SIGN_IN_MS = 15 * 60 * 1000;
 
-/** The caller's session when they are an operator, else null. */
 async function requireOperator(): Promise<Session | null> {
   return checkAccess([ROLE_OPERATOR]);
 }
@@ -52,20 +51,16 @@ function isOidcConfigRequest(data: unknown): data is OidcConfigRequest {
 
 export async function POST(request: NextRequest): Promise<NextResponse> {
   try {
-    // First configuration needs the setup secret; every change after it is
-    // operator-only.
-    //
-    // The first write cannot require a session because operator identity is
-    // itself derived from OIDC: until the deployment has an identity
-    // provider, nobody can hold an operator session. The SETUP_SECRET in
-    // the app's environment (lib/setup-secret.ts) is what stands in for a
-    // session here. Once a provider is set an operator can exist, and from
-    // then on only they may change it -- which is the part that matters,
-    // since whoever controls this record controls who becomes an operator.
+    // security: the first configuration needs the setup secret; every change
+    // after it is operator-only. The first write cannot require a session
+    // because operator identity is itself derived from OIDC: until the
+    // deployment has an identity provider, nobody can hold an operator session.
+    // The SETUP_SECRET in the app's environment (lib/setup-secret.ts) stands in
+    // for a session here. Once a provider is set, only an operator may change
+    // it, since whoever controls this record controls who becomes an operator.
     const configured = await identityProviderConfigured();
     const operator = configured ? await requireOperator() : null;
-    // Who is making the change, for the lines below: the operator, or the
-    // setup-secret request a first configuration arrives as.
+
     const by = operator ? who(operator) : null;
     const changedBy = by?.actor ?? 'the setup-secret request';
     if (configured) {
@@ -124,7 +119,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid request body format' }, { status: 400 });
     }
 
-    // Validate required fields
     if (!body.discoveryEndpoint || !body.clientId || !body.clientSecret) {
       return NextResponse.json(
         { error: 'Missing required fields: discoveryEndpoint, clientId, clientSecret' },
@@ -132,10 +126,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // The discovery endpoint is caller-supplied (and before the first
-    // configuration this whole POST carries no session), so the fetch is SSRF-guarded: https
-    // only, no localhost/private/metadata targets. Without it, this endpoint
-    // could be pointed at 169.254.169.254 or an internal service.
+    // security: the discovery endpoint is caller-supplied, and before the first
+    // configuration this whole POST carries no session, so the fetch is
+    // SSRF-guarded: https only, no localhost, private or metadata targets.
+    // Without it, this endpoint could be pointed at 169.254.169.254 or an
+    // internal service.
     try {
       assertSafeHttpsUrl(body.discoveryEndpoint);
     } catch (error) {
@@ -148,7 +143,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       throw error;
     }
 
-    // Fetch and validate discovery endpoint
     let issuer: string;
     try {
       const discoveryResponse = await safeFetch(body.discoveryEndpoint);
@@ -169,9 +163,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         );
       }
 
-      // The issuer is stored and later fetched (login/callback build the
-      // discovery URL from it), so it must itself be a safe public https URL —
-      // a discovery document must not smuggle an internal issuer past the guard.
+      // security: the issuer is stored and later fetched (login/callback build
+      // the discovery URL from it), so it must itself be a safe public https
+      // URL. A discovery document must not smuggle an internal issuer past the
+      // guard.
       assertSafeHttpsUrl(issuer);
 
       logger.debug(
@@ -219,7 +214,6 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     };
 
     if (configured) {
-      // Authenticated update.
       const setResult = await setTenantOidc(config);
       if (!setResult.ok) {
         logger.error(
@@ -242,8 +236,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         issuer,
         clientId: body.clientId,
       });
-      // Whoever controls this record controls who becomes an operator, so a
-      // replacement leaves a row naming who made it and where it now points.
+      // security: whoever controls this record controls who becomes an
+      // operator, so a replacement leaves a row naming who made it and where it
+      // now points.
       recordAuditEvent({
         actorSubject: operator?.subject ?? 'unknown',
         action: 'oidc.provider_replaced',
@@ -254,9 +249,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ success: true });
     }
 
-    // First configuration. Insert-only, so a configuration created while
-    // the discovery fetch above was in flight is not overwritten by this
-    // caller; they are told to authenticate instead.
+    // why: insert-only, so a configuration created while the discovery fetch
+    // above was in flight is not overwritten by this caller; they are told to
+    // authenticate instead.
     const createResult = await createTenantOidcIfAbsent(config);
     if (!createResult.ok) {
       logger.error(
@@ -287,13 +282,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // From here on SETUP_SECRET is ignored: a provider exists, so only an
-    // operator session changes it. The variable can be removed from the
+    // invariant: from here on SETUP_SECRET is ignored: a provider exists, so
+    // only an operator session changes it. The variable can be removed from the
     // environment.
     //
-    // Worth a record of its own: this is the one write to this table that
-    // no session authenticated — only the setup secret — and it decides
-    // who can become an operator.
+    // security: worth a record of its own. This is the one write to this table
+    // that no session authenticated, only the setup secret, and it decides who
+    // can become an operator.
     logger.warn(
       'the identity provider of this previously unconfigured deployment was set to {issuer} with the setup secret, not by a signed-in person; from now on only an operator may change it',
       {
@@ -319,15 +314,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 export async function GET(): Promise<NextResponse> {
-  // Operator-only, and checked before anything is read. This returns the
-  // issuer, client id and the claim mapping that decides who becomes an
-  // operator — which is the reconnaissance for an attack on POST, so it is
+  // security: operator-only, and checked before anything is read. The answer
+  // holds the issuer, client id and the claim mapping that decides who becomes
+  // an operator, which is the reconnaissance for an attack on POST, so it is
   // gated even though no secret is in the response.
   const operator = await requireOperator();
   if (!operator) return UNAUTHORIZED();
 
   try {
-    // Get OIDC configuration (the sealed client secret stays out of the answer)
+    // security: the sealed client secret stays out of the answer.
     const oidc = await getDataStore().oidcConfig.get();
 
     if (!oidc) {

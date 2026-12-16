@@ -1,19 +1,11 @@
 /**
- * "Set it" on a missing variable, end to end in a browser, on a Bitbucket
- * repository: a branch's pipeline builder names a secret its block reads
- * that is not set for production; its "Set for production" opens the
- * Variables tab with a locked row for DEPLOY_TOKEN in production's set,
- * the cursor in its value; typing the value and saving sets it through
- * the real route and the stand-in host; back on the builder it is missing
- * only for pull requests, whose "Set it" names the repository's set.
+ * why: the rules are elsewhere. Which links a check has is
+ * pipeline-builder.model.test.ts's; the row added and where the cursor goes
+ * are variables-editor.model.test.ts's; the check itself is packages/ci-blocks
+ * pipeline.test.ts's.
  *
- * Where the rules went: which links a check has —
- * pipeline-builder.model.test.ts; the row added and where the cursor goes
- * — variables-editor.model.test.ts; the check itself — packages/ci-blocks
- * pipeline.test.ts.
- *
- * The block is organization-wide: it carries this run's tag and goes
- * again through the admin route at the end.
+ * invariant: the block is organization-wide, so it carries this run's tag
+ * and goes again through the admin route at the end.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -32,7 +24,7 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
   page,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(180_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   let blockId: string | null = null;
@@ -40,7 +32,6 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
   await prepareCodeHost(page.request);
   await connectBitbucket(page);
   try {
-    // A published block that reads a secret, as an operator makes it.
     const made = await page.request.post('/api/admin/ci-blocks', {
       data: {
         key: `build-${tag}`,
@@ -69,7 +60,6 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     const published = await page.request.post(`/api/admin/ci-blocks/${blockId}/publish`);
     expect(published.ok(), await published.text()).toBe(true);
 
-    // A space on a repository of its own, the block on pull requests and production.
     const spaceId = await createCodeSpace(page.request, {
       name: `Set variable (${tag})`,
       repository: `acme/set-variable-${tag}`,
@@ -90,16 +80,15 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     );
     expect(staged.ok(), await staged.text()).toBe(true);
 
-    // The builder says where it is missing, with a "Set" for each place.
     await page.goto(pipelineTab(spaceId));
     const main = page.getByRole('main');
     const checks = main.getByRole('region', { name: 'Before it runs' });
     await expect(checks).toContainText('DEPLOY_TOKEN is not set for pull requests, production.', {
       timeout: 30_000,
     });
-    // Where "Set" leads is on the link itself. The page it opens tidies its
-    // address back to what is picked as soon as its data is in, so the
-    // variable asked for is in the address only for a moment.
+    // why: where "Set" leads is read off the link itself. The page it opens
+    // tidies its address back to what is picked as soon as its data is in, so
+    // the variable asked for is in the address only for a moment.
     const setIt = checks.getByRole('link', { name: 'Set for production' });
     await expect(setIt).toHaveAttribute(
       'href',
@@ -107,7 +96,6 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
     );
     await setIt.click();
 
-    // The Variables tab, production's set: a locked row, the cursor in its value.
     await expect(page).toHaveURL(/[?&]tab=variables$/);
     const production = main.getByTestId('variables-environment-production');
     const value = production.getByLabel('Value of DEPLOY_TOKEN');
@@ -116,15 +104,13 @@ test('pipeline builder: "Set it" opens the variable’s row ready for its value'
       production.getByRole('button', { name: 'DEPLOY_TOKEN is a secret' })
     ).toHaveAttribute('aria-pressed', 'true');
 
-    // Just the value typed, then saved.
     await page.keyboard.type('s3cret-value');
     await production.getByRole('button', { name: 'Save' }).click();
     await expect(production.getByRole('status')).toContainText('Saved: added DEPLOY_TOKEN.');
-    // Saved as a secret: its value is not on the page any more.
+    // security: saved as a secret, its value is not on the page any more.
     await expect(value).toHaveValue('');
     await expect(value).toHaveAttribute('placeholder', 'Secret — type to replace');
 
-    // Back on the builder, only pull requests still lack it.
     await page.goto(pipelineTab(spaceId));
     await expect(checks).toContainText('DEPLOY_TOKEN is not set for pull requests.', {
       timeout: 30_000,

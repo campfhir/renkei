@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * The one editing surface of the flow builder. The canvas stays a chart of
- * collapsed nodes; whatever is SELECTED — a step, a trigger — gets edited in
- * here: content inside the builder's right rail on desktop (the rail owns
- * width, border, sticky and scrolling; click another node and the panel
- * just swaps content, Jira-style), a full-screen modal on phones.
+ * invariant: on desktop the builder's right rail owns width, border, sticky and
+ * scrolling, and this panel is only its content. On phones it is a full-screen
+ * modal.
  */
 
 import { useEffect, type ReactNode } from 'react';
@@ -24,13 +22,11 @@ export function EditorPanel({
   title: string;
   onClose: () => void;
   /**
-   * The destructive action for whatever is being edited — rendered at the top
-   * right of the title row, on both layouts.
-   *
-   * It used to sit in the footer, below the fields, where you had to scroll
-   * a long editor to reach it and where it read as the last step of filling
-   * the form in rather than as an action on the thing itself. Top right is
-   * where a panel's actions live everywhere else in the app.
+   * why: the destructive action sits at the top right of the title row, on both
+   * layouts. In the footer, below the fields, you had to scroll a long editor
+   * to reach it, and it read as the last step of filling the form in rather
+   * than as an action on the thing itself. Top right is where a panel's actions
+   * live everywhere else in the app.
    */
   headerAction?: ReactNode;
   footer?: ReactNode;
@@ -46,10 +42,10 @@ export function EditorPanel({
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  // Mobile: a modal the person opened and closes (X). Desktop: this panel
-  // occupies the SAME slot the agent-settings sidebar sits in the rest of
-  // the time — closing it isn't leaving anywhere, it's going back to that,
-  // so a back arrow reads truer than a close button.
+  // why: on mobile this is a modal the person opened and closes (X). On desktop
+  // the panel occupies the same slot the agent-settings sidebar sits in the
+  // rest of the time: closing it is going back to that, so a back arrow reads
+  // truer than a close button.
   const mobileHeader = (
     <div className="mb-3 flex items-center gap-2">
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>
@@ -69,11 +65,11 @@ export function EditorPanel({
     return (
       <section aria-label={title}>
         {/*
-          One row: chevron, then title, then the panel's own action. The
-          chevron used to sit on its own line ABOVE the title with the word
-          "Back" beside it, which is neither where the rest of the app puts
-          back nor what it looks like there.
-        */}
+         * why: one row: chevron, then title, then the panel's own action. The
+         * chevron used to sit on its own line above the title with the word
+         * "Back" beside it, which is neither where the rest of the app puts
+         * back nor what it looks like there.
+         */}
         <div className="mb-3 flex items-center gap-1">
           <BackButton onClick={onClose} label="the flow" />
           <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h2>

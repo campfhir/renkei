@@ -1,9 +1,6 @@
 /**
- * A space page's tabs (space-view.tsx): which ones a space has,
- * which one the address asks for, what the address says once one is
- * pressed, and where the arrow keys go. Chats is what the page opens on,
- * so it is the one the address does not name. Tested in
- * space-page.model.test.ts.
+ * invariant: Chats is what the page opens on, so it is the one tab the
+ * address does not name.
  */
 
 export type SpaceTab = 'chats' | 'repository' | 'files' | 'knowledge' | 'settings';
@@ -22,9 +19,8 @@ const LABELS: Record<SpaceTab, string> = {
 };
 
 /**
- * Every space has its chats, what they know and its settings. A code
- * space whose repository is on a git host has a Repository tab too; a
- * local one, its files on the person's own machine, has a Files tab
+ * invariant: a code space whose repository is on a git host has a Repository
+ * tab. A local one, its files on the person's own machine, has a Files tab
  * instead: the folder, read and saved there while the machine is on the
  * line (code/_components/local-files.tsx).
  */
@@ -38,14 +34,14 @@ export function spaceTabs(space: { variant: 'chat' | 'code'; local: boolean }): 
   return ids.map((id) => ({ id, label: LABELS[id] }));
 }
 
-/** The tab `?tab=` asks for; Chats when it names none, or one this space lacks. */
+/** invariant: Chats when `?tab=` names none, or one this space lacks. */
 export function tabFromParam(param: string | null, tabs: SpaceTabItem[]): SpaceTab {
   return tabs.find((tab) => tab.id === param)?.id ?? 'chats';
 }
 
 /**
- * The address's query once a tab is pressed, everything else in it kept:
- * `?tab=knowledge`, and for Chats no `tab` at all ('' when nothing is left).
+ * example: `?tab=knowledge`, and for Chats no `tab` at all ('' when nothing
+ * is left). Everything else in the query is kept.
  */
 export function tabQuery(tab: SpaceTab, search: string): string {
   const params = new URLSearchParams(search);
@@ -56,8 +52,8 @@ export function tabQuery(tab: SpaceTab, search: string): string {
 }
 
 /**
- * Where a key moves from the current tab: the arrows step and wrap, Home
- * and End go to the ends; any other key goes nowhere (null).
+ * invariant: the arrows step and wrap, Home and End go to the ends, and any
+ * other key goes nowhere (null).
  */
 export function tabForKey(key: string, current: SpaceTab, tabs: SpaceTabItem[]): SpaceTab | null {
   const index = tabs.findIndex((tab) => tab.id === current);

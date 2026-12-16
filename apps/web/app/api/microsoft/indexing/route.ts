@@ -1,18 +1,19 @@
 /**
- * The per-user Outlook background opt-in: `mail` lets new mail wake this
- * user's agents (the inbox subscription behind the "An email arrives"
- * trigger — mail itself is never indexed). Default is OFF — granting a
- * scope exists to power the interactive tools, and consenting to anything
- * in the background is a separate decision this route records explicitly
- * (packages/provider-grants/src/outlook-indexing.ts is the shared contract the worker
- * enforces). A `calendar` or `tasks` flag in the request is dropped:
- * nothing in Outlook is indexed or watched any more.
+ * invariant: `mail` lets new mail wake this user's agents (the inbox
+ * subscription behind the "An email arrives" trigger); mail itself is never
+ * indexed. A `calendar` or `tasks` flag in the request is dropped: nothing in
+ * Outlook is indexed or watched any more.
  *
- * Saving triggers the same bootstrap event a fresh connect does, so an
+ * why: the default is off. Granting a scope exists to power the interactive
+ * tools, and consenting to anything in the background is a separate decision
+ * this route records explicitly
+ * (packages/provider-grants/src/outlook-indexing.ts is the shared contract the
+ * worker enforces).
+ *
+ * why: saving triggers the same bootstrap event a fresh connect does, so an
  * opt-in takes effect within moments rather than waiting out the 15-minute
- * subscription sweep; an opt-out is likewise applied by that pass, which
- * tears down the Graph subscription while keeping the delta cursor for a
- * cheap re-enable.
+ * subscription sweep. An opt-out is applied by that pass too, which tears down
+ * the Graph subscription while keeping the delta cursor for a cheap re-enable.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -59,7 +60,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   const grant = await grantOf(session.subject);
   if (!grant) return NextResponse.json({ error: 'Microsoft is not connected' }, { status: 404 });
 
-  // A jsonb merge, not a read-modify-write: concurrent metadata writers
+  // why: a jsonb merge, not a read-modify-write. Concurrent metadata writers
   // (token refresh re-deriving scopes) must not lose to this update.
   const saved = await wrapAsync(
     () => getDataStore().providerGrants.mergeMetadata(MICROSOFT, grant.accountId, { indexing }),
@@ -79,9 +80,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Database unavailable' }, { status: 500 });
   }
 
-  // The same bootstrap a fresh connect enqueues: it reconciles subscriptions
-  // to the new preference and runs the initial backfill for anything just
-  // opted in. Best effort — the 15-minute sweep is the fallback.
+  // why: the same bootstrap a fresh connect enqueues. It reconciles
+  // subscriptions to the new preference and runs the initial backfill for
+  // anything just opted in. Best effort: the 15-minute sweep is the fallback.
   const enqueued = await webhookEventsQueue().producer.enqueue({
     source: MICROSOFT,
     type: 'grant.connected',

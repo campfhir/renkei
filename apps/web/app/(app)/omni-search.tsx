@@ -1,17 +1,5 @@
 'use client';
 
-/**
- * The search in the top bar: one box for what a person is after — a page
- * or a setting in the menu, a chat space or code space, a chat by its
- * title or by what was said in it. Ctrl/⌘K (⌘ on a Mac) moves to it from anywhere, and
- * the arrow keys and Enter pick a result. The chats searched are the whole
- * history, fetched on first focus (the menu only carries the recent window);
- * what was said is found through the search route, debounced.
- *
- * What the box finds, ranks and opens is omni-search.model.ts's; this
- * component keeps the focus, the debounce, the calls and the scroll.
- */
-
 import { useEffect, useReducer, useRef } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import { Icon, ICONS } from '@/components/icons';
@@ -70,8 +58,9 @@ export function OmniSearch({
     if (expanded) inputRef.current?.focus();
   }, [expanded]);
 
-  // The whole history, once a person first reaches for the search; until
-  // it arrives the menu's recent window stands in.
+  // why: the menu only carries the recent window, so the whole history is
+  // fetched when a person first reaches for the search; until it arrives
+  // the recent window stands in.
   const loadingAll = useRef(false);
   const loadAll = () => {
     if (allChats !== null || loadingAll.current) return;
@@ -82,10 +71,8 @@ export function OmniSearch({
     });
   };
 
-  // What was said, and the artifacts that hold the words: asked of the
-  // server once the box holds enough to scan, and kept only for the text
-  // they were asked for, so fast typing cannot show a stale line under a
-  // newer query.
+  // why: each answer is kept only for the text it was asked for, so fast
+  // typing cannot show a stale line under a newer query.
   const text = queryText(state);
   const searchable = isSearchable(text);
   useEffect(() => {
@@ -106,12 +93,11 @@ export function OmniSearch({
   }, [text, searchable]);
   const saidPending = isSaidPending(state);
 
-  // Clicking through a result leaves the page the box was used on.
+  // why: clicking through a result leaves the page the box was used on.
   useEffect(() => {
     dispatch({ type: 'navigated' });
   }, [pathname]);
 
-  // Ctrl/⌘K from anywhere in the app.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (matchesShortcut('search', event, platform)) {
@@ -129,7 +115,7 @@ export function OmniSearch({
     query: text,
     artifacts: currentArtifacts(state),
     pages,
-    // Chat spaces and code spaces come in separate lists from the sidebar.
+    // why: chat spaces and code spaces come in separate lists from the sidebar.
     spaces: [...(chats?.spaces ?? []), ...(chats?.code.spaces ?? [])],
     chats: allChats ?? chats?.chats ?? [],
     hits: currentHits(state),
@@ -148,7 +134,7 @@ export function OmniSearch({
   const choose = (href: string) => {
     closeSearch();
     router.push(href);
-    // A link to the same page only changes its address, so the scroll is ours.
+    // vendor: a link to the same page only changes its address, so the scroll is ours.
     window.setTimeout(scrollToHash, 60);
   };
 
@@ -201,7 +187,6 @@ export function OmniSearch({
                 event.preventDefault();
                 choose(target);
               } else if (event.key === 'Escape') {
-                // With nothing typed, Escape leaves the box altogether.
                 if (!query) inputRef.current?.blur();
                 dispatch({ type: 'escape' });
               }

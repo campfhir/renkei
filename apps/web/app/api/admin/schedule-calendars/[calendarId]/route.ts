@@ -1,8 +1,7 @@
 /**
- * One holiday calendar: rename/re-date (PUT) or delete (DELETE) —
- * operator-only. Deleting a calendar never touches the triggers that
- * reference it: the sweep treats a missing calendar as "no org blackouts"
- * (with a warning), so schedules keep firing rather than breaking.
+ * invariant: deleting a calendar never touches the triggers that reference
+ * it: the sweep treats a missing calendar as "no org blackouts" (with a
+ * warning), so schedules keep firing rather than breaking.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,10 +1,3 @@
-/**
- * A person's briefing through GET /api/briefing and POST
- * /api/briefing/refresh, on a test database: what Home is told in each
- * state, that a refresh queues the one job, and that changing the times
- * moves when the next is due.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 
 const SEAL = 'uenc1:test:';
@@ -60,7 +53,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   enqueued.length = 0;
   invalidateSettingsCache();
-  // A fresh person each test: the preference reader caches per subject.
+  // why: a fresh person each test, because the preference reader caches per
+  // subject.
   count += 1;
   subject = `briefed-${count}@example.com`;
   mockGetSession.mockResolvedValue({ subject, roles: [] });

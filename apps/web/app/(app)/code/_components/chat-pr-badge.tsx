@@ -1,14 +1,10 @@
 'use client';
 
 /**
- * A small pill on a space's chat row: the chat's most recent pull
- * request (lib/code/chat-commits.ts's latestPrInTranscript, read
- * through …/chat/chats/[chatId]/pr-summary), or nothing when the chat
- * never touched one. Fetched per row rather than carried in the
- * space's own initial data, since it means reading that chat's own
- * transcript — capped by the caller to the rows actually worth asking
- * (the most recent chats), not every chat a space has ever had. What
- * the answer shows is chat-pr-badge.model.ts.
+ * why: fetched per row rather than carried in the space's own initial data,
+ * since it means reading that chat's own transcript. The caller caps it to the
+ * rows worth asking (the most recent chats), not every chat a space has ever
+ * had.
  */
 
 import { useEffect, useState } from 'react';

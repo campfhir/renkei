@@ -1,23 +1,18 @@
 /**
- * A chat space's team, with no React (space-team-card.tsx): the
- * agents the space's chats offer first when someone hands a task to an
- * agent (lib/chat/agent-asks.ts). Who is on it, adding one of your own
- * agents (or one shared with you), taking one off, and what a refusal
- * leaves on screen. In a code space a bot on the team always reads the
- * files; two switches per bot say whether it may also change them, and
- * whether it may use git and the repository's host. Tested in
- * space-team.model.test.ts.
+ * invariant: in a code space a bot on the team always reads the files;
+ * the two switches per bot only add changing them, and using git and
+ * the repository's host.
  */
 
 import type { AskableAgent, SpaceTeamMember } from '@/lib/chat/agent-ask-view';
 
 export interface SpaceTeamState {
-  /** Null until loaded. */
+  /** invariant: null until loaded. */
   team: SpaceTeamMember[] | null;
-  /** The agents the viewer could add; null until the picker first opens and loads. */
+  /** invariant: null until the picker first opens and loads. */
   candidates: AskableAgent[] | null;
   picking: boolean;
-  /** The agent being added or taken off, while its request is out. */
+  /** invariant: the agent being added or taken off, while its request is out. */
   busy: string | null;
   error: string | null;
 }
@@ -27,7 +22,6 @@ export type SpaceTeamAction =
   | { type: 'candidatesLoaded'; agents: AskableAgent[] }
   | { type: 'pickerToggled' }
   | { type: 'changePressed'; agentId: string }
-  /** The server's answer to an add or a removal: the team as it now stands. */
   | { type: 'changed'; team: SpaceTeamMember[] }
   | { type: 'refused'; message: string };
 
@@ -50,7 +44,7 @@ export function spaceTeamReducer(state: SpaceTeamState, action: SpaceTeamAction)
     case 'changePressed':
       return { ...state, busy: action.agentId, error: null };
     case 'changed':
-      // An agent added closes the picker; a removal leaves it as it was.
+      // why: an agent added closes the picker; a removal leaves it as it was.
       return {
         ...state,
         team: action.team,
@@ -62,14 +56,12 @@ export function spaceTeamReducer(state: SpaceTeamState, action: SpaceTeamAction)
   }
 }
 
-/** The agents the picker offers: the viewer's askable agents not already on the team. */
 export function addableAgents(state: SpaceTeamState): AskableAgent[] {
   if (!state.candidates) return [];
   const onTeam = new Set((state.team ?? []).map((member) => member.agentId));
   return state.candidates.filter((agent) => !onTeam.has(agent.id));
 }
 
-/** The line under a member's name: whose it is, and whether this viewer can ask it. */
 export function memberNote(member: SpaceTeamMember): string {
   const whose = member.ownerName === 'You' ? 'Your bot' : `${member.ownerName}’s bot`;
   return member.canAsk ? whose : `${whose} · not shared with you, so you can’t ask it`;
@@ -79,14 +71,13 @@ export type TeamGrant = 'mayWrite' | 'mayUseGit';
 
 export interface GrantSwitch {
   grant: TeamGrant;
-  /** What the switch is called beside the bot. */
+
   title: string;
-  /** For a screen reader: the switch and whose it is. */
+
   label: string;
   on: boolean;
 }
 
-/** The two things a code space may let a bot do beyond reading. */
 export function grantSwitches(member: SpaceTeamMember): GrantSwitch[] {
   return [
     {
@@ -104,7 +95,6 @@ export function grantSwitches(member: SpaceTeamMember): GrantSwitch[] {
   ];
 }
 
-/** What a press on one switch sends: both grants, with that one as asked. */
 export function grantsAfter(
   member: SpaceTeamMember,
   grant: TeamGrant,
@@ -113,7 +103,6 @@ export function grantsAfter(
   return { mayWrite: member.mayWrite, mayUseGit: member.mayUseGit, [grant]: on };
 }
 
-/** What the card says while the team is empty. */
 export function emptyTeamText(canEdit: boolean, kind: 'chat' | 'code' = 'chat'): string {
   if (kind === 'code') {
     return canEdit

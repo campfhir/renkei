@@ -1,15 +1,12 @@
-/**
- * An approval card's decision controls (approval-actions.tsx): the note
- * for the agent, what Approve and Decline send, and what the server's
- * answer leaves on the card. Tested in approval-actions.model.test.ts.
- */
-
 import { isRecord, isString } from '@renkei/guards';
 
 export interface ApprovalState {
   comment: string;
   busy: boolean;
-  /** The decision is recorded but the run resumes late (a 502 with a warning). */
+  /**
+   * invariant: set when the decision is recorded but the run resumes late (a
+   * 502 with a warning).
+   */
   notice: string | null;
   error: string | null;
 }
@@ -50,7 +47,6 @@ export function approvalReducer(state: ApprovalState, action: ApprovalAction): A
   }
 }
 
-/** What Approve or Decline POSTs: the decision and the note, trimmed. */
 export function approvalRequest(
   decision: 'approve' | 'decline',
   comment: string
@@ -59,10 +55,9 @@ export function approvalRequest(
 }
 
 /**
- * What the server's answer means for the card. A 502 with a warning is
- * still a decision: it is durably recorded and the worker resumes the run
- * on its own — the warning is about latency, not loss — so the feed
- * refreshes either way.
+ * why: a 502 with a warning is still a decision: it is durably recorded and the
+ * worker resumes the run on its own. The warning is about latency, not loss, so
+ * the feed refreshes either way.
  */
 export function approvalOutcome(status: number, body: unknown): ApprovalOutcome {
   const record = isRecord(body) ? body : {};

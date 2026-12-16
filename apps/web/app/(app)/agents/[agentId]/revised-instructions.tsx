@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * "Review the revised instructions" under an Improve report whose fixes
- * have been drafted: opens the draft in a dialog, part by part, with "Use
- * them" and "Not now". Using them saves the bot with the new instructions
- * and marks the draft as taken. What is read, sent and left on screen is
- * revised.model.ts.
- */
-
 import { useReducer } from 'react';
 import { Notice, buttonClass } from '@renkei/ui';
 import Modal from '@/components/modal';

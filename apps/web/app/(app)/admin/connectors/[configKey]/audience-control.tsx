@@ -1,18 +1,15 @@
 'use client';
 
 /**
- * Who a connector is for. Everyone, or only people whose sign-in carried
- * one of the named IdP group values.
+ * why: the values are free text with suggestions from what sign-ins have
+ * recorded. A picker that could only offer groups already seen would make a
+ * rule untypeable until one member signed in, which is backwards for an admin
+ * setting things up ahead of a rollout.
  *
- * The values are free text with suggestions from what sign-ins have
- * recorded — a picker that could only offer groups already seen would make
- * a rule untypeable until one member signed in, which is backwards for an
- * admin setting things up ahead of a rollout.
- *
- * Restricting is enforced in the capability projection, not on this page:
- * a person outside the audience loses the connector's tools on their next
- * request, connected or not, and the card leaves their connectors page.
- * The control says so, because "restrict" here means restrict.
+ * security: restricting is enforced in the capability projection, not on this
+ * page. A person outside the audience loses the connector's tools on their next
+ * request, connected or not, and the card leaves their connectors page. The
+ * control says so.
  */
 
 import { useReducer } from 'react';
@@ -40,9 +37,9 @@ export default function AudienceControl({
   capabilityKey: string;
   label: string;
   initialValues: string[];
-  /** The id_token claim the values are read from; null when none is configured. */
+  /** invariant: the id_token claim the values are read from; null when none is configured. */
   groupsClaim: string | null;
-  /** How many distinct values sign-ins have recorded so far. */
+  /** invariant: how many distinct values sign-ins have recorded so far. */
   observedGroups: number;
 }) {
   const [state, dispatch] = useReducer(audienceReducer, initialValues, initialAudience);

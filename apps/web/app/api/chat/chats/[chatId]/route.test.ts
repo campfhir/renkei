@@ -1,12 +1,11 @@
 /**
- * A temporary chat's rules at the routes, on a test database: the switch
- * changes only while the chat is empty, and a temporary chat is never in a
- * space — not started in one, not moved into one, not switched on in
- * one. These were chat-temporary.spec.ts's requests after the reply.
+ * why: these were chat-temporary.spec.ts's requests after the reply; here
+ * they run on a test database.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
-// The chat's own key needs the delegate, which a route's temporary rules never reach.
+// why: the chat's own key needs the delegate, which a route's temporary rules
+// never reach.
 jest.mock('@/lib/chat/chat-keys', () => ({
   ...jest.requireActual('@/lib/chat/chat-keys'),
   createKey: jest.fn(),

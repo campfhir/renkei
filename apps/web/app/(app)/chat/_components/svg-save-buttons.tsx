@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * "Save as image" for an SVG the model wrote: a PNG (drawn by the browser)
- * or the .svg file itself. Used under a fenced ```svg block, on the inline
- * mockup card and in the fullscreen viewer, so an SVG can be kept — not
- * just copied as text. What the buttons say and when they take a press is
- * svg-save-buttons.model.ts, tested in node.
- */
-
 import { useReducer } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { saveSvg } from '@/lib/svg-image';
@@ -31,7 +23,7 @@ export default function SvgSaveButtons({
   buttonClassName,
 }: {
   source: string;
-  /** What the file is called, minus the extension — a title is turned into a safe name. */
+  /** invariant: without the extension; a title is turned into a safe name. */
   name: string;
   className?: string;
   buttonClassName: string;

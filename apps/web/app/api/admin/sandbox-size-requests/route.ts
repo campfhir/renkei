@@ -1,5 +1,3 @@
-/** The org's requests for larger code-workspace checkouts, for the admin to decide. */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { listSizeRequests } from '@/lib/code/size-requests';

@@ -1,13 +1,3 @@
-/**
- * The chat composer's behaviour (composer.model.ts), as a person writing a
- * message would describe it: staging files (chips or one counter, the
- * mass-upload warning, the space question, OCR), the button in the send
- * slot (Stop vs Queue vs Send), what Send does with files still being
- * placed, the queue row, and dictation into the box. The browser specs
- * (mass-upload, chat-compaction, composer-tools-menu) keep the screenshots,
- * the phone-width fit and one real upload and queue each.
- */
-
 import type { AttachmentView } from '@/lib/chat/views';
 import {
   FOLD_AT,
@@ -57,7 +47,6 @@ const attachment = (id: string, more: Partial<AttachmentView> = {}): AttachmentV
 const run = (actions: ComposerAction[], from: ComposerState = initialComposer(undefined)) =>
   actions.reduce(composerReducer, from);
 
-/** Choose files outside a space and fold in whatever that leads to. */
 function choose(state: ComposerState, chosen: NamedFile[]): ComposerState {
   const action = filesChosen(state, chosen, {
     inSpace: false,
@@ -67,7 +56,6 @@ function choose(state: ComposerState, chosen: NamedFile[]): ComposerState {
   return action ? composerReducer(state, action) : state;
 }
 
-/** Every file of an upload under way answered, successfully. */
 function uploaded(state: ComposerState, ids: string[]): ComposerState {
   return run(
     [
@@ -290,7 +278,6 @@ describe('a mass upload', () => {
   it('files chosen while the warning is up join the held batch, however few', () => {
     const held = choose(initialComposer(undefined), files(14));
     expect(choose(held, files(11, 'more')).pendingBatch).toHaveLength(25);
-    // A couple more do not slip past the warning and upload on their own.
     const two = choose(held, files(2, 'late'));
     expect(two.pendingBatch).toHaveLength(16);
     expect(two.uploading).toBe(0);
@@ -520,7 +507,6 @@ describe('the send slot', () => {
 
   it('Stop stays within reach while typing over a reply: it moves left of the blue button', () => {
     expect(stopBesideSend(typed, { running: true })).toBe(true);
-    // With the box empty Stop is the slot itself, and with nothing running there is nothing to stop.
     expect(stopBesideSend(idle, { running: true })).toBe(false);
     expect(stopBesideSend(typed, { running: false })).toBe(false);
   });
@@ -643,7 +629,6 @@ describe('files dragged over the chat window', () => {
   });
 
   it('moving from a reply to the prompt above it does not flicker', () => {
-    // The next element is entered before the last one is left.
     const moved = run([{ type: 'dragEntered' }, { type: 'dragEntered' }, { type: 'dragLeft' }]);
     expect(dropShown(moved)).toBe(true);
   });
@@ -656,7 +641,6 @@ describe('files dragged over the chat window', () => {
       { type: 'dragLeft' },
     ]);
     expect(dropShown(out)).toBe(false);
-    // A stray leave never leaves it owing an enter.
     expect(dropShown(run([{ type: 'dragLeft' }, { type: 'dragEntered' }]))).toBe(true);
   });
 

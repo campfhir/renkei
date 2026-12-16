@@ -143,7 +143,7 @@ describe('the suggested pipeline', () => {
     expect(canSave(loaded)).toBe(true);
     expect(canOpenPullRequest(loaded)).toBe(true);
     expect(fileText(loaded)).toMatchObject({ ok: true });
-    // Each deploy reports to Renkei, with a token GitHub signs.
+
     const text = fileText(loaded);
     expect(text?.ok && text.value).toContain('id-token: write');
     expect(text?.ok && text.value).toContain('https://renkei.example/api/deployments/report');
@@ -182,7 +182,7 @@ describe('editing the rows', () => {
       loaded
     );
     expect(added.picking).toBeNull();
-    // At its latest version, on the target with runners online, its inputs open.
+
     expect(added.spec?.environments[0].steps[2]).toEqual({
       block: 'deploy-systemd',
       version: 1,
@@ -190,7 +190,7 @@ describe('editing the rows', () => {
       target: 'onprem-workers',
     });
     expect(added.selected).toEqual({ part: 'production', index: 2 });
-    // A block whose inputs all have defaults is added closed.
+
     expect(run([{ type: 'addStep', part: null, block: 'go-lint' }], loaded).selected).toBeNull();
   });
 
@@ -201,7 +201,7 @@ describe('editing the rows', () => {
       description: 'Restart a unit',
       commands: 'sudo systemctl restart sync-worker',
     });
-    // An input emptied, with no default to fall back on, stays as the block wrote it.
+
     const emptied = run([{ type: 'setInput', step: at, name: 'service_name', value: '' }], opened);
     expect(stepEditor(emptied)?.commands).toBe('sudo systemctl restart ${input.service_name}');
     const filled = run(
@@ -210,7 +210,6 @@ describe('editing the rows', () => {
     );
     expect(stepEditor(filled)?.commands).toBe('sudo systemctl restart sync');
 
-    // An input left empty takes its default; a block with no description shows none.
     const build = run([{ type: 'select', step: { part: 'production', index: 0 } }], loaded);
     expect(stepEditor(build)).toMatchObject({
       description: null,
@@ -252,7 +251,7 @@ describe('editing the rows', () => {
       { name: 'onprem-workers', label: 'onprem-workers' },
       { name: 'bb-only', label: 'bb-only (no GitHub labels)' },
     ]);
-    // A target without this host's labels fails its check.
+
     expect(checks(state).map((c) => c.text)).toContain(
       'Target bb-only has no GitHub runner labels, so GitHub cannot run its steps.'
     );
@@ -360,7 +359,7 @@ describe('one branch, one environment', () => {
       ],
       loaded
     );
-    // The branch's steps, under the environment the branch is assigned to.
+
     expect(applied.spec?.environments).toEqual([
       { name: 'production', branch: 'main', steps: [build, deploy] },
     ]);
@@ -474,7 +473,7 @@ describe('saving and the pull request', () => {
       fix: 'variables',
       variable: { name: 'HEALTH_TOKEN', secured: true, missingIn: ['production'] },
     });
-    // "Set it" opens this branch's Variables tab on the variable's row, locked as a secret.
+
     expect(variableLinks(checks(state)[0], at)).toEqual([
       {
         label: 'Set it',
@@ -614,7 +613,7 @@ describe('the assistant’s pipeline, with blocks of the space’s own', () => {
       ['go-lint', false],
       ['go-test-build', false],
     ]);
-    // No deploys on pull requests, the space’s own included.
+
     expect(blockChoices(applied, null).some((c) => c.own)).toBe(false);
     const again = run(
       [
@@ -648,7 +647,7 @@ describe('a branch whose pipeline was written elsewhere', () => {
     expect(opensOnExisting(saved)).toBe(false);
     const opened = run([{ type: 'loaded', data: saved }]);
     expect(opened.mode).toBe('builder');
-    // The files are still named, for the way back to them.
+
     expect(existingFiles(opened)).toEqual(['ci.yml', 'deploy.yml']);
   });
 
@@ -665,7 +664,7 @@ describe('a branch whose pipeline was written elsewhere', () => {
     const opened = run([{ type: 'loaded', data: handwritten }]);
     const building = run([{ type: 'mode', mode: 'builder' }], opened);
     expect(building.mode).toBe('builder');
-    // The suggestion is there to work on; nothing was saved or sent by looking.
+
     expect(building.spec).toEqual(handwritten.spec);
     expect(building.saved).toBeNull();
     expect(run([{ type: 'mode', mode: 'existing' }], building).mode).toBe('existing');
@@ -677,7 +676,7 @@ describe('a branch whose pipeline was written elsewhere', () => {
       { type: 'mode', mode: 'builder' },
     ]);
     expect(run([{ type: 'loaded', data: handwritten }], building).mode).toBe('builder');
-    // Nor does one that comes back saved move someone looking at the file.
+
     const onFile = run([{ type: 'loaded', data: handwritten }]);
     expect(run([{ type: 'loaded', data: { ...handwritten, suggested: false } }], onFile).mode).toBe(
       'existing'
@@ -742,7 +741,7 @@ describe('a custom step', () => {
         problems: [],
       },
     });
-    // It reads as it stands, so the pipeline can be saved while it is written.
+
     expect(isDirty(added)).toBe(true);
     expect(saveRequest(added)?.spec.blocks).toHaveLength(1);
   });
@@ -784,7 +783,7 @@ describe('a custom step', () => {
     expect(file?.ok && file.value).toContain('name: Warm the cache');
     expect(file?.ok && file.value).toContain('container: curlimages/curl:8.10.1');
     expect(file?.ok && file.value).toContain('warm?commit=$GITHUB_SHA');
-    // It is offered again in a row's picker, as the space's own.
+
     expect(blockChoices(written, null)[0]).toMatchObject({
       key: 'custom-step',
       name: 'Warm the cache',

@@ -135,7 +135,10 @@ if (mode === 'list') {
       out = out.slice(0, start) + out.slice(end);
     }
     const options = await prettier.resolveConfig(path.join(root, file));
-    return prettier.format(out, { ...options, filepath: path.join(root, file) });
+    const formatted = await prettier.format(out, { ...options, filepath: path.join(root, file) });
+    // why: a comment deleted with its line leaves no blank line, and one
+    // stripped here leaves one that prettier keeps; that is not a code change.
+    return formatted.replace(/\n\s*\n/g, '\n');
   };
   const changed = execFileSync('git', ['diff', '--name-only', 'HEAD', '--', ...rest], {
     cwd: root,

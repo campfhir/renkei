@@ -23,10 +23,8 @@ interface WebexBotConfig {
 }
 
 /**
- * The org's WebEx bot: one long-lived token, pasted once. Optional — without
- * it, notes Renkei leaves people go to their own "Note to Self" space, where
- * WebEx shows them already read. Its own connector_configs row and page,
- * beside "WebEx" (the Integration people grant their own access through).
+ * why: the bot is optional. Without it, notes Renkei leaves people go to
+ * their own "Note to Self" space, where WebEx shows them already read.
  */
 export function WebexBotForm() {
   const url = `/api/admin/connectors/webex-bot`;
@@ -48,7 +46,8 @@ export function WebexBotForm() {
     setNotice(null);
     setError(null);
     const failure = await putJson(url, {
-      // Blank means keep the stored token — omit it from the payload.
+      // invariant: blank keeps the stored token: the server leaves it alone when the
+      // field is omitted.
       ...(botToken.trim() ? { botToken: botToken.trim() } : {}),
       enabled,
     });

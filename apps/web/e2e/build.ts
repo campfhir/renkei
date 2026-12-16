@@ -1,7 +1,7 @@
 /**
- * `pnpm e2e:build`: a production build of the web app with the suite's
- * servers' environment (e2e/server-env.ts). CI builds once with it, and
- * each shard starts that build with E2E_PREBUILT=1 (playwright.config.ts).
+ * why: CI builds once with the suite's servers' environment
+ * (e2e/server-env.ts), and each shard starts that build with E2E_PREBUILT=1
+ * (playwright.config.ts).
  */
 
 import { execFileSync } from 'node:child_process';

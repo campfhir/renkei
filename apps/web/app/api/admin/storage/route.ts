@@ -1,7 +1,6 @@
 /**
- * Org-admin configuration of the organization's file storage — the Azure
- * Blob account chat uploads and the files tools produce are kept in.
- * GET reports presence only; the account key never leaves the server.
+ * security: GET reports presence only; the account key never leaves the
+ * server.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -52,7 +51,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     action: 'storage.configured',
     targetKind: 'settings',
     targetLabel: 'blob storage',
-    // Where it points, never the key.
+    // security: where it points, never the key.
     details: { account: input.account, container: input.container, endpoint: input.endpoint },
   });
   return NextResponse.json(saved);

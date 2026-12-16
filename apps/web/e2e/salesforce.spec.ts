@@ -1,16 +1,5 @@
 /**
- * Salesforce, end to end in a browser, with one connector per org: an
- * operator adds the production org through the real admin form and save
- * route (the form's one press-through), a UAT sandbox is put in through
- * the same route, a person finds one card per org on the connectors page,
- * narrows Renkei's capabilities on the sandbox's card (the Connect link
- * follows), connects the sandbox through its link — the one real OAuth
- * walk — and disconnects it again. With both orgs connected, a chat and
- * then an agent are kept to one of the two: the box unticked in the Tools
- * dialog and in the builder reaches what is stored. The admin list is
- * checked at a phone's width.
- *
- * Where the rules went:
+ * why: the rules are tested in node, so this spec only walks the path:
  * - the form's defaults (a first CRM org is Production, not a sandbox;
  *   deleting and reassigning start off), the secret kept when blank, the
  *   summary lines and what Save sends: salesforce-form.model.test.ts
@@ -28,20 +17,16 @@
  *   tools-dialog.model.test.ts and agent-builder.model.test.ts; that a call
  *   to an org left out is refused: lib/mcp-tools/salesforce/open-orgs.test.ts.
  *
- * Nothing here reaches Salesforce: on the suite's app the consent is the
- * app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts); the
- * delegate trades its code for a fake token set naming the sandbox's own
+ * invariant: nothing here reaches Salesforce. On the suite's app the consent
+ * is the app's own fake OAuth (packages/provider-grants/src/fake-oauth.ts);
+ * the delegate trades its code for a fake token set naming the sandbox's own
  * instance, and the callback stores the grant as production does.
  *
- * Connector configs are organization-wide: the `salesforce` row is this
- * spec's alone on the server, its two orgs are removed again through the
- * route's own DELETE ?key= before and after, and the flow runs once, in
- * desktop-light, with the dark theme as an `emulateMedia` screenshot in a
- * review run (`E2E_SCREENS`). The
- * empty list it starts from is the config's GET answered empty at the
- * browser edge.
- *
- * Runs on the pinned Chromium only; "mobile" is a resized viewport, per AGENTS.md.
+ * invariant: connector configs are organization-wide. The `salesforce` row
+ * is this spec's alone on the server, its two orgs are removed again through
+ * the route's own DELETE ?key= before and after, and the flow runs once, in
+ * desktop-light. The empty list it starts from is the config's GET answered
+ * empty at the browser edge.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -78,7 +63,6 @@ interface StoredOrg {
 
 const CONFIG = '/api/admin/connectors/salesforce';
 
-/** This spec's orgs go, through the route's own DELETE. */
 async function removeOwnOrgs(page: Page): Promise<void> {
   const response = await page.request.get(CONFIG);
   expect(response.ok()).toBe(true);
@@ -111,7 +95,6 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
 }, testInfo) => {
   test.setTimeout(300_000);
 
-  // --- The operator adds the production org through the form. ---
   await page.route(`**${CONFIG}`, (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -129,8 +112,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await form.locator('#salesforce-new-domain').fill(`https://${PRODUCTION}/lightning/page/home`);
   await form.locator('#salesforce-new-client-id').fill('e2e-sf-client');
   await form.locator('#salesforce-new-client-secret').fill('e2e-sf-secret');
-  // The org's tools, each with a switch of its own: one goes off and the
-  // count says so, then back on — every run leaves this org as it started.
+  // why: the switch goes back on so every run leaves this org as it started.
   const count = form.getByTestId('tool-count');
   await expect(count).toHaveText(/^\d+ of \d+ on$/);
   const before = (await count.textContent()) ?? '';
@@ -144,18 +126,16 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     page.waitForRequest((request) => request.url().endsWith(CONFIG) && request.method() === 'PUT'),
     form.getByRole('button', { name: 'Save' }).click(),
   ]);
-  // Which tools are off travels with the org, not to the organization's list:
-  // the ones whose capability starts unticked, and not the one put back.
+
   const off: string[] = saved.postDataJSON().disabledTools;
   expect(off).not.toContain('salesforce_query');
   expect(off).toContain('salesforce_delete_records_preview');
   await expect(form.getByRole('heading', { name: 'Salesforce · Production' })).toBeVisible({
     timeout: 30_000,
   });
-  // Stored normalized to the org's origin, and drawn from the reload.
+
   await expect(form.getByText(`https://${PRODUCTION}`, { exact: true })).toBeVisible();
 
-  // --- A UAT sandbox, put in through the same route, keeping things from the assistant. ---
   const added = await page.request.put(CONFIG, {
     data: {
       name: 'UAT',
@@ -179,11 +159,10 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await shot(page, testInfo, 'salesforce-01b-kept-away');
   await form.getByRole('button', { name: 'Cancel' }).click();
 
-  // --- The person sees one card per org, and connects the sandbox. ---
   await addConnectors(page.request, ['salesforce:production', 'salesforce:uat']);
   const cards = page.locator('[data-coach="card-salesforce"]').filter({ visible: true });
-  // The connectors page reads the config through a cache of its own (a
-  // minute in production; zero in the suite, playwright.config.ts).
+  // why: no polling here: the connectors page's config cache is a minute in
+  // production and zero in the suite (e2e/server-env.ts).
   await page.goto('/connectors');
   await expect(cards).toHaveCount(2);
   const production = cards.filter({
@@ -197,7 +176,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await expect(uat.getByText(UAT)).toBeVisible();
 
   await uat.getByText(/What Renkei may do/).click();
-  // What the org held back is not offered.
+
   await expect(uat.getByRole('checkbox', { name: /Delete records/ })).toHaveCount(0);
   const connect = uat.getByRole('link', { name: 'Connect Salesforce · UAT' });
   await expect(connect).toHaveAttribute('href', /sf-records-write/);
@@ -210,20 +189,18 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await page.emulateMedia({ colorScheme: 'light' });
   }
 
-  // --- Connected to UAT only, through its own link; then the real disconnect. ---
   await connect.click();
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
   await expect(uat.getByText('Connected', { exact: true })).toBeVisible();
   await showDetails(page, uat);
-  // The fake Salesforce user, and their username.
+
   await expect(uat.getByText(/Salesforce user [0-9a-f]{6}/)).toBeVisible();
   await expect(uat.getByText(/\(fake-[0-9a-f]{8}@example\.com\)/)).toBeVisible();
-  // What the connect recorded is the narrowed choice, not Salesforce's scopes.
+
   await expect(uat.getByText(/2 permissions/)).toBeVisible();
   await expect(production.getByText('Not connected')).toBeVisible();
   await shot(page, testInfo, 'salesforce-03-connected');
 
-  // --- Both orgs connected: a chat, then an agent, kept to one of the two. ---
   await production.getByText(/What Renkei may do/).click();
   await production.getByRole('link', { name: 'Connect Salesforce · Production' }).click();
   await page.waitForURL(/\/connectors(\?|$)/, { timeout: 30_000 });
@@ -251,7 +228,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
       .first()
       .check();
     await stored;
-    // Its orgs appear under it, both ticked; unticking one names the other.
+
     const uatBox = dialog.getByRole('checkbox', { name: /UAT/ });
     await expect(uatBox).toBeChecked();
     stored = saved();
@@ -275,7 +252,7 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     await hydrated(page);
     const servers = page.getByRole('region', { name: 'Servers, orgs and accounts' });
     await expect(servers.getByRole('checkbox', { name: /Production/ })).toBeChecked();
-    // A tick saves at once, through the bot's own save.
+
     const kept = page.waitForResponse(
       (response) =>
         response.url().endsWith(`/api/agents/${agentId}`) && response.request().method() === 'PUT'
@@ -289,11 +266,9 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
     ).json();
     expect(agent.agent.connectorInstances).toEqual(['salesforce:production']);
 
-    // The organization's own account for the sandbox, read only: a
-    // colleague who has connected no Salesforce org finds UAT connected
-    // through it, with the reading capabilities alone. Another admin
-    // signs it in — this one is already connected to UAT as themself, and
-    // a person's own account is refused as the organization's.
+    // why: another admin signs the organization's account in. This one is
+    // already connected to UAT as themself, and a person's own account is
+    // refused as the organization's.
     const colleague = await createPerson(request);
     const admin = await createPerson(request, { roles: ['renkei-user', 'renkei-operator'] });
     const adminContext = await browser.newContext({ reducedMotion: 'reduce' });
@@ -362,7 +337,6 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   await page.reload();
   await expect(uat.getByText('Not connected')).toBeVisible();
 
-  // Mobile: a resized Chromium viewport, not a device descriptor.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(uat.getByRole('heading', { name: /Salesforce · UAT/ })).toBeVisible();
   await expect(uat.getByRole('link', { name: 'Connect Salesforce · UAT' })).toBeVisible();
@@ -372,7 +346,6 @@ test('salesforce: one connector per org — register, narrow a sandbox’s conne
   expect(overflow).toBeLessThanOrEqual(0);
   await shot(page, testInfo, 'salesforce-04-mobile');
 
-  // --- The operator's list at a phone's width. ---
   await page.goto('/admin/connectors/salesforce');
   await expect(form.getByRole('heading', { name: 'Salesforce · UAT' })).toBeVisible();
   const overflowAdmin = await page.evaluate(

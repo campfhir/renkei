@@ -1,7 +1,6 @@
 /**
- * A small colored status badge — state (open/merged/success/failure…),
- * counts, on/off — shared across the Code pages' cards and detail
- * pages instead of each one carrying its own copy.
+ * why: shared across the Code pages' cards and detail pages instead of each
+ * one carrying its own copy.
  */
 
 import type { ReactNode } from 'react';

@@ -1,6 +1,5 @@
 import { PageSkeleton, Skeleton, SkeletonRows } from '@/components/skeleton';
 
-/** The audit log: a day heading, then its divided list; twice. */
 export default function AuditLoading() {
   return (
     <PageSkeleton label="Loading audit…">

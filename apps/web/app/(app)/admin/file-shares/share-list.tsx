@@ -1,9 +1,8 @@
 'use client';
 
 /**
- * Share registry list plus one draft form for creation. Editing an
- * existing share happens on its own page; the draft here only ever
- * creates.
+ * invariant: the draft here only ever creates. Editing an existing share
+ * happens on its own page.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -73,7 +72,10 @@ export default function ShareList() {
 
   return (
     <div className="space-y-4">
-      {/* The tour's anchor covers the note too, so the step has a target while the list is empty. */}
+      {/*
+        why: the tour's anchor covers the note too, so the step has a target
+        while the list is empty.
+      */}
       <div {...listAnchor} className="space-y-4">
         {shares.length === 0 && !draft ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">No shares registered yet.</p>

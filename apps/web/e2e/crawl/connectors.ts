@@ -1,13 +1,13 @@
 import { field, remove, send, type CrawlPage, type CrawlStage } from './types';
 
 /*
- * File shares, Mirth and ADManager Plus instances, MCP servers and email
- * classifier rules are organization-wide: every page below registers its
- * own through the console's route, under the test's tag (names are
- * unique), and deletes it through the same route afterwards. Connecting
- * a share or an instance reaches its server, and mail is classified as it
- * is indexed, so the person's own connectors page and the mail review
- * show their plain and empty states.
+ * why: file shares, Mirth and ADManager Plus instances, MCP servers and email
+ * classifier rules are organization-wide, so every page below registers its
+ * own through the console's route, under the test's tag (names are unique),
+ * and deletes it through the same route afterwards. Connecting a share or an
+ * instance reaches its server, and mail is classified as it is indexed, so
+ * the person's own connectors page and the mail review show their plain and
+ * empty states.
  */
 
 async function share({ api, tag, cleanup }: CrawlStage, name: string): Promise<string> {

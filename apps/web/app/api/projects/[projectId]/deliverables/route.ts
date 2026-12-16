@@ -1,7 +1,6 @@
 /**
- * A project's deliverables: add one under a milestone (whoever changes
- * the plan). It is nobody's unless it names someone on the project who
- * does work.
+ * invariant: a new deliverable is nobody's unless it names someone on the
+ * project who does work.
  */
 
 import type { NextRequest } from 'next/server';

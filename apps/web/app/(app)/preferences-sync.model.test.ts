@@ -1,8 +1,3 @@
-/**
- * What a preference change made outside its own form re-renders
- * (preferences-sync.model.ts).
- */
-
 import {
   defaultToolsReload,
   documentsChangedIn,

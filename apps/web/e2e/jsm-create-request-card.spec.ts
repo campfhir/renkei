@@ -1,24 +1,16 @@
 /**
- * The service desk "create request" card (jsm_create_request_preview).
+ * invariant: only the confirm button's `tools/call` is answered at the
+ * browser edge. The rest is real as far as the browser: Jira Service
+ * Management connected through the fake OAuth, a chat turn on the stand-in
+ * model calling the preview, the real widget bundle, and the sandbox stub
+ * answering the desk's request type form (e2e/sandbox-stub.mjs).
  *
- * The request type's own form decides what the card shows: its required
- * fields and its pick lists (components, priority) appear as controls that
- * read in labels, while the ids the API needs stay in the card's hidden
- * arguments. Real as far as the browser: Jira Service Management connected
- * through the fake OAuth, a chat turn on the stand-in model calling the
- * preview, the real widget bundle; the sandbox stub answers the desk's
- * request type form (e2e/sandbox-stub.mjs). Only the confirm button's
- * `tools/call` is answered at the browser edge.
- *
- * Kept here: one press through the real card — pick in labels, confirm,
- * and the ids go out — plus what only a browser shows (the search box
- * drawn above the chips, the card at a phone's width). The rules moved:
- * what the preview holds (labels resolved to ids, "(required)", the desk
- * and type by name) is lib/mcp-tools/jira-service-management/jsm.test.ts;
- * what the card makes of it — pick lists, chips offered and added, the
- * ids each pick sends, a blank required field — is lib/mcp-widgets/src/
- * issue-preview.model.test.ts, and the chips box's own rules are
- * chips.model.test.ts.
+ * why: one press goes through the real card, plus what only a browser shows
+ * (the search box drawn above the chips, the card at a phone's width). What
+ * the preview holds is lib/mcp-tools/jira-service-management/jsm.test.ts's;
+ * what the card makes of it is
+ * lib/mcp-widgets/src/issue-preview.model.test.ts's, and the chips box's
+ * own rules are chips.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -116,11 +108,11 @@ test('picking in labels on the card confirms the ids behind them', async ({
   await expect(frame.locator('.card-title')).toHaveText('Create service desk request');
   const impact = frame.locator('.field', { hasText: 'Impact (required)' });
   await expect(impact.locator('option')).toHaveText(['—', 'Single user', 'Whole site']);
-  // Scoped to the visible copy: a built card can hold a hidden twin of a field, and a
-  // press lands on what is drawn, so a click on the hidden one leaves the chip in place.
+  // why: a built card can hold a hidden twin of a field, and a press lands on
+  // what is drawn, so a click on the hidden one leaves the chip in place.
   const components = frame.locator('.field', { hasText: 'Components' }).filter({ visible: true });
   await expect(components.locator('.chip')).toHaveText(['Billing×']);
-  // The search sits above the chips.
+
   const searchBox = await components.getByRole('combobox', { name: 'Components' }).boundingBox();
   const chipBox = await components.locator('.chip').first().boundingBox();
   expect(searchBox!.y + searchBox!.height).toBeLessThanOrEqual(chipBox!.y);
@@ -132,8 +124,8 @@ test('picking in labels on the card confirms the ids behind them', async ({
   const search = components.getByRole('combobox', { name: 'Components' });
   await search.fill('Platform');
   await expect(components.locator('.chip')).toHaveText(['Billing×', 'Platform×']);
-  // Out of the box, so Chrome's suggestion popup for it is closed before
-  // the next press: a press while it is open only dismisses it.
+  // vendor: Chrome's suggestion popup for the box takes the next press, which
+  // only dismisses it. Blurring the box closes the popup first.
   await search.blur();
   await reviewShot(page, {
     path: path.join(
@@ -150,7 +142,6 @@ test('picking in labels on the card confirms the ids behind them', async ({
   await frame.getByRole('button', { name: 'Create request' }).click();
   await expect(frame.locator('.done-headline')).toHaveText('Created request HELP-7');
 
-  // The model's tool call carries the ids behind the labels.
   expect(confirmCall.value?.name).toBe('jsm_create_request_confirm');
   expect(confirmCall.value?.arguments).toMatchObject({
     requestTypeId: '9001',

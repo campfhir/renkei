@@ -1,18 +1,16 @@
 /**
- * What the voice specs share, staged the way the app writes it: the org's
- * speech service through the admin Voice form's route (PUT
- * /api/admin/connectors/voice), this person's own voice through
- * Preferences (PATCH /api/preferences), and a chat with one reply to Listen
- * to, asked of the stand-in model, scripted in the prompt (./stub-model.ts). The vendor —
- * the voice catalog, synthesis, transcription — and the turn an utterance
- * becomes are answered at the browser edge (`mockVendor`), with the audio
- * the mocked synthesis returns. What the server itself asks Azure (the
- * voice catalog, read when the service is checked) goes to the sandbox
- * stub (AZURE_SPEECH_API_BASE_URL, e2e/server-env.ts).
+ * invariant: the vendor (the voice catalog, synthesis, transcription) and
+ * the turn an utterance becomes are answered at the browser edge
+ * (`mockVendor`), with the audio the mocked synthesis returns. What the
+ * server itself asks Azure (the voice catalog, read when the service is
+ * checked) goes to the sandbox stub (AZURE_SPEECH_API_BASE_URL,
+ * e2e/server-env.ts).
  *
- * The speech service is organization-wide and every voice spec needs it
- * on, side by side, so it is written the same each time and left on: one
- * spec turning it off would pull it out from under another mid-test. The caller must be an operator.
+ * why: the speech service is organization-wide and every voice spec needs
+ * it on, side by side, so it is written the same each time and left on:
+ * one spec turning it off would pull it out from under another mid-test.
+ *
+ * invariant: the caller must be an operator.
  */
 
 import path from 'node:path';
@@ -23,7 +21,7 @@ import { reviewShot } from './screens';
 
 export const RESULTS = path.join(import.meta.dirname, '..', '..', 'test-results');
 
-/** A 16-bit mono PCM WAV of the samples. */
+/** invariant: 16-bit mono PCM. */
 export function wav(samples: Float32Array, sampleRate: number): Buffer {
   const data = Buffer.alloc(samples.length * 2);
   for (let index = 0; index < samples.length; index += 1) {
@@ -48,9 +46,9 @@ export function wav(samples: Float32Array, sampleRate: number): Buffer {
 }
 
 /**
- * What "synthesis" returns: four seconds the browser really plays — a
- * low tone swelling and fading like speech, so the wave and its glow have
- * an output level to follow in the shots.
+ * why: four seconds the browser really plays, a low tone swelling and
+ * fading like speech, so the wave and its glow have an output level to
+ * follow in the shots.
  */
 function spokenSamples(rate: number): Float32Array {
   const samples = new Float32Array(rate * 4);
@@ -63,13 +61,13 @@ function spokenSamples(rate: number): Float32Array {
 }
 export const SPOKEN_PIECE = wav(spokenSamples(16_000), 16_000);
 /**
- * The same four seconds as the raw 24 kHz samples a piece played as it
- * arrives is asked for (`format: 'pcm'`, lib/voice/speech-queue.ts): a
- * WAV's data chunk without its header.
+ * invariant: the same four seconds as the raw 24 kHz samples a piece played
+ * as it arrives is asked for (`format: 'pcm'`, lib/voice/speech-queue.ts):
+ * a WAV's data chunk without its header.
  */
 export const SPOKEN_PIECE_PCM = wav(spokenSamples(24_000), 24_000).subarray(44);
 
-/** The ids of the turn an utterance becomes: the mocked turn's, never stored. */
+/** invariant: the ids of the turn an utterance becomes are the mocked turn's, never stored. */
 export const NEW_TURN_ID = '78787878-7878-4787-8787-787878787874';
 export const NEW_USER_MESSAGE_ID = '78787878-7878-4787-8787-787878787875';
 export const NEW_ASSISTANT_MESSAGE_ID = '78787878-7878-4787-8787-787878787876';
@@ -93,7 +91,6 @@ export const REPLY_MARKDOWN = [
   'Both are still assigned. Want me to **move them** into the next sprint?',
 ].join('\n');
 
-/** This person's own voice: a British voice, a touch faster than natural. */
 export const VOICE_PREFS = {
   voice: 'en-GB-SoniaNeural',
   rate: 1.25,
@@ -110,7 +107,6 @@ export interface VoiceChat {
   modelId: string;
 }
 
-/** The org's speech service on, as the admin form saves it. */
 export async function enableVoiceService(request: APIRequestContext): Promise<void> {
   const saved = await request.put('/api/admin/connectors/voice', {
     data: {
@@ -124,7 +120,7 @@ export async function enableVoiceService(request: APIRequestContext): Promise<vo
     },
   });
   expect(saved.ok(), await saved.text()).toBe(true);
-  // The org's connector settings are read through a short cache (a built
+  // why: the org's connector settings are read through a short cache (a built
   // app holds them for a while): wait until the service is offered, as
   // the page's own voice route reads it.
   await expect
@@ -138,11 +134,7 @@ export async function enableVoiceService(request: APIRequestContext): Promise<vo
     .toBe(true);
 }
 
-/**
- * The speech service, this person's voice, and a chat with one completed
- * turn so there is a reply to Listen to. Remove the model with
- * removeModel(request, modelId) afterwards.
- */
+/** invariant: remove the model with removeModel(request, modelId) afterwards. */
 export async function stageVoice(request: APIRequestContext, tag: string): Promise<VoiceChat> {
   await enableVoiceService(request);
   const prefs = await request.patch('/api/preferences', { data: { voice: VOICE_PREFS } });
@@ -248,7 +240,6 @@ function frame(seq: number, event: Record<string, unknown>): string {
   return `event: turn\nid: ${seq}\ndata: ${JSON.stringify(event)}\n\n`;
 }
 
-/** The canned reply the utterance's turn streams back. */
 function replyStream(): string {
   const createdAt = new Date().toISOString();
   const events: Record<string, unknown>[] = [
@@ -291,12 +282,13 @@ function replyStream(): string {
 }
 
 /**
- * The reply as a turn that works first and then asks: a search call the
- * page sees start (announced in voice mode), then an act call the runner
- * parks behind a permission ask, and — once the owner answers — the
- * reply itself. Revealed in stages, one per connection: EventSource
- * reconnects after the body ends and sends Last-Event-ID, which is
- * honoured, so nothing is replayed.
+ * invariant: the reply is a turn that works first and then asks: a search
+ * call the page sees start (announced in voice mode), then an act call the
+ * runner parks behind a permission ask, and, once the owner answers, the
+ * reply itself. It is revealed in stages, one per connection.
+ *
+ * vendor: EventSource reconnects after the body ends and sends
+ * Last-Event-ID, which is honoured, so nothing is replayed.
  */
 const SEARCH_TOOL_USE_ID = 'toolu_e2e_search';
 const CREATE_TOOL_USE_ID = 'toolu_e2e_create';
@@ -340,7 +332,7 @@ function askingStream(): { events: Record<string, unknown>[]; stages: number[] }
       toolUseId: SEARCH_TOOL_USE_ID,
       name: 'jira_search_issues',
     },
-    // ---- stage 1 ends: searching
+    // invariant: stage 1 ends here, searching (`stages[0]`).
     {
       type: 'block_start',
       messageId: message,
@@ -368,7 +360,7 @@ function askingStream(): { events: Record<string, unknown>[]; stages: number[] }
         requestedAt: createdAt,
       },
     },
-    // ---- stage 2 ends: asking
+    // invariant: stage 2 ends here, asking (`stages[1]`).
     {
       type: 'tool_permission_decided',
       turnId: NEW_TURN_ID,
@@ -400,15 +392,18 @@ export async function mockVendor(
   page: Page,
   options: {
     asks?: boolean;
-    /** How long the model "takes" before the plain reply streams; the default is long enough for "Thinking…" to be seen. */
+    /**
+     * invariant: milliseconds the model "takes" before the plain reply streams; the default is long enough for "Thinking…" to be seen.
+     */
     replyDelayMs?: number;
     /**
-     * Held back until this settles too: a reply that waits on the test (the
-     * barge-in spec's, until the next utterance has been queued over it).
+     * invariant: the reply is held back until this settles too: a reply that
+     * waits on the test (the barge-in spec's, until the next utterance has
+     * been queued over it).
      */
     replyWhen?: Promise<void>;
     /**
-     * What the recognizer says the utterance was when asked which
+     * invariant: what the recognizer says the utterance was when asked which
      * language it was in (`?detect=1`), a moment after the quick answer
      * in the set language has already gone out as a message.
      */
@@ -437,7 +432,7 @@ export async function mockVendor(
   await page.route(/\/api\/voice\/transcribe/, async (route) => {
     const detecting = route.request().url().includes('detect=1');
     if (detecting && options.heard) {
-      // The slower answer: behind the quick one, as the vendor's is.
+      // why: the slower answer comes behind the quick one, as the vendor's does.
       await new Promise((resolve) => setTimeout(resolve, 1_500));
       return route.fulfill({ json: options.heard });
     }
@@ -457,8 +452,8 @@ export async function mockVendor(
     })
   );
   await page.route(/\/turns\/[^/]+\/cancel$/, (route) => route.fulfill({ json: { ok: true } }));
-  // A corrected utterance is resent from its message: the same new turn
-  // again, with the wrong words' row (seq 3, after the two staged) and
+  // invariant: a corrected utterance is resent from its message: the same new
+  // turn again, with the wrong words' row (seq 3, after the two staged) and
   // everything after it removed.
   await page.route(/\/messages\/[^/]+\/resend$/, (route) =>
     route.fulfill({
@@ -475,7 +470,7 @@ export async function mockVendor(
   if (!options.asks) {
     await page.route(/\/turns\/[^/]+\/stream$/, async (route) => {
       await options.replyWhen;
-      // A model takes a moment: long enough for "Thinking…" to be seen.
+      // why: a model takes a moment, long enough for "Thinking…" to be seen.
       await new Promise((resolve) => setTimeout(resolve, options.replyDelayMs ?? 4_000));
       await route.fulfill({
         status: 200,
@@ -491,13 +486,13 @@ export async function mockVendor(
     decided = true;
     return route.fulfill({ json: { ok: true, decision: 'once' } });
   });
-  // The furthest event served: a reconnect whose Last-Event-ID the route
-  // does not see (Chromium adds it below the interception) resumes there.
+  // vendor: Chromium adds Last-Event-ID below the interception, so the route
+  // does not see it. A reconnect resumes at the furthest event served.
   let served = 0;
   await page.route(/\/turns\/[^/]+\/stream$/, async (route) => {
     const header = route.request().headers()['last-event-id'];
     const after = header ? Number(header) : served;
-    // What the browser has seen decides the stage — the page may open
+    // why: what the browser has seen decides the stage. The page may open
     // more than one source for a turn, so a connection count would not.
     // A model takes a moment, and so does a search: each stage is held
     // long enough to be seen (the reconnect itself adds the browser's retry).
@@ -531,14 +526,15 @@ export async function shot(
 }
 
 /**
- * Where the composer sits while a reply is read: the message box and the
- * speaker button must not move by a pixel while the bars dance. Shared so
- * every engine gets the same measurement.
+ * invariant: the message box and the speaker button must not move by a
+ * pixel while the bars dance.
+ *
+ * why: shared so every engine gets the same measurement.
  */
 export async function expectComposerStillWhileReading(page: Page): Promise<void> {
   const box = page.getByLabel('Message');
   const speaker = page.getByRole('button', { name: 'Voice', exact: true });
-  // Not before the page has hydrated: the box sizes itself to its content
+  // why: not before the page has hydrated. The box sizes itself to its content
   // in an effect on mount (composer.tsx's grow), and a measurement taken
   // before that would blame the bars for a change that was the box's own.
   await expect.poll(() => box.evaluate((element) => element.style.height)).toMatch(/px$/);
@@ -546,7 +542,7 @@ export async function expectComposerStillWhileReading(page: Page): Promise<void>
   await page.getByRole('button', { name: 'Listen' }).click();
   await expect(page.getByRole('button', { name: 'Stop', exact: true })).toBeVisible();
   await expect(speaker.locator('.voice-bars')).toBeVisible();
-  // Several readings while the audio plays: none may have moved a thing.
+
   for (let sample = 0; sample < 8; sample += 1) {
     await page.waitForTimeout(150);
     expect(await box.boundingBox()).toEqual(boxBefore);

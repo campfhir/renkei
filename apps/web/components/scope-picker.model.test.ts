@@ -1,9 +1,3 @@
-/**
- * What the scope picker offers and the fine print under each box, for an
- * operator choosing the org's ceiling and for a person connecting their
- * own account.
- */
-
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 import { optionFinePrint, visibleScopeGroups } from './scope-picker.model';
 

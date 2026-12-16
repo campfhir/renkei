@@ -3,21 +3,19 @@
 import { Icon, ICONS } from '@/components/icons';
 
 /**
- * Removing something, as an icon and a label.
+ * why: the four Remove affordances in this app had four shapes: a red
+ * underlined link in a panel footer, plain grey text in a list row, a red
+ * text button in a card, and a bare `✕` glyph. Nothing about the first
+ * three said "this deletes". The icon does, before the word is read, and
+ * the word says what without making the reader infer it from position.
  *
- * The four Remove affordances in this app had four shapes: a red underlined
- * link in a panel footer, plain grey text in a list row, a red text button in
- * a card, and a bare `✕` glyph. Nothing about the first three said "this
- * deletes"; the icon does, before the word is read, and the word says WHAT
- * without making the reader infer it from position.
+ * why: red is the resting colour, not a hover state. A destructive action
+ * that only looks destructive once the pointer is on it has told the person
+ * too late, and never at all on a touch screen.
  *
- * Red is the resting colour, not a hover state. A destructive action that
- * only looks destructive once the pointer is on it has told the person too
- * late — and never at all on a touch screen.
- *
- * `compact` is for repeating list rows, where a full label per row would
- * shout the same thing a dozen times; the icon carries it, and the label
- * moves into the accessible name.
+ * why: `compact` is for repeating list rows, where a full label per row
+ * would shout the same thing a dozen times. The icon carries it, and the
+ * label moves into the accessible name.
  */
 export default function RemoveButton({
   onClick,
@@ -28,11 +26,11 @@ export default function RemoveButton({
   className,
 }: {
   onClick: () => void;
-  /** What is being removed, e.g. "Remove trigger". Visible unless compact. */
+  /** example: "Remove trigger". Visible unless compact. */
   label: string;
   /**
-   * A fuller name for screen readers and the tooltip, when the visible label
-   * would be ambiguous out of context — twelve rows each saying "Remove" are
+   * why: for screen readers and the tooltip, when the visible label would
+   * be ambiguous out of context. Twelve rows each saying "Remove" are
    * distinguishable by eye and identical to a screen reader.
    */
   accessibleLabel?: string;

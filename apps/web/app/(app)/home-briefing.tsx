@@ -1,23 +1,7 @@
 'use client';
 
 /**
- * Home: the person's briefing, with the chat box docked under it.
- *
- * The briefing is what the agents worker last wrote for them (GET
- * /api/briefing), drawn by what matters: the one thing to do first, what
- * is waiting on them, what they are waiting on, their day, a figure or
- * two, and the rest. Nothing on it says where anything came from. What
- * waits on their OK is said in a line, with a way to it in Notifications.
- *
- * The chat box starts a chat. Sending pushes the briefing away, makes a
- * chat, sends the message with the briefing for the model to read, and
- * opens the chat's own page, where the reply is already on its way: from
- * there on it is an ordinary chat. With no briefing to show (turned off,
- * none written yet, or nothing in the latest), the chat box is all of
- * Home and sits in the middle of the page; a send takes it to the bottom
- * on its way to the chat.
- *
- * What the screen decides is home.model.ts.
+ * invariant: nothing on the briefing says where anything came from.
  */
 
 import React, { useCallback, useEffect, useReducer, useRef } from 'react';
@@ -56,7 +40,6 @@ import {
   type HomeItem,
 } from './home.model';
 
-/** How often Home reads again while a briefing is being written. */
 const POLL_MS = 4_000;
 
 function browserZone(): string | null {
@@ -67,7 +50,6 @@ function browserZone(): string | null {
   }
 }
 
-/** A line of the briefing: a link where a tool gave one, plain words where not. */
 function ItemTitle({ item }: { item: HomeItem }) {
   if (!item.url) return <span className="font-medium">{item.title}</span>;
   return (
@@ -104,13 +86,11 @@ function ItemList({ heading, items }: { heading: string; items: HomeItem[] }) {
   );
 }
 
-/** Where the cards waiting on the person's OK live. */
 const NEEDS_YOU_HREF = '/notifications#needs-you';
 
 /**
- * What is waiting on the person's OK, on the briefing: the first few by
- * name and a way to them. The cards themselves, with what each would do
- * and the buttons that decide it, are in Notifications.
+ * why: only names and a way to them here. The cards themselves, with what
+ * each would do and the buttons that decide it, are in Notifications.
  */
 function ReadyForOk({ count, ready }: { count: number; ready: { shown: string[]; more: number } }) {
   return (
@@ -152,9 +132,9 @@ function Briefing({
   showDay,
 }: {
   briefing: HomeDocument;
-  /** The day is only drawn when the briefing was written today. */
+
   showDay: boolean;
-  /** What is waiting on the person's OK, drawn under the lead. */
+
   ready: React.ReactNode;
   activeHours: { from: number; to: number };
   timeZone: string;
@@ -231,9 +211,8 @@ export default function HomeBriefing({
   name,
   waiting,
 }: {
-  /** How the person is named, for the greeting. */
   name: string | null;
-  /** The cards waiting on the person's OK, by title, newest first: Home says so and links to them. */
+  /** invariant: the titles of the cards waiting on the person's OK, newest first. */
   waiting: string[];
 }) {
   const router = useRouter();
@@ -251,7 +230,6 @@ export default function HomeBriefing({
     void read();
   }, [read]);
 
-  // While one is being written, read again until it is in.
   const polling = shouldPoll(state);
   useEffect(() => {
     if (!polling) return;
@@ -259,7 +237,7 @@ export default function HomeBriefing({
     return () => clearInterval(timer);
   }, [polling, read]);
 
-  // A first visit tells the briefing where the person is, so "07:30" is their 07:30.
+  // why: a first visit tells the briefing where the person is, so "07:30" is their 07:30.
   const toSave = zoneToSave(state, zone.current);
   useEffect(() => {
     if (!toSave || zoneSaved.current) return;
@@ -373,7 +351,7 @@ export default function HomeBriefing({
               {face === 'chat' ? null : (
                 <div className="flex items-center gap-1 text-sm text-gray-600 dark:text-gray-400">
                   <span aria-live="polite">{line ?? updatedLine(state, now, shownZone)}</span>
-                  {/* Not there within the hour of the last one written: `refreshOffered`. */}
+
                   {refreshOffered(state, now) ? (
                     <IconButton
                       label="Update my briefing now"
@@ -405,9 +383,9 @@ export default function HomeBriefing({
       </div>
 
       {/*
-        Docked, the box and the suggestions over it stand on the page's own
-        colour, solid, with a line over them: what scrolls behind does not
-        show through. In the middle of the page there is nothing behind it.
+        why: docked, the box and the suggestions over it stand on the page's
+        own colour, solid, with a line over them, so what scrolls behind does
+        not show through. In the middle of the page there is nothing behind it.
       */}
       <form
         className={
@@ -421,7 +399,7 @@ export default function HomeBriefing({
         }}
         onFocus={() => dispatch({ type: 'boxEntered' })}
         onBlur={(event) => {
-          // Moving between the box, a suggestion and Send is not leaving.
+          // why: moving between the box, a suggestion and Send is not leaving.
           if (!event.currentTarget.contains(event.relatedTarget)) dispatch({ type: 'boxLeft' });
         }}
       >
@@ -432,9 +410,8 @@ export default function HomeBriefing({
             </Notice>
           ) : null}
           {/*
-            On a phone the suggestions wait until the person is in the box
-            (`suggestionsShown`). A press on one keeps the box's focus, so
-            the keyboard stays up and the words land where the caret is.
+            why: a press on a suggestion keeps the box's focus, so the
+            keyboard stays up and the words land where the caret is.
           */}
           {written && suggestions !== 'never' ? (
             <div
@@ -467,7 +444,6 @@ export default function HomeBriefing({
               }
               onChange={(event) => dispatch({ type: 'typed', text: event.target.value })}
               onKeyDown={(event) => {
-                // Enter sends, Shift+Enter is a new line, as in a chat.
                 if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                   event.preventDefault();
                   void send();
@@ -481,7 +457,7 @@ export default function HomeBriefing({
           </div>
         </div>
       </form>
-      {/* What holds the box in the middle; a send lets it go, and the box settles at the bottom. */}
+      {/* why: this holds the box in the middle; a send lets it go, and the box settles at the bottom. */}
       <div
         aria-hidden="true"
         className="motion-safe:transition-[flex-grow] motion-safe:duration-300 motion-safe:ease-in-out"

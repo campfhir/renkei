@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonForm } from '@/components/skeleton';
 
-/** Sandbox setup. */
 export default function AdminSandboxesLoading() {
   return (
     <PageSkeleton label="Loading sandboxes…">

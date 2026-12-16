@@ -1,9 +1,3 @@
-/**
- * What the project manager chooses a folder from, as SharePoint shows
- * it to them: sites by name (`?q=`), a site's libraries (`?site=`), and
- * the folders at a library's top or inside one (`?drive=&folder=`).
- */
-
 import type { NextRequest } from 'next/server';
 import { folderChoices } from '@/lib/projects/acting';
 import { actorOf, answer, projectRequest } from '@/lib/projects/route-support';

@@ -1,10 +1,3 @@
-/**
- * Voice, in two numbers: how long was listened to (replies read aloud —
- * text to speech, with the characters the vendor bills beside it) and
- * how long was spoken to the chat (speech to text). Shared by My usage
- * and Organization usage, which differ only in whose numbers these are.
- */
-
 import { formatTokens } from '@/lib/format-tokens';
 import type { VoiceTotals } from '@/lib/usage/voice-usage';
 import { formatDuration } from '@/lib/usage/voice-window';

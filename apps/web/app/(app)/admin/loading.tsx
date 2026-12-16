@@ -1,7 +1,6 @@
 import { LoadingRegion, Skeleton, SkeletonHeading } from '@/components/skeleton';
 import { cardClass } from '@renkei/ui';
 
-/** The Organization page: its sections of link tiles. */
 export default function AdminLoading() {
   return (
     <LoadingRegion label="Loading…" className="max-w-4xl">

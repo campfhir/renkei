@@ -1,10 +1,9 @@
 /**
- * Every card on the Connectors page shows its connector's mark beside its
- * heading. Cards render only for what the organization has set up, so a
- * browser run cannot see them all (e2e/connector-logos.spec.ts checks the
- * ones that render); this reads each card's source instead, so a card whose
- * heading lost its mark — Mirth Connect, File shares, ADManager Plus and
- * Browser secrets once had none — fails here whatever the org runs.
+ * why: cards render only for what the organization has set up, so a browser
+ * run cannot see them all (e2e/connector-logos.spec.ts checks the ones that
+ * render). Reading each card's source catches a heading that lost its mark
+ * whatever the org runs. Mirth Connect, File shares, ADManager Plus and
+ * Browser secrets once had none.
  */
 
 import { readdirSync, readFileSync } from 'node:fs';
@@ -12,7 +11,7 @@ import { join } from 'node:path';
 
 const DIR = __dirname;
 
-/** Files that draw a card heading: a ConnectorHeading, or the secrets card's own <h2>. */
+/** why: the secrets card draws its own <h2> instead of a ConnectorHeading. */
 function cardFiles(): string[] {
   return readdirSync(DIR)
     .filter((file) => file.endsWith('.tsx') && file !== 'connector-shell.tsx')

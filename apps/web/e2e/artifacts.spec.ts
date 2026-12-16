@@ -1,43 +1,18 @@
 /**
- * Artifacts, in a browser (docs/artifacts-design.md), for what only a
- * browser shows: the library page drawn on the real server from what
- * each person holds; the list scrolling in its own box with the filters
- * and the pager in view; one real upload end to end (the bytes back from
- * the download, sealed at rest, the digest drawn); a space page's
- * Artifacts card with the library picker attaching for real; OCR on a
- * scan, a photo described from its pixels, and the read's text reaching
- * the iOS share sheet; and, at phone width, the cards that open a file's
- * details over the list, the dialogs, the picker and the composer's
- * "where should it go?" chooser (whose upload keeps the file in the
- * space).
+ * why: the rules are in model tests beside the components
+ * (app/(app)/chat/_components/): artifacts-index.model.test.ts,
+ * artifact-dialogs.model.test.ts, artifact-bulk-dialogs.model.test.ts,
+ * artifacts-card.model.test.ts, artifact-ocr-panel.model.test.ts,
+ * share-modal.model.test.ts and composer.model.test.ts. What the server
+ * answers is tested on Postgres (lib/chat/artifact-library-query.test.ts,
+ * app/api/chat/artifacts/[artifactId]/impact/route.test.ts). This spec is
+ * for what only a browser shows (docs/artifacts-design.md).
  *
- * The rules moved out of this spec into model tests beside the
- * components (app/(app)/chat/_components/): the filters, the details,
- * who may do what, select mode, the pager and the empty states
- * (artifacts-index.model.test.ts); delete with its impact, copy and
- * rename (artifact-dialogs.model.test.ts); the bulk add and delete,
- * including never removing a file twice (artifact-bulk-dialogs.model.test.ts);
- * the space card's pages, counts and its second remove press sending
- * nothing (artifacts-card.model.test.ts); OCR's offer, progress and
- * estimate (artifact-ocr-panel.model.test.ts); sharing to use, never to
- * edit (share-modal.model.test.ts); and the composer's chooser
- * (composer.model.test.ts). What the server answers is tested on
- * Postgres: a filter, a search by name or digest, pages of 25 and a
- * link opening to its page (lib/chat/artifact-library-query.test.ts),
- * and the delete impact and taking a shared file off one's list
- * (app/api/chat/artifacts/[artifactId]/impact/route.test.ts).
- *
- * Everything is staged the way people make it: uploads through the
- * attachments route (into the blob store's local backend), a file the
- * model writes in a real chat turn, a colleague (a second person) who
- * uploads and shares, the space and its references through their
- * routes. Digests come from the org's default model — the stand-in, put on
- * the roster as the default and left there — with the summary switch on;
- * a staged file's own text scripts the digest it gets
- * ([[stub-script]], e2e/llm-stub.mjs). OCR is the sandbox stub's Mistral
- * route, configured through the admin connector route and left on.
- *
- * Runs on the pinned Chromium; "phone" is a resized viewport.
+ * invariant: digests come from the org's default model: the stand-in, put
+ * on the roster as the default and left there, with the summary switch on.
+ * A staged file's own text scripts the digest it gets ([[stub-script]],
+ * e2e/llm-stub.mjs). OCR is the sandbox stub's Mistral route, configured
+ * through the admin connector route and left on.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -52,21 +27,20 @@ import { createChat, send } from './support/chat';
 import { digestsReady, upload } from './support/digests';
 import { reviewShot } from './support/screens';
 
-// Staging turns on org-wide switches (summaries, OCR, the default model).
+// why: staging turns on org-wide switches (summaries, OCR, the default model).
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
-/** The suite's server's local blob store (playwright.config.ts), unless pointed elsewhere. */
+
 const BLOBS =
   (process.env.BLOB_STORE_PROVIDER ?? 'local') === 'local'
     ? (process.env.BLOB_STORE_LOCAL_DIR ?? path.join(RESULTS, 'blobs'))
     : null;
 const SEALED_MAGIC = Buffer.from('renc3b\0', 'latin1');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-/** A first visit compiles the page on the dev server; a real upload extracts text. */
+/** why: a first visit compiles the page on the dev server; a real upload extracts text. */
 const COLD = { timeout: 30_000 };
 
-/** A digest the model is scripted to write for the file whose text carries it. */
 const digest = (summary: string, keywords: string[]) =>
   stubScript([
     { oneShot: true, tools: [{ name: 'artifact_digest', input: { summary, keywords } }] },
@@ -103,16 +77,10 @@ interface Staged {
   manualId: string;
   friend: Person;
   friendEmail: string;
-  /** By n (1–30), when asked for: older than the rest. */
+  /** invariant: indexed by n (1–30), and filled only when asked for; older than the rest. */
   backlog: string[];
 }
 
-/**
- * The person's library: an upload kept by a space, a file the model
- * wrote in that space's chat, a file dropped into a plain chat, and a
- * colleague's file shared with them — and, with `backlog`, thirty older
- * uploads before them all.
- */
 async function stage(
   page: Page,
   request: APIRequestContext,
@@ -124,7 +92,7 @@ async function stage(
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const backlog: string[] = [];
   if (options.backlog) {
-    // Oldest first, so backlog-01 is the newest of them.
+    // why: oldest first, so backlog-01 is the newest of them.
     for (let n = 30; n >= 1; n -= 1) {
       const name = `backlog-${String(n).padStart(2, '0')}.txt`;
       backlog[n] = await upload(page.request, { name, type: 'text/plain', body: 'backlog note' });
@@ -190,7 +158,7 @@ async function stage(
     data: { granteeSubject: person.subject, role: 'viewer', expiresAt: null },
   });
   expect(shared.ok(), await shared.text()).toBe(true);
-  // The digests the staged files script land after their uploads answer.
+  // why: the digests the staged files script land after their uploads answer.
   await expect
     .poll(async () => {
       const library = await (await page.request.get('/api/chat/artifacts?all=1')).json();
@@ -223,7 +191,6 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/** The digest's state for one of the person's files, as the library reads it. */
 async function digestStatusOf(
   page: Page,
   filename: string
@@ -234,7 +201,7 @@ async function digestStatusOf(
   return item ? { id: item.id, status: item.digestStatus } : null;
 }
 
-/** The bytes the local store holds for one artifact (its key ends in the artifact's id). */
+/** invariant: a stored blob's key ends in its artifact's id. */
 async function storedBytes(artifactId: string): Promise<Buffer> {
   if (!BLOBS) throw new Error('no local blob store to read');
   const files = await readdir(BLOBS, { recursive: true });
@@ -253,7 +220,7 @@ test('the library: the real page lists what each person holds, and a file opens 
   await page.goto('/chat/artifacts');
   await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
   const list = page.getByRole('region', { name: 'Artifacts' });
-  // Each kind of file, joined on the server to where it came from and whose it is.
+
   await expect(list.getByText(/generated in “Fix invoice rounding”/)).toBeVisible();
   await expect(list.getByText(/shared by Priya Friend/)).toBeVisible();
   await expect(list.getByText(/uploaded in “Reconcile March invoices”/)).toBeVisible();
@@ -262,7 +229,7 @@ test('the library: the real page lists what each person holds, and a file opens 
   await list.getByRole('button', { name: /schema-guide\.md/ }).click();
   const details = page.getByRole('complementary', { name: 'Selected artifact' });
   await expect(details.getByRole('link', { name: f.spaceName })).toBeVisible();
-  // What the model wrote about it, drawn from the stored digest.
+
   const about = details.getByRole('region', { name: 'About this file' });
   await expect(about.getByText(/A Postgres schema guide/)).toBeVisible();
   await expect(about.getByRole('list', { name: 'Keywords' })).toBeVisible();
@@ -276,7 +243,7 @@ test('the library: the list scrolls in its own box, the filters and the pager st
 }, testInfo) => {
   test.slow();
   const staged = await stage(page, request, person, testInfo, { backlog: true });
-  // Short enough that a page of rows is taller than the box it scrolls in.
+  // why: short enough that a page of rows is taller than the box it scrolls in.
   await page.setViewportSize({ width: 1280, height: 640 });
 
   await page.goto('/chat/artifacts');
@@ -299,9 +266,6 @@ test('the library: the list scrolls in its own box, the filters and the pager st
   expect(pageScroll).toBeLessThanOrEqual(0);
   await shot(page, testInfo, 'artifacts-17-paged');
 
-  // Ticks are kept across pages, and the bulk acts at the top of the list
-  // take every ticked file: one from each page, deleted together. Which
-  // rule ticks what is artifacts-index.model.test.ts's.
   await list.getByRole('button', { name: 'Select', exact: true }).click();
   const bar = list.getByRole('toolbar', { name: 'Selected artifacts' });
   const pageBox = bar.getByRole('checkbox', { name: 'Select all on this page' });
@@ -323,9 +287,10 @@ test('the library: the list scrolls in its own box, the filters and the pager st
   await expect(bar.getByText('Tap files to select')).toBeVisible();
   await expect(list.getByLabel('Select backlog-30.txt')).toHaveCount(0);
 
-  // The delete above ran as a job on the server and left nothing on
-  // screen. One that fails stays, naming the file, until it is closed:
-  // asked through the toolbar's own route for a file already gone.
+  // why: the delete above ran as a job on the server and left nothing on
+  // screen. One that fails stays, naming the file, until it is closed, so a
+  // failure is asked for through the toolbar's own route, for a file already
+  // gone.
   const again = await page.request.post('/api/chat/artifacts/bulk', {
     data: { action: 'delete', artifactIds: [staged.backlog[30]] },
   });
@@ -349,8 +314,6 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
 }, testInfo) => {
   await stage(page, request, person, testInfo);
 
-  // The bytes go to the blob store's local backend, the text is extracted,
-  // the row appears, and the download serves the same bytes back.
   await page.goto('/chat/artifacts');
   await page
     .getByRole('main')
@@ -362,7 +325,7 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
     });
   const list = page.getByRole('region', { name: 'Artifacts' });
   await expect(list.getByText('api-style-guide.md')).toBeVisible();
-  // The upload stays on the table: the page does not turn to the file.
+
   await expect(page).toHaveURL(/\/chat\/artifacts(\?.*)?$/);
   await list.getByText('api-style-guide.md').click();
   const details = page.getByRole('complementary', { name: 'Selected artifact' });
@@ -373,9 +336,7 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
   const served = await page.request.get(href);
   expect(served.ok()).toBe(true);
   expect(await served.text()).toContain('Money fields are snake_case');
-  // A download can be picked up where it stopped: the route says it takes
-  // ranges, serves one as those bytes and no others, and refuses one
-  // past the end of the file.
+
   expect(served.headers()['accept-ranges']).toBe('bytes');
   const etag = served.headers().etag;
   const part = await page.request.get(href, {
@@ -388,15 +349,13 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
   expect(past.status()).toBe(416);
   expect(past.headers()['content-range']).toBe('bytes */60');
 
-  // The digest: asked of the org's default model after the upload's
-  // response, stored in the clear, and shown.
   await expect
     .poll(async () => (await digestStatusOf(page, 'api-style-guide.md'))?.status, COLD)
     .toBe('done');
   const uploaded = await digestStatusOf(page, 'api-style-guide.md');
   if (BLOBS && uploaded) {
-    // At rest the store holds the file sealed under the artifact's key:
-    // the envelope's magic in front, none of the text anywhere in it.
+    // security: at rest the store holds the file sealed under the artifact's
+    // key: the envelope's magic in front, none of the text anywhere in it.
     const atRest = await storedBytes(uploaded.id);
     expect(atRest.subarray(0, SEALED_MAGIC.byteLength).equals(SEALED_MAGIC)).toBe(true);
     expect(atRest.includes(Buffer.from('snake_case'))).toBe(false);
@@ -408,7 +367,6 @@ test('the library: a real upload lands, reads back, is sealed at rest, and gets 
     about.getByRole('list', { name: 'Keywords' }).getByRole('button', { name: 'money' })
   ).toBeVisible();
 
-  // Hover: the controls explain themselves, in an element a screenshot keeps.
   await details.getByRole('button', { name: 'Rename' }).hover();
   await shot(page, testInfo, 'artifacts-10-hover-details');
 });
@@ -426,8 +384,8 @@ test('a space page: the Artifacts card, and attaching from the library', async (
   await expect(card.getByText('1 attached')).toBeVisible();
   await shot(page, testInfo, 'artifacts-05-space-card');
 
-  // The library picker (attach-artifacts-modal.tsx, whose rules have not
-  // moved into a model yet): the chat's generated file, attached for real.
+  // todo: the library picker's rules (attach-artifacts-modal.tsx) have not
+  // moved into a model yet.
   await card.getByRole('button', { name: 'Attach from library…' }).click();
   const picker = page.getByRole('dialog');
   await picker.getByRole('button', { name: 'Generated in chats' }).click();
@@ -452,8 +410,6 @@ test('phone: the library and the space card fit the viewport', async ({
   await expect(page.getByRole('heading', { name: 'Artifacts' })).toBeVisible();
   await shot(page, testInfo, 'artifacts-07-phone-library');
 
-  // A card opens the file's details over the list — the list goes, a
-  // back button brings it back — the way the code pane opens a file.
   await list.getByRole('button', { name: /schema-guide\.md/ }).click();
   const details = page.getByRole('complementary', { name: 'Selected artifact' });
   await expect(details).toBeVisible();
@@ -471,7 +427,6 @@ test('phone: the library and the space card fit the viewport', async ({
   await list.getByRole('button', { name: /schema-guide\.md/ }).click();
   await expect(details).toBeVisible();
 
-  // The owner's dialogs at phone width: share, then delete with its impact.
   await details.getByRole('button', { name: 'Share…' }).click();
   await expect(page.getByRole('dialog').getByText(/Sharing lets a person use it/)).toBeVisible();
   await shot(page, testInfo, 'artifacts-12-phone-share');
@@ -494,14 +449,12 @@ test('phone: the library and the space card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-14-phone-picker');
   await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
 
-  // A file dropped in a space chat asks where it goes; the answer shows
-  // on the switch (in the tools menu here).
   await page.goto(`/chat/${f.chatId}`);
   await expect(
     page.getByRole('textbox', { name: 'Message' }).filter({ visible: true })
   ).toBeVisible();
   await page.addStyleTag({ content: 'nextjs-portal { display: none !important; }' });
-  // Add takes the chooser's first answer, the space: the upload says so.
+
   const kept = page.waitForRequest(
     (sent) => sent.method() === 'POST' && new URL(sent.url()).pathname === '/api/uploads'
   );
@@ -541,7 +494,7 @@ test('phone: the library and the space card fit the viewport', async ({
   await shot(page, testInfo, 'artifacts-16-phone-remembered');
 });
 
-/** A scan the library holds as needs_ocr. Its text says SLOW, so the stub holds the read for a few seconds. */
+/** why: the scan's text says SLOW, so the stub holds the read for a few seconds. */
 async function uploadScan(page: Page, name: string): Promise<void> {
   await page
     .getByRole('main')
@@ -566,8 +519,6 @@ test('the library: OCR is asked for on a scan, its progress shows while it runs,
   const list = page.getByRole('region', { name: 'Artifacts' });
   const details = page.getByRole('complementary', { name: 'Selected artifact' });
 
-  // Read from its details: while it runs, the page reads itself again and
-  // the progress shows (what the estimate says is artifact-ocr-panel.model.ts).
   await uploadScan(page, 'scan-d.png');
   await list.getByText('scan-d.png').click();
   await expect(details.getByRole('button', { name: 'Run OCR' })).toBeVisible();
@@ -577,10 +528,9 @@ test('the library: OCR is asked for on a scan, its progress shows while it runs,
   await expect(details.getByRole('progressbar', { name: 'OCR progress' })).toBeVisible();
   await shot(page, testInfo, 'ocr-01-running');
 
-  // Done: the pages it read, the summary the model wrote, the text to download.
   await expect(details.getByText('Read 2 pages by OCR.')).toBeVisible({ timeout: 60_000 });
   await expect(details.getByRole('button', { name: 'Read again with OCR' })).toBeVisible();
-  // The read downloads as text: the OCR markdown, not the scan's bytes.
+
   const textHref =
     (await details.getByRole('link', { name: 'Download the text' }).getAttribute('href')) ?? '';
   const download = await page.request.get(textHref);
@@ -589,7 +539,6 @@ test('the library: OCR is asked for on a scan, its progress shows while it runs,
   await expect(details.getByText(/Stub summary/)).toBeVisible();
   await shot(page, testInfo, 'ocr-02-done-with-summary');
 
-  // Phone width: the panel opens over the list, and the page does not scroll sideways.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto('/chat/artifacts');
   await page
@@ -627,9 +576,8 @@ test('the library: a photo with no text is described from the picture, OCR finds
   await expect(list.getByText('car-street.png')).toBeVisible();
   await list.getByText('car-street.png').click();
 
-  // Described from the picture itself: no text, and not waiting for OCR.
-  // The digest is written in the background after the upload; the page
-  // shows it once reloaded after that.
+  // why: the digest is written in the background after the upload; the page
+  // shows it only once reloaded after that.
   await expect
     .poll(async () => (await digestStatusOf(page, 'car-street.png'))?.status, COLD)
     .toBe('done');
@@ -639,13 +587,11 @@ test('the library: a photo with no text is described from the picture, OCR finds
   await expect(details.getByText('Waiting for OCR')).toHaveCount(0);
   await shot(page, testInfo, 'documents-01-photo-described');
 
-  // OCR asked for: it reads nothing, which is a result, and the description stays.
   await details.getByRole('button', { name: 'Run OCR' }).click();
   await expect(details.getByText('No text', { exact: true })).toBeVisible();
   await expect(details.getByText(LLM_STUB_PICTURE)).toBeVisible();
   await shot(page, testInfo, 'documents-02-ocr-finds-no-text');
 
-  // The uploader's usage: one picture described, and the pages OCR read.
   await page.goto('/utilization');
   const card = page.getByTestId('document-usage-card').filter({ visible: true });
   await expect(card).toBeVisible();
@@ -654,7 +600,7 @@ test('the library: a photo with no text is described from the picture, OCR finds
   );
   await expect(page.getByTestId('document-usage-pages').filter({ visible: true })).toHaveText('2');
   await expect(card.getByText(/12 tokens in/)).toBeVisible();
-  // The Documents row in the breakdown says what the work was, not just its tokens.
+
   await expect(
     page.getByText(/1 OCR read, 2 pages · 1 picture described/).filter({ visible: true })
   ).toBeVisible();
@@ -663,7 +609,6 @@ test('the library: a photo with no text is described from the picture, OCR finds
 
 declare global {
   interface Window {
-    /** Files the iOS share stub was handed, by name (see the share test). */
     __shared: string[];
   }
 }
@@ -674,8 +619,9 @@ test('the OCR text goes to the share sheet on the first tap in an iOS home-scree
   person: _person,
 }, testInfo) => {
   await digestsReady(request);
-  // The iOS home-screen app's surface, stubbed: navigator.standalone is set,
-  // and share records the file it was given instead of opening a sheet.
+  // why: the iOS home-screen app's surface is stubbed: navigator.standalone
+  // is set, and share records the file it was given instead of opening a
+  // sheet.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
     Object.defineProperty(window, '__shared', { value: [], configurable: true });
@@ -696,7 +642,8 @@ test('the OCR text goes to the share sheet on the first tap in an iOS home-scree
   await details.getByRole('button', { name: 'Run OCR' }).click();
   const text = details.getByRole('link', { name: 'Download the text' });
   await expect(text).toBeVisible();
-  // The first tap, straight after the link appears: the text was prefetched when it appeared.
+  // why: the first tap comes straight after the link appears; the text was
+  // prefetched when it appeared.
   await text.click();
   await expect.poll(() => page.evaluate(() => window.__shared)).toEqual(['scan-share.txt']);
   await shot(page, testInfo, 'ocr-text-share-first-tap');

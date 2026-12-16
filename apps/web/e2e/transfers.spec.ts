@@ -1,16 +1,12 @@
 /**
- * A stored file put into a code space's checkout in the background,
- * end to end on the real server (docs/streaming-uploads-design.md,
- * "Transfers"): a file uploaded in parts, a transfer started through the
- * space's route, the worker's handler — in the server's own process
- * here (lib/embedded-workers.ts) — opening it from the store and handing
- * it to the (stubbed) sandbox worker in pieces, and the checkout's tree
- * showing it. What only this shows is the whole path: route, queue,
- * handler, key, store and sandbox together — and then the list on the
- * Artifacts page, where one press each of Pause, Resume and Cancel
- * reaches the server and is drawn, at a desk's width and a phone's.
+ * why: what only this shows is the whole path on the real server
+ * (docs/streaming-uploads-design.md, "Transfers"): route, queue, handler,
+ * key, store and sandbox together, with the worker's handler in the
+ * server's own process (lib/embedded-workers.ts) and the sandbox worker
+ * stubbed. Then one press each of Pause, Resume and Cancel reaches the
+ * server and is drawn, at a desk's width and a phone's.
  *
- * What a press does to a transfer in each state is
+ * why: what a press does to a transfer in each state is
  * `lib/transfers/transfers.model.test.ts`'s; how the handler slices,
  * resumes, pauses and fails is
  * `apps/worker/src/handlers/file-transfers.test.ts`'s.
@@ -28,10 +24,9 @@ import { reviewShot } from './support/screens';
 
 const MIB = 1_048_576;
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-/** A file in the person's library, sent the way every screen sends one. */
 async function uploaded(request: APIRequestContext, name: string, content: Buffer) {
   const started = await request.post('/api/uploads', {
     data: { filename: name, contentType: 'text/plain', sizeBytes: content.byteLength, keep: true },
@@ -70,12 +65,11 @@ test('a stored file is put into a checkout in the background and shows in its tr
       llmModelId: modelId,
     });
     const chatId = chatIds[0];
-    // Past two of the megabyte chunks a file is sealed in.
+    // why: past two of the megabyte chunks a file is sealed in.
     const content = Buffer.from('renkei transfers\n'.repeat(Math.ceil((2.5 * MIB) / 17)));
     const artifactId = await uploaded(page.request, `ledger-${tag}.txt`, content);
     const transfersOf = `/api/code/spaces/${spaceId}/chats/${chatId}/transfers`;
 
-    // A path that leaves the checkout, and a file that is not theirs to read, start nothing.
     const outside = await page.request.post(transfersOf, {
       data: { artifactId, path: '../ledger.txt' },
     });
@@ -96,7 +90,6 @@ test('a stored file is put into a checkout in the background and shows in its tr
       destination: `data/ledger-${tag}.txt in Transfers space (${tag})`,
     });
 
-    // The worker moves it; the row says when it is there.
     await expect
       .poll(
         async () =>
@@ -105,7 +98,6 @@ test('a stored file is put into a checkout in the background and shows in its tr
       )
       .toMatchObject({ status: 'done', offsetBytes: content.byteLength, reason: null });
 
-    // The checkout holds it, whole.
     const tree = await page.request.get(
       `/api/code/spaces/${spaceId}/chats/${chatId}/tree?path=data`
     );
@@ -117,7 +109,6 @@ test('a stored file is put into a checkout in the background and shows in its tr
     expect(file.status()).toBe(200);
     expect((await file.json()).sizeBytes).toBe(content.byteLength);
 
-    // It is in the person's list; a finished one takes no more presses.
     const mine = await (await page.request.get('/api/transfers')).json();
     expect(mine.transfers.map((row: { id: string }) => row.id)).toContain(transfer.id);
     const late = await page.request.post(`/api/transfers/${transfer.id}`, {
@@ -130,7 +121,7 @@ test('a stored file is put into a checkout in the background and shows in its tr
     });
     expect(nonsense.status()).toBe(400);
 
-    // A transfer is its starter's alone: to anyone else it is not there.
+    // security: a transfer is its starter's alone. To anyone else it is not there.
     const other = await createPerson(request, { displayName: 'Somebody Else' });
     const elsewhere = await request.get(`/api/transfers/${transfer.id}`, {
       headers: other.headers,
@@ -139,9 +130,8 @@ test('a stored file is put into a checkout in the background and shows in its tr
     const theirs = await (await request.get('/api/transfers', { headers: other.headers })).json();
     expect(theirs.transfers).toEqual([]);
 
-    // ── The list on the Artifacts page: the finished one, and one that
-    //    cannot land (the stub's worker is "restarting" for this path),
-    //    paused, resumed and cancelled by its buttons ──
+    // why: this one cannot land, because the stub's worker is "restarting" for
+    // this path. It is there to be paused, resumed and cancelled by its buttons.
     const stuck = await page.request.post(transfersOf, {
       data: { artifactId, path: `worker-away/ledger-${tag}.txt` },
     });
@@ -171,7 +161,6 @@ test('a stored file is put into a checkout in the background and shows in its tr
     await expect(row.getByRole('button')).toHaveCount(0);
     expect(await statusOf()).toBe('cancelled');
 
-    // A phone's width: the list still fits the page.
     await page.setViewportSize({ width: 390, height: 844 });
     await expect(row.getByText('Cancelled', { exact: true })).toBeVisible();
     expect(
@@ -188,7 +177,6 @@ test('a stored file is put into a checkout in the background and shows in its tr
       ),
     });
 
-    // ── The space's own transfers sit above its file tree, in the chat ──
     await page.setViewportSize({ width: 1600, height: 900 });
     await page.goto(`/chat/${chatId}`);
     await hydrated(page);
@@ -213,14 +201,14 @@ test('a large file someone shared is copied in the background into a file of one
 }, testInfo) => {
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  // The largest upload is the organization's: raised past the direct
+  // why: the largest upload is the organization's: raised past the direct
   // limit and left there, written the same by whoever runs this.
   const raised = await page.request.put('/api/admin/org-settings', {
     data: { maxUploadBytes: 64 * MIB },
   });
   expect(raised.ok(), await raised.text()).toBe(true);
 
-  // A file a megabyte over what is copied while a person waits.
+  // why: a megabyte over what is copied while a person waits.
   const content = Buffer.alloc(21 * MIB, `renkei copy ${tag}\n`);
   const owner = await createPerson(request, { displayName: 'Olive Owner' });
   const started = await request.post('/api/uploads', {
@@ -252,7 +240,6 @@ test('a large file someone shared is copied in the background into a file of one
   });
   expect(shared.ok(), await shared.text()).toBe(true);
 
-  // The owner has it already; the person it is shared with gets a transfer, not a wait.
   const own = await request.post(`/api/chat/artifacts/${sourceId}/copy`, {
     headers: owner.headers,
     data: {},
@@ -275,7 +262,6 @@ test('a large file someone shared is copied in the background into a file of one
     )
     .toMatchObject({ status: 'done', offsetBytes: content.byteLength, reason: null });
 
-  // The copy is theirs, under its new name, and reads back as the bytes that went up.
   await page.goto(`/chat/artifacts?q=${encodeURIComponent(`mine-${tag}`)}`);
   await hydrated(page);
   const row = page
@@ -293,6 +279,6 @@ test('a large file someone shared is copied in the background into a file of one
   const served = await page.request.get(`/api/chat/attachments/${mine.id}`);
   expect(served.status()).toBe(200);
   expect((await served.body()).equals(content)).toBe(true);
-  // It is its owner's whatever becomes of the original.
+
   expect(mine.id).not.toBe(sourceId);
 });

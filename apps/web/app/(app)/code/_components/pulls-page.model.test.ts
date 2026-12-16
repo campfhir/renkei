@@ -1,9 +1,3 @@
-/**
- * The Pulls page's behaviour (pulls-page.model.ts). The browser spec
- * (space-pulls-commits.spec.ts) keeps the page rendering the rows, in
- * whichever layout fits the width.
- */
-
 import type { HostPullRequest } from '@/lib/code/repo-host';
 import {
   initialPulls,

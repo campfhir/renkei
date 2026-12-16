@@ -1,13 +1,10 @@
 /**
- * The organization's locked high-risk tools (@renkei/settings'
- * lockedHighRiskTools): read and replaced whole by the Settings page's
- * "Locked high-risk tools" card. Operators only.
+ * invariant: a locked tool is high risk for everyone whatever their own lists
+ * say: an agent batch holding one waits for a person, a code space's Auto
+ * mode asks before it, and no chat can be told to always allow it.
  *
- * A locked tool is high risk for everyone whatever their own lists say:
- * an agent batch holding one waits for a person, a code space's Auto
- * mode asks before it, and no chat can be told to always allow it. So the
- * write is audited with what was added and what was taken off, the same
- * way the settings route records the knobs it turns.
+ * why: so the write is audited with what was added and what was taken off,
+ * the same way the settings route records the knobs it turns.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -19,7 +16,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** A typo guard: the whole catalog is a few hundred act tools. */
+/** why: a typo guard: the whole catalog is a few hundred act tools. */
 const MAX_LOCKED = 2_000;
 
 export async function GET(): Promise<NextResponse> {

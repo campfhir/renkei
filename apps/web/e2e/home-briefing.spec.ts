@@ -1,16 +1,9 @@
 /**
- * Home: the briefing with the chat box docked under it.
+ * why: which face Home shows and what its lines say are home.model.test.ts's.
+ * Here is what only a browser shows.
  *
- * What only a browser shows: that the page draws a briefing the server
- * sent, that a message typed on Home ends up as the first message of a
- * real chat with its reply on the chat's own page (the one path end to
- * end: a press in, the right request out, the answer drawn), that Home is
- * the chat box alone for someone who turned their briefing off, and that
- * it fits a phone, and that the day's blocks open the day in full. Which face Home shows and what its lines say are
- * home.model.test.ts's.
- *
- * A briefing is written by a background job from the person's connectors,
- * so on real data Home shows its first-briefing state; the drawn one is
+ * why: a briefing is written by a background job from the person's connectors,
+ * so on real data Home shows its first-briefing state. The drawn one is
  * answered at the browser edge.
  */
 
@@ -20,7 +13,7 @@ import { LLM_STUB_REPLY } from './constants';
 import { hydrated } from './support/settle';
 import { addStubModel, removeModel } from './support/stub-model';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster takes an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const BRIEFING = {
@@ -67,7 +60,8 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
   try {
-    // The person's own chat model, so the new chat does not lean on the organization's default.
+    // why: the person's own chat model, so the new chat does not lean on the
+    // organization's default.
     const chosen = await page.request.patch('/api/preferences', {
       data: { chatModel: { modelId } },
     });
@@ -84,7 +78,7 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
     ).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Waiting on you' })).toBeVisible();
     await expect(main.getByRole('button', { name: 'Update my briefing now' })).toBeVisible();
-    // The day is blocks: one pressed opens the day in full, long names and all.
+
     await main.getByRole('button', { name: /^Quarterly planning review/ }).click();
     const day = page.getByRole('dialog', { name: 'Your day' });
     await expect(
@@ -97,7 +91,6 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
     await expect(day).toHaveCount(0);
     await expect(main.getByText('3 want a reply')).toBeVisible();
 
-    // A suggestion goes into the box; the person sends it.
     await main.getByRole('button', { name: 'Draft my reply to Grace' }).click();
     const box = main.getByRole('textbox', { name: 'Message' });
     await expect(box).toHaveValue('Draft my reply to Grace');
@@ -111,11 +104,11 @@ test('a message from Home opens a chat with the briefing behind it @smoke', asyn
       briefing: true,
     });
 
-    // From here on it is an ordinary chat: its own page, the message, the reply.
     await expect(page).toHaveURL(/\/chat\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('main').getByText('Draft my reply to Grace').first()).toBeVisible();
     await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible({ timeout: 30_000 });
-    // What the model was handed with the message is not the person's words.
+    // why: this is what the model was handed with the message, not the person's
+    // words.
     await expect(page.getByText('She asked twice and needs it before noon.')).toHaveCount(0);
   } finally {
     await page.request.patch('/api/preferences', { data: { chatModel: { modelId: null } } });
@@ -138,21 +131,18 @@ test('on a phone the suggestions wait until the person is in the chat box', asyn
     main.getByRole('heading', { name: 'Reply to Grace about the budget' })
   ).toBeVisible();
 
-  // Until the box is pressed into, the screen is the briefing's.
   const suggestion = main.getByRole('button', { name: 'Draft my reply to Grace' });
   await expect(suggestion).toBeHidden();
   const box = main.getByRole('textbox', { name: 'Message' });
   await box.click();
   await expect(suggestion).toBeVisible();
 
-  // Leaving the box for the page takes them away again; back in, they are back.
   await main.getByRole('heading', { name: 'Waiting on you' }).click();
   await expect(box).not.toBeFocused();
   await expect(suggestion).toBeHidden();
   await box.click();
   await expect(suggestion).toBeVisible();
 
-  // Pressed, it goes into the box, and the box is still where the person writes.
   await suggestion.click();
   await expect(box).toHaveValue('Draft my reply to Grace');
   await expect(box).toBeFocused();
@@ -186,7 +176,7 @@ test('before a first briefing Home says one is on its way, and fits a phone', as
   const main = page.getByRole('main');
   await expect(main.getByText('Your first briefing is on its way.')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Write it now' })).toBeVisible();
-  // Nothing is suggested, so nothing is said about it.
+
   await expect(main.getByText('Nothing suggested yet.')).toHaveCount(0);
   await expect(main.getByRole('textbox', { name: 'Message' })).toBeVisible();
   await expect(main.getByRole('button', { name: 'Send' })).toBeDisabled();

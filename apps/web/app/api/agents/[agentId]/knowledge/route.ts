@@ -1,11 +1,11 @@
 /**
- * An agent's knowledge notes — the owner or a grantee through an unexpired
- * access grant (someone else's agentId is a 404, the item-route rule). GET
- * lists them; POST creates one, embedded synchronously so the agent's very
- * next run carries it. Creation needs the org's embedding provider AND the
- * OWNER's recorded email (the note ref's owner prefix — the owner's runs
- * read the notes, whoever wrote them) — each absence is named, not lumped
- * into a 500.
+ * security: the owner or a grantee through an unexpired access grant; someone
+ * else's agentId is a 404, the item-route rule.
+ *
+ * why: a note is embedded synchronously so the agent's very next run carries
+ * it. Creation needs the org's embedding provider and the owner's recorded
+ * email (the note ref's owner prefix: the owner's runs read the notes,
+ * whoever wrote them). Each absence is named, not lumped into a 500.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

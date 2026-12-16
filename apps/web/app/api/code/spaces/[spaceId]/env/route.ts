@@ -1,14 +1,11 @@
 /**
- * The space's environment — the variables its commands run with. GET
- * lists names and dates (any member). PUT replaces the whole set from
- * the text of a `.env` file (editors): the text is parsed here, the
- * pairs go to the sandbox worker once, the worker seals them, and this
- * process keeps and echoes nothing but the names. DELETE removes one
- * variable by name (editors).
+ * security: PUT's text is parsed here, the pairs go to the sandbox worker
+ * once, the worker seals them, and this process keeps and echoes nothing but
+ * the names.
  *
- * Deliberately NOT an MCP tool: the model may list the names, and the
- * worker puts the values in a command's environment, but supplying them
- * is a person's gesture, made here with their own session.
+ * why: deliberately not an MCP tool. The model may list the names, and the
+ * worker puts the values in a command's environment, but supplying them is a
+ * person's gesture, made here with their own session.
  */
 
 import type { NextRequest } from 'next/server';
@@ -39,7 +36,7 @@ async function spaceFor(request: NextRequest, spaceId: string, edit: boolean) {
     };
   }
   const space = await getSpaceRow(spaceId);
-  // A local code space has no environment here: its commands run on the person's machine.
+  // why: a local code space has no environment here: its commands run on the person's machine.
   if (!space || space.kind !== 'code' || space.local) {
     return { ok: false as const, response: jsonError(404, 'not-found', 'No such space') };
   }

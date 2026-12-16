@@ -1,10 +1,6 @@
 /**
- * Archiving a card: whether it keeps occupying the feed, as opposed to the
- * decision route, which is about what happens to the suggestion. Only a
- * decided card can be archived — a `suggested` card must be dismissed or
- * approved first, so nothing leaves the feed undecided. Dismissal archives
- * in the same stroke over in the decision route; this route covers the
- * rest (executed/failed cards) and un-archiving from the history view.
+ * invariant: only a decided card can be archived. A `suggested` card must
+ * be dismissed or approved first, so nothing leaves the feed undecided.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,9 +23,9 @@ export async function POST(
 
   const store = getDataStore().actionableItems;
 
-  // Same visibility rule as the feed: a caller may archive only a tenant-wide
-  // card (no owner) or their own. Without the owner predicate a signed-in user
-  // could archive another user's private card by id.
+  // security: same visibility rule as the feed: a caller may archive only a
+  // tenant-wide card (no owner) or their own. Without the owner predicate a
+  // signed-in user could archive another user's private card by id.
   const found = await wrapAsync(
     () => store.findVisible(session.subject, itemId),
     'DB_ERROR' as const
@@ -76,8 +72,8 @@ export async function DELETE(
     return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
   }
 
-  // Owner-scoped like the feed and the archive POST: a private card owned by
-  // another user does not match, so it cannot be unarchived by id.
+  // security: owner-scoped like the feed and the archive POST: a private card
+  // owned by another user does not match, so it cannot be unarchived by id.
   const result = await wrapAsync(
     () => getDataStore().actionableItems.unarchive(session.subject, itemId),
     'DB_ERROR' as const

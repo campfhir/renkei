@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * The form a prompt's variables open: one control per variable (radio
- * buttons, checkboxes, text, long text, number, date), drawn by the same
- * form an agent's question uses. Insert puts the filled-in prompt in the
- * message box; it does not send, so it can still be read and changed.
+ * why: Insert puts the filled-in prompt in the message box and does not
+ * send, so it can still be read and changed.
  */
 
 import { useReducer } from 'react';
@@ -30,7 +28,7 @@ export default function PromptFormDialog({
   title: string;
   variables: PromptVariables;
   onInsert: (text: string) => void;
-  /** Put the template in the box as written, for the assistant to ask the questions. */
+  /** invariant: puts the template in the box as written, for the assistant to ask the questions. */
   onAskInChat: () => void;
   onClose: () => void;
 }) {
@@ -49,7 +47,7 @@ export default function PromptFormDialog({
   return (
     <Modal title={title} onClose={onClose}>
       <form
-        // The marks under the fields are the check's (the same one an agent's question
+        // why: the marks under the fields are the check's (the same one an agent's question
         // uses); the browser's own popup would answer first, in different words.
         noValidate
         onSubmit={(event) => {

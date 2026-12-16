@@ -5,11 +5,6 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import BlocksList from './blocks-list';
 import { buttonClass } from '@renkei/ui';
 
-/**
- * The organization's CI building blocks (lib/ci/blocks.ts): the steps code
- * spaces build pipelines from, each written once and rendered for
- * Bitbucket Pipelines or GitHub Actions. Operators only.
- */
 export default async function AdminCiBlocksPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) redirect('/admin');
   return (

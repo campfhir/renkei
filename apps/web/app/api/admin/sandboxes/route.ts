@@ -1,8 +1,6 @@
 /**
- * Org-admin configuration of where the organization's sandboxes are made
- * — an Azure Container Apps sandbox group or a Docker engine — and what
- * each is started with. GET reports the settings and which secrets are
- * stored; no secret's value ever leaves the server.
+ * security: GET reports the settings and which secrets are stored; no
+ * secret's value ever leaves the server.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -52,7 +50,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     action: 'sandboxes.configured',
     targetKind: 'settings',
     targetLabel: 'sandboxes',
-    // Where sandboxes are made and the names of what they are started with — never a value.
+    // security: where sandboxes are made and the names of what they are
+    // started with, never a value.
     details: {
       enabled: input.enabled,
       provider: settings.provider,

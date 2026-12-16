@@ -1,23 +1,17 @@
 /**
- * Start an OnBase Administration user-grant flow: "let Renkei configure
- * document types and keyword types on my organization's OnBase, as me."
- * A near-duplicate of ../../onbase/authorize/route.ts rather
- * than a shared implementation, because it really is a separate Hyland
- * OAuth client — see lib/onbase-app.ts's header for why the two connectors
- * are not merged.
+ * why: a near-duplicate of ../../onbase/authorize/route.ts rather than a shared
+ * implementation, because it is a separate Hyland OAuth client
+ * (lib/onbase-app.ts's header says why the two connectors are not merged).
  *
- * Authorization Code with PKCE (S256) against the customer's own Hyland
- * IdP — same grant type as the Document connector, and the same two
- * departures from the SaaS authorize routes: the authorization endpoint
- * comes from live OIDC discovery through the OnBase worker, and the flow
- * carries a PKCE code_verifier on the single-use state row (the shared
- * callback presents it at the token endpoint). The USER'S BROWSER can
- * reach the IdP — it lives on the same network — so the redirect works
- * even though this server could never fetch that URL itself.
+ * vendor: the authorization endpoint comes from live OIDC discovery through the
+ * OnBase worker. The user's browser can reach the customer's Hyland IdP, which
+ * lives on the same network, so the redirect works even though this server
+ * could never fetch that URL itself. The IdP exposes one opaque API scope (the
+ * configured scope name), plus openid for identity and offline_access for a
+ * refresh token, so there is no scope picker.
  *
- * There is no scope picker: the IdP exposes one opaque API scope (the
- * configured scope name), plus openid for identity and offline_access for
- * a refresh token.
+ * invariant: the PKCE code_verifier rides the single-use state row, and the
+ * shared callback presents it at the token endpoint.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -32,8 +26,8 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // The resulting grant is bound to whoever completes this flow, so the
-  // caller must already be signed in.
+  // security: the resulting grant is bound to whoever completes this flow, so
+  // the caller must already be signed in.
   const session = await getSessionFromRequest(request);
   if (!session) {
     return NextResponse.json(
@@ -65,9 +59,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // Live discovery through the worker — no cached endpoint in settings, so
-  // a stale URL cannot outlive the IdP that issued it. The worker holds its
-  // own short cache.
+  // why: live discovery through the worker, with no cached endpoint in
+  // settings, so a stale URL cannot outlive the IdP that issued it. The worker
+  // holds its own short cache.
   const discovered = await obDiscover({ connector: ONBASE_ADMIN_CONNECTOR });
   if (!discovered.ok) {
     const failure = onbaseClientFailure(discovered.err);
@@ -92,8 +86,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // PKCE (RFC 7636): S256 challenge derived from a 32-byte verifier. The
-  // verifier survives the redirect on the state row, never in the URL.
+  // security: PKCE (RFC 7636), an S256 challenge derived from a 32-byte
+  // verifier. The verifier survives the redirect on the state row, never in the
+  // URL.
   const codeVerifier = randomBytes(32).toString('base64url');
   const codeChallenge = createHash('sha256').update(codeVerifier).digest('base64url');
   const scopes = onbaseAuthorizeScopes(app);
@@ -119,6 +114,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   authUrl.searchParams.append('code_challenge', codeChallenge);
   authUrl.searchParams.append('code_challenge_method', 'S256');
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

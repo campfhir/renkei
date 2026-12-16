@@ -1,10 +1,7 @@
 'use client';
 
 /**
- * The dialog a project manager chooses the project's SharePoint folder
- * in: sites by name, a site's libraries, then folders as deep as wanted.
- * What each step asks and what "Keep files here" sends is
- * folder-picker.model.ts's; SharePoint shows them only what they may open.
+ * vendor: SharePoint shows a person only what they may open.
  */
 
 import { useEffect, useReducer } from 'react';
@@ -36,7 +33,7 @@ export default function FolderPicker({
 }: {
   projectId: string;
   busy: boolean;
-  /** Why the folder chosen last was not taken; null when nothing was refused. */
+  /** invariant: why the folder chosen last was not taken; null when nothing was refused. */
   refusal: string | null;
   onChoose: (call: Call) => void;
   onClose: () => void;

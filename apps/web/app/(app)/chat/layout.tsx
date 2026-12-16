@@ -5,16 +5,10 @@ import { signInUrl } from '@/lib/sign-in-url';
 import ChatFrame from './_components/chat-frame';
 
 /**
- * The chat pages' frame: the page fills the main column edge to edge, its
- * title bar directly under the top bar (the app menu beside it carries
- * the chat list, loaded by the tenant layout). Signed-out
- * visitors go to sign-in from here; every page under it still checks the
- * session for itself, since a layout check does not re-run on partial
- * navigations.
+ * vendor: a layout's check does not re-run on partial navigations, so every
+ * page under this one still checks the session for itself.
  */
-export default async function ChatLayout({ children }: {
-  children: ReactNode;
-}) {
+export default async function ChatLayout({ children }: { children: ReactNode }) {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/chat`));
   return (

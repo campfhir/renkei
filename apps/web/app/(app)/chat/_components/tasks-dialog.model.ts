@@ -1,14 +1,6 @@
 /**
- * The chat's tasks dialog, opened from the title bar's More menu, with no
- * React: what it shows while the list loads and after, how the list is
- * grouped — what is under way first (in progress, then waiting and
- * blocked, then to do), then what has finished in the order it finished —
- * the Markdown view, what the person may do to a task (complete it once
- * its subtasks are done, cancel it, delete it), what an answer or a
- * refusal leaves on screen, and when the dialog keeps asking again.
- * tasks-dialog.tsx renders from this and makes the calls. The rules of
- * the list itself are lib/chat/tasks/graph.ts's, shared with the server.
- * Tested in tasks-dialog.model.test.ts.
+ * invariant: the rules of the list itself are lib/chat/tasks/graph.ts's,
+ * shared with the server.
  */
 
 import {
@@ -30,11 +22,11 @@ export interface TasksDialogState {
   tasks: ChatTaskView[];
   wait: TaskWaitView | null;
   view: 'list' | 'markdown';
-  /** The action on its way, so its buttons wait; one at a time. */
+  /** invariant: one action at a time; while it is on its way its buttons wait. */
   pending: { taskId: string; action: TaskAction } | null;
-  /** A load that failed, or an action the server refused, in its words. */
+
   error: string | null;
-  /** The Markdown was just copied: the button says so. */
+
   copied: boolean;
 }
 
@@ -43,7 +35,6 @@ export type TasksDialogAction =
   | { type: 'loadFailed'; message: string }
   | { type: 'viewChosen'; view: 'list' | 'markdown' }
   | { type: 'actionStarted'; taskId: string; action: TaskAction }
-  /** The server's list after the action. */
   | { type: 'actionDone'; tasks: ChatTaskView[] }
   | { type: 'actionFailed'; message: string }
   | { type: 'copied' }
@@ -67,10 +58,10 @@ export function tasksDialogReducer(
 ): TasksDialogState {
   switch (action.type) {
     case 'loaded':
-      // A poll landing while an action is on its way keeps the action's buttons waiting.
+      // invariant: a poll landing while an action is on its way keeps the action's buttons waiting.
       return { ...state, phase: 'ready', tasks: action.tasks, wait: action.wait, error: null };
     case 'loadFailed':
-      // A failed poll after a good load keeps the list on screen.
+      // why: a failed poll after a good load keeps the list on screen.
       return state.phase === 'ready' ? state : { ...state, phase: 'failed', error: action.message };
     case 'viewChosen':
       return { ...state, view: action.view, copied: false };
@@ -97,10 +88,9 @@ export interface TaskSection {
 const byNumber = (a: ChatTaskView, b: ChatTaskView) => a.number - b.number;
 
 /**
- * The list as the dialog groups it: In progress, Waiting (held up, or
- * blocked on a dependency), To do — each by number — then Finished,
- * chronologically by when each finished (ties by number). Empty groups
- * are left out.
+ * invariant: In progress, Waiting (held up, or blocked on a dependency)
+ * and To do are each by number; Finished is chronological by when each
+ * finished (ties by number).
  */
 export function taskSections(tasks: readonly ChatTaskView[]): TaskSection[] {
   const of = (states: TaskDisplayState[]) =>
@@ -120,14 +110,13 @@ export function taskSections(tasks: readonly ChatTaskView[]): TaskSection[] {
   return sections.filter((section) => section.tasks.length > 0);
 }
 
-/** "2 of 5 completed" — the dialog's summary line. */
+/** example: "2 of 5 completed". */
 export function taskSummary(tasks: readonly ChatTaskView[]): string {
   if (tasks.length === 0) return 'No tasks yet';
   const done = tasks.filter((task) => task.status === 'completed').length;
   return `${done} of ${tasks.length} completed`;
 }
 
-/** What the person may do to this task, in the order the buttons show. */
 export function taskActions(
   task: ChatTaskView,
   tasks: readonly ChatTaskView[],
@@ -139,12 +128,11 @@ export function taskActions(
   return [...(openBelow ? [] : (['complete'] as const)), 'cancel', 'delete'];
 }
 
-/** Whether this task's buttons wait on an action in flight (any action holds every button). */
+/** invariant: any action in flight holds every button. */
 export function actionBusy(state: TasksDialogState): boolean {
   return state.pending !== null;
 }
 
-/** The short facts beside a task's title: its parent, and what it waits on. */
 export function taskFacts(task: ChatTaskView, tasks: readonly ChatTaskView[]): string[] {
   const parent = task.parentId ? tasks.find((t) => t.id === task.parentId) : null;
   const deps = tasks.filter((t) => task.dependsOn.includes(t.id)).sort(byNumber);
@@ -157,7 +145,7 @@ export function taskFacts(task: ChatTaskView, tasks: readonly ChatTaskView[]): s
   ];
 }
 
-/** What the chat is suspended on, in words: "all of #2, #3", or null when it is not. */
+/** example: "all of #2, #3"; null when the chat is not suspended. */
 export function waitSummary(state: TasksDialogState): string | null {
   const { wait } = state;
   if (!wait) return null;
@@ -166,12 +154,12 @@ export function waitSummary(state: TasksDialogState): string | null {
   return `${wait.mode === 'all' ? 'all of' : 'any of'} ${watched.map(taskRef).join(', ')}`;
 }
 
-/** Whether the chat is asleep: suspended on the clock alone (chat_sleep), watching no task. */
+/** invariant: asleep means suspended on the clock alone (chat_sleep), watching no task. */
 export function sleeping(state: TasksDialogState): boolean {
   return state.wait !== null && isSleep(state.wait);
 }
 
-/** Keep asking while something can still change without the person: work under way, or a wait. */
+/** why: keep asking while something can still change without the person: work under way, or a wait. */
 export function shouldPoll(state: TasksDialogState): boolean {
   if (state.phase !== 'ready') return false;
   return (

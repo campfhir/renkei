@@ -1,16 +1,16 @@
 'use server';
 
 /**
- * Self-service semantic search over the knowledge store — the human-facing
- * twin of the `search_knowledge` MCP tool, so anyone can see what Renkei
- * has indexed for them without going through an LLM client.
+ * why: the human-facing twin of the `search_knowledge` MCP tool, so anyone
+ * can see what Renkei has indexed for them without going through an LLM
+ * client.
  *
- * "For them" is the entire point: the searching identity is resolved from
- * the session cookie server-side, never taken from the client, and every
- * candidate still passes through the same live ACL gate `search_knowledge`
- * uses (buildKnowledgeVerifiers) — a WebEx chunk is returned only if this
- * signed-in user is actually in that room right now. There is no way to
- * search "as" anyone else from this page.
+ * security: the searching identity is resolved from the session cookie
+ * server-side, never taken from the client, and every candidate still
+ * passes through the same live ACL gate `search_knowledge` uses
+ * (buildKnowledgeVerifiers). A WebEx chunk is returned only if this
+ * signed-in user is in that room right now. There must be no way to search
+ * "as" anyone else from this page.
  */
 
 import { memberScopesFor } from '@/lib/knowledge-sources';
@@ -43,13 +43,9 @@ function toPageHit(hit: KnowledgeHit, maxDistance: number | null): KnowledgeSear
 }
 
 /**
- * Search the caller's own view of the knowledge store.
- *
- * Reachable by direct POST, not just through the UI, so the session — and
- * with it the identity the ACL gate verifies against — is resolved here on
- * every call. `tenantId` arriving from the client is safe because the
- * session cookie is per-tenant: it only names which cookie to read, and
- * produces no session for a tenant the caller has not signed into.
+ * security: reachable by direct POST, not just through the UI, so the
+ * session, and with it the identity the ACL gate verifies against, is
+ * resolved here on every call.
  */
 export async function searchMyKnowledge(
   query: string,
@@ -62,30 +58,29 @@ export async function searchMyKnowledge(
   }
 
   const trimmedQuery = query.trim();
-  // `key:value` narrows metadata; bare words search the vector. The parser
-  // is bored-logs' — the same syntax the activity log takes — so what a
-  // person already knows from filtering logs works here unchanged.
+  // why: the parser is bored-logs', the same syntax the activity log takes,
+  // so what a person already knows from filtering logs works here unchanged:
+  // `key:value` narrows metadata, bare words search the vector.
   const parsed = trimmedQuery ? parseLogQueryExpr(trimmedQuery) : null;
   const {
     terms,
     filter: metadataFilter,
     unsupported,
   } = parsed && parsed.ok ? splitQuery(parsed.val) : { terms: [], filter: null, unsupported: null };
-  // What is left after the filters are lifted out is what the embedder sees.
-  // A query of ONLY filters ("reporter:Evan") has nothing to be semantically
-  // similar to, so it browses the newest matching rows instead of embedding
-  // an empty string.
+  // why: a query of ONLY filters ("reporter:Evan") has nothing to be
+  // semantically similar to, so it browses the newest matching rows instead
+  // of embedding an empty string.
   const semanticQuery = parsed && parsed.ok ? terms.join(' ').trim() : trimmedQuery;
   const clampedK = Math.min(Math.max(Math.trunc(k) || DEFAULT_K, MIN_K), MAX_K);
 
-  // A query that cannot be answered as written is said so, not approximated:
+  // why: a query that cannot be answered as written is said so, not approximated:
   // a smaller answer that looks right is worse than a clear refusal.
   if (unsupported) {
     return { hits: [], elided: 0, error: unsupported };
   }
 
-  // No recorded email = nothing can be verified = nothing is disclosed —
-  // the same fail-closed rule search_knowledge enforces.
+  // security: no recorded email means nothing can be verified, so nothing is
+  // disclosed. The same fail-closed rule search_knowledge enforces.
   const emailResult = await getIdentityEmail(session.subject);
   const userEmail = emailResult.ok ? emailResult.val : null;
   if (!userEmail) {
@@ -98,19 +93,19 @@ export async function searchMyKnowledge(
     };
   }
 
-  // Source names map to provider/kind pairs in one place (the MCP tool's
+  // why: source names map to provider/kind pairs in one place (the MCP tool's
   // module) so this page and the tool can never drift apart on what a
   // source name means.
   const sourceFilters = sourceFiltersFor(filters.sources ?? []);
   const verifiers = await buildKnowledgeVerifiers();
-  // Jira, Confluence and SharePoint are found source by source: only the
-  // ones this person added on the Sources tab.
+  // invariant: Jira, Confluence and SharePoint are found source by source,
+  // only the ones this person added on the Sources tab.
   const memberScopes = await memberScopesFor(session.subject);
 
-  // No query yet: show the newest indexed items instead of an empty page,
-  // so the filters double as a browser ("top 20 tasks", "top 20 WebEx").
-  // This path needs no embedder, so browsing still works for an org that
-  // has not configured one.
+  // why: with no query the newest indexed items show instead of an empty
+  // page, so the filters double as a browser ("top 20 tasks", "top 20
+  // WebEx"). This path needs no embedder, so browsing still works for an org
+  // that has not configured one.
   if (!semanticQuery) {
     const recent = await listRecentKnowledge({
       log: logger,
@@ -160,8 +155,8 @@ export async function searchMyKnowledge(
     query: semanticQuery,
     k: clampedK,
     embedder: knowledge.embedder,
-    // Asked for the weaker matches too: nothing is cut at the cutoff, and
-    // each is still graded against it, so they read as weak.
+    // why: when the weaker matches are asked for too, nothing is cut at the
+    // cutoff, and each is still graded against it, so they read as weak.
     maxDistance: filters.weak ? null : knowledge.maxDistance,
     verifiers,
     memberScopes,
@@ -192,8 +187,8 @@ export async function searchMyKnowledge(
 
   return {
     hits: searched.val.hits.map((hit) => toPageHit(hit, knowledge.maxDistance)),
-    // Refused matches reach the browser as "some", never a count; the
-    // timed-out ones stay counted (an operational fact, not a measure of
+    // security: refused matches reach the browser as "some", never a count.
+    // The timed-out ones stay counted (an operational fact, not a measure of
     // restricted content).
     elided: withheldForBrowser(searched.val.elided, searched.val.unverified),
     unverified: searched.val.unverified,
@@ -202,7 +197,6 @@ export async function searchMyKnowledge(
   };
 }
 
-/** `elided` for the browser: any refusals collapse to one, timed-out matches keep their count. */
 function withheldForBrowser(elided: number, unverified: number): number {
   const timedOut = Math.min(Math.max(unverified, 0), elided);
   return (elided - timedOut > 0 ? 1 : 0) + timedOut;

@@ -5,11 +5,7 @@ import { resolveResourceAccess } from '@/lib/chat/access';
 import { getSpaceRow } from '@/lib/chat/spaces';
 import PullsPage from '../../_components/pulls-page';
 
-/**
- * A code space's open pull requests, on a page of its own so the
- * space page stays a summary — works for either host, through
- * lib/code/repo-host.ts.
- */
+/** why: a page of its own so the space page stays a summary. */
 export default async function CodeSpacePullsPage({
   params,
 }: {

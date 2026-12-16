@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * The organization's connector accounts, for an admin: the list by
- * product, and the dialog that adds one or changes one. What the page
- * does is accounts.model.ts; this makes the calls and draws it.
- */
-
 import { useId, useReducer } from 'react';
 import ChipListInput, { type ChipOption } from '@/components/chip-list-input';
 import Modal from '@/components/modal';
@@ -33,7 +27,6 @@ import {
   type SalesforceOrgChoice,
 } from './accounts.model';
 
-/** One question with a handful of answers, each with a line saying what it means. */
 function Choices<T extends string>({
   legend,
   choices,
@@ -82,7 +75,6 @@ function AccountDialog({
   onSave,
 }: {
   dialog: DialogState;
-  /** What saving will sign out, when the ceiling changes on a signed-in SharePoint account. */
   signOutNote: string | null;
   people: Person[];
   orgs: SalesforceOrgChoice[];
@@ -91,7 +83,6 @@ function AccountDialog({
 }) {
   const words = dialogWords(dialog);
 
-  /** The organization's people matching what was typed, as the picker's options. */
   async function loadPeople(query: string): Promise<ChipOption[]> {
     const wanted = query.trim().toLowerCase();
     return people
@@ -234,7 +225,6 @@ function AccountDialog({
   );
 }
 
-/** One account: its name, what it is, whether it is signed in, and the presses. */
 function AccountRow({
   account,
   people,
@@ -304,9 +294,8 @@ export default function AccountsClient({
 }: {
   initialAccounts: Account[];
   people: Person[];
-  /** The organization's Salesforce orgs: an account of Salesforce is an account of one. */
   orgs: SalesforceOrgChoice[];
-  /** Why the product sent the admin back without signing in, when it did. */
+  /** invariant: why the product sent the admin back without signing in; null when it did not. */
   problem: string | null;
 }) {
   const [state, dispatch] = useReducer(reducer, initialAccounts, init);

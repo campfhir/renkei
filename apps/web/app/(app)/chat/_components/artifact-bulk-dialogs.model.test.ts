@@ -1,10 +1,10 @@
 /**
- * Acting on several library files at once (artifact-bulk-dialogs.model.ts),
- * as the person ticking them would describe it. artifacts.spec.ts walked
- * "several files ticked, deleted with the impact warned, or added to a
- * space" by pressing; the rules are here. Confirming sends one request
- * the server takes as a job (lib/chat/artifact-bulk-job.test.ts), so the
- * dialog only waits for it to be taken.
+ * why: artifacts.spec.ts walked "several files ticked, deleted with the
+ * impact warned, or added to a space" by pressing; the rules are here.
+ *
+ * invariant: confirming sends one request the server takes as a job
+ * (lib/chat/artifact-bulk-job.test.ts), so the dialog only waits for it to
+ * be taken.
  */
 
 import type { ArtifactImpact, LibraryItem } from '@/lib/chat/artifact-library';
@@ -112,7 +112,7 @@ describe('delete several', () => {
     const view = bulkDeleteView(initialBulkDelete, [owned, shared]);
     expect(view.loading).toBe(true);
     expect(view.disabled).toBe(true);
-    // Only shared files: nothing to work out.
+    // why: only shared files, so there is nothing to work out.
     expect(bulkDeleteView(initialBulkDelete, [shared]).loading).toBe(false);
   });
 

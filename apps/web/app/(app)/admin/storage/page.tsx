@@ -5,9 +5,8 @@ import { readStorage } from '@/lib/storage-admin';
 import StorageForm from './storage-form';
 
 /**
- * Where the organization's files live: the Azure Blob account that holds
- * chat uploads and the files tools produce. Without one, uploads are off
- * and the model is told not to produce files.
+ * invariant: without a storage account, uploads are off and the model is told
+ * not to produce files.
  */
 export default async function StoragePage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

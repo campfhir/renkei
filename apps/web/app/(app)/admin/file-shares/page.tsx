@@ -3,13 +3,6 @@ import { redirect } from 'next/navigation';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import ShareList from './share-list';
 
-/**
- * Org file shares (SMB/SFTP) — the registry. Each share is a host plus a
- * service credential plus a per-user ACL, and each row here links to its
- * own management page (origin, credentials, who may see it, path rules).
- * Renkei is the ACL authority for these: nobody sees a share without a
- * grant, whatever the file server itself would allow.
- */
 export default async function AdminFileSharesPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {
     redirect(`/admin`);

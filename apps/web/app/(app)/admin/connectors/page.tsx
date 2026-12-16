@@ -8,14 +8,13 @@ import { CONNECTOR_DEFINITIONS } from '@/lib/connectors/definitions';
 import ConnectorList, { type ConnectorRow } from './connector-list';
 
 /**
- * Org-admin provisioning of connectors (RENKEI.md Decision #13), as a
- * catalog: every connector the code knows, searchable and grouped, each
- * with its status and a page of its own. The forms used to stack on this
- * page in one long scroll; with a dozen of them, reaching the one that
- * matters meant scrolling past the eleven that did not.
+ * why: a catalog with a page per connector (RENKEI.md Decision #13). The
+ * forms used to stack on this page in one long scroll; with a dozen of them,
+ * reaching the one that matters meant scrolling past the eleven that did
+ * not.
  *
- * What is shown here is presence and state only — a config row exists, it
- * is enabled, the org switched its tools off. Secrets never reach this page.
+ * security: presence and state only (a config row exists, it is enabled, the
+ * org switched its tools off). Secrets never reach this page.
  */
 export default async function AdminConnectorsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

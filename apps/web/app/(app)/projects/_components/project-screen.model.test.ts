@@ -408,8 +408,6 @@ describe('a press with no form', () => {
   });
 });
 
-// ——— sign-off ———
-
 describe('handing in and signing off', () => {
   const handedIn: DeliverableView = { ...flow, status: 'in_review' };
   const withWork = (myRole: ProjectRole, work: DeliverableView): ProjectView => {
@@ -476,8 +474,6 @@ describe('handing in and signing off', () => {
     ]);
   });
 });
-
-// ——— the charter ———
 
 describe('the charter', () => {
   const version = (over: Partial<CharterView>): CharterView => ({

@@ -1,21 +1,18 @@
 /**
- * One person's notification feed, and marking it read.
+ * security: strictly the caller's own rows. The scoping is structural: the
+ * query is keyed by `session.subject`, and no parameter can name a subject.
+ * Somebody else's notification is not forbidden, it is invisible.
  *
- * Strictly the caller's own rows. The scoping is structural, the way every
- * tenant route here does it: the query is keyed by `tenant_id` AND
- * `session.subject`, and no parameter can name a subject. Somebody else's
- * notification is not forbidden, it is invisible.
+ * why: the GET is shaped for polling: `since` is a cursor, and the answer in
+ * the overwhelmingly common case is an empty list plus a count. `serverTime`
+ * comes back so the poller advances its cursor by our clock. A browser running
+ * a few minutes fast would otherwise skip rows for good, and one running slow
+ * would replay them.
  *
- * The GET is shaped for polling: `since` is a cursor, and the answer in the
- * overwhelmingly common case is an empty list plus a count. `serverTime`
- * comes back so the poller advances its cursor by OUR clock — a browser
- * running a few minutes fast would otherwise skip rows for good, and one
- * running slow would replay them.
- *
- * The same GET also serves the notifications page's "Show more": `before`
+ * invariant: the same GET serves the notifications page's "Show more": `before`
  * pages backward past the page's own PAGE_SIZE. MAX_LIMIT matches that
- * PAGE_SIZE (apps/web/app/(app)/notifications/page.tsx) so one click loads
- * one full page rather than several partial ones.
+ * PAGE_SIZE (apps/web/app/(app)/notifications/page.tsx) so one click loads one
+ * full page rather than several partial ones.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -42,9 +39,9 @@ export interface NotificationView {
   agentName: string | null;
   runId: string | null;
   /**
-   * Structured facts about the thing the row is about — a batch job's
-   * counts and status (lib/notifications/batch-meta.ts). Null for the
-   * agent-run and act kinds.
+   * invariant: structured facts about the thing the row is about, such as a
+   * batch job's counts and status (lib/notifications/batch-meta.ts). Null for
+   * the agent-run and act kinds.
    */
   meta: unknown;
   readAt: string | null;
@@ -58,14 +55,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const search = request.nextUrl.searchParams;
   const sinceRaw = search.get('since');
   const since = sinceRaw ? new Date(sinceRaw) : null;
-  // A malformed cursor is treated as no cursor rather than as an error: the
-  // poller would otherwise get stuck on it forever, one 400 at a time.
+  // why: a malformed cursor is treated as no cursor rather than as an error.
+  // The poller would otherwise get stuck on it forever, one 400 at a time.
   const validSince = since && !Number.isNaN(since.getTime()) ? since : null;
 
-  // `before` is the notifications PAGE's cursor, not the poller's: "Show
-  // more" pages backward in time past PAGE_SIZE, the mirror image of
-  // `since` paging forward. The two are never sent together in practice,
-  // but nothing stops them combining if they ever were.
+  // invariant: `before` is the notifications page's cursor, not the poller's:
+  // "Show more" pages backward in time past PAGE_SIZE, the mirror image of
+  // `since` paging forward. The two are never sent together in practice, but
+  // nothing stops them combining.
   const beforeRaw = search.get('before');
   const before = beforeRaw ? new Date(beforeRaw) : null;
   const validBefore = before && !Number.isNaN(before.getTime()) ? before : null;
@@ -86,7 +83,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           unreadOnly: search.get('unreadOnly') === 'true',
         }),
         store.countUnread(session.subject),
-        // What is waiting on their OK: the bell counts it beside what is unread.
+        // why: the bell counts what is waiting on their OK beside what is
+        // unread.
         waitingTitles(session.subject),
       ]),
     'DB_ERROR' as const
@@ -131,9 +129,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Mark some or all of the caller's notifications read — or, with
- * `unread: true`, back to unread (the feed menu's "keep this one in my
- * face" action).
+ * invariant: `unread: true` marks them back to unread, the feed menu's "keep
+ * this one in my face" action.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
@@ -152,8 +149,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
   const toUnread = payload.unread === true;
 
-  // The store keys every change by the session's subject, so a borrowed
-  // id from someone else's feed updates nothing.
+  // security: the store keys every change by the session's subject, so a
+  // borrowed id from someone else's feed updates nothing.
   const marked = await wrapAsync(
     () =>
       getDataStore().notifications.mark(session.subject, ids ? { ids } : { all: true }, {
@@ -178,11 +175,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * Delete some or all of the caller's notifications — the UI's dismiss.
+ * why: a hard delete on purpose. Rows are an ephemeral feed the retention sweep
+ * already deletes wholesale, so a tombstone would outlive its point.
  *
- * A hard delete on purpose: rows are an ephemeral feed the retention sweep
- * already deletes wholesale, so a tombstone would outlive its point. The
- * same structural scoping as the POST — a borrowed id deletes nothing.
+ * security: the same structural scoping as the POST: a borrowed id deletes
+ * nothing.
  */
 export async function DELETE(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);

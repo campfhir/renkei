@@ -22,9 +22,8 @@ import { listSalesforceConnectors } from '@/lib/salesforce-app';
 import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 
 /**
- * One connector's page: its credentials form, and the org-wide switches
- * for the capabilities it provisions. Addressable — /admin/connectors/zoom
- * is a link somebody can be sent — which is what the catalog list is for.
+ * why: a page of its own is addressable: /admin/connectors/zoom is a link
+ * somebody can be sent, which is what the catalog list is for.
  */
 export default async function AdminConnectorPage({
   params,
@@ -48,21 +47,24 @@ export default async function AdminConnectorPage({
     observedIdpGroups('', 10_000),
     getTenantOidcClaims(),
   ]);
-  // null: no groups claim is configured, so nobody is in any group and a
-  // restricted audience closes the connector to everyone. The control says so.
+  // invariant: null means no groups claim is configured, so nobody is in any
+  // group and a restricted audience closes the connector to everyone. The
+  // control says so.
   const groupsClaim = (oidcClaims.ok ? oidcClaims.val?.groupsClaim : null) || null;
-  // Each Salesforce org is a connector of its own, with its own audience
+  // why: each Salesforce org is a connector of its own, with its own audience
   // beside the one for the connector type as a whole.
   const salesforceKind = [SALESFORCE_CRM_KIND, SALESFORCE_ADMIN_KIND].find(
     (kind) => kind.key === configKey
   );
   const salesforceOrgs = salesforceKind ? await listSalesforceConnectors(salesforceKind) : [];
-  // Zoom mints only the scopes on the organization's Marketplace app: what
-  // people asked for and did not get is the admin's to fix, so it is said here.
+  // vendor: Zoom mints only the scopes on the organization's Marketplace app.
+  //
+  // why: what people asked for and did not get is the admin's to fix, so it is
+  // said here.
   const zoomMissing = configKey === ZOOM_CONNECTOR ? await missingScopesFor(ZOOM) : null;
   const Form = definition.adminForm;
   const togglable = definition.entries.filter((entry) => entry.togglable);
-  // One switch per capability key, listed once.
+  // invariant: one switch per capability key, listed once.
   const seen = new Set<string>();
   const switches = togglable
     .filter((entry) => {
@@ -79,7 +81,8 @@ export default async function AdminConnectorPage({
         .join(', '),
     }));
 
-  // A setup by tool lays the tools beside the scopes they need, and takes the room.
+  // why: a setup by tool lays the tools beside the scopes they need, and takes
+  // the room.
   const width = Object.hasOwn(TOOL_SETUP_SPECS, configKey) ? 'max-w-5xl' : 'max-w-3xl';
 
   return (

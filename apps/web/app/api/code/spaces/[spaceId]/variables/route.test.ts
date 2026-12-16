@@ -1,9 +1,7 @@
 /**
- * Saving pipeline variables (PUT /api/code/spaces/:id/variables), on a
- * test database with the host stood in for: who may save, which set a save
- * names, and — the reason this route has a test of its own — that a value
- * goes to the host and nowhere else: not into the audit log, not into a
- * log line, not back in the answer. What the host is then asked is
+ * security: the reason this route has a test of its own. A value goes to the
+ * host and nowhere else: not into the audit log, not into a log line, not
+ * back in the answer. What the host is then asked is
  * lib/code/host-variables.test.ts.
  */
 
@@ -145,7 +143,7 @@ describe('PUT /api/code/spaces/:id/variables', () => {
     const audited = JSON.stringify(recordAuditEvent.mock.calls);
     const logged = JSON.stringify(Object.values(logger).flatMap((fn) => fn.mock.calls));
     for (const text of [answered, audited, logged]) expect(text).not.toContain(SECRET);
-    // The audit log says which names changed, and which were saved as secrets.
+
     expect(recordAuditEvent.mock.calls[0]?.[0]).toMatchObject({
       action: 'code.variables.saved',
       actorSubject: OWNER,

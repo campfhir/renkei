@@ -1,12 +1,9 @@
 'use client';
 
 /**
- * The Commits card on a code space's page: the newest commit on the
- * space's branch, with its own scrolling Commits page a click away.
- * Read once on open, with the person's own grant on whichever host the
- * repository is on (repo-host.ts) — on no usable token or an API
- * failure, the card stays and shows the reason (pulls-summary.tsx's own
- * pattern).
+ * invariant: read once on open, with the person's own grant on whichever host
+ * the repository is on (repo-host.ts). On no usable token or an API failure,
+ * the card stays and shows the reason (pulls-summary.tsx's own pattern).
  */
 
 import Link from 'next/link';
@@ -19,14 +16,7 @@ import type { HostCommit } from '@/lib/code/repo-host';
 
 const sectionClass = 'rounded-lg border border-gray-200 p-4 dark:border-gray-800';
 
-export default function CommitsSummary({
-  href,
-  spaceId,
-}: {
-  /** The space's Commits page. */
-  href: string;
-  spaceId: string;
-}) {
+export default function CommitsSummary({ href, spaceId }: { href: string; spaceId: string }) {
   const [mostRecent, setMostRecent] = useState<HostCommit | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 

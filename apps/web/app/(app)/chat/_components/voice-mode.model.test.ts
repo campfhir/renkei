@@ -1,13 +1,3 @@
-/**
- * The voice conversation's behaviour (voice-mode.model.ts), as a person
- * talking to it would describe it. The browser specs (voice.spec.ts,
- * voice-barge-in.spec.ts) keep one real conversation each, through a
- * fake microphone: that the dialog opens, hears, sends and reads on the
- * real server, and fits a phone. Whether a sound is words is
- * lib/voice/barge-in.test.ts's; what "allow" means is
- * lib/voice/spoken-decision.test.ts's.
- */
-
 import { beginUtterance } from '@/lib/voice/barge-in';
 import {
   SEND_FAILED,
@@ -63,7 +53,7 @@ describe('the phases of a conversation', () => {
     expect(phaseOf(heard, idle)).toBe('transcribing');
     expect(labelOf('transcribing', heard, auto)).toBe('Heard you…');
 
-    // Between the words landing and the turn starting it does not fall back to "Listening".
+    // why: between the words landing and the turn starting it does not fall back to "Listening".
     const sending = run([{ type: 'transcribed' }, { type: 'sending' }], heard);
     expect(phaseOf(sending, idle)).toBe('thinking');
     const sent = run([{ type: 'sent', ok: true }], sending);

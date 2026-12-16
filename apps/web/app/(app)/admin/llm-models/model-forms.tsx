@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The model roster CRUD — the rule-forms shape: client-side list + one
- * draft form that serves both create and edit. What the screen decides
- * (which fields show, what goes stale, what Save sends or refuses, the
- * row badges) is model-forms.model.ts; this makes the calls, dispatches
- * what the person did and what the server answered, and renders.
- */
-
 import RemoveButton from '@/components/remove-button';
 import Modal from '@/components/modal';
 import { useCallback, useEffect, useReducer } from 'react';
@@ -36,7 +28,10 @@ import {
 import { badgeClass, buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 const inputClass = fieldClass();
-/** The same categories @renkei/agent-llm's PROVIDER_RETENTIONS names (kept local: this is a client component). */
+/**
+ * why: the same categories as PROVIDER_RETENTIONS in @renkei/agent-llm, kept
+ * local because this is a client component.
+ */
 const PROVIDER_RETENTION_OPTIONS: { value: string; label: string }[] = [
   { value: '', label: 'Unknown — not yet confirmed with the provider' },
   { value: 'none', label: 'None — zero data retention' },
@@ -126,7 +121,6 @@ export default function ModelForms() {
     await reload();
   };
 
-  // Remove opens a dialog: who is still on the model, and what replaces it for them.
   const askRemove = async (row: ModelRow) => {
     dispatch({ type: 'removeAsked', row });
     const result = await getJson<ModelUsage>(`/api/admin/llm-models/${row.id}/usage`);
@@ -335,12 +329,12 @@ export default function ModelForms() {
             </div>
 
             {/*
-            Connection info first, what to run on it second: Base URL, API
-            key, and API version are exactly what "List available models"
-            and "Test connection" below need to reach the right endpoint —
-            asking a person to click either before entering a base URL (an
-            Azure deployment, a gateway) or a key never worked.
-          */}
+              why: connection info comes first. Base URL, API key and API
+              version are what "List available models" and "Test connection"
+              below need to reach the right endpoint, and asking a person to
+              click either before entering a base URL (an Azure deployment, a
+              gateway) or a key never worked.
+            */}
             <div>
               <label className={labelClass} htmlFor="model-base-url">
                 Base URL <span className="font-normal text-gray-500">(optional)</span>
@@ -430,11 +424,12 @@ export default function ModelForms() {
                 API key
               </label>
               {/*
-              One connection can serve every model row: when sibling configs
-              already hold a key, the field grows a source picker and
-              "reuse" copies the stored key server-side — it never rides
-              through the browser, and nobody retypes it per model.
-            */}
+                why: one connection can serve every model row, so when sibling
+                configs already hold a key nobody retypes it per model.
+
+                security: "reuse" copies the stored key server-side; it never
+                rides through the browser.
+              */}
               {keyedSiblings.length > 0 ? (
                 <select
                   aria-label="API key source"
@@ -525,7 +520,6 @@ export default function ModelForms() {
                 }
               />
               <datalist id="model-suggestions">
-                {/* Live answers replace the hardcoded guesses once fetched. */}
                 {view.modelSuggestions.map((suggestion) => (
                   <option key={suggestion} value={suggestion} />
                 ))}
@@ -535,11 +529,10 @@ export default function ModelForms() {
               </p>
 
               {/*
-              Ask the connection itself instead of the provider's docs. The
-              button needs a key to ask with, so it stays disabled until
-              the form has one — typed, borrowed, or stored on this row —
-              and the hint says which is missing rather than looking broken.
-            */}
+                why: the button needs a key to ask with, so it stays disabled
+                until the form has one (typed, borrowed, or stored on this row),
+                and the hint says which is missing rather than looking broken.
+              */}
               <div className="mt-2">
                 <button
                   type="button"
@@ -591,8 +584,8 @@ export default function ModelForms() {
             </div>
 
             {/*
-              One grid with the labels in their own row: a wrapped label then
-              grows its row for both columns, so the two inputs stay level.
+              why: one grid with the labels in their own row. A wrapped label
+              then grows its row for both columns, so the two inputs stay level.
             */}
             <div className="grid grid-cols-2 gap-x-3">
               <label className={labelClass} htmlFor="model-max-tokens">
@@ -722,12 +715,11 @@ export default function ModelForms() {
 
             <div className="rounded-md border border-gray-200 p-3 dark:border-gray-800">
               {/*
-              Proves the configuration actually answers, before Save commits
-              it: a real chat completion sent with the draft's own settings.
-              Listing models (above) only proves the key is valid — a wrong
-              Azure deployment name or an unreachable model still lists fine
-              and only fails here.
-            */}
+                why: listing models (above) only proves the key is valid. A
+                wrong Azure deployment name or an unreachable model still lists
+                fine and fails only on a real chat completion, so one is sent
+                with the draft's own settings before Save commits them.
+              */}
               <button
                 type="button"
                 disabled={!canTest || testing}

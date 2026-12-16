@@ -1,10 +1,6 @@
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import type { ToolOption } from './default-tools-form.model';
 
-/**
- * The default-tools forms' rows: each chat connector, named and described
- * as the catalog does, with the catalog's keywords for the search.
- */
 export function chatToolOptions(
   connectors: { key: string; count: number; core: boolean }[]
 ): ToolOption[] {

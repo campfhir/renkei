@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The Targets page: the service accounts Renkei reads each host's runners
- * with (one for each Bitbucket workspace, one for GitHub), the targets — each a name and the runner labels a pipeline's
- * runs-on gets on Bitbucket and on GitHub — with the runners that fit
- * them, and the runners in no target, each one click from becoming a
- * target. Every rule is targets-page.model.ts's; this makes the calls.
- */
-
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import {
@@ -223,7 +215,8 @@ export default function TargetsPage() {
                             className={`${input} font-mono`}
                             value={accountForm.account}
                             placeholder="acme"
-                            // The workspace is which account this is: another one is added, not renamed.
+                            // why: the workspace is which account this is:
+                            // another one is added, not renamed.
                             readOnly={accountForm.existing}
                             onChange={(e) =>
                               dispatch({ type: 'accountField', patch: { account: e.target.value } })
@@ -404,7 +397,8 @@ export default function TargetsPage() {
                   ) : null}
                 </div>
               )}
-              {/* Read again when the account changes: the key is what it signs in as. */}
+              {/* why: read again when the account changes: the key is what it signs
+                in as. */}
               {card.workspace && formCard(accountForm) !== card.key ? (
                 <WorkspaceWebhook key={`${card.key}:${card.how}`} workspace={card.workspace} />
               ) : null}

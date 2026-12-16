@@ -1,10 +1,6 @@
 /**
- * One workflow file of a GitHub code space, `.github/workflows/<name>`
- * on its branch: GET reads it as text (any member; null when there is
- * none), PUT commits new text to the branch with the person's own grant
- * (editors) — how a workflow is started from a template, or edited,
- * without a chat. The file is named in `?name=` / the body, since GitHub
- * has many where Bitbucket has one. GitHub's own refusal (a protected
+ * why: the file is named in `?name=` or the body, since GitHub has many
+ * workflow files where Bitbucket has one. GitHub's own refusal (a protected
  * branch, say) is reported in its words.
  */
 

@@ -102,8 +102,9 @@ export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
       connector="atlassian-bitbucket"
       title="Atlassian (Bitbucket)"
       options={ATLASSIAN_BITBUCKET_SCOPE_OPTIONS}
-      // No offline_access on Bitbucket — refresh tokens are always issued;
-      // `account` rides instead, for the identity read at connect time.
+      // vendor: Bitbucket always issues refresh tokens, so there is no
+      // offline_access; `account` rides instead, for the identity read at
+      // connect time.
       alwaysScope={BITBUCKET_ACCOUNT_SCOPE}
       intro={
         <>
@@ -128,11 +129,11 @@ export function AtlassianBitbucketForm({ origin }: { origin: string | null }) {
 }
 
 /**
- * One form serves every Atlassian app registration — Jira, "Renkei JSM"
- * (the split exists because Atlassian's all-of scope enforcement times its
- * consent-URL length cliff makes the combined scope union unfittable on one
- * app), Confluence, Bitbucket and Jira Administration. Each connector stores
- * its own client id/secret and scope ceiling.
+ * vendor: "Renkei JSM" is an app of its own because Atlassian's all-of scope
+ * enforcement times its consent-URL length cliff makes the combined scope union
+ * unfittable on one app.
+ *
+ * invariant: each connector stores its own client id/secret and scope ceiling.
  */
 function AtlassianAppForm({
   origin,
@@ -147,11 +148,11 @@ function AtlassianAppForm({
   connector: ToolSetupKey;
   title: string;
   options: ScopeOption[];
-  /** The scope appended to every save, never offered as a checkbox. */
+  /** invariant: appended to every save, never offered as a checkbox. */
   alwaysScope?: string;
-  /** Replaces the developer.atlassian.com blurb for non-3LO apps. */
+  /** invariant: replaces the developer.atlassian.com blurb for non-3LO apps. */
   intro?: ReactNode;
-  /** Replaces the default ceiling hint under the scope picker. */
+  /** invariant: replaces the default ceiling hint under the scope picker. */
   scopeHint?: ReactNode;
 }) {
   const url = `/api/admin/connectors/${connector}`;

@@ -6,12 +6,13 @@ import SetupForm from './setup-form';
 export const dynamic = 'force-dynamic';
 
 /**
- * First-run setup: configuring the identity provider before anyone can sign
- * in. The form posts to api/oidc with the SETUP_SECRET from the app's
- * environment (lib/setup-secret.ts), the only credential that can exist
- * before the first operator does; without one set, the page says how to
- * set it instead of offering a form nothing could submit. Once a provider
- * is configured the page is gone: sign-in is the way in.
+ * security: the form posts to api/oidc with the SETUP_SECRET from the app's
+ * environment (lib/setup-secret.ts), the only credential that can exist before
+ * the first operator does.
+ *
+ * why: without a secret set, the page says how to set it instead of offering a
+ * form nothing could submit. Once a provider is configured the page is gone:
+ * sign-in is the way in.
  */
 export default async function SetupPage() {
   const read = await wrapAsync(() => setupState(), 'DB_ERROR' as const);

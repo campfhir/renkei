@@ -1,6 +1,6 @@
 /**
- * One person's Home briefing: the latest one and its state. Strictly their
- * own: the subject comes from the session and never from the request.
+ * security: strictly the person's own briefing. The subject comes from the
+ * session and never from the request.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

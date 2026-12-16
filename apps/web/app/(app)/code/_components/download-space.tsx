@@ -1,15 +1,10 @@
 'use client';
 
 /**
- * An offline copy of a code space: a dialog opened from the space
- * header's "⋯" menu (Download offline copy) that, once it has looked at
- * the checkout, downloads it as a zip through a DownloadLink — the
- * house link for a file of this app, which also serves the iOS
- * home-screen app's share sheet —
- * (`…/code/spaces/[id]/archive`) — the space's base clone as it is
- * on the sandbox, ignored files such as node_modules included, `.git`
- * left out. Before any chat has cloned the repository there is nothing
- * to copy, and the dialog says so instead.
+ * invariant: the zip is the space's base clone as it is on the sandbox, ignored
+ * files such as node_modules included, `.git` left out. Before any chat has
+ * cloned the repository there is nothing to copy, and the dialog says so
+ * instead.
  */
 
 import { useEffect, useState } from 'react';
@@ -114,10 +109,9 @@ export default function DownloadSpaceModal({
 }
 
 /**
- * The zip's link, once the zip is in hand where that matters: in the iOS
- * home-screen app the share sheet must be opened by the tap itself, with
- * the file already fetched, so the fetch starts as soon as this renders
- * and the link waits behind "Preparing…" until it is done. Everywhere
+ * vendor: in the iOS home-screen app the share sheet must be opened by the tap
+ * itself, with the file already fetched. So the fetch starts as soon as this
+ * renders and the link waits behind "Preparing…" until it is done. Everywhere
  * else the file is "ready" at once and the link is a plain download.
  */
 function ZipLink({ href, filename }: { href: string; filename: string }) {

@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A space's "Tool permissions" on its page: the tools it lets run
- * without asking in its chats, and the ones it makes ask — each with
- * Reset — and "Set a tool" (pick, Allow or Ask, Save) for its editors.
- * The rules are space-tool-settings.model.ts's.
- */
-
 import { useEffect, useReducer } from 'react';
 import Modal from '@/components/modal';
 import { Icon, ICONS } from '@/components/icons';

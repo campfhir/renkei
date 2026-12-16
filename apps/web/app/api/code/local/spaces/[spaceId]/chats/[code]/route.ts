@@ -1,9 +1,7 @@
 /**
- * Picking a chat up again by its resume code (lib/code/local/resume-code.ts):
- * the Renkei CLI, started in a local code space's folder with a code,
- * asks which chat that is. Only the person's own chats in the space
- * answer — a chat is continued by its owner — and a code that two of
- * them share is 409, for a longer one.
+ * invariant: only the person's own chats in the space answer, because a
+ * chat is continued by its owner. A code that two of them share is 409, for
+ * a longer one.
  */
 
 import type { NextRequest } from 'next/server';

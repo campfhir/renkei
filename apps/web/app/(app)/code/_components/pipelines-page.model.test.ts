@@ -1,12 +1,3 @@
-/**
- * A branch's Bitbucket Pipelines runs (pipelines-page.model.ts, the Runs
- * tab of a branch on the Environments page), as a person using it would
- * describe it. The browser spec (code-pipelines.spec.ts) keeps the page
- * rendering what the Bitbucket stand-in answers, one press through each
- * kind of change, and the phone width. Variables are the Variables tab's
- * (variables-editor.model.test.ts).
- */
-
 import type { PipelineRun } from '@/lib/code/bitbucket-pipelines';
 import {
   branchLabel,
@@ -145,7 +136,7 @@ describe('starting a run', () => {
     expect(started.runDraft).toBeNull();
     expect(started.started?.buildNumber).toBe(3);
     expect(run([{ type: 'sent', what: 'run' }], started).started).toBeNull();
-    // Another kind of change leaves it named.
+
     expect(run([{ type: 'sent', what: 'flip' }], started).started?.buildNumber).toBe(3);
   });
 
@@ -233,7 +224,7 @@ describe('the pipeline file', () => {
     expect(
       committedReminder(run([{ type: 'loaded', setup: setup({ enabled: true }) }], done))
     ).toBe('');
-    // Opening the editor again takes the line away.
+
     expect(run([{ type: 'fileOpening' }], done).committed).toBeNull();
   });
 

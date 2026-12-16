@@ -1,47 +1,41 @@
 /**
- * What the Connectors page offers a person to connect (connect-offers.tsx):
- * the three most people start with, each a card saying what it is for, and
- * under them everything else the organization offers, searched by name or
- * by what a person would type ("email", "tickets").
+ * invariant: an offer is something the person has neither added nor
+ * connected.
  *
- * An offer is something the person has neither added nor connected. Connect
- * puts its row on the page and, where the product signs in with one
- * consent screen, goes straight there asking for everything the
- * organization allows: most people want all of it, and the row is where
- * they come back to narrow it. A product that signs in another way (an API
- * token, a share's password) or is for admins has its row opened instead.
- * Each offer says in a sentence what the person gets (connector-benefits.ts).
+ * why: where the product signs in with one consent screen, Connect goes
+ * straight there asking for everything the organization allows: most people
+ * want all of it, and the row is where they come back to narrow it. A product
+ * that signs in another way (an API token, a share's password) or is for
+ * admins has its row opened instead.
  *
- * The list arrives from the server already narrowed to what the
+ * security: the list arrives from the server already narrowed to what the
  * organization offers this person; nothing here decides availability.
- * Pure; tested in connect-offers.model.test.ts.
  */
 
 import type { ConnectorEntry } from '@/lib/connector-catalog';
 import { benefitOf } from '@/lib/connector-benefits';
 import { searchConnectors } from '@/lib/connector-search';
 
-/** A catalog entry, where this person stands with it, and where its row is. */
 export interface CatalogItem {
   entry: ConnectorEntry;
   added: boolean;
   connected: boolean;
-  /** The key of the page's row that holds it (`#connector-<row>`). */
+  /** invariant: the key of the page's row that holds it (`#connector-<row>`). */
   row: string;
   /**
-   * Where its sign-in is, asking for everything the organization allows;
-   * null when its row has to be opened instead (connectors-page.model.ts).
+   * invariant: the sign-in asks for everything the organization allows; null
+   * when its row has to be opened instead (connectors-page.model.ts).
    */
   signIn: string | null;
 }
 
-/** One of the three most people start with, as the page's owner chose them. */
+/** why: the three most people start with, as the page's owner chose them. */
 interface Starter {
   id: string;
   title: string;
-  /** What a person gets from connecting it, in a sentence. */
+
   benefit: string;
-  /** The catalog entries it stands for; the first gives the card its icon. */
+  /** invariant: the first entry gives the card its icon. */
   keys: readonly string[];
 }
 
@@ -69,18 +63,17 @@ export const STARTERS: readonly Starter[] = [
   },
 ];
 
-/** A starter as the page draws it. */
 export interface StarterOffer {
   id: string;
   title: string;
   benefit: string;
-  /** The entry whose icon the card carries. */
+
   icon: ConnectorEntry;
-  /** What Connect adds: its entries the person has not added or connected. */
+  /** invariant: only its entries the person has not added or connected. */
   add: string[];
-  /** The row Connect leads to when there is no sign-in to go to. */
+  /** invariant: where Connect leads when there is no sign-in to go to. */
   row: string;
-  /** The sign-in Connect goes to: the first missing entry's. */
+  /** invariant: the first missing entry's sign-in. */
   signIn: string | null;
 }
 
@@ -89,10 +82,10 @@ function isOffer(item: CatalogItem): boolean {
 }
 
 /**
- * The starters still worth offering: one whose entries the organization
- * offers this person, with at least one of them not yet on their page.
- * Jira without Jira Service Management, or the other way round, is still
- * offered, for the half that is missing.
+ * invariant: a starter is offered while the organization offers its entries
+ * to this person and at least one of them is not yet on their page. Jira
+ * without Jira Service Management, or the other way round, is still offered,
+ * for the half that is missing.
  */
 export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
   const byKey = new Map(items.map((item) => [item.entry.capabilityKey, item]));
@@ -115,40 +108,38 @@ export function starterOffers(items: readonly CatalogItem[]): StarterOffer[] {
 }
 
 /**
- * The starter a search result for a row leads to, when the row is not on
- * the page yet: the first one whose Connect would put it there. Null when
- * no starter does, and the list below is searched instead.
+ * invariant: the first starter whose Connect would put the row on the page.
+ * Null when no starter does, and the list below is searched instead.
  */
 export function starterForRow(starters: readonly StarterOffer[], row: string): StarterOffer | null {
   return starters.find((starter) => starter.row === row) ?? null;
 }
 
-/** Everything else on offer, in the catalog's order: not a starter's, not on the page. */
+/** invariant: in the catalog's order. */
 export function moreOffers(items: readonly CatalogItem[]): CatalogItem[] {
   const starters = new Set(starterOffers(items).flatMap((offer) => offer.add));
   return items.filter((item) => isOffer(item) && !starters.has(item.entry.capabilityKey));
 }
 
-// The section on screen
-
 export interface OffersState {
-  /** What is typed in the search box. */
   query: string;
-  /** The offer whose Connect is in flight: a starter's id or an entry's key. */
+  /**
+   * invariant: the offer whose Connect is in flight: a starter's id or an
+   * entry's key.
+   */
   busy: string | null;
-  /** Why the last Connect did not go through. */
+
   error: string | null;
 }
 
 export type OffersAction =
   | { type: 'queryTyped'; query: string }
   | { type: 'connectPressed'; offer: string }
-  /** The server would not add it, or could not be reached. */
+  /** invariant: the server would not add it, or could not be reached. */
   | { type: 'connectRefused'; message: string }
-  /** It is on the page: the page redraws around its row. */
   | { type: 'connectDone' };
 
-/** The section as it opens; `find` is a search the address carried (`?find=`). */
+/** invariant: `find` is a search the address carried (`?find=`). */
 export function initOffers(find: string | null): OffersState {
   return { query: find ?? '', busy: null, error: null };
 }
@@ -158,7 +149,8 @@ export function offersReducer(state: OffersState, action: OffersAction): OffersS
     case 'queryTyped':
       return { ...state, query: action.query };
     case 'connectPressed':
-      // One at a time: a second press while the first is in flight is not taken.
+      // why: one at a time: a second press while the first is in flight is
+      // not taken.
       if (state.busy !== null) return state;
       return { ...state, busy: action.offer, error: null };
     case 'connectRefused':
@@ -168,7 +160,7 @@ export function offersReducer(state: OffersState, action: OffersAction): OffersS
   }
 }
 
-/** The rows of "More you can connect" under the search, best match first. */
+/** invariant: best match first. */
 export function listedOffers(state: OffersState, more: readonly CatalogItem[]): CatalogItem[] {
   const byKey = new Map(more.map((item) => [item.entry.capabilityKey, item]));
   return searchConnectors(
@@ -177,17 +169,14 @@ export function listedOffers(state: OffersState, more: readonly CatalogItem[]): 
   ).flatMap((entry) => byKey.get(entry.capabilityKey) ?? []);
 }
 
-/**
- * What the list says in place of rows: that the search found nothing, or
- * that there is nothing more to connect. Null while there are rows.
- */
+/** invariant: null while there are rows. */
 export function emptyNote(state: OffersState, more: readonly CatalogItem[]): string | null {
   if (more.length === 0) return 'You have everything your organization offers on this page.';
   if (listedOffers(state, more).length === 0) return `Nothing matches “${state.query.trim()}”.`;
   return null;
 }
 
-/** The request Connect sends, one per entry it adds. */
+/** invariant: Connect sends one request per entry it adds. */
 export function addRequestOf(capabilityKey: string): {
   method: 'PUT';
   url: '/api/connector-selections';
@@ -196,22 +185,20 @@ export function addRequestOf(capabilityKey: string): {
   return { method: 'PUT', url: '/api/connector-selections', body: { connector: capabilityKey } };
 }
 
-/** What a row of the list says under the product's name. */
 export function benefitOfItem(item: CatalogItem): string {
   return benefitOf(item.entry);
 }
 
-/** Where the page goes once an offer is on it. */
 export type AfterConnect =
-  /** The vendor's consent screen, by way of the product's authorize route. */
-  | { kind: 'signIn'; address: string }
-  /** The product's row, which opens to be set up. */
-  | { kind: 'row'; row: string };
+  /**
+   * invariant: the vendor's consent screen, by way of the product's authorize
+   * route.
+   */
+  { kind: 'signIn'; address: string } | { kind: 'row'; row: string };
 
 /**
- * Where Connect leads once the offer is added: its sign-in where it has
- * one, else its row. A starter of two products signs in to the first; the
- * other waits under "Needs setup" for when the person is back.
+ * invariant: a starter of two products signs in to the first; the other waits
+ * under "Needs setup" for when the person is back.
  */
 export function afterConnect(offer: { row: string; signIn: string | null }): AfterConnect {
   return offer.signIn === null

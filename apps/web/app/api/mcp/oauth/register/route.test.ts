@@ -1,7 +1,7 @@
 /**
- * Dynamic client registration is open by specification and writes a row per
- * call, so its throttle is what stops it being a client-row factory: the
- * eleventh registration from one address inside ten minutes is refused
+ * security: dynamic client registration is open by specification and writes a
+ * row per call, so its throttle is what stops it being a client-row factory:
+ * the eleventh registration from one address inside ten minutes is refused
  * before settings or the database are read.
  */
 
@@ -58,7 +58,7 @@ describe('POST /api/mcp/oauth/register policy', () => {
 
   it('lets a local app register a loopback callback', async () => {
     const response = await POST(registration(['http://127.0.0.1:52341/callback']));
-    // The body passed; only the (deliberately failing) store stopped it.
+    // why: the body passed; only the (deliberately failing) store stopped it.
     expect(response.status).toBe(500);
     expect(mockRegisterClient).toHaveBeenCalled();
   });

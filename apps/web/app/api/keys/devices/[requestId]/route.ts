@@ -1,19 +1,13 @@
 /**
- * One device request (see ../route.ts). Two browsers of one person meet
- * here, told apart by session:
+ * invariant: two browsers of one person meet here (see ../route.ts), told
+ * apart by session. The asking browser, whose session made the request, polls
+ * GET for the sealed key; it is handed over once and the row marked consumed.
+ * An approving browser sends the code typed off the asking screen: a miss
+ * counts an attempt, and the fifth denies the request.
  *
- *   - the ASKING browser (its session made the request) polls GET for the
- *     sealed key; the answer is handed over once and the row marked
- *     consumed. It never sees the code again — it already has it.
- *   - an APPROVING browser reads GET with `?code=` typed off the asking
- *     screen — a match answers the ask's public key, when it was made and
- *     from what browser; a miss counts an attempt, and the fifth denies
- *     the request — then POSTs the user key sealed to that public key, with
- *     the code again. DELETE denies.
- *
- * A sealed box answers only to the asking device's private key, which never
- * left that device; the code is what proves the approver is looking at the
- * asking screen and not at a request somebody else planted.
+ * security: a sealed box answers only to the asking device's private key,
+ * which never left that device. The code is what proves the approver is
+ * looking at the asking screen and not at a request somebody else planted.
  */
 
 import { timingSafeEqual } from 'node:crypto';
@@ -26,7 +20,9 @@ import { recordAuditEvent } from '@/lib/audit-events';
 
 type Params = { params: Promise<{ requestId: string }> };
 
-/** Wrong codes a request survives; the next one denies it. */
+/**
+ * invariant: the wrong code that brings a request to this many denies it.
+ */
 const MAX_ATTEMPTS = 5;
 
 type AskRow = DeviceKeyRequestRecord;
@@ -50,9 +46,8 @@ function codeMatches(typed: string | null, code: string): boolean {
 }
 
 /**
- * The typed code against the request's: a miss counts, and the request
- * that has taken its last miss is denied. Answers the response to send on
- * a miss, or null on a match.
+ * invariant: null is a match; anything else is the response to send for the
+ * miss.
  */
 async function checkCode(row: AskRow, typed: string | null): Promise<NextResponse | null> {
   if (codeMatches(typed, row.code)) return null;
@@ -77,14 +72,13 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   const expired = row.expiresAt.getTime() <= Date.now();
 
   if (row.askingSessionId === session.id) {
-    // The asker, polling. The sealed key is handed over once.
     if (row.deniedAt || row.consumedAt) return jsonError(404, 'not_found', 'No such request.');
     if (row.sealedKey) await asks().consume(row.id, new Date());
     return NextResponse.json({ sealedKey: row.sealedKey, expired });
   }
 
-  // Somebody else's browser of the same person: the approver, who must have
-  // the code the asking screen shows before the request says anything.
+  // security: another browser of the same person is the approver, who must
+  // have the code the asking screen shows before the request says anything.
   if (!open(row)) return jsonError(404, 'not_found', 'That request is gone or already answered.');
   const miss = await checkCode(
     row,

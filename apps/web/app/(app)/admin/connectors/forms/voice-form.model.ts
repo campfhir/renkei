@@ -1,11 +1,3 @@
-/**
- * The admin Voice connector form (voice-form.tsx), with no network or
- * React: the fields as the stored configuration fills them, what Save
- * sends (a blank key keeps the stored one), what a save or a connection
- * test leaves on screen, and when Test can be pressed. Tested in
- * voice-form.model.test.ts.
- */
-
 import { recordOrNull } from '@renkei/guards';
 
 export interface VoiceConfigView {
@@ -59,7 +51,7 @@ export const initialVoiceForm: VoiceFormState = {
 };
 
 export type VoiceFormAction =
-  /** The stored configuration arrived (or arrived again after a save). */
+  /** invariant: arrives again after a save. */
   | { type: 'loaded'; config: VoiceConfigView }
   | { type: 'edit'; patch: Partial<VoiceFormFields> }
   | { type: 'saving' }
@@ -82,7 +74,7 @@ export function voiceFormReducer(state: VoiceFormState, action: VoiceFormAction)
           endpoint: config.endpoint ?? '',
           defaultVoice: config.defaultVoice,
           defaultLocale: config.defaultLocale,
-          // A service never saved starts enabled: saving it is turning it on.
+          // why: a service never saved starts enabled: saving it is turning it on.
           enabled: config.configured ? config.enabled : true,
         },
       };
@@ -104,14 +96,14 @@ export function voiceFormReducer(state: VoiceFormState, action: VoiceFormAction)
   }
 }
 
-/** What Save sends: trimmed values, and the key only when one was typed. */
 export function saveBody(fields: VoiceFormFields): Record<string, unknown> {
   const apiKey = fields.apiKey.trim();
   return {
     provider: fields.provider,
     region: fields.region.trim(),
     endpoint: fields.endpoint.trim(),
-    // Blank means keep the stored key — omit it from the payload.
+    // invariant: blank keeps the stored key: the server leaves it alone when the
+    // field is omitted.
     ...(apiKey ? { apiKey } : {}),
     defaultVoice: fields.defaultVoice.trim(),
     defaultLocale: fields.defaultLocale.trim(),
@@ -119,12 +111,10 @@ export function saveBody(fields: VoiceFormFields): Record<string, unknown> {
   };
 }
 
-/** Test is offered once the service is saved, and not while a save or a test is under way. */
 export function canTest(state: VoiceFormState, config: VoiceConfigView | null): boolean {
   return Boolean(config?.configured) && !state.testing && !state.busy;
 }
 
-/** What the connection test's answer says on the form. */
 export function testOutcome(
   status: number,
   ok: boolean,

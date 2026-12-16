@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A space page's Chats tab: the chats inside the space, each with the
- * mark the app menu gives its kind. A code space's list says where its
- * chats work, shows the recent ones first with their pull requests and
- * token spend, and carries the latest chat's issue cards under it.
- */
-
 import { useState } from 'react';
 import Link from 'next/link';
 import LocalTime from '@/components/local-time';
@@ -18,16 +11,16 @@ import type { SpaceView as SpaceViewData } from '@/lib/chat/space-view';
 import ChatPrBadge from '../../code/_components/chat-pr-badge';
 import IssueCards from '../../code/_components/issue-cards';
 
-/** Chats a row bothers asking for a PR badge — the rest just don't show one. */
+/** why: only the first rows ask for a PR badge; the rest just don't show one. */
 const PR_BADGE_ROW_LIMIT = 10;
-/** Chats a code space lists before "Show more" — the recent ones are the ones looked for. */
+/** why: a code space lists this many chats before "Show more", since the recent ones are the ones looked for. */
 const CHATS_SHOWN = 8;
 
 export interface ChatTokenUsage {
   inputTokens: number;
   outputTokens: number;
 }
-/** A code space's own token spend: its total and each chat's. */
+
 export interface SpaceTokenUsage {
   total: ChatTokenUsage;
   byChat: Record<string, ChatTokenUsage>;
@@ -66,7 +59,7 @@ export default function SpaceChats({
           />
           <span className="min-w-0 flex-1 truncate">{chat.title ?? 'New chat'}</span>
           {local ? (
-            // What the Renkei CLI takes to pick this chat up again (resume-code.ts).
+            // invariant: what the Renkei CLI takes to pick this chat up again (lib/code/local/resume-code.ts).
             <code
               title="Resume code: give it to the Renkei CLI to carry this chat on"
               className="shrink-0 text-xs text-gray-500 dark:text-gray-400"
@@ -93,8 +86,8 @@ export default function SpaceChats({
     );
   };
 
-  // A code space: every chat works in a worktree of its own, newest
-  // first. A chat space: every chat, as it always was.
+  // invariant: a code space's chats come newest first, each working in a
+  // worktree of its own, so the first is the latest.
   const latestChat = variant === 'code' ? (chats[0] ?? null) : null;
   return (
     <section className={className} {...chatsAnchor}>

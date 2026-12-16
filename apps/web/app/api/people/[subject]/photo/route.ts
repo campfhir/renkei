@@ -1,7 +1,7 @@
 /**
- * A person's photo, served to anyone signed in: a colleague's face is
- * shown beside their name wherever the app names them. Only the person
- * sets it (/api/account/photo).
+ * security: served to anyone signed in, since a colleague's face is shown
+ * beside their name wherever the app names them. Only the person sets it
+ * (/api/account/photo).
  */
 
 import { NextRequest, NextResponse } from 'next/server';

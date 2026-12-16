@@ -1,14 +1,3 @@
-/**
- * A code space's environments: GET answers the Environments page
- * (lib/ci/environments.ts — each environment, the branches assigned to
- * it, what the builder keeps for each branch, what its pipelines last
- * reported, and the repository's branches as its host lists them, read
- * with the person's own grant); PUT replaces the list (editors), under
- * the rules of lib/ci/environment-rules.ts: one production environment
- * holding at most one branch, a branch in one environment, and only
- * branches the remote has.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';

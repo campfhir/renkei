@@ -18,7 +18,7 @@ function str(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** "moved to /processed on this share" — what the batch was told to do afterwards. */
+/** example: "moved to /processed on this share". */
 function afterProcessingLine(config: Record<string, unknown>): string {
   const value = afterProcessingValueOf(config);
   if (value.action === 'delete') return 'Source files are deleted';
@@ -45,8 +45,8 @@ export default async function BatchJobDetailPage({
   }
 
   const batch = await getBatch(batchId);
-  // A batch owned by someone else reads as "not found" — same discipline
-  // batch_get_job uses (id alone is not an existence oracle).
+  // security: a batch owned by someone else reads as "not found", the same
+  // discipline batch_get_job uses (id alone is not an existence oracle).
   if (!batch || batch.subject !== session.subject) notFound();
 
   const filter = ITEM_STATUS_TABS.some((tab) => tab === status) ? status : undefined;

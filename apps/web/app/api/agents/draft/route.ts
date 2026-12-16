@@ -1,17 +1,13 @@
 /**
- * Prose → drafted instructions, started as a JOB.
- *
- * This used to do the whole thing synchronously: the builder POSTed a
- * description and held a spinner open for up to 150 seconds of model time.
- * Navigating away threw the work away, a reload lost a result that had
- * already arrived, and the request was a long-lived connection through
- * whatever proxies sit in front of the app — the kind of thing that times
- * out at sixty seconds somewhere you cannot see.
- *
- * So this validates, writes an `agent_drafts` row, enqueues a job and
- * returns immediately. The builder polls the draft; the work happens in the
- * agents worker, which calls back into `draft/[draftId]/run` to do it. The
- * answer is durable either way, so leaving the page costs nothing.
+ * why: drafting used to run synchronously: the builder POSTed a description
+ * and held a spinner open for up to 150 seconds of model time. Navigating
+ * away threw the work away, a reload lost a result that had already arrived,
+ * and the request was a long-lived connection through whatever proxies sit in
+ * front of the app, the kind of thing that times out at sixty seconds
+ * somewhere you cannot see. So this validates, writes an `agent_drafts` row,
+ * enqueues a job and returns. The builder polls the draft, and the agents
+ * worker calls back into `draft/[draftId]/run` to do the work. The answer is
+ * durable either way, so leaving the page costs nothing.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -49,14 +45,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (overLimit)
     return NextResponse.json({ error: overLimit, code: 'token-limit' }, { status: 429 });
 
-  // Revision context: the builder's CURRENT (possibly unsaved) instructions
-  // and tools — the model revises what the user is looking at, not what was
-  // last saved. Kept on the row rather than re-read at run time for exactly
-  // that reason.
+  // why: the builder's current, possibly unsaved, instructions and tools are
+  // kept on the row rather than re-read at run time: the model revises what
+  // the user is looking at, not what was last saved.
   const current = parseAgentDefinition(payload.current);
-  // An agent id is accepted only when it is one of THIS caller's agents: it
-  // becomes the draft's scope, and the builder later offers the draft on
-  // opening that agent.
+  // security: an agent id is accepted only when it is one of this caller's
+  // agents. It becomes the draft's scope, and the builder later offers the
+  // draft on opening that agent.
   const agentId =
     typeof payload.agentId === 'string' && isUuid(payload.agentId)
       ? ((await getAgent(session.subject, payload.agentId))?.id ?? null)
@@ -76,14 +71,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     },
   });
 
-  // Enqueued AFTER the row exists, so a job can never arrive before the
+  // why: enqueued after the row exists, so a job can never arrive before the
   // draft it names. The reverse order would produce a job that looks like a
   // bug and is actually a race.
   const enqueued = await agentJobsQueue().producer.enqueue({
     source: 'agents',
     type: 'draft',
     payload: { draftId },
-    // Drafts for one person stay serial: two at once would race for the
+    // why: drafts for one person stay serial. Two at once would race for the
     // same builder and cost double the model time for one usable answer.
     orderingKey: `draft:${session.subject}`,
   });
@@ -109,12 +104,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 }
 
 /**
- * The draft waiting to be picked up, if any.
+ * why: the builder asks this on open, so a draft that finished after someone
+ * navigated away is offered rather than lost.
  *
- * What the builder asks on open, so a draft that finished after someone
- * navigated away is offered rather than lost. `agentId` scopes it: a
- * revision belongs to the agent it revises, and a draft with no agent is
- * for the next new one.
+ * invariant: `agentId` scopes it: a revision belongs to the agent it revises,
+ * and a draft with no agent is for the next new one.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);

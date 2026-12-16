@@ -1,13 +1,7 @@
 /**
- * My usage renders on the real server: the same buckets Organization usage
- * charts (tokens by surface, the activity calendar, tokens by model, top
- * agents, top tools) for the signed-in person, one chat of theirs end to
- * end onto the model board, the chart's series switch, a longer window
- * re-read, and the phone-width fit.
- *
- * That the report is the session's alone — another person's millions of
- * tokens reach no figure, no name and no ranking, even for an operator —
- * is app/(app)/utilization/actions.test.ts on Postgres.
+ * why: that the report is the session's alone (another person's millions of
+ * tokens reach no figure, no name and no ranking, even for an operator) is
+ * app/(app)/utilization/actions.test.ts's, on Postgres.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -39,7 +33,6 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
   const tag = `${testInfo.project.name.replace('desktop-', '')}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag, { label: `Usage model ${tag}` });
   try {
-    // Mine: 4,000 tokens in and 1,000 out.
     const mine = await createChat(page.request, { llmModelId: modelId, title: 'My chat' });
     await send(
       page.request,
@@ -52,19 +45,17 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'My usage' })).toBeVisible();
 
-    // The org page's buckets, for me: the surface split, calendar, models, agents and tools.
     await expect(main.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
     await expect(main.getByText('Active days')).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Tokens by model' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Top bots' })).toBeVisible();
     await expect(main.getByRole('heading', { name: 'Top tools' })).toBeVisible();
-    // My model is on the board.
+
     const models = main.locator('section, div').filter({
       has: page.getByRole('heading', { name: 'Tokens by model' }),
     });
     await expect(models.getByText(`stub-model · openai`).first()).toBeVisible();
 
-    // The chart is the surface-stacked one, with a switch for each series.
     const chart = main.locator('figure').filter({
       has: page.getByRole('button', { name: 'Bot tasks', exact: true }),
     });
@@ -80,12 +71,10 @@ test('my usage charts my own buckets', async ({ page, person: _person }, testInf
     );
     await chart.getByRole('button', { name: 'Tokens', exact: true }).click();
 
-    // A longer window re-reads in the same scope.
     await main.getByRole('button', { name: '90 days' }).click();
     await expect(main.getByText('Over the last 90 days')).toBeVisible();
     await shot(page, testInfo, 'my-usage-buckets.png');
 
-    // Phone width.
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(main.getByRole('heading', { name: 'Top tools' })).toBeVisible();
     expect(

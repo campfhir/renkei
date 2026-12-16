@@ -1,15 +1,11 @@
 /**
- * The "Show details" rows for a result card.
+ * why: this replaced a `JSON.stringify(metadata, null, 2)`. That was a debug
+ * dump on an end-user page: braces and quotes, keys like `spaceId` and
+ * `sourceAt` that mean nothing outside this codebase, and, worst, a repeat of
+ * the title already printed at the top of the same card.
  *
- * This replaced a `JSON.stringify(metadata, null, 2)`. That was a debug dump
- * on an end-user page: braces and quotes, keys like `spaceId` and `sourceAt`
- * that mean nothing outside this codebase, and — worst — a repeat of the title
- * already printed at the top of the same card.
- *
- * The rule here is that a row must tell the reader something the card does not
- * already show. Anything already on the face of the card is skipped, keys are
- * given words, and a value that is an object or an empty string is dropped
- * rather than rendered as `[object Object]`.
+ * invariant: a row must tell the reader something the card does not already
+ * show.
  */
 
 export interface DetailRow {
@@ -17,7 +13,7 @@ export interface DetailRow {
   value: string;
 }
 
-/** Already visible on the card, or internal plumbing. */
+/** invariant: every key here is already visible on the card, or internal plumbing. */
 const HIDDEN = new Set([
   'title',
   'subject',
@@ -28,11 +24,11 @@ const HIDDEN = new Set([
   'sourceAt',
   'source_at',
   'kind',
-  // Rendered as a link of its own rather than as a row of raw href text.
+  // why: rendered as a link of its own rather than as a row of raw href text.
   'url',
-  // The machine-readable twins of fields shown by name. Kept in the record
-  // — they are what an id search matches on — but a person reading a card
-  // wants "Evan Jeing", not an accountId underneath it.
+  // why: the machine-readable twins of fields shown by name. They are kept
+  // in the record, being what an id search matches on, but a person reading
+  // a card wants "Evan Jeing", not an accountId underneath it.
   'reporterId',
   'assigneeId',
   'authorId',
@@ -46,7 +42,6 @@ const HIDDEN = new Set([
   'senderKey',
 ]);
 
-/** Words for the keys connectors actually set. */
 const LABELS: Record<string, string> = {
   project: 'Project',
   projectKey: 'Project key',
@@ -103,7 +98,6 @@ function humanize(key: string): string {
   return spaced ? spaced.charAt(0).toUpperCase() + spaced.slice(1) : key;
 }
 
-/** A metadata value worth printing, or null. */
 function scalar(value: unknown): string | null {
   if (typeof value === 'string') return value.trim() || null;
   if (typeof value === 'number') return String(value);
@@ -112,7 +106,7 @@ function scalar(value: unknown): string | null {
     const parts = value.map(scalar).filter((part): part is string => part !== null);
     return parts.length > 0 ? parts.join(', ') : null;
   }
-  // Objects are plumbing at this level; `[object Object]` helps nobody.
+  // why: objects are plumbing at this level; `[object Object]` helps nobody.
   return null;
 }
 
@@ -121,7 +115,7 @@ export function detailRows(hit: {
   refId: string;
   distance: number;
   metadata: Record<string, unknown>;
-  /** The LLM-extracted search terms, when enrichment ran for this item. */
+  /** invariant: the LLM-extracted search terms, present only when enrichment ran for this item. */
   keywords?: readonly string[];
 }): DetailRow[] {
   const rows: DetailRow[] = [
@@ -136,13 +130,13 @@ export function detailRows(hit: {
     rows.push({ label: LABELS[key] ?? humanize(key), value: rendered });
   }
 
-  // What the index thinks the item is about — the terms a keyword match
-  // may have landed on that the excerpt does not show.
+  // why: these are the terms a keyword match may have landed on that the
+  // excerpt does not show.
   if (hit.keywords && hit.keywords.length > 0) {
     rows.push({ label: 'Keywords', value: hit.keywords.join(', ') });
   }
 
-  // Last, and named for what it means rather than as a bare number: a
+  // why: last, and named for what it means rather than as a bare number: a
   // distance is only meaningful next to the others in the list.
   rows.push({ label: 'Match distance', value: hit.distance.toFixed(3) });
   return rows;

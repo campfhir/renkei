@@ -10,16 +10,19 @@ import { loadVoiceAvailability } from '@/lib/voice/availability';
 import ChatThread from '../_components/chat-thread';
 
 /**
- * One chat. The owner gets the composer; a viewer (shared by name, or a
+ * invariant: the owner gets the composer; a viewer (shared by name, or a
  * fellow member of the chat's space) reads it and watches it live.
- * Someone with neither gets a 404, never a 403.
+ *
+ * security: someone with neither gets a 404, never a 403.
  */
 export default async function ChatPage({
   params,
   searchParams,
 }: {
   params: Promise<{ chatId: string }>;
-  /** `?agent=`: address the first message to that agent (an agent's "Ask in a chat"). */
+  /**
+   * invariant: `?agent=` addresses the first message to that agent (an agent's "Ask in a chat").
+   */
   searchParams: Promise<{ agent?: string }>;
 }) {
   const { chatId } = await params;
@@ -33,8 +36,8 @@ export default async function ChatPage({
     loadChatView(access, session.subject),
     listChatModelsFor(session.subject),
     tenantBlobStoreConfigured(),
-    // Null when the org has no voice service: the thread then shows
-    // nothing about voice at all.
+    // invariant: null when the org has no voice service: the thread then
+    // shows nothing about voice at all.
     loadVoiceAvailability(session.subject),
     getOrgSettings(),
   ]);

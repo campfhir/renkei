@@ -1,18 +1,16 @@
 /**
- * What a connected user granted, and how to change it — on the connected card.
- *
- * Consent you cannot review later is a weak kind of consent. Before this, the
- * permission list existed only on the connect card and vanished the moment you
- * connected: the single moment you could see what Renkei may do with your
+ * why: consent you cannot review later is a weak kind of consent. Before this,
+ * the permission list existed only on the connect card and vanished the moment
+ * you connected: the single moment you could see what Renkei may do with your
  * mailbox was the moment before you decided, and never again.
  *
- * Changing permissions goes through the provider's approval screen again —
- * NOT through disconnect. That distinction is the whole reason this carries
- * the controls rather than a sentence of instructions: disconnecting is a
- * data-retention event (for Microsoft it purges every knowledge chunk indexed
- * from the mailbox), so "disconnect and reconnect to change a checkbox" asks
- * someone to delete their index to tick a box. Re-authorising upserts the same
- * grant row and re-stamps its scopes, leaving indexed content alone.
+ * why: changing permissions goes through the provider's approval screen again,
+ * not through disconnect, which is why this carries the controls rather than a
+ * sentence of instructions. Disconnecting is a data-retention event (for
+ * Microsoft it purges every knowledge chunk indexed from the mailbox), so
+ * "disconnect and reconnect to change a checkbox" asks someone to delete their
+ * index to tick a box. Re-authorising upserts the same grant row and re-stamps
+ * its scopes, leaving indexed content alone.
  */
 
 import type { ReactNode } from 'react';
@@ -27,45 +25,45 @@ export default function AuthorizedPermissions({
   changeHint,
   children,
 }: {
-  /** The catalog this card covers — the whole connector, or one product of it. */
+  /** invariant: the catalog this card covers: the whole connector, or one product of it. */
   options: ScopeOption[];
-  /** Scopes recorded on the user's grant. */
+
   authorized: readonly string[] | null;
-  /** Name used in the instructions, e.g. "Microsoft 365". */
+  /** example: "Microsoft 365", the name used in the instructions. */
   connectorLabel: string;
   /**
-   * True when `options` is only PART of the grant's catalog — one product
-   * card over a connector-wide grant, as Microsoft's four cards are.
+   * invariant: true when `options` is only part of the grant's catalog: one
+   * product card over a connector-wide grant, as Microsoft's four cards are.
    *
-   * It suppresses the unaccounted-scope count, which is otherwise actively
-   * wrong here: that count assumes anything held but unexplained is a
-   * sign-in scope, which holds only when `options` can explain everything
-   * the grant carries. On a SharePoint card it would count the user's mail
-   * and calendar scopes as "sign-in permissions used to identify you" —
-   * confidently, and in the one place a person goes to audit what they gave
-   * away.
+   * why: it suppresses the unaccounted-scope count, which is otherwise wrong
+   * here. That count assumes anything held but unexplained is a sign-in scope,
+   * which holds only when `options` can explain everything the grant carries.
+   * On a SharePoint card it would count the user's mail and calendar scopes as
+   * "sign-in permissions used to identify you", in the one place a person goes
+   * to audit what they gave away.
    */
   scoped?: boolean;
-  /** Replaces the "sign-in only" line when nothing here was granted. */
+  /** invariant: replaces the "sign-in only" line when nothing here was granted. */
   emptyLabel?: string;
   /**
-   * Replaces the instruction above the picker. Needed when the approve
-   * control is NOT inside this block — Microsoft's product panels share one
-   * button at the foot of their container, so the default "approve again",
-   * with no button in view, would send the reader looking for one.
+   * why: needed when the approve control is not inside this block. Microsoft's
+   * product panels share one button at the foot of their container, so the
+   * default "approve again", with no button in view, would send the reader
+   * looking for one.
    */
   changeHint?: ReactNode;
-  /** The picker and re-approve control, rendered under the divider. */
+
   children?: ReactNode;
 }) {
   const held = new Set(authorized ?? []);
-  // An option counts as granted only when EVERY scope it needs is present —
-  // the same rule the picker uses against the ceiling, so the two agree.
+  // invariant: an option counts as granted only when every scope it needs is
+  // present, the same rule the picker uses against the ceiling, so the two
+  // agree.
   const granted = options.filter((option) => optionWithin(option, held));
 
-  // Scopes on the grant that no catalog option accounts for: sign-in scopes,
-  // or a capability granted before the catalog changed. Counted rather than
-  // listed, since the raw strings mean nothing to the reader.
+  // why: scopes on the grant that no catalog option accounts for are sign-in
+  // scopes, or a capability granted before the catalog changed. Counted rather
+  // than listed, since the raw strings mean nothing to the reader.
   const accountedFor = new Set(granted.flatMap((option) => option.scopes));
   const signIn = scoped ? 0 : [...held].filter((scope) => !accountedFor.has(scope)).length;
 

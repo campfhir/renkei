@@ -1,7 +1,6 @@
 /**
- * The same route as the space's own (`/notebook/kernel`), reached
- * through a chat: the notebook's kernel runs in the chat's worktree
- * rather than the space's base clone. The handler reads `chatId` from
- * the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it runs the notebook's kernel in the chat's worktree rather than the space's
+ * base clone.
  */
 export { GET, POST } from '../../../../notebook/kernel/route';

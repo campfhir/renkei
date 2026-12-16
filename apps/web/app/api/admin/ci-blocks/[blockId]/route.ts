@@ -1,6 +1,5 @@
 /**
- * One CI building block — operators only.
- *
+ * example:
  *   GET    → BlockDetail: the draft, the latest published definition, every version
  *   PUT    { name, description?, kind, definition } → saves the draft as it stands
  *   DELETE → the block and its versions; pipelines already written keep their YAML

@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * The one non-read-only control on the admin run page — see
- * lib/agents/force-halt.ts for why it exists and what it bypasses. Confirms
- * first: unlike the owner's Cancel button, this can end a run whose queue
- * job still looks live, so a stray click is worth one extra step to catch.
+ * why: confirms first. Unlike the owner's Cancel button, this can end a run
+ * whose queue job still looks live, so a stray click is worth one extra step
+ * to catch. lib/agents/force-halt.ts says why it exists and what it bypasses.
  */
 
 import { useState } from 'react';

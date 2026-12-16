@@ -48,7 +48,6 @@ const T0 = Date.parse('2026-11-01T10:00:00.000Z');
 const fresh = (over: Partial<Parameters<typeof initCoachMarks>[0]> = {}) =>
   initCoachMarks({ autoStart: true, progress: [], ...over });
 
-/** Fold actions through the machine, collecting every effect in order. */
 function play(state: CoachMarksState, ...actions: CoachMarksAction[]) {
   const effects: CoachMarksEffect[] = [];
   for (const action of actions) {
@@ -111,7 +110,7 @@ describe('walking a tour', () => {
     );
     expect(currentStep(state)?.id).toBe('one');
     expect(reports(effects)).toEqual(['step@1']);
-    // Going back never lowers how far they got.
+    // invariant: going back never lowers how far they got.
     expect(state.progress.get('welcome')?.stepReached).toBe(1);
   });
 
@@ -279,9 +278,9 @@ describe('when a tour starts unasked', () => {
       { type: 'next', path: '/', now: T0 + 2 },
       { type: 'next', path: '/', now: T0 + 3 }
     ).state;
-    // Still on the page it ended on: nothing.
+
     expect(decide(finished).kind).toBe('none');
-    // Elsewhere, the settled tour is passed over for the next that belongs.
+
     expect(decide(finished, { path: '/agents', mounted: onScreen('agents-new') })).toEqual({
       kind: 'auto',
       tour: agents,

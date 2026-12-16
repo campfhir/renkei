@@ -1,8 +1,8 @@
 /**
- * OCR for a chat's unsent attachments that came up as needs_ocr (scans and
- * images). The composer calls this after a mass upload, in batches, and
- * again for whatever is still pending. Only the owner's files in their own
- * chat are touched.
+ * why: the composer calls this after a mass upload, in batches, and again
+ * for whatever is still pending.
+ *
+ * security: only the owner's files in their own chat are touched.
  */
 
 import type { NextRequest } from 'next/server';
@@ -17,7 +17,7 @@ import { createOutboundRedactor } from '@/lib/chat/outbound-redaction';
 
 export const runtime = 'nodejs';
 
-/** One request OCRs at most this many files; the client sends the rest in the next. */
+/** invariant: one request OCRs at most this many files; the client sends the rest in the next. */
 const MAX_IDS_PER_REQUEST = 12;
 
 export async function POST(request: NextRequest): Promise<Response> {
@@ -45,7 +45,7 @@ export async function POST(request: NextRequest): Promise<Response> {
     redactor: settings.ok ? createOutboundRedactor(settings.val) : null,
     cipher: access.cipher,
   });
-  // Text that just arrived by OCR wants its digest for the search index.
+  // why: text that just arrived by OCR needs its digest for the search index.
   const done = results.filter((result) => result.extractStatus === 'done').map((r) => r.id);
   if (done.length > 0) {
     deferDigest(session.subject, await getAttachments(done), after);

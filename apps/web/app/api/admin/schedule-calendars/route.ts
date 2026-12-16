@@ -1,10 +1,7 @@
 /**
- * Org holiday calendars (schedule_calendars) — operator-only.
- *
- * A calendar is a name plus a BlackoutEntry[] of dates; agent schedule
- * triggers opt into one by id. Edits apply from each schedule's NEXT
- * computation (fire or save) — stored next_run_at values are not
- * retro-adjusted, and the admin page says so.
+ * invariant: edits apply from each schedule's next computation (fire or
+ * save). Stored next_run_at values are not retro-adjusted, and the admin page
+ * says so.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

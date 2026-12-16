@@ -4,29 +4,21 @@ import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 
 /**
- * Keep a server-rendered page current without a reload.
+ * vendor: `router.refresh()` re-runs the server component and swaps in the new
+ * payload. Scroll position, open `<details>` and in-flight form state all
+ * survive.
  *
- * `router.refresh()` re-runs the server component and swaps in the new
- * payload, so the feed below stays a plain server component reading the
- * database directly — no duplicate query in an API route, no client-side
- * copy of the rendering, and no loading flash. Scroll position, open
- * `<details>` and in-flight form state all survive.
+ * why: so the feed stays a plain server component reading the database
+ * directly, with no duplicate query in an API route, no client-side copy of the
+ * rendering, and no loading flash.
  *
- * Two things it deliberately does NOT do:
- *
- *   - Poll a hidden tab. A window left open on this page for a weekend
- *     would otherwise run a database query every interval for days with
- *     nobody looking. It refreshes once when the tab becomes visible again,
- *     which is the moment the staleness actually matters.
- *   - Refresh while the browser is offline. The call would fail and the
- *     next one is a whole interval away.
+ * why: it does not poll a hidden tab. A window left open on this page for a
+ * weekend would otherwise run a database query every interval for days with
+ * nobody looking. It refreshes once when the tab becomes visible again, which
+ * is the moment the staleness matters. Nor does it refresh while the browser is
+ * offline: the call would fail and the next one is a whole interval away.
  */
-export default function AutoRefresh({
-  /** How often to refresh while the tab is visible. */
-  intervalMs = 30_000,
-}: {
-  intervalMs?: number;
-}) {
+export default function AutoRefresh({ intervalMs = 30_000 }: { intervalMs?: number }) {
   const router = useRouter();
 
   useEffect(() => {
@@ -37,7 +29,7 @@ export default function AutoRefresh({
     };
 
     const timer = setInterval(refresh, intervalMs);
-    // Coming back to the tab is when a stale view is most obvious, and the
+    // why: coming back to the tab is when a stale view is most obvious, and the
     // interval that fired while it was hidden did nothing.
     document.addEventListener('visibilitychange', refresh);
     return () => {

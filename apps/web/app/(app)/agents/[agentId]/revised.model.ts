@@ -1,12 +1,6 @@
 /**
- * The revised instructions an Improve report had drafted, looked over and
- * taken up on the bot's own page (revised-instructions.tsx).
- *
- * Improve's "Draft these fixes" has the bot's instructions rewritten to
- * the report's findings, as a draft that changes nothing by itself. This
- * is where its owner reads that draft, part by part, and either uses it
- * (the bot is saved with the new instructions; its tools, watches and
- * limits stay as they are) or leaves it. Tested in revised.model.test.ts.
+ * invariant: the draft changes nothing by itself. Using it saves the bot with
+ * the new instructions; its tools, watches and limits stay as they are.
  */
 
 import { isRecord, isString } from '@renkei/guards';
@@ -15,17 +9,17 @@ import type { StoredAgent } from '@/lib/agents/store';
 
 export interface RevisedState {
   phase: 'closed' | 'loading' | 'shown' | 'saving';
-  /** The draft's instructions, once read. */
+
   instructions: string | null;
-  /** Why the draft could not be read or used. */
+
   error: string | null;
-  /** The draft has been used: there is nothing more to review. */
+
   used: boolean;
 }
 
 export type RevisedAction =
   | { type: 'opened' }
-  /** The draft as its route answered (`GET /api/agents/draft/{id}`). */
+  /** invariant: the draft as its route answered (`GET /api/agents/draft/{id}`). */
   | { type: 'arrived'; answer: unknown }
   | { type: 'closed' }
   | { type: 'saveStarted' }
@@ -39,7 +33,7 @@ export const INITIAL: RevisedState = {
   used: false,
 };
 
-/** The instructions a finished draft holds, or null when it holds none to use. */
+/** invariant: null when the draft holds no instructions to use. */
 function instructionsIn(answer: unknown): string | null {
   if (!isRecord(answer) || !isRecord(answer.draft) || !isRecord(answer.draft.result)) return null;
   const written = answer.draft.result.instructions;
@@ -70,7 +64,6 @@ export function reducer(state: RevisedState, action: RevisedAction): RevisedStat
   }
 }
 
-/** What "Use them" sends: the bot as it stands with the revised instructions. */
 export function requestBody(agent: StoredAgent, state: RevisedState): AgentSaveBody | null {
   if (state.instructions === null) return null;
   return savePayloadOf(agent, { instructions: state.instructions, refreshDescription: true });

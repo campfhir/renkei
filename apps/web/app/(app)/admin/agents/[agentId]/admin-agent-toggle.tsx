@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * The admin detail page's on/off switch — bidirectional, unlike the
- * oversight table's disable-only button: an admin here can put an agent
- * back on too (the `enable` route, mirroring `disable`), not just take it
- * off. Both routes audit the change either way.
+ * why: unlike the oversight table's disable-only button, an admin here can
+ * put an agent back on too (the `enable` route, mirroring `disable`). Both
+ * routes audit the change.
  */
 
 import { useState } from 'react';

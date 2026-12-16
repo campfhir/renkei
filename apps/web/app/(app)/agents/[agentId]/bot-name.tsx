@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * A bot's name at the top of its page. For its owner a pencil beside it
- * turns it into a box; Enter saves, Escape puts it back. What can be
- * saved and what a refused save leaves on screen are bot-name.model.ts.
- */
-
 import { useReducer } from 'react';
 import { IconButton, Input, buttonClass } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
@@ -76,7 +70,7 @@ export default function BotName({
         void save();
       }}
     >
-      {/* The page keeps its heading while the name is a box. */}
+      {/* why: the page keeps its heading while the name is a box. */}
       <h1 className="sr-only">{agent.name}</h1>
       <div className="flex flex-wrap items-center gap-2">
         <Input

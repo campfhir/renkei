@@ -1,8 +1,8 @@
 /**
- * The model roster's update path: a blank apiKey on save must keep the
- * stored secret (a settings-only edit must not wipe the key), a typed one
- * must replace it, and apiKeyFromId must borrow a sibling's blob — the
- * same three key-sourcing rules the create route follows, now on PUT.
+ * invariant: a blank apiKey on save keeps the stored secret (a settings-only
+ * edit must not wipe the key), a typed one replaces it, and apiKeyFromId
+ * borrows a sibling's blob: the same three key-sourcing rules the create
+ * route follows, on PUT.
  */
 
 jest.mock('@/lib/access', () => ({
@@ -45,13 +45,12 @@ interface ModelConfigRow {
   model: string;
   base_url: string | null;
   settings: Record<string, string>;
-  /** '' for a row with no key stored. */
+  /** invariant: '' for a row with no key stored. */
   encrypted_secrets: string;
   enabled: boolean;
   is_default: boolean;
 }
 
-/** A model row as read back: the settings are whatever was stored. */
 type StoredModelRow = Omit<ModelConfigRow, 'settings'> & { settings: unknown };
 
 const ROW_1 = '00000000-0000-4000-8000-000000000f01';
@@ -59,9 +58,8 @@ const ROW_2 = '00000000-0000-4000-8000-000000000f02';
 
 const database = useTestDataStore();
 
-/** The test's data store holding these model rows, `rows()` read back in id order. */
 async function withModels(seed: ModelConfigRow[]) {
-  // Copied into plain objects: an interface is not a seed's row type.
+  // why: copied into plain objects: an interface is not a seed's row type.
   await database.seed({ llm_model_configs: seed.map((row) => ({ ...row })) });
   return {
     async rows(): Promise<StoredModelRow[]> {
@@ -290,7 +288,6 @@ describe('DELETE with people still on the model', () => {
     );
   const other: ModelConfigRow = { ...baseRow, id: ROW_2, label: 'Other', is_default: true };
 
-  /** ann prefers the model and has a space and a chat on it; bob prefers it for code spaces and has a chat. */
   async function inUse() {
     const db = await withModels([{ ...baseRow }, other]);
     const store = getDataStore();
@@ -388,7 +385,7 @@ describe('DELETE with people still on the model', () => {
 
     const response = await USAGE(deleteReq(), { params: paramsOf() });
 
-    // bob has no identity on record: counted, not named.
+    // why: bob has no identity on record: counted, not named.
     expect(await response.json()).toEqual({
       people: 2,
       names: ['Ann Example'],

@@ -1,33 +1,30 @@
 /**
- * The default tools forms (default-tools-form.tsx): the connectors a new
- * chat, or a new code space, starts with, as a table a person searches
- * and ticks. Nothing saved means the built-in default for the kind
- * applies; a connector that is always on for the kind is ticked and is
- * not a choice.
+ * invariant: nothing saved means the built-in default for the kind applies;
+ * a connector that is always on for the kind is ticked and is not a choice.
  */
 
 export interface ToolOption {
   key: string;
   label: string;
-  /** One line on what the connector's tools do. */
+
   summary: string;
-  /** Other words a search finds it by. */
+
   keywords: readonly string[];
-  /** How many tools it brings. */
+  /** invariant: how many tools the connector brings. */
   count: number;
 }
 
 export interface DefaultToolsState {
   options: readonly ToolOption[];
-  /** What is on while nothing is saved. */
+  /** invariant: what is on while nothing is saved. */
   baseline: readonly string[];
-  /** Always on, whatever is ticked. */
+  /** invariant: always on, whatever is ticked. */
   locked: readonly string[];
-  /** The person's ticks; null while they have not touched the built-in default. */
+  /** invariant: null while the person has not touched the built-in default. */
   selected: readonly string[] | null;
-  /** The default the server holds for them; null for none. */
+  /** invariant: null when the server holds no default for them. */
   saved: readonly string[] | null;
-  /** What the search box says. */
+
   query: string;
   status: 'idle' | 'saving' | 'saved' | 'failed';
 }
@@ -35,7 +32,9 @@ export interface DefaultToolsState {
 export type DefaultToolsAction =
   | { type: 'searched'; query: string }
   | { type: 'toggled'; key: string; on: boolean }
-  /** The header's box: every row the search shows, on or off. */
+  /**
+   * invariant: the header's box turns every row the search shows on or off, not the rows it hides.
+   */
   | { type: 'allToggled'; on: boolean }
   | { type: 'saveStarted' }
   | { type: 'saveSucceeded'; saved: readonly string[] | null }
@@ -57,12 +56,11 @@ export function initDefaultTools(props: {
   return { ...props, selected: props.saved, query: '', status: 'idle' };
 }
 
-/** The connectors that are on: the ticks, or the built-in default, and what is always on. */
 export function toolsOn(state: DefaultToolsState): string[] {
   return [...new Set([...(state.selected ?? state.baseline), ...state.locked])].sort();
 }
 
-/** The rows the search keeps, in the order the options came in. */
+/** invariant: in the order the options came in. */
 export function toolRows(state: DefaultToolsState): ToolRow[] {
   const query = state.query.trim().toLowerCase();
   const on = new Set(toolsOn(state));
@@ -81,7 +79,7 @@ export function toolRows(state: DefaultToolsState): ToolRow[] {
     }));
 }
 
-/** The header's box: ticked when every row shown that is a choice is on. */
+/** invariant: ticked when every row shown that is a choice is on. */
 export function allBox(state: DefaultToolsState): 'all' | 'some' | 'none' {
   const choices = toolRows(state).filter((row) => !row.locked);
   const on = choices.filter((row) => row.on).length;
@@ -89,7 +87,7 @@ export function allBox(state: DefaultToolsState): 'all' | 'some' | 'none' {
   return on === choices.length ? 'all' : 'some';
 }
 
-/** "4 of 12 on", counting the connectors the form lists. */
+/** example: "4 of 12 on", counting the connectors the form lists. */
 export function toolsTally(state: DefaultToolsState): string {
   const on = new Set(toolsOn(state));
   const listed = state.options.filter((option) => on.has(option.key)).length;
@@ -100,7 +98,6 @@ export function canSaveTools(state: DefaultToolsState): boolean {
   return state.status !== 'saving' && state.options.length > 0;
 }
 
-/** Reset is offered only while the server holds a default to take away. */
 export function canResetTools(state: DefaultToolsState): boolean {
   return state.saved !== null;
 }

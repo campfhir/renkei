@@ -1,11 +1,3 @@
-/**
- * The Salesforce connectors form, as an operator uses it: what the list
- * offers when it is empty, what a connector's summary says, the editor's
- * defaults for a first and a further org of each type, the capability
- * boxes, what Save sends, and what a refusal leaves on screen. These were
- * salesforce.spec.ts's and salesforce-admin.spec.ts's form steps.
- */
-
 import { SALESFORCE_ADMIN_KIND, SALESFORCE_CRM_KIND } from '@/lib/salesforce-kinds';
 import {
   addButtonLabel,

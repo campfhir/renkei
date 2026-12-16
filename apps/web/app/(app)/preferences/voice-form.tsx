@@ -1,13 +1,10 @@
 'use client';
 
 /**
- * How the chat sounds to this person: whether replies are read aloud
- * unasked, in which voice, how fast, and whether voice mode hears which
- * language they speak or listens for a chosen one. The same preference
- * the chat's own speaker menu edits;
- * this is the long form of it. Rendered only when the org has a voice
- * service — the page leaves it out otherwise, so nobody is offered a
- * setting with nothing behind it.
+ * invariant: the same preference the chat's own speaker menu edits; this is
+ * the long form of it. Rendered only when the org has a voice service: the
+ * page leaves it out otherwise, so nobody is offered a setting with nothing
+ * behind it.
  */
 
 import { useEffect, useMemo, useReducer, useState } from 'react';
@@ -74,7 +71,7 @@ export default function VoiceForm({
     dispatch(result.error ? { type: 'save-failed' } : { type: 'saved', patch: sent });
   }
 
-  // "Saved." and the disclaimer share the line below the buttons; the
+  // why: "Saved." and the disclaimer share the line below the buttons; the
   // confirmation is a moment's acknowledgement, not something to leave
   // covering the disclaimer indefinitely.
   useEffect(() => {

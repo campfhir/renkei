@@ -6,15 +6,12 @@ import DisconnectControl from './disconnect-control';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The user's own OnBase Administration grant: "Renkei configures OnBase as
- * me." A SEPARATE Hyland OAuth client and grant from OnBase above
- * (onbase-connector.tsx) — a person may connect one without the other — so
- * this is a near-duplicate component rather than a shared one, matching
- * how jira-connector.tsx and confluence-connector.tsx are separate files
- * inside the Atlassian suite card.
+ * why: a separate Hyland OAuth client and grant from OnBase
+ * (onbase-connector.tsx), and a person may connect one without the other,
+ * so this is a near-duplicate component instead of a shared one.
  *
- * No scope picker: the Hyland IdP exposes one opaque Administration API
- * scope, so consent is all-or-nothing prose rather than checkboxes.
+ * vendor: the Hyland IdP exposes one opaque Administration API scope, so
+ * consent is all-or-nothing prose with no scope picker.
  */
 export default function OnBaseAdminConnector({
   connected,
@@ -27,8 +24,10 @@ export default function OnBaseAdminConnector({
     <ConnectorShell anchor="card-onbase-admin">
       <div className="flex items-center justify-between gap-4">
         <ConnectorHeading>
-          {/* Resolves to the same Hyland mark as OnBase via connector-logos'
-              LOGO_FILE map — same vendor/product, its Administration surface. */}
+          {/*
+            why: resolves to the same Hyland mark as OnBase via connector-logos'
+            LOGO_FILE map: same vendor and product, its Administration surface.
+          */}
           <ConnectorIcon capabilityKey="onbase-admin" label="OnBase Administration" size={20} />
           OnBase Administration
         </ConnectorHeading>

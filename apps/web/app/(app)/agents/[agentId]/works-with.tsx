@@ -1,16 +1,12 @@
 'use client';
 
 /**
- * "Bots it works with" on a bot's Team tab: the owner's other bots this one may
- * hand part of a task to, as chips with their faces. The owner adds one
- * from a short list of their other bots and takes one off with its ×; each
- * change saves at once through the bot's ordinary save
- * (PUT /api/agents/{id}), which replaces the whole bot, so the request is
- * the bot as it stands with its teammates changed. A colleague the bot is
- * shared with reads the list and changes nothing.
+ * why: each change saves through the bot's ordinary save (PUT
+ * /api/agents/{id}), which replaces the whole bot, so the request is the bot
+ * as it stands with its teammates changed.
  *
- * What the chips and the list show, what is sent and what a refused save
- * leaves behind are works-with.model.ts.
+ * invariant: a colleague the bot is shared with reads the list and changes
+ * nothing.
  */
 
 import { useCallback, useReducer, useRef } from 'react';
@@ -38,7 +34,7 @@ export default function WorksWith({
   canEdit,
 }: {
   agent: StoredAgent;
-  /** The owner's other bots: all of them for the owner, only the teammates for anyone else. */
+  /** invariant: all of the owner's other bots for the owner, only the teammates for anyone else. */
   others: OtherBot[];
   canEdit: boolean;
 }) {
@@ -48,7 +44,6 @@ export default function WorksWith({
   const closePicker = useCallback(() => dispatch({ type: 'closePicker' }), []);
   useMenu(state.picking, root, closePicker);
 
-  // A change the model takes is a save: send the bot with it, then say how it went.
   const change = async (action: WorksWithAction) => {
     const next = reducer(state, action);
     if (next === state) return;

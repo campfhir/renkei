@@ -1,18 +1,12 @@
 'use client';
 
 /**
- * The pipeline builder's assistant, drawn in the app's floating dock
- * (components/assistant-dock): a chat that reads
- * the repository and tailors the blocks to its source. Each answer can
- * carry a proposal — the pipeline as it would be, with blocks of the
- * space's own — that the person applies to the builder; nothing is
- * saved until they save or open the pull request. For an operator, an
- * answer can also carry a building block for every space, saved here
- * as a draft in the organization's catalogue to review and publish.
+ * invariant: nothing is saved until the person saves or opens the pull
+ * request.
  *
- * The conversation's state and its reducer are held by the builder
- * (pipeline-builder.tsx), so a button on one of the space's blocks can
- * ask a question; what the panel decides is pipeline-assistant.model.ts.
+ * why: the conversation's state and its reducer are held by the builder
+ * (pipeline-builder.tsx), so a button on one of the space's blocks can ask a
+ * question.
  */
 
 import { useEffect, useRef, type Dispatch } from 'react';
@@ -47,11 +41,14 @@ export default function PipelineAssistant({
 }: {
   state: AssistantState;
   dispatch: Dispatch<AssistantAction>;
-  /** The pipeline on screen, to compare each proposal against. */
+
   spec: PipelineSpec | null;
   blockName: (key: string) => string;
   operator: boolean;
-  /** The pipeline file written by hand that the conversation is about, when the tab is on one. */
+  /**
+   * invariant: the pipeline file written by hand that the conversation is
+   * about, when the tab is on one.
+   */
   file?: string | null;
   onAsk: (text: string) => void;
   onApply: (message: AssistantMessage) => void;
@@ -60,7 +57,7 @@ export default function PipelineAssistant({
   const thread = useRef<HTMLOListElement>(null);
   const count = state.messages.length;
   useEffect(() => {
-    // The newest answer in view, inside the panel's own scroll.
+    // why: the newest answer comes into view inside the panel's own scroll.
     const list = thread.current;
     if (list) list.scrollTop = list.scrollHeight;
   }, [count, state.busy]);

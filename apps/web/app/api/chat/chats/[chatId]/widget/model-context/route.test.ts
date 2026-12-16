@@ -1,16 +1,15 @@
 /**
- * A card's decision, told to the model (POST …/widget/model-context), on
- * a test database: the note it becomes, and when it opens the model's
- * turn. One reply presenting two cards opens exactly one turn, once both
- * are decided — the model must not answer having seen only one of them
- * (widget-tools.ts's waitingOnSiblings). This was widget-card.spec.ts's
- * "two cards from one reply" test; widget-tools.db.test.ts runs the same
- * rule against Postgres.
+ * invariant: one reply presenting two cards opens exactly one turn, once both
+ * are decided. The model must not answer having seen only one of them
+ * (widget-tools.ts's waitingOnSiblings).
  *
- * Starting a turn reaches the model and the runner, which are not under
- * test: `startChatTurn` is replaced by one that writes the turn and its
- * note row the way it does, so the turns can be counted. The chat's key
- * is a fresh one rather than the delegate's.
+ * why: this was widget-card.spec.ts's "two cards from one reply" test;
+ * widget-tools.db.test.ts runs the same rule against Postgres.
+ *
+ * why: starting a turn reaches the model and the runner, which are not under
+ * test. `startChatTurn` is replaced by one that writes the turn and its note
+ * row the way it does, so the turns can be counted. The chat's key is a fresh
+ * one rather than the delegate's.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -46,7 +45,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockGetSession.mockResolvedValue({ subject: ME, roles: [] });
   mockChatCipher.mockResolvedValue(cipher);
-  // The turn and its note row, as startChatTurn writes them.
+  // why: the turn and its note row are written as startChatTurn writes them,
+  // so the turns can be counted.
   mockStartChatTurn.mockImplementation(async (input: { chatId: string; text: string }) => {
     const turnId = await getDataStore().chatThreads.createTurn({
       chatId: input.chatId,
@@ -86,7 +86,9 @@ async function newChat(owner = ME): Promise<string> {
   });
 }
 
-/** A finished reply that presented one card per preview id; its turn id. */
+/**
+ * invariant: the string returned is the reply's turn id.
+ */
 async function replyWithCards(chatId: string, previewIds: string[]): Promise<string> {
   const store = getDataStore();
   const turnId = await store.chatThreads.createTurn({
@@ -139,7 +141,10 @@ async function replyWithCards(chatId: string, previewIds: string[]): Promise<str
   return turnId;
 }
 
-/** The card's two reports, in the order its finishDone sends them. */
+/**
+ * invariant: the two reports go in the order the card's finishDone sends
+ * them.
+ */
 async function decide(chatId: string, previewId: string, text: string): Promise<Response> {
   const stateKey = `renkei-preview:${previewId}`;
   await recordWidgetDecision({
@@ -202,7 +207,7 @@ describe('POST widget/model-context', () => {
     const opened = (await second.json()).turn.turnId;
     expect(mockStartChatTurn).toHaveBeenCalledTimes(1);
     expect(await turnIdsOf(chatId)).toEqual([reply, opened]);
-    // Both notes are in the thread for the one reply to read.
+    // why: both notes must be in the thread for the one reply to read.
     expect(await notesOf(chatId)).toEqual([{ turnId: null }, { turnId: opened }]);
   });
 

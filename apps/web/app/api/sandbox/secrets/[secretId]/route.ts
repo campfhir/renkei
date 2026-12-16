@@ -1,9 +1,8 @@
 /**
- * One browser secret: unlock or lock it (POST with an action), or revoke
- * it (DELETE). Unlocking forwards the person's passphrase to the sandbox
- * worker for the length of the request — the worker derives the key,
- * proves it opens the secret, and holds it in memory for the window asked
- * for; this process keeps nothing.
+ * security: unlocking forwards the person's passphrase to the sandbox worker
+ * for the length of the request. The worker derives the key, proves it opens
+ * the secret, and holds it in memory for the window asked for; this process
+ * keeps nothing.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

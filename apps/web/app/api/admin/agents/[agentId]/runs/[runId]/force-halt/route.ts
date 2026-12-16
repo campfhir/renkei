@@ -1,7 +1,6 @@
 /**
- * The one place admin oversight stops being read-only — see force-halt.ts
- * for why the override exists and what it bypasses. ROLE_OPERATOR only,
- * same gate as the rest of the admin agents tree.
+ * invariant: the one place admin oversight stops being read-only.
+ * force-halt.ts says why the override exists and what it bypasses.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

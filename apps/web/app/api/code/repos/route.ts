@@ -1,8 +1,6 @@
 /**
- * The repositories the signed-in person may put in a code space — for
- * the new-space form: one workspace's (and one Bitbucket project's within it),
- * or every workspace's searched by name. Reads Bitbucket with their own
- * grant; bounded, and read-only.
+ * invariant: Bitbucket is read with the signed-in person's own grant;
+ * bounded, and read-only.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

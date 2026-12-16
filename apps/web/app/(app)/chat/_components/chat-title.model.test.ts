@@ -1,11 +1,3 @@
-/**
- * Renaming a chat from its title bar (chat-title.model.ts): the field
- * opens on the current name for the owner only, Escape puts the old name
- * back, and leaving the field saves a new, trimmed name — or just closes
- * when the name is empty or unchanged. The model's own chat_rename call is
- * chat-title.spec.ts's (and lib/chat/titles.test.ts's).
- */
-
 import {
   chatTitleReducer,
   commitRename,

@@ -7,11 +7,10 @@ import InstanceConfigForm from './instance-config-form';
 import InstanceAudience from '../../connectors/[configKey]/instance-audience';
 
 /**
- * One ADManager Plus instance's management page: connection details,
- * nothing else. There is deliberately no access management here — every
- * person connects the instance with their own ADManager Plus authtoken
- * on the connectors page, and ADManager Plus's own token scope and the
- * technician's delegated rights decide what that account may do.
+ * why: there is deliberately no access management here. Every person connects
+ * the instance with their own ADManager Plus authtoken on the connectors
+ * page, and ADManager Plus's own token scope and the technician's delegated
+ * rights decide what that account may do.
  */
 export default async function AdminAdManagerInstancePage({
   params,

@@ -1,18 +1,11 @@
 'use client';
 
 /**
- * Re-renders the shell when the person's preferences change somewhere
- * other than the form that shows them (lib/preferences-events.ts): the
- * chat's model switching to dark mode on their word, or a save in another
- * tab.
- *
- * The layout reads the theme (its mode and the line-number gutter) on the
- * server, so asking the server for the page again is what carries a change
- * into ThemeSync and the code blocks; nothing here duplicates what they do
- * with it. The mode is also put in this browser's cache at once
- * (lib/theme.ts), so the switch does not wait on that round trip and the
- * next full load paints it before first paint. Which changes are worth a
- * refresh is preferences-sync.model.ts's.
+ * why: the layout reads the theme (its mode and the line-number gutter) on
+ * the server, so asking the server for the page again is what carries a
+ * change into ThemeSync and the code blocks. The mode is also put in this
+ * browser's cache at once (lib/theme.ts), so the switch does not wait on
+ * that round trip and the next full load paints it before first paint.
  */
 
 import { useEffect } from 'react';
@@ -27,7 +20,7 @@ function isThemeMode(value: unknown): value is ThemeMode {
   return value === 'auto' || value === 'light' || value === 'dark';
 }
 
-/** The saved theme mode, read fresh; null when it could not be read. */
+/** invariant: null when the saved mode could not be read. */
 async function savedThemeMode(): Promise<ThemeMode | null> {
   try {
     const response = await fetch('/api/preferences');

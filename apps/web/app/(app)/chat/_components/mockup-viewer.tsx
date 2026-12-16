@@ -1,27 +1,15 @@
 'use client';
 
 /**
- * A mockup at full screen: the same document as the card, live, on a
- * stage the person can zoom and pan, and — because a design is only as
- * good as the widths it survives — set to a phone's, a tablet's or a
- * desktop's width to see it reflow.
+ * why: zoom is a CSS scale on the frame, so what is drawn is the real page
+ * at any size and a click lands where it looks like it does.
  *
- * Zoom is a CSS scale on the frame, so what is drawn is the real page at
- * any size and a click lands where it looks like it does. It keeps the
- * middle of the view where it was, and works from the buttons, from + − 0,
- * and from ctrl/⌘ + wheel or a trackpad pinch — including while the mockup
- * itself has the pointer, which its own document forwards (document.ts).
- * Pan is the stage's own scrolling, plus a hand tool that turns a drag
- * into a scroll for the moments a mockup's own controls are in the way.
+ * why: portalled to <body> like the house modal (components/modal.tsx), for
+ * the same reasons. It does not close on a click beside it, since a stray
+ * click while panning must not throw the view away.
  *
- * Portalled to <body> like the house modal (components/modal.tsx), for the
- * same reasons, and closes on Escape or its own button — not on a click
- * beside it, since a stray click while panning must not throw the view away.
- *
- * What it decides — which keys zoom, the zoom ladder and its ends, Fit,
- * the width buttons, what the frame's messages do — is its model,
- * mockup-viewer.model.ts; this keeps the stage's scroll, the anchor a zoom
- * holds, the clipboard and the event wiring.
+ * why: the hand tool turns a drag into a scroll for the moments a mockup's
+ * own controls are in the way.
  */
 
 import {
@@ -90,13 +78,13 @@ export default function MockupViewer({
   onError,
 }: {
   url: string;
-  /** The page colour behind the frame while it loads: the mockup's own. */
+  /** invariant: the page colour behind the frame while it loads: the mockup's own. */
   background: string;
   request: MockupRequest;
   onClose: () => void;
-  /** Hears a question the mockup offers the chat; without it the offer goes nowhere. */
+  /** invariant: without it, a question the mockup offers the chat goes nowhere. */
   onAsk?: (question: string) => void;
-  /** Hears an error the mockup's code threw, for the card to tell the model. */
+  /** why: the card tells the model what the mockup's code threw. */
   onError?: (text: string) => void;
 }) {
   const [mounted, setMounted] = useState(false);
@@ -106,11 +94,12 @@ export default function MockupViewer({
   const stageRef = useRef<HTMLDivElement>(null);
   const sizerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  // The zoom as drawn: what the stage's scroll is measured against.
+  // invariant: the zoom as drawn, which the stage's scroll is measured against.
   const zoomRef = useRef(1);
   zoomRef.current = zoom;
-  // The point of the design, in its own pixels, that sat at the middle of
-  // the stage when a zoom began — put back at the middle once it has drawn.
+  // invariant: the point of the design, in its own pixels, that sat at the
+  // middle of the stage when a zoom began. It is put back at the middle once
+  // the zoom has drawn.
   const anchor = useRef<{ x: number; y: number } | null>(null);
   const drag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
 
@@ -120,8 +109,6 @@ export default function MockupViewer({
     setMounted(true);
   }, []);
 
-  // Keyboard focus goes into the viewer and comes back to whatever opened
-  // it; the page behind stops scrolling while it is up.
   useEffect(() => {
     if (!mounted) return;
     const before = document.activeElement;
@@ -134,11 +121,10 @@ export default function MockupViewer({
     };
   }, [mounted]);
 
-  // Where the frame's box starts inside the stage's scrolling content: the
-  // auto margin that centres a narrow design moves it sideways, so it is
-  // measured, not assumed. (It sits at the top, never centred vertically:
-  // the document reports its height a moment after it loads, and a frame
-  // that recentred then would jump under the pointer.)
+  // why: the auto margin that centres a narrow design moves the frame
+  // sideways, so its start is measured, not assumed. It sits at the top,
+  // never centred vertically: the document reports its height a moment after
+  // it loads, and a frame that recentred then would jump under the pointer.
   const frameOffset = useCallback((stage: HTMLElement) => {
     const sizer = sizerRef.current;
     if (!sizer) return { left: 0, top: 0 };
@@ -150,8 +136,8 @@ export default function MockupViewer({
     };
   }, []);
 
-  // Every zoom from a button, key, wheel or the frame comes through here,
-  // and holds the middle of the view; Escape from the frame or a key closes.
+  // invariant: every zoom from a button, key, wheel or the frame comes
+  // through here, so each one holds the middle of the view.
   const run = useCallback(
     (command: ViewerCommand) => {
       if (command.type === 'close') {
@@ -163,7 +149,7 @@ export default function MockupViewer({
         return;
       }
       if (command.type === 'ask') {
-        // The question goes to the message box, which is under this viewer.
+        // why: the message box the question goes to is under this viewer.
         onAsk?.(command.text);
         onClose();
         return;
@@ -194,14 +180,14 @@ export default function MockupViewer({
   const fit = useCallback(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    // Fit goes to the top left, not to where an earlier zoom was held: a
+    // why: Fit goes to the top left, not to where an earlier zoom was held. A
     // zoom that changed nothing (already at the end of the ladder) leaves
     // its anchor unspent, and it must not pull the fitted view away.
     anchor.current = null;
     dispatch({ type: 'fit', stageWidth: stage.clientWidth });
     stage.scrollTo({ left: 0, top: 0 });
   }, []);
-  // On open, and whenever the width being viewed changes: what fits.
+
   useLayoutEffect(() => {
     if (mounted) fit();
   }, [mounted, viewWidth, fit]);
@@ -212,9 +198,8 @@ export default function MockupViewer({
   );
   useFrameMessages(frameRef, onFrameMessage);
 
-  // Keys and ctrl/⌘ + wheel on the page itself; the frame's own are
-  // forwarded through onFrameMessage. React's onWheel is passive, and a
-  // page zoom cannot be cancelled from a passive listener.
+  // vendor: React's onWheel is passive, and a page zoom cannot be cancelled
+  // from a passive listener.
   useEffect(() => {
     if (!mounted) return;
     const onKey = (event: KeyboardEvent) => {
@@ -337,11 +322,12 @@ export default function MockupViewer({
               transform: `scale(${zoom})`,
               transformOrigin: 'top left',
               boxShadow: '0 1px 3px rgb(0 0 0 / 0.2), 0 8px 24px rgb(0 0 0 / 0.12)',
-              // With the hand tool on, the frame takes no pointer at all.
-              // The pan layer above it paints nothing, and Chrome routes a
-              // press by what was drawn: over a sandboxed frame (a process
-              // of its own) it could keep sending the drag to the frame,
-              // and the stage would not move.
+              // why: with the hand tool on, the frame takes no pointer at all.
+              //
+              // vendor: the pan layer above it paints nothing, and Chrome routes a
+              // press by what was drawn. Over a sandboxed frame (a process of its
+              // own) it could keep sending the drag to the frame, and the stage
+              // would not move.
               pointerEvents: pan ? 'none' : undefined,
             }}
           />

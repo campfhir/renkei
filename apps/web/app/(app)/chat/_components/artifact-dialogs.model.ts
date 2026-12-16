@@ -1,26 +1,11 @@
-/**
- * The one-file dialogs of the artifacts library (artifact-dialogs.tsx):
- *
- *   - Delete: the impact as the server worked it out, hand-over or
- *     deletion, the new owner, and what is in flight;
- *   - Copy: the copy's name and the space it goes to;
- *   - Rename: the new name.
- *
- * The dialogs make the calls and dispatch what the person did and what
- * the server answered; what they decide from that — which choice starts
- * checked, what the confirm button says and whether it is on, what each
- * one sends, what a refusal leaves — is here, and tested in
- * artifact-dialogs.model.test.ts.
- */
-
 import type { ArtifactImpact } from '@/lib/chat/artifact-library';
 import { personName, type Person } from './share-modal.model';
 
-/** What a delete dialog works from when the impact could not be read. */
+/** invariant: what a delete dialog works from when the impact could not be read. */
 export const NO_IMPACT: ArtifactImpact = { spaces: [], sharedWith: [], chat: null };
 
 export interface DeleteState {
-  /** null until the server has said who uses it. */
+  /** invariant: null until the server has said who uses it. */
   impact: ArtifactImpact | null;
   choice: 'transfer' | 'delete';
   newOwner: Person | null;
@@ -44,7 +29,6 @@ export const initialDelete: DeleteState = {
   error: null,
 };
 
-/** Whether anyone else reads the file: a space holds it, or it is shared. */
 export function othersUse(impact: ArtifactImpact | null): boolean {
   return impact ? impact.spaces.length > 0 || impact.sharedWith.length > 0 : false;
 }
@@ -57,7 +41,7 @@ export function deleteReducer(state: DeleteState, action: DeleteAction): DeleteS
         ...state,
         impact,
         error: action.error ?? state.error,
-        // When anyone else uses it, handing it over is where the dialog starts.
+        // invariant: when anyone else uses it, handing it over is where the dialog starts.
         choice: othersUse(impact) ? 'transfer' : state.choice,
       };
     }
@@ -74,7 +58,6 @@ export function deleteReducer(state: DeleteState, action: DeleteAction): DeleteS
   }
 }
 
-/** What the confirm button sends: a hand-over to the chosen person, or the delete. */
 export function deleteRequest(
   state: DeleteState
 ): { kind: 'transfer'; newOwnerSubject: string } | { kind: 'delete' } {
@@ -83,7 +66,6 @@ export function deleteRequest(
     : { kind: 'delete' };
 }
 
-/** The confirm button: off while the impact loads, while a hand-over has nobody, or in flight. */
 export function deleteFooter(state: DeleteState): {
   disabled: boolean;
   label: string;
@@ -101,25 +83,24 @@ export function deleteFooter(state: DeleteState): {
   };
 }
 
-/** A space in the impact list: "Billing · 3 members · kept in context". */
+/** example: "Billing · 3 members · kept in context". */
 export function impactSpaceLine(space: ArtifactImpact['spaces'][number]): string {
   return `${space.name} · ${space.members} ${space.members === 1 ? 'member' : 'members'}${
     space.mode === 'always' ? ' · kept in context' : ''
   }`;
 }
 
-/** "Shared with Priya, sam@example.test". */
+/** example: "Shared with Priya, sam@example.test". */
 export function sharedWithLine(impact: ArtifactImpact): string | null {
   if (impact.sharedWith.length === 0) return null;
   return `Shared with ${impact.sharedWith.map((person) => person.name ?? person.email ?? '…').join(', ')}`;
 }
 
-/** The line shown when nobody else uses it. */
 export function aloneLine(impact: ArtifactImpact): string {
   return `Nobody else uses this file${impact.chat ? ' beyond the chat it came from' : ''}. It is removed for good.`;
 }
 
-/** "report (copy).pdf": the copy's name before the person changes it. */
+/** example: "report (copy).pdf". */
 export function defaultCopyName(filename: string): string {
   const dot = filename.lastIndexOf('.');
   return dot > 0 ? `${filename.slice(0, dot)} (copy)${filename.slice(dot)}` : `${filename} (copy)`;
@@ -127,7 +108,7 @@ export function defaultCopyName(filename: string): string {
 
 export interface CopyState {
   filename: string;
-  /** Empty for "Nowhere yet". */
+  /** invariant: empty for "Nowhere yet". */
   attachSpaceId: string;
   busy: boolean;
   error: string | null;
@@ -159,7 +140,7 @@ export function copyReducer(state: CopyState, action: CopyAction): CopyState {
   }
 }
 
-/** What Make a copy sends: a blank name leaves the server to name it. */
+/** invariant: a blank name leaves the server to name the copy. */
 export function copyRequest(state: CopyState): {
   filename: string | undefined;
   attachSpaceId: string | null;
@@ -171,9 +152,9 @@ export function copyRequest(state: CopyState): {
 }
 
 /**
- * What the server made of Make a copy: the copy itself, or, for a file
- * too large to copy while the person waits, a copy on its way in the
- * background that the transfers list follows.
+ * invariant: a file too large to copy while the person waits is answered
+ * with `background`: the copy is on its way and the transfers list follows
+ * it.
  */
 export type CopyAnswer = { kind: 'made'; artifactId: string } | { kind: 'background' };
 
@@ -211,7 +192,6 @@ export function renameReducer(state: RenameState, action: RenameAction): RenameS
   }
 }
 
-/** The name Rename sends: as typed, without the spaces around it. */
 export function renameRequest(state: RenameState): string {
   return state.filename.trim();
 }

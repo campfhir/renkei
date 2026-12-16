@@ -1,19 +1,12 @@
 /**
- * A code space's Bitbucket Pipelines — the switch, the YAML's presence,
- * the recent runs, the repository's variables and each deployment
- * environment's — read and written with the signed-in person's own
- * Bitbucket grant. GET reads it all for the project's Pipelines page, or
- * with `?view=summary` just what the space page's card shows: counts
- * and the last run, no variable names or values (any member). PUT flips
- * the switch (editors). Starting a run is runs/route.ts beside this, and
- * replacing a variable set from its text is variables/route.ts.
+ * security: `?view=summary` carries counts and the last run, no variable
+ * names or values. Values go to Bitbucket once and are never echoed.
  *
- * Not chat tools, these routes — a person's gesture, on the page. A chat
- * has its own, narrower path to the variables (lib/code/pipeline-tools.ts):
- * it can commit the YAML, and read and set the plain variables, but never
- * sees or changes a secured one and cannot flip the switch. Values go to
- * Bitbucket once and are never echoed. What the connection lacks is said
- * in the Connectors page's own words, before Bitbucket is asked.
+ * why: these routes are a person's gesture on the page, not chat tools. A
+ * chat has its own, narrower path to the variables
+ * (lib/code/pipeline-tools.ts): it can commit the YAML, and read and set the
+ * plain variables, but never sees or changes a secured one and cannot flip
+ * the switch.
  */
 
 import type { NextRequest } from 'next/server';

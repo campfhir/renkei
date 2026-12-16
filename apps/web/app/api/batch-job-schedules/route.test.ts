@@ -1,8 +1,6 @@
 /**
- * The batch-job schedules collection route: session-gated, validates the
- * share/grouping/scheduleConfig shape the same way the one-off start route
- * does, and otherwise delegates to createSchedule/listSchedules — this test
- * only pins the HTTP seam around those.
+ * why: the route delegates to createSchedule/listSchedules, so this pins
+ * only the HTTP seam around those.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

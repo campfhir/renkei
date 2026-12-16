@@ -1,8 +1,7 @@
 /**
- * The repository a local chat's folder pushes to (lib/code/local/origin-view.ts):
- * the branch as the machine's git has it, and, when origin is on GitHub
- * or Bitbucket, what the person's own connected account sees there. The
- * push itself stays the machine's (../push); this only looks.
+ * invariant: this only looks, at the branch as the machine's git has it and
+ * at what the person's own connected account sees on the host. The push
+ * itself stays the machine's (../push).
  */
 
 import type { NextRequest } from 'next/server';

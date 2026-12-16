@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * A bot's instructions on "What it knows": each part under its heading,
- * and for its owner an Edit that turns each part into a box, and "Write
- * them again from its job", which has them written afresh for the job
- * the page shows under its name (use-rewrite.ts).
- *
- * How the instructions come apart and go back together, when Save can be
- * pressed and what a refused save leaves on screen are
- * instructions.model.ts.
- */
-
 import { useReducer } from 'react';
 import { Textarea, buttonClass, cardClass } from '@renkei/ui';
 import { saveRefusal } from '@/lib/agents/save-refusal';

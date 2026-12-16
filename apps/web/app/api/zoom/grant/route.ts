@@ -1,12 +1,12 @@
 /**
- * Disconnect the caller's own Zoom grant. Subject-scoped: the session
- * decides whose grant dies, never a parameter.
+ * security: the session decides whose grant dies, never a parameter. This
+ * process never sees the token: the delegate revokes and deletes.
  *
- * The delegate revokes the token at Zoom (best-effort — deletion of our
- * copy is what matters; revocation just closes the window on the
- * provider's side) and deletes the grant; this process never sees the
- * token. The knowledge chunks ingested from this host's meetings are
- * purged here: consent to index was the grant.
+ * why: revocation at Zoom is best-effort. Deleting our copy is what matters;
+ * revocation just closes the window on the provider's side.
+ *
+ * why: the knowledge chunks ingested from this host's meetings are purged here,
+ * because consent to index was the grant.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -35,7 +35,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
   }
   const accountId = grantRow.accountId;
 
-  // Purge this host's chunks. The refId prefix is the host's email.
+  // invariant: the refId prefix of this host's chunks is the host's email.
   const metadata: Record<string, unknown> =
     typeof grantRow.metadata === 'object' &&
     grantRow.metadata !== null &&
@@ -57,7 +57,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // Revoke at Zoom while the delegate still holds the token, then delete.
+  // why: revoke at Zoom while the delegate still holds the token, then delete.
   const revoked = await delegateGrants().revoke({ provider: ZOOM, accountId });
   if (!revoked.ok) {
     logger.error(

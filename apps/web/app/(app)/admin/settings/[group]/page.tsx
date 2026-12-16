@@ -18,13 +18,6 @@ import { SettingsForm } from '../settings-form';
 import { SizeRequests } from '../size-requests';
 import { cardClass } from '@renkei/ui';
 
-/**
- * One group of Settings: the parts of the form the group holds, saved
- * together, and under them whatever else belongs with it and saves on
- * its own — the locked tools under Safety, sign-in and the code themes
- * under General, the checkout size requests under Sandbox & code. Each page reads only what
- * it shows.
- */
 export default async function SettingsGroupPage({
   params,
 }: {
@@ -93,8 +86,8 @@ async function LockedTools({
   roles: string[];
   locked: string[];
 }): Promise<React.ReactNode> {
-  // Every act tool this operator can see: the locked list names tools
-  // across connectors, and one locked elsewhere is still said below it.
+  // why: every act tool this operator can see, because the locked list names
+  // tools across connectors, and one locked elsewhere is still said below it.
   const toolGroups = await listHighRiskToolGroups(subject, roles, 'org').catch(() => []);
   return (
     <div id="locked-high-risk-tools" className="mt-6 scroll-mt-20">

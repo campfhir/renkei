@@ -1,20 +1,21 @@
 /**
- * Microsoft Graph change-notification receipt — deliberately thin
- * (RENKEI.md Decision #17): authenticate the delivery, INSERT event rows,
- * 202. All processing happens in the worker, which runs a delta round —
+ * invariant: this route only authenticates the delivery, enqueues events and
+ * answers 202 (RENKEI.md Decision #17). The worker runs a delta round;
  * notification ids are routing hints, never content.
  *
- * The URL carries BOTH the tenant and the grant's account id: Graph
- * subscriptions are per-user, and each subscription's notificationUrl is
- * minted with its owner in the path, so a delivery routes straight to the
- * owning grant and anything that does not line up is dropped.
+ * why: the URL carries the grant's account id. Graph subscriptions are
+ * per-user, and each subscription's notificationUrl is minted with its owner in
+ * the path, so a delivery routes straight to the owning grant and anything that
+ * does not line up is dropped.
  *
- * Graph does not sign notifications. Authenticity rests on two things:
- * the validationToken handshake at subscription time (echoed below within
- * Graph's 10-second deadline), and the per-subscription clientState secret
- * compared on every delivery against the webhook_subscriptions row.
- * Lifecycle notifications (reauthorizationRequired, subscriptionRemoved,
- * missed) point at this same route and become their own event type.
+ * security: Graph does not sign notifications. Authenticity rests on the
+ * validationToken handshake at subscription time (echoed below within Graph's
+ * 10-second deadline) and the per-subscription clientState secret compared on
+ * every delivery against the webhook_subscriptions row.
+ *
+ * vendor: lifecycle notifications (reauthorizationRequired,
+ * subscriptionRemoved, missed) point at this same route and become their own
+ * event type.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -39,15 +40,14 @@ export async function POST(
 ): Promise<NextResponse> {
   const { accountId } = await params;
 
-  // Throttled first (lib/webhook-intake.ts). Graph does not sign
-  // notifications, so there is no signature header to check the shape of
-  // here; the per-notification clientState below is the credential, and
-  // the body is bounded before it is parsed.
+  // security: Graph does not sign notifications, so there is no signature
+  // header to check the shape of here. The per-notification clientState below
+  // is the credential, and the body is bounded before it is parsed.
   const verdict = checkWebhookLimit('microsoft', request);
   if (!verdict.allowed) return tooManyRequests(verdict);
 
-  // Subscription-creation handshake: echo the token as text/plain, fast,
-  // before any database work — Graph abandons the subscription after 10s.
+  // vendor: Graph abandons the subscription after 10s, so the token is echoed
+  // as text/plain before any database work.
   const validationToken = new URL(request.url).searchParams.get('validationToken');
   if (validationToken !== null) {
     return new NextResponse(validationToken, {
@@ -69,9 +69,9 @@ export async function POST(
     return NextResponse.json({ accepted: 0 }, { status: 202 });
   }
 
-  // Every subscription this route can legitimately hear about: this
-  // tenant's, this account's. A delivery naming any other subscription is
-  // either stale or forged, and is dropped either way.
+  // security: this account's subscriptions are all this route can legitimately
+  // hear about. A delivery naming any other is either stale or forged, and is
+  // dropped either way.
   let subscriptionRows: { subscriptionId: string | null; clientState: string }[];
   try {
     subscriptionRows = await getDataStore().webhookSubscriptions.listForAccount(
@@ -90,7 +90,7 @@ export async function POST(
         stack: error instanceof Error ? error.stack : undefined,
       }
     );
-    // 500 so Graph retries the delivery instead of dropping it.
+    // why: 500 so Graph retries the delivery instead of dropping it.
     return NextResponse.json({ error: 'Database error' }, { status: 500 });
   }
   const clientStateBySubscription = new Map<string, string>();
@@ -108,12 +108,12 @@ export async function POST(
     const clientState =
       typeof notification.clientState === 'string' ? notification.clientState : null;
     if (!subscriptionId || clientStateBySubscription.get(subscriptionId) !== clientState) {
-      // A subscription we no longer recognise keeps being delivered to
-      // until it expires at Microsoft — potentially thousands of times.
-      // One line an hour per subscription says everything a line per
-      // delivery said, without burying every other log on the box. The
-      // health sweep is what actually ends it, by deleting the orphan at
-      // Graph; this only stops it from shouting meanwhile.
+      // why: a subscription we no longer recognise keeps being delivered to
+      // until it expires at Microsoft, potentially thousands of times. One line
+      // an hour per subscription says everything a line per delivery said,
+      // without burying every other log on the box. The health sweep is what
+      // ends it, by deleting the orphan at Graph; this only stops it from
+      // shouting meanwhile.
       const verdict = throttleLog(
         `microsoft/webhook/unknown:${subscriptionId ?? 'none'}`,
         60 * 60 * 1000
@@ -147,20 +147,20 @@ export async function POST(
         lifecycleEvent,
         resource: typeof notification.resource === 'string' ? notification.resource : null,
         changeType: typeof notification.changeType === 'string' ? notification.changeType : null,
-        // A routing hint only: the worker re-syncs via delta, never by
-        // trusting ids delivered over the network.
+        // security: a routing hint only. The worker re-syncs via delta, never
+        // by trusting ids delivered over the network.
         resourceId: typeof resourceData.id === 'string' ? resourceData.id : null,
       },
-      // One subscription's delta rounds run in order — two workers must not
-      // race the same delta cursor.
+      // invariant: one subscription's delta rounds run in order; two workers
+      // must not race the same delta cursor.
       orderingKey: `microsoft/${accountId}/${subscriptionId}`,
-      // A notification is only "something changed, go look": the round it
+      // why: a notification is only "something changed, go look". The round it
       // triggers catches up on everything since the cursor, so a second
-      // notification queued behind an unclaimed first would only re-run
-      // the same round. Graph delivers bursts of these per mailbox change,
-      // and every redundant round is another request against a mailbox
-      // whose concurrency the chats and agents need. Lifecycle events are
-      // each their own instruction and are never coalesced.
+      // notification queued behind an unclaimed first would only re-run the
+      // same round. Graph delivers bursts of these per mailbox change, and
+      // every redundant round is another request against a mailbox whose
+      // concurrency the chats and agents need. Lifecycle events are each their
+      // own instruction and are never coalesced.
       coalesce: !lifecycleEvent,
     });
     if (enqueued.ok) accepted += 1;

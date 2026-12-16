@@ -1,13 +1,7 @@
 /**
- * A reply's Copy reaching the real clipboard: the chevron's menu opens on a
- * reply that really called a tool (the scripted stand-in model calls
- * chat_rename, then answers), one pick puts the call and the prose on the
- * clipboard, and at phone width the menu still opens and Escape shuts it.
- *
- * What each copy holds is lib/chat/copy-text.test.ts's; which choices a
- * reply offers (no tool calls without calls, no context without a
- * prompt), "Copy text only" first, and the menu shutting on a pick are
- * message-list.model.test.ts's.
+ * why: only a copy reaching the real clipboard is here. What each copy holds is
+ * lib/chat/copy-text.test.ts's; which choices a reply offers, "Copy text only"
+ * first, and the menu shutting on a pick are message-list.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -17,7 +11,7 @@ import { addStubModel, toolStep, removeModel, scripted } from './support/stub-mo
 import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Rename this chat, then tell me.';
@@ -41,7 +35,6 @@ test('chat copy: the split menu copies a reply with its tool calls to the clipbo
     await expect(main.getByText(done)).toBeVisible();
     const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
 
-    // The menu, then one real copy: the call as the server ran it, then the prose.
     const more = main.getByRole('button', { name: 'More copy options' });
     await more.click();
     const menu = main.getByRole('menu');
@@ -67,7 +60,6 @@ test('chat copy: the split menu copies a reply with its tool calls to the clipbo
     expect(full).toMatch(/Result:\n```\n.*Renamed the chat to/);
     expect(full.endsWith(done)).toBe(true);
 
-    // Phone width: the row is always shown, the menu still opens, Escape shuts it.
     await page.setViewportSize({ width: 390, height: 844 });
     await more.click();
     await expect(menu).toBeVisible();

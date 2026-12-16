@@ -14,11 +14,12 @@ interface Suggestion {
 }
 
 /**
- * "Ask the org model for rules" — rendered only when the org HAS a model
- * (the page checks; no model, no feature). Suggestions are drawn from
- * corrections users made on Mail review and from unsure classifications;
- * each accepted one is created through the ordinary rules API, so this
- * panel can propose but never silently change policy.
+ * invariant: rendered only when the org has a model (the page checks).
+ * Suggestions come from corrections people made on Mail review and from unsure
+ * classifications.
+ *
+ * security: each accepted suggestion is created through the ordinary rules API,
+ * so this panel can propose but never silently change policy.
  */
 export default function SuggestRulesPanel() {
   const router = useRouter();
@@ -60,7 +61,8 @@ export default function SuggestRulesPanel() {
       return;
     }
     setAdded((current) => new Set(current).add(index));
-    // Server components re-render; the rules list itself refetches on reload.
+    // why: server components re-render; the rules list itself refetches on
+    // reload.
     router.refresh();
   }
 

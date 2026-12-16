@@ -1,18 +1,13 @@
 /**
- * Git-host calls in a thread, drawn on the real server at desktop and
- * phone width: a plain chat whose pull request folds with the reads, and
- * a chat of a GitHub code space (e2e/support/code-host.ts: the person
- * connected through the fake OAuth, the space cloned on the sandbox
- * stub) where the pull request stands as a card with the host's link. The
- * stand-in model reaches for two host reads, then the pull request; the
- * sandbox stub answers it as GitHub would (#12).
+ * why: which calls are lifted and which fold is lib/chat/segment.test.ts's.
+ * What the fold's line and the card say is message-list.model.test.ts's. Left
+ * here: both pages render the real turn, the card unfolds to the host's link,
+ * nothing overflows a phone, and the screenshots (in a review run,
+ * `E2E_SCREENS`).
  *
- * Which calls are lifted and which fold is lib/chat/segment.test.ts's;
- * what the fold's line and the card say ("3 tool calls", "Opened a pull
- * request", the headline and link a result gives) is
- * message-list.model.test.ts's. Left here: both pages render the real
- * turn, the card unfolds to the host's link, nothing overflows a phone,
- * and the screenshots (in a review run, `E2E_SCREENS`).
+ * why: the code space is a GitHub one (e2e/support/code-host.ts: the person
+ * connected through the fake OAuth, the space cloned on the sandbox stub), and
+ * the sandbox stub answers the pull request as GitHub would (#12).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -30,12 +25,12 @@ import {
 } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// Adding a model and the code hosts is an operator's.
+// why: adding a model and the code hosts takes an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Open a pull request for the timeout fix on acme/demo.';
 const REPLY = 'Pull request #12 is open against main.';
-/** Two host reads, then the pull request. */
+
 const PULL_REQUEST: StubStep[] = [
   {
     tools: [
@@ -91,7 +86,8 @@ test('host calls render in a plain and a code chat, the pull request card with i
       title: `Open a pull request for the timeout fix (code, ${tag})`,
       llmModelId: modelId,
     });
-    // The first turn clones the repository; the pull request is the second.
+    // why: the first turn clones the repository; the pull request is the
+    // second.
     await askAndWait(page.request, codeChat, { text: 'Clone it, please.', llmModelId: modelId });
     await askAndWait(page.request, codeChat, {
       text: scripted(PROMPT, PULL_REQUEST),
@@ -112,7 +108,6 @@ test('host calls render in a plain and a code chat, the pull request card with i
       });
     const main = page.getByRole('main');
 
-    // ── The plain chat: the work folds into one line ──
     await page.goto(`/chat/${plainChat}`);
     await expect(main.getByText(PROMPT)).toBeVisible();
     await expect(main.getByText(REPLY)).toBeVisible();
@@ -120,8 +115,6 @@ test('host calls render in a plain and a code chat, the pull request card with i
     await expectNoHorizontalOverflow(page);
     await shot('host-tool-cards-plain.png');
 
-    // ── The code space's chat: the pull request's card unfolds to the
-    //    host's link ──
     await page.goto(`/chat/${codeChat}`);
     await expect(main.getByText(REPLY)).toBeVisible();
     const card = main.locator('details[data-milestone="github_create_pull_request"]');
@@ -134,7 +127,6 @@ test('host calls render in a plain and a code chat, the pull request card with i
     await expectNoHorizontalOverflow(page);
     await shot('host-tool-cards-code.png');
 
-    // ── Phone width, both ──
     await page.setViewportSize({ width: 390, height: 844 });
     await page.reload();
     await expect(main.getByText(PROMPT)).toBeVisible();

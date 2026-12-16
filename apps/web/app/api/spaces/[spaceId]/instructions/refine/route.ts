@@ -1,10 +1,7 @@
 /**
- * Refine a space's instructions (lib/chat/refine-instructions.ts):
- * editors only, like saving them. The body carries the draft as it stands
- * in the field — saved or not — what the editor wants changed, and the
- * model to ask (one from the chat roster; the org's default when absent).
- * Answers a proposal and saves nothing: the page puts it in the field and
- * the editor's Save keeps it.
+ * invariant: editors only, like saving the instructions. The draft is taken
+ * as it stands in the field, saved or not, and nothing is saved here: the
+ * page puts the proposal in the field and the editor's Save keeps it.
  */
 
 import type { NextRequest } from 'next/server';

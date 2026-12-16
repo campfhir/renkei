@@ -1,8 +1,5 @@
 /**
- * Everything of yours, as a zip: preferences, memory, the spaces you
- * own and every chat you own with all its messages — JSON to read back,
- * Markdown to read — plus the portable profile (export-bundle.ts lists the
- * files). Only ever the signed-in person's own data; nobody can export
+ * security: only ever the signed-in person's own data; nobody can export
  * someone else's.
  */
 
@@ -29,10 +26,10 @@ export async function GET(request: NextRequest): Promise<Response> {
     compression: 'DEFLATE',
     compressionOptions: { level: 6 },
   });
-  // A fetch ahead of a tap (the share sheet in a home-screen app) is audited
-  // as what it is: the export left the server and reached this person's
-  // device, and whether they kept it is not known until the tap's POST
-  // below. A plain download is the export itself.
+  // why: a fetch ahead of a tap (the share sheet in a home-screen app) is
+  // audited as what it is: the export left the server and reached this
+  // person's device, and whether they kept it is not known until the tap's
+  // POST below. A plain download is the export itself.
   recordAuditEvent({
     actorSubject: session.subject,
     action: isDownloadPrefetch(request) ? 'user.data_export_prepared' : 'user.data_exported',
@@ -54,7 +51,10 @@ export async function GET(request: NextRequest): Promise<Response> {
   });
 }
 
-/** The tap that took an export fetched ahead of it (lib/download-prefetch.ts): the audit event, nothing else. */
+/**
+ * invariant: the tap that took an export fetched ahead of it
+ * (lib/download-prefetch.ts) records the audit event, nothing else.
+ */
 export async function POST(request: NextRequest): Promise<Response> {
   const ready = await chatRequestContext(request);
   if (!ready.ok) return ready.response;

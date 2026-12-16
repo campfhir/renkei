@@ -1,26 +1,23 @@
 'use client';
 
 /**
- * The code pane's language servers, one per language the sandbox
- * worker has a server for: started the first time a file of that
- * language is shown in Monaco, kept for the pane's lifetime, shared by
- * every open file of the language. `GET …/lsp` says which servers the
- * worker has and whether the checkout is ready; before both, and for a
- * language with no server, the file gets the tokenizer alone as it
- * always did — the status line says which.
+ * why: held by use-code-pane.ts rather than the editor, because the editor
+ * remounts as the pane moves between a column and a tab and a server should not
+ * be started again each time. The client id is kept per space in
+ * sessionStorage, so a reload gets its still-running servers back from the
+ * worker rather than starting them again.
  *
- * Held by use-code-pane.ts rather than the editor, because the editor
- * remounts as the pane moves between a column and a tab and a server
- * should not be started again each time. A go-to-definition that lands
- * in another file opens it as a pane tab and reveals the range once its
- * model is on screen. The client id is kept per space in
- * sessionStorage, so a reload gets its still-running servers back from
- * the worker rather than starting them again.
+ * invariant: one server per language the sandbox worker has one for, started
+ * the first time a file of that language is shown in Monaco, kept for the
+ * pane's lifetime and shared by every open file of the language. Before `GET
+ * …/lsp` says the worker has the server and the checkout is ready, and for a
+ * language with no server, the file gets the tokenizer alone.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type * as Monaco from 'monaco-editor';
-// The package's index reaches node built-ins (the egress guard); the browser takes the registry alone.
+// why: the package's index reaches node built-ins (the egress guard); the
+// browser takes the registry alone.
 import { languageServerFor, lspLanguageIdFor } from '@renkei/connector-sandbox/lsp';
 import { getJson, sendJsonFull } from '@/lib/fetch-json';
 import { languageForPath } from '@/lib/code/language';
@@ -41,20 +38,18 @@ export type LanguageServerStatus =
   | { state: 'exited'; label: string; detail: string };
 
 export interface LanguageServersHandle {
-  /** What the status line says for a file's language; null when nothing applies (no server is defined, or no checkout yet). */
+  /**
+   * invariant: null when nothing applies (no server is defined, or no checkout
+   * yet).
+   */
   statusFor: (language: string) => LanguageServerStatus | null;
-  /** From the editor: Monaco is loaded and an editor is up. */
   editorMounted: (monaco: MonacoApi, editor: Monaco.editor.IStandaloneCodeEditor) => void;
   editorUnmounted: (editor: Monaco.editor.IStandaloneCodeEditor) => void;
-  /** From the editor: this model is on screen; keep it in step with its language's server. */
   modelShown: (model: Monaco.editor.ITextModel, path: string, language: string) => void;
-  /** From the pane: the tab closed. */
   closed: (path: string) => void;
-  /** From the pane: the file was saved to the checkout. */
   saved: (path: string) => void;
-  /** Start a language's server again after a failure or an exit. */
   retry: (language: string) => void;
-  /** Put the cursor at a place in a file: now if it is the one on screen, else once it is shown. */
+  /** invariant: now if the file is the one on screen, else once it is shown. */
   revealAt: (path: string, range: Monaco.IRange) => void;
 }
 
@@ -94,23 +89,26 @@ function clientIdFor(base: string): string {
     const existing = sessionStorage.getItem(key);
     if (existing) return existing;
   } catch {
-    // No storage: a fresh id, then.
+    // why: no storage: a fresh id, then.
   }
   const id = `ed-${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
   try {
     sessionStorage.setItem(key, id);
   } catch {
-    // Not remembered; a reload starts servers afresh.
+    // why: not remembered; a reload starts servers afresh.
   }
   return id;
 }
 
-/** The pane's Monaco URI for a checkout path — what code-monaco.tsx passes as `path`. */
+/** invariant: what code-monaco.tsx passes as `path`. */
 export function modelPath(path: string): string {
   return `file:///${path}`;
 }
 
-/** The registered editor opener is one per Monaco; this is the pane it currently serves. */
+/**
+ * vendor: the registered editor opener is one per Monaco; this is the pane it
+ * currently serves.
+ */
 let currentOpener:
   ((resource: Monaco.Uri, selection?: Monaco.IRange | Monaco.IPosition) => boolean) | null = null;
 let openerRegistered = false;
@@ -122,11 +120,9 @@ export function useLanguageServers({
   openFile,
 }: {
   base: string;
-  /** The pane is on screen; nothing is asked before it is. */
+  /** invariant: nothing is asked before the pane is on screen. */
   enabled: boolean;
-  /** The checkout exists to run a server in (`pane.available`). */
   checkoutReady: boolean;
-  /** Open a checkout file as a pane tab (a definition elsewhere). */
   openFile: (path: string) => void;
 }): LanguageServersHandle {
   const [availability, setAvailability] = useState<Availability | null>(null);
@@ -190,7 +186,8 @@ export function useLanguageServers({
         `${base}/files?path=${encodeURIComponent(path)}`
       );
       if (!result.data || result.data.binary) return null;
-      // Made between the fetch and now by the editor showing the file.
+      // why: a model here was made between the fetch and now by the editor
+      // showing the file.
       return (
         monaco.editor.getModel(uri) ??
         monaco.editor.createModel(result.data.text, paneLanguageId(languageForPath(path)), uri)
@@ -208,7 +205,8 @@ export function useLanguageServers({
         server,
         clientId,
       });
-      // The pane may have moved on (unmounted, or a retry replaced this entry).
+      // why: the pane may have moved on (unmounted, or a retry replaced this
+      // entry).
       if (entries.current.get(server) !== entry) return;
       const monaco = monacoRef.current;
       if (!opened.data?.session || !monaco) {
@@ -244,7 +242,6 @@ export function useLanguageServers({
       const attachment = attachLanguageServer({
         monaco,
         client,
-        // The pane's own ids for the languages the server takes.
         languages: languages.map(paneLanguageId),
         modelUriForPath: (path) => monaco.Uri.parse(modelPath(path)),
         loadModel,
@@ -283,26 +280,26 @@ export function useLanguageServers({
         return;
       }
       const status = statuses[spec.id];
-      // A server that failed or exited is not started again unasked;
+      // invariant: a server that failed or exited is not started again unasked;
       // Retry in the status line does that.
       if (status?.state === 'failed' || status?.state === 'exited') return;
       const fresh: Entry = { client: null, attachment: null, pending: [{ model, path, language }] };
       entries.current.set(spec.id, fresh);
       void start(spec.id, spec.label, spec.languages).then(() => {
-        // `start` made its own entry; the models queued on this one, if
+        // why: `start` made its own entry; the models queued on this one, if
         // any were, are picked up by the next `modelShown`.
       });
     },
     [availability, revealIfPending, start, statuses]
   );
 
-  // The worker's answer arrived after files were already on screen.
+  // why: the worker's answer may arrive after files are already on screen.
   useEffect(() => {
     if (!availability?.ready) return;
     for (const entry of [...shown.current.values()]) {
       if (!entry.model.isDisposed()) modelShown(entry.model, entry.path, entry.language);
     }
-    // modelShown changes identity with `statuses` too; running this on
+    // why: modelShown changes identity with `statuses` too; running this on
     // every status change would be harmless but pointless.
   }, [availability]);
 
@@ -378,7 +375,8 @@ export function useLanguageServers({
         delete next[spec.id];
         return next;
       });
-      // The next render's modelShown starts it; nudge it for what is on screen now.
+      // why: the next render's modelShown starts it; nudge it for what is on
+      // screen now.
       const waiting = [...shown.current.values()].filter((entry) =>
         spec.languages.includes(entry.language)
       );
@@ -401,7 +399,6 @@ export function useLanguageServers({
     [availability, statuses]
   );
 
-  // Everything down with the pane: the servers are told, the streams closed.
   useEffect(() => {
     const live = entries.current;
     return () => {

@@ -1,12 +1,9 @@
 'use client';
 
 /**
- * The dialog that sets a photo, for a bot or for oneself: the picture
- * there is, a button to choose another, Save, and Remove. The chosen file
- * is cropped to its middle square and shrunk here, in the browser
- * (lib/photos/photo.ts says to what), so what is sent is small whatever
- * was picked. What can be pressed when is photo-dialog.model.ts; this
- * reads the file, makes the two calls and draws it.
+ * why: the chosen file is cropped to its middle square and shrunk here, in
+ * the browser (lib/photos/photo.ts says to what), so what is sent is small
+ * whatever was picked.
  */
 
 import { useEffect, useReducer, useRef, type ReactNode } from 'react';
@@ -25,7 +22,7 @@ import {
   shownPhoto,
 } from './photo-dialog.model';
 
-/** The picture cropped square and shrunk, or null when the file is no picture. */
+/** invariant: null when the file is no picture. */
 async function shrink(file: File): Promise<Blob | null> {
   let bitmap: ImageBitmap;
   try {
@@ -41,8 +38,10 @@ async function shrink(file: File): Promise<Blob | null> {
   if (!context || crop.side === 0) return null;
   context.drawImage(bitmap, crop.x, crop.y, crop.side, crop.side, 0, 0, PHOTO_SIDE, PHOTO_SIDE);
   bitmap.close();
-  // WebP keeps a logo's clear background; a browser that cannot write it
-  // answers with a PNG, which the server takes as well.
+  // why: WebP keeps a logo's clear background.
+  //
+  // vendor: a browser that cannot write WebP answers with a PNG, which the
+  // server takes as well.
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.9));
 }
 
@@ -55,19 +54,23 @@ export default function PhotoDialog({
   onChanged,
 }: {
   title: string;
-  /** The address of the photo there is now, or null. */
   current: string | null;
-  /** Where the photo is sent (PUT) and taken away (DELETE). */
+  /** invariant: where the photo is sent (PUT) and taken away (DELETE). */
   endpoint: string;
-  /** What is drawn where the photo goes while there is none: the face's letters. */
+  /**
+   * invariant: drawn where the photo goes while there is none: the face's
+   * letters.
+   */
   placeholder: ReactNode;
   onClose: () => void;
-  /** The photo was saved or removed: the page reads who has one again. */
   onChanged: () => void;
 }) {
   const [state, dispatch] = useReducer(photoDialogReducer, current, initPhotoDialog);
   const picker = useRef<HTMLInputElement>(null);
-  /** The shrunk picture waiting to be saved; the state holds only its preview's address. */
+  /**
+   * invariant: the shrunk picture waiting to be saved; the state holds only
+   * its preview's address.
+   */
   const waiting = useRef<Blob | null>(null);
   const preview = useRef<string | null>(null);
   useEffect(
@@ -120,7 +123,8 @@ export default function PhotoDialog({
       <div className="flex flex-col items-center gap-4">
         <span className="relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-full bg-gray-100 dark:bg-gray-800">
           {shown ? (
-            // Plain <img>: a preview held in this page, or the app's own route.
+            // why: a plain <img>: a preview held in this page, or the app's
+            // own route.
             <img src={shown} alt="The photo" className="h-full w-full object-cover" />
           ) : (
             placeholder
@@ -134,7 +138,8 @@ export default function PhotoDialog({
           aria-label="Photo file"
           onChange={(event) => {
             const file = event.target.files?.[0];
-            // The same file picked twice in a row still reads as a change.
+            // why: the same file picked twice in a row still reads as a
+            // change.
             event.target.value = '';
             if (file) void choose(file);
           }}

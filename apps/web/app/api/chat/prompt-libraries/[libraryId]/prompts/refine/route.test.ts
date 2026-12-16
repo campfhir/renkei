@@ -1,9 +1,3 @@
-/**
- * Asking for a refined or drafted library prompt, on a test database: the
- * title and draft as they stand in the editor go to the model, the proposal
- * comes back, its tokens are recorded, and nothing is saved.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/token-limits/refusal', () => ({ tokenLimitRefusal: jest.fn(async () => null) }));
 jest.mock('@renkei/agent-llm', () => ({

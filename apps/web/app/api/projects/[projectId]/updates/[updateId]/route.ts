@@ -1,7 +1,5 @@
 /**
- * The draft update: `{ text }` saves it as edited, `{ post: true, text }`
- * posts it to everyone on the project, DELETE throws it away. All for
- * the project manager or product owner; a posted update is not changed.
+ * invariant: a posted update is not changed.
  */
 
 import type { NextRequest } from 'next/server';

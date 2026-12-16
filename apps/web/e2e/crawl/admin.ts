@@ -1,20 +1,19 @@
 import { field, remove, send, type CrawlPage } from './types';
 
 /**
- * The console's pages. Models and holiday calendars are organization-wide:
- * each is staged under the test's own tag through the console's own route
- * and deleted through it again afterwards. Provider grants, content
- * watches and webhook events come from vendors, and the identity provider
- * is the deployment's own: those pages show their empty states or their
- * plain form.
+ * why: models and holiday calendars are organization-wide, so each is staged
+ * under the test's own tag through the console's own route and deleted
+ * through it again afterwards. Provider grants, content watches and webhook
+ * events come from vendors, and the identity provider is the deployment's
+ * own, so those pages show their empty states or their plain form.
  */
 export const adminPages: CrawlPage[] = [
-  // The organization's webhook events and Atlassian sites: other specs'
-  // connections add to them, so each is checked by its heading.
+  // why: other specs' connections add to the organization's webhook events
+  // and Atlassian sites, so each is checked by its heading.
 
   { path: '/admin/sites', expectText: /^Sites$/ },
-  // Agent oversight, with its "Paused people" section (empty, or the test
-  // subjects whose agents cannot run): the section's heading is on either.
+  // why: the "Paused people" section is empty, or holds the test subjects
+  // whose agents cannot run; its heading is on either.
   { path: '/admin/agents', expectText: 'Paused people' },
   { path: '/admin/storage', expectText: 'Storage' },
   { path: '/admin/sandboxes', expectText: 'Where sandboxes are made' },

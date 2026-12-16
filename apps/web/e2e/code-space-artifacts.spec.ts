@@ -1,18 +1,6 @@
 /**
- * A code space's Artifacts card on the real page: more files than fit
- * on one page, so the card lists ten with the pager under them, and a
- * detach reaches the server and stays done after a reload. Then the same
- * card at phone width, where the pager fits and still turns.
- *
- * The card's rules — ten at a time, the range and the page shown,
- * Previous and Next held at the ends, a detach on the last page staying
- * on what is left, the pager gone once everything fits, a second remove
- * press sending nothing — are artifacts-card.model.test.ts, beside the
- * component.
- *
- * Staged the way people make it: the person's code space through the
- * Code routes after connecting Bitbucket (e2e/support/code-host.ts), and
- * each file uploaded straight to the space, as the card's Upload does.
+ * why: only what a browser shows is here. The card's rules are
+ * artifacts-card.model.test.ts, beside the component.
  */
 
 import path from 'node:path';
@@ -23,7 +11,7 @@ import { removeModel } from './support/stub-model';
 import { createCodeSpace, setUpCode } from './support/code-host';
 import { reviewShot } from './support/screens';
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const FILES = 12;
@@ -46,9 +34,9 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
 }
 
 /**
- * The space's page. The KeyGuard may still be refreshing the page the
- * connect flow left open (it re-seals, then refreshes server data), which
- * aborts a navigation sent in the middle of it; the second one lands.
+ * why: the KeyGuard may still be refreshing the page the connect flow left
+ * open (it re-seals, then refreshes server data), which aborts a navigation
+ * sent in the middle of it; the second one lands.
  */
 async function openSpace(page: Page, spaceId: string): Promise<void> {
   await page.goto(`/code/${spaceId}?tab=knowledge`).catch(async (error: unknown) => {
@@ -57,7 +45,6 @@ async function openSpace(page: Page, spaceId: string): Promise<void> {
   });
 }
 
-/** One file uploaded to the space, attached on demand as the card's Upload attaches it. */
 async function uploadTo(request: APIRequestContext, spaceId: string, n: number): Promise<void> {
   const query = new URLSearchParams({
     filename: nameOf(n),
@@ -84,7 +71,8 @@ test.describe('a code space’s Artifacts card', () => {
       repository: 'acme/billing-service',
       branch: 'main',
     });
-    // Oldest first: the card lists files in the order they were attached.
+    // why: oldest first, because the card lists files in the order they were
+    // attached.
     for (let n = 1; n <= FILES; n += 1) await uploadTo(page.request, spaceId, n);
   });
 
@@ -114,7 +102,6 @@ test.describe('a code space’s Artifacts card', () => {
     expect(response.status(), await response.text()).toBe(200);
     await expect(card.getByText(`${FILES - 1} attached`)).toBeVisible();
 
-    // Back after a reload, the server's word agrees.
     await page.reload();
     await expect(card.getByText(`${FILES - 1} attached`)).toBeVisible({ timeout: 30_000 });
     await expect(card.getByText(nameOf(1), { exact: true })).toBeHidden();

@@ -1,44 +1,28 @@
 /**
- * Image generation, end to end in a browser. The pictures are really
- * drawn: the scripted stand-in chat model (e2e/support/stub-model.ts)
- * calls chat_generate_image, the app's own tool asks the stand-in image
- * model (llm-stub.mjs's Images endpoint) and keeps what it answers in the
- * blob store, and the thread shows it:
+ * why: the pictures are really drawn. The scripted stand-in chat model
+ * (e2e/support/stub-model.ts) calls chat_generate_image, and the app's own tool
+ * asks the stand-in image model (llm-stub.mjs's Images endpoint) and keeps what
+ * it answers in the blob store.
  *
- *   - a picture the model drew is shown INLINE in the call that drew it,
- *     outside the tool-call fold, with its own icon, and a call the image
- *     model's safety system refused shows its reason instead;
- *   - a call still waiting is an outline in the SHAPE the model asked for
- *     (the aspect ratio of `size`, or of `aspectRatio`), at a phone's width
- *     too;
- *   - a .gif call is worded as an animation, waiting and done, and the GIF
- *     it made (written by the tool's own encoder) plays inline;
- *   - Preferences offers the org's image models and saves the person's pick,
- *     and leaves the section out when the org has none;
- *   - My usage and Organization usage count the pictures: how many, how much
- *     space, the tokens billed, and who has the most.
+ * why: what the card and the Preferences section decide is in node. The caption
+ * for each state of a call, no outline while waiting for permission, the error
+ * and the notices, and the KB/MB line are
+ * app/(app)/chat/_components/image-card.model.test.ts and
+ * file-caption.model.test.ts. The outline's shape for a `size` or an
+ * `aspectRatio` is lib/chat/image-size.test.ts (`skeletonRatio`). The picker's
+ * options, Save on or off and what it sends are
+ * app/(app)/preferences/image-model-form.model.test.ts. This file keeps what
+ * only a browser shows.
  *
- * What the card and the Preferences section decide is in node: the
- * caption for each state of a call, worded for a picture or an animation,
- * no outline while waiting for permission, the error and the notices, and
- * the KB/MB line are app/(app)/chat/_components/image-card.model.test.ts
- * and file-caption.model.test.ts; the outline's shape for a `size` or an
- * `aspectRatio` is lib/chat/image-size.test.ts (`skeletonRatio`); the
- * picker's options, Save on or off and what it sends (null for the
- * organization default) are app/(app)/preferences/image-model-form.model.test.ts.
- * This file keeps what only a browser shows: the picture loaded and fitted,
- * the outline's drawn shape, downloads and the iOS share sheet, the GIF
- * playing, phone widths, and one save of the preference reaching the route.
+ * invariant: the person's message steers the stand-in image model
+ * (llm-stub.mjs). `[refuse 1024x1024]` refuses a square, and `[slow]` holds a
+ * picture back so the call can be seen waiting.
  *
- * The person's message steers the stand-in image model (llm-stub.mjs):
- * `[refuse 1024x1024]` refuses a square, `[slow]` holds a picture back so
- * the call can be seen waiting.
- *
- * The image models are the organization's roster, and the empty Preferences
- * section needs the org to genuinely have none: the spec runs serially, on
- * one project, and removes every model it adds. The organization's usage
- * totals hold every picture this server has drawn, so they are asserted as
- * at least this spec's own.
+ * invariant: the image models are the organization's roster, and the empty
+ * Preferences section needs the org to genuinely have none. So the spec runs
+ * serially, on one project, and removes every model it adds. The organization's
+ * usage totals hold every picture this server has drawn, so they are asserted
+ * as at least this spec's own.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -52,7 +36,7 @@ import { APP_BASE_URL } from './constants';
 import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
-// The roster and the image tool are an operator's to stage.
+// why: the roster and the image tool take an operator to stage.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 test.describe.configure({ mode: 'serial' });
 
@@ -73,18 +57,18 @@ async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void>
   });
 }
 
-/** Models this test added, removed after it. */
 let added: string[] = [];
 let tag = '';
 
 test.beforeEach(async ({ page, person: _person }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'One space: the image roster is the org’s.');
-  // Each test has the model draw for real, and the pages compile on first sight.
+  // why: each test has the model draw for real, and the pages compile on first
+  // sight.
   test.slow();
   added = [];
   tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
-  // The roster's image models are this spec's alone: one a run cut short
-  // left behind is taken off first, through the same route.
+  // why: the roster's image models are this spec's alone, so one a run cut
+  // short left behind is taken off first, through the same route.
   const roster = await page.request.get('/api/admin/llm-models');
   const { models: listed }: { models: { id: string; label: string }[] } = await roster.json();
   for (const left of listed.filter((entry) => ['Painter', 'Fox'].includes(entry.label))) {
@@ -106,7 +90,6 @@ async function model(
   return id;
 }
 
-/** The chat model, and the one image model a chat's tool draws with. */
 async function models(request: APIRequestContext): Promise<string> {
   await model(request, { label: 'Painter', image: { apiSurface: 'images', model: 'gpt-image-1' } });
   return model(request, { label: `Chatty ${tag}` });
@@ -114,7 +97,6 @@ async function models(request: APIRequestContext): Promise<string> {
 
 const draw = (input: Record<string, unknown>) => ({ name: 'chat_generate_image', input });
 
-/** A finished chat: one picture drawn, one call the image model refused. */
 async function doneChat(request: APIRequestContext): Promise<string> {
   const chatModel = await models(request);
   const asked = scripted(PROMPT, [
@@ -128,12 +110,12 @@ async function doneChat(request: APIRequestContext): Promise<string> {
     { text: 'The second one could not be drawn.' },
   ]);
   const chatId = await createChat(request, { llmModelId: chatModel, title: 'Polar bear' });
-  // Drawing acts, so the turn asks first: allowed once, as the card would.
+  // why: drawing acts, so the turn asks first. It is allowed once, as the card
+  // would.
   await send(request, chatId, asked, chatModel, { allow: true });
   return chatId;
 }
 
-/** The kept picture's id, from the chat's artifacts. */
 async function pictureOf(request: APIRequestContext, chatId: string, name: string) {
   const artifact = (await readChat(request, chatId)).chat.artifacts.find(
     (file) => file.filename === name
@@ -156,12 +138,11 @@ test('a picture the model drew is shown inline in its call, with its own icon, a
   const drawn = cards.nth(0);
   await expect(drawn).toHaveAttribute('data-state', 'done');
 
-  // The picture itself, loaded — the file this call kept, not the other's.
   const picture = drawn.getByRole('img', { name: 'cute_polar_bear.png' });
   await expect(picture).toBeVisible();
   await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1536);
   await expect(drawn.getByTestId('image-card-picture')).toBeVisible();
-  // Right under the picture, the same line as every file a reply made: name, size, Download.
+
   const caption = drawn.getByTestId('file-caption');
   await expect(caption).toContainText('cute_polar_bear.png');
   const pictureBox = await drawn.getByTestId('image-card-picture').boundingBox();
@@ -172,13 +153,13 @@ test('a picture the model drew is shown inline in its call, with its own icon, a
   const fromCaption = page.waitForEvent('download');
   await caption.getByRole('link', { name: 'Download cute_polar_bear.png' }).click();
   expect((await fromCaption).suggestedFilename()).toBe('cute_polar_bear.png');
-  // Clicking it opens a preview window with the picture and a Download button.
+
   await drawn.getByRole('button', { name: 'Preview image' }).click();
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
   const big = preview.getByTestId('image-preview-picture');
   await expect.poll(() => big.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(1536);
-  // A large picture is fitted to the window, not spilled past it.
+
   const fitted = await big.boundingBox();
   const viewport = page.viewportSize();
   if (!fitted || !viewport) throw new Error('The preview is not on screen.');
@@ -191,28 +172,24 @@ test('a picture the model drew is shown inline in its call, with its own icon, a
   await download.click();
   expect((await saved).suggestedFilename()).toBe('cute_polar_bear.png');
   await shot(page, testInfo, 'image-preview.png');
-  // Escape closes it and puts focus back on the picture's button.
+
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
 
-  // Inline, not folded away with the other tool calls; and the image glyph, not the wrench.
   await expect(drawn.locator('xpath=ancestor::details')).toHaveCount(0);
   await expect(drawn.locator('figcaption svg path').first()).toHaveAttribute('d', /^M4 5h16v14H4z/);
 
-  // The call the image model refused: the reason, no picture.
   const refused = cards.nth(1);
   await expect(refused).toHaveAttribute('data-state', 'failed');
   await expect(refused.getByTestId('image-card-error')).toContainText('safety system refused');
   await expect(refused.getByRole('img')).toHaveCount(0);
   await shot(page, testInfo, 'image-card-done.png');
 
-  // Phone width: the picture stays inside the thread.
   await page.setViewportSize(MOBILE_VIEWPORT);
   const box = await picture.boundingBox();
   expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
   await shot(page, testInfo, 'image-card-done-mobile.png');
 
-  // The preview window at phone width: picture and both buttons inside the screen, no sideways scroll.
   await drawn.getByRole('button', { name: 'Preview image' }).click();
   const phonePreview = page.getByTestId('image-preview');
   await expect(phonePreview).toBeVisible();
@@ -239,7 +216,8 @@ test('installed to the iOS home screen, Download opens the file over the app ins
   page,
 }, testInfo) => {
   const chatId = await doneChat(page.request);
-  // iOS WebKit's marker for a home-screen (standalone) launch; nothing else sets it.
+  // vendor: iOS WebKit's marker for a home-screen (standalone) launch; nothing
+  // else sets it.
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
   });
@@ -253,15 +231,15 @@ test('installed to the iOS home screen, Download opens the file over the app ins
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
 
-  // The file goes to a window of its own (iOS's closable in-app browser sheet),
-  // not an in-place navigation of the app's only webview.
+  // why: on iOS standalone the file goes to a window of its own (a closable
+  // in-app browser sheet). An in-place navigation would take over the app's
+  // only webview.
   const opened = page.context().waitForEvent('page');
   await preview.getByTestId('image-preview-download').click();
   const sheet = await opened;
   await expect.poll(() => sheet.url()).toMatch(/\/chat\/attachments\/[0-9a-f-]{36}$/);
   await sheet.close();
 
-  // The app underneath never left the chat, and its preview still closes.
   expect(new URL(page.url()).pathname).toBe(chatUrl);
   await expect(preview).toBeVisible();
   await shot(page, testInfo, 'image-preview-ios-standalone.png');
@@ -281,7 +259,7 @@ test('installed to the iOS home screen with file sharing, Download opens the sha
         response.request().resourceType() === 'fetch'
     )
     .then((response) => response.body());
-  // iOS standalone plus a stand-in share sheet that records what it was handed.
+
   await page.addInitScript(() => {
     Object.defineProperty(navigator, 'standalone', { value: true, configurable: true });
     const shared: { name: string; type: string; size: number }[] = [];
@@ -309,8 +287,8 @@ test('installed to the iOS home screen with file sharing, Download opens the sha
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
 
-  // The picture was fetched when the preview opened, so the tap goes straight
-  // to the share sheet: no new window, no navigation.
+  // why: the picture was fetched when the preview opened, so the tap goes
+  // straight to the share sheet: no new window, no navigation.
   let opened = 0;
   page.context().on('page', () => opened++);
   await fetchedAhead;
@@ -324,10 +302,6 @@ test('installed to the iOS home screen with file sharing, Download opens the sha
   await shot(page, testInfo, 'image-preview-ios-share.png');
 });
 
-/**
- * A chat whose one image call is waiting: parked on the permission ask
- * (`parked`), or allowed and being drawn — slowly, `[slow]` in the prompt.
- */
 async function waitingChat(
   request: APIRequestContext,
   chatModel: string,
@@ -367,9 +341,9 @@ async function waitingChat(
   return { chatId, turnId };
 }
 
-/** Stop a waiting chat's turn, so its slow picture is never drawn. */
 async function stop(request: APIRequestContext, waiting: { chatId: string; turnId: string }) {
-  // Tidying only: a dropped keep-alive connection here proves nothing either way.
+  // why: tidying only. A dropped keep-alive connection here proves nothing
+  // either way.
   await request
     .post(`/api/chat/chats/${waiting.chatId}/turns/${waiting.turnId}/cancel`)
     .catch(() => undefined);
@@ -384,7 +358,6 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   const chatModel = await models(page.request);
   const card = page.getByTestId('image-card').filter({ visible: true });
 
-  // Parked on the permission ask: the card says it waits (what it then shows is the model's).
   const parked = await waitingChat(page.request, chatModel, portrait, { parked: true });
   await page.goto(`/chat/${parked.chatId}`);
   await expect(
@@ -396,7 +369,6 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   await shot(page, testInfo, 'image-card-waiting-no-outline.png');
   await stop(page.request, parked);
 
-  // Approved and being drawn: portrait pixels, so width over height is 2/3.
   const drawing = await waitingChat(page.request, chatModel, portrait, { parked: false });
   await page.goto(`/chat/${drawing.chatId}`);
   await expect(card).toHaveAttribute('data-state', 'pending');
@@ -408,9 +380,9 @@ test('a call waiting on permission is parked; once approved it is an outline dra
   await shot(page, testInfo, 'image-card-generating-portrait.png');
   await stop(page.request, drawing);
 
-  // A ratio instead of pixels, or nothing asked, is skeletonRatio's (lib/chat/image-size.test.ts).
+  // why: a ratio instead of pixels, or nothing asked, is skeletonRatio's
+  // (lib/chat/image-size.test.ts).
 
-  // Phone width: the outline keeps its shape and fits the screen.
   const phone = await waitingChat(page.request, chatModel, landscape, { parked: false });
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/chat/${phone.chatId}`);
@@ -426,7 +398,6 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
   test.slow();
   const chatModel = await models(page.request);
 
-  // Made: four frames, each its own picture, encoded into a looping GIF.
   const chatId = await createChat(page.request, { llmModelId: chatModel, title: 'Bouncing ball' });
   const gif = scripted(GIF_PROMPT, [
     {
@@ -443,9 +414,9 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
   await expect(card).toHaveAttribute('data-kind', 'animation');
   const picture = card.getByRole('img', { name: 'ball.gif' });
   await expect(picture).toBeVisible();
-  // 16:9, as asked — read once the picture has loaded: the element is
-  // visible (it has its box) before the file arrives, and until then its
-  // natural size is 0 by 0.
+  // vendor: an image element is visible (it has its box) before the file
+  // arrives, and until then its natural size is 0 by 0. So the ratio is read
+  // once the picture has loaded.
   await expect
     .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
     .toBe(true);
@@ -456,15 +427,14 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
   expect(width / height).toBeCloseTo(16 / 9, 1);
   await expect(card.getByTestId('file-caption')).toContainText('ball.gif');
 
-  // It plays: what is on screen changes from one moment to the next. (A canvas
-  // cannot tell — drawImage always paints an animated image's first frame.)
+  // vendor: a canvas cannot tell whether it plays, since drawImage always
+  // paints an animated image's first frame. So two screenshots are compared.
   const before = await picture.screenshot();
   await expect
     .poll(async () => (await picture.screenshot()).equals(before), { timeout: 5_000 })
     .toBe(false);
   await shot(page, testInfo, 'image-card-animation.png');
 
-  // The preview window shows the animation too.
   await card.getByRole('button', { name: 'Preview image' }).click();
   const preview = page.getByTestId('image-preview');
   await expect(preview).toBeVisible();
@@ -475,7 +445,6 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
 
-  // Phone width: the animation stays inside the thread.
   await page.setViewportSize(MOBILE_VIEWPORT);
   const box = await picture.boundingBox();
   expect(box?.width ?? Number.POSITIVE_INFINITY).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
@@ -488,14 +457,11 @@ test('an animated GIF plays inline once it is made', async ({ page }, testInfo) 
 test('Preferences offers the org’s image models, saves the person’s pick, and is silent with none', async ({
   page,
 }, testInfo) => {
-  // No image model in the org: the section is not there.
   await model(page.request, { label: `Chatty ${tag}` });
   await page.goto(`/preferences/models`);
   await expect(page.getByRole('heading', { name: 'Preferences', level: 1 })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Image generation' })).toHaveCount(0);
 
-  // Two image models: the picker, defaulting to the org's first by name (the
-  // server's order; the labels and Save's rules are the form model's).
   const painterId = await model(page.request, {
     label: 'Painter',
     image: { apiSurface: 'images', model: 'gpt-image-1' },
@@ -513,13 +479,11 @@ test('Preferences offers the org’s image models, saves the person’s pick, an
   await expect(section.getByText('Saved.')).toBeVisible();
   await shot(page, testInfo, 'preferences-image-model.png');
 
-  // Saved: it survives a reload, and the stored preference is the model's id.
   await page.reload();
   await expect(page.getByLabel('Preferred image model')).toHaveValue(painterId);
   const stored = await page.request.get('/api/preferences');
   expect((await stored.json()).image).toEqual({ modelId: painterId });
 
-  // Phone width.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.reload();
   await expect(page.getByLabel('Preferred image model')).toBeVisible();
@@ -536,8 +500,8 @@ const ONE = scripted('one picture, please', [
 ]);
 
 /**
- * The person draws two pictures; somebody else draws one. Each picture is
- * billed 61 tokens in and 4,160 out (llm-stub.mjs's Images usage).
+ * invariant: each picture is billed 61 tokens in and 4,160 out (llm-stub.mjs's
+ * Images usage).
  */
 async function usage(request: APIRequestContext, outside: APIRequestContext): Promise<Person> {
   const chatModel = await models(request);
@@ -555,7 +519,7 @@ async function usage(request: APIRequestContext, outside: APIRequestContext): Pr
     data: { text: ONE, llmModelId: chatModel },
   });
   expect(asked.status(), await asked.text()).toBe(202);
-  // Their ask is theirs to answer: allowed once, from their side.
+  // why: their ask is theirs to answer, so it is allowed from their side.
   await expect
     .poll(
       async () => {
@@ -588,7 +552,6 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
 }, testInfo) => {
   await usage(page.request, request);
 
-  // Mine: two pictures, 122 tokens in and 8.3k out.
   await page.goto(`/utilization`);
   const mine = page.getByRole('main').getByTestId('image-usage-card');
   await expect(mine).toBeVisible();
@@ -596,7 +559,7 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   await expect(mine.getByTestId('image-usage-bytes')).toHaveText(/^[\d.]+ (KB|MB)$/);
   await expect(mine.getByTestId('image-usage-tokens')).toContainText('122 tokens in');
   await expect(mine.getByTestId('image-usage-tokens')).toContainText('8.3k tokens out');
-  // And the same tokens are a surface of their own in "Tokens by surface".
+
   const mySurfaces = page.locator('section', {
     has: page.getByRole('heading', { name: 'Tokens by surface' }),
   });
@@ -605,13 +568,12 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   await expect(myImages).toContainText('(122 in · 8.3k out)');
   await shot(page, testInfo, 'usage-images-mine.png');
 
-  // The organization: every picture this server drew, ours among them, and who has the most.
   await page.goto(`/admin/usage`);
   const org = page.getByRole('main').getByTestId('image-usage-card');
   await expect(org).toBeVisible();
   expect(Number(await org.getByTestId('image-usage-count').innerText())).toBeGreaterThanOrEqual(3);
   await expect(org.getByTestId('image-usage-bytes')).toHaveText(/^[\d.]+ (KB|MB|GB)$/);
-  // The tokens image models billed are a surface beside chat and agents, and part of the headline total.
+
   const surfaces = page.locator('section', {
     has: page.getByRole('heading', { name: 'Tokens by surface' }),
   });
@@ -623,10 +585,12 @@ test('My usage and Organization usage count the pictures in KB/MB/GB with their 
   });
   await expect(board).toBeVisible();
   const myRow = board.locator('li', { hasText: person.displayName });
-  // (The fixture names every person alike: one of those rows is this one, with its two.)
+  // why: the fixture names every person alike, so one of those rows is this
+  // one, with its two.
   await expect(myRow.filter({ hasText: /[\d.]+ (KB|MB) · 2 images/ }).first()).toBeVisible();
-  // Every person this server has seen draw is on the board, most first: more than one of them.
-  // (Somebody else's one picture can fall below the cut once earlier runs have drawn more.)
+  // why: every person this server has seen draw is on the board, most first, so
+  // more than one. Somebody else's one picture can fall below the cut once
+  // earlier runs have drawn more, so it is not looked for.
   expect(await board.locator('li').count()).toBeGreaterThan(1);
   await shot(page, testInfo, 'usage-images-org.png');
 
@@ -642,49 +606,42 @@ test('the Tokens chart shows images by colour beside chat and bots, hour by hour
 }, testInfo) => {
   await usage(page.request, request);
   const main = page.getByRole('main');
-  // The chart's bars carry a tooltip; the ones with any tokens are the filled ones.
+
   const imageBars = main.locator('[role="img"] [title*="Images"]');
   const imageTitle = /Images [\d,]+ \(\d+ images?, [\d.]+ (KB|MB|GB)\)/;
 
   await page.goto(`/admin/usage`);
   await expect(main.getByTestId('image-usage-card')).toBeVisible();
 
-  // There is no switch for images: the chart's own switch is Tokens, Agent runs, Tool calls.
   await expect(main.getByRole('button', { name: 'Images', exact: true })).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'Tokens', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  // The legend names images with the other surfaces, in pink, distinct from the Agents purple.
+
   const legend = main.locator('figure').getByText('Images', { exact: true });
   await expect(legend).toBeVisible();
   await expect(legend.locator('span').first()).toHaveClass(/bg-pink-500/);
 
-  // 30 days, by day: today's bar holds the image tokens, with how many pictures and how big.
   await expect(imageBars).toHaveCount(1);
   await expect(imageBars).toHaveAttribute('title', imageTitle);
   await expect(imageBars.locator('div.bg-pink-500')).toHaveCount(1);
   await shot(page, testInfo, 'usage-tokens-chart-images-daily.png');
 
-  // Today, by hour: the same pink segment in the current hour's bar.
   await main.getByRole('button', { name: 'Today', exact: true }).click();
   await expect(imageBars.first()).toHaveAttribute('title', imageTitle);
   await expect(main.locator('figure').getByText('Today, by hour')).toBeVisible();
   await shot(page, testInfo, 'usage-tokens-chart-images-hourly.png');
 
-  // The other series are untouched by images.
   await main.getByRole('button', { name: 'Bot tasks', exact: true }).click();
   await expect(main.locator('[title*="Images"]')).toHaveCount(0);
 
-  // My usage charts the same buckets, read for this person alone: today's
-  // bar carries the pictures drawn for them, and there is still no Images switch.
   await page.goto(`/utilization`);
   await expect(main.getByTestId('image-usage-card')).toBeVisible();
   await expect(main.getByRole('button', { name: 'Images', exact: true })).toHaveCount(0);
   await expect(imageBars).toHaveCount(1);
   await expect(imageBars).toHaveAttribute('title', imageTitle);
 
-  // Phone width.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto(`/admin/usage`);
   await expect(main.getByTestId('image-usage-card')).toBeVisible();

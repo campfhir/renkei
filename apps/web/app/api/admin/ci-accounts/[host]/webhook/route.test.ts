@@ -1,10 +1,3 @@
-/**
- * Registering a Bitbucket workspace's webhook from the Targets page, on
- * a test database: who may, what it needs first, which workspace's
- * account does it, and the secret — each workspace's own, made here when
- * its account has none and kept only once Bitbucket has taken the webhook.
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/ci/workspace-webhook', () => ({
   readWorkspaceWebhook: jest.fn(),
@@ -38,7 +31,9 @@ function call(handler: typeof GET, workspace: string | null = 'acme', host = 'bi
   return handler(request, { params: Promise.resolve({ host }) });
 }
 
-/** The Bitbucket connector people connect through: deliveries are taken only while it is on. */
+/**
+ * why: deliveries are taken only while the Bitbucket connector people connect through is on.
+ */
 async function connector(enabled: boolean) {
   const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
   if (!key.ok) throw new Error('no keyring');
@@ -104,7 +99,7 @@ it('asks which workspace, and for an account saved for it', async () => {
 it('makes each workspace a secret of its own and keeps it with that workspace’s account', async () => {
   mockRead.mockResolvedValue({ workspace: 'acme', status: 'registered' });
   const response = await call(POST, 'acme');
-  // Read back after registering: what Bitbucket now has.
+
   expect(await response.json()).toEqual({ webhook: { workspace: 'acme', status: 'registered' } });
   expect((await call(POST, 'labs')).status).toBe(200);
 

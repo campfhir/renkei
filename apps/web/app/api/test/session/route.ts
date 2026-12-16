@@ -1,19 +1,17 @@
 /**
- * Sign-in for the browser suite (playwright.config.ts): the one
- * thing a spec cannot do through the app's own routes, because OIDC needs
- * an identity provider. Everything else a spec stages through the REST
- * routes the UI calls.
+ * why: sign-in is the one thing a spec cannot do through the app's own
+ * routes, because OIDC needs an identity provider. Everything else a spec
+ * stages through the REST routes the UI calls.
  *
- *   POST { roles?, displayName?, email? }
- *     → 200 { subject, sessionId }, with the session cookie set
+ * example: POST { roles?, displayName?, email? } answers 200 { subject,
+ * sessionId }, with the session cookie set.
  *
- * A fresh subject every call, recorded the way the OIDC callback records
- * one (lib/identity.ts's upsertIdentity, then lib/session.ts's
- * createSession). Roles default to ['renkei-user']; the email defaults to
- * the subject.
+ * invariant: a fresh subject every call, recorded the way the OIDC callback
+ * records one (lib/identity.ts's upsertIdentity, then lib/session.ts's
+ * createSession).
  *
- * Answers 404 — as if it did not exist — unless this process runs on the
- * browser suite's own database (RENKEI_E2E=1 and a database named
+ * security: answers 404, as if it did not exist, unless this process runs on
+ * the browser suite's own database (RENKEI_E2E=1 and a database named
  * `renkei_e2e_…`: @renkei/db's e2eDatabaseActive) AND the request carries
  * RENKEI_E2E_SEED_TOKEN in `x-renkei-seed-token`.
  */

@@ -6,13 +6,7 @@ import { resolveResourceAccess } from '@/lib/chat/access';
 import { getSpaceRow } from '@/lib/chat/spaces';
 import ServicesPage from '../../_components/services-page';
 
-/**
- * A code space's Services: the containers running beside its checkout
- * — a database, a cache, a broker for the space's tests — with their
- * address, what they set for every command, their logs, and a way to
- * start one or stop one; on a page of its own so the space page stays
- * a summary. Editors start and stop; viewers read.
- */
+/** why: a page of its own so the space page stays a summary. */
 export default async function CodeSpaceServicesPage({
   params,
 }: {

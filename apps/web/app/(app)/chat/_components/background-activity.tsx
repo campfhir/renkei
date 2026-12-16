@@ -1,18 +1,5 @@
 'use client';
 
-/**
- * The indicator that floats just above the message box while something
- * is going on behind the chat: background sub-agents at work, the chat
- * asleep until a set time, a sub-agent that failed, a pull request a code
- * chat is watching. A pill of icons and numbers, in any chat — a plain
- * one, a space's, a code space's. Pressed, it opens a small panel
- * with one row per thing and what the person can do there: stop a
- * sub-agent, wake the chat now, stop watching a pull request.
- *
- * What it shows and when is background-activity.model.ts's; this asks
- * the server, ticks the clock for the countdown and renders.
- */
-
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { Button, IconButton, chipClass, menuClass, useMenu } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
@@ -37,7 +24,7 @@ import {
 } from './background-activity.model';
 import { jumpLabel, type JumpOffer } from './message-list.model';
 
-/** The failures this browser has looked at are remembered per chat, a convenience and no more. */
+/** why: the failures this browser has looked at are remembered per chat, a convenience and no more. */
 const seenKey = (chatId: string) => `renkei.background-seen.${chatId}`;
 const SEEN_KEPT = 50;
 
@@ -63,25 +50,22 @@ export function BackgroundActivity({
   onWatching,
 }: {
   chatId: string;
-  /** What the server found behind the chat as the page rendered: nothing is asked on opening. */
   initial: ChatBackgroundView | null;
-  /** Bumped when a turn ends (it may have gone to sleep): ask again. */
+  /** why: a turn that ended may have gone to sleep, so a bump asks again. */
   refreshKey: number;
-  /** How many sub-agents the reply's stream has told of: one more may be a background one, so ask again. */
+  /** why: one more sub-agent in the reply's stream may be a background one, so a rise asks again. */
   subagents: number;
-  /** Only the chat's owner stops a sub-agent, wakes the chat or stops a watch. */
+  /** invariant: only the chat's owner stops a sub-agent, wakes the chat or stops a watch. */
   owner: boolean;
   onOpenTasks: () => void;
-  /** Open a sub-agent's transcript, by the call that started it. */
   onShowSubagent: (toolUseId: string) => void;
-  /** What the thread offers a reader who has scrolled up: the pill carries the way back. */
   jump: JumpOffer;
   onJumpToLatest: () => void;
-  /** Told when the pill appears and when it goes, so the thread can leave room for it at its foot. */
+  /** why: the thread leaves room for the pill at its foot while it is shown. */
   onShown: (shown: boolean) => void;
-  /** A watch was stopped here: the server tells the chat, in a turn to follow. */
+  /** why: the server tells the chat of a stopped watch in a turn to follow. */
   onUnwatched: () => void;
-  /** Told whether the chat watches a pull request: the thread then looks for the turn one wakes. */
+  /** why: while the chat watches a pull request, the thread looks for the turn one wakes. */
   onWatching: (watching: boolean) => void;
 }) {
   const [state, dispatch] = useReducer(backgroundReducer, initial, initBackground);
@@ -95,9 +79,9 @@ export function BackgroundActivity({
     if (result.data) dispatch({ type: 'loaded', view: result.data });
   }, [chatId]);
 
-  // The page's own data, read again (a refresh on coming back to the tab,
-  // or after a reply ends), is taken up as it arrives: the indicator shows
-  // what the server last found without a request of its own.
+  // why: the page's own data, read again (a refresh on coming back to the
+  // tab, or after a reply ends), is taken up as it arrives, so the indicator
+  // shows what the server last found without a request of its own.
   const adopted = useRef(initial);
   useEffect(() => {
     if (initial === adopted.current) return;
@@ -105,8 +89,8 @@ export function BackgroundActivity({
     if (initial) dispatch({ type: 'loaded', view: initial });
   }, [initial]);
 
-  // Asked again only when something may have changed: a turn ended, or the
-  // stream told of a sub-agent. Opening the page asks nothing (`initial`).
+  // why: asked again only when something may have changed: a turn ended, or
+  // the stream told of a sub-agent. Opening the page asks nothing (`initial`).
   const asked = useRef({ refreshKey, subagents });
   useEffect(() => {
     if (asked.current.refreshKey === refreshKey && asked.current.subagents === subagents) return;
@@ -121,7 +105,6 @@ export function BackgroundActivity({
     return () => clearInterval(timer);
   }, [polling, load]);
 
-  // The countdown: a second at a time, only while the chat is asleep.
   const asleep = state.sleep !== null;
   useEffect(() => {
     if (!asleep) return;
@@ -140,7 +123,7 @@ export function BackgroundActivity({
         });
       }
     } catch {
-      // No storage here: a failure is shown again after a reload, which is all it costs.
+      // why: no storage here. A failure is shown again after a reload, which is all it costs.
     }
   }, [chatId]);
   useEffect(() => {
@@ -148,7 +131,7 @@ export function BackgroundActivity({
     try {
       window.localStorage.setItem(seenKey(chatId), JSON.stringify(state.seen.slice(-SEEN_KEPT)));
     } catch {
-      // As above.
+      // why: no storage here, as above.
     }
   }, [chatId, state.seen]);
 
@@ -304,7 +287,7 @@ export function BackgroundActivity({
                   <p className="truncate text-[0.8125rem] font-medium">{watchTitle(watch)}</p>
                   <p
                     className="truncate text-xs text-gray-600 dark:text-gray-400"
-                    // "Ends in" is the clock's: the server's day and the browser's can differ.
+                    // why: "Ends in" is the clock's, and the server's day and the browser's can differ.
                     suppressHydrationWarning
                   >
                     {watchLine(watch, now)}
@@ -335,7 +318,6 @@ export function BackgroundActivity({
         </section>
       ) : null}
 
-      {/* One pill of two presses: the way back to the latest message, then the details. */}
       <div className="pointer-events-auto flex rounded-full shadow-md">
         {pill.jump !== 'none' ? (
           <button
@@ -356,7 +338,7 @@ export function BackgroundActivity({
           type="button"
           data-background-pill
           aria-expanded={state.open}
-          // The countdown is the clock's: the server's second and the browser's differ.
+          // why: the countdown is the clock's, and the server's second and the browser's differ.
           suppressHydrationWarning
           aria-label={pill.label}
           onClick={() => dispatch({ type: 'toggled' })}

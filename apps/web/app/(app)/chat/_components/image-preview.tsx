@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * A generated picture at full size, in a window over the thread, with a
- * button to save it — the picture's counterpart to the mockup viewer and
- * its Save buttons. Portalled to <body> like the house modal, closes on
- * Escape, its button, or a click on the backdrop (there is nothing to pan
- * here, so a stray click beside the picture is safe to treat as "done").
+ * why: a click on the backdrop closes the window. There is nothing to pan
+ * here, so a stray click beside the picture is safe to treat as "done".
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -29,7 +26,6 @@ export default function ImagePreview({
     setMounted(true);
   }, []);
 
-  // Focus goes into the window and comes back to what opened it; the page stops scrolling.
   useEffect(() => {
     if (!mounted) return;
     const before = document.activeElement;

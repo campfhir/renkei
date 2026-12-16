@@ -1,9 +1,6 @@
 /**
- * The model roster's behaviour (model-forms.model.ts), as an operator
- * using the Agent models page would describe it. The browser spec
- * (e2e/llm-models.spec.ts) keeps one walk of the page end to end: the
- * empty state, a filled form, Test connection answered at the browser
- * edge, a real Save, the saved row and the phone-width form.
+ * why: the rules are tested here; the browser spec (e2e/llm-models.spec.ts)
+ * keeps one walk of the page end to end.
  */
 
 import {
@@ -51,11 +48,9 @@ function edit<A extends Omit<DraftEdit, 'type'>>(change: A): { type: 'edited' } 
   return { type: 'edited', ...change };
 }
 
-/** A new-model form over a roster of these rows. */
 const adding = (...rows: ModelRow[]) =>
   run([{ type: 'loaded', models: rows }, { type: 'startCreate' }]);
 
-/** A new model with a label, a model id and a typed key: ready to test and save. */
 const filled = (more: ModelFormsAction[] = [], ...rows: ModelRow[]) =>
   run(
     [
@@ -370,7 +365,7 @@ describe('opening the form', () => {
       enabled: true,
       isDefault: true,
     });
-    // A blank key keeps the stored one, so the field is not required.
+    // why: a blank key keeps the stored one, so the field is not required.
     expect(formView(state).keyRequired).toBe(false);
   });
 
@@ -444,7 +439,7 @@ describe('provider and API surface', () => {
     expect(view.showsResponsesHint).toBe(false);
     expect(view.defaultBox).toEqual({ checked: false, disabled: true });
     expect(canTest(state)).toBe(false);
-    // Off because it cannot be tested, not for something missing.
+    // why: off because it cannot be tested, not for something missing.
     expect(view.testMissing).toBe(false);
     expect(state.draft.isDefault).toBe(false);
   });
@@ -790,7 +785,8 @@ describe('Test connection', () => {
     const picked = run([{ type: 'picked', model: 'claude-opus-5' }], tested);
     expect(picked.draft.model).toBe('claude-opus-5');
     expect(picked.testReply).toBeNull();
-    // Picking the model already tested keeps the result: it answers for it.
+    // why: picking the model already tested keeps the result: it answers for
+    // it.
     expect(run([{ type: 'picked', model: 'claude-sonnet-5' }], tested).testReply).toBe('ok');
   });
 
@@ -900,7 +896,8 @@ describe('Save', () => {
       true
     );
     expect(bodyOf(filled([], row('x'))).isDefault).toBe(false);
-    // A stored row that somehow holds both still saves as a non-default image model.
+    // invariant: a stored row that somehow holds both still saves as a
+    // non-default image model.
     const odd = row('i', {
       provider: 'openai',
       isDefault: true,

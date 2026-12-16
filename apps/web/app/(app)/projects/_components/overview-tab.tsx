@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A project's Overview: where things stand in a few sentences read off
- * the plan, the milestones as a line from first to last, what wants
- * someone's eye today, what is waiting on the person looking, and who
- * is on it.
- */
-
 import Link from 'next/link';
 import { Icon, ICONS } from '@/components/icons';
 import { buttonClass, Card } from '@renkei/ui';

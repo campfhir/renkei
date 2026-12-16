@@ -1,10 +1,3 @@
-/**
- * The composer's model picker (model-select.model.ts), as a person using
- * it would describe it. The browser spec (model-select.spec.ts) keeps only
- * that the menu fits a phone, scrolls inside itself and a searched pick
- * reaches the server.
- */
-
 import {
   closedModelSelect,
   enterPicks,
@@ -208,7 +201,7 @@ describe('placement', () => {
     });
     expect(placed.width).toBe(358);
     expect(180 + placed.left).toBe(16);
-    // Its bottom edge clears the top of the box, not just the button.
+    // invariant: its bottom edge clears the top of the box, not just the button.
     expect(760 - placed.lift).toBe(700 - MENU_MARGIN);
     expect(placed.maxHeight).toBe(MENU_MAX_HEIGHT);
   });

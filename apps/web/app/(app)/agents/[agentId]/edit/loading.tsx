@@ -1,6 +1,5 @@
 import { PageSkeleton, Skeleton, SkeletonForm } from '@/components/skeleton';
 
-/** The agent builder with an existing agent in it. */
 export default function AgentsAgentidEditLoading() {
   return (
     <PageSkeleton label="Loading bot…" actions={1}>

@@ -1,19 +1,14 @@
 /**
- * The audience control on a connector's admin page (admin → Connectors →
- * <connector>, "Who … is for") as it renders on the real server and at a
- * phone's width, in the state the suite's server is always in: no identity
- * provider, so no groups claim, so the control says nobody is in any
- * group and a restricted audience closes the connector to everyone.
- * Read-only.
+ * invariant: the suite's server has no identity provider, so no groups claim:
+ * the control says nobody is in any group and a restricted audience closes
+ * the connector to everyone.
  *
- * Where its rules went: what the hint says with and without a claim, what
- * each choice saves and what a save says are
- * app/(app)/admin/connectors/[configKey]/audience-control.model.test.ts;
- * that no provider means no claim (GET configured: false, PUT 409) is
- * app/api/admin/oidc-claims/route.test.ts; what the audience route stores
- * is app/api/admin/connector-audience/[capabilityKey]/route.test.ts.
- *
- * Pinned Chromium; mobile is a viewport resize.
+ * why: read-only here. What the hint says with and without a claim, what each
+ * choice saves and what a save says are
+ * app/(app)/admin/connectors/[configKey]/audience-control.model.test.ts; that
+ * no provider means no claim (GET configured: false, PUT 409) is
+ * app/api/admin/oidc-claims/route.test.ts; what the audience route stores is
+ * app/api/admin/connector-audience/[capabilityKey]/route.test.ts.
  */
 
 import path from 'node:path';
@@ -46,7 +41,6 @@ test('with no groups claim, the audience control says nobody is in a group', asy
   await expect(control).toContainText('Nobody is in a group by default');
   await shot(page, testInfo, '01-no-claim');
 
-  // ── Phone width: the control still reads ──
   await page.setViewportSize({ width: 390, height: 844 });
   await page.reload();
   await expect(control).toContainText('No groups claim is configured');

@@ -1,11 +1,10 @@
 /**
- * Tests for the activity-log locator.
- *
- * The renkei-user branch previously took an accountId from the query string and
- * checked only that a grant existed for it — "this account has a grant" is not
- * "the caller owns this account", so any user could read another user's logs.
- * These cases pin the replacement: a user's account id comes from their session,
- * never from what they send, and naming another account is refused.
+ * security: the renkei-user branch previously took an accountId from the query
+ * string and checked only that a grant existed for it. "This account has a
+ * grant" is not "the caller owns this account", so any user could read another
+ * user's logs. These cases pin the replacement: a user's account id comes from
+ * their session, never from what they send, and naming another account is
+ * refused.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -24,11 +23,6 @@ const { buildLogQueryOptions: mockBuildQuery } = jest.requireMock<{
   buildLogQueryOptions: jest.Mock;
 }>('@/lib/log-query');
 
-/**
- * A store answering the Atlassian account of each entry's subject (subject →
- * account) and no log rows, recording which subject the route asked about
- * so a test can prove the identity came from the session.
- */
 function stubStore(grants: Record<string, string>) {
   const asked: string[] = [];
   registerDataStore(
@@ -88,7 +82,7 @@ describe('POST /api/logs/search', () => {
 
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toEqual({ error: 'Cannot view other users logs' });
-    // Identity came from the session, never from the query string.
+    // security: identity came from the session, never from the query string.
     expect(asked).toEqual(['user-a@example.com']);
   });
 

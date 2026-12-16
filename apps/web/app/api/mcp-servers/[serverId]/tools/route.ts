@@ -1,8 +1,8 @@
 /**
- * The caller's tools on one remote MCP server. GET answers from the cache;
- * POST asks the server again now (the "Refresh tools" button) and caches
- * what it says. Per person: a server may list different tools for different
- * people, and never more than the server itself lets them have.
+ * invariant: GET answers from the cache; POST asks the server again now and
+ * caches what it says. The cache is per person: a server may list different
+ * tools for different people, and never more than the server itself lets them
+ * have.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * The Memory page under Chat in the sidebar, next to Spaces and Prompt
- * libraries: what chat_memory_remember has saved about the person across
- * every chat they own. A space keeps its own separate memory instead —
- * edited from the space's own page — so this list is always exactly
- * what a chat outside a space reads and writes.
+ * invariant: a space keeps its own separate memory, edited from the
+ * space's own page, so this list is always exactly what a chat outside a
+ * space reads and writes.
  */
 
 import { useState } from 'react';

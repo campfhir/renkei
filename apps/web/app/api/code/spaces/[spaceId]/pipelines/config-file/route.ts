@@ -1,10 +1,6 @@
 /**
- * A code space's `bitbucket-pipelines.yml` on its branch: GET reads
- * it as text (any member; null when there is none), PUT commits new
- * text to the branch with the person's own grant (editors) — how a
- * pipeline file is started from a template, or edited, without a chat.
- * Stands on the scope a code space's pushes stand on, and Bitbucket's
- * own refusal (a restricted branch, say) is reported in its words.
+ * security: PUT commits with the person's own grant and stands on the scope
+ * a code space's pushes stand on.
  */
 
 import type { NextRequest } from 'next/server';

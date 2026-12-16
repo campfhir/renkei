@@ -2,12 +2,6 @@ import React from 'react';
 import Link from 'next/link';
 import type { QueueLine, QueuePanel as Panel } from './queue-panel.model';
 
-/**
- * The runs page's Queue panel — what is holding an agent's work. What it
- * says is queue-panel.model.ts; this draws it. Open by itself when the
- * queue is not moving, folded when it is.
- */
-
 const TONE: Record<Panel['verdict'], string> = {
   clear: 'border-gray-200 dark:border-gray-800',
   moving: 'border-gray-200 dark:border-gray-800',

@@ -10,12 +10,8 @@ import PersonTours, { type PersonTourRow } from './person-tours';
 import { cardClass } from '@renkei/ui';
 
 /**
- * The operator's view of the coach marks: per tour, how many people have
- * started it and how each pass ended; then everyone who has seen any tour,
- * with a chip per tour (the first few, and "+n" for the rest), so "who
- * never finished the welcome tour" is a glance rather than a query. Names come from the identity spine, as on
- * every other admin report; a subject the spine has no row for shows as
- * the subject itself.
+ * why: a chip per tour beside each person makes "who never finished the
+ * welcome tour" a glance rather than a query.
  */
 
 interface TourTotals {
@@ -161,10 +157,9 @@ export default async function AdminTutorialsPage(): Promise<React.ReactNode> {
                       .map((row) => row.lastViewedAt)
                       .sort()
                       .at(-1);
-                    // One chip per tour seen, in registry order, so "which
-                    // ones" is a glance without a column per tour — there
-                    // are too many for that, and by now too many for chips
-                    // as well, which is what the cell's "+n" is for.
+                    // why: a chip per tour seen, not a column per tour: there are too many
+                    // tours for columns, and by now too many for chips as well, which is
+                    // what the cell's "+n" is for.
                     const byId = new Map(person.tours.map((row) => [row.tourId, row]));
                     const name = person.displayName ?? person.email ?? person.subject;
                     const tourRows: PersonTourRow[] = COACH_MARK_TOURS.flatMap((tour) => {

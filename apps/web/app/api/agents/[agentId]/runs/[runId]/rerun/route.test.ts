@@ -1,11 +1,3 @@
-/**
- * The rerun route's own concurrency guard: mirrors the invoke route's,
- * with the carve-out on the OLD run's trigger_kind rather than a fresh
- * one's — an event-triggered run already tolerates several running at
- * once, so rerunning one asks nothing extra; anything else (scheduled,
- * manual, api, chained) gets the same "already in progress?" pause.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({ resolveAgentAccess: jest.fn() }));
 jest.mock('@renkei/agents/runs', () => ({
@@ -31,7 +23,6 @@ const { createAgentRun: mockCreateAgentRun, findInProgressRun: mockFindInProgres
 const AGENT_ID = '00000000-0000-4000-8000-000000000001';
 const RUN_ID = '00000000-0000-4000-8000-000000000002';
 
-/** The old run and its agent, as the route reads them through the data store. */
 const db = useTestDataStore();
 
 async function seedStore(triggerKind: string) {

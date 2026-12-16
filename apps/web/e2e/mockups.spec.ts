@@ -1,32 +1,24 @@
 /**
- * Mockups the model shows (chat_show_mockup, lib/chat/mockup-tools.ts): a
- * reply whose tool calls carry a React component, an HTML page and an SVG
- * is drawn as three inline cards; a click opens the fullscreen viewer, where
- * the mockup is live and can be zoomed, panned and re-laid-out at a phone's
- * width; and the document behind each one is locked down (no network, no
+ * security: the document behind each mockup is locked down (no network, no
  * cookies) because the model wrote it.
  *
- * The turn really runs: the scripted stand-in model
- * (e2e/support/stub-model.ts) calls chat_show_mockup four times, and the
- * app's own tool takes three and refuses the one that does not compile.
- * The mockup documents are real — served by the real route, compiled by
- * the real esbuild, styled by the real Tailwind runtime — nothing here is
- * mocked: no vendor is involved.
+ * invariant: nothing here is mocked, since no vendor is involved. The
+ * scripted stand-in model (e2e/support/stub-model.ts) calls
+ * chat_show_mockup four times, and the app's own tool takes three and
+ * refuses the one that does not compile. The documents are served by the
+ * real route, compiled by the real esbuild and styled by the real Tailwind
+ * runtime.
  *
- * What the viewer and the card decide lives in their models and is tested
- * there, in node: zoom buttons, keys, wheel, the zoom ladder and its ends,
- * Fit, the width buttons and which is pressed, the hand tool, what the
- * frame's forwarded messages do, the card's scale, crop and height
+ * why: what the viewer and the card decide is tested in node
  * (app/(app)/chat/_components/mockup-viewer.model.test.ts,
- * mockup-card.model.test.ts). The mockup route's headers (the CSP ending in
- * `sandbox allow-scripts`, `connect-src 'none'`), its doctype and its 404
- * for a call that is not in the chat are its route test
+ * mockup-card.model.test.ts). The mockup route's headers, its doctype and
+ * its 404 for a call that is not in the chat are its route test
  * (app/api/chat/chats/[chatId]/mockups/[toolUseId]/route.test.ts) and
  * lib/mockups/document.test.ts. What is left here is what only a browser
  * shows: each format really draws in its frame and a refused call draws
- * none, the sandbox really holds inside the frame, a key pressed inside
- * the mockup reaches the viewer, focus comes back to the opener, and the
- * cards and viewer fit a phone.
+ * none, the sandbox really holds inside the frame, a key pressed inside the
+ * mockup reaches the viewer, focus comes back to the opener, and the cards
+ * and viewer fit a phone.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -38,12 +30,15 @@ import { createChat, send } from './support/chat';
 import { pointerReaches, steady } from './support/settle';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-/** The first hit on a route compiles it (`next dev` builds lazily): the 5s default is not enough. */
+/**
+ * vendor: `next dev` builds lazily, so the first hit on a route compiles
+ * it: the 5s default is not enough.
+ */
 const COLD = { timeout: 30_000 };
 
 const PROMPT = 'Show me the settings screen, a landing hero and a logo.';
@@ -117,7 +112,7 @@ let modelId = '';
 
 test.beforeEach(async ({ page, person: _person }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'Chromium-only spec; see AGENTS.md.');
-  // Each test stages a real turn first, and the documents compile on first sight.
+  // why: each test stages a real turn first, and the documents compile on first sight.
   test.slow();
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   modelId = await addStubModel(page.request, tag);
@@ -173,28 +168,24 @@ test('a reply’s mockups are drawn inline, each in its format, and a refused ca
   await page.goto(`/chat/${ids.chatId}`);
   await expect(page.getByRole('heading', { level: 1, name: ids.title })).toBeVisible();
 
-  // Three cards — the call the tool refused stays in the fold, no card for it.
+  // why: the call the tool refused stays in the fold, with no card for it.
   await expect(page.locator('figure:visible')).toHaveCount(3);
   await expect(page.locator('figure:visible', { hasText: 'Broken try' })).toHaveCount(0);
 
-  // React + Tailwind: the component mounted and Tailwind styled it.
   const settings = inlineFrame(page, 'Settings page');
   const heading = settings.getByRole('heading', { name: 'Notification settings' });
   await expect(heading).toBeVisible();
   await expect(heading).toHaveCSS('font-size', '24px');
   await expect(heading).toHaveCSS('font-weight', '600');
 
-  // HTML: Tailwind's gradient utilities applied.
   const hero = inlineFrame(page, 'Mobile hero');
   await expect(hero.getByRole('heading', { name: 'Ship it Friday' })).toBeVisible();
   await expect(hero.locator('section')).toHaveCSS('background-image', /linear-gradient/);
 
-  // SVG: drawn as an image.
   await expect(inlineFrame(page, 'Logo').getByRole('img', { name: 'Renkei logo' })).toBeVisible(
     COLD
   );
 
-  // The header says what each one is and how wide it was designed.
   await expect(page.locator('figure:visible', { hasText: 'Settings page' })).toContainText(
     'react · 1024px'
   );
@@ -202,9 +193,9 @@ test('a reply’s mockups are drawn inline, each in its format, and a refused ca
     'html · 390px'
   );
 
-  // The document's height report reaches the card (the sizing rule itself
-  // is mockup-card.model.test.ts): the 320×80 logo is far shorter than the
-  // 400px a frame starts at.
+  // why: the 320×80 logo is far shorter than the 400px a frame starts at, so
+  // its height shows the document's report reached the card. The sizing rule
+  // itself is mockup-card.model.test.ts's.
   const logoHeight = await page
     .locator('figure iframe[title="Mockup: Logo"]:visible')
     .evaluate((frame) => Number.parseInt(getComputedStyle(frame).height));
@@ -213,11 +204,10 @@ test('a reply’s mockups are drawn inline, each in its format, and a refused ca
 });
 
 /**
- * Before pressing a card's opener: the thread has stopped moving and the
- * button hears the pointer. As each card's frame reports its height the
- * thread grows and keeps to its end, so a click aimed while it moves lands
- * on whatever has slid under the point; and the opener is a transparent
- * button over that frame, which has just loaded.
+ * why: as each card's frame reports its height the thread grows and keeps
+ * to its end, so a click aimed while it moves lands on whatever has slid
+ * under the point. The opener is also a transparent button over that frame,
+ * which has just loaded.
  */
 async function openerSettled(page: Page, opener: Locator): Promise<void> {
   await opener.scrollIntoViewIfNeeded();
@@ -242,7 +232,6 @@ test('clicking a card opens it full screen, live, and Escape gives focus back to
   expect(await zoomPercent(page)).toBe(100);
   await shot(page, testInfo, 'mockups-viewer.png');
 
-  // Escape closes it and focus goes back to what opened it.
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -258,20 +247,18 @@ test('a zoom key and Escape pressed inside the live mockup reach the viewer', as
   const frame = dialog.frameLocator('iframe');
   const team = frame.getByRole('tab', { name: 'Team' });
   await expect(team).toBeVisible();
-  // Live: a click in the frame runs the component's own state. The frame
-  // has just opened: until the browser routes the pointer into it, the
-  // click lands on the page, and focus never goes into the frame.
+  // vendor: the frame has just opened. Until the browser routes the pointer
+  // into it, the click lands on the page, and focus never goes into the frame.
   await pointerReaches(page, team);
   await team.click();
   await expect(team).toHaveAttribute('aria-selected', 'true');
-  // Focus is now inside the frame; the frame's own key handler forwards these.
+  // why: focus is now inside the frame; the frame's own key handler forwards these.
   await page.keyboard.press('Control+=');
   await expect.poll(() => zoomPercent(page)).toBe(125);
-  // Escape raised where focus is, inside the frame, and forwarded from
-  // there like the key above. Not a native key press: closing the dialog
-  // removes the (out-of-process) frame the key went to, and Chrome's answer
-  // to that key can then never come, hanging the press until the test's
-  // timeout. The key above already showed real keys reach the frame.
+  // vendor: not a native key press. Closing the dialog removes the
+  // (out-of-process) frame the key went to, and Chrome's answer to that key
+  // can then never come, hanging the press until the test's timeout. The key
+  // above already showed real keys reach the frame.
   await team.dispatchEvent('keydown', { key: 'Escape' });
   await expect(dialog).toHaveCount(0);
 });
@@ -302,7 +289,6 @@ test('a mockup’s document can neither reach the network nor read cookies, and 
     })
   ).toBe('blocked');
 
-  // A link in a mockup does not navigate the frame away from the design.
   const hero = inlineFrame(page, 'Mobile hero');
   await hero.getByRole('link', { name: 'Get started' }).dispatchEvent('click');
   await expect(hero.getByRole('heading', { name: 'Ship it Friday' })).toBeVisible();
@@ -315,7 +301,7 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
   await page.goto(`/chat/${ids.chatId}`);
   await expect(page.locator('figure:visible')).toHaveCount(3);
 
-  // Frames load lazily, as they scroll near: bring each into view and wait for its design.
+  // why: frames load lazily, as they scroll near, so each is brought into view first.
   for (const figure of await page.locator('figure:visible').all())
     await figure.scrollIntoViewIfNeeded();
   await inlineFrame(page, 'Settings page')
@@ -332,7 +318,7 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   );
-  // The desktop-width design is scaled down to fit, not cropped or scrolled sideways.
+
   const settingsFrame = await page
     .locator('figure iframe[title="Mockup: Settings page"]:visible')
     .boundingBox();
@@ -345,14 +331,14 @@ test('at a phone’s width the cards fit the screen and the viewer stays reachab
   await opener.click();
   const dialog = page.getByRole('dialog', { name: 'Mockup: Settings page' });
   await expect(dialog).toBeVisible();
-  // Every control is on screen even with the toolbar wrapped.
+
   for (const name of ['Close', 'Zoom in', 'Zoom out', 'Fit to width', 'Copy the code']) {
     const box = await dialog.getByRole('button', { name }).boundingBox();
     expect(box).not.toBeNull();
     expect((box?.x ?? -1) + (box?.width ?? 0)).toBeLessThanOrEqual(MOBILE_VIEWPORT.width);
     expect((box?.y ?? -1) + (box?.height ?? 0)).toBeLessThanOrEqual(MOBILE_VIEWPORT.height);
   }
-  // Opens fitted: a 1024px design at 390px wide is scaled to its width, and drawn whole.
+  // why: a 1024px design at 390px wide is scaled to its width, which is under 40%.
   expect(await zoomPercent(page)).toBeLessThan(40);
   await expect(
     dialog.frameLocator('iframe').getByRole('heading', { name: 'Notification settings' })

@@ -1,8 +1,6 @@
 /**
- * The library's one-file dialogs (artifact-dialogs.model.ts) — delete
- * with its impact, copy, rename — as their person would describe them.
- * artifacts.spec.ts walked delete-with-impact and rename by pressing; it
- * keeps the delete dialog drawn over a real impact at phone width, and
+ * why: artifacts.spec.ts walked delete-with-impact and rename by pressing;
+ * it keeps the delete dialog drawn over a real impact at phone width, and
  * the rules are here. The impact itself is a route test
  * (app/api/chat/artifacts/[artifactId]/impact/route.test.ts).
  */

@@ -1,22 +1,7 @@
 /**
- * "Permissions", in the chat's Tools dialog, with no React: every tool
- * something has been decided for in this chat, one row each, saying the
- * decision that applies and which layer made it — the same rule a turn
- * follows (lib/chat/tool-decision.ts): blocked here or always, locked by
- * the organization, this chat's Ask or Allow, the space's Ask or Allow,
- * the person's always-allow for this kind of chat. A tool nothing decides
- * is not listed: an act tool asks, a read tool runs.
- *
- * Each row's tag explains itself in a tip floating beside it (hover, or
- * press to pin). Reset takes back a decision this chat or the person made
- * (the space's are changed in the space's settings, the
- * organization's on Settings). "Set a tool" is a small dialog of its own:
- * pick a tool, choose this chat (Allow an act tool, make a read tool Ask,
- * or Block) or every chat of this kind (Allow or Block), Save — the tool
- * then shows in the list. Allowing a tool the organization locks is not
- * offered. Loaded each time the dialog opens; one change at a time; a
- * refused change keeps the rows and says why; the server's answer
- * replaces the lists. chat-tool-answers.tsx renders from this.
+ * invariant: a row says the decision that applies and which layer made it
+ * by the same rule a turn follows (lib/chat/tool-decision.ts). A tool
+ * nothing decides is not listed: an act tool asks, a read tool runs.
  */
 
 import type { ActToolGroup, ChatSessionKind } from '@/lib/chat/permission-rules';
@@ -36,15 +21,15 @@ export type SetScope = 'chat' | 'always';
 export type SetRule = 'allow' | 'ask' | 'deny';
 
 export interface ChatToolAnswersState {
-  /** null until loaded. */
+  /** invariant: null until loaded. */
   answers: ToolLayerLists | null;
   failedToLoad: boolean;
-  /** The tool a change is on its way for. */
+  /** invariant: the tool a change is on its way for. */
   resetting: string | null;
   error: string | null;
-  /** The row whose tip is pinned open. */
+  /** invariant: the row whose tip is pinned open. */
   explaining: string | null;
-  /** "Set a tool", its own small dialog. */
+
   picker: {
     open: boolean;
     filter: string;
@@ -168,7 +153,7 @@ export function chatToolAnswersReducer(
         resetting: null,
         error: null,
         explaining: null,
-        // A change that went through closes its dialog: the tool is in the list now.
+        // why: a change that went through closes its dialog: the tool is in the list now.
         picker: CLOSED_PICKER,
       };
     case 'reset-failed':
@@ -182,7 +167,7 @@ export function chatToolAnswersReducer(
     case 'picker-filter':
       return { ...state, picker: { ...state.picker, filter: action.filter } };
     case 'picker-select':
-      // A new tool may not take the choice the last one had (Ask is for reading tools).
+      // why: a new tool may not take the choice the last one had (Ask is for reading tools).
       return { ...state, picker: { ...state.picker, selected: action.tool, choice: null } };
     case 'picker-choice':
       return {
@@ -192,7 +177,6 @@ export function chatToolAnswersReducer(
   }
 }
 
-/** The layers as the rule reads them. */
 export function layersOf(lists: ToolLayerLists): ToolLayers {
   return {
     locked: new Set(lists.locked),
@@ -212,7 +196,6 @@ export function layersOf(lists: ToolLayerLists): ToolLayers {
 export type TagGlyph = 'ban' | 'hand' | 'check' | 'double-check' | 'lock' | 'question';
 export type TagTone = 'blocked' | 'asks' | 'allowed';
 
-/** What "always" reaches from this kind of chat. */
 export function kindPhrase(kind: ChatSessionKind): string {
   return kind === 'space'
     ? 'every chat in a chat space'
@@ -221,7 +204,6 @@ export function kindPhrase(kind: ChatSessionKind): string {
       : 'every chat';
 }
 
-/** A row's tag: what it says, its glyph, its tone, and what it means (its tip). */
 export function tagFor(
   by: Exclude<DecidedBy, 'default'>,
   kind: ChatSessionKind,
@@ -295,15 +277,14 @@ export interface ChatToolAnswerRow {
   label: string;
   by: Exclude<DecidedBy, 'default'>;
   tag: { text: string; glyph: TagGlyph; tone: TagTone; meaning: string };
-  /** Which list Reset takes it off; null when it is not this chat's or the person's to reset. */
+  /** invariant: null when it is not this chat's or the person's to reset. */
   scope: SetScope | null;
-  /** The tag's tip is pinned open. */
+
   explained: boolean;
   busy: boolean;
   disabled: boolean;
 }
 
-/** A tool's name as the catalog words it, else as the thread does. */
 function labelOf(lists: ToolLayerLists, name: string): string {
   for (const group of lists.tools) {
     const found = group.tools.find((tool) => tool.name === name);
@@ -338,10 +319,10 @@ const SCOPES: Partial<Record<DecidedBy, SetScope>> = {
 };
 
 /**
- * One row per tool something decides, with the decision that applies:
- * blocks first (what someone comes here to undo), then what asks, then
- * what is allowed. A locked tool is listed only when someone also decided
- * something for it (the organization's whole list is on Settings).
+ * why: blocks come first, as what someone comes here to undo, then what
+ * asks, then what is allowed. A locked tool is listed only when someone
+ * also decided something for it; the organization's whole list is on
+ * Settings.
  */
 export function chatToolAnswerRows(state: ChatToolAnswersState): ChatToolAnswerRow[] {
   const lists = state.answers;
@@ -381,7 +362,7 @@ export function chatToolAnswerRows(state: ChatToolAnswersState): ChatToolAnswerR
 }
 
 export interface ChatToolAnswerGroup {
-  /** The tool names' shared prefix: `agent` for agent_create. */
+  /** example: `agent` for agent_create. */
   key: string;
   label: string;
   rows: ChatToolAnswerRow[];
@@ -396,7 +377,7 @@ const PREFIX_LABELS: Record<string, string> = {
   admanager: 'AD Manager',
 };
 
-/** The rows grouped by the tools' prefix, so two short labels that read alike stay apart. */
+/** why: grouped by the tools' prefix, so two short labels that read alike stay apart. */
 export function chatToolAnswerGroups(state: ChatToolAnswersState): ChatToolAnswerGroup[] {
   const groups = new Map<string, ChatToolAnswerRow[]>();
   for (const row of chatToolAnswerRows(state)) {
@@ -412,7 +393,7 @@ export function chatToolAnswerGroups(state: ChatToolAnswersState): ChatToolAnswe
     }));
 }
 
-/** The heading's count: "3 blocked · 1 ask · 2 allowed", leaving out a zero. */
+/** example: "3 blocked · 1 ask · 2 allowed", leaving out a zero. */
 export function chatToolAnswersCount(state: ChatToolAnswersState): string {
   const rows = chatToolAnswerRows(state);
   const count = (tone: TagTone) => rows.filter((row) => row.tag.tone === tone).length;
@@ -425,12 +406,11 @@ export function chatToolAnswersCount(state: ChatToolAnswersState): string {
     .join(' · ');
 }
 
-/** Whether the section shows at all: once loaded (it always offers "Set a tool"). */
+/** why: shown once loaded, even with no rows, because it always offers "Set a tool". */
 export function showsChatToolAnswers(state: ChatToolAnswersState): boolean {
   return state.answers !== null;
 }
 
-/** The most "Set a tool" lists at once; typing narrows it. */
 export const PICKER_LIMIT = 40;
 
 export interface PickerGroup {
@@ -439,7 +419,6 @@ export interface PickerGroup {
   tools: { name: string; label: string; read: boolean; selected: boolean }[];
 }
 
-/** What "Set a tool" offers: the chat's tools matching the search, by connector, at most PICKER_LIMIT. */
 export function pickerGroups(state: ChatToolAnswersState): { groups: PickerGroup[]; more: number } {
   const lists = state.answers;
   if (!lists) return { groups: [], more: 0 };
@@ -485,10 +464,10 @@ export interface SetOption {
 }
 
 /**
- * The choices "Set a tool" offers for the tool picked, in two rows. This
- * chat: Allow (a tool that acts), Ask (a tool that only reads — one that
- * acts asks already), Block. Every chat of this kind: Allow (a tool that
- * acts), Block. Allowing a tool the organization locks is not offered.
+ * why: Ask is offered only for a tool that reads, because one that acts
+ * asks already.
+ *
+ * invariant: allowing a tool the organization locks is not offered.
  */
 export function setOptions(state: ChatToolAnswersState): {
   chat: SetOption[];
@@ -519,7 +498,6 @@ export function setOptions(state: ChatToolAnswersState): {
   };
 }
 
-/** The Set dialog's Save: on once a tool and a choice are picked, off while a change is on its way. */
 export function blockSave(state: ChatToolAnswersState): { disabled: boolean; label: string } {
   return {
     disabled:

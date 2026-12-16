@@ -1,14 +1,7 @@
-/**
- * The Building blocks list (blocks-list.tsx): the catalogue as loaded, the
- * kind and words it is narrowed to, and how each row reads — its kind,
- * where it runs, what it needs, its version. Tested in
- * blocks-list.model.test.ts.
- */
-
 import { BLOCK_KINDS, type BlockKind } from '@renkei/ci-blocks';
 import { KIND_LABELS } from './block-editor.model';
 
-/** What GET /api/admin/ci-blocks answers per block. */
+/** invariant: what GET /api/admin/ci-blocks answers per block. */
 export interface BlockSummaryView {
   id: string;
   key: string;
@@ -95,7 +88,6 @@ function rowOf(block: BlockSummaryView): BlockRow {
   };
 }
 
-/** The rows shown: the kind picked, then the words, in the name, description or key. */
 export function visibleRows(state: BlocksListState): BlockRow[] {
   const words = state.query.trim().toLowerCase();
   return (state.blocks ?? [])
@@ -110,7 +102,6 @@ export function visibleRows(state: BlocksListState): BlockRow[] {
     .map(rowOf);
 }
 
-/** What the list says when nothing shows. */
 export function emptyLine(state: BlocksListState): string | null {
   if (state.blocks === null || visibleRows(state).length > 0) return null;
   if (state.blocks.length === 0) return 'No building blocks yet. Start one, or draft one with AI.';

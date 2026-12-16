@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * An empty chat's word about agents (agent-mention.model.ts's
- * emptyChatAgents): the person's agents by name — the space's team
- * first — each a button that addresses the first message to it, so
- * "hand this to the agent that knows the area" is in front of them
- * before they type. Someone with no agents is pointed at making one.
+ * why: each agent is a button that addresses the first message to it, so
+ * "hand this to the agent that knows the area" is in front of the person
+ * before they type.
  */
 
 import Link from 'next/link';

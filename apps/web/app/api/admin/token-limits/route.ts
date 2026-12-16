@@ -1,11 +1,8 @@
 /**
- * The organization's token limits: the most tokens one person may spend in
- * a week and in a month (their agents included), when and in which time
- * zone the week resets, and
- * limits on single models. Read and written here for the Token limits page;
- * a person's exemption and boosts are the routes beside this one.
+ * invariant: a limit is the most tokens one person may spend in a week or in
+ * a month, their agents included.
  *
- * A PUT carries only what changed. Model limits are patched per model
+ * why: a PUT carries only what changed. Model limits are patched per model
  * (`models: { <id>: { weekly, monthly } }`, or null to take a model's limit
  * away), so two operators setting different models do not undo each other.
  */
@@ -27,7 +24,10 @@ import { isUuid } from '@/lib/uuid';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** A trillion tokens: far past any real limit, and safely a whole number. */
+/**
+ * why: a trillion tokens is far past any real limit, and safely a whole
+ * number.
+ */
 const MAX_TOKENS = 1_000_000_000_000;
 
 const NUMERIC = {
@@ -91,7 +91,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  // A month holds at least a week: 0 is no limit, so only two real limits can conflict.
+  // invariant: a month holds at least a week. 0 is no limit, so only two real
+  // limits can conflict.
   const weeklyAfter = updates.tokenLimitWeekly ?? current.val.tokenLimitWeekly;
   const monthlyAfter = updates.tokenLimitMonthly ?? current.val.tokenLimitMonthly;
   if (weeklyAfter > 0 && monthlyAfter > 0 && monthlyAfter < weeklyAfter) {
@@ -102,7 +103,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
   }
 
   if ('timeZone' in body) {
-    // An IANA name this server's Intl knows: the resets are computed here.
+    // why: an IANA name this server's Intl knows, because the resets are
+    // computed here.
     if (!isTimeZone(body.timeZone)) {
       return NextResponse.json({ error: 'timeZone must be a time zone name' }, { status: 400 });
     }
@@ -145,7 +147,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
             { status: 400 }
           );
         }
-        // Both zero limits nothing, which is the same as no entry.
+        // invariant: both zero limits nothing, which is the same as no entry.
         after = weekly === 0 && monthly === 0 ? null : { weekly, monthly };
       }
       if (after !== null && !known.has(modelId)) {
@@ -156,7 +158,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       else next[modelId] = after;
       changed[`models.${modelId}`] = { from: before, to: after };
     }
-    // A model that was deleted takes its limit with it the next time limits are saved.
+    // why: a model that was deleted takes its limit with it the next time
+    // limits are saved.
     for (const modelId of Object.keys(next)) {
       if (!known.has(modelId)) delete next[modelId];
     }

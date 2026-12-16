@@ -1,16 +1,16 @@
 /**
- * Text in, audio out. The browser sends one sentence or paragraph at a time
- * (lib/voice/speech-queue.ts cuts a reply as it streams) and plays what
- * comes back in order, so this stays a short, cacheable-nowhere call: no
- * store, streamed straight through from the vendor.
+ * why: the browser sends one sentence or paragraph at a time
+ * (lib/voice/speech-queue.ts cuts a reply as it streams) and plays what comes
+ * back in order, so this stays a short call: no store, streamed straight
+ * through from the vendor.
  *
- * Bounded per person and per org (inbound-rate-limit), because every call
- * is billed by the vendor and a runaway page must not be able to spend
- * without limit. The text itself is capped well under any vendor ceiling;
- * the client splits longer replies before asking.
+ * why: bounded per person and per org (inbound-rate-limit), because every
+ * call is billed by the vendor and a runaway page must not be able to spend
+ * without limit. The text itself is capped well under any vendor ceiling; the
+ * client splits longer replies before asking.
  *
- * The voice asked for is the person's; the language is the reply's, which
- * with language detection on is whatever they were heard speaking. When
+ * why: the voice asked for is the person's; the language is the reply's,
+ * which with language detection on is whatever they were heard speaking. When
  * their voice cannot speak it, one that can stands in for this piece
  * (`voiceForLocale`, from the org's cached catalog), so a reply heard in
  * Japanese is read in Japanese rather than in a British accent.
@@ -28,7 +28,10 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** A vendor ceiling is far higher; this keeps one request to one breath of audio. */
+/**
+ * why: a vendor ceiling is far higher; this keeps one request to one breath
+ * of audio.
+ */
 export const SPEECH_MAX_CHARS = 3_000;
 
 const LIMITS = {
@@ -69,10 +72,10 @@ export async function POST(request: NextRequest): Promise<Response> {
   const asked =
     typeof body.voice === 'string' && /^[A-Za-z0-9_-]{1,120}$/.test(body.voice) ? body.voice : null;
   const locale = normalizeLocale(body.locale) ?? resolved.config.defaultLocale;
-  // Raw samples, playable from the first chunk, for the piece the person
-  // is waiting on (lib/voice/speech-queue.ts); MP3 for the rest.
+  // why: raw samples are playable from the first chunk, for the piece the
+  // person is waiting on (lib/voice/speech-queue.ts); MP3 for the rest.
   const format: SpeechFormat = body.format === 'pcm' ? 'pcm' : 'mp3';
-  // A catalog that cannot be read leaves the voice as asked.
+  // invariant: a catalog that cannot be read leaves the voice as asked.
   const catalog = await listVoicesCached(resolved);
   const voice = catalog.ok
     ? voiceForLocale(catalog.val, asked, resolved.config.defaultVoice, locale)
@@ -104,11 +107,12 @@ export async function POST(request: NextRequest): Promise<Response> {
       result.error.kind === 'rate_limit' ? 429 : result.error.kind === 'timeout' ? 504 : 502;
     return NextResponse.json({ error: result.error.message, kind: result.error.kind }, { status });
   }
-  // The ledger row (migration 110), written once the audio has gone by:
-  // the characters the vendor billed and, from the bytes that reached the
-  // person at the encoding's constant bitrate, how long they listened —
-  // never the text. A stream the person cut short (Stop) counts what
-  // they heard.
+  // invariant: the ledger row (migration 110) holds the characters the vendor
+  // billed and, from the bytes that reached the person at the encoding's
+  // constant bitrate, how long they listened. A stream the person cut short
+  // (Stop) counts what they heard.
+  //
+  // security: never the text.
   const bitrateKbps = result.val.bitrateKbps ?? 0;
   let bytes = 0;
   let recorded = false;

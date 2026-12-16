@@ -1,7 +1,6 @@
 /**
- * One code-space template: rename/re-author (PUT) or delete (DELETE)
- * — operator-only. A built-in id never matches a row, so both routes
- * simply 404 on one rather than needing a special case.
+ * why: a built-in id never matches a row, so both routes simply 404 on one
+ * rather than needing a special case.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

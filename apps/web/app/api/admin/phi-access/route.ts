@@ -1,14 +1,11 @@
 /**
- * The PHI access trail, for an operator (migration 141; lib/phi-access.ts):
- * who read, searched, exported or downloaded which clinical record through
- * the Mirth, OnBase and file-share tools, by identifier — never content.
+ * security: the trail (migration 141; lib/phi-access.ts) names clinical
+ * records by identifier, never content.
  *
- *   GET /api/admin/{slug}/phi-access?subject=<oidc subject>&limit=100&before=<ISO>
- *
- * `subject` narrows to one person (the Access page lists subjects);
- * without it the org's whole trail comes back, newest first. `before`
- * pages further into the past. Read-only by construction: the table is
- * append-only and this route exposes no write.
+ * invariant: `subject` narrows to one person (the Access page lists
+ * subjects); without it the org's whole trail comes back, newest first.
+ * `before` pages further into the past. Read-only by construction: the table
+ * is append-only and this route exposes no write.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

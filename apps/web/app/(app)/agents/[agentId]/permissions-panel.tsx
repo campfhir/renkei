@@ -1,40 +1,15 @@
 'use client';
 
 /**
- * The "What it may do" tab of a bot: what it has access to, and no more.
- * A bot starts with access to nothing; "Add a connector" opens the
- * connectors its owner has and it lacks, the ones its job calls for
- * first, and "Remove" in a connector's dialog takes one away again. So the tab reads
- * as a short list ("Has access to: Jira, Outlook") however many
- * connectors the organization has.
+ * why: nothing is saved per press. Adding one connector moves many tools, so
+ * the edits wait in a bar at the foot of the page until Save or Discard.
  *
- * A connector is added at the most it offers: the bot is given it to
- * work with it. Each is a card, two across where the tab's column has
- * the room and one on a phone, that only names the connector, so the
- * cards are all one height. Pressing the card opens the connector in a
- * dialog. Its top line is the one permission for all of it — Read only,
- * Ask to modify, Automatically modify — with Remove beside it, and
- * under that each kind
- * ("Look things up", "Emails", "Meetings") has its own choice, with
- * "Show the tools" for a single tool. Above the grid, "Suggested for
- * this bot" offers the connectors its job calls for and it does not
- * have, one press each.
+ * why: a connector is added at the most it offers, because the bot is given it
+ * to work with it.
  *
- * Renkei's own tools are not connectors and are not listed as such
- * (lib/agents/platform-tools.ts). Every bot can leave its owner a card,
- * read what Renkei remembers about them and work with files, with
- * nothing to switch. The one capability an owner decides is under the
- * grid: "Can also · Browse the web", a switch.
- *
- * Nothing is saved per press: adding one connector moves many tools, so
- * the edits wait in a bar at the foot of the page ("6 changes · Save ·
- * Discard"). A connector removed leaves the grid at once and comes back
- * with Discard.
- *
- * Which connectors the bot has, which are offered and in what order,
- * what adding one turns on, what each card reads, the count of changes,
- * the cap and the request are permissions.model.ts's, tested beside it.
- * This file draws the grid, makes the one call and dispatches its answer.
+ * invariant: a bot starts with access to nothing. Renkei's own tools are not
+ * connectors and are not listed as such (lib/agents/platform-tools.ts); the one
+ * capability an owner decides is "Browse the web".
  */
 
 import { useMemo, useReducer } from 'react';
@@ -89,17 +64,14 @@ import {
 const muted = 'text-gray-600 dark:text-gray-400';
 const expander = 'font-medium text-blue-700 hover:underline dark:text-blue-400';
 
-/** A level as a badge, for a person who can look but not change. */
 function LevelBadge({ level }: { level: GroupLevel }) {
   const tone = level === 'allowed' ? 'green' : level === 'ask' ? 'amber' : 'neutral';
   return <Badge tone={tone}>{LEVEL_LABEL[level]}</Badge>;
 }
 
-/** The pill of a choice that is the one in force. */
 const PRESSED =
   'border-blue-600 bg-blue-600 font-medium text-white hover:bg-blue-600 dark:border-blue-500 dark:bg-blue-600 dark:text-white dark:hover:bg-blue-600';
 
-/** Off / Ask first / Allowed for a kind or a tool, as pills; "Mixed" shows but cannot be chosen. */
 function LevelControl({
   label,
   level,
@@ -107,7 +79,7 @@ function LevelControl({
   editable,
   onChange,
 }: {
-  /** What the choice is about, for a screen reader: the visible name is beside it. */
+  /** why: for a screen reader. The visible name is beside the control. */
   label: string;
   level: GroupLevel;
   options: ToolLevel[];
@@ -154,7 +126,8 @@ function ToolRow({
         ) : null}
       </div>
       <LevelControl
-        // The wire name is part of the name: two tools can share a title.
+        // why: the wire name is part of the name, because two tools can share a
+        // title.
         label={`${tool.title} (${tool.name})`}
         level={tool.level}
         options={tool.options}
@@ -203,7 +176,7 @@ function GroupRows({
             )}
           </div>
         </div>
-        {/* While a search hides some of its tools, a kind only says where it stands. */}
+
         <LevelControl
           label={`${connector.label}, ${group.title}`}
           level={group.level}
@@ -243,17 +216,11 @@ function ConnectorMark({ connector }: { connector: { key: string; label: string 
   );
 }
 
-/** How far the bot goes with a connector, as a badge, where it cannot be changed. */
 function PresetBadge({ connector }: { connector: ConnectorNode }) {
   const shown = connector.presets.find((entry) => entry.preset === connector.preset);
   return <Badge tone={presetTone(connector.preset)}>{shown?.label ?? 'Custom'}</Badge>;
 }
 
-/**
- * The one permission for all of a connector, as pills: Read only, Ask to
- * modify, Automatically modify, as many as the connector offers. Tools
- * set one by one that match none show as Custom, with nothing pressed.
- */
 function PresetWays({
   connector,
   dispatch,
@@ -291,14 +258,9 @@ function PresetWays({
 }
 
 /**
- * One of the bot's connectors in the grid: its mark and its name, on one
- * line, so every card is the same height. A name too long for the card
- * is cut short; hovering shows all of it, and so does the dialog, which
- * the whole card opens (the name is the button, stretched over the
- * card). How far the bot goes with the connector, and the press that
- * takes it away, are in that dialog. While a search has found tools of
- * its own they are listed inside the card, which then says where the
- * connector stands and takes the whole row to have the room.
+ * why: the card holds only the connector's mark and name, on one line, so every
+ * card is the same height. The name is the button, stretched over the card, so
+ * the whole card opens the dialog.
  */
 function ConnectorCard({
   connector,
@@ -358,10 +320,8 @@ function ConnectorCard({
 }
 
 /**
- * A connector opened from its card. The top line is the one permission
- * for all of it; under that each kind has its own choice, and a kind's
- * tools are under it, for being exact. All of the connector, whatever
- * the search box says.
+ * invariant: the dialog shows all of the connector, whatever the search box
+ * says.
  */
 function ExactDialog({
   connector,
@@ -419,11 +379,6 @@ function ExactDialog({
   );
 }
 
-/**
- * A connector the bot does not have, with the press that adds it: a
- * suggestion above the grid, or a row of "Add a connector". Under its
- * name is why the bot's job calls for it, or else what adding it turns on.
- */
 function AddRow({
   connector,
   dispatch,
@@ -453,9 +408,8 @@ function AddRow({
 }
 
 /**
- * "Add a connector": what the bot's owner has connected and the bot does
- * not have, the ones its job calls for first. It stays open so several
- * can be added; one that is added leaves the list.
+ * why: the dialog stays open so several can be added. One that is added leaves
+ * the list.
  */
 function AddDialog({
   search,
@@ -515,9 +469,9 @@ export default function PermissionsPanel({
   canEdit,
 }: {
   agent: StoredAgent;
-  /** What the bot's owner could give it (`offeredToBot`). */
+  /** invariant: what the bot's owner could give it (`offeredToBot`). */
   catalog: CatalogTool[];
-  /** What the bot is for: what the suggestions above the grid are read from. */
+
   job: BotJob;
   lockedTools: string[];
   actApprovalPolicy: ActApprovalPolicy;
@@ -534,7 +488,8 @@ export default function PermissionsPanel({
   const exact = useMemo(() => exactConnector(state), [state]);
   const addable = useMemo(() => addableConnectors({ ...state, addSearch: '' }), [state]);
   const offered = useMemo(() => addableConnectors(state), [state]);
-  // An offer to change the bot is for who may, and not in the middle of a search.
+  // why: an offer to change the bot is for who may, and not in the middle of a
+  // search.
   const suggestions = useMemo(
     () => (canEdit && !tree.searching ? addable.filter((entry) => entry.reason !== null) : []),
     [canEdit, tree.searching, addable]

@@ -1,11 +1,4 @@
-/**
- * DELETE /api/zoom/grant — what the Zoom card's "Yes, disconnect" sends.
- * Whose grant goes is the session's, never a parameter; the meetings
- * indexed from that host go with it; a delegate that cannot delete answers
- * the refusal the card shows. On a test database, the delegate and the
- * knowledge purge stubbed at their clients. (The control's confirm / keep
- * states are disconnect-control.model.test.ts's.)
- */
+/** security: whose grant goes is the session's, never a parameter. */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
@@ -35,7 +28,6 @@ const ME = 'zoom-host@example.com';
 const SOMEONE_ELSE = 'other-host@example.com';
 const revoke = jest.fn();
 
-/** A Zoom connect's write, as the callback stores it. */
 async function connect(subject: string, accountId: string): Promise<void> {
   await getDataStore().providerGrants.upsertSealed('zoom', {
     accountId,

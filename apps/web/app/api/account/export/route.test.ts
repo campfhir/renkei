@@ -1,11 +1,3 @@
-/**
- * Downloading your own data through GET /api/account/export (the zip) and
- * GET /api/account/export/profile (the portable Markdown), on the memory
- * store, with chats written the way the app writes them: everything of
- * yours comes out — archived chats, preferences, memory, spaces — and
- * nothing of anyone else's. What each file holds is export-bundle.test.ts's.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/chat/chat-keys', () => ({

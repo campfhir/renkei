@@ -21,7 +21,6 @@ import {
   type QuestionState,
 } from './question-actions.model';
 
-/** The batch an agent asked through ask_person, as the card's form. */
 function batchFields(): QuestionField[] {
   const asked = askedQuestionsOf({
     intro: 'ATLAS Lab Harvest went live on Azure 10/17–10/19; two things need a home.',
@@ -132,7 +131,6 @@ describe('a question card asking a batch', () => {
     expect(value).toEqual(['risk 2', 'decision 1', 'Something else: risk 9']);
     value = withOtherAnswer(multi, value, 'risk 10');
     expect(value).toEqual(['risk 2', 'decision 1', 'Something else: risk 10']);
-    // Unticking "Something else" takes the written answer away with it.
     value = toggledOther(multi, value);
     expect(value).toEqual(['risk 2', 'decision 1']);
     expect(pickedOption(multi, value, 'risk 2')).toEqual(['decision 1']);

@@ -1,12 +1,11 @@
 'use client';
 
 /**
- * The Atlassian API token beside the Jira Administration grant: the one
- * credential Renkei takes typed in, because Jira's Automation API refuses
- * every OAuth app. Saved → who it belongs to and a confirm-then-remove
- * pair; not saved → an email and a token, posted once to the token route,
- * which keeps it only if Atlassian accepts it. Owns its own notice, like
- * DisconnectControl.
+ * vendor: Jira's Automation API refuses every OAuth app, so this API token is
+ * the one credential Renkei takes typed in.
+ *
+ * invariant: the email and token are posted once to the token route, which
+ * keeps the token only if Atlassian accepts it.
  */
 
 import { useState } from 'react';

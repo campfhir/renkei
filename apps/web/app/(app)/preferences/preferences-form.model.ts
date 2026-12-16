@@ -1,17 +1,3 @@
-/**
- * The notification preferences form's state (preferences-form.tsx): the
- * preferences being edited, the preferences as last saved, each card's own
- * Save (a card saves only its own fields), the per-agent override picker,
- * and this browser's desktop-notification switch.
- *
- * Also the rows the server page lays out (`notificationConnectorRows`):
- * which categories each connector's acts are offered under. Everything
- * the form decides — what a switch changes and what it leaves alone,
- * what an override starts from, what Save sends, what a box shows when
- * its channel is not connected, where the desktop switch lands after the
- * browser answers — is here, and tested in preferences-form.model.test.ts.
- */
-
 import {
   deliveryForCategory,
   type AgentNotificationOverride,
@@ -23,7 +9,6 @@ import {
   type ToastCorner,
 } from '@renkei/user-prefs/prefs';
 
-/** One connector's row: the categories its acts fall into. */
 export interface ConnectorRow {
   key: string;
   label: string;
@@ -35,10 +20,9 @@ export interface ChannelAvailability {
   webex: boolean;
 }
 
-/** The browser's answer to "may Renkei notify?"; null before it is read. */
+/** invariant: null before the browser's answer is read. */
 export type DesktopPermission = 'default' | 'granted' | 'denied' | 'unsupported' | null;
 
-/** What turning the desktop switch on came back with (lib/push-subscription.ts). */
 export type EnableOutcome = 'granted' | 'denied' | 'unsupported' | 'subscribe-failed';
 
 export type DeliveryEvent =
@@ -52,7 +36,6 @@ export type DeliveryEvent =
   | 'chatShared'
   | 'agentShared';
 
-/** Deployments and application health: the Deployments card's rows. */
 export type DeploymentEvent =
   | 'deploymentFailed'
   | 'deploymentSucceeded'
@@ -67,7 +50,6 @@ export type PauseEvent = 'approvalNeeded' | 'questionAsked';
 
 export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
-/** The cards on the form, each with a Save of its own. */
 export type NotificationGroup =
   | 'runs'
   | 'batch'
@@ -80,9 +62,9 @@ export type NotificationGroup =
   | 'browser';
 
 /**
- * The fields each card edits and saves; every field of NotificationPrefs
- * belongs to exactly one (preferences-form.model.test.ts checks). The
- * desktop switch is not here: it is this browser's own, applied at once.
+ * invariant: every field of NotificationPrefs belongs to exactly one card
+ * (preferences-form.model.test.ts checks). The desktop switch is not here: it
+ * is this browser's own, applied at once.
  */
 export const GROUP_FIELDS: Record<NotificationGroup, readonly (keyof NotificationPrefs)[]> = {
   runs: ['runStarted', 'runFinished', 'runFailed', 'agentEditedByOthers'],
@@ -104,7 +86,7 @@ export const GROUP_FIELDS: Record<NotificationGroup, readonly (keyof Notificatio
   browser: ['chatReplyDesktop', 'openInSourceApp'],
 };
 
-/** The cards, in the order the form shows them. */
+/** invariant: in the order the form shows them. */
 export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
   'runs',
   'batch',
@@ -118,19 +100,21 @@ export const NOTIFICATION_GROUPS: readonly NotificationGroup[] = [
 ];
 
 export interface PreferencesState {
-  /** As on screen. */
   prefs: NotificationPrefs;
-  /** As the server last confirmed: what a card's unsaved changes are measured from. */
+  /** invariant: as the server last confirmed; a card's unsaved changes are measured from it. */
   saved: NotificationPrefs;
-  /** Each card's Save: idle, out, saved (until its next change), or refused. */
+  /** invariant: 'saved' lasts until the card's next change. */
   groups: Record<NotificationGroup, SaveStatus>;
-  /** The agent whose overrides the table shows; '' with no agents. */
+  /** invariant: '' with no agents. */
   overrideAgentId: string;
   desktop: {
-    /** This browser's own opt-in (its localStorage), not the synced prefs. */
+    /** invariant: this browser's own opt-in (its localStorage), not the synced prefs. */
     enabled: boolean;
     permission: DesktopPermission;
-    /** The browser said yes but telling the server about this device failed. */
+    /**
+     * invariant: true when the browser said yes but telling the server about
+     * this device failed.
+     */
     subscribeError: boolean;
   };
 }
@@ -167,16 +151,13 @@ export type PreferencesAction =
   | { type: 'openInSourceApp'; on: boolean }
   | { type: 'overrideAgentPicked'; agentId: string }
   | { type: 'saveSent'; group: NotificationGroup }
-  /** `sent` is the patch that card's save sent (groupSaveRequest). */
+  /** invariant: `sent` is the patch that card's save sent (groupSaveRequest). */
   | { type: 'saved'; group: NotificationGroup; sent: Partial<NotificationPrefs> }
   | { type: 'saveFailed'; group: NotificationGroup }
-  /** The browser's state, read once it is mounted. */
   | { type: 'desktopRead'; enabled: boolean; permission: DesktopPermission }
   | { type: 'desktopOff' }
   | { type: 'desktopEnableAnswered'; outcome: EnableOutcome }
-  /** "Allow notifications": the browser's fresh answer. */
   | { type: 'permissionAnswered'; permission: DesktopPermission }
-  /** The device's push subscription, re-checked after a granted permission. */
   | { type: 'subscriptionChecked'; ok: boolean };
 
 export function initPreferences(input: {
@@ -216,7 +197,10 @@ function setAgentOverride<K extends OverridableEvent>(
   return { ...prefs, agentOverrides: { ...prefs.agentOverrides, [agentId]: forAgent } };
 }
 
-/** Turning an override off reverts the agent to the general preference; no empty entry is kept. */
+/**
+ * invariant: no empty entry is kept; an agent with no override left is back
+ * on the general preference.
+ */
 function clearAgentOverride(
   prefs: NotificationPrefs,
   agentId: string,
@@ -230,14 +214,15 @@ function clearAgentOverride(
   return { ...prefs, agentOverrides };
 }
 
-/** The prefs a switch leaves; null for an action that is not a switch. */
+/** invariant: null for an action that is not a switch. */
 function changedPrefs(
   prefs: NotificationPrefs,
   action: PreferencesAction
 ): NotificationPrefs | null {
   switch (action.type) {
     case 'categoryChannel': {
-      // An explicit choice is stored whole, even when it matches the default.
+      // invariant: an explicit choice is stored whole, even when it matches
+      // the default.
       const current = deliveryForCategory(prefs, action.connector, action.category);
       const forConnector = {
         ...(prefs.acts[action.connector] ?? {}),
@@ -259,7 +244,7 @@ function changedPrefs(
     case 'deliveryChannel':
       return { ...prefs, [action.event]: { ...prefs[action.event], [action.channel]: action.on } };
     case 'overrideToggled':
-      // An override starts as a copy of the general preference.
+      // invariant: an override starts as a copy of the general preference.
       return action.on
         ? setAgentOverride(prefs, action.agentId, action.event, { ...prefs[action.event] })
         : clearAgentOverride(prefs, action.agentId, action.event);
@@ -298,8 +283,8 @@ export function preferencesReducer(
 ): PreferencesState {
   const prefs = changedPrefs(state.prefs, action);
   if (prefs) {
-    // A change takes its own card's "Saved." away (it no longer describes
-    // what is on screen), and leaves every other card's alone.
+    // why: a change makes its own card's "Saved." untrue of what is on
+    // screen, so that one goes; every other card's stays.
     const groups = { ...state.groups };
     for (const group of NOTIFICATION_GROUPS) {
       const touched = GROUP_FIELDS[group].some((field) => prefs[field] !== state.prefs[field]);
@@ -328,9 +313,9 @@ export function preferencesReducer(
     case 'desktopOff':
       return { ...state, desktop: { ...state.desktop, enabled: false, subscribeError: false } };
     case 'desktopEnableAnswered': {
-      // The switch stays off unless the browser said yes AND the server
-      // heard about this device: "on" for something that can never fire
-      // would look exactly like a bug.
+      // why: the switch stays off unless the browser said yes and the server
+      // heard about this device. "On" for something that can never fire would
+      // look exactly like a bug.
       const { outcome } = action;
       return {
         ...state,
@@ -351,7 +336,6 @@ export function preferencesReducer(
   }
 }
 
-/** Whether a card's fields on screen differ from what was last saved. */
 export function groupDirty(state: PreferencesState, group: NotificationGroup): boolean {
   return GROUP_FIELDS[group].some(
     (field) => JSON.stringify(state.prefs[field]) !== JSON.stringify(state.saved[field])
@@ -359,17 +343,16 @@ export function groupDirty(state: PreferencesState, group: NotificationGroup): b
 }
 
 /**
- * Whether a card's Save can be pressed: it has changes and is not already
- * saving. Other cards saving at the same time are no obstacle: each sends
- * a patch of its own fields, which the server merges atomically.
+ * why: other cards saving at the same time are no obstacle: each sends a
+ * patch of its own fields, which the server merges atomically.
  */
 export function canSaveGroup(state: PreferencesState, group: NotificationGroup): boolean {
   return groupDirty(state, group) && state.groups[group] !== 'saving';
 }
 
 /**
- * What a card's Save shows: nothing while it has nothing to save and
- * nothing to report, so an untouched card carries no button.
+ * why: nothing shows while there is nothing to save or report, so an
+ * untouched card carries no button.
  */
 export function groupSaveView(
   state: PreferencesState,
@@ -384,9 +367,9 @@ export function groupSaveView(
 }
 
 /**
- * What a card's Save PATCHes to /api/preferences: this card's fields as on
- * screen, and nothing else — another card's unsaved changes stay unsaved,
- * and sending it twice changes nothing the first did not.
+ * invariant: this card's fields as on screen and nothing else. Another card's
+ * unsaved changes stay unsaved, and sending it twice changes nothing the
+ * first did not.
  */
 export function groupSaveRequest(
   state: PreferencesState,
@@ -400,9 +383,8 @@ export function groupSaveRequest(
 }
 
 /**
- * The words a desktop permission earns under the switch, and whether the
- * "Allow notifications" re-ask shows: only when the switch reads on but the
- * browser has drifted back to asking.
+ * invariant: the "Allow notifications" re-ask shows only when the switch
+ * reads on but the browser has drifted back to asking.
  */
 export function desktopView(state: PreferencesState): {
   switchDisabled: boolean;
@@ -417,7 +399,7 @@ export function desktopView(state: PreferencesState): {
   };
 }
 
-/** A box for a channel that is not connected reads off, whatever is stored. */
+/** invariant: a box for a channel that is not connected reads off, whatever is stored. */
 export function channelBox(
   stored: boolean,
   connected: boolean
@@ -425,7 +407,6 @@ export function channelBox(
   return { checked: connected && stored, disabled: !connected };
 }
 
-/** An agent's override row: what it shows, and whether its channels can change. */
 export function overrideRow<K extends RunEvent | PauseEvent>(
   prefs: NotificationPrefs,
   agentId: string,
@@ -438,7 +419,7 @@ export function overrideRow<K extends RunEvent | PauseEvent>(
   return { overridden: override !== undefined, effective: override ?? prefs[event] };
 }
 
-/** A collapsed connector's summary: "3 of 6 in the app", plus Outlook/WebEx when any is on. */
+/** example: "3 of 6 in the app", plus Outlook/WebEx when any is on. */
 export function connectorSummary(
   prefs: NotificationPrefs,
   row: ConnectorRow
@@ -466,16 +447,14 @@ const CATEGORY_HINT: Record<string, string> = {
   other: 'No specific wording yet — off to start with, like today.',
 };
 
-/** What a category's row is called, and the hint under it. */
 export function categoryLabel(category: string): { label: string; hint: string | null } {
   return { label: CATEGORY_LABEL[category] ?? category, hint: CATEGORY_HINT[category] ?? null };
 }
 
 /**
- * The connectors the form lists, each with the categories its acts fall
- * into. One row per capability key; 'other' is
- * always offered, as the catch-all; a connector with no curated acts is
- * left out — there is nothing to decide yet. Categories in `order`.
+ * invariant: one row per capability key, categories in `order`. 'other' is
+ * always offered, as the catch-all. A connector with no curated acts is left
+ * out: there is nothing to decide yet.
  */
 export function notificationConnectorRows(
   catalog: readonly { capabilityKey: string; label: string }[],

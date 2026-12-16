@@ -12,10 +12,9 @@ import { who } from '@/lib/log-actor';
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Awaited<ReturnType<typeof getSessionFromRequest>> = null;
   try {
-    // Verify tenant exists
-    // The resulting grant is bound to whoever completes this flow, so the caller
-    // must already be signed in. Without this, anyone holding a tenantId could
-    // attach their own Atlassian account to that tenant.
+    // security: the resulting grant is bound to whoever completes this flow, so
+    // the caller must already be signed in. Without this, anyone holding a
+    // tenantId could attach their own Atlassian account to that tenant.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -24,8 +23,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // The org's Atlassian app registration comes from connector config in
-    // the database; without one, no Atlassian flow can start.
+    // invariant: the org's Atlassian app registration comes from connector
+    // config in the database; without one, no Atlassian flow can start.
     const originResult = await getOrigin(request);
     if (!originResult.ok) {
       logger.error(
@@ -46,10 +45,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // The user may narrow the org's scope ceiling, never widen it: any
-    // requested scope outside the org's configured set is refused here,
-    // server-side — the picker UI is convenience, this check is the rule.
-    // Required scopes (offline_access) are appended regardless; a grant
+    // security: the user may narrow the org's scope ceiling, never widen it.
+    // Any requested scope outside the org's configured set is refused here,
+    // server-side; the picker UI is convenience, this check is the rule.
+    //
+    // why: required scopes (offline_access) are appended regardless. A grant
     // without a refresh token dies within the hour and helps nobody.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
@@ -69,13 +69,13 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       ].join(' ');
     }
 
-    // Generate state for CSRF protection
+    // security: the state is the CSRF protection.
     const state = randomUUID();
     const nonce = randomUUID();
-    const expiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Store pending OAuth state, carrying the connecting user so the callback
-    // knows whose grant to stamp.
+    // why: the pending state carries the connecting user so the callback knows
+    // whose grant to stamp.
     await getDataStore().pendingSignins.create({
       id: randomUUID(),
       state,
@@ -85,7 +85,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expiresAt: expiresAt,
     });
 
-    // Build Atlassian OAuth URL for this tenant
     const authUrl = new URL('https://auth.atlassian.com/authorize');
     authUrl.searchParams.append('audience', 'api.atlassian.com');
     authUrl.searchParams.append('client_id', app.clientId);
@@ -93,9 +92,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     authUrl.searchParams.append('response_type', 'code');
     authUrl.searchParams.append('scope', effectiveScopes);
     authUrl.searchParams.append('state', state);
-    // Required per Atlassian's 3LO docs: always show the consent screen, so
-    // a scope change (e.g. narrowed checkboxes) is re-consented rather than
-    // silently reusing the previous grant's screen-less approval.
+    // vendor: required per Atlassian's 3LO docs: always show the consent
+    // screen, so a scope change (e.g. narrowed checkboxes) is re-consented
+    // rather than silently reusing the previous grant's screen-less approval.
     authUrl.searchParams.append('prompt', 'consent');
 
     logger.debug('{actor} is being sent to Atlassian to consent to Jira scopes {scopes}', {
@@ -106,10 +105,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       redirectUri: app.redirectUri,
       urlLength: authUrl.toString().length,
     });
-    // Atlassian's login/consent chain re-encodes this URL into nested
-    // redirects, and their CDN 414s around ~4k nested chars — which an
-    // ~83-scope union hit in practice. The curated catalog sits well under;
-    // this warns before a future catalog grows back into the cliff.
+    // vendor: Atlassian's login and consent chain re-encodes this URL into
+    // nested redirects, and their CDN answers 414 around ~4k nested chars,
+    // which an ~83-scope union hit in practice. The curated catalog sits well
+    // under; this warns before a future catalog grows back into the cliff.
     if (authUrl.toString().length > 2600) {
       logger.warn(
         "The Jira consent URL for {actor} is {length} characters; Atlassian's CDN answers 414 near 4k after its nested re-encoding, so the sign-in may fail if the scope catalog grows further",
@@ -121,7 +120,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser: the callback requires the cookie this
+    // sets.
     return await redirectToConsent(authUrl, state);
   } catch (error) {
     logger.error(

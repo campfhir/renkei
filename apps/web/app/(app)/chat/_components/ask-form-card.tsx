@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * A form the model asked in the thread (chat_ask_form): its intro, then the
- * questions as radio buttons, checkboxes and boxes, drawn by the same form an
- * agent's question uses. Send puts the answers in the thread as the person's
- * next message, which is what the model is waiting on; after that the card
- * is a record. What it checks and sends is ask-form-card.model.ts.
+ * why: Send puts the answers in the thread as the person's next message,
+ * which is what the model is waiting on. After that the card is a record.
  */
 
 import { useId, useReducer, useState } from 'react';
@@ -30,9 +27,8 @@ export default function AskFormCard({
   onAnswer,
 }: {
   request: AskFormRequest;
-  /** What came after the form in the thread. */
   later: AskFormLater;
-  /** Send the answers as the next message; null when this person cannot send. */
+  /** invariant: null when this person cannot send. */
   onAnswer: ((text: string) => Promise<boolean>) | null;
 }) {
   const [state, dispatch] = useReducer(questionReducer, initialQuestion);
@@ -40,7 +36,6 @@ export default function AskFormCard({
   const fields = flattenFormFields(request.form);
   const note = askFormNote(mode);
 
-  // Once answered the form is gone: the card is one line, opened to read what was said.
   if (later.kind === 'answers') return <AnsweredCard answers={later.answers} />;
 
   const submit = async () => {
@@ -70,7 +65,7 @@ export default function AskFormCard({
         {request.intro}
       </p>
       <form
-        // The marks under the fields are the check's, in its own words, not the browser's popup.
+        // why: the marks under the fields are the check's, in its own words, not the browser's popup.
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
@@ -113,10 +108,8 @@ export default function AskFormCard({
 }
 
 /**
- * The card after the form is answered: a line saying how much was, opened
- * on a click to the questions and what was said to each. The answers are
- * read back from the message that carried them to the model, which the
- * thread does not show as a bubble of its own.
+ * why: the answers are read back from the message that carried them to
+ * the model, which the thread does not show as a bubble of its own.
  */
 function AnsweredCard({ answers }: { answers: AskFormAnswers }) {
   const [open, setOpen] = useState(false);

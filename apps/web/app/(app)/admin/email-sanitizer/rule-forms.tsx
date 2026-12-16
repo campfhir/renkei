@@ -9,10 +9,10 @@ import { getJson, sendJson } from '@/lib/fetch-json';
 import { buttonClass, cardClass, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 /**
- * Content-free admin surface: a rule is a sender/domain/subject pattern
- * plus a category, never message content. Template health is read-only
- * numbers (version, status, a drift count) — templates themselves are
- * authored from a message owner's own mail-review page, not here.
+ * security: a rule is a sender, domain or subject pattern plus a category,
+ * never message content. Template health is numbers only (version, status, a
+ * drift count); a template is authored from its message owner's own mail-review
+ * page, not here.
  */
 
 type Category = 'human' | 'system_notification' | 'marketing';
@@ -50,7 +50,7 @@ function Card({
   children,
 }: {
   title: string;
-  /** The coach-mark anchor this card carries, for the page's tour. */
+
   anchor?: CoachAnchor;
   children: React.ReactNode;
 }) {

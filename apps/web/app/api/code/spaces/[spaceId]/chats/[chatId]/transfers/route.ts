@@ -1,6 +1,6 @@
 /**
- * The same route as the space's own (`/transfers`), reached through a
- * chat: the file goes into the chat's worktree, and the chat is told
- * when it is there. The handler reads `chatId` from the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it puts the file into the chat's worktree, and the chat is told when it is
+ * there.
  */
 export { POST } from '../../../transfers/route';

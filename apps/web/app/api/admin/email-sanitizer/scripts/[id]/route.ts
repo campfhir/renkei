@@ -5,7 +5,7 @@ import { recordAuditEvent } from '@/lib/audit-events';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** Delete a cleaner script. Edits go through POST on the collection. */
+/** why: there is no edit here; edits go through POST on the collection. */
 export async function DELETE(
   _request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -16,7 +16,8 @@ export async function DELETE(
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
-  // Named in the audit trail; after the delete there is no row to ask.
+  // why: read first to name the script in the audit trail; after the delete
+  // there is no row to ask.
   const existing = await listCleanerScripts();
   const name = existing.ok ? existing.val.find((script) => script.id === id)?.name : undefined;
 

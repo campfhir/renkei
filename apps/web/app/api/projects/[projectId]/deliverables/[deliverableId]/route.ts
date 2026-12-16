@@ -1,13 +1,7 @@
 /**
- * One deliverable: whoever changes the plan changes anything about it
- * and removes it; a contributor moves their own along, and may take one
- * that is nobody's (lib/projects/roles.ts says which). Handing it in
- * tells whoever signs work off; they make it done, or send it back with
- * a note (`{ sendBack: note }`), and its owner is told either way.
- * `{ helper: agentId | null }` is its owner handing it to one of their
- * bots, which starts on it at once, or taking it back
- * (lib/projects/bots.ts); a deliverable that changes hands loses its
- * bot. The steps themselves are lib/projects/acting.ts's.
+ * invariant: a deliverable that changes hands loses its bot. The steps
+ * themselves are lib/projects/acting.ts's, and lib/projects/roles.ts says who
+ * may take which.
  */
 
 import type { NextRequest } from 'next/server';

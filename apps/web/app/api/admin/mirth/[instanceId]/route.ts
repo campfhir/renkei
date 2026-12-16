@@ -1,8 +1,8 @@
 /**
- * One Mirth instance's config — operator-only, connection details only.
- * Credentials are each person's own, stored via the connectors page, and
- * never pass through the admin surface. A pinned CA is reported only as
- * present/absent on GET; the PEM itself is write-only from here.
+ * security: connection details only. Credentials are each person's own,
+ * stored via the connectors page, and never pass through the admin surface. A
+ * pinned CA is reported only as present or absent on GET; the PEM itself is
+ * write-only from here.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -58,8 +58,8 @@ export async function PATCH(
   const parsed = parseInstancePayload(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // Transport security off (certificate verification, or plaintext HTTP)
-  // is a recorded decision for a lab server on a private network and
+  // security: transport security off (certificate verification, or plaintext
+  // HTTP) is a recorded decision for a lab server on a private network and
   // nothing else: never for a production instance, never for a public host.
   const insecureModes = insecureTransportModes(parsed.input);
   const transport = await checkInsecureTransport({
@@ -115,7 +115,8 @@ export async function DELETE(
   const session = await checkAccess([ROLE_OPERATOR]);
   if (!session) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-  // Read the name before the row goes, so the audit line names the thing.
+  // why: read the name before the row goes, so the audit line names the
+  // thing.
   const instance = await getInstance(instanceId);
   const name = instance.ok && instance.val ? instance.val.summary.name : instanceId;
 

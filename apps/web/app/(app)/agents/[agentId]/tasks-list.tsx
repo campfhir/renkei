@@ -1,20 +1,9 @@
 'use client';
 
 /**
- * The Tasks tab of a bot's page (tasks-list.model.ts): its latest tasks,
- * newest first. A row says the task's name, how it reached the bot and
- * when, where it stands, and what came of it in a line. A task waiting on
- * a person shows what it asks as a card to decide on the row
- * (components/pending-ask.tsx). "How it did it" opens the task's page.
- *
- * Over the list, once it is long enough to want narrowing: a filter for
- * each place a task can stand, and a search over names and outcomes. Both
- * work on what the page read; older work is on the full history, linked
- * under the list.
- *
- * What the bot looked at and found nothing to do in is not listed. One
- * quiet line over the list counts it and leads to the full history, where
- * it can all be seen.
+ * invariant: what the bot looked at and found nothing to do in is not listed.
+ * One line over the list counts it and leads to the full history, where it
+ * can all be seen.
  */
 
 import React, { useReducer } from 'react';
@@ -38,7 +27,6 @@ const OUTCOME_TONE: Record<TaskRow['tone'], string> = {
   quiet: 'text-gray-600 dark:text-gray-400',
 };
 
-/** The filter in force, over the chip's own look. */
 const PICKED_CLASS =
   'border-blue-600 bg-blue-50 font-medium text-blue-700 dark:border-blue-500 dark:bg-blue-950/40 dark:text-blue-300';
 
@@ -52,9 +40,9 @@ export default function TasksList({
 }: {
   agentId: string;
   rows: TaskRow[];
-  /** How much it looked at against how much became a task; null when all of it did. */
+  /** invariant: null when all it looked at became a task. */
   line: string | null;
-  /** There may be older work than the page read. */
+  /** invariant: true when there may be older work than the page read. */
   older: boolean;
 }): React.ReactNode {
   const [state, dispatch] = useReducer(tasksListReducer, initialTasksList);

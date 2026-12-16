@@ -1,13 +1,10 @@
 'use client';
 
 /**
- * One agent's usage (or a roster's, summed) as a stack of cards, one
- * PERIOD at a time: overall tokens, the same tokens by model, and the
- * tool calls by connector.
- * Cards with space between them so each block reads on its own, and so
- * the whole thing stacks on a phone. Presentational: the call sites
- * (the owner's agent page, the admin agent page, the person page with a
- * roster) fetch the rows via
+ * why: cards with space between them, so each block reads on its own and the
+ * whole thing stacks on a phone.
+ *
+ * invariant: presentational. The call sites fetch the rows via
  * `lib/agents/agent-usage.ts`, pre-bucketed, and this picks the bucket.
  */
 
@@ -121,7 +118,7 @@ export default function AgentUsagePanel({
   defaultPeriod = 'month',
 }: {
   tokens: TokenUsage;
-  /** The same tokens split by model (098); omitted, the card is not shown. */
+  /** invariant: omitted, the by-model card is not shown. */
   byModel?: ModelTokenUsage[];
   tools: AgentToolUsageRow[];
   toolWindowDays: number;

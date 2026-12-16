@@ -1,16 +1,8 @@
-/**
- * The Access page's "Remove key" (shred-key-button.tsx): who it is
- * offered for, what the operator is asked (twice: in words, then by
- * typing the person's name), what the removal sends and what its answer
- * leaves on screen. The component shows the browser's confirm and prompt
- * and makes the call; tested in shred-key-button.model.test.ts.
- */
-
 import { isRecord } from '@renkei/guards';
 
 /**
- * Offered for anyone holding a key except the operator looking: their own
- * key is theirs to remove from Preferences (the route refuses it too).
+ * why: the operator's own key is theirs to remove from Preferences, and the
+ * route refuses it too.
  */
 export function removeKeyOffered(
   personSubject: string,
@@ -28,7 +20,6 @@ export function promptText(displayName: string): string {
   return `Type the person's name to confirm: ${displayName}`;
 }
 
-/** The second ask: the person's name, typed. Cancelling or a different name is a no. */
 export function nameConfirmed(typed: string | null, displayName: string): boolean {
   return typed !== null && typed.trim() === displayName.trim();
 }
@@ -37,7 +28,6 @@ export function removeKeyPath(subject: string): string {
   return `/api/admin/access/${encodeURIComponent(subject)}/keys`;
 }
 
-/** The DELETE's answer: removed only on a 2xx that says so; otherwise the server's reason. */
 export function removalOutcome(
   ok: boolean,
   body: unknown

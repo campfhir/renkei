@@ -1,9 +1,3 @@
-/**
- * A notebook in the code pane: when cells can be edited and run, the
- * order they run in, and what each answer from the kernel leaves on
- * screen.
- */
-
 import {
   cellStatus,
   cellsToRecover,
@@ -292,7 +286,7 @@ describe('a kernel that was lost', () => {
     expect(state.notice?.text).toBe(
       "The cell raised NameError: name 'sys' is not defined. This space is now served by a different sandbox instance (up 5 hours) than the one that ran the earlier cells, so a new kernel was started. What earlier cells defined is gone."
     );
-    // Not the empty cell, not the cells below.
+    // why: not the empty cell, not the cells below.
     expect(cellsToRecover(state, CELLS)).toEqual([1, 3, 4]);
   });
 
@@ -315,14 +309,15 @@ describe('a kernel that was lost', () => {
     expect(lostKernelText({ previous: 'ended', workerUptimeMs: 9 * hour })).toBe(
       'The kernel had ended (it crashed, or was closed elsewhere), and a new one was started. What earlier cells defined is gone.'
     );
-    // The worker has no memory of it and has not been up long: it restarted.
+    // why: the worker has no memory of it and has not been up long, so it
+    // restarted.
     expect(lostKernelText({ previous: null, workerUptimeMs: 12 * 60_000 })).toBe(
       'The sandbox restarted 12 minutes ago, which ended the kernel, and a new one was started. What earlier cells defined is gone.'
     );
     expect(lostKernelText({ previous: null, workerUptimeMs: 20_000 })).toContain(
       'restarted 1 minute ago'
     );
-    // No memory of it, and up for days: it was never on this worker.
+    // why: no memory of it, and up for days, so it was never on this worker.
     expect(lostKernelText({ previous: null, workerUptimeMs: 72 * hour })).toBe(
       'This space is now served by a different sandbox instance (up 3 days) than the one that ran the earlier cells, so a new kernel was started. What earlier cells defined is gone.'
     );
@@ -332,8 +327,9 @@ describe('a kernel that was lost', () => {
     const state = after(
       { type: 'kernelKnown', kernel: KERNEL },
       { type: 'runAsked', cells: [4] },
-      // A young worker with no memory of the kernel would read as "restarted";
-      // the instance's own name says it was not the same one at all.
+      // why: a young worker with no memory of the kernel would read as
+      // "restarted"; the instance's own name says it was not the same one at
+      // all.
       finished(4, {
         started: true,
         workerUptimeMs: 60_000,
@@ -343,7 +339,6 @@ describe('a kernel that was lost', () => {
     expect(state.notice?.text).toBe(
       'This notebook’s cells are now answered by a different sandbox instance (sandbox-4; the earlier cells ran on sandbox-1), so a new kernel was started. What earlier cells defined is gone.'
     );
-    // And the page now knows the kernel as the new instance's.
     expect(state.kernel?.instance).toBe('sandbox-4');
   });
 
@@ -523,7 +518,7 @@ describe('changing the cells', () => {
       type: 'noticeDismissed',
     });
     expect(state.notice).toBeNull();
-    // The cell stays marked: the notice was only the sentence.
+    // why: the cell stays marked; the notice was only the sentence.
     expect(state.failed).toBe(1);
   });
 });
@@ -596,7 +591,7 @@ describe('installing packages', () => {
       log: 'Collecting pandas\nSuccessfully installed pandas-3.0',
       succeeded: true,
     });
-    // The install started the kernel: it is there for the cells now.
+    // why: the install started the kernel, so it is there for the cells now.
     expect(state.kernel).toEqual(KERNEL);
   });
 
@@ -692,8 +687,8 @@ describe('reading the kernel’s answers', () => {
     expect(readRunAnswer(410, { error: 'The notebook kernel ended.' })).toMatchObject({
       kernelGone: true,
     });
-    // A run's answer has begun before the cell ends, so its refusal is a 200
-    // with the status it would have had in the body.
+    // why: a run's answer has begun before the cell ends, so its refusal is a
+    // 200 with the status it would have had in the body.
     expect(
       readRunAnswer(200, { error: 'The notebook kernel ended.', code: 'kernel', status: 410 })
     ).toEqual({ ok: false, error: 'The notebook kernel ended.', kernelGone: true });
@@ -715,7 +710,6 @@ describe('reading the kernel’s answers', () => {
     expect(
       readKernelAnswer({ kernel: { engine: 'builtin', python: '3.11.2', instance: 'sandbox-1' } })
     ).toEqual(KERNEL);
-    // A worker that does not name itself leaves the instance blank.
     expect(readKernelAnswer({ kernel: { engine: 'builtin', python: '3.11.2' } })).toEqual({
       ...KERNEL,
       instance: '',

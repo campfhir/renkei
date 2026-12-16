@@ -1,9 +1,9 @@
 'use client';
 
 import { useEffect, useReducer, type ReactNode } from 'react';
-// The PURE half of the package, not its index: the index reaches the
-// database, and a client component that pulls it in drags `pg` — and then
-// `dns` — into the browser bundle. That split is what prefs.ts is for.
+// why: the pure half of the package, not its index: the index reaches the
+// database, and a client component that pulls it in drags `pg`, and then
+// `dns`, into the browser bundle.
 import {
   deliveryForCategory,
   type NotificationPrefs,
@@ -47,61 +47,36 @@ import {
 import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 /**
- * What to be told about, and where.
+ * why: Outlook and WebEx start off for everyone and stay off until turned on
+ * by hand; nobody is opted into a new inbox arrival by a migration.
  *
- * ## Three channels, not one
+ * why: a run pauses behind an approval or a question, so the App column for
+ * those two rows is a fixed "Always" rather than a checkbox. Only Outlook and
+ * WebEx are a choice there: "also page me while it waits."
  *
- * Everything used to have one switch: on in the app, or nothing. Now an
- * event can reach someone in the app, by Outlook email, or by a WebEx
- * message — three independent booleans wherever a choice makes sense.
- * Outlook and WebEx both start OFF for everyone and stay that way until
- * turned on by hand; nobody is opted into a new inbox arrival by a
- * migration.
+ * why: a checkbox per act, times three channels and summed across eleven
+ * connectors, stopped being something a person could scan. The choice is per
+ * category every act already belongs to (created, sent, updated, deleted,
+ * scheduled, plus the "anything else" catch-all): five or six rows per
+ * connector instead of dozens.
  *
- * ## Approvals and questions are not really optional
+ * why: Outlook and WebEx only work with a personal grant that holds the right
+ * permission (Mail.Send; spark:messages_write and its friends for a WebEx
+ * note). `channels` carries that from the server, read from the plaintext
+ * granted-scopes column with nothing decrypted, so an unusable checkbox reads
+ * as unusable, with a link to go connect it, rather than a preference that
+ * silently never fires.
  *
- * A run pauses behind that card — it is not news, it is the thing the run
- * is waiting on — so the App column for these two rows is a fixed "Always"
- * rather than a checkbox. Only Outlook and WebEx are a real choice: "also
- * page me while it waits."
+ * why: an explicit choice is stored even when it matches the default: the
+ * default can change, and somebody who chose should not be quietly moved when
+ * it does.
  *
- * ## Category, not per-act, for "things your agents do"
- *
- * A version of this page once offered a checkbox per ACT — "Commented on
- * an issue", "Attached a file" — which was fine for one channel and one
- * connector's worth of acts on screen at once. Multiplied by three
- * channels and summed across eleven connectors it stopped being something
- * a person could scan, let alone decide. What survives per-act is the App
- * column, since that already existed and nobody asked for it to get
- * coarser; Outlook and WebEx step back to the CATEGORY every act already
- * belongs to (created / sent / updated / deleted / scheduled, plus the
- * "anything else" catch-all) — five or six rows per connector instead of
- * dozens.
- *
- * ## Connector-gated, not just preference-gated
- *
- * Outlook and WebEx only work when there is a personal grant behind them
- * with the right permission (Mail.Send; spark:messages_write and its
- * friends for a WebEx note). `channels` carries that from the server —
- * decrypting nothing, just the plaintext granted-scopes column — so an
- * unusable checkbox reads as unusable, with a link to go connect it,
- * rather than a preference that silently never fires.
- *
- * ## What is stored
- *
- * `prefs.acts[connector][category]` is a `{app, email, webex}` triple. An
- * explicit choice is stored even when it matches the default: the default
- * can change, and somebody who chose should not be quietly moved when it
- * does.
- *
- * ## The one thing this page MUST say out loud
- *
- * Preferences apply when a notification is WRITTEN, so switching
- * something on is not retroactive. Without that sentence the first person
- * to flip a switch and find yesterday still empty reads it as a bug.
+ * why: preferences apply when a notification is written, so switching
+ * something on is not retroactive. The page says so, or the first person to
+ * flip a switch and find yesterday still empty reads it as a bug.
  */
 
-/** Both corners, typed without an assertion. */
+/** why: the annotation types both corners without an assertion. */
 const TOAST_CORNERS: readonly ToastCorner[] = ['bottom-left', 'bottom-right'];
 
 interface AgentOption {
@@ -109,7 +84,6 @@ interface AgentOption {
   name: string;
 }
 
-/** The four run/edit events, all `{app, email, webex}`, all in one table. */
 const RUN_EVENTS = [
   ['runStarted', 'A task starts', 'Frequent, and rarely the interesting part.'],
   ['runFinished', 'A task finishes', null],
@@ -122,9 +96,8 @@ const RUN_EVENTS = [
 ] as const satisfies readonly [key: RunEvent, label: string, hint: string | null][];
 
 /**
- * Deployments and application health, for the code spaces a person owns
- * or was given (apps/worker/src/deployments/changes.ts sends them). Shown
- * only to someone with a Bitbucket or GitHub connection.
+ * invariant: shown only to someone with a Bitbucket or GitHub connection.
+ * apps/worker/src/deployments/changes.ts sends them.
  */
 const DEPLOYMENT_EVENTS = [
   ['deploymentFailed', 'A deployment fails', 'A pipeline’s deploy step reported that it failed.'],
@@ -141,9 +114,9 @@ const DEPLOYMENT_EVENTS = [
 ] as const satisfies readonly [key: DeploymentEvent, label: string, hint: string | null][];
 
 /**
- * The three batch-job events, `{app, email, webex}` like a run event, but
- * in their own table: a batch has no agent, so nothing here is overridable
- * per agent, and the wording is about jobs and files rather than runs.
+ * why: a table of their own, not the run events': a batch has no agent, so
+ * nothing here is overridable per agent, and the wording is about jobs and
+ * files rather than runs.
  */
 const BATCH_EVENTS = [
   ['batchStarted', 'A batch job starts', 'The moment it begins working through its items.'],
@@ -165,8 +138,7 @@ const BATCH_EVENTS = [
 ][];
 
 /**
- * The two sharing events, `{app, email, webex}` like a run event, but not
- * per-agent overridable — a share isn't scoped to one agent's runs.
+ * why: not overridable per agent: a share isn't scoped to one agent's runs.
  */
 const SHARE_EVENTS = [
   ['chatShared', 'Someone shares a chat with you', null],
@@ -177,7 +149,7 @@ const SHARE_EVENTS = [
   hint: string | null,
 ][];
 
-/** The two pause events, `{email, webex}` — the App card is always on. */
+/** invariant: `{email, webex}` only; for a pause the App card is always on. */
 const PAUSE_EVENTS = [
   [
     'approvalNeeded' as const,
@@ -191,7 +163,6 @@ const PAUSE_EVENTS = [
   ],
 ] as const;
 
-/** A locked "this is always on" pill, for the App column of a pause row. */
 function AlwaysPill(): ReactNode {
   return (
     <span
@@ -213,7 +184,6 @@ function AlwaysPill(): ReactNode {
   );
 }
 
-/** The line under a table explaining why Outlook/WebEx are greyed out. */
 function ChannelHints({ channels }: { channels: ChannelAvailability }): ReactNode {
   const missing: { label: string; anchor: string }[] = [];
   if (!channels.outlook) missing.push({ label: 'Outlook', anchor: 'microsoft' });
@@ -236,10 +206,6 @@ function ChannelHints({ channels }: { channels: ChannelAvailability }): ReactNod
   );
 }
 
-/**
- * A card's own Save, at its foot: there only once the card has changes
- * (or a save to report).
- */
 function GroupSave({
   group,
   state,
@@ -249,7 +215,7 @@ function GroupSave({
   group: NotificationGroup;
   state: PreferencesState;
   onSave: (group: NotificationGroup) => Promise<void>;
-  /** The card keeps its padding inside its parts, so the row brings its own. */
+  /** why: the card keeps its padding inside its parts, so the row brings its own. */
   inset?: boolean;
 }): ReactNode {
   const view = groupSaveView(state, group);
@@ -287,35 +253,32 @@ export default function PreferencesForm({
 }: {
   connectors: ConnectorRow[];
   channels: ChannelAvailability;
-  /** Whether the person has a Bitbucket or GitHub connection: the Deployments card is theirs only then. */
+  /**
+   * invariant: true when the person has a Bitbucket or GitHub connection; the
+   * Deployments card is theirs only then.
+   */
   deployments: boolean;
   initial: NotificationPrefs;
   agents: AgentOption[];
 }) {
-  // Everything the form decides lives in preferences-form.model.ts.
   const [state, dispatch] = useReducer(preferencesReducer, { initial, agents }, initPreferences);
   const { prefs, overrideAgentId } = state;
   const { enabled: desktopEnabled, permission, subscribeError } = state.desktop;
   const desktop = desktopView(state);
 
   /*
-    The browser's side of the desktop-notification deal, and the person's —
-    both read in an effect, not during render: this component is
+    why: read in an effect, not during render: this component is
     server-rendered first, where neither `Notification` nor `localStorage`
     exists, and guessing would only trade a crash for a hydration mismatch.
-    Until the effect runs the card renders in its supported shape — the
-    flash is one frame, and only on browsers where the pessimistic shape
-    would have been wrong anyway.
+    Until the effect runs the card renders in its supported shape, for one
+    frame.
 
-    The opt-in itself lives in THIS browser's localStorage rather than the
-    synced `prefs` object: `Notification.permission` is per-browser, so a
-    database row could never be more than a claim about a device it isn't
-    running on. Reading it here means this switch shows what this browser
-    actually has, not what some other one decided.
+    why: the opt-in lives in this browser's localStorage rather than the
+    synced `prefs`: `Notification.permission` is per-browser, so a database
+    row could never be more than a claim about a device it isn't running on.
 
-    'unsupported' covers the browsers with no Notification global at all —
-    iOS Safari outside an installed web app being the one people will
-    actually meet.
+    vendor: 'unsupported' is a browser with no Notification global at all,
+    most often iOS Safari outside an installed web app.
   */
   useEffect(() => {
     dispatch({
@@ -326,9 +289,8 @@ export default function PreferencesForm({
   }, []);
 
   /*
-    Flipping the switch ON is the moment permission is normally asked for,
-    and the moment this device actually subscribes and tells the server.
-    The reducer keeps the switch off unless both worked.
+    why: turning the switch on is the moment permission is normally asked for,
+    and the moment this device subscribes and tells the server.
   */
   async function toggleDesktop(on: boolean) {
     if (!on) {
@@ -343,11 +305,11 @@ export default function PreferencesForm({
   }
 
   /**
-   * The retrigger next to the switch: for when the switch already reads on
-   * but the browser's own answer has drifted back to "ask" — reset from
-   * site settings, most likely — so nothing has actually been firing.
-   * Distinct from `toggleDesktop` because unchecking and rechecking the box
-   * is not obviously how you'd fix that, and the box never changes here.
+   * why: separate from `toggleDesktop`, for when the switch already reads on
+   * but the browser's own answer has drifted back to "ask" (reset from site
+   * settings, most likely), so nothing has been firing. Unchecking and
+   * rechecking the box is not obviously how you'd fix that, and the box never
+   * changes here.
    */
   async function retryPermission() {
     if (Notification.permission === 'default') {
@@ -401,7 +363,6 @@ export default function PreferencesForm({
     on: boolean
   ) => dispatch({ type: 'overridePauseChannel', agentId, event, channel, on });
 
-  /** One card's Save: a patch of only its own fields, merged in by the server. */
   async function saveGroup(group: NotificationGroup) {
     const body = groupSaveRequest(state, group);
     dispatch({ type: 'saveSent', group });
@@ -433,8 +394,8 @@ export default function PreferencesForm({
   return (
     <div className="space-y-6">
       {/*
-        One named group, not three loose cards. `aria-labelledby` makes the
-        grouping real for a screen reader rather than a visual accident of
+        why: one named group, not three loose cards: `aria-labelledby` makes
+        the grouping real for a screen reader rather than a visual accident of
         where the rule sits.
       */}
       <section aria-labelledby="notifications-heading" className="space-y-3" {...anchor}>
@@ -1113,10 +1074,11 @@ export default function PreferencesForm({
             The cards that appear in a corner while you are using Renkei. Turning them off does not
             affect the notifications page.
           </p>
-          {/* Two small controls: side by side once there is room. The corner
-              choice means nothing with pop-ups off, so it stays disabled
-              rather than being hidden — a control that vanishes reads as a
-              bug, where a greyed one explains itself. */}
+          {/*
+            why: the corner choice means nothing with pop-ups off, so it stays
+            disabled rather than hidden: a control that vanishes reads as a
+            bug, where a greyed one explains itself.
+          */}
           <div className="@container mt-3">
             <div className="grid grid-cols-1 gap-x-6 gap-y-3 @xl:grid-cols-2">
               <label className="flex items-center gap-2 text-sm">
@@ -1177,11 +1139,10 @@ export default function PreferencesForm({
               </span>
             </label>
             {/*
-              The switch already reads on, but the browser's own answer has
-              drifted back to "ask" — a site-settings reset is the usual
-              cause. Unchecking and rechecking the box would not fix this
-              (it would just turn the preference off), so this is a
-              separate control that re-asks without touching it.
+              why: unchecking and rechecking the box would not fix a
+              permission that drifted back to "ask" (it would just turn the
+              preference off), so this separate control re-asks without
+              touching it.
             */}
             {desktop.showAllow ? (
               <button
@@ -1193,9 +1154,9 @@ export default function PreferencesForm({
               </button>
             ) : null}
             {/*
-              The states worth a sentence, not every state: 'granted' needs
-              nothing beyond the hint above, and null (one server-rendered
-              frame) must claim nothing it cannot know yet.
+              why: only the states worth a sentence: 'granted' needs nothing
+              beyond the hint above, and null (one server-rendered frame) must
+              claim nothing it cannot know yet.
             */}
             {permission === 'unsupported' ? (
               <p className="w-full text-xs text-gray-500 dark:text-gray-400">
@@ -1238,12 +1199,12 @@ export default function PreferencesForm({
               </span>
             </label>
             {/*
-              Where a click on the banner lands. Part of the synced
-              preferences rather than this browser's flag: it is a choice
-              about the notification, not about the device, and the server
-              reads it when it sends the push and again when the click
-              comes back. Not gated on the switch above — it also decides
-              what a click does on a banner some OTHER device shows.
+              why: part of the synced preferences rather than this browser's
+              flag: it is a choice about the notification, not about the
+              device, and the server reads it when it sends the push and again
+              when the click comes back. Not gated on the switch above: it
+              also decides what a click does on a banner some other device
+              shows.
             */}
             <label className="flex w-full items-start gap-2 text-sm">
               <input

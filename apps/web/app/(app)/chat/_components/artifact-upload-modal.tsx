@@ -1,30 +1,28 @@
 'use client';
 
 /**
- * The progress of an upload from the Artifacts page: one bar for every
- * byte of every file, and the name of the file going up now. It stays up
- * until the last file is answered; the page is not left while it runs.
+ * invariant: it stays up until the last file is answered; the page is not
+ * left while it runs.
  */
 
 import Modal from '@/components/modal';
 import { sizeOf } from './artifact-bits';
 
 export interface UploadTransfer {
-  /** Files in this upload. */
   count: number;
-  /** One-based: the file going up now. */
+  /** invariant: one-based. */
   index: number;
   name: string;
-  /** Bytes sent so far, across every file. */
+  /** invariant: bytes, across every file. */
   loaded: number;
-  /** Bytes in every file together. */
+  /** invariant: bytes, of every file together. */
   bytes: number;
 }
 
 export default function ArtifactUploadModal({ transfer }: { transfer: UploadTransfer }) {
   const percent = transfer.bytes > 0 ? Math.min(100, (transfer.loaded / transfer.bytes) * 100) : 0;
   return (
-    // Not dismissible: closing it would not stop the sends, only hide them.
+    // why: not dismissible, because closing it would not stop the sends, only hide them.
     <Modal
       title={`Uploading ${transfer.count} ${transfer.count === 1 ? 'file' : 'files'}`}
       onClose={() => undefined}

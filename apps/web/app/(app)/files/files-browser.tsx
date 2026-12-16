@@ -1,19 +1,9 @@
 'use client';
 
 /**
- * Share → folder drill-down over the tenant REST routes. Everything runs
- * on the caller's OWN stored credentials, so the file server decides what
- * succeeds; the controls are always offered and a refusal reads back as
- * the server's answer.
- *
- * The folder view is a small file manager: a button-trail path bar that
- * truncates from the left and flips into a typed address bar (traversal
- * spellings refused client-side, and again by every route), a client-side
- * name filter, sortable name/size/modified columns with a folders-first
- * preference (kept in localStorage), file-type icons, and a details modal
- * per file carrying the metadata the protocol reports (created, owner,
- * group — null where it has nothing to say). Below `sm` the table gives
- * way to cards.
+ * security: everything runs on the caller's own stored credentials, so the
+ * file server decides what succeeds; the controls are always offered and a
+ * refusal reads back as the server's answer.
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -89,7 +79,7 @@ function formatSize(size: number | null): string {
   return `${(size / (1024 * 1024 * 1024)).toFixed(1)} GB`;
 }
 
-/** Fixed-width local timestamp: 2026-08-27 14:03. */
+/** example: 2026-08-27 14:03. */
 function formatWhen(iso: string | null): string {
   if (!iso) return '—';
   const date = new Date(iso);
@@ -110,9 +100,8 @@ type SortKey = 'name' | 'size' | 'modified';
 
 const FOLDERS_FIRST_KEY = 'files:folders-first';
 
-// The path bar: a button trail that truncates from the left, with a toggle
-// into a typed address input. '.' and '..' are refused here for a clear
-// message; every route re-validates regardless.
+// security: '.' and '..' are refused in the path bar for a clear message;
+// every route re-validates regardless.
 
 const VISIBLE_CRUMBS = 4;
 
@@ -190,7 +179,7 @@ function PathBar({ path, onNavigate }: { path: string; onNavigate: (path: string
             </button>
           </span>
           {error ? (
-            // Anchored popover, not inline text: the toolbar row must not
+            // why: an anchored popover, not inline text: the toolbar row must not
             // reflow around a validation message.
             <span
               role="alert"
@@ -269,18 +258,17 @@ export default function FilesBrowser() {
   const [sortKey, setSortKey] = useState<SortKey>('name');
   const [sortDir, setSortDir] = useState<1 | -1>(1);
   const [foldersFirst, setFoldersFirst] = useState(true);
-  // Called unconditionally, above every early return below: a hook that
-  // only starts firing once `share` is set (i.e. after the "!share" return)
-  // changes this component's hook order between renders, which React
-  // treats as a crash ("Rendered more hooks than during the previous
-  // render"), not a caught error — see the files-click crash report.
+  // why: called unconditionally, above every early return below. A hook that
+  // only starts firing once `share` is set changes this component's hook
+  // order between renders, which React treats as a crash ("Rendered more
+  // hooks than during the previous render"), not a caught error.
   const toolbarAnchor = useCoachAnchor('files-toolbar');
 
   useEffect(() => {
     try {
       setFoldersFirst(window.localStorage.getItem(FOLDERS_FIRST_KEY) !== 'off');
     } catch {
-      // Storage can be unavailable; the default stands.
+      // why: storage can be unavailable; the default stands.
     }
   }, []);
 
@@ -289,7 +277,7 @@ export default function FilesBrowser() {
       try {
         window.localStorage.setItem(FOLDERS_FIRST_KEY, current ? 'off' : 'on');
       } catch {
-        // Preference just won't stick.
+        // why: the preference just won't stick.
       }
       return !current;
     });
@@ -325,7 +313,6 @@ export default function FilesBrowser() {
     void loadFolder(target, folderPath);
   };
 
-  /** A modal finished its mutation: close it and re-read the folder. */
   const done = async () => {
     setModal(null);
     if (share) await loadFolder(share, path);
@@ -523,7 +510,6 @@ export default function FilesBrowser() {
           </p>
         ) : (
           <>
-            {/* Desktop: a sortable table. */}
             <div className="mt-2 hidden sm:block">
               <div
                 className={`${rowGrid} border-b border-gray-200 px-2 pb-1.5 dark:border-gray-800`}
@@ -570,7 +556,6 @@ export default function FilesBrowser() {
               </ul>
             </div>
 
-            {/* Phone: cards. */}
             <ul className="mt-2 space-y-1.5 sm:hidden">
               {shown.map((entry) => (
                 <li
@@ -652,7 +637,6 @@ export default function FilesBrowser() {
   );
 }
 
-/** The per-row "⋯" menu: rename, move, delete — the server decides. */
 function EntryMenu({
   entry,
   disabled,
@@ -911,10 +895,9 @@ interface EntryMeta {
 }
 
 /**
- * A file's details, fetched fresh (the listing carries only name, size and
- * mtime): created time, owner and group where the protocol reports them,
- * plus the download action. This is also the click target for files — the
- * download no longer fires on a bare row click.
+ * why: fetched fresh, because the listing carries only name, size and mtime.
+ * This is also the click target for files: the download no longer fires on
+ * a bare row click.
  */
 function DetailsModal({
   share,

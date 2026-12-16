@@ -12,23 +12,17 @@ import {
 import { buttonClass, fieldClass } from '@renkei/ui';
 
 /**
- * The decision controls of an APPROVAL card — a batch of actions an agent
- * staged, waiting on a person. Approve hands the whole batch to the action
- * executor, which makes the calls in order and reports each outcome back
- * to the agent; decline makes none of them. Either may carry a short
- * comment the agent reads with the outcome ("not this project — use OPS").
- *
- * There is deliberately no dismiss: a dismissed card would leave the run
- * waiting on a decision nobody can see anymore — declining is the "no",
- * and doing nothing lets the wait run out (none of the actions are made).
- *
- * A 502 still refreshes: the decision is durably recorded and the
- * worker's sweep resumes the run on its own — the warning is about
- * latency, not loss.
- *
- * On a server-rendered page a decision refreshes the page. A card that
- * keeps itself current (the one a bot's ask puts in a chat) passes
+ * invariant: approve hands the whole batch to the action executor, which makes
+ * the calls in order and reports each outcome back to the agent; decline makes
+ * none of them. On a server-rendered page a decision refreshes the page. A card
+ * that keeps itself current (the one a bot's ask puts in a chat) passes
  * `onDecided` instead, and is told which way the person decided.
+ *
+ * why: there is deliberately no dismiss. A dismissed card would leave the run
+ * waiting on a decision nobody can see anymore. Declining is the "no", and
+ * doing nothing lets the wait run out (none of the actions are made). A 502
+ * still refreshes: the decision is durably recorded and the worker's sweep
+ * resumes the run on its own, so the warning is about latency, not loss.
  */
 export default function ApprovalActions({
   itemId,

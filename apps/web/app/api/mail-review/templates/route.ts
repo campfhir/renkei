@@ -1,15 +1,14 @@
 /**
- * Teach (or re-teach) an extraction template for a system-of-record sender,
- * from a real sample the caller is looking at on their own mail-review
- * page. Any signed-in user may do this — a saved template holds only
- * boilerplate text and field names (see registry/template.ts), never a
- * captured value, so it's safe to share tenant-wide the moment it's derived,
- * unlike everything else in the mail-review surface.
+ * security: any signed-in user may teach a template. A saved one holds only
+ * boilerplate text and field names
+ * (packages/email-sanitizer/src/registry/template.ts), never a captured value,
+ * so it is safe to share tenant-wide the moment it is derived, unlike
+ * everything else in the mail-review surface.
  *
- * v1 limitation: the sample is the bounded ~1000-char excerpt already shown
- * on the review page, not the full original body (which is never persisted
- * at rest) — long wrapper text may not fit. A live "fetch the full body to
- * mark up" flow is a natural follow-up, not built here.
+ * todo: the sample is the bounded ~1000-char excerpt already shown on the
+ * review page, not the full original body (which is never persisted at rest),
+ * so long wrapper text may not fit. Fetching the full body to mark up is not
+ * built.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

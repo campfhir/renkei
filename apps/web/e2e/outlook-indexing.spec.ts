@@ -1,27 +1,16 @@
 /**
- * The Outlook background opt-in on the connectors page, in a browser: the
- * person connects Microsoft 365 through its real connect flow, the card
- * draws the one Mail toggle, and one press goes end to end — the box
- * ticked, the PUT reaching /api/microsoft/indexing (which writes the
- * grant's metadata and enqueues the bootstrap event the in-process
- * dispatcher takes up and gives up on, with no Graph here), the notice
- * drawn, and a reload reading the choice back. Then the card at a phone's
- * width.
+ * why: the PUT to /api/microsoft/indexing enqueues a bootstrap event that
+ * the in-process dispatcher takes up and gives up on, with no Graph here.
  *
- * Where the rest went: the section's rules (one Mail toggle and no
- * Calendar or Tasks, disabled until the choice is read, what a click
- * sends, the notices for on and off, a refused save putting the box back)
- * are connectors/outlook-indexing-prefs.model.test.ts; the route's (what
- * the grant then says, a calendar or tasks flag dropped, the bootstrap
- * woken, 404 without a connection) are
- * app/api/microsoft/indexing/route.test.ts, which replaced this spec's two
+ * why: the section's rules are
+ * connectors/outlook-indexing-prefs.model.test.ts's and the route's are
+ * app/api/microsoft/indexing/route.test.ts's, which replaced this spec's two
  * polls of the route.
  *
- * On the suite's app the consent is the app's own fake OAuth
+ * why: on the suite's app the consent is the app's own fake OAuth
  * (packages/provider-grants/src/fake-oauth.ts), and the callback stores the
  * grant as production does. The org's app registration is left on: other
- * specs connect through it too. Pinned Chromium; "mobile" is a resized
- * viewport, per AGENTS.md.
+ * specs connect through it too.
  */
 
 import path from 'node:path';
@@ -52,7 +41,6 @@ test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   request,
   person: _person,
 }, testInfo) => {
-  // Microsoft 365 is set up for the org (by an operator) and connected for this person.
   const operator = await createPerson(request, {
     roles: ['renkei-user', 'renkei-operator'],
     displayName: 'Microsoft operator',
@@ -83,18 +71,16 @@ test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   const prefs = card.locator('[data-coach="outlook-indexing"]');
   await expect(prefs.getByText('What runs in the background')).toBeVisible();
 
-  // The one toggle, off for a fresh connection.
   const mail = prefs.getByRole('checkbox', { name: /^Mail/ });
   await expect(prefs.getByRole('checkbox')).toHaveCount(1);
   await expect(mail).toBeEnabled();
   await expect(mail).not.toBeChecked();
-  // Nothing in Outlook indexes, so the card carries no indexing progress
+  // why: nothing in Outlook indexes, so the card carries no indexing progress
   // and no re-index control.
   await expect(card.getByText('Indexing', { exact: true })).toHaveCount(0);
   await expect(card.getByRole('button', { name: 'Re-index' })).toHaveCount(0);
   await shot(page, testInfo, 'outlook-indexing-01-off');
 
-  // Opt into the trigger feed: the real PUT, its notice, and a reload reading it back.
   await mail.check();
   await expect(prefs.getByText(/start waking bots/)).toBeVisible({ timeout: 30_000 });
   await shot(page, testInfo, 'outlook-indexing-02-mail-on');
@@ -102,7 +88,6 @@ test('Outlook opt-in: Mail wakes bots, saved for real', async ({
   await withDetails(page, card);
   await expect(prefs.getByRole('checkbox', { name: /^Mail/ })).toBeChecked();
 
-  // Mobile: a resized Chromium viewport, not a device descriptor.
   await page.setViewportSize(MOBILE_VIEWPORT);
   await expect(prefs.getByText('What runs in the background')).toBeVisible();
   await expect(mail).toBeVisible();

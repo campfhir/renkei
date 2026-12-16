@@ -1,8 +1,6 @@
 /**
- * A widget card's confirm button, run for real: the host component
- * (widget-card.tsx) proxies the card's `tools/call` postMessage here.
- * Owner only, like every other action a card's card could take on the
- * chat's behalf — a shared chat's viewer watches, the owner acts
+ * security: owner only, like every other action a card could take on the
+ * chat's behalf. A shared chat's viewer watches, the owner acts
  * (chat-thread.tsx's banner says as much already).
  */
 
@@ -43,8 +41,8 @@ export async function POST(
     return jsonError(400, 'invalid', 'A tool name and arguments are required.');
   }
 
-  // The card's tool reads files the chat's own tools staged, so it runs in
-  // the same scratch space (sandbox-scope.ts).
+  // why: the card's tool reads files the chat's own tools staged, so it runs
+  // in the same scratch space (sandbox-scope.ts).
   const space = chat.spaceId ? await getSpaceRow(chat.spaceId) : null;
   const outcome = await confirmWidgetTool({
     subject: session.subject,

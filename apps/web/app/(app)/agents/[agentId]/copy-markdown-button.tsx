@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * "Copy as Markdown" — puts the agent's whole definition (built server-side
- * by lib/agents/export-markdown.ts, any steps version) on the clipboard.
- *
- * A row of the menu in the bot's header (bot-actions.tsx). The menu stays
- * open on this press, so the row itself can say "Copied" for a moment.
+ * why: the menu (bot-actions.tsx) stays open on this press, so the row
+ * itself can say "Copied" for a moment.
  */
 
 import { useEffect, useRef, useState } from 'react';
@@ -32,7 +29,7 @@ export default function CopyMarkdownButton({ markdown }: { markdown: string }) {
           if (timer.current) clearTimeout(timer.current);
           timer.current = setTimeout(() => setCopied(false), 2000);
         } catch {
-          // Clipboard denied (permissions, http): fall back to a download.
+          // why: clipboard denied (permissions, http): fall back to a download.
           const blob = new Blob([markdown], { type: 'text/markdown' });
           const url = URL.createObjectURL(blob);
           const anchor = document.createElement('a');

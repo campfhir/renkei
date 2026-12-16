@@ -1,22 +1,9 @@
 'use client';
 
 /**
- * A branch's runs on GitHub Actions: the "Runs" tab of a branch on a code
- * space's Environments page (environments-page.tsx picks the
- * environment and the branch) — the Bitbucket one (pipelines-page.tsx)
- * for GitHub, drawn from the same parts (pipeline-parts.tsx): the
- * branch's recent runs, and the setup — whether GitHub runs Actions for
- * the repository at all, and the workflow files on the branch, each
- * editable, with a way to write a new one (the branch's Pipeline tab
- * builds one from blocks). Read on open and after every change, with the
- * person's own GitHub grant.
- *
- * The variables and secrets the runs get are the Variables tab's
- * (variables-editor.tsx), not this one's. A chat can write a workflow
- * file; the switch is the person's.
- *
- * What the page decides — the requests, when Commit can be pressed, the
- * words after a change — is actions-page.model.ts.
+ * invariant: the setup is read on open and after every change, with the
+ * person's own GitHub grant. A chat can write a workflow file; the switch is
+ * the person's.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -73,7 +60,7 @@ export default function ActionsPage({
 }: {
   spaceId: string;
   repoFullName: string;
-  /** The branch whose runs and workflow files these are. */
+
   branch: string;
   canEdit: boolean;
 }) {
@@ -96,7 +83,6 @@ export default function ActionsPage({
     void reload();
   }, [reload]);
 
-  /** Send a change; on success read the setup again before saying it is done. */
   const act = async (
     what: 'flip' | 'file',
     work: () => Promise<{ error: string | null }>,
@@ -119,7 +105,6 @@ export default function ActionsPage({
       () => ({ type: 'flipped' })
     );
 
-  /** Open the editor: a workflow as it is on the branch, or an empty one to write. */
   const openFile = async (name: string | null) => {
     dispatch({ type: 'fileOpening' });
     const file = name
@@ -419,7 +404,7 @@ function RunsCard({ runs, error }: { runs: HostPipelineRun[]; error: string | nu
         <p className="mt-2 text-sm text-gray-500">No runs yet.</p>
       ) : (
         <>
-          {/* A phone gets one card per run instead of a table too wide to read. */}
+          {/* why: a phone gets one card per run instead of a table too wide to read. */}
           <ul className="mt-2 divide-y divide-gray-200 sm:hidden dark:divide-gray-800">
             {runs.map((run) => (
               <li key={run.id} className="space-y-1 py-2 text-sm">

@@ -1,12 +1,10 @@
 'use client';
 
 /**
- * The ADManager Plus instance config form fields, shared by the create
- * form (list page) and the edit form (detail page) so the two can never
- * drift. Pure controlled fields over an InstanceDraft — connection
- * details only: no credential ever appears on the admin surface, because
- * every person connects an instance with their own ADManager Plus
- * authtoken from the connectors page.
+ * why: shared by the create form (list page) and the edit form (detail page)
+ * so the two can never drift. Connection details only: no credential ever
+ * appears on the admin surface, because every person connects an instance
+ * with their own ADManager Plus authtoken from the connectors page.
  */
 
 import { useId } from 'react';
@@ -21,14 +19,13 @@ export default function InstanceConfigFields({
   onChange,
 }: {
   draft: InstanceDraft;
-  /** A change to the draft; the model's editDraft applies it. */
   onChange: (patch: Partial<InstanceDraft>) => void;
 }) {
   const set = onChange;
   const preview = urlPreview(draft);
-  // The template help is a description, not part of the field's name —
-  // kept outside the <label> so the accessible name stays the short
-  // label (and no other field's label is a substring of this help text).
+  // why: the template help is a description, not part of the field's name. It
+  // is kept outside the <label> so the accessible name stays the short label,
+  // and no other field's label is a substring of this help text.
   const templateHelpId = useId();
 
   return (

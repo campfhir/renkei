@@ -1,13 +1,9 @@
 /**
- * A chat space's (or code space's) own tool settings for its chats
- * (lib/chat/space-permissions.ts): Allow — an act tool runs without
- * asking in the space's chats — and Ask — a tool that only reads, made
- * to ask first. Anyone the space is shared with reads them (its chats
- * follow them); its editors change them. Allowing a tool the organization
- * locks is refused: it asks whatever is allowed. A chat can still block a
- * tool or make it ask for itself (tool-decision.ts).
- *
- * PUT `{ tool, rule: 'allow' | 'ask' | 'clear' }`.
+ * invariant: Allow means an act tool runs without asking in the space's
+ * chats; Ask means a tool that only reads is made to ask first
+ * (lib/chat/space-permissions.ts). Allowing a tool the organization locks is
+ * refused: it asks whatever is allowed. A chat can still block a tool or make
+ * it ask for itself (tool-decision.ts).
  */
 
 import type { NextRequest } from 'next/server';

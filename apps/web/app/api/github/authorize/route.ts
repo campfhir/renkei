@@ -10,20 +10,20 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * Authorize against Renkei's GitHub App. As with Bitbucket, a GitHub
- * App's real permissions are fixed on the App's own registration — the
- * authorize URL takes no scope parameter, so the user's narrowing here is
- * recorded on the pending row (it becomes requested_scopes, which the
- * tool gate intersects with what Renkei chooses to use) but never travels
- * to GitHub. If the App has "Request user authorization (OAuth) during
- * installation" enabled (the recommended setting), this same link also
- * prompts installing the App on an org/repos first when it is not
- * installed yet — one click either way.
+ * vendor: a GitHub App's real permissions are fixed on the App's own
+ * registration, and the authorize URL takes no scope parameter. If the App
+ * has "Request user authorization (OAuth) during installation" enabled (the
+ * recommended setting), this same link also prompts installing the App on an
+ * org or repos first when it is not installed yet.
+ *
+ * why: the user's narrowing is recorded on the pending row (it becomes
+ * requested_scopes, which the tool gate intersects with what Renkei chooses
+ * to use) and never travels to GitHub.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Session | null = null;
   try {
-    // The resulting grant is bound to whoever completes this flow.
+    // security: the resulting grant is bound to whoever completes this flow.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -52,8 +52,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Narrowing only: any requested capability outside the org's set is
-    // refused — same rule as Bitbucket's authorize route.
+    // security: narrowing only. Any requested capability outside the org's
+    // set is refused, the same rule as Bitbucket's authorize route.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;
@@ -83,8 +83,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expiresAt: expiresAt,
     });
 
-    // No scope parameter, deliberately: GitHub App permissions are fixed
-    // on the App's registration, not requested here.
+    // vendor: no scope parameter, deliberately. GitHub App permissions are
+    // fixed on the App's registration, not requested here.
     const authUrl = new URL('https://github.com/login/oauth/authorize');
     authUrl.searchParams.append('client_id', app.clientId);
     authUrl.searchParams.append('redirect_uri', app.redirectUri);
@@ -97,7 +97,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       scopes: effectiveScopes,
       clientId: app.clientId,
     });
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser: the callback requires the cookie this
+    // sets.
     return await redirectToConsent(authUrl, state);
   } catch (error) {
     logger.error(

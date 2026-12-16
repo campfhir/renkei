@@ -1,19 +1,14 @@
 /**
- * A high-risk list, with no React: one form for three lists.
+ * invariant: one form for three lists. On a person's own ('agents' and
+ * 'code'; @renkei/user-prefs' high-risk.ts) the organization's locked tools
+ * show switched on and cannot be switched off; every other tool starts at
+ * its kind's default and the person's answer is kept as a departure from
+ * it. 'org' is the organization's locked list itself, and nothing is locked
+ * to the operator editing it.
  *
- *  - 'agents' and 'code' are a person's own (Preferences › Agents and
- *    Preferences › Code spaces; @renkei/user-prefs' high-risk.ts). The
- *    organization's locked tools show switched on and cannot be switched
- *    off; every other tool starts at its kind's default and the person's
- *    answer is kept as a departure from it.
- *  - 'org' is the organization's locked list itself (admin Settings): an
- *    operator switches tools on and off, and nothing is locked to them.
- *
- * Folds per connector, a filter over tool and connector names, "all of
- * this connector" both ways, "use the default" (the person's lists back to
- * their kind's default; for the org, nothing it has not saved), and Save,
- * which is on only when something changed. A save's answer replaces what
- * is on screen. high-risk-form.tsx renders from this; tested beside it.
+ * invariant: "use the default" puts a person's lists back to their kind's
+ * default; for the org, to nothing it has not saved. A save's answer
+ * replaces what is on screen.
  */
 
 import {
@@ -31,10 +26,10 @@ export type SaveStatus = 'idle' | 'saving' | 'saved' | 'failed';
 
 export interface HighRiskFormState {
   kind: HighRiskListKind;
-  /** The org's locked tools: fixed for a person's list, what is edited for 'org'. */
+  /** invariant: the org's locked tools: fixed for a person's list, what is edited for 'org'. */
   locked: string[];
   savedLocked: string[];
-  /** A person's departures from the default (unused for 'org'). */
+  /** invariant: a person's departures from the default (unused for 'org'). */
   prefs: HighRiskPrefs;
   saved: HighRiskPrefs;
   filter: string;
@@ -47,7 +42,7 @@ export type HighRiskFormAction =
   | { type: 'filter'; text: string }
   | { type: 'use-default' }
   | { type: 'save-started' }
-  /** The server stored it; `stored` is its answer (a person's lists, or the org's `{ tools }`). */
+  /** invariant: `stored` is the server's answer (a person's lists, or the org's `{ tools }`). */
   | { type: 'save-succeeded'; stored: unknown }
   | { type: 'save-failed' };
 
@@ -69,13 +64,12 @@ export function initHighRiskForm(input: {
   };
 }
 
-/** Whether the switch for this tool is on. */
 export function isOn(state: HighRiskFormState, name: string): boolean {
   if (state.kind === 'org') return state.locked.includes(name);
   return highRiskTest(state.prefs, state.kind, state.locked)(name);
 }
 
-/** Whether the switch is held on by the organization (never, on the org's own list). */
+/** invariant: never locked on the org's own list. */
 export function isLocked(state: HighRiskFormState, name: string): boolean {
   return state.kind !== 'org' && state.locked.includes(name);
 }
@@ -143,7 +137,6 @@ export function canSave(state: HighRiskFormState): boolean {
   return state.status !== 'saving' && isDirty(state);
 }
 
-/** What Save sends: the org's whole list, or the person's two lists. */
 export function saveBody(
   state: HighRiskFormState
 ): { tools: string[] } | { kind: HighRiskKind; marked: string[]; unmarked: string[] } {
@@ -151,13 +144,11 @@ export function saveBody(
   return { kind: state.kind, marked: state.prefs.marked, unmarked: state.prefs.unmarked };
 }
 
-/** "Use the default" does something: the person has departures, or the org edited its list. */
 export function canUseDefault(state: HighRiskFormState): boolean {
   if (state.kind === 'org') return isDirty(state);
   return state.prefs.marked.length > 0 || state.prefs.unmarked.length > 0;
 }
 
-/** The groups and tools the filter leaves, empty groups dropped. */
 export function visibleGroups(state: HighRiskFormState, groups: ActToolGroup[]): ActToolGroup[] {
   const needle = state.filter.trim().toLowerCase();
   if (!needle) return groups;
@@ -177,14 +168,12 @@ export function visibleGroups(state: HighRiskFormState, groups: ActToolGroup[]):
     .filter((group) => group.tools.length > 0);
 }
 
-/** How many of a group's tools are on, as its shut fold says it. */
 export function groupSummary(state: HighRiskFormState, group: ActToolGroup): string {
   const on = group.tools.filter((tool) => isOn(state, tool.name)).length;
   const word = state.kind === 'org' ? 'locked' : 'high risk';
   return on === 0 ? `none of ${group.tools.length}` : `${on} ${word} of ${group.tools.length}`;
 }
 
-/** How many listed tools are on, for the line above the folds. */
 export function totalOn(state: HighRiskFormState, groups: ActToolGroup[]): number {
   return new Set(
     groups.flatMap((group) =>
@@ -194,10 +183,10 @@ export function totalOn(state: HighRiskFormState, groups: ActToolGroup[]): numbe
 }
 
 /**
- * Names on the list that no listed tool carries — a connector this person
- * cannot reach, a tool since renamed — kept and said, rather than dropped
- * silently on the next Save. For 'org' every locked name; for a person,
- * the org's locked names and their own marks.
+ * why: names on the list that no listed tool carries (a connector this
+ * person cannot reach, a tool since renamed) are kept and said, rather than
+ * dropped silently on the next Save. For 'org' every locked name; for a
+ * person, the org's locked names and their own marks.
  */
 export function unlistedNames(state: HighRiskFormState, groups: ActToolGroup[]): string[] {
   const listed = new Set(groups.flatMap((group) => group.tools.map((tool) => tool.name)));

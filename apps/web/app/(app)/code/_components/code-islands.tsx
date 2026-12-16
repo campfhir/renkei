@@ -10,14 +10,10 @@ import { CodeRepoStrip, EnvironmentCard } from './code-sections';
 import ReadmeSection from './readme-section';
 
 /**
- * The parts of a code space's page that cross the network — the clone
- * as the sandbox worker has it, the environment's names from the same
- * worker, the README from the repository's git host — as server
- * components of their own, each awaited inside its own Suspense
- * boundary (code/[spaceId]/page.tsx) so the page paints from the
- * database first and these arrive as they are answered. Each renders
- * the same client component the page always showed, with the data as
- * its props.
+ * why: each part of the page that crosses the network (the sandbox worker, the
+ * git host) is a server component awaited inside its own Suspense boundary
+ * (code/[spaceId]/page.tsx), so the page paints from the database first and
+ * these arrive as they are answered.
  */
 
 export async function CheckoutStrip({ spaceId, core }: { spaceId: string; core: CodeSpaceCore }) {
@@ -35,7 +31,7 @@ export async function CheckoutStrip({ spaceId, core }: { spaceId: string; core: 
   );
 }
 
-/** The strip while the worker answers: the repository's name is known already. */
+/** why: the repository's name is known before the worker answers. */
 export function CheckoutStripSkeleton({ repoFullName }: { repoFullName: string }) {
   return (
     <section

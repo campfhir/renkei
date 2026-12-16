@@ -1,6 +1,5 @@
 /**
- * The organization's CI targets (lib/ci/targets.ts) — operators only.
- *
+ * example:
  *   GET ?fresh=1 → TargetsPage: the service accounts, what each host's
  *                  runners read as, each target with the runners that fit,
  *                  and the runners in no target (`fresh` reads them again)

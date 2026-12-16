@@ -1,9 +1,7 @@
 /**
- * The admin form's "test reachability" — operator-only. Probes a stored
- * instance by id, or the unsaved form values, through the ADManager Plus
- * worker; unauthenticated on the ADManager Plus side, so a 401 from the
- * server is the healthy answer (a REST API is listening and demanding a
- * token).
+ * vendor: the probe is unauthenticated on the ADManager Plus side, so a 401
+ * from the server is the healthy answer: a REST API is listening and
+ * demanding a token.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

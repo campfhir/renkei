@@ -11,7 +11,7 @@ import {
   type ImageModelOption,
 } from './image-model-form.model';
 
-// As the page lists them: the org's image models by name.
+// invariant: in the page's order, the org's image models by name.
 const FOX: ImageModelOption = { id: 'fox', label: 'Fox', model: 'FLUX.2-flex' };
 const PAINTER: ImageModelOption = { id: 'painter', label: 'Painter', model: 'gpt-image-1' };
 const MODELS = [FOX, PAINTER];

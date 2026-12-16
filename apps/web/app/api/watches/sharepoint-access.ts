@@ -1,11 +1,7 @@
 /**
- * The SharePoint half of the watch routes' provider access: the caller's
- * Microsoft grant as a Graph fetcher (the delegate attaches the token), the
- * account it stands for (what a watch records so the worker knows which
- * grant to poll with), and the two Graph reads the routes make — a site by
- * URL or id, and a listing. Kept beside the routes rather than in
- * lib/mcp-tools/graph because those helpers serve the MCP tools; a route
- * has a session subject, not a tool context.
+ * why: kept beside the watch routes rather than in lib/mcp-tools/graph because
+ * those helpers serve the MCP tools; a route has a session subject, not a tool
+ * context.
  */
 
 import { graphRequest } from '@renkei/connector-microsoft';
@@ -17,7 +13,6 @@ export interface SharePointAccess {
   accountId: string;
 }
 
-/** The caller's Microsoft grant, or the sentence to show when there is none usable. */
 export async function resolveSharePointAccess(subject: string): Promise<SharePointAccess | string> {
   const ref = { provider: MICROSOFT, subject };
   const described = await delegateGrants().describe(ref);
@@ -50,7 +45,6 @@ function describeGraphStatus(status: number | undefined): string {
   return status ? `Microsoft Graph answered ${status}` : 'Could not reach graph.microsoft.com';
 }
 
-/** One Graph GET on the caller's grant, as a record. */
 export async function sharePointGet(access: SharePointAccess, path: string): Promise<GraphAnswer> {
   const result = await graphRequest(access.auth, path, { lane: 'interactive' });
   if (!result.ok) {
@@ -62,7 +56,6 @@ export async function sharePointGet(access: SharePointAccess, path: string): Pro
     : { ok: false, error: 'Malformed Graph API response' };
 }
 
-/** The `value` array of a Graph listing, defensively. */
 export function graphValues(body: Record<string, unknown>): Record<string, unknown>[] {
   return Array.isArray(body.value)
     ? body.value.filter(
@@ -76,10 +69,11 @@ export function graphStr(value: unknown): string {
 }
 
 /**
- * A site URL or id → a site id and name. Accepts the full browser URL people
- * paste, because that is what they have — the same addressing the MCP
- * tools' resolveSite uses: Graph names a site {hostname}:{server-relative
- * path}, and anything past the site root is not part of its address.
+ * why: accepts the full browser URL people paste, because that is what they
+ * have.
+ *
+ * vendor: Graph names a site {hostname}:{server-relative path}, and anything
+ * past the site root is not part of its address.
  */
 export async function resolveSharePointSite(
   access: SharePointAccess,

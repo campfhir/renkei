@@ -1,15 +1,10 @@
 /**
- * A person's tools on one remote MCP server (GET/POST
- * /api/mcp-servers/[serverId]/tools), on a test database. What
- * mcp-servers.spec.ts used to check through the Connectors page — a server
- * on the legacy SSE transport and an open server list their tools the same
- * way — is the route's: it asks the server over the transport the admin
- * chose, at its URL, as the person, and caches the answer per person.
- *
- * The MCP session is replaced at the client boundary (`withMcpSession`),
- * and the delegate's fetch with it; the transports themselves are
- * packages/connector-mcp/src/client.test.ts's (the legacy SSE stream and
- * its list_changed notice included).
+ * why: this is what mcp-servers.spec.ts used to check through the Connectors
+ * page: a server on the legacy SSE transport and an open server list their
+ * tools the same way. The MCP session is replaced at the client boundary
+ * (`withMcpSession`), and the delegate's fetch with it; the transports
+ * themselves are covered by packages/connector-mcp/src/client.test.ts (the
+ * legacy SSE stream and its list_changed notice included).
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -57,7 +52,6 @@ const FILE: McpListedTool = {
   readOnly: false,
 };
 
-/** The server answers `tools/list` with these. */
 function serverLists(tools: McpListedTool[]) {
   mockSession.mockImplementation(async (_options, use) => use({ listTools: async () => tools }));
 }

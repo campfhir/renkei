@@ -1,19 +1,19 @@
 'use client';
 
 /**
- * How a component becomes a step's target.
+ * example:
  *
  *   const anchor = useCoachAnchor('agents-new');
  *   <Link href=… {...anchor}>New agent</Link>
  *
- * The spread carries a ref that registers the element with the engine
- * while it is mounted, and a `data-coach` attribute so a test can find it
- * by the same name. Nothing is looked up in the DOM: the engine knows the
- * anchor is on screen because this ran, and forgets it when the cleanup
- * runs. Outside a provider (a unit test rendering one component) the
+ * why: nothing is looked up in the DOM. The spread carries a ref that
+ * registers the element with the engine while it is mounted, so the engine
+ * knows the anchor is on screen because this ran, and forgets it when the
+ * cleanup runs. The `data-coach` attribute is there so a test can find it by
+ * the same name. Outside a provider (a unit test rendering one component) the
  * hook is inert.
  *
- * A server component cannot call a hook; it wraps the element in
+ * vendor: a server component cannot call a hook; it wraps the element in
  * `<CoachTarget name=…>` instead, which is this hook on a plain box.
  */
 
@@ -38,7 +38,7 @@ export function useCoachAnchor(name: CoachAnchor): CoachAnchorProps {
   return { ref, 'data-coach': name };
 }
 
-/** An anchor as a box of its own, for the places a hook cannot go. */
+/** why: a box of its own, for the places a hook cannot go. */
 export default function CoachTarget({
   name,
   as = 'div',

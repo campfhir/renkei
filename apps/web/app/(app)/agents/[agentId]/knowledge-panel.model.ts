@@ -1,15 +1,3 @@
-/**
- * The Knowledge panel's state (knowledge-panel.tsx): the notes as last
- * loaded, the one draft form (create or edit), the selection for deleting
- * several at once, the armed "Clear knowledge", and what is in flight.
- *
- * The component makes the calls and dispatches what the person did and
- * what the server answered; everything the panel decides from that — what
- * the select-all box shows, whether Save is allowed, what a delete sends,
- * what a delete does to an open draft — is here, and tested in
- * knowledge-panel.model.test.ts.
- */
-
 export interface NoteRow {
   noteId: string;
   title: string;
@@ -19,14 +7,14 @@ export interface NoteRow {
 }
 
 export interface Draft {
-  /** null for a new note. */
+  /** invariant: null for a new note. */
   noteId: string | null;
   title: string;
   content: string;
 }
 
 export interface KnowledgeState {
-  /** null until the first load answers: "No notes yet." must not flash before then. */
+  /** why: null until the first load answers: "No notes yet." must not flash before then. */
   notes: NoteRow[] | null;
   draft: Draft | null;
   busy: boolean;
@@ -35,7 +23,6 @@ export interface KnowledgeState {
   purgeArmed: boolean;
 }
 
-/** What a delete removes: some notes, or every one. */
 export type Removal = { noteIds: string[] } | { all: true };
 
 export type KnowledgeAction =
@@ -49,11 +36,10 @@ export type KnowledgeAction =
   | { type: 'toggleAll' }
   | { type: 'armPurge' }
   | { type: 'disarmPurge' }
-  /** A save or delete went out. */
   | { type: 'sent' }
   | { type: 'saved' }
   | { type: 'removed'; removal: Removal }
-  /** A save or delete was refused; what it changed stays as it was. */
+  /** invariant: a refused save or delete leaves what it would have changed as it was. */
   | { type: 'failed'; error: string };
 
 export const initialKnowledge: KnowledgeState = {
@@ -72,7 +58,7 @@ function removes(removal: Removal, noteId: string): boolean {
 export function knowledgeReducer(state: KnowledgeState, action: KnowledgeAction): KnowledgeState {
   switch (action.type) {
     case 'loaded': {
-      // A selection only ever names notes that are still there.
+      // invariant: a selection only ever names notes that are still there.
       const present = new Set(action.notes.map((note) => note.noteId));
       const selected = new Set([...state.selected].filter((id) => present.has(id)));
       return { ...state, notes: action.notes, error: null, selected };
@@ -116,7 +102,7 @@ export function knowledgeReducer(state: KnowledgeState, action: KnowledgeAction)
       return { ...state, busy: false, draft: null };
     case 'removed': {
       const { removal } = action;
-      // A draft editing something just deleted would save it back.
+      // why: a draft editing something just deleted would save it back.
       const draftGone = state.draft?.noteId != null && removes(removal, state.draft.noteId);
       return {
         ...state,
@@ -131,7 +117,6 @@ export function knowledgeReducer(state: KnowledgeState, action: KnowledgeAction)
   }
 }
 
-/** The select-all box: checked, part-checked, and its words. */
 export function selectAllBox(state: KnowledgeState): {
   checked: boolean;
   indeterminate: boolean;
@@ -146,7 +131,6 @@ export function selectAllBox(state: KnowledgeState): {
   };
 }
 
-/** Whether the draft may be saved: both fields say something, and nothing is in flight. */
 export function canSave(state: KnowledgeState): boolean {
   return (
     !state.busy &&
@@ -156,7 +140,7 @@ export function canSave(state: KnowledgeState): boolean {
   );
 }
 
-/** The request Save sends, relative to the panel's route: a new note POSTs, an edit PUTs. */
+/** invariant: `path` is relative to the panel's route. */
 export function saveRequest(draft: Draft): {
   method: 'POST' | 'PUT';
   path: string;
@@ -168,12 +152,10 @@ export function saveRequest(draft: Draft): {
     : { method: 'POST', path: '', body };
 }
 
-/** The removal "Delete N" (the selection) or "Really delete all" sends. */
 export function bulkRemoval(state: KnowledgeState, all: boolean): Removal {
   return all ? { all: true } : { noteIds: [...state.selected] };
 }
 
-/** A note's text as its row shows it: whole up to 300 characters, cut with an ellipsis past that. */
 export function preview(content: string): string {
   return content.length > 300 ? `${content.slice(0, 299)}…` : content;
 }

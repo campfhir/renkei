@@ -2,7 +2,8 @@ import type { NextRequest } from 'next/server';
 import { revokeGrantRoute } from '@/lib/chat/grant-routes';
 import { chatRequestContext } from '@/lib/chat/route-support';
 
-// See ../route.ts — the session decision lives in the shared grant routes.
+// why: the session decision lives in the shared grant routes; see
+// ../route.ts.
 void chatRequestContext;
 
 export async function DELETE(

@@ -1,19 +1,12 @@
 'use client';
 
 /**
- * The share/folder/grouping fields document-ocr-pipeline needs — shared by
- * the one-off "new batch job" form and the "new/edit schedule" form so the
- * two cannot drift on what's asked for or how it's validated. Fully
- * controlled (value/onChange per field), the same shape as ScheduleEditor
- * in the agent builder — the caller owns the state, this just renders it.
+ * why: shared by the "new batch job" form and the schedule forms, so the
+ * two cannot drift on what is asked for or how it is validated.
  *
- * Two optional behaviours ride along: whether files an earlier batch
- * already processed are skipped (on by default — the deterministic ledger
- * in packages/batch-jobs-store), and what happens to a source file once
- * its document is staged (keep, move, delete — off by default). The
- * move/delete options are greyed out where the person has not enabled
- * write/delete tools for the share on the Connectors page; the server
- * refuses the same way, this just says so before the click.
+ * why: move and delete are greyed out where the person has not enabled
+ * write/delete tools for the share on the Connectors page. The server
+ * refuses the same way; this says so before the click.
  */
 
 import { useEffect, useState } from 'react';
@@ -41,7 +34,7 @@ export const inputClass = fieldClass();
 export const labelClass = 'block text-sm font-medium mb-1';
 export const hintClass = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 
-/** A regex must compile AND carry both named captures document-ocr-pipeline requires. */
+/** invariant: document-ocr-pipeline requires both named captures.  */
 export function validateGroupingPattern(pattern: string): string | null {
   if (!pattern.trim()) return 'A pattern is required for filename-pattern grouping.';
   if (!pattern.includes('?<documentKey>') || !pattern.includes('?<page>')) {
@@ -55,7 +48,6 @@ export function validateGroupingPattern(pattern: string): string | null {
   return null;
 }
 
-/** Why a share cannot have its files moved/deleted by a batch, or null. */
 function removalRefusal(share: ShareView | null): string | null {
   if (!share?.connection) return 'Choose a file share first.';
   if (share.connection.toolAccess !== 'read_write') {
@@ -94,7 +86,7 @@ export default function SourceFields({
   onPatternChange: (pattern: string) => void;
   onSkipProcessedChange: (on: boolean) => void;
   onAfterProcessingChange: (value: AfterProcessingValue) => void;
-  /** Fires whenever "is there at least one connected share to pick" changes. */
+  /** invariant: ready means there is at least one connected share to pick. */
   onReadyChange?: (ready: boolean) => void;
 }) {
   const [shares, setShares] = useState<ShareView[] | null>(null);
@@ -113,7 +105,7 @@ export default function SourceFields({
 
   useEffect(() => {
     onReadyChange?.(shares !== null && connectedShares.length > 0);
-    // connectedShares is derived fresh from `shares` on every render, so
+    // why: connectedShares is derived fresh from `shares` on every render, so
     // depending on `shares` alone already re-fires whenever it would.
   }, [shares]);
   const unconnectedCount = (shares ?? []).length - connectedShares.length;
@@ -129,7 +121,7 @@ export default function SourceFields({
 
   function chooseShare(nextShareId: string) {
     onShareIdChange(nextShareId);
-    // A path picked in one share means nothing in another.
+    // why: a path picked in one share means nothing in another.
     onPathChange('/');
   }
 

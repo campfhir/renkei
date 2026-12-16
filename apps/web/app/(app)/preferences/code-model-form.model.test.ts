@@ -1,8 +1,3 @@
-/**
- * The Code space model section of Preferences (code-model-form.model.ts),
- * as a person using it would describe it.
- */
-
 import {
   canSave,
   codeModelFormReducer,
@@ -15,7 +10,7 @@ import {
   type CodeModelOption,
 } from './code-model-form.model';
 
-// As the page lists them: the organization's default first.
+// invariant: in the page's order, the organization's default first.
 const HAIKU: CodeModelOption = { id: 'haiku', label: 'Claude Haiku', model: 'claude-haiku-5-5' };
 const OPUS: CodeModelOption = { id: 'opus', label: 'Claude Opus', model: 'claude-opus-5-5' };
 const MODELS = [HAIKU, OPUS];

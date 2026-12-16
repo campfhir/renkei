@@ -36,9 +36,8 @@ const SPEC: AppRegistrationSpec = {
 const reducer = appRegistrationReducer(SPEC);
 
 /**
- * The Entra Developer app registration — the microsoft-form.tsx shape for
- * the SECOND Entra app: application provisioning permissions on a
- * registration of their own, so an org can hand them to its developers
+ * why: a second Entra app, with the application provisioning permissions on
+ * a registration of their own, so an org can hand them to its developers
  * without widening anyone's Microsoft 365 consent.
  */
 export function EntraDeveloperForm({ origin }: { origin: string | null }) {

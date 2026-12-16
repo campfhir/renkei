@@ -1,10 +1,8 @@
 /**
- * Who is on a project: add a person or change their role (the project
- * manager), take a person off (the project manager, or the person
- * themselves). People come from the organization's directory only. The
- * project's key follows: wrapped for a person put on it, forgotten for
- * one taken off; and when the person who started the project goes, it
- * becomes a remaining manager's.
+ * invariant: people come from the organization's directory only. The project's
+ * key follows membership: wrapped for a person put on it, forgotten for one
+ * taken off. When the person who started the project goes, it becomes a
+ * remaining manager's.
  */
 
 import type { NextRequest } from 'next/server';

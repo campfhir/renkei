@@ -1,11 +1,3 @@
-/**
- * A code space's recent commits, read with the signed-in person's own
- * grant on whichever host the repository is on (repo-host.ts) — on the
- * space's own branch, newest first. `?view=summary` answers just the
- * newest one for the space page's card; the full (paged) list
- * otherwise, for the scrolling Commits page.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/chat/route-support';

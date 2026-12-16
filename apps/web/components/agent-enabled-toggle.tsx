@@ -1,16 +1,11 @@
 'use client';
 
 /**
- * The on/off switch for an agent the caller owns (or holds an access grant
- * on) — a self-contained client component so it can drop into any page
- * without that page wiring up the save call itself. Shared by the agents
- * list, the agent overview page, and the edit page.
- *
- * There is no dedicated "toggle" endpoint: it PUTs the same full payload
+ * why: there is no dedicated "toggle" endpoint. This PUTs the same full payload
  * the builder saves, with only `enabled` flipped, through
- * `/api/agents/{agentId}`. Every field that route persists
- * has to ride along — omitting one here would make the switch silently wipe
- * it, so this takes a `StoredAgent` and rebuilds the whole payload from it.
+ * `/api/agents/{agentId}`. Every field that route persists has to ride along:
+ * omitting one here would make the switch silently wipe it, so this takes a
+ * `StoredAgent` and rebuilds the whole payload from it.
  */
 
 import { useState } from 'react';

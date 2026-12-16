@@ -1,11 +1,3 @@
-/**
- * Issuing and taking away an environment's health token
- * (POST/DELETE /api/code/spaces/:id/health-token), on a test database:
- * who may, for which environments, and that the token is in the answer
- * and nowhere else — not in the audit log. What a token then does is
- * lib/ci/health.test.ts.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
@@ -80,7 +72,7 @@ describe('POST /api/code/spaces/:id/health-token', () => {
       url: 'https://renkei.example/api/health/check-in',
       environment: 'dev',
     });
-    // It works: a check-in made with it lands on that environment.
+
     const taken = await recordCheckIn({
       authorization: `Bearer ${answered.token}`,
       body: { status: 'healthy' },

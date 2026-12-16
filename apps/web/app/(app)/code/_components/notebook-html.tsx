@@ -1,17 +1,15 @@
 'use client';
 
 /**
- * A notebook output's HTML (a DataFrame's table, mostly), drawn safely.
- *
- * The HTML is whatever the repository's notebook holds — text from
- * outside, in a page signed in as the person — so it is never put into
- * the document as markup. The browser parses it into a detached document
- * (where nothing runs and nothing loads), and what is drawn is rebuilt
- * from that tree as React elements, keeping only an allowlist: tables
- * and plain text structure, links to http(s) opened elsewhere, and
- * images carried inline as data. Scripts, styles, frames, forms, event
- * handlers, inline styles and anything that would fetch from another
- * host are dropped; an unknown element keeps its text.
+ * security: the HTML is whatever the repository's notebook holds: text from
+ * outside, in a page signed in as the person. So it is never put into the
+ * document as markup. The browser parses it into a detached document (where
+ * nothing runs and nothing loads), and what is drawn is rebuilt from that tree
+ * as React elements, keeping only an allowlist: tables and plain text
+ * structure, links to http(s) opened elsewhere, and images carried inline as
+ * data. Scripts, styles, frames, forms, event handlers, inline styles and
+ * anything that would fetch from another host are dropped; an unknown element
+ * keeps its text.
  */
 
 import { createElement, useMemo, type ReactNode } from 'react';
@@ -61,7 +59,7 @@ const KEPT = new Set([
   'summary',
 ]);
 
-/** Dropped with everything inside them. */
+/** security: dropped with everything inside them. */
 const REMOVED = new Set([
   'script',
   'style',

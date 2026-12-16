@@ -1,25 +1,5 @@
 'use client';
 
-/**
- * The keyboard shortcuts that work from anywhere in the app (see
- * lib/shortcuts.ts for the keys and why they are these):
- *
- *  - Quick chat (`c`): a box for a prompt; Enter starts a new chat with it
- *    and goes to the thread, where the reply is already coming.
- *  - Recent chats (⌘/Ctrl J): the chats as a list, like an app switcher. It
- *    opens on the chat before this one; pressing the shortcut again (Shift
- *    to go back) or the arrow keys move, Enter opens.
- *  - Chords that go to a page: Home, Spaces, Artifacts, Code, Notifications,
- *    Preferences, Tutorials and, for operators, the Organization.
- *
- * The bare key stands down in a text field and over a dialog. The search
- * (⌘/Ctrl K) lives with the search box itself.
- *
- * What a key means, the switcher's list and walk, and what the quick chat
- * sends are global-shortcuts.model.ts's; this component keeps the
- * listeners, the pause a sequence waits out, the focus and the calls.
- */
-
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Modal from '@/components/modal';
@@ -57,7 +37,6 @@ import {
   type SwitcherState,
 } from './global-shortcuts.model';
 
-/** A shortcut drawn as key caps. */
 export function Keys({ id, className = '' }: { id: ShortcutId; className?: string }) {
   const platform = usePlatform();
   return (
@@ -87,8 +66,8 @@ export function GlobalShortcuts({
   const pathname = usePathname();
   const [state, dispatch] = useReducer(shortcutsReducer, initialShortcuts);
 
-  // The bare keys typed so far, and the pause that settles a key which could
-  // begin a longer sequence (`c`, or `c` `h`).
+  // invariant: `timer` is the pause that settles a key which could begin a
+  // longer sequence (`c`, or `c` `h`).
   const typed = useRef<string[]>([]);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const clearTyped = useCallback(() => {
@@ -105,7 +84,6 @@ export function GlobalShortcuts({
     }
   }, []);
 
-  // The menu's recent window, as it is when the chord is pressed.
   const menuChats = chats?.chats;
 
   useEffect(() => {
@@ -164,8 +142,8 @@ export function GlobalShortcuts({
       }
     };
     document.addEventListener('keydown', onKey);
-    // Says the keys are listened for, and for which keyboard (a hydrating
-    // page reads 'other' until it has asked the browser): a browser test
+    // why: says the keys are listened for, and for which keyboard (a hydrating
+    // page reads 'other' until it has asked the browser), so a browser test
     // presses once, after this, rather than until a key lands.
     document.documentElement.dataset.shortcuts = platform;
     return () => {
@@ -176,7 +154,6 @@ export function GlobalShortcuts({
 
   useEffect(() => clearTyped, [clearTyped]);
 
-  // Going anywhere closes both.
   useEffect(() => {
     clearTyped();
     dispatch({ type: 'navigated' });
@@ -193,10 +170,9 @@ export function GlobalShortcuts({
 type ComposerSetup = Awaited<ReturnType<typeof chatClient.composerSetup>>['data'];
 
 /**
- * The box `c` opens: the thread's own composer on a chat made as it opens,
+ * why: the box holds the thread's own composer, on a chat made as it opens,
  * so attachments, prompts, dictation and the model picker are the ones the
- * thread has. Send starts the turn and goes to the thread. A chat nobody
- * sent anything in is deleted again as the box closes.
+ * thread has.
  */
 type Setup = NonNullable<ComposerSetup>;
 
@@ -206,7 +182,7 @@ function QuickChat({ onClose }: { onClose: () => void }) {
   const { chatId, setup, error, modelId, thinking } = state;
   const sent = useRef(false);
   const body = useRef<HTMLDivElement>(null);
-  // Read once the box is open (there is no storage on the server).
+  // why: read once the box is open, because there is no storage on the server.
   const [echoCancellation] = useState(getEchoCancellation);
   const [microphone] = useState(getMicrophone);
 
@@ -244,7 +220,6 @@ function QuickChat({ onClose }: { onClose: () => void }) {
     };
   }, []);
 
-  // The cursor goes straight to the box.
   useEffect(() => {
     if (chatId) body.current?.querySelector('textarea')?.focus();
   }, [chatId]);
@@ -266,7 +241,7 @@ function QuickChat({ onClose }: { onClose: () => void }) {
   const voice = setup?.voice ?? null;
   return (
     <Modal title="New chat" size="lg" flush onClose={onClose}>
-      {/* This composer is not the thread's: its anchors must not bring the chat tour here. */}
+      {/* why: this composer is not the thread's, and its anchors must not bring the chat tour here. */}
       <CoachAnchorContext.Provider value={null}>
         <div ref={body} className="relative">
           {quickChatView(state) === 'composer' && chatId && setup ? (
@@ -347,7 +322,7 @@ function ChatSwitcher({
   const { items, active, currentChatId } = switcher;
   const onClose = () => dispatch({ type: 'switcher-close' });
 
-  // The menu only carries the recent window; the full list fills in behind it.
+  // why: the menu only carries the recent window; the full list fills in behind it.
   useEffect(() => {
     let cancelled = false;
     void chatClient.sidebar().then((result) => {

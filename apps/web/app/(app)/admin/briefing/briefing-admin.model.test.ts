@@ -82,7 +82,6 @@ describe('the admin briefing settings', () => {
     expect(saveRequest(after({ type: 'wordsTyped', key: 'zoom', words: '   ' }))).toEqual({
       connectors: { zoom: { lookFor: null } },
     });
-    // Typing the built-in words into a box that held them changes nothing.
     expect(isDirty(after({ type: 'wordsTyped', key: 'jira', words: 'What moved. ' }))).toBe(false);
   });
 

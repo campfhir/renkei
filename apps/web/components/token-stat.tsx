@@ -1,10 +1,10 @@
 /**
- * One token figure the way every card shows it: the number, its label,
- * and the cached part beside it when there is one — "12,400 in · 3,100
- * cached". Cached prompt tokens are a PORTION of the input (see LlmUsage:
- * input is every prompt token the model read, cache-served or not) billed
- * at a fraction of the rest, so the figure says how much of the input
- * was the cheap kind.
+ * invariant: cached prompt tokens are a portion of the input (see LlmUsage:
+ * input is every prompt token the model read, cache-served or not), billed at a
+ * fraction of the rest. So the figure says how much of the input was the cheap
+ * kind.
+ *
+ * example: "12,400 in · 3,100 cached".
  */
 
 const number = (value: number) => value.toLocaleString('en-US');
@@ -17,7 +17,7 @@ export function TokenStat({
 }: {
   label: string;
   value: number;
-  /** The part of `value` served from the cache; omitted or zero shows nothing. */
+  /** invariant: the part of `value` served from the cache; omitted or zero shows nothing. */
   cached?: number;
   emphasis?: boolean;
 }): React.ReactNode {
@@ -38,7 +38,6 @@ export function TokenStat({
   );
 }
 
-/** A label/value pair for the non-token stats (runs, failures) on the same grid. */
 export function CountStat({
   label,
   value,
@@ -64,10 +63,6 @@ export function CountStat({
   );
 }
 
-/**
- * A model's tokens on one line: name on the left, in (+cached) and out
- * on the right. Shared by the org card and an agent's by-model card.
- */
 export function ModelUsageRow({
   name,
   input,

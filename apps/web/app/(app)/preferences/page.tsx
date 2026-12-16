@@ -19,10 +19,9 @@ import { briefingSummary } from './briefing-form.model';
 import { cardClass } from '@renkei/ui';
 
 /**
- * Preferences: the sections, grouped, each with where it stands now. On a
- * phone this list is how you reach a section; on a wide screen the same
- * sections are in the sidebar beside it (preferences-nav.tsx) and this is
- * the overview. Each section is its own page and saves on its own.
+ * why: on a phone this list is how you reach a section. On a wide screen the
+ * same sections are in the sidebar beside it (preferences-nav.tsx) and this
+ * is the overview.
  */
 export default async function PreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

@@ -1,18 +1,11 @@
 'use client';
 
 /**
- * The person's encryption key, as the preferences page shows it
- * (docs/delegate-key-design.md): a key they hold, not one Renkei derives.
- * What is here is what they can decide:
+ * invariant: a key the person holds, not one Renkei derives
+ * (docs/delegate-key-design.md).
  *
- *   - how long their agents may run unattended (the automation window),
- *     and "pause now", which revokes it until the next sign-in;
- *   - this device: whether it holds the key, and "forget this device";
- *   - a new key (rotation), shown once like the first;
- *   - the devices asking for the key right now.
- *
- * The KeyGuard (components/key-guard.tsx) does the unprompted work; this
- * section is for the choices.
+ * why: the KeyGuard (components/key-guard.tsx) does the unprompted work;
+ * this section is for the choices.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -43,7 +36,7 @@ import { buttonClass, cardClass, fieldClass } from '@renkei/ui';
 
 export default function EncryptionKeySection({ initial }: { initial: KeyStatusView }) {
   const router = useRouter();
-  // What each choice leaves on screen is encryption-key-section.model.ts's.
+
   const [state, dispatch] = useReducer(keySectionReducer, initial, initKeySection);
   const { status, deviceHasKey, busy, notice, failure, revealed, confirmRotate } = state;
 

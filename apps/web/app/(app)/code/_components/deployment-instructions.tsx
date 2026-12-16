@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * "Instructions for another tool" on the Environments page: the space's
- * deploy reports and health check-ins as Markdown, to copy into an LLM
- * working in the repository (deployment-instructions.model.ts says what
- * the page holds). Shown once the browser knows its own address.
- */
-
 import { useState, useSyncExternalStore } from 'react';
 import { Icon, ICONS } from '@/components/icons';
 import { deploymentInstructions, type InstructionsInput } from './deployment-instructions.model';
@@ -28,7 +21,7 @@ export default function DeploymentInstructions(props: Omit<InstructionsInput, 'o
       await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
-      // No clipboard here: the text is on screen to select.
+      // why: no clipboard here; the text is on screen to select.
     }
   };
 

@@ -66,10 +66,9 @@ describe('the search box', () => {
   const base = '/agents/a1/runs';
 
   it('sends the page nowhere when the URL already says what is typed', () => {
-    // A page that has just loaded…
     expect(runsSearchHref(base, { typed: '', inUrl: '' })).toBeNull();
     expect(runsSearchHref(base, { status: 'waiting', typed: 'jira', inUrl: 'jira' })).toBeNull();
-    // …and spaces around the same words.
+
     expect(runsSearchHref(base, { typed: ' jira ', inUrl: 'jira' })).toBeNull();
   });
 

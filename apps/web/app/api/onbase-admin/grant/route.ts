@@ -1,14 +1,13 @@
 /**
- * Disconnect the caller's own OnBase Administration grant. Subject-scoped:
- * the session decides whose grant dies, never a parameter. A near-duplicate
- * of ../../onbase/grant/route.ts — see lib/onbase-app.ts's
- * header for why the two connectors are not merged.
+ * security: subject-scoped. The session decides whose grant dies, never a
+ * parameter.
  *
- * Revocation at the Hyland IdP is best-effort and runs from the delegate
- * through the OnBase worker (the IdP is usually unreachable from this
- * process, and the tokens never are); deletion of our copy is what
- * matters. Nothing is indexed from the Administration API, so there are
- * no knowledge chunks to purge.
+ * why: a near-duplicate of ../../onbase/grant/route.ts (lib/onbase-app.ts's
+ * header says why the two connectors are not merged). Revocation at the Hyland
+ * IdP is best-effort and runs from the delegate through the OnBase worker,
+ * since the IdP is usually unreachable from this process and the tokens never
+ * are; deletion of our copy is what matters. Nothing is indexed from the
+ * Administration API, so there are no knowledge chunks to purge.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -36,8 +35,8 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
   }
   const accountId = grantRow.accountId;
 
-  // The delegate revokes the refresh token at the IdP (the valuable one to
-  // kill; revoking it usually invalidates the pair), then deletes the grant.
+  // why: the delegate revokes the refresh token at the IdP, the valuable one to
+  // kill (revoking it usually invalidates the pair), then deletes the grant.
   const revoked = await delegateGrants().revoke({ provider: ONBASE_ADMIN, accountId });
   if (!revoked.ok) {
     logger.error(

@@ -1,12 +1,8 @@
 /**
- * The Activity page's search (searchLogs), on a test database: who sees
- * which lines. A person with no Jira grant is shown their own activity —
- * the lines the app wrote under their subject, such as a failed upload the
- * browser reported — rather than turned away, and nobody else's; an
- * operator sees the tenant. activity-logs.spec.ts checked the first half
- * through the page before; it keeps the browser's report of a failed
- * request end to end and the phone-width open
- * (app/api/logs/client/route.test.ts holds what that route accepts).
+ * why: activity-logs.spec.ts checked who sees which lines through the page
+ * before. It keeps the browser's report of a failed request end to end and the
+ * phone-width open; app/api/logs/client/route.test.ts holds what that route
+ * accepts.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn() }));
@@ -31,11 +27,13 @@ async function logged(message: string, attrs: Record<string, string>): Promise<v
     template: message,
     secureMessage: false,
     attrs,
-    // A moment ago: a search without an end reads up to now, exclusive.
+    // why: a moment ago, because a search without an end reads up to now,
+    // exclusive.
     timestamp: new Date(Date.now() - 1_000),
     application: 'renkei',
   });
-  // The Postgres writer batches; write the record now and stop its timers.
+  // why: the Postgres writer batches. Closing it writes the record now and
+  // stops its timers.
   await writer.close?.();
 }
 

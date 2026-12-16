@@ -1,10 +1,6 @@
 /**
- * POST: save the pipeline and put its file in a pull request against the
- * space's branch (lib/ci/pipeline-builder.ts) with the person's own
- * grant — a new pull request from a renkei/pipeline branch, or a commit
- * on the builder's own while it is open. Editors only; the host's refusal
- * is reported in its words. A file that cannot be written yet answers 400
- * with each reason, and nothing is sent to the host.
+ * invariant: a file that cannot be written yet answers 400 with each reason,
+ * and nothing is sent to the host.
  */
 
 import type { NextRequest } from 'next/server';

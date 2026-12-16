@@ -1,8 +1,9 @@
 /**
- * Disconnect the caller's own Power BI grant. Subject-scoped: the
- * session decides whose grant dies, never a parameter. Nothing is indexed
- * and nothing subscribed, so the grant row is the whole story. Microsoft
- * 365, Entra Developer and Fabric are not touched.
+ * security: subject-scoped. The session decides whose grant dies, never a
+ * parameter.
+ *
+ * why: nothing is indexed and nothing subscribed, so the grant row is the whole
+ * story. Microsoft 365, Entra Developer and Fabric are not touched.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,10 +1,11 @@
 /**
- * Org-admin configuration of the Microsoft Fabric app registration — a
- * THIRD Entra app, separate from Microsoft 365 and Entra Developer (see
- * lib/fabric-app.ts). Same contract as the microsoft route: GET
- * reports presence only — secret values never leave the server — and the
- * scopes saved here ARE the org's ceiling, which a person connecting can
- * narrow, never widen.
+ * why: a third Entra app, separate from Microsoft 365 and Entra Developer (see
+ * lib/fabric-app.ts).
+ *
+ * security: GET reports presence only; secret values never leave the server.
+ *
+ * invariant: the scopes saved here are the org's ceiling, which a person
+ * connecting can narrow, never widen.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -20,7 +21,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'Microsoft Fabric';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -110,9 +110,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A secret is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // secret is merged with the stored one here and a settings-only save keeps
+  // it. A secret is required only when none is stored yet.
   const existing = await getConnectorConfig(FABRIC_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

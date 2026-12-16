@@ -1,10 +1,7 @@
 /**
- * Uploads, as the person watching them would describe it: each file's
- * row from queued to added or failed, retry and stop, a batch clearing
- * itself, the table's summary and Failed filter, and the title bar's
- * pill (upload-queue.model.ts). The browser spec (code-uploads.spec.ts)
- * keeps one batch sent for real into the checkout, the tree reading the
- * folder again, and the pill drawn in the title bar.
+ * why: the browser spec (code-uploads.spec.ts) keeps one batch sent for real
+ * into the checkout, the tree reading the folder again, and the pill drawn in
+ * the title bar. The rest of what upload-queue.model.ts decides is here.
  */
 
 import {
@@ -55,7 +52,6 @@ const start = (batchId: string, name: string): QueueAction => ({
   jobId: `${batchId}:${name}`,
 });
 
-/** The spec's batch: three files into docs/, the empty one refused. */
 const docs = run([
   enqueue('b', ['guide.md', 'empty.md', 'notes.md']),
   start('b', 'guide.md'),

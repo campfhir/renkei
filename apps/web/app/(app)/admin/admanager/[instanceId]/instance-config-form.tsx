@@ -1,10 +1,10 @@
 'use client';
 
 /**
- * Edit one ADManager Plus instance's connection details — no credentials
- * here: people connect the instance with their own authtoken from the
- * connectors page, which is also where a credential gets proven against
- * the live server. The reachability test here is unauthenticated.
+ * why: no credentials here. People connect the instance with their own
+ * authtoken from the connectors page, which is also where a credential gets
+ * proven against the live server. The reachability test here is
+ * unauthenticated.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

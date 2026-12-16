@@ -1,12 +1,10 @@
 /**
- * Where the coach-mark engine reports a tour's turns: started, a step
- * reached, finished, skipped. One person's own rows, strictly: the subject
- * comes from the session and never from the body, so no shape of request
- * records a tour against somebody else.
+ * security: the subject comes from the session and never from the body, so
+ * no shape of request records a tour against somebody else.
  *
- * The body is validated against the tour registry (progress.ts) — a tour
- * that does not exist, or a step a tour never had, is a 400 rather than a
- * row — and the reducer decides what the row becomes.
+ * invariant: the body is validated against the tour registry (progress.ts).
+ * A tour that does not exist, or a step a tour never had, is a 400 rather
+ * than a row.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

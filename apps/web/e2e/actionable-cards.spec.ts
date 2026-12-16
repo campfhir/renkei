@@ -1,17 +1,11 @@
 /**
- * The proposed-batch block of a card under "Needs you" (cards.tsx's ProposedBatch), one
- * card end to end: an agent run on the in-process engine, its model (the
- * stand-in, e2e/llm-stub.mjs) scripted to stage one action, the batch
- * waiting on the person, and the server-rendered feed drawing it — with an
- * object-valued argument, at desktop and phone width.
- *
- * Its rules moved out of the browser: how each tool family's arguments
- * read — a Jira/JSM issue as a project/type header, summary, description
- * and field rows; an Outlook mail as To/Cc, subject and body; anything
- * else as a JSON-safe `key: value` list, never "[object Object]" — are
- * app/(app)/cards.model.test.ts, which also holds the decided-card lines.
- * The Jira and Outlook cards no longer connect a vendor and run an agent
- * here just to read their arguments back.
+ * why: how each tool family's arguments read (a Jira/JSM issue as a
+ * project/type header, summary, description and field rows; an Outlook mail as
+ * To/Cc, subject and body; anything else as a JSON-safe `key: value` list,
+ * never "[object Object]") is app/(app)/cards.model.test.ts, which also holds
+ * the decided-card lines. So this keeps one card end to end, with an
+ * object-valued argument, and the Jira and Outlook cards no longer connect a
+ * vendor and run an agent here just to read their arguments back.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -26,7 +20,7 @@ import { reviewShot } from './support/screens';
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-// Staging the stand-in model on the roster is an operator's.
+// why: staging the stand-in model on the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -74,7 +68,7 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
     });
     await runAgent(page.request, agentId);
 
-    // The feed is server-rendered: wait for the card through the feed's own
+    // why: the feed is server-rendered: wait for the card through the feed's own
     // route, then open the page once.
     const title = `${agentName} — wants to make a change`;
     await expect
@@ -82,7 +76,7 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
         timeout: 45_000,
       })
       .toContain(title);
-    // Home says only that something waits, and leads to it: the card is in Notifications.
+    // why: Home says only that something waits, and leads to it: the card is in Notifications.
     await page.goto('/');
     await hydrated(page);
     const main = page.getByRole('main');
@@ -93,7 +87,7 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
     const card = page.getByRole('article', { name: title });
     await expect(card).toBeVisible();
 
-    // Open the action's arguments, collapsed behind "Details" by default.
+    // why: the action's arguments are collapsed behind "Details" by default.
     const action = card
       .getByRole('list', { name: 'Proposed actions' })
       .getByRole('listitem')
@@ -104,7 +98,8 @@ test('a call outside the dedicated cards falls back to a JSON-safe arg list', as
 
     await expect(card.getByText('[object Object]')).toHaveCount(0);
     await expect(card.getByText('evidence:')).toBeVisible();
-    // The arguments as stored: jsonb keeps an object's keys shorter first.
+    // vendor: jsonb keeps an object's keys shorter first, and the arguments are
+    // shown as stored.
     await expect(
       card.getByText('{"options":{"force":true},"channelIds":["channel-a","channel-b"]}')
     ).toBeVisible();

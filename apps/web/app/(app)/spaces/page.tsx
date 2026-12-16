@@ -4,10 +4,7 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { loadChatSidebar } from '@/lib/chat/sidebar';
 import SpacesIndex from '../chat/_components/spaces-index';
 
-/**
- * Spaces: mine, and the ones shared with me or published to the org.
- * `?new=1` opens the create dialog straight away (the sidebar's "+").
- */
+/** invariant: `?new=1` opens the create dialog straight away (the sidebar's "+"). */
 export default async function SpacesPage({
   searchParams,
 }: {

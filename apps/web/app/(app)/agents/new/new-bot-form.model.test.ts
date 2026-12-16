@@ -39,7 +39,6 @@ function after(state: NewBotState, ...actions: NewBotAction[]): NewBotState {
   return actions.reduce(newBotReducer, state);
 }
 
-/** A form with a name and a job, ready for the press. */
 function filled(...more: NewBotAction[]): NewBotState {
   return after(
     fresh(),
@@ -158,9 +157,10 @@ describe('Add to my team: the draft', () => {
       ].join('\n\n')
     );
     expect(body.current).toBeNull();
-    // The watches are the person's choice: the draft is not asked to suggest any.
+    // why: the watches are the person's choice: the draft is not asked to
+    // suggest any.
     expect(body).not.toHaveProperty('suggestTriggers');
-    // What a watch hands the bot is named, so the instructions can use it.
+    // why: what a watch hands the bot is named, so the instructions can use it.
     expect(body.triggerVars).toEqual(
       expect.arrayContaining([
         expect.objectContaining({ name: 'trigger.subject' }),
@@ -318,7 +318,7 @@ describe('when no draft comes, the bot is saved with the job as written', () => 
     expect(state.phase).toBe('saving');
     expect(saveRequestOf(state)).toMatchObject({
       ...fallback,
-      // The watches and the rest of the form are kept all the same.
+
       triggers: [{ draft: { kind: 'event', eventId: INBOX }, enabled: true }],
     });
   });
@@ -381,7 +381,8 @@ describe('a refused or failed save keeps the form', () => {
       { type: 'nameChanged', value: 'Customer mail 2' },
       { type: 'submitted' }
     );
-    // The draft was made for this job and these watches: nothing to work out again.
+    // why: the draft was made for this job and these watches: nothing to work
+    // out again.
     expect(state.phase).toBe('saving');
     expect(saveRequestOf(state)).toMatchObject({
       name: 'Customer mail 2',

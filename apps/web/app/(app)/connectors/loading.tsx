@@ -1,6 +1,5 @@
 import { LoadingRegion, SkeletonCard, SkeletonHeading } from '@/components/skeleton';
 
-/** Connectors: the MCP endpoint card, then the two-column deck of connector cards. */
 export default function ConnectorsLoading() {
   return (
     <LoadingRegion label="Loading connectors…" className="mx-auto max-w-6xl">

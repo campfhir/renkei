@@ -1,7 +1,7 @@
 /**
- * The conversations had with a project's assistant, as the person
- * looking may read them: their own, and for the project manager the
- * kept ones of everyone else (never a quick question). Newest first.
+ * security: a person reads their own conversations with the project's
+ * assistant. The project manager also reads the kept ones of everyone else,
+ * never a quick question.
  */
 
 import type { NextRequest } from 'next/server';
@@ -23,7 +23,7 @@ export async function GET(
   const chats = await getDataStore().chats.listInProject(projectId, MOST);
   return NextResponse.json({
     chats: chats
-      // A chat nobody wrote in yet is not a conversation.
+      // invariant: a chat nobody wrote in yet is not a conversation.
       .filter((chat) => chat.lastMessageAt !== null && readsAsk(chat, viewer))
       .map((chat) => ({
         id: chat.id,

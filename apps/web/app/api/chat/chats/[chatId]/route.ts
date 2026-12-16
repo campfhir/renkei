@@ -1,6 +1,9 @@
 /**
- * One chat: read (owner or viewer), settings (owner), delete (owner).
- * `temporary` changes only while the chat is empty (lib/chat/temporary.ts).
+ * security: owner or viewer reads; only the owner changes settings or
+ * deletes.
+ *
+ * invariant: `temporary` changes only while the chat is empty
+ * (lib/chat/temporary.ts).
  */
 
 import type { NextRequest } from 'next/server';
@@ -33,7 +36,7 @@ export async function GET(
   const { session } = ready.context;
   const access = await resolveChatAccess(session.subject, chatId);
   if (!access) return jsonError(404, 'not-found', 'No such chat');
-  // Opening a code chat prepares its checkout behind the answer — the
+  // why: opening a code chat prepares its checkout behind the answer. The
   // owner's own grant clones; a chat already prepared costs one read.
   if (access.role === 'owner' && access.chat.spaceId) {
     const origin = await getOrigin(request);
@@ -105,7 +108,8 @@ export async function DELETE(
   const chat = await getChatForOwner(session.subject, chatId);
   const deleted = await deleteChat(session.subject, chatId);
   if (!deleted) return jsonError(404, 'not-found', 'No such chat');
-  // A code chat's worktree goes with it; what this misses the worker's sweep takes.
+  // why: a code chat's worktree goes with it; what this misses the worker's
+  // sweep takes.
   if (chat?.spaceId) await deleteChatWorktree(chat.spaceId, chat.workspaceId);
   return NextResponse.json({ ok: true });
 }

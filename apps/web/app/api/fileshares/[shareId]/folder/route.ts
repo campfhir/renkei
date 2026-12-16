@@ -1,11 +1,9 @@
 /**
- * Folder listing for the files browser — the REST twin of
- * fileshare_list_folder. The listing itself happens in the fileshare
- * worker (the process that owns every SMB/SFTP session and resolves the
- * caller's own stored credential per call); this route contributes exactly
- * one thing the worker cannot: who the caller is, from the browser
- * session. What the caller may see or do is the file server's verdict on
- * their account.
+ * why: the listing happens in the fileshare worker, the process that owns
+ * every SMB/SFTP session and resolves the caller's own stored credential per
+ * call. This route adds the one thing the worker cannot know: who the caller
+ * is, from the browser session. What the caller may see or do is the file
+ * server's verdict on their account.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -28,14 +26,18 @@ export async function GET(
   if (!listed.ok) {
     const failure = clientFailure(listed.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('File share request failed ({status}): {error}', {
-        component: 'api/fileshares/folder',
-        subject: session.subject,
-        shareId,
-        operation: 'listed',
-        status: failure.status,
-        error: 'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'File share request failed ({status}): {error}',
+        {
+          component: 'api/fileshares/folder',
+          subject: session.subject,
+          shareId,
+          operation: 'listed',
+          status: failure.status,
+          error:
+            'message' in listed.err && listed.err.message ? listed.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }

@@ -1,13 +1,12 @@
 /**
- * A card's confirm button, run for real (POST …/widget/tool-call), on a
- * test database: a card already decided — on another device, or by the
- * model on the person's word (chat_widget_resolve) — refuses to run its
- * confirm tool again, whatever the catalog says, with the words the card
- * shows. These were widget-card.spec.ts's "stale card" test and
- * widget-card-resolve.spec.ts's request after the receipt.
+ * invariant: a card already decided, on another device or by the model on the
+ * person's word (chat_widget_resolve), refuses to run its confirm tool again,
+ * whatever the catalog says, with the words the card shows.
  *
- * The catalog and the MCP call are what the guard stands in front of:
- * both are replaced, so a call that got past it would show.
+ * why: these were widget-card.spec.ts's "stale card" test and
+ * widget-card-resolve.spec.ts's request after the receipt. The catalog and
+ * the MCP call are what the guard stands in front of: both are replaced, so a
+ * call that got past it would show.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -79,7 +78,6 @@ function confirm(chatId: string, extra: Record<string, unknown> = { stateKey: ST
   );
 }
 
-/** Another device's card finishing, as it reports it (bridge.ts's reportDecision). */
 async function decidedElsewhere(chatId: string): Promise<void> {
   const response = await decisionPOST(
     post({
@@ -121,7 +119,8 @@ describe('POST widget/tool-call', () => {
       code: 'already-decided',
       error: 'This was already decided on another device — reload to see it.',
     });
-    // Refused before the catalog is read or anything is called.
+    // invariant: the refusal comes before the catalog is read or anything is
+    // called.
     expect(mockCatalog).not.toHaveBeenCalled();
     expect(callTool).not.toHaveBeenCalled();
   });

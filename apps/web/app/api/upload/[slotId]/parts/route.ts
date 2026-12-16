@@ -1,10 +1,3 @@
-/**
- * Start a slot's file in parts: for a file over the direct attachment
- * limit on a slot whose destination takes one (lib/uploads/slot-plan.ts).
- * The slot's bearer claims it, as on the one-request path beside this
- * (../route.ts); the answer is the plan the parts follow.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';

@@ -60,9 +60,9 @@ export function EmbeddingsForm() {
     const failure = await putJson(url, {
       baseUrl: baseUrl.trim(),
       model: model.trim(),
-      // Blank means keep the stored key — omit it from the payload.
+      // why: blank means keep the stored key, so it is left out of the payload.
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
-      // Prefixes are NOT trimmed: for the models that want one, the
+      // why: prefixes are NOT trimmed: for the models that want one, the
       // trailing space is part of it ("query: ").
       queryPrefix,
       passagePrefix,
@@ -247,7 +247,6 @@ const REINDEX_ACTIONS: { kind: ReindexKind; label: string; hint: string; unit: s
   },
 ];
 
-/** The route's `runs` list, field-checked rather than trusted. */
 function readRuns(body: unknown): ReindexRun[] {
   if (typeof body !== 'object' || body === null) return [];
   const runs = Reflect.get(body, 'runs');
@@ -279,7 +278,10 @@ function isActive(run: ReindexRun | undefined): boolean {
   return run?.status === 'queued' || run?.status === 'running';
 }
 
-/** Paused or failed: stopped, but its cursor makes it resumable rather than a do-over. */
+/**
+ * invariant: paused or failed is stopped, but its cursor makes it resumable
+ * rather than a do-over.
+ */
 function isResumable(run: ReindexRun | undefined): boolean {
   return run?.status === 'paused' || run?.status === 'failed';
 }
@@ -326,16 +328,13 @@ const secondaryButtonClass =
   'rounded-md px-3 py-1 text-sm font-medium text-gray-600 hover:bg-gray-100 disabled:opacity-50 dark:text-gray-400 dark:hover:bg-gray-800';
 
 /**
- * The reindex buttons. Each starts a queue-driven run the worker chains
- * through in short batches; this panel only asks and watches. Polls while
- * anything is running, and stops when nothing is — a page left open does
- * not keep hitting the server for a run that ended an hour ago.
+ * why: polls while anything is running and stops when nothing is, so a page
+ * left open does not keep hitting the server for a run that ended an hour ago.
  *
- * A run's own stored cursor is what lets Resume pick up a paused or failed
- * run instead of redoing it: Pause (shown next to an active run) stops the
- * chain after its current in-flight link; Resume (shown for a paused or
- * failed run) re-arms it from where it stopped; Start fresh discards that
- * history and begins a brand new run at the top.
+ * invariant: a run's own stored cursor is what lets Resume pick up a paused or
+ * failed run instead of redoing it. Pause stops the chain after its current
+ * in-flight link; Resume re-arms it from where it stopped; Start fresh discards
+ * that history and begins a brand new run at the top.
  */
 
 function ReindexPanel() {

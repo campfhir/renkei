@@ -1,9 +1,7 @@
 /**
- * The Encryption key section on Preferences
- * (encryption-key-section.model.ts): what each choice is allowed and what
- * it leaves on screen. keys.spec.ts drives the real pause, forget and
- * rotation through the browser (they run WebCrypto and IndexedDB); the
- * rules around them are here.
+ * why: keys.spec.ts drives the real pause, forget and rotation through the
+ * browser (they run WebCrypto and IndexedDB); the rules around them are
+ * here.
  */
 
 import type { KeyStatusView } from '@/lib/keys/shared';

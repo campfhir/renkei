@@ -1,5 +1,5 @@
 /**
- * The same route as the space's own (`/previews/[name]/open`), reached
- * through a chat. The handler reads `chatId` from the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it serves the chat's previews.
  */
 export { GET } from '../../../../../previews/[name]/open/route';

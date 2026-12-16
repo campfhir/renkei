@@ -1,18 +1,16 @@
 'use client';
 
 /**
- * Browse a share and pick ONE folder — the same
- * /api/fileshares/[shareId]/folder route the full file
- * manager (files-browser.tsx) uses, filtered client-side to directories.
- * That component is one large, tightly coupled file manager (upload,
- * rename, move, delete, sort) with nothing separately importable for "just
- * browse and pick," so this is a small purpose-built sibling rather than a
- * slice of it — replaces the free-text path input a batch's folder used to
- * need typed by hand.
+ * why: the full file manager (files-browser.tsx) is one large, tightly coupled
+ * component (upload, rename, move, delete, sort) with nothing separately
+ * importable for "just browse and pick", so this is a small purpose-built
+ * sibling over the same /api/fileshares/[shareId]/folder route, filtered
+ * client-side to directories.
  *
- * A batch's config carries one folder path (`document-ocr-pipeline`'s
- * `discover` lists it non-recursively), so this picks a single folder, not
- * a multi-select — starting more than one folder is two batches today.
+ * invariant: a batch's config carries one folder path
+ * (`document-ocr-pipeline`'s `discover` lists it non-recursively), so this
+ * picks a single folder, not a multi-select. Starting more than one folder is
+ * two batches today.
  */
 
 import { useEffect, useState } from 'react';

@@ -1,21 +1,14 @@
 /**
- * The browser suite's one helper: a signed-in, enrolled person of a spec's
- * own.
+ * why: POST /api/test/session is the suite's only test-only route, because
+ * OIDC cannot run in a test. Enrollment then goes the way the person's
+ * browser does it (docs/delegate-key-design.md), against the delegate the
+ * suite's server runs in its own process (lib/embedded-delegate.ts).
  *
- *   1. POST /api/test/session — the suite's only test-only route (OIDC
- *      cannot run in a test): a fresh identity and session, with the
- *      roles asked for.
- *   2. Enrollment the way the person's browser does it
- *      (docs/delegate-key-design.md), against the delegate the
- *      suite's server runs in its own process (lib/embedded-delegate.ts):
- *      GET /api/keys for the live instances, then POST /api/keys/enroll
- *      with a user key sealed to each instance for this session and an
- *      automation key for the automation window.
- *   3. PATCH /api/preferences with the coach-mark tours off, so no tour
- *      steals focus mid-test.
+ * why: the coach-mark tours are switched off in the person's preferences,
+ * so no tour steals focus mid-test.
  *
- * A subject nobody else has needs no cleanup: whatever the test makes
- * stays under it, and the server forgets everything when it stops.
+ * invariant: a subject nobody else has needs no cleanup. Whatever the test
+ * makes stays under it, and the server forgets everything when it stops.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -28,24 +21,23 @@ export interface Person {
   sessionId: string;
   displayName: string;
   roles: string[];
-  /** `cookie: renkei_session=…`, for staging through the app's routes as this person. */
+  /** example: `cookie: renkei_session=…`, for staging through the app's routes as this person. */
   headers: Record<string, string>;
   /**
-   * The person's user key, as their enrolled browser would hold it; null
-   * when they were not enrolled. For a spec that plays that browser's part
-   * in handing the key on (the CLI's sign-in).
+   * invariant: null when the person was not enrolled. For a spec that plays
+   * the enrolled browser's part in handing the key on (the CLI's sign-in).
    */
   userKey: Buffer | null;
 }
 
 export interface PersonOptions {
-  /** Default: ['renkei-user']. */
+  /** invariant: default ['renkei-user']. */
   roles?: string[];
   displayName?: string;
   email?: string;
-  /** Enroll the person's keys through the delegate. Default true. */
+  /** invariant: default true. */
   enroll?: boolean;
-  /** Leave the coach-mark tours on (they start by themselves). Default false: off. */
+  /** invariant: default false, the tours off. Left on, they start by themselves. */
   coachMarks?: boolean;
 }
 
@@ -87,7 +79,6 @@ async function liveInstances(
   return instances;
 }
 
-/** Enroll the signed-in person as their browser would: keys made here, sealed to the delegate. */
 async function enroll(
   request: APIRequestContext,
   headers: Record<string, string>
@@ -118,7 +109,6 @@ async function enroll(
   return userKey;
 }
 
-/** Sign a new person in, enroll them, and answer who they are. */
 export async function createPerson(
   request: APIRequestContext,
   options: PersonOptions = {}
@@ -154,7 +144,6 @@ export async function createPerson(
   return { subject, sessionId, displayName, roles, headers, userKey };
 }
 
-/** Put the person's session cookie in a browser context. */
 export async function signIn(
   context: BrowserContext,
   person: Pick<Person, 'sessionId'>,

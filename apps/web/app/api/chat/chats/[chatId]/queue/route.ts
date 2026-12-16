@@ -1,7 +1,8 @@
 /**
- * Replace the chat's queued sends (lib/chat/queued-sends.ts) with the
- * list in the body — the whole list, so the last write wins and a send
- * that has gone out cannot come back. Owner only.
+ * why: the body is the whole list, so the last write wins and a send that has
+ * gone out cannot come back (lib/chat/queued-sends.ts).
+ *
+ * security: owner only.
  */
 
 import type { NextRequest } from 'next/server';

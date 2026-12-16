@@ -1,15 +1,9 @@
 'use client';
 
 /**
- * Everything about the Microsoft 365 card that genuinely needs live state:
- * the scope selection lifted across every product panel (see
- * microsoft-connector.tsx's doc comment on why it is ONE selection, not one
- * per panel), and the connect/re-authorize/disconnect controls that read it.
- *
- * Split out of microsoft-connector.tsx so that file can be a server
- * component for its header and description — the parts that only ever
- * depend on server-known `connected`/`displayName`, not on anything a click
- * changes. What the card decides is microsoft-connect-body.model.ts.
+ * why: split out of microsoft-connector.tsx so that file can be a server
+ * component for its header and description, which depend only on
+ * server-known `connected`/`displayName` and on nothing a click changes.
  */
 
 import { useReducer, type ReactNode } from 'react';
@@ -38,14 +32,13 @@ export default function MicrosoftConnectBody({
   shownKeys,
 }: {
   connected: boolean;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
   /**
-   * Which products' panels to show, by capability key — the ones this
-   * person added or connected. The consent is still one consent: a hidden
-   * panel's scopes are simply not offered, the same as unticking them.
+   * invariant: capability keys of the products this person added or connected.
+   * The consent is still one consent: a hidden panel's scopes are not offered,
+   * the same as unticking them.
    */
   shownKeys: string[];
 }) {
@@ -79,14 +72,12 @@ export default function MicrosoftConnectBody({
     }
   }
 
-  /** Product-specific controls, keyed by product id. */
   const extras: Record<string, ReactNode> = {
-    // Nothing in Outlook is indexed (mail, calendar and To Do are personal),
+    // why: nothing in Outlook is indexed (mail, calendar and To Do are personal),
     // so there is no progress to show and nothing to re-index: the one
     // control is the trigger-feed opt-in.
     outlook: connected ? <OutlookIndexingPrefs /> : null,
 
-    // What each conversational product does with what it reads and sends.
     teams: connected ? (
       <p className="mt-3 border-t border-gray-100 pt-3 text-xs text-gray-500 dark:border-gray-800 dark:text-gray-500">
         Chats and channels are read live as you, on request. Messages are only ever sent from a
@@ -127,10 +118,8 @@ export default function MicrosoftConnectBody({
       </div>
 
       {/*
-        The connection's own controls, at the foot of the connection they act
-        on. One consent, so one set — and the divider is what makes them read
-        as belonging to the card rather than to the last product panel above
-        them.
+        why: one consent, so one set of controls. The divider makes them read as
+        belonging to the card, not to the last product panel above them.
       */}
       <div className="mt-4 border-t border-gray-200 pt-3 dark:border-gray-800">
         {state.notice && (

@@ -1,13 +1,8 @@
 /**
- * Files of the space's repository whose path contains `q`, for the
- * composer's `#` completions — or, under `/chats/[chatId]/`, of that
- * chat's worktree. From the checkout on the sandbox once there is one
- * (the worker's `find`, a glob over every path, uncommitted additions
- * included — the same search the chat's own code_find tool runs);
- * before any chat has cloned, the repository's root directory from its
- * git host, filtered here, so the first level is there to complete
- * from without cloning anything. At most `MAX` paths, sorted, with
- * `truncated` when more matched. Any member may look.
+ * why: before any chat has cloned, the repository's root directory is read
+ * from its git host and filtered here, so the first level is there to
+ * complete from without cloning anything. Once there is a checkout it is
+ * the worker's `find`, the same search the chat's own code_find tool runs.
  */
 
 import type { NextRequest } from 'next/server';

@@ -1,14 +1,8 @@
 /**
- * A branch's pipeline that was not built here (existing-pipeline.tsx): a
- * `bitbucket-pipelines.yml` or GitHub workflows written in another editor,
- * or before the space came to Renkei. The Pipeline tab opens on it
- * rather than on the builder: the file as it is on the branch, an editor
- * that commits to the branch (by hand, or with the assistant's proposal
- * put into it), the report step that lets it show what it deployed, and —
- * only when asked for — the builder, whose pull request replaces it.
- *
- * Here: which file is open, the edit under way, what Commit sends, and the
- * report step once taken. Tested in existing-pipeline.model.test.ts.
+ * invariant: a pipeline not built here is a `bitbucket-pipelines.yml` or GitHub
+ * workflows written in another editor, or before the space came to Renkei. The
+ * Pipeline tab opens on it rather than on the builder; the builder comes only
+ * when asked for, and its pull request replaces the file.
  */
 
 export type ExistingHost = 'bitbucket' | 'github';
@@ -20,18 +14,15 @@ export interface ReportStep {
 }
 
 export interface ExistingState {
-  /** The pipeline files on the branch that the builder did not write, by name. */
+  /** invariant: only the pipeline files the builder did not write, by name. */
   files: string[];
-  /** The file open. */
   selected: string | null;
-  /** Its text as it is on the branch; null until read. */
+  /** invariant: as it is on the branch; null until read. */
   text: string | null;
   loading: boolean;
-  /** The edit under way: the box and the commit message. */
   draft: { text: string; message: string } | null;
   busy: boolean;
   error: string | null;
-  /** Where the last commit from here went. */
   committed: { ref: string; url: string } | null;
   report: ReportStep | null;
   reportBusy: boolean;
@@ -47,7 +38,6 @@ export type ExistingAction =
   | { type: 'editStarted' }
   | { type: 'draftChanged'; field: 'text' | 'message'; value: string }
   | { type: 'editCancelled' }
-  /** The assistant's file, put into the editor to be looked over and committed. */
   | { type: 'proposalApplied'; name: string; text: string }
   | { type: 'sent' }
   | { type: 'failed'; error: string }
@@ -75,7 +65,6 @@ export const initialExisting: ExistingState = {
 export function existingReducer(state: ExistingState, action: ExistingAction): ExistingState {
   switch (action.type) {
     case 'opened': {
-      // The file open stays open when the list is read again; else the first.
       const selected =
         state.selected && action.files.includes(state.selected)
           ? state.selected
@@ -102,7 +91,7 @@ export function existingReducer(state: ExistingState, action: ExistingAction): E
         committed: null,
       };
     case 'read':
-      // An answer for a file no longer open is dropped.
+      // why: an answer for a file no longer open is dropped.
       return action.name === state.selected
         ? { ...state, text: action.text, loading: false, error: null }
         : state;
@@ -144,7 +133,7 @@ export function existingReducer(state: ExistingState, action: ExistingAction): E
       return {
         ...state,
         busy: false,
-        // What was committed is what the branch now has.
+        // why: what was committed is what the branch now has.
         text: state.draft?.text ?? state.text,
         draft: null,
         committed: { ref: action.ref, url: action.url },
@@ -160,7 +149,6 @@ export function existingReducer(state: ExistingState, action: ExistingAction): E
   }
 }
 
-/** The text the assistant is asked about: the edit under way, else the file as it is. */
 export function fileOnScreen(state: ExistingState): { name: string; text: string } | null {
   if (!state.selected || state.text === null) return null;
   return { name: state.selected, text: state.draft?.text ?? state.text };
@@ -170,12 +158,11 @@ export function isEdited(state: ExistingState): boolean {
   return state.draft !== null && state.draft.text !== state.text;
 }
 
-/** Commit can be pressed: the box differs from the branch, says something, and nothing is in flight. */
 export function canCommit(state: ExistingState): boolean {
   return !state.busy && isEdited(state) && !!state.draft?.text.trim();
 }
 
-/** Where a file is read from and committed to, on the routes the Runs tab uses. */
+/** invariant: the routes the Runs tab uses. */
 export function fileUrl(host: ExistingHost, spaceId: string, branch: string, name: string): string {
   const query = new URLSearchParams({ branch });
   if (host === 'github') {
@@ -185,7 +172,6 @@ export function fileUrl(host: ExistingHost, spaceId: string, branch: string, nam
   return `/api/code/spaces/${spaceId}/pipelines/config-file?${query.toString()}`;
 }
 
-/** What Commit sends: the box as it is, the message trimmed, and — on GitHub — which workflow. */
 export function commitRequest(
   state: ExistingState,
   host: ExistingHost
@@ -198,12 +184,10 @@ export function commitRequest(
   };
 }
 
-/** The file's place in the repository, as a person reads it. */
 export function filePath(host: ExistingHost, name: string): string {
   return host === 'github' ? `.github/workflows/${name}` : name;
 }
 
-/** What building from blocks does to what is there, said before it is chosen. */
 export function buildLabel(host: ExistingHost): string {
   return host === 'github'
     ? 'Add a workflow built from blocks'
@@ -225,7 +209,6 @@ export function buildWarning(
   return `The builder writes the whole of bitbucket-pipelines.yml, in a pull request against ${branch}: merging it replaces the file here. The pull request’s diff shows what changes.`;
 }
 
-/** A text box's height in rows: its lines plus one, within bounds. */
 export function textRows(text: string, min = 10, max = 32): number {
   return Math.max(min, Math.min(max, text.split('\n').length + 1));
 }

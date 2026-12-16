@@ -1,9 +1,3 @@
-/**
- * The code pane's Commit dialog (commit-dialog.model.ts), as a person
- * using it would describe it. code.spec.ts keeps one commit and one push
- * made for real from the pane, and their notes in the chat.
- */
-
 import {
   askLabel,
   commitButton,

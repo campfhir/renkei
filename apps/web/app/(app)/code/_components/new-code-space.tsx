@@ -1,19 +1,13 @@
 'use client';
 
 /**
- * The new-code-space form. The repository is picked from the person's
- * own Bitbucket or GitHub — browsed workspace/account → (Bitbucket only)
- * project → repositories, searched by name across everything they
- * belong to, or created fresh (empty) — never typed by hand for an
- * existing repo; the `.env` is pasted as a file's text and parsed on the
- * server (only the pairs reach the sandbox worker, which seals them, and
- * nothing here shows a value again); the instructions start from a
- * developer's brief. Nothing is cloned yet: the first chat in the
+ * invariant: an existing repository is picked from the person's own Bitbucket
+ * or GitHub, never typed by hand. Nothing is cloned yet: the first chat in the
  * space does that.
  *
- * What each choice does to the rest of the form, what Create sends and
- * where it goes, which listing a search reads and what "Create
- * repository" makes are new-code-space.model.ts.
+ * security: the `.env` is pasted as a file's text and parsed on the server.
+ * Only the pairs reach the sandbox worker, which seals them, and nothing here
+ * shows a value again.
  */
 
 import { useEffect, useReducer, useRef, useState } from 'react';
@@ -335,8 +329,7 @@ export default function NewCodeSpace({
 }
 
 /**
- * The workspace → project pair every Bitbucket picker starts from —
- * shared by the "choose existing" browser and the "create new" form, so
+ * why: shared by the "choose existing" browser and the "create new" form, so
  * they stay in sync instead of fetching this twice.
  */
 function useWorkspaceAndProject(base: string, enabled: boolean) {
@@ -374,8 +367,8 @@ function useWorkspaceAndProject(base: string, enabled: boolean) {
 }
 
 /**
- * The accounts (organizations/user accounts) Renkei's GitHub App is
- * installed on for this person — GitHub's equivalent of a Bitbucket
+ * vendor: the accounts (organizations and user accounts) Renkei's GitHub App is
+ * installed on for this person are GitHub's equivalent of a Bitbucket
  * workspace, minus the project layer Bitbucket has and GitHub does not.
  */
 function useGitHubAccounts(base: string, enabled: boolean) {
@@ -396,12 +389,6 @@ function useGitHubAccounts(base: string, enabled: boolean) {
   return { accounts, account, setAccount, error };
 }
 
-/**
- * A repository host, browsed: Bitbucket's workspaces → projects →
- * repositories, or GitHub's accounts → repositories (no project layer)
- * — or a search by name across everything the person belongs to. Each
- * list is fetched as it is needed.
- */
 function RepositoryBrowser({
   provider,
   enabled,
@@ -424,9 +411,7 @@ function RepositoryBrowser({
   const [error, setError] = useState<string | null>(null);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // The repository list follows the owner (workspace/account), the
-  // Bitbucket project and the search text; typing waits a beat so a fast
-  // typist makes one request.
+  // why: typing waits a beat so a fast typist makes one request.
   useEffect(() => {
     if (!enabled) return;
     const url = repoListUrl({ provider, owner, project: bitbucket.project, query });
@@ -434,8 +419,8 @@ function RepositoryBrowser({
       setRepos(null);
       return;
     }
-    // A request the filters have moved past is dropped when it answers,
-    // so a slow account-wide listing never overwrites a narrower one.
+    // why: a request the filters have moved past is dropped when it answers, so
+    // a slow account-wide listing never overwrites a narrower one.
     let stale = false;
     if (searchTimer.current) clearTimeout(searchTimer.current);
     searchTimer.current = setTimeout(() => {
@@ -572,11 +557,9 @@ function RepositoryBrowser({
 }
 
 /**
- * A brand-new, empty repository: pick the workspace/project (Bitbucket)
- * or account (GitHub), give it a name, and create it — the resulting
- * repository is handed back exactly as one the browser would have
- * found, so the rest of the form (branch, .env, instructions) treats it
- * the same either way.
+ * why: the new repository is handed back exactly as one the browser would have
+ * found, so the rest of the form (branch, .env, instructions) treats it the
+ * same either way.
  */
 function CreateRepository({
   provider,

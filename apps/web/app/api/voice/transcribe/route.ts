@@ -1,14 +1,11 @@
 /**
- * Audio in, text out: one utterance of the person's speech, cut and
- * encoded in the browser (lib/voice/recorder.ts), recognised whole. Only
- * 16 kHz mono PCM WAV is accepted — the one encoding every vendor takes
- * and the browser can produce without a codec — and only as much of it as
- * a minute holds, which is more than any single utterance.
+ * why: only 16 kHz mono PCM WAV is accepted, the one encoding every vendor
+ * takes and the browser can produce without a codec (lib/voice/recorder.ts),
+ * and only as much of it as a minute holds, which is more than any single
+ * utterance.
  *
- * `?locale=` names the language; `?detect=1` asks the vendor to hear which
- * it was instead, with the named one as the fallback. Empty text is a
- * normal answer (silence, a cough), not an error; the voice mode simply
- * keeps listening.
+ * invariant: empty text is a normal answer (silence, a cough), not an error;
+ * the voice mode simply keeps listening.
  */
 
 import type { NextRequest } from 'next/server';
@@ -21,7 +18,7 @@ import { recordVoiceUsage, wavDurationMs } from '@/lib/voice/usage';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** 16 kHz × 16-bit × mono × 60 s, plus the header, rounded up. */
+/** why: 16 kHz × 16-bit × mono × 60 s, plus the header, rounded up. */
 export const TRANSCRIBE_MAX_BYTES = 2 * 1024 * 1024;
 
 const LIMITS = {
@@ -93,7 +90,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       result.error.kind === 'rate_limit' ? 429 : result.error.kind === 'timeout' ? 504 : 502;
     return NextResponse.json({ error: result.error.message, kind: result.error.kind }, { status });
   }
-  // The ledger row (migration 110): seconds of sound, never the words.
+  // security: the ledger row (migration 110) holds seconds of sound, never
+  // the words.
   void recordVoiceUsage({
     subject: session.subject,
     kind: 'transcription',

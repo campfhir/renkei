@@ -1,12 +1,7 @@
 /**
- * The Code space model section of Preferences (code-model-form.tsx),
- * with no network or React. The same form as the chat model's — a pick
- * against the one last saved, Save on or off, what a save leaves on screen
- * (image-model-form.model.ts) — over the org's chat models, with its own
- * request and wording. No preference (null) is "the same as my chat
- * model": a new chat in a code space then starts on the person's
- * preferred chat model, else the org's default, which the page lists
- * first. Tested in code-model-form.model.test.ts.
+ * invariant: no preference (null) is "the same as my chat model": a new
+ * chat in a code space then starts on the person's preferred chat model,
+ * else the org's default, which the page lists first.
  */
 
 import {
@@ -26,15 +21,14 @@ export type CodeModelFormAction = ImageModelFormAction;
 export const initCodeModelForm = initImageModelForm;
 export const codeModelFormReducer = imageModelFormReducer;
 
-/** What Save PATCHes to /api/preferences. */
 export function requestBody(state: CodeModelFormState): { codeModel: { modelId: string | null } } {
   return { codeModel: { modelId: state.modelId } };
 }
 
 /**
- * The picker's options: "same as my chat model" first, naming the model
- * that is — the preferred chat model while the org still offers it, else
- * the organization default — then every chat model.
+ * invariant: "same as my chat model" comes first and names the model that
+ * is: the preferred chat model while the org still offers it, else the
+ * organization default.
  */
 export function pickerOptions(
   models: readonly CodeModelOption[],
@@ -47,7 +41,6 @@ export function pickerOptions(
   ];
 }
 
-/** The line under the picker. */
 export function pickerHint(models: readonly CodeModelOption[]): string {
   return models.length > 1
     ? 'New chats in a code space start on this model, unless the space names its own; you can still switch in any chat. With none picked they start on your chat model, else the organization default. If an administrator removes it, you are told what replaced it.'

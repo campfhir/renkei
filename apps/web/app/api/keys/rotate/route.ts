@@ -1,7 +1,6 @@
 /**
- * A new user key: the browser re-wrapped the private and automation keys
- * under it and sealed it to the instances; the delegate moves everything
- * under the old key, with the old key's session delegation as proof.
+ * security: the delegate moves everything under the old key only with the old
+ * key's session delegation as proof.
  */
 
 import type { NextRequest } from 'next/server';

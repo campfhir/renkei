@@ -1,8 +1,3 @@
-/**
- * The Knowledge search page: what is sent, how the answer is listed, what
- * a row says of a document, and what the dialog shows of the one opened.
- */
-
 import {
   canSearch,
   emptyText,
@@ -309,7 +304,7 @@ describe('the document opened', () => {
     const labels = document?.fields.map((row) => row.label) ?? [];
     expect(labels).toEqual(expect.arrayContaining(['Project', 'Ticket', 'Status']));
     expect(labels).not.toContain('Source');
-    // What traces the result comes after what the document says of itself.
+    // why: what traces the result comes after what the document says of itself.
     expect(labels.slice(-2)).toEqual(['Reference', 'Match distance']);
   });
 

@@ -1,26 +1,13 @@
 /**
- * Projects on the real server — what only a browser shows: the Projects
- * door in the menu, starting a project through its form (the request out,
- * the project's own page back), the plan changed in place and still
- * there after a reload, the People tab, a stakeholder's read-only view of
- * the same project, the plan at phone width (the tabs that do not fit
- * under More), and one charter and one
- * deliverable taken from written to approved and signed off by two
- * people, each opening what the other sealed under the project's key,
- * a bot brought in and handed a deliverable, which it works on and
- * hands in itself, and a stakeholder asking the project's assistant,
- * which sends their request for the manager to take on, with a file the
- * whole project opens; and a deliverable tied to its Jira tickets, read
- * by someone with Jira and by someone without.
- *
- * The rules are the model tests': what Create sends and when it is on
- * (new-project.model.test.ts), what each role is offered and what a form
- * sends (project-screen.model.test.ts), what a role may change
+ * why: this spec drives only what a browser shows. The rules are the model
+ * tests': what Create sends and when it is on (new-project.model.test.ts),
+ * what each role is offered and what a form sends
+ * (project-screen.model.test.ts), what a role may change
  * (lib/projects/roles.test.ts) and what is read off a plan
  * (lib/projects/plan.test.ts). The store's answers are its scenarios.
  *
- * A project is its people's own: nobody else sees it, so nothing here
- * needs cleaning up.
+ * why: a project is its people's own and nobody else sees it, so nothing
+ * here needs cleaning up.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -81,7 +68,6 @@ test('a project is started from its form and opens on its own page @smoke', asyn
     main.getByText(/Still planning, aiming for .*Charter approved is next/)
   ).toBeVisible();
 
-  // It is on the list, with what is next.
   await page.goto('/projects');
   const card = main.getByRole('link', { name: new RegExp(name) });
   await expect(card).toContainText('Next: Charter approved');
@@ -112,7 +98,6 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   const milestone = main.getByRole('region', { name: 'Floor plan agreed' });
   await expect(milestone.getByText('No deliverables yet')).toBeVisible();
 
-  // A deliverable, given to the person themselves.
   await milestone.getByRole('button', { name: /Add a deliverable/ }).click();
   const dialog = page.getByRole('dialog', { name: 'Add a deliverable' });
   await dialog.getByLabel('Name').fill('Seating chart');
@@ -121,7 +106,6 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   await expect(dialog).toHaveCount(0);
   await expect(milestone.getByRole('listitem', { name: 'Seating chart' })).toBeVisible();
 
-  // Moved along in the row itself: the change goes out and the plan follows.
   const saved = page.waitForResponse(
     (response) =>
       response.request().method() === 'PATCH' && response.url().includes('/deliverables/')
@@ -133,24 +117,20 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
   await milestone.getByRole('button', { name: 'Mark done' }).click();
   await expect(milestone.getByRole('button', { name: 'Open again' })).toBeVisible();
 
-  // Still so after a reload, and the header says the project is done.
   await page.reload();
   await expect(milestone.getByLabel('How far along Seating chart is')).toHaveValue('done');
   await expect(main.getByText('Done', { exact: true }).first()).toBeVisible();
 
-  // People: the stakeholder is there, as what they were added as.
   await main.getByRole('link', { name: 'People', exact: true }).click();
   await expect(page).toHaveURL(/tab=people/);
   const stakeholders = main.getByRole('region', { name: 'Stakeholders' });
   await expect(stakeholders.getByText(`Alan ${tag}`)).toBeVisible();
   await expect(stakeholders.getByText('Sponsor')).toBeVisible();
-  // The only project manager is offered no way out.
+
   await expect(
     main.getByRole('region', { name: 'Project manager' }).getByRole('button', { name: /Leave/ })
   ).toHaveCount(0);
 
-  // The stakeholder opens the same plan and is offered nothing to change;
-  // the server refuses them too.
   const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
   await signIn(context, stakeholder);
   try {
@@ -171,7 +151,6 @@ test('the plan is changed in place and a stakeholder only reads it', async ({
     await context.close();
   }
 
-  // Someone who is not on it does not find it.
   const outsider = await createPerson(request);
   const hidden = await request.get(`/api/projects/${projectId}`, { headers: outsider.headers });
   expect(hidden.status()).toBe(404);
@@ -197,7 +176,6 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   expect(created.status(), await created.text()).toBe(201);
   const { projectId } = await created.json();
 
-  // The project manager names the sponsor, writes the charter and sends it.
   await page.goto(`/projects/${projectId}?tab=charter`);
   await hydrated(page);
   const main = page.getByRole('main');
@@ -232,11 +210,10 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(charter.getByText('Draft', { exact: true })).toBeVisible();
   await main.getByRole('button', { name: `Send to Grace ${tag}` }).click();
   await expect(charter.getByText(`Waiting for Grace ${tag}`)).toBeVisible();
-  // The manager is not a sponsor: theirs is only to approve on the sponsor's behalf.
+
   await expect(main.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   await expect(main.getByRole('button', { name: 'Approve on their behalf' })).toBeVisible();
 
-  // They hand the deliverable in; signing it off is not theirs.
   await main.getByRole('link', { name: 'Plan', exact: true }).click();
   await main.getByRole('link', { name: 'Welcome emails' }).click();
   await expect(page).toHaveURL(/\/deliverables\/[0-9a-f-]{36}$/);
@@ -247,7 +224,6 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(step.getByRole('button', { name: 'Sign off' })).toHaveCount(0);
   const deliverableUrl = page.url();
 
-  // The product owner, who is also the sponsor, finds both waiting on her.
   const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
   await signIn(context, grace);
   try {
@@ -263,7 +239,6 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
     expect(headlines).toContain('sent you the charter');
     expect(headlines).toContain('handed in “Welcome emails”');
 
-    // She reads what the manager sealed, and says yes.
     await view.getByRole('link', { name: 'Charter', exact: true }).click();
     await hydrated(hers);
     await expect(view.getByText('New clients get lost in email.')).toBeVisible();
@@ -273,7 +248,6 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
     ).toBeVisible();
     await expect(view.getByText('Version 1 approved')).toBeVisible();
 
-    // The deliverable goes back with a note.
     await hers.goto(deliverableUrl);
     await hydrated(hers);
     const herStep = view.getByRole('region', { name: 'Sign-off' });
@@ -283,14 +257,12 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
     await note.getByRole('button', { name: 'Send back' }).click();
     await expect(herStep.getByRole('heading')).toHaveText(`Sent back by Grace ${tag}`);
 
-    // The manager reads the note she sealed, and hands it in again.
     await page.reload();
     await hydrated(page);
     await expect(step.getByText('Email 4 mentions billing.')).toBeVisible();
     await step.getByRole('button', { name: 'Hand in again' }).click();
     await expect(step.getByRole('heading')).toHaveText(`Waiting for Grace ${tag} to sign off`);
 
-    // Signed off: done on the plan.
     await hers.reload();
     await hydrated(hers);
     await herStep.getByRole('button', { name: 'Sign off' }).click();
@@ -302,7 +274,7 @@ test('a charter is approved by its sponsor and a deliverable signed off by the p
   await expect(
     main.getByRole('listitem', { name: 'Welcome emails' }).getByText('Done', { exact: true })
   ).toBeVisible();
-  // The charter is now in force for the manager too.
+
   await main.getByRole('link', { name: 'Charter', exact: true }).click();
   await expect(
     main.getByRole('region', { name: 'Project charter' }).getByText('Approved', { exact: true })
@@ -343,7 +315,6 @@ test('a charter that needs every sponsor waits for them, or for the manager on t
   const sent = await page.request.patch(`${base}/charter/${charterId}`, { data: { step: 'send' } });
   expect(sent.status()).toBe(200);
 
-  // One of the two says yes: not enough under this project's rule.
   const yes = await request.patch(`${base}/charter/${charterId}`, {
     headers: grace.headers,
     data: { step: 'approve' },
@@ -361,7 +332,6 @@ test('a charter that needs every sponsor waits for them, or for the manager on t
     'every sponsor says yes'
   );
 
-  // Alan does not use the app: the manager approves on his behalf, and it says so.
   await next.getByRole('button', { name: 'Approve on their behalf' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Approve' }).click();
   const charter = main.getByRole('region', { name: 'Project charter' });
@@ -399,7 +369,6 @@ test.describe('a bot on a project', () => {
     });
     expect(mine.status(), await mine.text()).toBe(200);
 
-    // The bot's model: hand the deliverable in with a project tool, then answer with the work.
     const modelId = await addStubModel(page.request, tag);
     const botName = `Writer ${tag}`;
     const draft = `A first draft of the welcome email, ${tag}.`;
@@ -422,7 +391,6 @@ test.describe('a bot on a project', () => {
     });
 
     try {
-      // Bring the bot in from the People tab, saying what it is there for.
       await page.goto(`/projects/${projectId}?tab=people`);
       await hydrated(page);
       const main = page.getByRole('main');
@@ -443,7 +411,6 @@ test.describe('a bot on a project', () => {
       await expect(main.getByText('2 people, 1 bot')).toBeVisible();
       await reviewShot(page, { path: testInfo.outputPath('bot-people.png'), fullPage: true });
 
-      // Hand the deliverable to it: it starts by itself, does the work and hands it in.
       await page.goto(`/projects/${projectId}/deliverables/${deliverableId}`);
       await hydrated(page);
       const handed = page.waitForRequest(
@@ -452,19 +419,18 @@ test.describe('a bot on a project', () => {
       await main.getByLabel('Bot doing this work').selectOption({ label: botName });
       expect((await handed).postDataJSON()).toEqual({ helper: agentId });
       const work = main.getByRole('region', { name: 'Work so far' });
-      // The bot's run is a model's turn on the in-process worker.
+      // why: the bot's run is a model's turn on the in-process worker.
       await expect(work.getByText(draft)).toBeVisible({ timeout: 60_000 });
       await expect(work.getByRole('link', { name: 'See how it worked' })).toBeVisible();
       await page.reload();
       await hydrated(page);
-      // It is the bot that handed it in; signing off is still a person's.
+
       await expect(main.getByRole('region', { name: 'Sign-off' }).getByRole('heading')).toHaveText(
         'Ready for you to sign off'
       );
       await expect(work.getByText(draft)).toBeVisible();
       await reviewShot(page, { path: testInfo.outputPath('bot-work.png'), fullPage: true });
 
-      // A teammate reads the work, and is not offered the bot.
       const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
       try {
         await signIn(context, grace);
@@ -524,7 +490,6 @@ test.describe('asking about a project', () => {
       });
       expect(chosen.status()).toBe(200);
 
-      // The stakeholder asks; the assistant has the one thing it may do for them.
       await hers.goto(`/projects/${projectId}?tab=ask`);
       await hydrated(hers);
       const hersMain = hers.getByRole('main');
@@ -546,16 +511,15 @@ test.describe('asking about a project', () => {
       await hersMain.getByRole('button', { name: 'Ask', exact: true }).click();
       expect((await started).postDataJSON()).toEqual({ projectId, temporary: false });
       await hers.waitForURL(/\/chat\/[0-9a-f-]+$/);
-      // The request is hers to send: the assistant asks before it goes.
+
       await expect(hers.getByText('The assistant wants to send request.')).toBeVisible({
         timeout: 60_000,
       });
       await hers.getByRole('button', { name: 'Allow once' }).click();
-      // A model's turn on the in-process worker.
+      // why: a model's turn on the in-process worker.
       await expect(hers.getByRole('main').getByText(reply)).toBeVisible({ timeout: 60_000 });
       const chatId = hers.url().split('/').pop() ?? '';
 
-      // A quick question leaves nothing for anyone else.
       const quick = await hers.request.post('/api/chat/chats', {
         data: { projectId, temporary: true },
       });
@@ -568,7 +532,6 @@ test.describe('asking about a project', () => {
       );
       expect(asked.ok(), await asked.text()).toBe(true);
 
-      // She cannot answer her own request, and sees it waiting.
       await hers.goto(`/projects/${projectId}?tab=requests`);
       await hydrated(hers);
       const hersRequests = hers.getByRole('main').getByRole('region', { name: 'Requests' });
@@ -576,7 +539,6 @@ test.describe('asking about a project', () => {
       await expect(hersRequests.getByText('Waiting for an answer')).toBeVisible();
       await expect(hersRequests.getByRole('button', { name: 'Take it on' })).toHaveCount(0);
 
-      // The manager reads the kept conversation, not the quick question.
       await page.goto(`/projects/${projectId}?tab=ask`);
       await hydrated(page);
       const main = page.getByRole('main');
@@ -587,7 +549,6 @@ test.describe('asking about a project', () => {
       await page.waitForURL(new RegExp(`/chat/${chatId}$`));
       await expect(page.getByRole('main').getByText(reply)).toBeVisible();
 
-      // And takes the request on: it becomes a deliverable in the plan.
       await page.goto(`/projects/${projectId}?tab=requests`);
       await hydrated(page);
       const requests = main.getByRole('region', { name: 'Requests' });
@@ -606,7 +567,6 @@ test.describe('asking about a project', () => {
       await requests.getByRole('link', { name: 'See the deliverable' }).click();
       await expect(page.getByRole('heading', { name: wanted })).toBeVisible();
 
-      // A file the manager adds is the whole project's to open; a stakeholder cannot remove it.
       await page.goto(`/projects/${projectId}?tab=files`);
       await hydrated(page);
       const files = main.getByRole('region', { name: 'Files' });
@@ -664,9 +624,9 @@ test.describe('a project’s updates', () => {
     const next = main.getByRole('region', { name: 'Next update' });
     const updates = main.getByRole('region', { name: 'Updates', exact: true });
     await expect(updates.getByText('No update has been posted yet.')).toBeVisible();
-    // The draft's words are the plain facts, which name what comes next, or
-    // the organization's model's: the stand-in's one reply, when a spec that
-    // needs a default model has left it on (support/digests.ts).
+    // why: the draft's words are either the plain facts, which name what comes
+    // next, or the organization's model's: the stand-in's one reply, when a spec
+    // that needs a default model has left it on (support/digests.ts).
     await next.getByRole('button', { name: 'Draft this week’s update' }).click();
     const box = next.getByLabel('Draft update');
     await expect(box).toHaveValue(new RegExp(`Design signed off|${LLM_STUB_REPLY}`), {
@@ -674,7 +634,6 @@ test.describe('a project’s updates', () => {
     });
     await reviewShot(page, { path: testInfo.outputPath('update-draft.png'), fullPage: true });
 
-    // Nobody else sees a draft.
     const context = await browser.newContext({ baseURL: APP_BASE_URL, reducedMotion: 'reduce' });
     try {
       await signIn(context, hedy);
@@ -689,7 +648,6 @@ test.describe('a project’s updates', () => {
       });
       expect(refusedDraft.status()).toBe(403);
 
-      // The manager says it in their own words and posts it.
       await box.fill(note);
       const posting = page.waitForRequest(
         (sent) => sent.method() === 'PATCH' && sent.url().includes('/updates/')
@@ -700,7 +658,6 @@ test.describe('a project’s updates', () => {
       await expect(next.getByRole('button', { name: 'Draft this week’s update' })).toBeVisible();
       await reviewShot(page, { path: testInfo.outputPath('update-posted.png'), fullPage: true });
 
-      // Everyone on the project reads it, on the tab and on the Overview.
       await hers.goto(`/projects/${projectId}`);
       await hydrated(hers);
       await expect(hersMain.getByText('Latest update')).toBeVisible();
@@ -717,7 +674,7 @@ test.describe('a project’s updates', () => {
 });
 
 test.describe('a deliverable’s tickets', () => {
-  // Registering the organization's Jira app is an operator's.
+  // why: registering the organization's Jira app is an operator's.
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
   test('a deliverable is tied to its tickets, which show as Jira has them to whoever can read them', async ({
@@ -752,7 +709,6 @@ test.describe('a deliverable’s tickets', () => {
     ).toBeVisible();
     await expect(add).toBeDisabled();
 
-    // A key typed in lower case goes out as the ticket's key, and Jira's answer is drawn.
     await box.fill('eng-789');
     const sent = page.waitForRequest(
       (call) => call.method() === 'POST' && call.url().endsWith('/tickets')
@@ -768,7 +724,6 @@ test.describe('a deliverable’s tickets', () => {
     );
     await expect(box).toHaveValue('');
 
-    // A Service Management ticket by its pasted link, and one Jira will not show.
     await box.fill('https://acme.atlassian.net/servicedesk/customer/portal/3/HELP-12');
     await add.click();
     await expect(
@@ -783,14 +738,12 @@ test.describe('a deliverable’s tickets', () => {
 
     await reviewShot(page, { path: testInfo.outputPath('tickets.png'), fullPage: true });
 
-    // The plan names them beside the deliverable.
     await page.goto(`/projects/${projectId}?tab=plan`);
     const row = page.getByRole('main').getByRole('listitem', { name: 'Safari sign-in' });
     await expect(row.getByText('ENG-789')).toBeVisible();
     await expect(row.getByText('HELP-12')).toBeVisible();
     await reviewShot(page, { path: testInfo.outputPath('tickets-plan.png'), fullPage: true });
 
-    // A stakeholder with no Jira sees which tickets, not what they say, and ties none.
     const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
     await signIn(context, stakeholder);
     try {
@@ -830,13 +783,12 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
   await expect(main.getByRole('heading', { name: `Phone ${tag}`, level: 1 })).toBeVisible();
   await expect(main.getByRole('listitem', { name: 'Welcome emails' })).toBeVisible();
   await expect(main.getByText('Not started').first()).toBeVisible();
-  // Nothing runs off the side of the screen.
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
   expect(overflow).toBeLessThanOrEqual(0);
 
-  // The tabs that do not fit wait under More, and one opened from there joins the row.
   const tabs = main.getByRole('navigation', { name: 'Project' });
   await expect(tabs.getByRole('link', { name: 'Plan', exact: true })).toHaveAttribute(
     'aria-current',
@@ -851,7 +803,7 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
     'aria-current',
     'page'
   );
-  // Every tab in the row is whole, none cut off at its end.
+
   const cut = await tabs.evaluate((row) => {
     const end = row.getBoundingClientRect().right;
     return Array.from(row.children).filter((tab) => tab.getBoundingClientRect().right > end + 0.5)
@@ -861,7 +813,7 @@ test('the plan fits a phone', async ({ page, person: _person }, testInfo) => {
 });
 
 test.describe('a project’s SharePoint folder', () => {
-  // Registering the organization's Microsoft app is an operator's.
+  // why: registering the organization's Microsoft app is an operator's.
   test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
   test('the manager chooses a SharePoint folder: the files from before move there, and new ones go there', async ({
@@ -885,7 +837,8 @@ test.describe('a project’s SharePoint folder', () => {
     await registerMicrosoft(page.request);
     await addConnectors(page.request, ['microsoft']);
     await connectThrough(page, '/api/microsoft/authorize');
-    // Summaries on and the stand-in the organization's model, for a file's details.
+    // why: a file's details need summaries on and the stand-in as the
+    // organization's model.
     await digestsReady(request);
 
     await page.goto(`/projects/${projectId}?tab=files`);
@@ -893,7 +846,6 @@ test.describe('a project’s SharePoint folder', () => {
     const files = page.getByRole('main').getByRole('region', { name: 'Files' });
     await expect(files.getByText('Files are kept in Renkei.')).toBeVisible();
 
-    // A file added before there is a folder is kept in Renkei.
     await files.getByLabel('File to add').setInputFiles({
       name: `early-${tag}.txt`,
       mimeType: 'text/plain',
@@ -903,7 +855,6 @@ test.describe('a project’s SharePoint folder', () => {
     const inRenkei = (await early.getAttribute('href')) ?? '';
     expect(inRenkei).toMatch(/^\/api\/chat\/attachments\//);
 
-    // Site, library, folder: each step lists what SharePoint shows this person.
     await files.getByRole('button', { name: 'Keep files in SharePoint' }).click();
     const picker = page.getByRole('dialog', { name: 'Keep files in SharePoint' });
     const keep = picker.getByRole('button', { name: 'Keep files here' });
@@ -911,7 +862,7 @@ test.describe('a project’s SharePoint folder', () => {
     await picker.getByRole('button', { name: 'Intranet' }).click();
     await picker.getByRole('button', { name: 'Documents' }).click();
     await expect(keep).toBeEnabled();
-    // Of the library's top, only its folders are offered.
+
     await expect(picker.getByText('Handbook.docx')).toHaveCount(0);
     await picker.getByRole('button', { name: 'Projects' }).click();
     await expect(picker.getByText('No folders in here.')).toBeVisible();
@@ -929,8 +880,6 @@ test.describe('a project’s SharePoint folder', () => {
       files.getByText('New files go to SharePoint: Intranet › Documents › Projects.')
     ).toBeVisible();
 
-    // The file from before follows by itself: the project links to it in
-    // SharePoint, and Renkei no longer has it.
     await expect(early).toHaveAttribute(
       'href',
       `https://contoso.sharepoint.com/sites/intranet/Shared%20Documents/Projects/early-${tag}.txt`,
@@ -939,7 +888,6 @@ test.describe('a project’s SharePoint folder', () => {
     await expect(files.getByText('still in Renkei')).toHaveCount(0);
     expect((await page.request.get(inRenkei)).status()).toBe(404);
 
-    // A file added now is SharePoint's: the project links to it there.
     const sent = page.waitForRequest(
       (call) => call.method() === 'PUT' && call.url().includes('/files/upload')
     );
@@ -962,8 +910,6 @@ test.describe('a project’s SharePoint folder', () => {
     ).toBeVisible();
     await reviewShot(page, { path: testInfo.outputPath('files-sharepoint.png'), fullPage: true });
 
-    // The organization's model says what a file added to SharePoint is
-    // about: kept on the project, and written to the library's columns.
     const details = {
       title: `Onboarding contract ${tag}`,
       summary: 'The contract for the client onboarding portal.',
@@ -972,7 +918,7 @@ test.describe('a project’s SharePoint folder', () => {
         { name: 'DocType', value: 'contract' },
         { name: 'Client', value: 'Acme Ltd' },
         { name: 'ReviewDate', value: '2027-03-12' },
-        // Not a column the model may fill, and not a type the library offers.
+        // why: not a column the model may fill, and not a type the library offers.
         { name: 'Owner', value: 'Ada Lovelace' },
       ],
     };
@@ -1007,7 +953,6 @@ test.describe('a project’s SharePoint folder', () => {
     });
     await reviewShot(page, { path: testInfo.outputPath('files-details.png'), fullPage: true });
 
-    // A person corrects it: the project keeps their words, and the title goes to SharePoint.
     await contract.getByRole('button', { name: `Details of contract-${tag}.md` }).click();
     const form = page.getByRole('dialog', { name: 'File details' });
     await expect(form.getByLabel('Tags')).toHaveValue('contract, onboarding');
@@ -1028,7 +973,6 @@ test.describe('a project’s SharePoint folder', () => {
       DocType: 'Contract',
     });
 
-    // A contributor sees where the files are kept, and does not choose it.
     const context = await browser.newContext({ reducedMotion: 'reduce', baseURL: APP_BASE_URL });
     await signIn(context, contributor);
     try {
@@ -1046,7 +990,6 @@ test.describe('a project’s SharePoint folder', () => {
       await context.close();
     }
 
-    // Taking the file off the project, then going back to Renkei for new files.
     await files.getByRole('button', { name: `Remove brief-${tag}.txt` }).click();
     await expect(link).toHaveCount(0);
     await files.getByRole('button', { name: 'Keep new files in Renkei' }).click();

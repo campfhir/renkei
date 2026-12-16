@@ -1,11 +1,7 @@
 /**
- * The authorization endpoint's PKCE refusals (GET /api/mcp/oauth/authorize),
- * on a test database: a request without an S256 challenge never reaches
- * the consent page — the client is sent back to its own registered
- * redirect URI with `invalid_request`, its state, and no code — and no
- * consent request is recorded to answer later. oauth-consent.spec.ts
- * checked this through a signed-in browser before; route.db.test.ts runs
- * the whole consent step against Postgres when DATABASE_URL is set.
+ * why: oauth-consent.spec.ts checked these PKCE refusals through a signed-in
+ * browser before; route.db.test.ts runs the whole consent step against Postgres
+ * when DATABASE_URL is set.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -29,7 +25,8 @@ const challenge = computeS256(randomBytes(32).toString('base64url'));
 useTestDataStore();
 
 beforeEach(async () => {
-  // The browser's session is a row of its own: a consent request is recorded against it.
+  // invariant: the browser's session is a row of its own; a consent request is
+  // recorded against it.
   const session = { id: randomUUID(), subject: 'person@example.com', roles: ['renkei-user'] };
   await getDataStore().sessions.create({ ...session, expiresAt: new Date(Date.now() + 3_600_000) });
   mockSession.mockResolvedValue(session);

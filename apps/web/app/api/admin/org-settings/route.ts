@@ -1,12 +1,7 @@
 /**
- * The org settings that have no more specific home. Connector switches live
- * on the connectors page, redaction on its own page, run retention on agent
- * oversight — everything else (read-only mode, agent guardrails, token
- * lifetimes, request limits) is read and written here for the settings page.
- *
- * Every numeric setting is clamped to a stated range rather than trusted:
- * these values feed guards (rate limits, chain depth, timeouts), and a guard
- * set to zero or a million by typo is a guard removed.
+ * why: every numeric setting is clamped to a stated range rather than
+ * trusted: these values feed guards (rate limits, chain depth, timeouts), and
+ * a guard set to zero or a million by typo is a guard removed.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,70 +24,76 @@ import { invalidateToolCatalogCache } from '@/lib/mcp-tools/tool-catalog';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** key → [min, max]; the UI states the same ranges. */
+/** invariant: key → [min, max]; the UI states the same ranges. */
 const NUMERIC_BOUNDS = {
   maxJqlResults: [1, 1000],
-  maxAttachmentBytes: [1_048_576, 104_857_600], // 1MB..100MB
-  // 4TB: 50,000 parts of 100MB, the most the store's blocks hold, is a little more.
+  maxAttachmentBytes: [1_048_576, 104_857_600], // invariant: 1MB..100MB
+  // why: 4TB: 50,000 parts of 100MB, the most the store's blocks hold, is a
+  // little more.
   maxUploadBytes: [1_048_576, 4_398_046_511_104],
-  // 0 = no limit on what one person stores; a petabyte is the typo guard.
+  // invariant: 0 = no limit on what one person stores; a petabyte is the typo
+  // guard.
   storageQuotaBytes: [0, 1_125_899_906_842_624],
   massUploadThreshold: [2, 500],
   rateLimitPerUserPerMinute: [1, 10_000],
   accessTokenTtlMinutes: [5, 1_440],
   authorizationCodeTtlSeconds: [30, 600],
   refreshTokenTtlDays: [1, 365],
-  // Floor 15 minutes (below that nobody finishes a form); the ceiling is
+  // why: floor 15 minutes (below that nobody finishes a form); the ceiling is
   // the session's absolute 30-day lifetime, past which the dial is inert.
   sessionIdleTimeoutMinutes: [15, 43_200],
   agentMaxChainDepth: [1, 10],
-  // Active minutes per run (waits on a person excluded).
+  // invariant: active minutes per run (waits on a person excluded).
   agentRunTimeoutMinutes: [1, 120],
-  // Above the 150 default is allowed on purpose; 1000 is the typo guard.
+  // why: above the 150 default is allowed on purpose; 1000 is the typo guard.
   agentRunToolCallBudget: [1, 1_000],
   agentMaxRunsPerDay: [1, 10_000],
-  // Ceiling on how long a staged batch or a question may wait for its owner; 90 days
-  // is the typo guard, 1 the floor (a sub-day org bound would make the
-  // feature useless).
+  // why: the ceiling on how long a staged batch or a question may wait for
+  // its owner. 90 days is the typo guard, 1 the floor (a sub-day org bound
+  // would make the feature useless).
   agentApprovalMaxWaitDays: [1, 90],
-  // Floor 5: the worker's sweep wakes every 5 minutes, so smaller values
+  // why: floor 5: the worker's sweep wakes every 5 minutes, so smaller values
   // would promise a freshness the sweep cannot deliver.
   contentPollMinutes: [5, 1_440],
-  // Floor 15: the worker's sweep wakes every 15 minutes. Unlike content
-  // polling, a shorter interval here buys nothing but rate-limit risk —
-  // this is a repair check, not a sync, and WebEx pushes the real events.
+  // why: floor 15: the worker's sweep wakes every 15 minutes. Unlike content
+  // polling, a shorter interval here buys nothing but rate-limit risk: this
+  // is a repair check, not a sync, and WebEx pushes the real events.
   webexWebhookHealthMinutes: [15, 1_440],
-  // 0 = keep forever; a year of logs is the typo guard on the other end.
+  // invariant: 0 = keep forever.
   logRetentionDays: [0, 3_650],
-  // Floor 1, not 0: "delete instantly" is a footgun with no use case, and
-  // switching notifications OFF is the per-user preference's job, not this
-  // ceiling's. A year is the typo guard.
+  // why: floor 1, not 0: "delete instantly" is a footgun with no use case,
+  // and switching notifications off is the per-user preference's job, not
+  // this ceiling's. A year is the typo guard.
   agentNotificationRetentionDays: [1, 365],
-  // The usage ledgers hold ids, integers, and on failure a step name and a
-  // clipped error — no arguments or results; five years is the typo guard.
+  // why: the usage ledgers hold ids, integers, and on failure a step name and
+  // a clipped error, no arguments or results; five years is the typo guard.
   agentUsageRetentionDays: [1, 1_825],
-  // 0 = keep chats until their owners delete them; ten years is the typo guard.
+  // invariant: 0 = keep chats until their owners delete them; ten years is
+  // the typo guard.
   chatRetentionDays: [0, 3_650],
-  // The optimizer's evidence window. A year is the typo guard; below a
+  // why: the optimizer's evidence window. A year is the typo guard; below a
   // day there is nothing to analyze.
   agentOptimizerWindowDays: [1, 365],
-  // 0 sends every item for keyword extraction; the ceiling is well past
+  // why: 0 sends every item for keyword extraction; the ceiling is well past
   // the 12k chars the extractor shows the model, so a typo cannot turn
   // enrichment into a no-op that looks switched on.
   knowledgeKeywordMinChars: [0, 100_000],
-  // 0 = off (every chat reply notifies, no presence check at all). 300 is
-  // the typo guard — past a few minutes "recently streamed to this chat"
-  // stops meaning anything the check is for.
+  // invariant: 0 = off (every chat reply notifies, no presence check at all).
+  //
+  // why: 300 is the typo guard: past a few minutes "recently streamed to this
+  // chat" stops meaning anything the check is for.
   chatReplyPresenceWindowSeconds: [0, 300],
-  // Per-checkout size limit on the sandbox: 1GB floor (a monorepo will not
-  // fit below it), 64GB the typo guard and the most a request may ask for.
+  // why: per-checkout size limit on the sandbox: 1GB floor (a monorepo will
+  // not fit below it), 64GB the typo guard and the most a request may ask
+  // for.
   sandboxWorkspaceMaxBytes: [1_073_741_824, 68_719_476_736],
-  // A Python run's address space and a service container's memory: 64MB
+  // why: a Python run's address space and a service container's memory: 64MB
   // is the least that runs anything, 64GB the typo guard.
   sandboxScriptMemoryBytes: [67_108_864, 68_719_476_736],
   sandboxServiceMemoryBytes: [67_108_864, 68_719_476_736],
   sandboxServicePids: [16, 65_536],
-  // An evicted sandbox's archive: a day at least, ten years the typo guard.
+  // why: an evicted sandbox's archive: a day at least, ten years the typo
+  // guard.
   sandboxArchiveRetentionDays: [1, 3_650],
 } as const;
 
@@ -144,7 +145,7 @@ const BOOLEAN_KEYS = [
   'sandboxWorkspacesDebug',
 ] as const;
 
-/** The organization's name: one line, long enough for any registered name. */
+/** why: one line, long enough for any registered name. */
 const ORGANIZATION_NAME_MAX_CHARS = 80;
 
 type EditableKey =
@@ -311,7 +312,8 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     if (typeof value !== 'string') {
       return NextResponse.json({ error: 'codePreviewHost must be a host name' }, { status: 400 });
     }
-    // Empty turns it off; otherwise a host name that is not the app's own.
+    // invariant: empty turns it off; otherwise a host name that is not the
+    // app's own.
     const parsed = parsePreviewHost(value, getPublicBaseUrl());
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 });
     if (parsed.host !== before.codePreviewHost) {
@@ -372,13 +374,13 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
       actorSubject: access.subject,
       action: 'settings.updated',
       targetKind: 'settings',
-      // Which knobs and both values: settings are config, not content, and
-      // "who set read-only, and when" is precisely an audit question.
+      // why: which knobs and both values: settings are config, not content,
+      // and "who set read-only, and when" is precisely an audit question.
       details: { changed },
     });
-    // readOnly is the one editable setting here the tool catalog reads (the
-    // scope gate strips mutating tools org-wide); every other key is inert
-    // to it, so only invalidate when it actually moved.
+    // why: readOnly is the one editable setting here the tool catalog reads
+    // (the scope gate strips mutating tools org-wide); every other key is
+    // inert to it, so only invalidate when it actually moved.
     if ('readOnly' in changed) invalidateToolCatalogCache();
   }
 

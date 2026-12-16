@@ -11,7 +11,6 @@ import ChatArchiveForm from '../chat-archive-form';
 import DefaultToolsForm from '../default-tools-form';
 import { chatToolOptions } from '../tool-options';
 
-/** Preferences › Chats: archiving old chats, and the tools a new chat starts with. */
 export default async function ChatsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/chats`));

@@ -1,24 +1,17 @@
 'use client';
 
 /**
- * `#` in a code space's composer completes a path in the repository
- * (the rules: path-autocomplete.model.ts). Typing `#` opens a small list over (or, when the box is near the top
- * of the window, under) the box; what is typed after it narrows the
- * list, each row showing where the typed text falls in its path; ↑↓
- * move, Enter or Tab take the row (after `#123`, an issue's number, only
- * Tab does, and Enter sends), Escape puts the list away until the next
- * `#`. Taking a row leaves `#path ` in the box, in quotes when the path
- * has a space in it — the model reads
- * it as any mention, and the chat's code tools know the path.
+ * invariant: taking a row leaves `#path ` in the box, which the model reads
+ * as any mention; the chat's code tools know the path.
  *
- * The paths come from `…/code/spaces/[id]/chats/[chatId]/find?q=`
- * (the checkout's own files once there is a checkout, the repository's
- * top level from its git host before that), asked for a beat after the
- * last keystroke and answered in order — an older answer never
- * overwrites a newer one. The list is portalled to <body> and placed
- * with `position: fixed` (lib/floating.ts): it sits above the box
- * when there is room there, which at the bottom of a chat there is,
- * and below it otherwise.
+ * invariant: the paths are asked for a beat after the last keystroke and
+ * answered in order, so an older answer never overwrites a newer one. They
+ * are the checkout's own files once there is a checkout, and the
+ * repository's top level from its git host before that.
+ *
+ * why: the list is portalled to <body> and placed with `position: fixed`
+ * (lib/floating.ts). It sits above the box when there is room there, which
+ * at the bottom of a chat there is, and below it otherwise.
  */
 
 import {
@@ -67,11 +60,11 @@ export function usePathCompletions({
   open: boolean;
   listboxId: string;
   activeId: string | undefined;
-  /** The list, rendered beside the textarea (it portals itself). */
+  /** invariant: rendered beside the textarea; the list portals itself. */
   overlay: ReactNode;
-  /** True when the key was the list's — the caller does nothing more with it. */
+  /** invariant: true when the key was the list's, and the caller does nothing more with it. */
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => boolean;
-  /** The caret moved without the text changing (a click, an arrow): look again. */
+  /** why: the caret can move without the text changing (a click, an arrow), and the list must look again. */
   refresh: () => void;
 } {
   const listboxId = useId();
@@ -80,13 +73,13 @@ export function usePathCompletions({
   const [truncated, setTruncated] = useState(false);
   const [loading, setLoading] = useState(false);
   const [active, setActive] = useState(0);
-  /** The `#` Escape put away: nothing shows for it until the caret leaves it. */
+  /** invariant: the `#` Escape put away. Nothing shows for it until the caret leaves it. */
   const [dismissedStart, setDismissedStart] = useState<number | null>(null);
   const boxRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState<number | null>(null);
   const requests = useRef(0);
   const caretAfter = useRef<number | null>(null);
-  /** Where the pointer last was: a row goes active when the pointer moves onto it, not when the list opens under an idle pointer. */
+  /** why: a row goes active when the pointer moves onto it, not when the list opens under an idle pointer. */
   const pointer = useRef<{ x: number; y: number } | null>(null);
 
   const detect = useCallback(() => {
@@ -114,7 +107,7 @@ export function usePathCompletions({
     if (dismissedStart !== null) setDismissedStart(null);
   }, [mention, dismissedStart]);
 
-  // Ask a beat after the last keystroke; keep only the newest answer.
+  // invariant: asked a beat after the last keystroke; only the newest answer is kept.
   useEffect(() => {
     if (!mention || !scope) {
       setItems([]);
@@ -151,7 +144,6 @@ export function usePathCompletions({
     return () => window.removeEventListener('resize', measure);
   }, [open, textareaRef]);
 
-  // After a pick the caret goes right after the inserted path.
   useEffect(() => {
     if (caretAfter.current === null) return;
     const element = textareaRef.current;
@@ -216,7 +208,7 @@ export function usePathCompletions({
               position: 'fixed',
               top: box?.top ?? 0,
               left: box?.left ?? 0,
-              // Never past the room beside the box — above an iOS keyboard, little.
+              // why: never past the room beside the box, which above an iOS keyboard is little.
               maxHeight: box ? `min(16rem, ${box.maxHeight}px)` : undefined,
               width: width ?? undefined,
               visibility: box ? 'visible' : 'hidden',
@@ -243,10 +235,10 @@ export function usePathCompletions({
                     id={optionId(index)}
                     role="option"
                     aria-selected={isActive}
-                    // mousedown would take the focus (and the caret) from the box.
+                    // vendor: mousedown would take the focus (and the caret) from the box.
                     onMouseDown={(event) => event.preventDefault()}
                     onMouseMove={(event) => {
-                      // Chrome replays a move when the list appears under
+                      // vendor: Chrome replays a move when the list appears under
                       // a resting pointer; only a pointer that moved picks.
                       const last = pointer.current;
                       pointer.current = { x: event.clientX, y: event.clientY };

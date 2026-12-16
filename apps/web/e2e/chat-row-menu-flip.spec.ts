@@ -1,13 +1,11 @@
 /**
- * A sidebar chat row's "⋯" menu opens above its row when there is no room
- * below it. The sidebar is pinned to the bottom of the window, so a menu
- * that opened downward past that edge only grew the sidebar's scroll area
- * instead of showing. The window is made just tall enough for the row's
- * button, so the menu has to flip.
+ * why: the sidebar is pinned to the bottom of the window, so a menu that opened
+ * downward past that edge only grew the sidebar's scroll area instead of
+ * showing. The window is made just tall enough for the row's button, so the
+ * menu has to flip.
  *
- * The chats are the person's own, each asked one question through the
- * chat routes (the sidebar lists only chats with a message in them),
- * answered by the stand-in model.
+ * why: each chat is asked one question, because the sidebar lists only chats
+ * with a message in them.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -16,10 +14,11 @@ import { addStubModel, removeModel } from './support/stub-model';
 import { createChat, send } from './support/chat';
 import { SCREENS } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
-// Enough rows that the column scrolls, so one can be brought into view at its end.
+// why: enough rows that the column scrolls, so one can be brought into view at
+// its end.
 const ROWS = 14;
 
 test('a row menu opens above its row when there is no room below', async ({
@@ -36,7 +35,7 @@ test('a row menu opens above its row when there is no room below', async ({
     { length: ROWS },
     (_, index) => `${prefix} ${String(index + 1).padStart(2, '0')}`
   );
-  // The first asked: the oldest, at the bottom of the list.
+  // why: the first asked is the oldest, at the bottom of the list.
   const target = titles[0];
   const modelId = await addStubModel(page.request, tag);
   try {
@@ -47,8 +46,8 @@ test('a row menu opens above its row when there is no room below', async ({
     }
 
     await page.setViewportSize({ width: 1280, height: 480 });
-    // The newest chat itself, not /chat: that streams its loading shell and
-    // then redirects in the browser after goto has returned, and a call
+    // why: the newest chat itself, not /chat. That streams its loading shell
+    // and then redirects in the browser after goto has returned, and a call
     // made before the second document lands is destroyed under it.
     await page.goto(`/chat/${newest}`);
     const list = page.getByRole('navigation', { name: 'Chats' });
@@ -58,8 +57,8 @@ test('a row menu opens above its row when there is no room below', async ({
 
     const actions = row.locator('..').getByRole('button', { name: 'Chat actions' });
     await row.hover();
-    // Shrink the window to a few pixels below the row's button: the menu
-    // needs far more room than that, so it has to open above the row.
+    // why: a few pixels below the row's button is far less room than the menu
+    // needs, so it has to open above the row.
     const button = await actions.boundingBox();
     if (!button) throw new Error('The row has no actions button on screen.');
     await page.setViewportSize({
@@ -67,7 +66,7 @@ test('a row menu opens above its row when there is no room below', async ({
       height: Math.ceil(button.y + button.height) + 40,
     });
 
-    // The click can land before the page has hydrated and attached its
+    // why: the click can land before the page has hydrated and attached its
     // handlers, so it is retried until the menu is open.
     const rename = page.getByRole('button', { name: 'Rename', exact: true });
     await expect(async () => {
@@ -80,7 +79,7 @@ test('a row menu opens above its row when there is no room below', async ({
     const menu = await panel.boundingBox();
     const trigger = await actions.boundingBox();
     if (!menu || !trigger || !viewport) throw new Error('The menu is not on screen.');
-    // Inside the window, and wholly above the button that opened it.
+
     expect(menu.y).toBeGreaterThanOrEqual(0);
     expect(menu.y + menu.height).toBeLessThanOrEqual(viewport.height);
     expect(menu.y + menu.height).toBeLessThanOrEqual(trigger.y);
@@ -92,7 +91,6 @@ test('a row menu opens above its row when there is no room below', async ({
       });
     }
 
-    // The menu still works from its flipped place: Rename opens its dialog.
     await rename.click();
     await expect(page.getByRole('dialog', { name: 'Rename chat' })).toBeVisible();
   } finally {

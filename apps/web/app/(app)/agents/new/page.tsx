@@ -1,10 +1,3 @@
-/**
- * "New bot": the short form. A name, the job in plain words, what to
- * watch and who it works with; the instructions and tools are worked out
- * from the job when the form is sent (new-bot-form.tsx). The builder with
- * every setting is one link away, at /agents/new/full.
- */
-
 import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -25,7 +18,7 @@ export default async function NewAgentPage(): Promise<React.ReactNode> {
     listAvailableTools(session.subject),
     listAgents(session.subject),
   ]);
-  // A connector's tools are in the person's list only while it is on for
+  // why: a connector's tools are in the person's list only while it is on for
   // them and connected: that is how the form knows what can be watched.
   const connectors = [
     ...new Set(tools.flatMap((tool) => (tool.connector ? [tool.connector] : []))),

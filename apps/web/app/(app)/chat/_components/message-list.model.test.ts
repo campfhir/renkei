@@ -1,14 +1,3 @@
-/**
- * How a chat thread reads (message-list.model.ts): which rows make a
- * turn, what each tool call says in which state, what a run of work folds
- * into, what the sub-agent, milestone and permission cards show, and what
- * a reply's Copy offers. The thread's specs (chat-copy, host-tool-cards,
- * chat-subagent, code-subagent, chat-title, chat-permission) used to press
- * through these in a browser; what Copy puts on the clipboard is
- * lib/chat/copy-text.test.ts's, and what segment() lifts out of a fold is
- * lib/chat/segment.test.ts's.
- */
-
 import type { SubagentProgress } from '@/lib/chat/stream-events';
 import { segment, type Segment, type ToolResult } from '@/lib/chat/segment';
 import type { AttachmentView, ChatBlock, ChatMessageView, TurnView } from '@/lib/chat/views';
@@ -165,16 +154,15 @@ describe('the thread', () => {
       row('p1', 'prompt', [text('Ship it.')]),
       row('a1', 'assistant', [text('On it.'), use('t1', 'code_run')]),
     ];
-    // At the bottom: nothing to offer.
+
     expect(jumpOffer(before, null)).toBe('none');
-    // They scroll up with one passage written: the way back is to the end.
+
     const leftAt = replyTextCount(before);
     expect(leftAt).toBe(1);
     expect(jumpOffer(before, leftAt)).toBe('latest');
     expect(jumpAnchor(before, leftAt)).toBeNull();
     expect(jumpLabel('latest')).toBe('Jump to latest');
 
-    // Tool calls, a thought and an empty block are not a message: still the end.
     const working = [
       ...before,
       row('a2', 'assistant', [
@@ -185,7 +173,6 @@ describe('the thread', () => {
     ];
     expect(jumpOffer(working, leftAt)).toBe('latest');
 
-    // The agent writes: the press goes to the top of the first passage they have not seen.
     const written = [
       ...working,
       row('a3', 'assistant', [text('The build is green.')]),
@@ -194,7 +181,7 @@ describe('the thread', () => {
     expect(jumpOffer(written, leftAt)).toBe('message');
     expect(jumpAnchor(written, leftAt)).toBe(1);
     expect(jumpLabel('message')).toBe('Jump to the new message');
-    // Shown it, and still short of the end: the end is what is left to offer.
+
     expect(jumpOffer(written, replyTextCount(written))).toBe('latest');
   });
 
@@ -269,7 +256,7 @@ describe('a tool call’s state', () => {
     expect(cardState(call('d1', 'chat_delegate'), { ...quiet, streaming: true, inFlight })).toBe(
       'pending'
     );
-    // Once the turn stops streaming, the same unanswered call failed.
+
     expect(cardState(call('d1', 'chat_delegate'), { ...quiet, streaming: false, inFlight })).toBe(
       'failed'
     );
@@ -346,7 +333,7 @@ describe('a tool call’s line', () => {
       verb: 'Moved ',
       label: 'a.ts → lib/a.ts',
     });
-    // The input has not arrived yet (the call is still streaming): the act, on "a file".
+
     expect(callLine('code_edit_file', 'pending', {})).toEqual({
       kind: 'sentence',
       text: 'Editing a file',
@@ -384,14 +371,14 @@ describe('a tool call’s line', () => {
     expect(callSubject('space_memory_remember', { note: 'Sprints close on Fridays' })).toBe(
       'Sprints close on Fridays'
     );
-    // Nothing telling in the input: the name alone.
+
     expect(callLine('jira_list_projects', 'done', { maxResults: 20 })).toEqual({
       kind: 'verb',
       verb: '',
       label: toolLabel('jira_list_projects'),
     });
     expect(callSubject('x', null)).toBeNull();
-    // A long one is cut to a line.
+
     const long = callSubject('web_fetch', { url: `https://example.com/${'a'.repeat(200)}` }) ?? '';
     expect(long).toHaveLength(80);
     expect(long.endsWith('…')).toBe(true);
@@ -470,7 +457,7 @@ describe('a run of work, folded', () => {
     );
     expect(words.size).toBeGreaterThan(3);
     for (const word of words) expect(THINKING_WORDS).toContain(word);
-    // A call under way still names the call, never a thinking word.
+
     expect(
       workFoldView([call('c1', 'chat_rename')], {
         ...context,
@@ -606,9 +593,9 @@ describe('a reply’s ending and its actions', () => {
     ];
     const artifacts = [file('pic', 'r1'), file('other', 'elsewhere')];
     const rows = resultRowsById(messages);
-    // No image card: the file shows under the reply.
+
     expect(inlineArtifacts(messages, [], artifacts, rows).map((a) => a.id)).toEqual(['pic']);
-    // The image card drew it: not twice.
+
     const image: Segment = {
       kind: 'image',
       step: call('i1', 'chat_generate_image', {}, { content: 'ok' }),
@@ -781,7 +768,7 @@ describe('the helper bot card', () => {
     expect(ended('completed')).toBe('Background helper bot finished');
     expect(ended('failed')).toBe('Background helper bot failed');
     expect(ended('interrupted')).toBe('Background helper bot stopped');
-    // A task named by its id, not its number, is not spelt out.
+
     expect(
       subagentCardView(
         delegate({ task: 'Go', task_id: '0f2c-id', background: true }, { content: 'Started.' }),
@@ -818,7 +805,7 @@ describe('the helper bot card', () => {
       transcriptLabel: 'Follow Reviewer',
     });
     expect(asked('done').sentence).toBe('Reviewer replied');
-    // Folded, the card leads with what the bot said, not with the run's counts.
+
     const replied = subagentCardView(
       call(
         'd1',
@@ -863,7 +850,7 @@ describe('the helper bot card', () => {
     expect(view.inline).toBe(`${toolLabel('jira_search_issues')} · step 2 of 8 · 4s`);
     expect(view.liveCounts).toBe('2 of 8 model calls · 1 tool call');
     expect(view.lastTool).toBe(toolLabel('jira_search_issues'));
-    // A tool with words of its own says them; before its first call it is starting.
+
     expect(
       subagentCardView(
         delegate({ task: 'Go' }),
@@ -1005,7 +992,7 @@ describe('the permission card', () => {
       'Always allow',
     ]);
     expect(deny.more.map((choice) => choice.label)).toEqual(['Block in this chat', 'Block always']);
-    // One tick here, two everywhere; do-not-enter here, the solid hand everywhere.
+
     expect([...allow.more, ...deny.more].map((choice) => choice.glyph)).toEqual([
       'check',
       'double-check',

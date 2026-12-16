@@ -1,10 +1,8 @@
 /**
- * A local chat's working tree against HEAD, on its owner's machine, as a
- * repository's `…/diff` answers it: one unified diff with per-file counts
- * (`context`, `path`, `stat=1`). `git` false is a folder with no
- * repository: files to edit, nothing to commit. While the machine is away
- * nothing is shown (`available` false), as before a repository is cloned.
- * A single commit (`commit=`) is not shown from here.
+ * invariant: `git` false is a folder with no repository: files to edit,
+ * nothing to commit. While the machine is away nothing is shown (`available`
+ * false), as before a repository is cloned. A single commit (`commit=`) is
+ * not shown from here.
  */
 
 import type { NextRequest } from 'next/server';

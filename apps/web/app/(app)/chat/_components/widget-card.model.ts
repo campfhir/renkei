@@ -1,13 +1,7 @@
 /**
- * The host half of the MCP Apps protocol (SEP-1865) a preview card speaks
- * to its chat (widget-card.tsx), with no frame, no network and no React:
- * given one message the card sent, what the host does about it — the
- * replies it posts back into the frame, and the calls it makes on the
- * card's behalf (the confirm tool, the decision, the model's note, a
- * link, a new height). The component checks the message came from its own
- * frame, carries the effects out in order, and answers a tool call with
- * `toolCallReply` once the server has — and tells the model of a call
- * that failed (`toolCallFailure`). Tested in widget-card.model.test.ts.
+ * security: nothing here checks who sent a message. The component
+ * (widget-card.tsx) checks it came from its own frame before asking what to do
+ * about it.
  */
 
 import { recordOrNull } from '@renkei/guards';
@@ -15,21 +9,23 @@ import type { ChatBlock, WidgetDecisionState } from '@/lib/chat/views';
 
 export type ToolResultBlock = Extract<ChatBlock, { type: 'tool_result' }>;
 
-/** A JSON-RPC message for the frame; the component adds `jsonrpc: '2.0'` as it posts. */
+/** invariant: the component adds `jsonrpc: '2.0'` as it posts. */
 export type Outgoing = Record<string, unknown>;
 
 export const MIN_HEIGHT = 48;
 export const MAX_HEIGHT = 2000;
-/** The frame's height before the card has measured itself. */
+/** invariant: the frame's height before the card has measured itself. */
 export const DEFAULT_HEIGHT = 96;
 
-/** What the host does about one message from its card, in order. */
+/** invariant: the effects of one message are carried out in order. */
 export type HostEffect =
-  /** Post a reply or notification into the card's frame. */
   | { type: 'post'; message: Outgoing }
-  /** The card finished its handshake: a later `resolved` can be pushed to it from now on. */
+  /**
+   * invariant: the card finished its handshake; a later `resolved` can be
+   * pushed to it from now on.
+   */
   | { type: 'initialized' }
-  /** Run the card's confirm tool on the server; answer request `id` with `toolCallReply`. */
+  /** invariant: request `id` is answered with `toolCallReply`. */
   | {
       type: 'call-tool';
       id: unknown;
@@ -37,27 +33,27 @@ export type HostEffect =
       args: Record<string, unknown>;
       stateKey: string | undefined;
     }
-  /** Record the card's decision, so a reload or another device shows the receipt. */
+  /** why: recorded so a reload or another device shows the receipt. */
   | {
       type: 'report-decision';
       stateKey: string;
       decision: 'confirmed' | 'cancelled';
       state: WidgetDecisionState;
     }
-  /** Open a link the card asked for, in a new tab. */
   | { type: 'open-link'; url: string }
-  /** Hand the server what the person did on the card: a note, and the model's turn on it. */
+  /**
+   * invariant: what the person did on the card. The server records it as a
+   * note and opens the model's turn on it.
+   */
   | { type: 'model-context'; text: string; stateKey: string | undefined }
-  /** Size the frame to the card. */
   | { type: 'resize'; height: number };
 
-/** What the host knows when a message arrives. */
 export interface HostContext {
-  /** The page's theme right now, handed to the card at its handshake. */
+  /** invariant: the page's theme when the message arrives, handed to the card at its handshake. */
   theme: 'light' | 'dark';
-  /** The arguments the tool was called with. */
+
   toolInput: unknown;
-  /** The tool_result block the call finished with. */
+
   result: ToolResultBlock;
 }
 
@@ -65,7 +61,6 @@ function textContentOf(content: string): { type: string; text: string }[] {
   return content ? [{ type: 'text', text: content }] : [];
 }
 
-/** The text of an `ui/update-model-context` call's `content` param: its text blocks, one per line. */
 export function joinedText(content: unknown): string {
   if (!Array.isArray(content)) return '';
   return content
@@ -77,9 +72,9 @@ export function joinedText(content: unknown): string {
 }
 
 /**
- * The tool-result notification for a block. A decision recorded for the
- * card (`resolved`) rides inside its structuredContent, where every card
- * reads it on render and shows its receipt instead of live buttons.
+ * invariant: a decision recorded for the card (`resolved`) rides inside its
+ * structuredContent, where every card reads it on render and shows its receipt
+ * instead of live buttons.
  */
 export function toolResultNotification(block: ToolResultBlock): Outgoing {
   return {
@@ -99,26 +94,29 @@ export function toolResultNotification(block: ToolResultBlock): Outgoing {
 }
 
 /**
- * What a later change to the block has to match for the card to be told
- * again: the decision's content, not the block's identity — a re-render
- * that leaves the decision as it was posts nothing. Null with no decision.
+ * why: the decision's content, not the block's identity, so a re-render that
+ * leaves the decision as it was posts nothing.
+ *
+ * invariant: null with no decision.
  */
 export function resolvedKeyOf(block: ToolResultBlock): string | null {
   return block.resolved ? JSON.stringify(block.resolved) : null;
 }
 
-/** The frame's height for a size the card reported, or null to leave it as it is. */
+/** invariant: null leaves the frame's height as it is. */
 export function clampHeight(raw: unknown): number | null {
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
   return Math.max(MIN_HEIGHT, Math.min(MAX_HEIGHT, Math.ceil(raw)));
 }
 
-/** A receipt with the sent tick is a confirmation; anything else the card finished on is a cancel. */
+/**
+ * invariant: a receipt with the sent tick is a confirmation; anything else the
+ * card finished on is a cancel.
+ */
 export function decisionOf(state: Record<string, unknown>): 'confirmed' | 'cancelled' {
   return state.icon === 'sent' ? 'confirmed' : 'cancelled';
 }
 
-/** The answer to a card's `tools/call`, once the server has given one. */
 export function toolCallReply(
   id: unknown,
   answer: { data: { result: unknown } | null; error: string | null }
@@ -133,12 +131,10 @@ export function toolCallReply(
 }
 
 /**
- * What to tell the model when a card's confirm tool did not do what the
- * person pressed (lib/chat/card-errors.ts), or null when there is nothing
- * to tell: it worked, it was already decided on another device (409, the
- * card shows the receipt), or the server could not be reached at all (a
- * report would not reach it either). The card shows the person the same
- * error itself.
+ * why: null when there is nothing to tell the model (lib/chat/card-errors.ts):
+ * it worked, it was already decided on another device (409, the card shows the
+ * receipt), or the server could not be reached at all (a report would not
+ * reach it either). The card shows the person the same error itself.
  */
 export function toolCallFailure(answer: {
   data: { result: unknown } | null;
@@ -157,14 +153,14 @@ const stringOr = <T>(value: unknown, fallback: T): string | T =>
   typeof value === 'string' ? value : fallback;
 
 /**
- * Everything the host does about one message from its card. Anything
- * that is not JSON-RPC 2.0, a method this host does not speak, or a
- * request that needs an answer but carries no id, does nothing.
+ * invariant: anything that is not JSON-RPC 2.0, a method this host does not
+ * speak, or a request that needs an answer but carries no id, does nothing.
  */
 export function hostEffects(message: unknown, context: HostContext): HostEffect[] {
   const rpc = recordOrNull(message);
   if (rpc?.jsonrpc !== '2.0') return [];
-  // Any id the card sent is echoed back as it came; only a missing one means no answer is owed.
+  // invariant: any id the card sent is echoed back as it came; only a missing
+  // one means no answer is owed.
   const id = rpc.id;
   const params = recordOrNull(rpc.params);
 
@@ -200,9 +196,9 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
       const reply: HostEffect = { type: 'post', message: { id, result: {} } };
       const stateKey = stringOr(params?.stateKey, '');
       const state = recordOrNull(params?.state);
-      // Best-effort, same as ui/update-model-context: a dropped request
-      // costs cross-device sync, never the decision itself, which the
-      // card already rendered locally before sending this.
+      // why: best-effort, same as ui/update-model-context: a dropped request
+      // costs cross-device sync, never the decision itself, which the card
+      // already rendered locally before sending this.
       if (!stateKey || !state) return [reply];
       return [
         reply,
@@ -210,7 +206,7 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
           type: 'report-decision',
           stateKey,
           decision: decisionOf(state),
-          // The server checks the receipt's shape before it records it
+          // why: the server checks the receipt's shape before it records it
           // (widget/decision/route.ts); the host passes it on as sent.
           // eslint-disable-next-line @typescript-eslint/consistent-type-assertions
           state: state as unknown as WidgetDecisionState,
@@ -227,7 +223,7 @@ export function hostEffects(message: unknown, context: HostContext): HostEffect[
       if (id === undefined) return [];
       const reply: HostEffect = { type: 'post', message: { id, result: {} } };
       const text = joinedText(params?.content);
-      // A card that said nothing has nothing for the model.
+      // why: a card that said nothing has nothing for the model.
       if (!text) return [reply];
       return [
         reply,

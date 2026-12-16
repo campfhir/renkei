@@ -32,11 +32,6 @@ export type { EditableSettings } from './settings-form.model';
 
 const inputClass = `${fieldClass('sm', true)} w-28 tabular-nums`;
 
-/**
- * A byte count typed with a unit ("70MB", "2GB") or as bare bytes. While the
- * text is not a size it keeps the typing and changes nothing; leaving the
- * field puts back the last size that parsed.
- */
 function ByteSizeInput({
   label,
   value,
@@ -70,7 +65,6 @@ function ByteSizeInput({
   );
 }
 
-/** The parts this page of Settings shows; the form holds every value all the same. */
 const ShownParts = createContext<readonly SettingsPart[]>([]);
 
 function Section({
@@ -78,9 +72,7 @@ function Section({
   anchor,
   children,
 }: {
-  /** One of the parts the console's sidebar lists under Settings. */
   title: SettingsPart;
-  /** The coach-mark anchor this section carries, for the settings tour. */
   anchor?: CoachAnchor;
   children: React.ReactNode;
 }) {
@@ -157,12 +149,11 @@ function Toggle({
 }
 
 /**
- * The settings that have no more specific home, grouped by what they
- * protect. Each group of Settings is a page showing some of the parts
- * (`parts`); the form holds every value whichever it shows, and Save
- * sends them all, so a page saves what it shows and leaves the rest as
- * it was read. One Save per page: these are numbers an operator adjusts a
- * few at a time. What the form decides is settings-form.model.ts.
+ * invariant: each group of Settings is a page showing some of the parts
+ * (`parts`); the form holds every value whichever it shows.
+ *
+ * why: one Save per page, because these are numbers an operator adjusts a few
+ * at a time.
  */
 export function SettingsForm({
   initial,

@@ -1,19 +1,8 @@
 'use client';
 
 /**
- * The chat list under the app menu's Chat section, on every page: mine
- * grouped by day (archived ones behind a switch), then the ones shared
- * with me. A row leads with a mark for what it is — a round bubble for an
- * ordinary chat, a ghost for a temporary one (its tooltip says what that
- * means), fanned pages for one in a chat space, angle brackets for one
- * in a code space — then its title, with the space's name
- * beneath when it sits in one (no owner line: the chat's own title bar
- * carries that). Row actions live behind a "⋯" menu — the notifications
- * list's idiom — and every mutation goes through a route and then
- * router.refresh(), so the layout's server data is the truth.
- *
- * Search lives in the top bar (omni-search.tsx); the funnel here only
- * chooses which states the list shows.
+ * invariant: every mutation goes through a route and then router.refresh(),
+ * so the layout's server data is the truth.
  */
 
 import {
@@ -57,12 +46,11 @@ const activeClass = 'bg-gray-100 font-medium dark:bg-gray-900';
 export function ChatList({ data }: { data: ChatSidebarData }) {
   const currentPath = usePathname();
   /*
-    The server only loads activity from the last CHAT_SIDEBAR_ACTIVE_DAYS
-    (see lib/chat/sidebar.ts) into `data`. "Load more" pages older owned
-    chats in on top of that, kept in the model rather than in `data`
-    because a server refresh only ever re-fetches that same recent window
-    (chat-nav.model.ts says what the list holds after one).
-  */
+   * why: the server loads only the last CHAT_SIDEBAR_ACTIVE_DAYS of activity
+   * (lib/chat/sidebar.ts) into `data`. The older chats "Load more" pages in
+   * are kept in the model, not in `data`, because a server refresh re-fetches
+   * only that recent window.
+   */
   const [state, dispatch] = useReducer(chatListReducer, data, initialChatListState);
   const { states, moreBefore, loadingMore } = state;
   useEffect(() => {
@@ -98,7 +86,7 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col pt-2">
-      {/* On the top heading's row, above the list, so it is there while the history scrolls. */}
+      {/* why: on the top heading's row, above the list, so it is there while the history scrolls. */}
       <div className="absolute top-2 right-2 z-20 rounded-md bg-white dark:bg-gray-950">
         <StateFilter states={states} onChange={setStates} counts={counts} />
       </div>
@@ -147,11 +135,6 @@ export function ChatList({ data }: { data: ChatSidebarData }) {
   );
 }
 
-/**
- * The funnel above the list: which states the list shows, each on its own
- * switch, in the same menu idiom as the model picker. A dot on the funnel
- * says the list is not showing the default (active only).
- */
 function StateFilter({
   states,
   onChange,
@@ -213,7 +196,6 @@ function StateFilter({
   );
 }
 
-/** The mark at the head of a row, by the kind of chat it is (`rowKind`). */
 const KIND_ICON: Record<ChatRowKind, string> = {
   chat: ICONS.chat,
   space: ICONS.planet,
@@ -223,17 +205,12 @@ const KIND_ICON: Record<ChatRowKind, string> = {
 };
 
 /**
- * A day's heading. It sticks to the top of the list while that day's chats
- * scroll past, and the next day's heading takes its place.
- *
- * Stuck, its box starts where the list's clip edge is — but the two are
- * snapped to device pixels separately, and on a phone (three device pixels
- * per CSS pixel, fractional scroll offsets) the box can land a fraction
- * below the edge, leaving a hairline of the row scrolling under it showing
- * above the heading. The `before` strip paints the heading's own background
- * a few pixels further up, into the clip, so no seam opens whichever way
- * the rounding goes; in its resting place the strip covers only the gap
- * above the heading.
+ * why: stuck, the heading's box and the list's clip edge are snapped to
+ * device pixels separately. On a phone (three device pixels per CSS pixel,
+ * fractional scroll offsets) the box can land a fraction below the edge and
+ * show a hairline of the row scrolling under it. The `before` strip paints
+ * the heading's background a few pixels further up, into the clip, so no
+ * seam opens whichever way the rounding goes.
  */
 function SectionTitle({ children }: { children: React.ReactNode }) {
   return (
@@ -252,14 +229,17 @@ function ChatRow({
   chat: ChatListItem;
   spaces: SpaceListItem[];
   active: boolean;
-  /** A delete that succeeds calls this too — see ChatList's `extraChats` comment. */
+  /**
+   * why: a chat paged in by "Load more" is held in the model, which a server
+   * refresh does not touch, so a delete takes it out there too.
+   */
   onDeleted: (chatId: string) => void;
 }) {
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
-  // The menu opens below its row, or above it when there is no room below:
-  // the chat list is its own scroll box, so a menu past its bottom edge
-  // would be clipped rather than reach the page.
+  // why: the chat list is its own scroll box, so a menu past its bottom edge
+  // would be clipped rather than reach the page. It opens above its row when
+  // there is no room below.
   const [menuUp, setMenuUp] = useState(false);
   const [dialog, setDialog] = useState<'rename' | 'move' | 'share' | 'delete' | null>(null);
   const [title, setTitle] = useState(chat.title ?? '');
@@ -268,11 +248,11 @@ function ChatRow({
   const menuRef = useRef<HTMLDivElement>(null);
   const menuPanelRef = useRef<HTMLDivElement>(null);
   useMenu(menuOpen, menuRef, () => setMenuOpen(false));
-  // Measured before paint, so a menu that flips never shows in the wrong place.
+  // why: measured before paint, so a menu that flips never shows in the wrong place.
   useLayoutEffect(() => {
     const panel = menuPanelRef.current;
     if (!menuOpen || !panel) return;
-    // The nearest nav is the chat list, the scroll box the menu sits in; the
+    // why: the nearest nav is the chat list, the scroll box the menu sits in; the
     // window's edge counts too, when the list runs past it.
     const list = panel.closest('nav')?.getBoundingClientRect().bottom ?? window.innerHeight;
     setMenuUp(panel.getBoundingClientRect().bottom > Math.min(list, window.innerHeight));
@@ -308,7 +288,7 @@ function ChatRow({
           <Icon path={KIND_ICON[kind]} className="h-4 w-4" />
         </span>
         <span className="min-w-0 flex-1">
-          {/* The tags sit outside the truncating title, so a long name never hides them. */}
+          {/* why: the tags sit outside the truncating title, so a long name never hides them. */}
           <span className="flex min-w-0 items-center gap-1.5">
             <span className="min-w-0 truncate">{chat.title ?? 'New chat'}</span>
             {chat.archived ? (
@@ -336,7 +316,7 @@ function ChatRow({
             type="button"
             aria-label="Chat actions"
             onClick={() => {
-              // Each open starts below and is measured again, so a menu that
+              // why: each open starts below and is measured again, so a menu that
               // flipped up last time is not left up where there is room below.
               setMenuUp(false);
               setMenuOpen((value) => !value);

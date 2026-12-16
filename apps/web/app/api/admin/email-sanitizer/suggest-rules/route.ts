@@ -1,8 +1,9 @@
 /**
- * Org-model rule suggestions for the sanitizer. Synchronous — the operator
- * clicked a button and is watching. Nothing is persisted: suggestions come
- * back for review, and each one the operator accepts goes through the
- * ordinary POST /rules route with its validation.
+ * why: synchronous, because the operator clicked a button and is watching.
+ *
+ * invariant: nothing is persisted. Suggestions come back for review, and each
+ * one the operator accepts goes through the ordinary POST /rules route with its
+ * validation.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

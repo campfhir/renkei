@@ -1,19 +1,16 @@
 /**
- * Do the drafting. Called by the agents worker, never by a browser.
+ * why: called by the agents worker, never by a browser. The work stayed here
+ * rather than moving into the worker because drafting needs the caller's tool
+ * catalog, which is built by running the whole MCP registration for a
+ * specific user against this app's own module graph. Porting it would mean
+ * two copies of a thing that must not drift. The worker supplies a durable
+ * queue, retries, and a process that does not care whether anyone is still
+ * looking at the page, and calls this over the same internal URL it already
+ * uses for MCP.
  *
- * Why the work stayed here rather than moving into the worker: drafting
- * needs the caller's TOOL CATALOG, and that is built by running the whole
- * MCP registration for a specific user against this app's own module graph.
- * Porting it would mean two copies of a thing that must not drift. The
- * worker supplies what it is good at — a durable queue, retries, and a
- * process that does not care whether anyone is still looking at the page —
- * and calls this over the same internal URL it already uses for MCP.
- *
- * ## Authentication
- *
- * The same bearer token the worker mints to act as a run's owner at the MCP
- * endpoint, with `application: 'agent'`. That is deliberate rather than a
- * new shared secret: the token names a SUBJECT, and drafting must run with
+ * security: authentication is the bearer token the worker mints to act as a
+ * run's owner at the MCP endpoint, with `application: 'agent'`, rather than a
+ * new shared secret. The token names a subject, and drafting must run with
  * the draft owner's catalog. A token for the wrong subject cannot draft as
  * the right one, because the subject is read from the token and matched
  * against the row.
@@ -29,7 +26,7 @@ import { draftAgentFromProse, type TriggerVarInfo } from '@/lib/agents/draft-fro
 import { logger } from '@/lib/logger';
 import { whoIs, whichAgent } from '@/lib/log-actor';
 
-/** Accept {name, description} entries, tolerating the older bare-string form. */
+/** why: the older form of an entry was a bare string, and is still accepted. */
 function parseTriggerVars(value: unknown): TriggerVarInfo[] {
   if (!Array.isArray(value)) return [];
   const parsed: TriggerVarInfo[] = [];
@@ -70,13 +67,13 @@ export async function POST(
   const record = await resolveAccessToken(token, 'agent');
   if (!record) return NextResponse.json({ error: 'Not authorized' }, { status: 401 });
 
-  // Owner-scoped by the TOKEN's subject: this is what stops a token minted
-  // for one person from drafting with another person's tool catalog.
+  // security: owner-scoped by the token's subject. This is what stops a token
+  // minted for one person from drafting with another person's tool catalog.
   const draft = await getDraft(record.subject, draftId);
   if (!draft) return NextResponse.json({ error: 'No such draft' }, { status: 404 });
 
-  // The claim is the idempotency guard. A redelivered queue row — or a
-  // second replica racing the first — finds the row already running and
+  // invariant: the claim is the idempotency guard. A redelivered queue row,
+  // or a second replica racing the first, finds the row already running and
   // stops, rather than spending a second model call on the same answer.
   if (!(await claimDraft(draftId))) {
     return NextResponse.json({ status: draft.status, alreadyClaimed: true });
@@ -86,9 +83,10 @@ export async function POST(
     const current = parseAgentDefinition(draft.request.current);
     const suggestTriggers = draft.request.suggestTriggers;
 
-    // Agent-finished trigger targets come from the database, not the stored
-    // request: a drafted callerAgentId ends up saved on a trigger, so the
-    // name→id mapping must only ever cover agents this caller owns NOW.
+    // security: agent-finished trigger targets come from the database, not
+    // the stored request. A drafted callerAgentId ends up saved on a trigger,
+    // so the name-to-id mapping must only ever cover agents this caller owns
+    // now.
     const otherAgents = suggestTriggers ? await listAgentNames(record.subject) : [];
 
     const tools = await listAvailableTools(record.subject);
@@ -112,9 +110,10 @@ export async function POST(
     await finishDraft(draftId, { status: 'succeeded', result: drafted });
     return NextResponse.json({ status: 'succeeded' });
   } catch (error) {
-    // The row must not be left claimed: a draft stuck in `running` can never
-    // be retried, and the builder would poll it until it gave up. Recording
-    // the failure is what turns a crash into something a person can read.
+    // why: the row must not be left claimed. A draft stuck in `running` can
+    // never be retried, and the builder would poll it until it gave up.
+    // Recording the failure is what turns a crash into something a person can
+    // read.
     const message = error instanceof Error ? error.message : String(error);
     logger.error(
       'the agent draft for {actor} crashed while being written; it is marked failed so the builder stops waiting: {error}',
@@ -127,8 +126,9 @@ export async function POST(
       }
     );
     await finishDraft(draftId, { status: 'failed', error: message });
-    // 500 so the queue records a failure too — the row is already terminal,
-    // so the retry finds it claimed and stops. The job's error is the trail.
+    // why: 500 so the queue records a failure too. The row is already
+    // terminal, so the retry finds it claimed and stops. The job's error is
+    // the trail.
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }

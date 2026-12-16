@@ -1,19 +1,16 @@
 /**
- * Starting a run by hand or by machine.
+ * security: two auth paths, both failing closed. A session is the "Run now"
+ * button: the owner, or someone holding an unexpired access grant
+ * (access-grants.ts; troubleshooting means re-running). Either way the run
+ * executes on the owner's grants and records who pressed the button in
+ * triggered_by_subject. A bearer key is an api-kind trigger's key, matched by
+ * SHA-256 digest with a constant-time compare (the log-ship pattern). The key
+ * names exactly one trigger row on exactly one agent; there is no cross-agent
+ * key.
  *
- * Two auth paths, both failing closed:
- *   1. Session — the "Run now" button: the owner, or someone holding an
- *      unexpired access grant (access-grants.ts — troubleshooting means
- *      re-running). Either way the run executes on the OWNER's grants and
- *      records who pressed the button in triggered_by_subject.
- *   2. Bearer key — an api-kind trigger's key, matched by SHA-256 digest
- *      with a constant-time compare (the log-ship pattern). The key names
- *      exactly one trigger row on exactly one agent; there is no
- *      cross-agent key.
- *
- * The body's `state` becomes the run's initial state (trigger.* variables)
- * — identifiers and small content, capped well below anything jsonb would
- * regret. The web app stays a producer only (Decision #17): the row and
+ * invariant: the body's `state` becomes the run's initial state (trigger.*
+ * variables): identifiers and small content, capped well below anything jsonb
+ * would regret. The web app stays a producer only (Decision #17): the row and
  * queue message are written here, execution happens in worker-agents.
  */
 
@@ -33,10 +30,10 @@ import { checkInboundLimit } from '@/lib/inbound-rate-limit';
 
 const MAX_STATE_BYTES = 64 * 1024;
 /**
- * Small in-memory burst brake; the daily caps in createAgentRun are the law.
- * Per caller (a signed-in subject, or the API trigger whose key it is), so
- * one member's loop does not block "Run now" for everyone; the global rule
- * is a loose ceiling beside it.
+ * why: a small in-memory burst brake; the daily caps in createAgentRun are
+ * the law. It is per caller (a signed-in subject, or the API trigger whose
+ * key it is), so one member's loop does not block "Run now" for everyone. The
+ * global rule is a loose ceiling beside it.
  */
 const BURST_RULES = {
   perClient: { limit: 30, windowMs: 60_000 },
@@ -44,13 +41,13 @@ const BURST_RULES = {
 };
 
 async function agentById(agentId: string): Promise<AgentRecord | null> {
-  // Callers paste this id into external tools; a malformed one (glued-on
-  // punctuation from an autolinker) is "no such agent", not a 22P02 → 500.
+  // why: callers paste this id into external tools. A malformed one (glued-on
+  // punctuation from an autolinker) is "no such agent", not a 22P02 and a
+  // 500.
   if (!isUuid(agentId)) return null;
   return getDataStore().agents.find(agentId);
 }
 
-/** The enabled api-kind trigger whose stored digest matches the presented key. */
 function apiTriggerForKey(agent: AgentRecord, key: string): string | null {
   const digest = sha256Hex(key);
   for (const trigger of agent.triggers) {
@@ -75,17 +72,16 @@ export async function POST(
   const { agentId } = await params;
 
   const agent = await agentById(agentId);
-  // The two auth paths resolve to (triggerId, triggeredBy) or a response.
+
   let triggerId: string | null = null;
   let triggeredBy: string | undefined;
 
   const session = await getSessionFromRequest(request);
   if (session) {
-    // A manual run by the owner or a grantee; anyone else sees a 404, not
-    // a 403.
+    // security: anyone but the owner or a grantee sees a 404, not a 403.
     if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
-    // The organization's bot has no owner: an admin starts it, and so
-    // does anybody it is open to, whose task it then is.
+    // invariant: the organization's bot has no owner. An admin starts it, and
+    // so does anybody it is open to, whose task it then is.
     const allowed = isOrganizationBot(agent.ownerSubject)
       ? (await resolveAgentUse(session.subject, agentId)) !== null
       : agent.ownerSubject === session.subject || (await hasActiveGrant(agentId, session.subject));
@@ -105,8 +101,8 @@ export async function POST(
   if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
   if (!agent.enabled && triggerId !== null) {
-    // A machine key does not run a switched-off agent; the owner's manual
-    // "Run now" may (that is how a draft gets tested before enabling).
+    // why: a machine key does not run a switched-off agent. The owner's
+    // manual "Run now" may: that is how a draft gets tested before enabling.
     return NextResponse.json({ error: 'This bot is turned off.' }, { status: 409 });
   }
   const burst = checkInboundLimit(
@@ -140,12 +136,12 @@ export async function POST(
     }
   }
 
-  // A machine caller (API key, schedule, event, chain) never sees this —
-  // those already run concurrently by design, serialized only by the
-  // queue's ordering key. This is purely the "Run now" button's own
-  // sanity check: a person clicking it twice, or clicking it without
-  // noticing a run from a minute ago is still going, gets asked instead
-  // of silently piling up a second run behind the first.
+  // why: this is only the "Run now" button's sanity check. A person clicking
+  // it twice, or clicking it without noticing a run from a minute ago is
+  // still going, gets asked instead of silently piling up a second run behind
+  // the first. A machine caller (API key, schedule, event, chain) never sees
+  // it: those already run concurrently by design, serialized only by the
+  // queue's ordering key.
   if (triggerId === null && !confirmed) {
     const inProgress = await findInProgressRun(agentId);
     if (inProgress) {

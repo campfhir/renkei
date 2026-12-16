@@ -1,23 +1,19 @@
 /**
- * Indexing lives under Knowledge, not on Connectors: someone who has
- * connected Jira finds its projects to index on the Sources tab, reached
- * from the search page, and the Jira card on Connectors says nothing of
- * indexing. The tab is one list of what the person keeps indexed, under
- * four figures, with a press on a row reaching the route it names.
+ * invariant: indexing lives under Knowledge, not on Connectors. The Jira
+ * card on Connectors says nothing of indexing.
  *
- * What a row says of a source (its status, how much is searchable, when
- * it was checked), the figures, the filter and what each change answers
- * are app/(app)/knowledge/sources.model.test.ts. A source's rows are only
- * written once a vendor answers for the project, so the list drawn here
- * is the list route answered at the browser edge; the empty state and the
- * picker's opening are the real server's.
+ * why: a source's rows are only written once a vendor answers for the
+ * project, so the list drawn here is the list route answered at the browser
+ * edge; the empty state and the picker's opening are the real server's.
+ * What a row says of a source, the figures, the filter and what each change
+ * answers are app/(app)/knowledge/sources.model.test.ts's.
  */
 import { expect, test } from './fixtures';
 import { connectJira, showDetails } from './support/connectors';
 import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
-// Registering the organization's Jira app is an operator's.
+// why: registering the organization's Jira app is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString();
@@ -73,7 +69,6 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
   await expect(main.getByText('Sources kept up to date')).toBeVisible();
   await expect(main.getByText('Nothing indexed yet.')).toBeVisible();
 
-  // The picker opens for the connection the person holds.
   await hydrated(page);
   await main.getByRole('button', { name: 'Jira project' }).click();
   await expect(main.getByText('Index a Jira project')).toBeVisible();
@@ -85,7 +80,6 @@ test('a connected Jira is indexed from Knowledge’s Sources tab, not its card',
   await expect(jira.getByText('Connected', { exact: true })).toBeVisible();
   await expect(main.getByRole('button', { name: /Jira project|Add project/ })).toHaveCount(0);
 
-  // A phone keeps the tabs, the figures and the picker's button on the page.
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/knowledge/sources');
   await expect(main.getByRole('button', { name: 'Jira project' })).toBeVisible();
@@ -135,13 +129,11 @@ test('the sources are one list under their figures, and a press reaches its rout
     fullPage: true,
   });
 
-  // The filter narrows the list to a kind.
   await main.getByRole('button', { name: /^Confluence/ }).click();
   await expect(rows).toHaveCount(1);
   await main.getByRole('button', { name: /^Confluence/ }).click();
   await expect(rows).toHaveCount(3);
 
-  // The one press through: Stop updates names the source to the route, and the row says so.
   await main.getByRole('button', { name: 'Stop updates of Engineering', exact: true }).click();
   await expect(main.getByText(/What was already indexed stays searchable/)).toBeVisible();
   expect(stopped).toBe('?provider=jira&scopeKey=ENG');
@@ -150,7 +142,6 @@ test('the sources are one list under their figures, and a press reaches its rout
     main.getByRole('button', { name: 'Resume updates of Engineering', exact: true })
   ).toBeVisible();
 
-  // Remove asks first, saying what goes and what does not, then names the source to the route.
   await main.getByRole('button', { name: 'Remove Operations', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Remove Operations from Knowledge?' });
   await expect(dialog.getByText('Nothing in Jira changes.')).toBeVisible();
@@ -168,7 +159,6 @@ test('the sources are one list under their figures, and a press reaches its rout
   expect(removed).toBe('?provider=jira&scopeKey=OPS&remove=1');
   await expect(rows).toHaveCount(2);
 
-  // A phone stacks each row; nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(rows.nth(0)).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);

@@ -1,11 +1,8 @@
 'use client';
 
 /**
- * The files tools produced in this chat — a screenshot, a rendered PDF, a
- * download — behind one button in the title bar. Each opens a small
- * modal to save it to this device or copy it to a share of the person's
- * own; bytes always stream through the app under a session check, never
- * via a signed URL. Appears only once there is something to list.
+ * security: the bytes always stream through the app under a session
+ * check, never via a signed URL.
  */
 
 import { useCallback, useRef, useState } from 'react';

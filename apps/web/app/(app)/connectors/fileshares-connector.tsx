@@ -1,9 +1,7 @@
 /**
- * The file-shares card on the connectors page — where a person connects an
- * org share with their OWN credentials, the same gesture as every OAuth
- * card. This file owns only the static header; the list below it
- * (`FileshareList`) is a client island, since every row manages its own
- * live connect/disconnect/exposure state.
+ * why: this file owns only the static header. The list below it
+ * (`FileshareList`) is a client island, since every row manages its own live
+ * connect/disconnect/exposure state.
  */
 
 import ConnectorIcon from '@/components/connector-icon';

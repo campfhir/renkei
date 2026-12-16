@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * Edit one Mirth instance's connection details — no credentials here:
- * people connect the instance with their own account from the connectors
- * page, which is also where a credential gets proven against the live
- * server. The reachability test here is unauthenticated.
+ * why: no credentials here. People connect the instance with their own account
+ * from the connectors page, which is also where a credential gets proven
+ * against the live server. The reachability test here is unauthenticated.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -35,7 +34,10 @@ export default function InstanceConfigForm({ instanceId }: { instanceId: string 
   const [draft, setDraft] = useState<InstanceDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<{ kind: 'ok' | 'error'; text: string } | null>(null);
-  /** The transport protections the STORED instance has switched off — the banner's source, not the draft's. */
+  /**
+   * invariant: the transport protections the stored instance has switched off,
+   * not the draft's: the banner's source.
+   */
   const [insecure, setInsecure] = useState<string[]>([]);
 
   const load = useCallback(async () => {

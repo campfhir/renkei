@@ -28,11 +28,11 @@ interface WebSearchConfig {
 }
 
 /**
- * The web-search connector: the Azure OpenAI (or OpenAI) Responses API
- * deployment whose built-in `web_search` tool answers the `web_search`
- * MCP tool. Org-wide like Embeddings and Mistral OCR — one endpoint, one
- * deployment, one key — plus the org policy that shapes every search: an
- * approximate location and domain allow/block lists.
+ * vendor: the deployment is an Azure OpenAI (or OpenAI) Responses API one,
+ * whose built-in `web_search` tool answers the `web_search` MCP tool.
+ *
+ * invariant: the policy saved here (an approximate location, domain allow
+ * and block lists) shapes every search in the organization.
  */
 export function WebSearchForm() {
   const url = `/api/admin/connectors/web-search`;
@@ -76,7 +76,8 @@ export function WebSearchForm() {
     const failure = await putJson(url, {
       baseUrl: baseUrl.trim(),
       model: model.trim(),
-      // Blank means keep the stored key — omit it from the payload.
+      // invariant: blank keeps the stored key: the server leaves it alone when the
+      // field is omitted.
       ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
       apiVersion: apiVersion.trim(),
       reasoningEffort,

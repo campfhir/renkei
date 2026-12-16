@@ -16,7 +16,6 @@ import {
   type Machine,
 } from './cli-card.model';
 
-/** What this browser says of its machine; the processor only where the browser tells. */
 function thisMachine(): Machine {
   const data: unknown = Reflect.get(navigator, 'userAgentData');
   const architecture = asRecord(data).architecture;
@@ -26,17 +25,10 @@ function thisMachine(): Machine {
   };
 }
 
-/**
- * The Renkei CLI: Renkei working in a folder on the person's own machine
- * (docs/cli.md). The card's Download opens a dialog on the build for the
- * machine the browser runs on — its system and its processor — with the
- * other builds a pick away and the lines to paste for the one shown.
- * Which build that is, and what the lines say, is cli-card.model.ts; the
- * page reads which builds this server has.
- */
 export default function CliCard({ builds }: { builds: CliBuild[] }) {
   const [dialog, dispatch] = useReducer(cliDialogReducer, closedCliDialog);
-  // The address is the browser's to say: known after mount.
+  // why: the address is the browser's to say, so it is known only after
+  // mount.
   const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 

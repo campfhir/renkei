@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * A code space's open pull requests, read with the signed-in person's
- * own grant on whichever host the repository is on (repo-host.ts). Its
- * summary card on the space page is pulls-summary.tsx; what each row
- * shows is pulls-page.model.ts.
+ * invariant: read with the signed-in person's own grant on whichever host the
+ * repository is on (repo-host.ts).
  */
 
 import { useCallback, useEffect, useReducer } from 'react';

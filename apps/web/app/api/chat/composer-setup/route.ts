@@ -1,9 +1,8 @@
 /**
- * What a composer needs that a page would otherwise hand it: the models to
- * pick from, whether files can be attached, the mass-upload threshold, and
- * the person's voice set-up (null when the org has no voice service).
- * Read by the quick-chat box, which opens on any page and so has no thread
- * page to carry them.
+ * why: the quick-chat box opens on any page and so has no thread page to hand
+ * it what a composer needs.
+ *
+ * invariant: the voice set-up is null when the org has no voice service.
  */
 
 import type { NextRequest } from 'next/server';

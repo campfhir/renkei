@@ -1,12 +1,3 @@
-/**
- * The code pane's file tree (repo-tree.model.ts), as a person using it
- * would describe it. What the server does with a create — a trailing "/"
- * makes a folder, a nested path makes its parents — is the files route's
- * test (app/api/code/spaces/[spaceId]/files/route.test.ts). The
- * browser spec (code-file-management.spec.ts) keeps one create, a deleted
- * file's ghost opening its diff, and the dimming as drawn.
- */
-
 import {
   canDownload,
   canMoveInto,
@@ -177,7 +168,7 @@ describe('the New file dialog', () => {
         error: 'A path cannot leave the workspace ("..").',
       });
     }
-    // A name that merely contains dots is fine.
+    // why: a name that merely contains dots is fine.
     expect(submission(named('..env').dialog!).kind).toBe('create');
   });
 
@@ -307,7 +298,7 @@ describe('drops and moves', () => {
     expect(canMoveInto('src', 'src')).toBe(false);
     expect(canMoveInto('src', 'src/lib')).toBe(false);
     expect(moveRequest('README.md', '')).toBeNull();
-    // A sibling whose name starts the same is not inside.
+    // why: a sibling whose name starts the same is not inside.
     expect(canMoveInto('src', 'src-old')).toBe(true);
   });
 

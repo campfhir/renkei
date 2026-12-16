@@ -1,9 +1,3 @@
-/**
- * A project's files: put one of the person's library files on it
- * (everyone but a stakeholder). The upload itself is the library's
- * (`PUT /api/chat/attachments`).
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { addFile } from '@/lib/projects/acting';

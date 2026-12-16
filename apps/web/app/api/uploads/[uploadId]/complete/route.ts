@@ -1,7 +1,6 @@
 /**
- * Complete an upload in parts: with every part in, the file appears in
- * the store whole and becomes an artifact, answered as the one-shot
- * upload answers (`attachment`, and `attached` for a space).
+ * invariant: answered as the one-shot upload answers (`attachment`, and
+ * `attached` for a space).
  */
 
 import type { NextRequest } from 'next/server';
@@ -21,7 +20,7 @@ export async function POST(request: NextRequest, context: Context): Promise<Resp
   const { uploadId } = await context.params;
   const completed = await completeUpload(session, uploadId);
   if (!completed.ok) return refusalResponse(completed.refusal);
-  // The summary and keywords for the search index, asked for after the reply.
+
   deferDigest(session.subject, [completed.val.row], after);
   return NextResponse.json(
     { attachment: completed.val.attachment, attached: completed.val.attached },

@@ -1,25 +1,16 @@
 /**
- * A GitHub code space's runs and variables, by branch, in a browser:
- * the space page's link opening its Environments page; production's
- * branch's Runs tab rendering the recent runs and the setup on the real
- * server and, through one press each, the switch turned on and a workflow
- * file committed to the branch from the editor; its Variables tab listing
- * the repository's secret by name only, then a `.env` file picked in the
- * browser, a token locked, and saved — the secret reaching GitHub sealed
- * to the repository's key (the stand-in opens it as GitHub does and
- * refuses one that is not), its value gone from the page; then the same
- * page opened from a code chat's More menu, in a new tab. GitHub is the
- * stub in sandbox-stub.mjs (`acme/actions-demo-*`, one Actions row per
- * repository); each test's person makes a space on a repository of its
- * own, connected through the real flow with the Configure Actions
- * capability (e2e/support/code-host.ts).
+ * why: the rules are tested elsewhere. The editor's name and commit rules,
+ * what each request sends and the words on the page are
+ * actions-page.model.test.ts; the variable rows, the lock and what Save
+ * sends are variables-editor.model.test.ts; sealing is
+ * lib/code/sealed-box.test.ts; what GitHub is asked is
+ * lib/code/host-variables.test.ts; what a chat may write to the variables
+ * is lib/code/pipeline-tools.test.ts.
  *
- * Where its rules went: the editor's name and commit rules, what each
- * request sends, the words on the page — actions-page.model.test.ts; the
- * variable rows, the lock and what Save sends —
- * variables-editor.model.test.ts; sealing — lib/code/sealed-box.test.ts;
- * what GitHub is asked — lib/code/host-variables.test.ts; what a chat may
- * write to the variables — lib/code/pipeline-tools.test.ts.
+ * invariant: GitHub is the stub in sandbox-stub.mjs (`acme/actions-demo-*`,
+ * one Actions row per repository). Each test's person makes a space on a
+ * repository of its own, connected through the real flow with the
+ * Configure Actions capability (e2e/support/code-host.ts).
  */
 
 import { randomUUID } from 'node:crypto';
@@ -33,7 +24,7 @@ import {
   prepareCodeHost,
 } from './support/code-host';
 
-// The registration is an operator's; the person is a plain user of it.
+// why: the registration is an operator's; the person is a plain user of it.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 interface Ids {
@@ -68,11 +59,10 @@ test.describe('Code space Actions', () => {
   test('the space page link, a branch’s Runs tab, the switch, a workflow file, a secret from a .env, the chat’s link', async ({
     page,
   }) => {
-    // A dev server compiles each route the first time it is asked for one.
+    // why: a dev server compiles each route the first time it is asked for one.
     test.setTimeout(180_000);
     const main = page.getByRole('main');
 
-    // ── The space page: its repository strip links to its Environments ──
     await page.goto(`/code/${ids.spaceId}`);
     await expect(page.getByRole('heading', { level: 1, name: ids.name })).toBeVisible({
       timeout: 30_000,
@@ -83,7 +73,6 @@ test.describe('Code space Actions', () => {
       .click();
     await expect(page).toHaveURL(new RegExp(`/code/${ids.spaceId}/environments`));
 
-    // ── Production's branch, the Runs tab: runs and setup ──
     await main.getByRole('tab', { name: 'Runs' }).click();
     await expect(main.getByRole('link', { name: 'Open on GitHub' })).toHaveAttribute(
       'href',
@@ -96,11 +85,9 @@ test.describe('Code space Actions', () => {
     await expect(setup.getByText('Off', { exact: true })).toBeVisible();
     await expect(setup.getByText(/No workflow files on main yet\./)).toBeVisible();
 
-    // ── The switch ──
     await setup.getByRole('button', { name: 'Turn on' }).click();
     await expect(setup.getByText('On', { exact: true })).toBeVisible();
 
-    // ── A workflow file, written by hand and committed to the branch ──
     await setup.getByRole('button', { name: 'or write one by hand' }).click();
     const file = setup.getByRole('form', { name: 'Workflow file' });
     await expect(file.getByRole('button', { name: 'Commit' })).toBeDisabled();
@@ -111,7 +98,6 @@ test.describe('Code space Actions', () => {
     await expect(setup.getByText('1 on main.')).toBeVisible();
     await expect(setup.getByRole('button', { name: 'Edit ci.yml' })).toBeVisible();
 
-    // ── The Variables tab: the repository's secret by name only ──
     await main.getByRole('tab', { name: 'Variables' }).click();
     const repository = main.getByTestId('variables-repository');
     await expect(
@@ -119,7 +105,6 @@ test.describe('Code space Actions', () => {
     ).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
     await expect(repository.getByLabel('Value of DEPLOY_TOKEN')).toHaveValue('');
 
-    // ── A .env file, read in the browser: nothing is sent until Save ──
     let sent = 0;
     page.on('request', (request) => {
       if (request.url().endsWith(`/api/code/spaces/${ids.spaceId}/variables`)) {
@@ -134,14 +119,15 @@ test.describe('Code space Actions', () => {
     await expect(repository.getByRole('status')).toContainText(
       'Read 2 variables from .env: 2 new.'
     );
-    // A name that reads as a secret arrives locked.
+
     await expect(repository.getByRole('button', { name: 'NPM_TOKEN is a secret' })).toHaveAttribute(
       'aria-pressed',
       'true'
     );
     expect(sent).toBe(0);
     await repository.getByRole('button', { name: 'Save' }).click();
-    // GitHub's stand-in opened the sealed secret with its own key, or it would have refused it.
+    // why: this status shows that GitHub's stand-in opened the sealed secret
+    // with its own key; it refuses one that is not sealed to it.
     await expect(repository.getByRole('status')).toContainText(
       'Saved: added API_BASE_URL, NPM_TOKEN.'
     );
@@ -152,7 +138,6 @@ test.describe('Code space Actions', () => {
     await expect(repository.getByLabel('Value of NPM_TOKEN')).toHaveValue('');
     expect(await page.content()).not.toContain('npm_s3cret_value');
 
-    // ── The chat's More menu opens the same page, with what was just done ──
     const chatId = await createChat(page.request, { spaceId: ids.spaceId, title: 'Draft CI' });
     await page.goto(`/chat/${chatId}`);
     await main.getByRole('button', { name: 'More', exact: true }).click();

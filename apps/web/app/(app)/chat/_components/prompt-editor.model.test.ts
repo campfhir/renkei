@@ -208,7 +208,7 @@ describe('refine, with no draft: it drafts from a description', () => {
     expect(refineHeading(state)).toBe('Draft prompt');
     expect(askLabel(state)).toBe('Draft');
     expect(guidanceLabel(state)).toMatch(/What is this prompt for/);
-    // It does not ask on its own: there is nothing yet to go on.
+    // why: it does not ask on its own, since there is nothing yet to go on.
     const loaded = promptEditorReducer(state, { type: 'modelsLoaded', models: [model('a')] });
     expect(shouldAskNow(loaded)).toBe(false);
     expect(canRefine(loaded)).toBe(false);

@@ -1,20 +1,14 @@
 /**
- * Every layer that decides tools in this chat, for its Tools dialog
- * ("Permissions"; the rule itself is lib/chat/tool-decision.ts): this
- * chat's own answers (chat-permissions.ts), its space's settings
- * (space-permissions.ts), the person's own lists for this kind of chat
- * (permission-prefs.ts, also edited under Preferences › Tool permissions),
- * the organization's locked high-risk tools, and the tools the chat can
- * be offered (reading ones flagged).
+ * invariant: the rule that weighs the layers is lib/chat/tool-decision.ts.
+ * With scope 'chat', rule 'allow' lets an act tool run without asking here,
+ * 'ask' makes a tool ask first here (a reading one made to ask), 'deny'
+ * refuses it here and 'clear' goes back to whatever the layers above say.
+ * With scope 'always', 'allow', 'deny' or 'clear' act on the person's own
+ * list for this kind of chat (every chat of that kind). A change applies from
+ * the chat's next turn.
  *
- * PUT `{ tool, rule, scope }` changes one decision:
- *  - scope 'chat': rule 'allow' (an act tool runs without asking here),
- *    'ask' (a tool asks first here — a reading one made to ask), 'deny'
- *    (refused here), or 'clear' (back to whatever the layers above say);
- *  - scope 'always': rule 'allow', 'deny' or 'clear' on the person's own
- *    list for this kind of chat (every chat of that kind).
- * Allowing a tool the organization locks is refused: it asks whatever is
- * allowed. Owner only, like the card. Applies from the chat's next turn.
+ * security: allowing a tool the organization locks is refused: it asks
+ * whatever is allowed. Owner only, like the card.
  */
 
 import type { NextRequest } from 'next/server';
@@ -43,13 +37,17 @@ import { who } from '@/lib/log-actor';
 export interface ToolLayersAnswer {
   kind: ChatSessionKind;
   chat: ChatToolAnswers;
-  /** The chat's space's settings; null outside a space. */
+  /**
+   * invariant: null outside a space.
+   */
   space: (SpaceToolSettings & { name: string }) | null;
-  /** The person's own lists for this kind of chat. */
+  /** invariant: the person's own lists for this kind of chat. */
   always: { allow: string[]; deny: string[] };
-  /** The organization's locked high-risk tools. */
+  /** invariant: the organization's locked high-risk tools. */
   locked: string[];
-  /** The tools the chat can be offered, by connector; reading ones carry `read`. */
+  /**
+   * invariant: grouped by connector; reading tools carry `read`.
+   */
   tools: ActToolGroup[];
 }
 

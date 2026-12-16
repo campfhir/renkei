@@ -1,9 +1,10 @@
 /**
- * Ask for a fresh briefing now, for the person asking. The answer is 202:
- * the agents worker writes it, and GET /api/briefing shows it being
- * written and then written. Within the hour of the last one written the
- * answer is 429 and nothing is queued: Home does not offer the button
- * then, so this is a request sent some other way.
+ * why: the answer is 202 because the agents worker writes the briefing;
+ * GET /api/briefing shows it being written and then written.
+ *
+ * invariant: within the hour of the last one written the answer is 429 and
+ * nothing is queued. Home does not offer the button then, so such a request
+ * was sent some other way.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

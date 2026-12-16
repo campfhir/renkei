@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * Over a local chat's code pane's tree, where a repository's chat has its
- * branch: which machine the files are on, its folder, whether its CLI is
- * on the line now, the repository the folder pushes to (the branch
- * against its upstream; on GitHub or Bitbucket, what the person's account
- * there sees of it: local-origin.model.ts), and the command that carries
- * the chat on in a terminal there (`renkei resume <code>`).
- */
 import { useEffect, useReducer, useState } from 'react';
 import { Badge } from '@renkei/ui';
 import { Icon, ICONS } from '@/components/icons';
@@ -30,12 +22,15 @@ export default function LocalMachineHeading({
   originUrl,
   refreshKey,
 }: {
-  /** As the space's files watch last said; null before it says, or when none ever connected. */
+  /**
+   * invariant: as the space's files watch last said; null before it says, or
+   * when none ever connected.
+   */
   machine: WatchedMachine | null;
   resumeCommand: string;
-  /** The pane's `origin` route (api/code/local/spaces/…/pane/…/origin). */
+  /** invariant: the pane's `origin` route (api/code/local/spaces/…/pane/…/origin). */
   originUrl: string;
-  /** Bumped when the machine says the folder changed: read again. */
+  /** invariant: bumped when the machine says the folder changed, to read again. */
   refreshKey: number;
 }) {
   const [copied, setCopied] = useState(false);
@@ -58,7 +53,7 @@ export default function LocalMachineHeading({
       await navigator.clipboard.writeText(resumeCommand);
       setCopied(true);
     } catch {
-      // No clipboard here: the command is on screen to select.
+      // why: no clipboard here; the command is on screen to select.
     }
   };
   return (

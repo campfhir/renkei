@@ -9,16 +9,15 @@ import ChatModelForm from '../chat-model-form';
 import ImageModelForm from '../image-model-form';
 import { cardClass } from '@renkei/ui';
 
-/** Preferences › Models: which model a new chat starts on, and which one draws images. */
 export default async function ModelsPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
   if (!session) redirect(signInUrl(`/preferences/models`));
   const [chatModelPrefs, chatModels, imagePrefs, imageModels] = await Promise.all([
     getChatModelPrefs(session.subject, { fresh: true }),
-    // The organization's default first; empty when it has no chat model.
+    // invariant: the organization's default first; empty when it has no chat model.
     listChatModels().catch(() => []),
     getImagePrefs(session.subject, { fresh: true }),
-    // Empty when the org has no image generation model.
+    // invariant: empty when the org has no image generation model.
     listImageModels().catch(() => []),
   ]);
   return (

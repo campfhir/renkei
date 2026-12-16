@@ -1,18 +1,12 @@
-/**
- * What a run's timeline (run-timeline.tsx) says: how a turn finished, what
- * became of a staged batch and why it needed a person, where each batch is
- * drawn, the run's times line, and when a long detail is clamped behind
- * "Show all". Pure functions of the runs-view projection; tested in
- * run-timeline.model.test.ts. The component is a server render of these.
- */
-
 import type { ActionBatchView, RunDetail } from '@/lib/agents/runs-view';
 import { formatDurationMs } from '@/lib/duration';
 
-/** Details longer than this render clamped behind a "Show all" toggle. */
+/**
+ * invariant: in characters. Details longer than this render clamped behind a
+ * "Show all" toggle.
+ */
 export const CLAMP_CHARS = 280;
 
-/** A long detail's preview and toggle wording, or null when it shows whole. */
 export function clampOf(text: string): { preview: string; showAll: string } | null {
   if (text.length <= CLAMP_CHARS) return null;
   return {
@@ -21,7 +15,6 @@ export function clampOf(text: string): { preview: string; showAll: string } | nu
   };
 }
 
-/** How a finishing turn said the run ended. */
 export function finishWording(finish: unknown): string | null {
   switch (finish) {
     case 'done':
@@ -35,12 +28,11 @@ export function finishWording(finish: unknown): string | null {
   }
 }
 
-/** A batch's heading: "Proposed 2 changes". */
+/** example: "Proposed 2 changes". */
 export function batchHeading(batch: Pick<ActionBatchView, 'actionCount'>): string {
   return `Proposed ${batch.actionCount} change${batch.actionCount === 1 ? '' : 's'}`;
 }
 
-/** Who (or what) let a batch through, or why it never ran. */
 export function batchVerdict(batch: Pick<ActionBatchView, 'status' | 'acceptedBy'>): string {
   switch (batch.status) {
     case 'proposed':
@@ -63,7 +55,6 @@ export function batchVerdict(batch: Pick<ActionBatchView, 'status' | 'acceptedBy
   }
 }
 
-/** Why a batch waited for a person, when the reason is worth saying. */
 export function reviewReasonWording(reason: string | null): string | null {
   switch (reason) {
     case 'high-risk':
@@ -76,8 +67,8 @@ export function reviewReasonWording(reason: string | null): string | null {
 }
 
 /**
- * Batches by the turn that staged them. One whose turn this audience cannot
- * see still shows there (its status is content-free).
+ * security: a batch whose turn this audience cannot see still shows at that
+ * turn; its status is content-free.
  */
 export function batchesByTurn(batches: ActionBatchView[]): Map<number, ActionBatchView[]> {
   const byTurn = new Map<number, ActionBatchView[]>();
@@ -87,7 +78,6 @@ export function batchesByTurn(batches: ActionBatchView[]): Map<number, ActionBat
   return byTurn;
 }
 
-/** The line over the turns: how many, active time, wall time once it has finished. */
 export function runTimesLine(
   run: Pick<RunDetail, 'attempts' | 'activeMs' | 'startedAt' | 'finishedAt'>
 ): string {
@@ -103,7 +93,6 @@ export function runTimesLine(
   );
 }
 
-/** The compaction note's heading: which turns were folded into notes. */
 export function compactionHeading(through: number): string {
   return `${through === 1 ? 'Turn 1' : `Turns 1–${through}`} folded into notes to fit the model’s context`;
 }

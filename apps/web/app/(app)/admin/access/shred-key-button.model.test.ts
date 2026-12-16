@@ -1,7 +1,6 @@
 /**
- * The Access page's "Remove key" (shred-key-button.model.ts). keys.spec.ts
- * walked a wrong typed name through the browser's prompt; it keeps the
- * one removal that goes through. What the server refuses is
+ * why: keys.spec.ts walked a wrong typed name through the browser's prompt;
+ * it keeps the one removal that goes through. What the server refuses is
  * app/api/admin/access/[subject]/keys/route.test.ts's.
  */
 

@@ -1,44 +1,29 @@
-/**
- * The coach-mark engine's step machine (provider.tsx), with no React,
- * storage, timer or network: when a tour starts — asked for, or unasked —
- * how Next, Back, Skip and Finish move it, which turn is reported to the
- * server at which step, and how the local copy of the person's rows moves
- * as it does. Which tour belongs where is `lib/coach-marks/select.ts`'s;
- * how one report moves a row is `lib/coach-marks/progress.ts`'s. Both are
- * used here, not repeated.
- *
- * The provider keeps a `CoachMarksState`, hands each thing the person did
- * to `transition` with the moment it happened, and carries out the
- * effects that come back: post a report, navigate, save the preference.
- * Tested in provider.model.test.ts.
- */
-
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 import { applyCoachMarkEvent, type CoachMarkRecord } from '@/lib/coach-marks/progress';
 import { isEligible, pickAutoStartTour, toursFor } from '@/lib/coach-marks/select';
 import type { CoachMarkEvent, CoachMarkProgressView, CoachMarkTour } from '@/lib/coach-marks/types';
 
-/** A request older than this is stale — the person went elsewhere — and is dropped. */
+/** why: a request older than this is stale: the person went elsewhere. */
 export const PENDING_TTL_MS = 60_000;
 
 export interface ActiveTour {
   tour: CoachMarkTour;
   index: number;
-  /** Started from the Tutorials page or a link, not unasked. */
+  /** invariant: started from the Tutorials page or a link, not unasked. */
   manual: boolean;
 }
 
 export interface CoachMarksState {
   active: ActiveTour | null;
-  /** The person's own switch for tours that start unasked. */
+  /** invariant: the person's own switch for tours that start unasked. */
   autoStart: boolean;
   progress: ReadonlyMap<string, CoachMarkProgressView>;
-  /** Where the last tour ended: nothing starts unasked there again until the person moves on. */
+  /** invariant: where the last tour ended. Nothing starts unasked there again until the person moves on. */
   endedOn: string | null;
   /**
-   * The moment of the last report, ms. Each report carries one strictly
-   * later than the last within this tab, so reports may leave at once and
-   * land in any order: the server ignores one older than the last applied.
+   * invariant: ms. Each report carries a moment strictly later than the
+   * last within this tab, so reports may leave at once and land in any
+   * order: the server ignores one older than the last applied.
    */
   lastReportAt: number;
 }
@@ -57,25 +42,17 @@ export function initCoachMarks(input: {
 }
 
 export type CoachMarksAction =
-  /** A tour begins at its first step: asked for (`manual`) or unasked. */
   | { type: 'begin'; tour: CoachMarkTour; manual: boolean; now: number }
-  /** Next (or the right arrow); on the last step it is Finish. `path` is the page in front. */
+  /** invariant: on the last step this is Finish. `path` is the page in front. */
   | { type: 'next'; path: string; now: number }
-  /** Back (or the left arrow). */
   | { type: 'back' }
-  /** Skip tour (or Escape). */
   | { type: 'skip'; path: string; now: number }
-  /** "Don't show tutorials": auto-start off, and this tour skipped. */
   | { type: 'mute'; path: string; now: number }
-  /** The switch on the Tutorials page. */
   | { type: 'auto-start-set'; value: boolean };
 
 export type CoachMarksEffect =
-  /** Post this report to /api/coach-marks. */
   | { type: 'report'; record: CoachMarkRecord }
-  /** Take the person to the page the next step lives on. */
   | { type: 'navigate'; path: string }
-  /** PUT the auto-start preference. */
   | { type: 'save-auto-start'; value: boolean };
 
 export interface Transition {
@@ -83,7 +60,6 @@ export interface Transition {
   effects: CoachMarksEffect[];
 }
 
-/** One turn reported: the record posted, and the local copy moved by the server's own reducer. */
 function report(
   state: CoachMarksState,
   tour: CoachMarkTour,
@@ -108,7 +84,6 @@ function report(
   return { state: { ...state, progress, lastReportAt: at }, effects: [{ type: 'report', record }] };
 }
 
-/** The tour ends where the person is: closed, and that page offers nothing unasked again. */
 function ended(transition: Transition, path: string): Transition {
   return { ...transition, state: { ...transition.state, active: null, endedOn: path } };
 }
@@ -159,27 +134,25 @@ export function transition(state: CoachMarksState, action: CoachMarksAction): Tr
   }
 }
 
-/** The step on screen, or null with no tour running. */
 export function currentStep(state: CoachMarksState) {
   return state.active ? state.active.tour.steps[state.active.index] : null;
 }
 
-/** "Don't show tutorials" is offered only on a tour that started unasked — they asked for the rest. */
+/** why: only a tour that started unasked offers "Don't show tutorials"; the person asked for the rest. */
 export function offersMute(state: CoachMarksState): boolean {
   return state.active !== null && !state.active.manual;
 }
 
 export interface PendingTour {
   id: string;
-  /** From a `?tour=` link: runs on this very page, wherever that is. */
+  /** invariant: from a `?tour=` link. It runs on this very page, wherever that is. */
   explicit: boolean;
 }
 
 /**
- * The tour the person asked for on another page, if any: a `?tour=` in the
- * address, else what the Tutorials page left in sessionStorage as
- * `<id>|<ms>`. A stored request with no id, or older than a minute, is
- * stale: dropped, and cleared from storage.
+ * invariant: a `?tour=` in the address comes before what the Tutorials
+ * page left in sessionStorage as `<id>|<ms>`. A stored request with no
+ * id, or older than PENDING_TTL_MS, is stale and is cleared from storage.
  */
 export function parsePending(
   query: string | null,
@@ -196,25 +169,21 @@ export function parsePending(
   return { pending: { id, explicit: false }, stale: false };
 }
 
-/** What sessionStorage holds for a tour asked for now. */
 export function pendingValue(id: string, now: number): string {
   return `${id}|${now}`;
 }
 
 export type StartDecision =
-  /** Nothing starts. `clearPending`: a request for a tour that is not theirs, dropped. */
+  /** invariant: `clearPending` is a request for a tour that is not theirs, dropped. */
   | { kind: 'none'; clearPending: boolean }
-  /** Asked for, but its anchors are not here yet ('/chat/new' on its way to a thread). Nothing else starts. */
+  /** invariant: asked for, but its anchors are not here yet ('/chat/new' on its way to a thread). Nothing else starts. */
   | { kind: 'wait' }
-  /** The tour asked for starts now. `clearQuery`: drop `?tour=` from the address. */
   | { kind: 'requested'; tour: CoachMarkTour; clearQuery: boolean }
-  /** A tour starts unasked, once the page has painted. */
   | { kind: 'auto'; tour: CoachMarkTour; clearPending: boolean };
 
 /**
- * Whenever the page or the anchors on it change: a requested tour first,
- * else one that starts unasked. With the org's switch off, or a tour
- * already running, nothing starts at all.
+ * invariant: a requested tour comes before one that starts unasked. With
+ * the org's switch off, or a tour already running, nothing starts at all.
  */
 export function decideStart(input: {
   tours: readonly CoachMarkTour[];
@@ -254,15 +223,13 @@ export function decideStart(input: {
 
 export type StartTourPlan =
   | { kind: 'none' }
-  /** This page is the tour's: it runs at once. */
   | { kind: 'begin'; tour: CoachMarkTour }
   /**
-   * Go to the tour's start page, leaving the request in sessionStorage
-   * (`path`), or — with no storage — in the address (`fallback`).
+   * invariant: `path` leaves the request in sessionStorage; `fallback`
+   * carries it in the address, for when there is no storage.
    */
   | { kind: 'go'; tour: CoachMarkTour; path: string; fallback: string };
 
-/** Start or Replay on the Tutorials page (or anything else that calls `startTour`). */
 export function planStartTour(input: {
   tours: readonly CoachMarkTour[];
   tourId: string;

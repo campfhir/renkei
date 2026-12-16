@@ -3,16 +3,13 @@ import { getOrigin } from '@/lib/get-origin';
 import { logger } from '@/lib/logger';
 
 /**
- * Protected Resource Metadata for this deployment's MCP server (RFC 9728).
+ * why: this is the document (RFC 9728) the `resource_metadata` parameter of the
+ * 401 challenge points at. It previously pointed at the authorization server
+ * metadata instead: a client following it looked for `authorization_servers`,
+ * found none, and gave up before ever reaching the registration endpoint.
  *
- * This is what the `resource_metadata` parameter of the 401 challenge points
- * at. It previously pointed at the authorization server metadata instead, which
- * is a different document: a client following it looked for
- * `authorization_servers`, found none, and gave up before ever reaching the
- * registration endpoint. That is the whole of "couldn't register".
- *
- * `authorization_servers` is an array of issuer identifier strings, not
- * objects. Each entry must match the `issuer` of the corresponding
+ * invariant: `authorization_servers` is an array of issuer identifier strings,
+ * not objects. Each entry must match the `issuer` of the corresponding
  * authorization server metadata exactly, or a client will reject it as a
  * mix-up.
  */

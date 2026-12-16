@@ -1,16 +1,12 @@
 'use client';
 
 /**
- * Which image generation model this person's chats draw with. Only shown
- * when the org has at least one (the page leaves it out otherwise) — with
- * exactly one there is nothing to choose between, but the person still
- * sees which model their pictures come from. "Organization default" is no
- * preference: the chat takes the org's first image model by name. A model
- * the admin has since disabled quietly falls back to that too, so a stale
- * pick never blocks a picture.
+ * why: with exactly one image model there is nothing to choose between, but
+ * the person still sees which model their pictures come from.
  *
- * What it decides — Save on or off, what Save sends, what the picker
- * offers — is image-model-form.model.ts, tested in node.
+ * invariant: "Organization default" is no preference: the chat takes the
+ * org's first image model by name. A model the admin has since disabled
+ * falls back to that too, so a stale pick never blocks a picture.
  */
 
 import { useReducer } from 'react';

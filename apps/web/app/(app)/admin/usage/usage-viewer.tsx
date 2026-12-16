@@ -1,16 +1,5 @@
 'use client';
 
-/**
- * Organization Usage: how much the org is spending, how much of it is
- * actually being used, and who and what is driving it — and, with a
- * person picked, the same view scoped to that one person, along with who
- * they are (their groups and agents; their connectors are on the Access
- * page). The tenant-wide counterpart to "My usage"
- * (utilization/utilization-viewer.tsx) — same shape (period picker,
- * headline tiles, one chart behind a series toggle), plus the
- * leaderboards a person's own page has no reason to show.
- */
-
 import { useReducer, useTransition } from 'react';
 import Link from 'next/link';
 import { getOrgUsageReport, type OrgUsageReport } from './actions';
@@ -67,10 +56,6 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-/**
- * Who the selected person is: identity, groups and the agents they own.
- * Their connectors live on the Access page, which is linked from here.
- */
 function PersonCard({ subject, person }: { subject: string; person: PersonProfile | null }) {
   const name = person?.name ?? subject;
   return (
@@ -152,7 +137,7 @@ function PersonCard({ subject, person }: { subject: string; person: PersonProfil
   );
 }
 
-/** Keep the address in step with the view so a person's usage can be linked to. */
+/** why: keep the address in step with the view so a person's usage can be linked to. */
 function syncUrl(report: OrgUsageReport): void {
   if (typeof window === 'undefined') return;
   window.history.replaceState(window.history.state, '', addressFor(window.location.href, report));
@@ -205,7 +190,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
   const listeners = boardRows(report.topListeners, report.selectedListener);
   const speakers = boardRows(report.topSpeakers, report.selectedSpeaker);
   const imagers = imageBoardRows(report.topImageUsers, report.selectedImageUser);
-  /** A name on the image board scopes the page to that person too. */
+
   const imageLabel = (row: RankedImageUserRow) =>
     row.subject === subject ? (
       row.label
@@ -219,7 +204,7 @@ export default function OrgUsageViewer({ initial }: { initial: OrgUsageReport })
         {row.label}
       </button>
     );
-  /** A name on a voice board scopes the page to that person, as the token board's does. */
+
   const voiceLabel = (row: RankedVoiceUserRow) =>
     row.subject === subject ? (
       row.label

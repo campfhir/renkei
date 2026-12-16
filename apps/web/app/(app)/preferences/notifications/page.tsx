@@ -14,9 +14,8 @@ import { NOTIFICATION_CARDS } from '../preferences-nav.model';
 import { chipClass } from '@renkei/ui';
 
 /**
- * Preferences › Notifications: what Renkei tells you about, and where.
- * Long, so a phone gets a row of chips that jump to each card (a wide
- * screen lists them in the sidebar instead).
+ * why: the page is long, so a phone gets a row of chips that jump to each
+ * card; a wide screen lists them in the sidebar instead.
  */
 export default async function NotificationsPreferencesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();
@@ -24,18 +23,18 @@ export default async function NotificationsPreferencesPage(): Promise<React.Reac
   const [notifications, channels, myAgents, codeHost] = await Promise.all([
     getNotificationPrefs(session.subject, { fresh: true }),
     getChannelAvailability(session.subject),
-    // Just id + name: the overrides picker names an agent, it doesn't need its steps.
+    // why: just id + name: the overrides picker names an agent, it doesn't
+    // need its steps.
     getDataStore()
       .personalAccount.ownedAgentNames(session.subject)
       .catch(() => []),
-    // The Deployments card is for someone with Bitbucket or GitHub connected.
+    // why: the Deployments card is for someone with Bitbucket or GitHub
+    // connected.
     hasCodeHost(session.subject),
   ]);
   /*
-    The categories each connector's acts fall into, one row per capability
-    key, resolved here rather
-    than in the form: pure data the server already has in memory. A
-    connector with no curated acts is dropped rather than shown empty.
+    why: resolved here rather than in the form: pure data the server already
+    has in memory.
   */
   const connectors = notificationConnectorRows(
     CONNECTOR_CATALOG,

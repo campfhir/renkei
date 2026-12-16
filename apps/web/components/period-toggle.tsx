@@ -1,17 +1,14 @@
 'use client';
 
 /**
- * The one period selector every usage surface shares — today through
- * all-time, one bucket at a time — so the oversight cards and an agent's
- * usage panel read the same way and the e2e specs can flip either by the
- * same button names.
+ * why: one period selector for every usage surface, so the oversight cards
+ * and an agent's usage panel read the same way and the e2e specs can flip
+ * either by the same button names.
  *
- * A group of pill buttons rather than a segmented bar: the bar had to be
- * one box, so it stretched across whatever width it was given and wrapped
- * mid-box in a narrow column. Pills take only the width their labels
- * need, wrap as a group, and the selected one is the one filled blue —
- * a light fill in light mode, a deep one in dark, each with text of the
- * same hue at the far end of the scale so it reads in both.
+ * why: a group of pill buttons rather than a segmented bar. The bar had to
+ * be one box, so it stretched across whatever width it was given and
+ * wrapped mid-box in a narrow column. Pills take only the width their
+ * labels need and wrap as a group.
  */
 
 import type { UsageBuckets } from '@/lib/agents/agent-usage';

@@ -1,9 +1,10 @@
 /**
- * Disconnect the caller's own connection to one remote MCP server.
- * Subject-scoped: the session decides whose grant dies, never a parameter.
- * The delegate revokes the token at the server's authorization server where
- * it offers revocation (best effort) and deletes the grant; the cached tool
- * list goes with it.
+ * security: subject-scoped. The session decides whose grant dies, never a
+ * parameter.
+ *
+ * invariant: revoking the token at the server's authorization server is best
+ * effort and only where it offers revocation; the grant is deleted either way,
+ * and the cached tool list goes with it.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

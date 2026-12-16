@@ -1,36 +1,32 @@
 'use client';
 
 /**
- * One step of a tour, drawn over the page: the spotlight around the
- * step's target, the dimmed rest, and the card that says what the target
- * is for. Portalled to <body> for the reason modal.tsx gives — the sticky
- * nav column and the phone drawer each break a `position: fixed` child —
- * and at z-[60], one notch above the z-50 that toasts, the drawer and
- * every dialog share (toast-stack.tsx's budget): a tour is the thing in
- * front by definition, and nothing it explains should paint over it.
+ * why: portalled to <body> for the reason modal.tsx gives: the sticky nav
+ * column and the phone drawer each break a `position: fixed` child. At z-[60],
+ * one notch above the z-50 that toasts, the drawer and every dialog share
+ * (toast-stack.tsx's budget), because a tour is the thing in front by
+ * definition and nothing it explains should paint over it.
  *
- * The spotlight is a box-shadow. A box the size of the target with a
- * shadow wider than any screen dims everything but the target, without an
- * SVG mask or four rectangles to keep in agreement; a transition on its
- * geometry is what makes the light slide from one step to the next.
+ * why: the spotlight is a box-shadow. A box the size of the target with a
+ * shadow wider than any screen dims everything but the target, without an SVG
+ * mask or four rectangles to keep in agreement; a transition on its geometry
+ * makes the light slide from one step to the next.
  *
- * A target is looked for rather than assumed: pages hydrate, the chat's
- * composer mounts after its thread, a step may have just navigated, and
- * an anchor the menu carries is off screen until the nav opens its
- * drawer for the step (nav.tsx watches `activeTarget` for that). So the
- * looking is not one question but a watch: the registry is asked at
+ * why: a target is looked for rather than assumed. Pages hydrate, the chat's
+ * composer mounts after its thread, a step may have just navigated, and an
+ * anchor the menu carries is off screen until the nav opens its drawer for the
+ * step (nav.tsx watches `activeTarget` for that). So the registry is asked at
  * once, again as anchors register, and on the same beat that keeps the
- * spotlight in place, until something visible answers. The page is
- * dimmed meanwhile. When nothing has answered within a moment — an
- * anchor a page never rendered is still a valid tour — the card sits
- * centred with no spotlight, and moves beside the target should it turn
- * up after all. Every step's copy is written to survive the centred
- * case.
+ * spotlight in place, until something visible answers. When nothing has
+ * answered within a moment (an anchor a page never rendered is still a valid
+ * tour) the card sits centred with no spotlight, and moves beside the target
+ * should it turn up after all. Every step's copy is written to survive the
+ * centred case.
  *
- * The page underneath does not take clicks while a step is up. A tour is
- * a caption for a workflow, not a mode in which to perform it; letting a
- * spotlighted button through would let a click navigate away from a step
- * that still expects its target.
+ * why: the page underneath does not take clicks while a step is up. A tour is a
+ * caption for a workflow, not a mode in which to perform it; letting a
+ * spotlighted button through would let a click navigate away from a step that
+ * still expects its target.
  */
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -56,7 +52,7 @@ import {
 import { isVisible } from './visible';
 import { buttonClass } from '@renkei/ui';
 
-/** How long a step waits for its target to register before showing the card centred. */
+/** invariant: how long a step waits for its target to register before showing the card centred. */
 const LOOK_FOR_MS = 2000;
 
 function boxOf(element: Element): Box {
@@ -66,11 +62,6 @@ function boxOf(element: Element): Box {
 
 const viewport = () => ({ width: window.innerWidth, height: window.innerHeight });
 
-/**
- * Bring a found target into view. Centred, as a rule; a target taller than
- * the screen is brought to the top instead, just under the top bar
- * (overlay.model.ts's `isTall`).
- */
 function scrollTo(element: Element): void {
   const tall = isTall(element.getBoundingClientRect().height, window.innerHeight);
   element.scrollIntoView({ block: tall ? 'start' : 'center', inline: 'nearest' });
@@ -91,14 +82,14 @@ export default function CoachMarkOverlay({
 }: {
   tour: CoachMarkTour;
   index: number;
-  /** The engine's registry: the anchor's element on screen, or null while it is not. */
+  /** invariant: the anchor's element on screen, or null while it is not. */
   resolveAnchor: (name: CoachAnchor) => Element | null;
-  /** Bumped as anchors register and unregister — when to ask the registry again. */
+  /** invariant: bumped as anchors register and unregister; when to ask the registry again. */
   anchorsVersion: number;
   onNext: () => void;
   onBack: () => void;
   onSkip: () => void;
-  /** "Don't show tutorials" — offered only on a tour that started unasked. */
+  /** invariant: offered only on a tour that started unasked. */
   onMute: (() => void) | null;
 }) {
   const step = tour.steps[index];
@@ -112,14 +103,14 @@ export default function CoachMarkOverlay({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
 
-  // null while looking, or when nothing was found; a Box once found.
+  // invariant: `spot` is null while looking, or when nothing was found; a Box
+  // once found.
   const platform = usePlatform();
   const [spot, setSpot] = useState<Box | null>(null);
   const [looked, setLooked] = useState(false);
   const [cardPos, setCardPos] = useState<{ top: number; left: number } | null>(null);
   const [narrowEdge, setNarrowEdge] = useState<'top' | 'bottom'>('bottom');
 
-  // A new step: forget the last target and start looking afresh.
   useEffect(() => {
     targetRef.current = null;
     setSpot(null);
@@ -128,7 +119,6 @@ export default function CoachMarkOverlay({
     if (!step.target) setLooked(true);
   }, [step.target, index, tour.id]);
 
-  /** Ask the registry for the step's target; true once something visible holds it. */
   const look = useCallback((): boolean => {
     if (!step.target) return false;
     const found = resolveAnchor(step.target);
@@ -142,19 +132,19 @@ export default function CoachMarkOverlay({
     return true;
   }, [step.target, resolveAnchor]);
 
-  // Look at once, and again whenever an anchor registers — how a page
-  // that renders late is caught. Nothing on screen after a moment: the
-  // card goes centred. (`refresh` below keeps looking either way.)
+  // why: looking again whenever an anchor registers is how a page that renders
+  // late is caught. Nothing on screen after a moment: the card goes centred.
+  // (`refresh` below keeps looking either way.)
   useEffect(() => {
     if (!step.target || look()) return;
     const timer = setTimeout(() => setLooked(true), LOOK_FOR_MS);
     return () => clearTimeout(timer);
   }, [step.target, index, tour.id, look, anchorsVersion]);
 
-  // Keep the spotlight on the target as the page moves under it — and,
-  // while nothing is held, keep looking: an anchor that registered long
-  // ago but sat off screen (the menu's, until its drawer opens) registers
-  // nothing when it comes into view, so only a look would find it.
+  // why: keeps the spotlight on the target as the page moves under it and,
+  // while nothing is held, keeps looking. An anchor that registered long ago
+  // but sat off screen (the menu's, until its drawer opens) registers nothing
+  // when it comes into view, so only a look would find it.
   const refresh = useCallback(() => {
     const element = targetRef.current;
     if (!element) {
@@ -182,7 +172,6 @@ export default function CoachMarkOverlay({
     };
   }, [refresh]);
 
-  // Place the card once it has a size and the spotlight has a place.
   useLayoutEffect(() => {
     if (!spot || !cardRef.current) {
       setCardPos(null);
@@ -204,8 +193,8 @@ export default function CoachMarkOverlay({
     );
   }, [spot, narrow, step.placement, index]);
 
-  // Focus follows the step, so a screen reader announces each card and
-  // the arrow keys work without a click.
+  // why: focus follows the step, so a screen reader announces each card and the
+  // arrow keys work without a click.
   useEffect(() => {
     if (!looked) return;
     cardRef.current?.focus({ preventScroll: true });
@@ -226,8 +215,8 @@ export default function CoachMarkOverlay({
 
   if (!mounted) return null;
 
-  // Still looking: the page is dimmed and takes no clicks, as it will
-  // once the card is up, so a step does not flash the page in between.
+  // why: while still looking, the page is dimmed and takes no clicks, as it
+  // will once the card is up, so a step does not flash the page in between.
   if (!looked) {
     return createPortal(
       <div
@@ -322,7 +311,7 @@ export default function CoachMarkOverlay({
         <div className="flex h-full w-full items-center justify-center bg-black/55 p-4">{card}</div>
       ) : (
         <>
-          {/* Takes every click the page would otherwise get. */}
+          {/* why: takes every click the page would otherwise get. */}
           <div className="absolute inset-0" aria-hidden="true" />
           <div
             data-testid="coach-mark-spotlight"

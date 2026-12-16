@@ -2,7 +2,7 @@ import type { NextRequest } from 'next/server';
 import { addGrantRoute, listGrantsRoute } from '@/lib/chat/grant-routes';
 import { chatRequestContext } from '@/lib/chat/route-support';
 
-// chatRequestContext runs inside the shared grant routes; named here so
+// why: chatRequestContext runs inside the shared grant routes; named here so
 // the auth-coverage test sees the decision on this entry point too.
 void chatRequestContext;
 

@@ -1,8 +1,6 @@
 /**
- * The operator's read of the PHI access trail: operator-only, narrowed to
- * one subject when asked, and a
- * `before` that is not a date is a 400 rather than a silent full read.
- * The listing itself is covered against a real database in
+ * why: a `before` that is not a date must be a 400 rather than a silent full
+ * read. The listing itself is covered against a real database in
  * lib/phi-access.db.test.ts; this pins the route's contract around it.
  */
 

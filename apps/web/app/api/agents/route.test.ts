@@ -1,15 +1,7 @@
-/**
- * What the builder's Save reaches: POST /api/agents creates, PUT
- * /api/agents/:id updates, on a test database. A save the shared validator
- * refuses is a 422 carrying the per-field issues the builder draws where
- * its own check would; a malformed body is a 400; what was saved reads
- * back through GET as the builder sent it. (agent-instructions.spec.ts
- * used to check the read-back through a browser.)
- */
-
 jest.mock('next/server', () => ({
   ...jest.requireActual<object>('next/server'),
-  // Outside a request scope `after` throws; the deferred work runs inline here.
+  // vendor: outside a request scope `after` throws; the deferred work runs
+  // inline here.
   after: (task: () => unknown) => void task(),
 }));
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -44,7 +36,6 @@ function request(method: string, body: unknown): NextRequest {
 
 const params = (agentId: string) => ({ params: Promise.resolve({ agentId }) });
 
-/** What the builder's Save sends for a new agent (agent-builder.model.ts saveRequestOf). */
 function saveBody(overrides: Record<string, unknown> = {}) {
   return {
     name: `Idle bots digest ${randomUUID().slice(0, 6)}`,

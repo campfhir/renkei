@@ -1,15 +1,10 @@
 /**
- * A mockup built from the app's own components (packages/ui, imported in a
- * React mockup as "@renkei/ui"), in a browser: the components really draw
- * inside the sandboxed frame with the app's look, on a white page while
- * the app is light and on the app's dark surface once it is dark; and a
- * mockup designed for a white page stays on one in the dark.
- *
- * Only that is here. What each component draws is
- * packages/ui/src/components.test.tsx; that the library is inlined, never
+ * why: only that the app's own components really draw inside the sandboxed
+ * frame, in the app's theme, is here. What each component draws is
+ * packages/ui/src/components.test.tsx's; that the library is inlined, never
  * fetched, and which mockups follow the theme are
- * lib/mockups/document.test.ts and request.test.ts; everything else about
- * mockups is mockups.spec.ts.
+ * lib/mockups/document.test.ts's and request.test.ts's; everything else
+ * about mockups is mockups.spec.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -20,7 +15,7 @@ import { addStubModel, removeModel, scripted, type StubStep } from './support/st
 import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const REVENUE_SOURCE = `import { Badge, Button, Card } from '@renkei/ui';
@@ -41,7 +36,7 @@ const WHITE_PAGE_SOURCE =
   '<p data-testid="plain" class="p-6 text-gray-900">Drawn for a white page.</p>';
 
 const WHITE = 'rgb(255, 255, 255)';
-/** The app's dark surface (app/globals.css, lib/mockups/document.ts). */
+/** invariant: the app's dark surface (app/globals.css, lib/mockups/document.ts). */
 const DARK = 'rgb(10, 10, 10)';
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -70,7 +65,7 @@ test('a mockup built from the app’s components follows the app’s theme; a pl
   page,
   person: _person,
 }, testInfo) => {
-  // A real turn is staged first, and the documents compile on first sight.
+  // why: a real turn is staged first, and the documents compile on first sight.
   test.slow();
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
@@ -97,7 +92,6 @@ test('a mockup built from the app’s components follows the app’s theme; a pl
     });
     await send(page.request, chatId, scripted('Show me a revenue card.', steps), modelId);
 
-    // --- Light: the components draw, on a white page. ---
     await page.emulateMedia({ colorScheme: 'light' });
     await page.goto(`/chat/${chatId}`);
     const card = frame(page, 'Revenue card');
@@ -105,13 +99,12 @@ test('a mockup built from the app’s components follows the app’s theme; a pl
     await expect(card.getByText('Up 12%')).toBeVisible();
     const button = card.getByRole('button', { name: 'Refresh' });
     await expect(button).toBeVisible();
-    // The library's classes were found by the frame's own Tailwind: the button is filled.
+    // why: a filled button shows the frame's own Tailwind found the library's classes.
     const fill = await button.evaluate((node) => getComputedStyle(node).backgroundColor);
     expect(fill).not.toBe('rgba(0, 0, 0, 0)');
     expect(await pageColour(page, 'Revenue card')).toBe(WHITE);
     await shot(page, testInfo, 'mockup-ui-01-light.png');
 
-    // --- Dark: the same card on the app's dark surface; the plain one still white. ---
     await page.emulateMedia({ colorScheme: 'dark' });
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

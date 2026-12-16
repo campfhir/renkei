@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * A space page's Settings tab: what is set once and seldom looked at
- * again. The description (a chat space's; a code space's repository
- * describes itself), the model new chats start on, the team of agents
- * a chat space's chats offer first, the tool permissions, and for the
- * owner, deleting the space. The description's rules are
- * space-about.model.ts's.
+ * why: a code space has no description field, since its repository
+ * describes itself.
  */
 
 import { useId, useState, type Dispatch } from 'react';
@@ -43,7 +39,7 @@ export default function SpaceSettings({
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  // A code space is deleted through the code route, which takes the
+  // why: a code space is deleted through the code route, which takes the
   // checkout and the environment with it.
   const remove = async () => {
     setBusy(true);

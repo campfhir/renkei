@@ -1,18 +1,10 @@
 'use client';
 
 /**
- * The chat's name in the title bar, and — for its owner — the way to
- * change it: a double-click on the name, or (on a wide screen, revealed
- * on hover) a pencil beside it, turns it into a field; Enter or leaving
- * the field saves, Escape puts the old name back. On a narrow screen the
- * pencil is dropped in favor of the title bar's overflow menu, which has
- * its own Rename. Under the name, the space the chat sits in, when it
- * does — and, for a code space, the branch its checkout is on right
- * now, read-only (switching a code chat's worktree to another
- * branch is "Switch branch" in the title bar's own overflow menu —
- * branch-switcher.tsx's `BranchPickerModal` — not anything rendered
- * here). An optional `tag` sits beside the name. When the field opens and
- * what leaving it saves are chat-title.model.ts's, tested beside it.
+ * why: on a narrow screen the pencil is dropped because the title bar's
+ * overflow menu has its own Rename. The branch is read-only here: switching
+ * a code chat's worktree is "Switch branch" in that menu
+ * (branch-switcher.tsx's `BranchPickerModal`).
  */
 
 import { useEffect, useReducer, useRef } from 'react';
@@ -30,10 +22,10 @@ export default function ChatTitle({
 }: {
   title: string;
   space: { id: string; name: string; href: string; branch?: string | null } | null;
-  /** A short word after the name — what state the chat is in, when that matters. */
+  /** invariant: a short word for the state the chat is in, when that matters. */
   tag?: string | null;
   canRename: boolean;
-  /** Saves the new name; resolves to the name as stored, or null on failure. */
+  /** invariant: resolves to the name as stored, or null on failure. */
   onRename: ((title: string) => Promise<string | null>) | null;
 }) {
   const [state, dispatch] = useReducer(chatTitleReducer, title, initChatTitle);

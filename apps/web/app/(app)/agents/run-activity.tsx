@@ -5,23 +5,17 @@ import type { RunDetail } from '@/lib/agents/runs-view';
 import { badgeToneClass } from '@renkei/ui';
 
 /**
- * "What it did" — everything the run touched, in order, above the timeline:
- * what it READ (its own calls) and what it CHANGED (staged actions the
- * executor made once they were accepted).
- *
- * The timeline is organised by TURN, which is right for following the
+ * why: the timeline is organised by turn, which is right for following the
  * reasoning and wrong for the question people arrive with when an agent
- * misbehaves: what did it actually touch, and in what order?
- *
- * Open by default when something failed, collapsed otherwise: on a healthy
- * run this is reference material, on a broken one it is the first thing to
- * read.
+ * misbehaves: what did it actually touch, and in what order? Open by default
+ * when something failed, collapsed otherwise: on a healthy run this is
+ * reference material, on a broken one it is the first thing to read.
  */
 export default function RunActivitySection({ run }: { run: RunDetail }): React.ReactNode {
   const activity = runActivity(run);
 
-  // Nothing recorded and nothing withheld: the timeline already says the run
-  // did not get far, and an empty panel would just be furniture.
+  // why: nothing recorded and nothing withheld: the timeline already says the
+  // run did not get far, and an empty panel would just be furniture.
   if (activity.totalCalls === 0) return null;
 
   return (
@@ -63,8 +57,10 @@ export default function RunActivitySection({ run }: { run: RunDetail }): React.R
                         : ''
                   }
                 >
-                  {/* The identifier is on the title attribute and the friendly
-                      name on the face, matching the tools page. */}
+                  {/*
+                   * why: the identifier is on the title attribute and the
+                   * friendly name on the face, matching the tools page.
+                   */}
                   <span title={action.tool}>{friendlyToolName(action.tool, null)}</span>
                 </span>
                 {action.failed ? (

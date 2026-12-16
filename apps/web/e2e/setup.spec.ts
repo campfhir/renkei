@@ -1,20 +1,13 @@
 /**
- * First-run setup (app/setup): the page a deployment with no identity
- * provider shows, and the SETUP_SECRET from the app's environment that
- * gates the first configuration (lib/setup-secret.ts; the suite config
- * starts the server with e2e/setup-secret.ts's value).
- *
- * What decides "first run" is whether an identity provider is stored
- * (`identityProviderConfigured()`, the `oidc_config` row). The suite's
- * server starts with none, and nothing in the suite can write one: the
- * only route that does (POST /api/oidc) first fetches the provider's
+ * invariant: "first run" is decided by whether an identity provider is
+ * stored (`identityProviderConfigured()`, the `oidc_config` row). The
+ * suite's server starts with none, and nothing in the suite can write one:
+ * the only route that does (POST /api/oidc) first fetches the provider's
  * discovery document from the server, and no provider answers in e2e. So
- * every spec on the shared server sees first run — sign-in goes through
- * the test session route, which the setup page does not touch — and this
- * spec needs neither a server of its own nor anything to put back. It
- * signs nobody in: setup happens before anyone can.
+ * every spec on the shared server sees first run, and this spec needs
+ * neither a server of its own nor anything to put back.
  *
- * Pinned Chromium; mobile is a viewport resize.
+ * why: it signs nobody in: setup happens before anyone can.
  */
 
 import path from 'node:path';
@@ -41,7 +34,6 @@ async function fillProvider(page: Page, secret: string): Promise<void> {
   await page.getByLabel('Setup secret', { exact: false }).fill(secret);
 }
 
-/** Still first run: the setup page renders its form instead of sending the browser on. */
 async function expectStillUnconfigured(page: Page): Promise<void> {
   const response = await page.request.get('/setup', { maxRedirects: 0 });
   expect(response.status()).toBe(200);
@@ -53,7 +45,6 @@ test('a deployment with no identity provider is set up from the setup page @smok
 }, testInfo) => {
   test.setTimeout(240_000);
 
-  // ── Starting sign-in goes to setup: there is nothing to sign in with ──
   await page.goto('/api/auth/oidc/login');
   await expect(page).toHaveURL(/\/setup$/);
   await expect(page.getByRole('heading', { name: 'Set up Renkei' })).toBeVisible();
@@ -61,25 +52,24 @@ test('a deployment with no identity provider is set up from the setup page @smok
   await expect(page.getByLabel('Setup secret', { exact: false })).toBeVisible();
   await shot(page, testInfo, '01-form');
 
-  // ── A wrong secret is refused, and nothing is configured ──
   await fillProvider(page, 'not-the-secret');
   await page.getByRole('button', { name: 'Save and continue' }).click();
-  // Next's route announcer is a second role=alert, so the form's own.
+  // vendor: Next's route announcer is a second role=alert, so this takes the
+  // form's own.
   const alert = page.locator('p[role="alert"]');
   await expect(alert).toContainText('The setup secret is missing or wrong');
   await expectStillUnconfigured(page);
   await shot(page, testInfo, '02-refused');
 
-  // ── The right one gets past the gate: what fails now is the provider
-  //    itself (nothing answers at idp.example.com), not the secret, and
-  //    the secret is as good for the next try as it was for this one ──
+  // why: nothing answers at idp.example.com, so with the right secret what
+  // fails is the provider itself, not the secret, and the secret is as good
+  // for the next try as it was for this one.
   await page.getByLabel('Setup secret', { exact: false }).fill(E2E_SETUP_SECRET);
   await page.getByRole('button', { name: 'Save and continue' }).click();
   await expect(alert).toBeVisible();
   await expect(alert).not.toContainText('setup secret');
   await expectStillUnconfigured(page);
 
-  // ── The API refuses the same two ways with no browser in between ──
   const bare = await page.request.post('/api/oidc', {
     data: { discoveryEndpoint: 'https://idp.example.com/x', clientId: 'a', clientSecret: 'b' },
   });
@@ -91,7 +81,6 @@ test('a deployment with no identity provider is set up from the setup page @smok
   expect(wrong.status()).toBe(401);
   await expectStillUnconfigured(page);
 
-  // ── Phone width: the form still reads top to bottom ──
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/setup');
   await expect(page.getByRole('heading', { name: 'Set up Renkei' })).toBeVisible();

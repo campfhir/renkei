@@ -9,9 +9,8 @@ import { signInUrl } from '@/lib/sign-in-url';
 import { PreferencesSectionBody } from '../section-body';
 
 /**
- * Preferences › Profile: how the person appears to colleagues. Their name
- * and email come from sign-in and are shown, not edited; the photo is
- * theirs to choose.
+ * invariant: the name and email come from sign-in and are shown, not edited;
+ * the photo is theirs to choose.
  */
 export default async function ProfilePage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

@@ -1,6 +1,5 @@
 /**
- * The same route as the space's own (`/log`), reached through a chat:
- * the chat's worktree is the checkout it reads, rather than the
- * space's base clone. The handler reads `chatId` from the path.
+ * why: the space's own handler reads `chatId` from the path, so re-exported
+ * here it reads the chat's worktree rather than the space's base clone.
  */
 export { GET } from '../../../log/route';

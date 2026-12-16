@@ -1,19 +1,8 @@
 /**
- * The Artifacts page (artifacts-index.tsx): the filters as typed, the
- * file whose details are open (and the copy of it last seen, so its
- * details stay while a page it is not on is shown), select mode and the
- * files ticked in it — kept as last seen, so a tick survives turning the
- * page, changing a filter or searching, until it is cleared — which dialog is open, the upload in flight, the
- * one detach in flight, and the error line.
- *
- * The page makes the calls, turns the URL and runs the timers, and
- * dispatches what the person did and what the server answered; what it
- * decides from that — what a press on a row does, what a filter change
- * asks the server for, what the pager and the select toolbar offer, what
- * the details say about where a file is used and who may do what with
- * it, what a bulk job running on the server says while it works and once
- * something in it failed, when the page keeps reading itself again — is
- * here, and tested in artifacts-index.model.test.ts.
+ * invariant: the selected file and the ticked files are kept as last seen
+ * on a page. The details stay open while a page the file is not on is
+ * shown, and a tick survives turning the page, changing a filter or
+ * searching, until it is cleared.
  */
 
 import type { BulkJobView } from '@/lib/chat/artifact-bulk-job';
@@ -25,10 +14,10 @@ import { canRunOcr, isPicture } from './artifact-ocr-panel.model';
 export type Dialog = 'share' | 'delete' | 'copy' | 'rename' | 'attach' | 'replace';
 export type Bulk = 'add' | 'delete';
 
-/** The upload in flight: which file of how many, and the bytes sent over all of them. */
+/** invariant: `loaded` and `bytes` are counted over all the files, not the one named. */
 export interface Transfer {
   count: number;
-  /** 1-based. */
+  /** invariant: 1-based. */
   index: number;
   name: string;
   loaded: number;
@@ -37,51 +26,42 @@ export interface Transfer {
 
 export interface IndexState {
   filters: LibraryFilters;
-  /** The file whose details are open. */
   selected: string | null;
-  /** The selected file as last seen on a page. */
   remembered: LibraryItem | null;
   dragging: boolean;
   transfer: Transfer | null;
   error: string | null;
   dialog: Dialog | null;
-  /** Select mode: a press on a row ticks it instead of opening it. */
   selecting: boolean;
-  /** The ticked files, in the order ticked, each as last seen on a page: what the bulk acts act on,
+  /** invariant: in the order ticked, each as last seen on a page. The bulk acts act on these,
    *  whichever page is showing. */
   picked: readonly LibraryItem[];
   bulk: Bulk | null;
-  /** The detach in flight, as "file:space". */
+  /** invariant: the detach in flight, as "file:space". */
   detaching: string | null;
 }
 
 export type IndexAction =
-  /** The URL changed under the page (the back button): the filters follow it. */
   | { type: 'urlChanged'; filters: LibraryFilters }
   | { type: 'filtered'; patch: Partial<LibraryFilters> }
   | { type: 'selected'; item: LibraryItem | null }
-  /** A file to open that is not on this page yet (a copy just made). */
+  /** why: the file is not on this page yet (a copy just made), so there is only its id. */
   | { type: 'revealed'; id: string }
-  /** The selected file is on the page now: remember it as it is. */
   | { type: 'seenOnPage'; item: LibraryItem }
-  /** A page arrived: a detach in flight is over, and ticked files on it are kept as they are now. */
   | { type: 'pageArrived'; items: readonly LibraryItem[] }
   | { type: 'dragEntered'; uploads: boolean }
   | { type: 'dragEnded' }
   | { type: 'transferMoved'; transfer: Transfer }
   | { type: 'transferProgress'; loaded: number }
   | { type: 'uploadsAnswered'; failures: string[] }
-  /** An act went out: its error line clears. */
   | { type: 'actSent' }
   | { type: 'actAnswered'; error: string | null }
   | { type: 'dialogOpened'; dialog: Dialog }
   | { type: 'dialogClosed' }
   | { type: 'selectModeToggled' }
   | { type: 'pickToggled'; item: LibraryItem }
-  /** The box at the top of the list: ticks every file on this page, or unticks them all. */
   | { type: 'pagePickToggled'; items: readonly LibraryItem[] }
   | { type: 'pickCleared' }
-  /** Files a bulk delete removed: they are gone, so no longer ticked. */
   | { type: 'picksRemoved'; ids: readonly string[] }
   | { type: 'bulkOpened'; bulk: Bulk }
   | { type: 'bulkClosed' }
@@ -94,7 +74,7 @@ export const filtersOf = (query: LibraryQuery): LibraryFilters => ({
   query: query.query,
 });
 
-/** The filters as one string: what tells the page's own navigation from the back button. */
+/** why: comparing the filters as one string tells the page's own navigation from the back button. */
 export const keyOf = (filters: LibraryFilters): string =>
   `${filters.show}|${filters.spaceId ?? ''}|${filters.query}`;
 
@@ -142,7 +122,7 @@ export function indexReducer(state: IndexState, action: IndexAction): IndexState
     case 'seenOnPage':
       return state.remembered === action.item ? state : { ...state, remembered: action.item };
     case 'pageArrived': {
-      // A new page is the server's answer to a detach: the one in flight is over.
+      // why: a new page is the server's answer to a detach, so the one in flight is over.
       const fresh = new Map(action.items.map((item) => [item.id, item]));
       const changed = state.picked.some((item) => {
         const now = fresh.get(item.id);
@@ -211,8 +191,8 @@ export function indexReducer(state: IndexState, action: IndexAction): IndexState
 }
 
 /**
- * A filter change starts over at the first page of what it shows. The
- * search box waits for typing to pause; a tab or the space asks at once.
+ * why: the search box waits for typing to pause; a tab or the space asks
+ * at once.
  */
 export function filterStep(
   state: IndexState,
@@ -221,43 +201,34 @@ export function filterStep(
   return { filters: { ...state.filters, ...patch }, page: 1, debounce: 'query' in patch };
 }
 
-/** What a press on a row does: in select mode it ticks; otherwise it opens, or closes what is open. */
 export function rowPress(state: IndexState, item: LibraryItem, narrow: boolean): IndexAction {
   if (state.selecting) return { type: 'pickToggled', item };
-  // On a phone the details cover the list, so a row is only ever a way in.
+  // why: on a phone the details cover the list, so a row is only ever a way in.
   return { type: 'selected', item: item.id === state.selected && !narrow ? null : item };
 }
 
-/** The file whose details show: the one on this page, or the copy last seen of it. */
 export function currentItem(state: IndexState, items: readonly LibraryItem[]): LibraryItem | null {
   const onPage = items.find((item) => item.id === state.selected) ?? null;
   return onPage ?? (state.remembered?.id === state.selected ? state.remembered : null);
 }
 
-/** Whether a file is ticked. */
 export function isPicked(state: Pick<IndexState, 'picked'>, id: string): boolean {
   return state.picked.some((item) => item.id === id);
 }
 
-/** Every ticked file, on this page or another, in the order ticked: as this page shows it when it is
- *  on it, as last seen otherwise. What the bulk acts act on. */
 export function pickedItems(state: IndexState, items: readonly LibraryItem[]): LibraryItem[] {
   const onPage = new Map(items.map((item) => [item.id, item]));
   return state.picked.map((item) => onPage.get(item.id) ?? item);
 }
 
 export interface PageCheck {
-  /** Every file on this page is ticked. */
   checked: boolean;
-  /** Some, not all, are. */
   indeterminate: boolean;
-  /** An empty page has nothing to tick. */
   disabled: boolean;
-  /** "Select all on this page", or "Unselect all on this page" once they all are. */
   label: string;
 }
 
-/** The select-all box at the top of the list: it speaks for this page only. */
+/** invariant: the select-all box speaks for this page only. */
 export function pageCheck(
   state: Pick<IndexState, 'picked'>,
   items: readonly LibraryItem[]
@@ -272,20 +243,16 @@ export function pageCheck(
   };
 }
 
-/** Whether a detach press sends anything: not while the same one is in flight. */
 export function detachSends(state: IndexState, key: string): boolean {
   return state.detaching !== key;
 }
 
-/** The page to ask for, held inside the pages there are. */
 export function clampPage(page: Pick<LibraryPage, 'pageCount'>, toPage: number): number {
   return Math.max(1, Math.min(page.pageCount, toPage));
 }
 
 export interface Pager {
-  /** "26–34 of 34", or null when nothing matches. */
   range: string | null;
-  /** "Page 2 of 2", or null when one page holds everything (no buttons then). */
   pageLabel: string | null;
   previousDisabled: boolean;
   nextDisabled: boolean;
@@ -302,7 +269,6 @@ export function pager(page: Pick<LibraryPage, 'total' | 'page' | 'pageSize' | 'p
   };
 }
 
-/** What an empty list says: nothing at all yet, or nothing matching. */
 export function emptyMessage(libraryCount: number, query: string, digests: boolean): string {
   if (libraryCount === 0) {
     return 'No artifacts yet. Upload a manual, a guide or a design doc, or drop one anywhere on this page; files your chats write land here on their own.';
@@ -313,15 +279,12 @@ export function emptyMessage(libraryCount: number, query: string, digests: boole
 }
 
 export interface Toolbar {
-  /** "2 selected", "27 selected · 2 on this page" when some are on other pages, or the hint while
-   *  nothing is. */
   label: string;
   anyPicked: boolean;
-  /** The ticked files Run OCR asks a read of; it is off when there are none. */
   ocrTargets: LibraryItem[];
 }
 
-/** The select-mode toolbar at the top of the list: it acts on every ticked file, on any page. */
+/** invariant: the toolbar acts on every ticked file, on any page. */
 export function toolbar(state: IndexState, items: readonly LibraryItem[]): Toolbar {
   const ticked = pickedItems(state, items);
   const here = items.filter((item) => isPicked(state, item.id)).length;
@@ -333,13 +296,10 @@ export function toolbar(state: IndexState, items: readonly LibraryItem[]): Toolb
   };
 }
 
-/** One line naming every file that failed: "a.pdf: Too big; b.png: Not allowed". */
 export function failureLine(failures: readonly string[]): string | null {
   return failuresLine(failures);
 }
 
-/** Whether the page keeps reading itself again (artifact-ocr.ts): a read in flight, a summary
- *  still to come for a file this page saw being read, or a bulk job still working. */
 export function keepsReading(
   items: readonly LibraryItem[],
   digests: boolean,
@@ -358,7 +318,6 @@ export function keepsReading(
   return ocrRunning || summaryAwaited;
 }
 
-/** The files this page has seen being read, with those being read now added. */
 export function seenReading(
   readHere: ReadonlySet<string>,
   items: readonly LibraryItem[]
@@ -368,7 +327,6 @@ export function seenReading(
   return next;
 }
 
-/** What the digest's state says in the details, or null when it says nothing worth a line. */
 export function digestLabel(
   item: Pick<LibraryItem, 'digestStatus' | 'contentType'>
 ): string | null {
@@ -388,7 +346,6 @@ export function digestLabel(
   }
 }
 
-/** Whether the details have an About section: digests are on, or the file has one anyway. */
 export function showsAbout(
   item: Pick<LibraryItem, 'summary' | 'keywords'>,
   digests: boolean
@@ -396,7 +353,7 @@ export function showsAbout(
   return digests || item.summary !== null || item.keywords.length > 0;
 }
 
-/** Where a row says the file came from and whose it is: " · generated in “Fix rounding” · shared by Priya". */
+/** example: " · generated in “Fix rounding” · shared by Priya". */
 export function rowOrigin(item: Pick<LibraryItem, 'origin' | 'chat' | 'ownerName'>): string {
   return (
     (item.origin === 'model' ? ' · generated' : item.chat ? ' · uploaded' : '') +
@@ -405,34 +362,28 @@ export function rowOrigin(item: Pick<LibraryItem, 'origin' | 'chat' | 'ownerName
   );
 }
 
-/** The spaces a wide row names (two at most), and how many more it holds. */
 export function rowSpaces<P>(spaces: readonly P[]): { named: P[]; more: number } {
   return { named: spaces.slice(0, 2), more: Math.max(0, spaces.length - 2) };
 }
 
-/** "generated" or "uploaded", in the details' byline. */
 export function originWord(item: Pick<LibraryItem, 'origin'>): string {
   return item.origin === 'model' ? 'generated' : 'uploaded';
 }
 
-/** "owned by you", or whose it is. */
 export function ownerLabel(item: Pick<LibraryItem, 'via' | 'ownerName'>): string {
   return item.via === 'owner' ? 'owned by you' : `${item.ownerName ?? 'someone'}’s`;
 }
 
-/** What "Used in" says when no space holds the file. */
 export function usedInNowhere(item: Pick<LibraryItem, 'chat'>): string {
   return item.chat
     ? 'In its chat only; it goes when the chat does unless a space takes it.'
     : 'Not attached to a space.';
 }
 
-/** Whether "Attach to a space…" is offered: the viewer has a space, and owns or was given the file. */
 export function canAttach(item: Pick<LibraryItem, 'via'>, spaceCount: number): boolean {
   return spaceCount > 0 && (item.via === 'owner' || item.via === 'grant');
 }
 
-/** What the Access section says about who may do what. */
 export function accessLine(item: Pick<LibraryItem, 'via' | 'sharedWith' | 'spaces'>): string {
   if (item.via === 'owner') {
     const shared =
@@ -451,17 +402,14 @@ export function accessLine(item: Pick<LibraryItem, 'via' | 'sharedWith' | 'space
 }
 
 export interface Acts {
-  /** Share, Replace, Rename and Delete: the owner's. */
+  /** invariant: gates Share, Replace, Rename and Delete. */
   owner: boolean;
-  /** Make a copy: anyone else's. */
   copy: boolean;
-  /** Remove from my artifacts: a person it was shared with. */
+  /** invariant: gates "Remove from my artifacts", for a person it was shared with. */
   leave: boolean;
-  /** The line under the acts. */
   note: string;
 }
 
-/** The acts the details offer this viewer (artifact-access.ts). */
 export function acts(item: Pick<LibraryItem, 'via'>): Acts {
   const owner = item.via === 'owner';
   return {
@@ -484,23 +432,18 @@ const isLive = (job: Pick<BulkJobView, 'status'>) =>
 
 const files = (count: number) => `${count} ${count === 1 ? 'file' : 'files'}`;
 
-/** The most failed files a job's line names; the rest are counted. */
 export const FAILURES_NAMED = 5;
 
 export interface JobLine {
-  /** "Deleting 26 files", "3 of 26 files could not be deleted". */
   text: string;
-  /** "10 done", "waiting to start", or null once it has ended. */
   progress: string | null;
-  /** 0–1 while it works, for the bar. */
+  /** invariant: 0–1 while it works, for the bar. */
   fraction: number | null;
-  /** Whether it is still working; otherwise something in it failed and it can be closed. */
+  /** invariant: a job that is not live is one something failed in, and it can be closed. */
   live: boolean;
-  /** "a.pdf: The file store refused.", at most FAILURES_NAMED, then "and 3 more". */
   failures: string[];
 }
 
-/** What a bulk job's line above the list says. */
 export function jobLine(job: Job, spaces: readonly { id: string; name: string }[]): JobLine {
   const space = spaces.find((p) => p.id === job.spaceId)?.name ?? 'a space';
   if (isLive(job)) {
@@ -545,7 +488,6 @@ export function jobLine(job: Job, spaces: readonly { id: string; name: string }[
   };
 }
 
-/** What a row says while a live job has yet to reach its file, or null. */
 export function rowJobStatus(
   id: string,
   jobs: readonly Job[],

@@ -1,15 +1,11 @@
 /**
- * Who a bot is shared with — the "Shared with" tab's data. Owner only,
- * structurally: every helper is keyed by the caller's own subject, so
- * someone else's bot is a 404.
+ * security: owner only, structurally: every helper is keyed by the caller's
+ * own subject, so someone else's bot is a 404.
  *
- * GET returns the shares plus the organization's people (recorded
- * identities) for the picker. POST shares the bot with one person, or
- * changes how it is shared with them: `access` says whether they can ask
- * it or manage it, and `changes` what their asking may lead to (nothing,
- * a change that waits for the owner, or whatever the bot is allowed).
- * Left out, they are the careful ones: can ask, and ask me first.
- * Removing a share is the [grantId] route's DELETE.
+ * invariant: on a POST, `access` says whether the person can ask the bot or
+ * manage it, and `changes` what their asking may lead to (nothing, a change
+ * that waits for the owner, or whatever the bot is allowed). Left out, they
+ * are the careful ones: can ask, and ask me first.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -74,15 +70,16 @@ export async function POST(
     return NextResponse.json({ error: 'expiresAt is not a date' }, { status: 400 });
   }
 
-  // A grant is addressed to a recorded person, not a free-typed string — a
-  // typo'd subject would sit granting nothing to nobody, invisibly.
+  // why: a grant is addressed to a recorded person, not a free-typed string.
+  // A typo'd subject would sit granting nothing to nobody, invisibly.
   const grantee = await getIdentityDisplay(granteeSubject);
   if (!grantee) return NextResponse.json({ error: 'No such person in this org' }, { status: 400 });
 
   const agent = await getAgent(session.subject, agentId);
   if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Changing how it is shared with someone who already has it is not news to them.
+  // why: changing how it is shared with someone who already has it is not
+  // news to them.
   const already = (await listAgentAccessGrants(session.subject, agentId))?.some(
     (grant) => grant.granteeSubject === granteeSubject && !grant.expired
   );

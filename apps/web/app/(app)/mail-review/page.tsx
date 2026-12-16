@@ -5,11 +5,12 @@ import { signInUrl } from '@/lib/sign-in-url';
 import ReviewList from './review-list';
 
 /**
- * A signed-in user's own mail classification history, and the only place
- * any of it can be corrected. No admin gate, no admin equivalent — see
- * apps/web/app/(app)/admin/email-sanitizer for the content-free surface
- * org-admins get instead. review-list.tsx resolves and scopes everything
- * through the caller's own session; nothing here takes an identity as input.
+ * security: a signed-in user's own mail classification history, and the only
+ * place any of it can be corrected. No admin gate and no admin equivalent:
+ * org-admins get the content-free surface in
+ * apps/web/app/(app)/admin/email-sanitizer instead. review-list.tsx resolves
+ * and scopes everything through the caller's own session; nothing here takes an
+ * identity as input.
  */
 export default async function MailReviewPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

@@ -1,12 +1,5 @@
 /**
- * The steps a bot took on a task, for whoever opens "How it did it"
- * (lib/bots/task-story.ts says what a step is). One line per step: what it
- * did by its plain name, who or what it was about, and whether it changed
- * something or only read. A step that did not go through says so. Details
- * opens the step's arguments laid out as an approval card lays them out
- * (components/proposed-call.tsx) and what came back.
- *
- * No hooks: the task's page (a client component, kept current by its
+ * why: no hooks, so the task's page (a client component, kept current by its
  * stream) and a server page can both draw it.
  */
 

@@ -18,9 +18,9 @@ import { pageFromParam, pageQuery, pageWindow, runsPageHref } from './runs-page.
 import { DataFrame, DataTable, Pager, Th } from '@/components/data-table';
 
 /**
- * The run list, full visibility: the owner, or a grantee through an
- * unexpired access grant — the grant exists to troubleshoot, so a grantee
- * reads the history exactly as the owner does.
+ * security: full visibility, for the owner or a grantee through an unexpired
+ * access grant. The grant exists to troubleshoot, so a grantee reads the
+ * history exactly as the owner does.
  */
 export default async function AgentRunsPage({
   params,
@@ -41,7 +41,7 @@ export default async function AgentRunsPage({
   if (!access) notFound();
   const agent = access.agent;
 
-  // The quick filter: a run status, or a meta status (run-views.ts).
+  // invariant: a run status, or a meta status (run-views.ts).
   const filter = isRunView(status) ? status : undefined;
   const query = typeof q === 'string' && q.trim() ? q.trim() : undefined;
   const page = pageFromParam(pageParam);
@@ -56,7 +56,7 @@ export default async function AgentRunsPage({
   const runs = paging.rows;
 
   const basePath = `/agents/${agentId}/runs`;
-  // A tab or a search starts again from page 1.
+  // invariant: a tab or a search starts again from page 1.
   const tabHref = (tabStatus?: string) =>
     runsPageHref(basePath, { status: tabStatus, q: query, page: 1 });
   const pageHref = (target: number) =>
@@ -135,8 +135,8 @@ export default async function AgentRunsPage({
                   </td>
                   <td className="px-3 py-2">
                     <StatusPill status={run.status} errorKind={run.errorKind} />
-                    {/* Why it failed — or nothing, when the pill already says it
-                      (a halted run reads Halted). */}
+                    {/* why: nothing, when the pill already says it (a halted
+                        run reads Halted). */}
                     {statusNote(run.status, run.errorKind) ? (
                       <span className="mt-0.5 block text-xs text-red-600 dark:text-red-400">
                         {statusNote(run.status, run.errorKind)}
@@ -173,8 +173,7 @@ export default async function AgentRunsPage({
                   </span>
                   <StatusPill status={run.status} errorKind={run.errorKind} />
                 </span>
-                {/* A named task says its name on a line of its own; the small
-                  line under it stays how the task reached the bot. */}
+
                 {named.source ? (
                   <span className="mt-1 block truncate text-sm font-medium">{named.name}</span>
                 ) : null}

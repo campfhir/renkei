@@ -1,9 +1,3 @@
-/**
- * The Pulls card on the space page (pulls-summary.model.ts). The browser
- * spec (space-pulls-commits.spec.ts) keeps the card rendering on the real
- * server, and the not-connected reason reaching it.
- */
-
 import type { HostPullRequest } from '@/lib/code/repo-host';
 import {
   FALLBACK_ERROR,

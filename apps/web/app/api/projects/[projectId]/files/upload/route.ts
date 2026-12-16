@@ -1,9 +1,7 @@
 /**
- * Add a file to a project that keeps its files in SharePoint: the raw
- * bytes as the body, the name in the query (as the library's upload
- * takes them). The file goes into the project's folder as the person
- * adding it; a project with no folder answers 409 and the file goes to
- * their library instead (`PUT /api/chat/attachments`).
+ * invariant: the file goes into the project's SharePoint folder as the person
+ * adding it. A project with no folder answers 409, and the file goes to their
+ * library instead (`PUT /api/chat/attachments`).
  */
 
 import { after, type NextRequest } from 'next/server';
@@ -40,13 +38,14 @@ export async function PUT(
   if (declared > maxBytes) return tooLarge();
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength === 0) return jsonError(400, 'empty', 'The file is empty.');
-  // A body cut short on its way in is not the file the person sent.
+  // why: a body cut short on its way in is not the file the person sent.
   if (declared > 0 && bytes.byteLength !== declared)
     return jsonError(400, 'incomplete', 'The upload was cut short. Try again.');
   if (bytes.byteLength > maxBytes) return tooLarge();
 
   const done = await uploadFile(actorOf(ready), { filename, contentType, bytes });
-  // What it is about is written after the answer, from the bytes in hand.
+  // why: what the file is about is written after the answer, from the bytes in
+  // hand.
   if (done.ok)
     deferDescribe(ready.session.subject, projectId, after, new Map([[done.fileId, bytes]]));
   return answer(done, (done) => ({ ok: true, fileId: done.fileId, filename: done.filename }), 201);

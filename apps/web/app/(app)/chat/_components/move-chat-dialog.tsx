@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * "Move to space": a chat into one of the person's chat spaces, or
- * back out to none. Opened from a chat row's ⋯ menu in the sidebar (which
- * hands in the spaces it already has) and from the open chat's own ⋯
- * menu (which lets the dialog load them). The rules are
- * move-chat-dialog.model.ts's; the server's are the move route's.
- */
-
 import { useEffect, useReducer } from 'react';
 import Modal from '@/components/modal';
 import { chatClient } from '@/lib/chat/client';
@@ -29,9 +21,9 @@ export default function MoveChatDialog({
 }: {
   chatId: string;
   currentSpaceId: string | null;
-  /** The chat spaces to offer; loaded when the dialog opens if not given. */
+  /** invariant: loaded when the dialog opens if not given. */
   spaces?: SpaceListItem[] | null;
-  /** The space the chat is now in (its id and name), or null for none. */
+  /** invariant: called with the space the chat is now in, or null for none. */
   onMoved: (space: { id: string; name: string } | null) => void;
   onClose: () => void;
 }) {

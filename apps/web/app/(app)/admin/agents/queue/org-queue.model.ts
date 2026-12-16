@@ -1,18 +1,11 @@
 /**
- * The operator's queue view: every live run in the organization (queued,
- * running, waiting), which agent and whose it is, and how long it has
- * waited — so a backlog can be seen and cleared. Pure: the page passes the
- * runs (ISO times) and the clock; the table holds the reducer for what the
- * operator picked and what halting them answered.
- *
- * Clearing is a halt (lib/agents/force-halt.ts): the run straight to
- * canceled and its queue jobs gone, whatever state it is in — the operator
- * override, not a cancel that waits for a worker to reach the run.
+ * why: clearing is a halt (lib/agents/force-halt.ts): the run goes straight
+ * to canceled and its queue jobs are gone, whatever state it is in. It is the
+ * operator override, not a cancel that waits for a worker to reach the run.
  */
 
 import { isStuckRun } from '@/lib/agents/stuck';
 
-/** A live run as the page hands it over. */
 export interface OrgQueueRun {
   id: string;
   agentId: string;
@@ -20,7 +13,7 @@ export interface OrgQueueRun {
   ownerSubject: string;
   ownerEmail: string | null;
   status: string;
-  /** The task's name, null when nothing has named it. */
+  /** invariant: null when nothing has named the task. */
   title: string | null;
   triggerKind: string;
   createdAt: string;
@@ -33,26 +26,25 @@ export interface OrgQueueRow {
   id: string;
   agentId: string;
   agentName: string;
-  /** The owner's email, or their subject when there is none. */
+  /** invariant: the owner's email, or their subject when there is none. */
   owner: string;
   status: string;
   triggerKind: string;
   /**
-   * The small line under the bot's name: the task's name when it has one,
-   * then what started it ("Chase the invoice · via schedule", or only
-   * "via schedule").
+   * example: "Chase the invoice · via schedule", or only "via schedule" when
+   * the task has no name.
    */
   taskLine: string;
   createdAt: string;
-  /** "3 h in queue", "running 12 min", "waiting 2 d". */
+  /** example: "3 h in queue", "running 12 min", "waiting 2 d". */
   age: string;
-  /** Queued or running past the stuck horizon (lib/agents/stuck.ts). */
+  /** invariant: queued or running past the stuck horizon (lib/agents/stuck.ts). */
   stuck: boolean;
-  /** A cancel was asked for and has not landed. */
+  /** invariant: a cancel was asked for and has not landed. */
   cancelAsked: boolean;
 }
 
-/** The statuses the view's tabs filter by, in tab order. */
+/** invariant: in tab order. */
 export const LIVE_TABS = ['queued', 'running', 'waiting'] as const;
 export type LiveTab = (typeof LIVE_TABS)[number];
 
@@ -60,7 +52,7 @@ export function isLiveTab(value: unknown): value is LiveTab {
   return LIVE_TABS.some((tab) => tab === value);
 }
 
-/** "45 s", "12 min", "3 h", "4 d". */
+/** example: "45 s", "12 min", "3 h", "4 d". */
 export function span(ms: number): string {
   const seconds = Math.max(0, Math.floor(ms / 1000));
   if (seconds < 60) return `${seconds} s`;
@@ -78,7 +70,7 @@ function ageOf(run: OrgQueueRun, nowMs: number): string {
   return `waiting ${span(since(run.createdAt))}`;
 }
 
-/** The rows the table shows, in the order given (oldest first). */
+/** invariant: rows keep the order given, which is oldest first. */
 export function queueRows(runs: readonly OrgQueueRun[], nowMs: number): OrgQueueRow[] {
   return runs.map((run) => ({
     id: run.id,
@@ -102,9 +94,9 @@ function sentenceCase(words: string): string {
 }
 
 /**
- * A tab in the words the rest of the app uses for a bot's work: a queued
- * run is up next and a running one is working. Waiting stays plain here:
- * the operator is not the one it waits for.
+ * why: a tab is named in the words the rest of the app uses for a bot's work:
+ * a queued run is up next and a running one is working. Waiting stays plain
+ * here: the operator is not the one it waits for.
  */
 export function liveTabWords(tab: string): string {
   switch (tab) {
@@ -117,7 +109,7 @@ export function liveTabWords(tab: string): string {
   }
 }
 
-/** The tabs' labels with their counts: "All 12", "Up next 9", … */
+/** example: "All 12", "Up next 9". */
 export function tabLabels(
   counts: readonly { status: string; count: number }[]
 ): { value: LiveTab | undefined; label: string }[] {
@@ -132,54 +124,45 @@ export function tabLabels(
   ];
 }
 
-// ── The table: what is picked, and what halting it answered ──────────────
-
 export interface OrgQueueState {
   /**
-   * Picking runs, after Select: the boxes show and a press on a row picks
-   * it. Otherwise a press on a row opens the run.
+   * invariant: true after Select: a press on a row picks it. Otherwise a
+   * press on a row opens the run.
    */
   selecting: boolean;
-  /** Run ids picked for a halt. */
   selected: string[];
-  /** Run ids a halt is in flight for. */
   halting: string[];
-  /** Run ids halted since the page loaded (shown as Halted until it reloads). */
+  /** invariant: halted since the page loaded; shown as Halted until it reloads. */
   halted: string[];
-  /** Why the last halt did not go through, run by run or as a whole. */
   error: string | null;
   /**
-   * Every run the tab matches is picked, not just this page's: "Halt all"
-   * then halts them on the server in batches.
+   * invariant: every run the tab matches is picked, not just this page's.
+   * "Halt all" then halts them on the server in batches.
    */
   allMatching: boolean;
-  /** While halting every matching run: how many so far, of how many. */
+  /** invariant: set only while halting every matching run. */
   progress: { halted: number; total: number } | null;
-  /** When halting every matching run finished: what it did. */
+  /** invariant: set when halting every matching run finished: what it did. */
   done: string | null;
 }
 
 export type OrgQueueAction =
   | { type: 'startSelecting' }
-  /** Done picking: the boxes go and every pick is let go. */
   | { type: 'stopSelecting' }
-  /** Pick or unpick one run of `pageIds` (this page's runs). */
+  /** invariant: `pageIds` are this page's runs. */
   | { type: 'toggle'; runId: string; pageIds: readonly string[] }
-  /** The select-all box over these ids: all picked → none, else all. */
   | { type: 'toggleAll'; runIds: readonly string[] }
   | { type: 'haltStarted'; runIds: readonly string[] }
   | {
       type: 'haltAnswered';
       halted: readonly string[];
-      /** Runs that could not be halted, with why. */
       refused: readonly { runId: string; error: string }[];
     }
   | { type: 'haltFailed'; runIds: readonly string[]; error: string }
-  /** "Select all N": every run of the tab, on every page; or none again. */
   | { type: 'pickAllMatching' }
   | { type: 'clearAllMatching' }
   | { type: 'allHaltStarted'; total: number }
-  /** One batch of the halt-everything answered; `remaining` still match. */
+  /** invariant: `remaining` is how many runs still match after the batch. */
   | { type: 'allHaltBatch'; halted: number; remaining: number }
   | { type: 'allHaltFailed'; error: string };
 
@@ -207,7 +190,8 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
       return { ...state, selecting: false, selected: [], allMatching: false };
     case 'toggle': {
       if (state.halted.includes(action.runId)) return state;
-      // Unpicking one run out of "all": the rest of this page stays picked.
+      // invariant: unpicking one run out of "all" leaves the rest of this
+      // page picked.
       if (state.allMatching) {
         return {
           ...state,
@@ -233,7 +217,7 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
         selected: allPicked
           ? without(state.selected, open)
           : [...state.selected, ...open.filter((id) => !state.selected.includes(id))],
-        // Unticking the page's box lets go of every page too.
+        // invariant: unticking the page's box lets go of every page too.
         allMatching: allPicked ? false : state.allMatching,
       };
     }
@@ -246,8 +230,8 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
     case 'allHaltBatch': {
       if (!state.progress) return state;
       const halted = state.progress.halted + action.halted;
-      // Finished when nothing is left, or a batch halted nothing (what is
-      // left could not be halted — it would only go round again).
+      // why: finished when nothing is left, or when a batch halted nothing:
+      // what is left could not be halted and would only go round again.
       const finished = action.remaining === 0 || action.halted === 0;
       if (!finished) return { ...state, progress: { ...state.progress, halted } };
       return {
@@ -301,7 +285,6 @@ export function orgQueueReducer(state: OrgQueueState, action: OrgQueueAction): O
   }
 }
 
-/** The select-all box: every open row picked, some, or none. */
 export function selectAllState(
   state: OrgQueueState,
   runIds: readonly string[]
@@ -313,7 +296,6 @@ export function selectAllState(
   return picked === open.length ? 'all' : 'some';
 }
 
-/** What "Halt selected" sends for these rows: the picked ones not yet halted. */
 export function haltRequest(
   state: OrgQueueState,
   rows: readonly OrgQueueRow[]
@@ -330,15 +312,15 @@ export function haltRequest(
   };
 }
 
-/** Whether the run shows as picked: picked by hand, or under "Select all". */
 export function isPicked(state: OrgQueueState, runId: string): boolean {
   if (state.halted.includes(runId)) return false;
   return state.allMatching || state.selected.includes(runId);
 }
 
 /**
- * The Select all button, always there while selecting: "Select all 1,078",
- * or "Unselect all" once taken. Null while a halt-everything is running.
+ * example: "Select all 1,078", or "Unselect all" once taken.
+ *
+ * invariant: null while a halt of every matching run is running.
  */
 export function selectAllLabel(state: OrgQueueState, total: number): string | null {
   if (state.progress) return null;
@@ -346,9 +328,10 @@ export function selectAllLabel(state: OrgQueueState, total: number): string | nu
 }
 
 /**
- * The bulk button's label: "Halt 3 selected", "Halt all 1,078", "Halting…
- * 200 of 1,078", or null when none are picked. `total` is how many runs
- * the tab matches.
+ * example: "Halt 3 selected", "Halt all 1,078", "Halting… 200 of 1,078".
+ *
+ * invariant: null when none are picked. `total` is how many runs the tab
+ * matches.
  */
 export function haltSelectedLabel(
   state: OrgQueueState,

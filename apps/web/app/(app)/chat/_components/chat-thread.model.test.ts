@@ -1,12 +1,3 @@
-/**
- * The thread's send path (chat-thread.model.ts), as a person chatting would
- * describe it: what a Send asks for, the queue behind a running reply,
- * editing and resending an earlier prompt, and the rename / delete dialogs.
- * chat-compaction.spec.ts keeps one real queue drained by the model,
- * surviving a reload; chat-time-zone.spec.ts keeps the browser's time zone
- * reaching the turns route.
- */
-
 import type { AttachmentView, ChatMessageView, QueuedSend } from '@/lib/chat/views';
 import {
   connectorsPatch,
@@ -173,15 +164,15 @@ describe('the queue behind a running reply', () => {
     ];
     const idle = { running: false, readingReply: false };
     expect(nextToSend(queue, { ...idle, machine: null })).toBeNull();
-    // The machine's own screen sends the queue: the page holds back.
+    // why: the machine's own screen sends the queue, so the page holds back.
     expect(
       nextToSend(queue, { ...idle, machine: { label: 'mac', root: '/w', sendsQueue: true } })
     ).toBeNull();
-    // A CLI that does not send the queue leaves it to the page, machine first.
+    // why: a CLI that does not send the queue leaves it to the page.
     expect(
       nextToSend(queue, { ...idle, machine: { label: 'mac', root: '/w', sendsQueue: false } })?.id
     ).toBe(2);
-    // Any other chat: oldest first, as ever, but the machine still wins a tie.
+
     expect(nextToSend(queue, idle)?.id).toBe(2);
     expect(nextToSend([queue[0]], idle)?.id).toBe(1);
   });
@@ -195,9 +186,9 @@ describe('the queue behind a running reply', () => {
     ).toBe(false);
     expect(machineAwayNotice(null)).toMatch(/not connected/);
     expect(machineAwayNotice(undefined)).toBeNull();
-    // The terminal picks the chat up by the head of its id, as its row on the space page shows.
+
     expect(resumeCommand('1a2b3c4d-5e6f-7a8b-9c0d-112233445566')).toBe('renkei resume 1a2b3c4d');
-    // The code pane reads the folder again when it changes there, and when the machine comes or goes.
+
     const mac = { label: 'mac', root: '/w', connected: true };
     const first = filesWatchRereads(undefined, { type: 'machine', machine: mac });
     expect(first).toEqual({ reread: false, connected: true });
@@ -293,14 +284,14 @@ describe('the queue behind a running reply', () => {
 
   it('Send pressed again on a message whose answer was lost names the same id; one refused does not', () => {
     const request = JSON.stringify({ text: 'hello' });
-    // No answer, or a server down or restarting: it may have gone through.
+    // why: with no answer, or a server down or restarting, it may have gone through.
     expect(answerLost(0)).toBe(true);
     expect(answerLost(502)).toBe(true);
     expect(answerLost(409)).toBe(false);
     expect(answerLost(202)).toBe(false);
     const lost = { request, sendId: 'send-lost' };
     expect(sendIdFor(lost, request, 'fresh')).toBe('send-lost');
-    // Another message, or nothing lost: a fresh id.
+
     expect(sendIdFor(lost, JSON.stringify({ text: 'other' }), 'fresh')).toBe('fresh');
     expect(sendIdFor(null, request, 'fresh')).toBe('fresh');
   });

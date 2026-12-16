@@ -1,21 +1,14 @@
 /**
- * Deployment and health changes, end to end in a browser: the Deployments
- * card in Preferences is there only for someone with a code host
- * connected, with failures on and the quiet ones off; an application that
- * checks in with an error puts a notification in the feed that opens its
- * environment, and wakes the person's agent that listens for it; and a
- * setting switched on in Preferences (healthy again) is honoured by the
- * next change.
+ * why: Bitbucket is the sandbox stub's, and the application's check-ins are
+ * plain requests with the environment's token, as its own code would send them.
  *
- * Bitbucket is the sandbox stub's; the application's check-ins are plain
- * requests with the environment's token, as its own code would send them.
- * Where the rules went: which change falls under which setting and how it
- * reads — packages/ci-blocks/src/changes.test.ts; who is told and which
- * agents wake — apps/worker/src/deployments/changes.test.ts; when a
- * check-in or a report is a change — lib/ci/deployment-changes.test.ts;
- * the card's saving — preferences-form.model.test.ts.
+ * why: the rules are elsewhere. Which change falls under which setting and how
+ * it reads: packages/ci-blocks/src/changes.test.ts. Who is told and which
+ * agents wake: apps/worker/src/deployments/changes.test.ts. When a check-in or
+ * a report is a change: lib/ci/deployment-changes.test.ts. The card's saving:
+ * preferences-form.model.test.ts.
  *
- * The model is organization-wide: it carries this run's tag and goes
+ * invariant: the model is organization-wide. It carries this run's tag and goes
  * again through the admin route at the end.
  */
 
@@ -57,13 +50,12 @@ test('deployment notifications: the settings, a failing application in the feed,
   request,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const spaceName = `Health alerts (${tag})`;
   let modelId: string | null = null;
 
-  // Someone without a code host connected has nothing about deployments in Preferences.
   const other = await createPerson(request, { displayName: `No code host ${tag}` });
   const otherContext = await browser.newContext({ reducedMotion: 'reduce' });
   await signIn(otherContext, other);
@@ -88,7 +80,7 @@ test('deployment notifications: the settings, a failing application in the feed,
     });
     await assignEnvironments(page.request, spaceId);
     modelId = await addStubModel(page.request, tag);
-    // An agent of the person's that wakes when one of their applications reports an error.
+
     const agentId = await createAgent(page.request, {
       name: `Error responder ${tag}`,
       instructions: 'Say that the work is finished, then finish the run.',
@@ -105,9 +97,6 @@ test('deployment notifications: the settings, a failing application in the feed,
       ],
     });
 
-    // The trigger says which changes are worth waking for: it was made for
-    // an error alone, and its card on the Watches tab adds failed and
-    // stopped beside it.
     await page.goto(`/agents/${agentId}?tab=watches`);
     await hydrated(page);
     await page
@@ -134,10 +123,10 @@ test('deployment notifications: the settings, a failing application in the feed,
       eventId: 'deployments/health.changed',
       match: { states: ['failed', 'stopped', 'error'] },
     });
-    // Saving writes a fresh summary first, then lands on the agent's page.
+    // why: saving writes a fresh summary before it lands on the agent's page,
+    // hence the long timeout.
     await expect(page).toHaveURL(new RegExp(`/agents/${agentId}(\\?.*)?$`), { timeout: 60_000 });
 
-    // Connected: the card is there, failures on, the quiet ones off.
     await page.goto('/preferences/notifications');
     const card = main.getByRole('region', { name: 'Deployments' });
     await expect(card).toBeVisible({ timeout: 30_000 });
@@ -149,7 +138,6 @@ test('deployment notifications: the settings, a failing application in the feed,
     await expect(card.getByLabel('An application may be failing — App')).not.toBeChecked();
     await expect(card.getByLabel('An application is healthy again — App')).not.toBeChecked();
 
-    // Healthy again is switched on, and saved with this card alone.
     await card.getByLabel('An application is healthy again — App').check();
     const saved = page.waitForRequest(
       (r) => r.url().endsWith('/api/preferences') && r.method() !== 'GET'
@@ -171,7 +159,6 @@ test('deployment notifications: the settings, a failing application in the feed,
       ),
     });
 
-    // The application checks in: healthy, then with an error, then healthy again.
     const issued = await page.request.post(`/api/code/spaces/${spaceId}/health-token`, {
       data: { environment: 'production' },
     });
@@ -187,7 +174,6 @@ test('deployment notifications: the settings, a failing application in the feed,
     await checkIn({ status: 'healthy' });
     await checkIn({ status: 'error', message: 'database unreachable' });
 
-    // The error is in the feed, from Deployments; a first healthy check-in was nobody's news.
     const errorRow = page
       .getByRole('link', { name: `production of “${spaceName}” reports an error` })
       .filter({ visible: true });
@@ -210,20 +196,17 @@ test('deployment notifications: the settings, a failing application in the feed,
     await expect(page.getByRole('main').getByText('Deployments').first()).toBeVisible();
     await shot(page, testInfo, 'deployment-notifications-02-feed');
 
-    // The agent was woken by the error — and by nothing else: the two
-    // healthy check-ins, which its filter turns away, started no run.
     await expect(async () => {
       await page.goto(`/agents/${agentId}`);
       await expect(page.getByText('Done', { exact: true }).first()).toBeVisible({
         timeout: 3_000,
       });
     }).toPass({ timeout: 60_000 });
-    // The Tasks tab lists what became a task: the one error, not the check-ins.
+
     const tasks = page.getByRole('main').getByRole('region', { name: 'Tasks' });
     await expect(tasks.getByText(/^(Done|Up next|Working|Failed)$/)).toHaveCount(1);
     await shot(page, testInfo, 'deployment-notifications-03-agent-run');
 
-    // The notification opens the environment it is about.
     await page.goto('/notifications');
     await errorRow.click();
     await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments\\?env=production`));

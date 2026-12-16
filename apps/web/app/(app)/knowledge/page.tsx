@@ -7,10 +7,9 @@ import KnowledgeTabs from './tabs';
 import LibraryTabs from '@/components/library-tabs';
 
 /**
- * Self-service search over what Renkei has indexed — the human-facing twin
- * of the `search_knowledge` MCP tool. No admin gate: every signed-in user
- * can search, and the searching identity comes from their own session, so
- * results are always their own view (see actions.ts for the enforcement).
+ * security: no admin gate. Every signed-in user can search, and the
+ * searching identity comes from their own session, so results are always
+ * their own view (actions.ts enforces it).
  */
 export default async function KnowledgePage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

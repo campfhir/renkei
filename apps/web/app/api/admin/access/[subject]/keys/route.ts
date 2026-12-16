@@ -1,13 +1,15 @@
 /**
- * Operator shred of a person's encryption key (docs/delegate-key-design.md,
- * "Loss"): there is no recovery for a lost user key, so when a person is
- * gone or locked out for good an administrator removes their key row —
- * every delegation cascades, and every wrapping made for them, boxes
- * sealed to their public key included, is deleted. Their chats, shared
- * ones aside (each grantee holds a wrapping of their own), credentials and
- * memory become unreadable to everyone, Renkei included; their sessions
- * end so the next sign-in enrolls them afresh. Containment, not tidying:
- * the rows themselves stay until their resources go.
+ * why: there is no recovery for a lost user key
+ * (docs/delegate-key-design.md, "Loss"), so when a person is gone or locked
+ * out for good an administrator removes their key row.
+ *
+ * invariant: every delegation cascades, and every wrapping made for them,
+ * boxes sealed to their public key included, is deleted. Their chats,
+ * shared ones aside (each grantee holds a wrapping of their own),
+ * credentials and memory become unreadable to everyone, Renkei included.
+ * Their sessions end so the next sign-in enrolls them afresh. This is
+ * containment, not tidying: the rows themselves stay until their resources
+ * go.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

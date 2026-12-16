@@ -1,10 +1,8 @@
 /**
- * One file of a local code space, on the viewer's own machine
- * (lib/code/local/files.ts): GET `?path=` reads it — its text, and the
- * checksum a save names; PUT `{ path, content, base }` saves it there,
- * `base` being the checksum it was read with (empty for a new file). A
- * file changed on the machine since is not overwritten: 409 `conflict`.
- * 409 `machine-offline` while no machine of theirs is connected.
+ * invariant: `base` in a PUT is the checksum the file was read with (empty
+ * for a new file). A file changed on the machine since is not overwritten:
+ * 409 `conflict`. 409 `machine-offline` while no machine of theirs is
+ * connected.
  */
 
 import type { NextRequest } from 'next/server';

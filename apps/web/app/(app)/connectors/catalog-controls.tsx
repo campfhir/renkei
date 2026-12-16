@@ -1,23 +1,16 @@
 'use client';
 
 /**
- * The "remove" affordance under a card that was added but never connected.
- *
- * Remove is offered only where nothing is connected. A connected card
- * already has Disconnect, and hiding a card over a live grant is precisely
- * the "looks off, isn't" trap the access-control design warns about — the
- * page must never show less than the MCP endpoint can do.
+ * security: remove is offered only where nothing is connected. A connected
+ * card already has Disconnect, and hiding a card over a live grant is the
+ * "looks off, isn't" trap the access-control design warns about: the page
+ * must never show less than the MCP endpoint can do.
  */
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { reportFetchFailure } from '@/lib/fetch-json';
 
-/**
- * Under a card: which of its products are on the page without a
- * connection, each with a remove link. A suite card lists several; a
- * single-product card lists one.
- */
 export function RemovableProducts({
   products,
 }: {

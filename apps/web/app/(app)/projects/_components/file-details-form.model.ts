@@ -1,8 +1,6 @@
 /**
- * The form that says what one of a project's SharePoint files is about:
- * a title, a description and tags, started from what the organization's
- * model wrote. Tags are typed in one box, separated by commas. Save
- * sends all three, and is off until something has changed.
+ * invariant: tags are typed in one box, separated by commas. Save sends all
+ * three fields, and is off until something has changed.
  */
 
 import type { ProjectFileView } from '@/lib/projects/asking';
@@ -12,7 +10,7 @@ import type { Call } from './project-screen.model';
 export interface DetailsForm {
   title: string;
   description: string;
-  /** As typed: "portal, brief". */
+  /** example: "portal, brief", as typed. */
   tags: string;
 }
 
@@ -31,14 +29,12 @@ export function detailsReducer(state: DetailsForm, action: DetailsAction): Detai
   return { ...state, [action.field]: action.value };
 }
 
-/** What the form would keep. */
 const kept = (form: DetailsForm) => ({
   title: form.title.trim(),
   description: form.description.trim(),
   tags: tagsOf(form.tags),
 });
 
-/** Whether the form says something other than the file already does. */
 export function hasChanged(file: Described, form: DetailsForm): boolean {
   const now = kept(form);
   const before = kept(initDetails(file));
@@ -49,7 +45,7 @@ export function hasChanged(file: Described, form: DetailsForm): boolean {
   );
 }
 
-/** What Save sends; null while nothing has changed. */
+/** invariant: null while nothing has changed. */
 export function detailsCall(
   projectId: string,
   file: Described & Pick<ProjectFileView, 'id'>,

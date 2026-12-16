@@ -1,7 +1,6 @@
 /**
- * Get the count of active (unexpired) access grants for an agent.
- * Available to the owner only; non-owners get a 404 (the agent itself is
- * a 404 to them unless they have a grant, so this is consistent).
+ * security: owner only. A non-owner gets a 404: the agent itself is a 404 to
+ * them unless they have a grant, so this is consistent.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -17,11 +16,9 @@ export async function GET(
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-  // Verify owner
   const agent = await getAgent(session.subject, agentId);
   if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Count unexpired grants only
   const count = await countActiveAgentGrants(agentId);
   return NextResponse.json({ count });
 }

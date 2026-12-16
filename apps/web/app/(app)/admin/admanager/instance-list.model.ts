@@ -1,14 +1,3 @@
-/**
- * The ADManager Plus instance registry (instance-list.tsx) and the draft
- * both instance forms edit (instance-config-fields.tsx), with no network
- * or React: an empty draft, what Create or Save sends, what the server-URL
- * preview says, what a reachability test sends and what its answer reads
- * as, when Create and Test can be pressed, and what the list shows after
- * each answer. The edit page's state is
- * [instanceId]/instance-config-form.model.ts. Tested in
- * instance-list.model.test.ts.
- */
-
 import { parseBaseUrl } from '@renkei/connector-admanager/pure';
 
 export interface InstanceDraft {
@@ -16,18 +5,20 @@ export interface InstanceDraft {
   environment: string;
   baseUrl: string;
   tlsVerify: boolean;
-  /** The PEM to store; empty keeps what is stored on edit and stores nothing on create. */
+  /** invariant: empty keeps what is stored on edit and stores nothing on create. */
   caPem: string;
-  /** Whether the edit form should clear a stored CA (an explicit choice). */
   clearCa: boolean;
   hasCustomCa: boolean;
   allowInsecureHttp: boolean;
-  /** The ADManager Plus template the reset-password tool applies; empty means none. */
+  /**
+   * invariant: the ADManager Plus template the reset-password tool applies;
+   * empty means none.
+   */
   resetPasswordTemplateName: string;
   enabled: boolean;
 }
 
-/** A new instance: labelled production (the safe default), verified https, on. */
+/** why: a new instance is labelled production, the safe default. */
 export function emptyDraft(): InstanceDraft {
   return {
     name: '',
@@ -43,25 +34,25 @@ export function emptyDraft(): InstanceDraft {
   };
 }
 
-/** What the admin routes accept. */
 export function draftPayload(draft: InstanceDraft): Record<string, unknown> {
   return {
     name: draft.name,
     environment: draft.environment,
     baseUrl: draft.baseUrl,
     tlsVerify: draft.tlsVerify,
-    // Absent keeps the stored CA; null clears it; text replaces it.
+    // invariant: absent keeps the stored CA; null clears it; text replaces
+    // it.
     ...(draft.clearCa ? { caPem: null } : draft.caPem.trim() ? { caPem: draft.caPem } : {}),
     allowInsecureHttp: draft.allowInsecureHttp,
-    // Blank is sent as null so an edit can clear a stored template.
+    // why: blank is sent as null so an edit can clear a stored template.
     resetPasswordTemplateName: draft.resetPasswordTemplateName.trim() || null,
     enabled: draft.enabled,
   };
 }
 
 /**
- * A change to the draft. Pasting a CA un-ticks "remove the stored CA", and
- * ticking it empties the pasted one: the two never both apply.
+ * invariant: pasting a CA un-ticks "remove the stored CA", and ticking it
+ * empties the pasted one: the two never both apply.
  */
 export function editDraft(draft: InstanceDraft, patch: Partial<InstanceDraft>): InstanceDraft {
   const next = { ...draft, ...patch };
@@ -70,14 +61,13 @@ export function editDraft(draft: InstanceDraft, patch: Partial<InstanceDraft>): 
   return next;
 }
 
-/** The CA field's placeholder: says one is stored until a removal is chosen. */
 export function caPlaceholder(draft: InstanceDraft): string {
   return draft.hasCustomCa && !draft.clearCa
     ? 'A CA certificate is stored — paste a new one to replace it'
     : '-----BEGIN CERTIFICATE-----';
 }
 
-/** The live normalization the server will apply to the URL. */
+/** invariant: the preview is the normalization the server will apply to the URL. */
 export function urlPreview(draft: InstanceDraft): { text: string; error: boolean } {
   if (!draft.baseUrl.trim())
     return { text: 'The REST API is reached at <server URL>/api/v1 and /api/v2.', error: false };
@@ -99,7 +89,6 @@ export interface ProbeResponse {
   error?: string;
 }
 
-/** What "Test reachability" sends for the unsaved draft: the transport settings, no name. */
 export function probeBody(draft: InstanceDraft): Record<string, unknown> {
   return {
     baseUrl: draft.baseUrl,
@@ -109,7 +98,7 @@ export function probeBody(draft: InstanceDraft): Record<string, unknown> {
   };
 }
 
-/** What a reachability answer reads as. A 401 is the healthy answer: a REST API wants a token. */
+/** vendor: a 401 is the healthy answer: a REST API wants a token. */
 export function probeText(probe: ProbeResponse): string {
   if (!probe.ok) return probe.error ?? 'The server could not be reached.';
   if (probe.status === 401)
@@ -128,11 +117,10 @@ export interface InstanceRow {
 
 export interface InstanceListState {
   instances: InstanceRow[];
-  /** The new-instance form, when open. */
+  /** invariant: null while the new-instance form is closed. */
   draft: InstanceDraft | null;
   busy: boolean;
   error: string | null;
-  /** What the last reachability test said about the draft. */
   probe: string | null;
 }
 
@@ -181,27 +169,23 @@ export function instanceListReducer(
     case 'creating':
       return { ...state, busy: true, error: null };
     case 'created':
-      // The form closes; the list's next load shows the new row.
+      // why: the row is not added here; the list's next load shows it.
       return { ...state, busy: false, draft: null, probe: null };
     case 'create-failed':
-      // The draft stays as typed, with the route's reason beside it.
       return { ...state, busy: false, error: action.error };
   }
 }
 
-/** "No instances registered yet." — only with nothing listed and no form open. */
 export function showsEmpty(state: InstanceListState): boolean {
   return state.instances.length === 0 && !state.draft;
 }
 
-/** Create needs a name and a server URL, and nothing in flight. */
 export function canCreate(state: InstanceListState): boolean {
   return Boolean(
     state.draft && !state.busy && state.draft.name.trim() && state.draft.baseUrl.trim()
   );
 }
 
-/** Test needs a server URL, and nothing in flight. */
 export function canTest(state: InstanceListState): boolean {
   return Boolean(state.draft && !state.busy && state.draft.baseUrl.trim());
 }

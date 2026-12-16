@@ -1,24 +1,13 @@
 /**
- * Auto-detected issue cards beside the space screen's active chat, in a
- * browser: a Jira issue and a GitHub issue guessed from that chat's most
- * recent pull request title (lib/code/issue-refs.ts) and fetched live,
- * drawn on the space page and at phone width.
+ * why: the cards' data is Jira's and GitHub's, fetched server-side by
+ * …/chats/[chatId]/issues, and Jira's stand-in in the sandbox stub reads no
+ * issues. So the browser's request to that route is answered with page.route,
+ * as space-pulls-commits.spec.ts does for its GitHub-backed routes.
  *
- * The space is the test's own person's, a GitHub one: they connect
- * GitHub through the real connect flow (the suite's fake OAuth,
- * e2e/support/code-host.ts) and create the space and its chat through
- * the routes the UI calls.
- *
- * The cards' data is Jira's and GitHub's, fetched server-side by
- * …/chats/[chatId]/issues (Jira's stand-in in the sandbox stub reads no
- * issues), so — as space-pulls-commits.spec.ts does for its
- * GitHub-backed routes — the browser's request to that route is answered
- * with page.route.
- *
- * Where its rules went: nothing shown — and no error — when neither
- * resolves or the lookup fails, Jira first, what a card reads —
- * app/(app)/code/_components/issue-cards.model.test.ts; the real route's
- * empty answer for a branch and chat that name no issue —
+ * why: the rules are elsewhere. Nothing shown, and no error, when neither
+ * resolves or the lookup fails, Jira first, and what a card reads:
+ * app/(app)/code/_components/issue-cards.model.test.ts. The real route's empty
+ * answer for a branch and chat that name no issue:
  * app/api/code/spaces/[spaceId]/chats/[chatId]/issues/route.test.ts.
  */
 
@@ -37,7 +26,6 @@ interface Ids {
   spaceName: string;
 }
 
-/** A GitHub space of the person's own on main, with a chat in it. */
 async function stage(page: Page, testInfo: TestInfo): Promise<Ids> {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const spaceName = `Issue cards space (${tag})`;
@@ -104,12 +92,12 @@ test.describe('issue cards', () => {
     await expect(page.getByRole('heading', { level: 1, name: ids.spaceName })).toBeVisible();
     const main = page.getByRole('main');
     await expect(main.getByRole('link', { name: /PROJ-9/ })).toBeVisible();
-    // Exact: the space's default instructions say "work in progress" too.
+    // why: exact, since the space's default instructions say "work in progress"
+    // too.
     await expect(main.getByText('In Progress', { exact: true })).toBeVisible();
     await expect(main.getByRole('link', { name: /#41.*open/ })).toBeVisible();
     await shot(page, testInfo, 'issue-cards-both.png');
 
-    // The phone pass, as a resized viewport.
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(main.getByRole('link', { name: /PROJ-9/ })).toBeVisible();
     await shot(page, testInfo, 'issue-cards-mobile.png');

@@ -1,15 +1,5 @@
 'use client';
 
-/**
- * The frame every Preferences page sits in. On a wide screen: the title,
- * then the section sidebar beside the section, the sidebar staying put
- * while the section scrolls (Notifications lists its cards under it while
- * it is open). On a phone the section list is the /preferences page
- * itself (page.tsx), and a section opens with a link back to it instead
- * of the sidebar. Which section is current, and what the sidebar lists,
- * is preferences-nav.model.ts's.
- */
-
 import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';

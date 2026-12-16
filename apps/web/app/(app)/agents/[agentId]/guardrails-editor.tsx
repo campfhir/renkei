@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * "Guardrails" under a bot's limits: its standing rules, read as written
- * and, for its owner, changed in place. What can be saved and what is
- * sent are guardrails.model.ts.
- */
-
 import { useReducer } from 'react';
 import { Textarea, buttonClass } from '@renkei/ui';
 import { saveRefusal } from '@/lib/agents/save-refusal';
@@ -44,7 +38,6 @@ export default function GuardrailsEditor({
     refresh();
   };
 
-  // Someone who cannot change them is shown them only when there are some.
   if (!canEdit && !agent.guardrails) return null;
 
   return (

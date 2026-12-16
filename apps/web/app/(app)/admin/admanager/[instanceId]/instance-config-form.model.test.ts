@@ -1,9 +1,8 @@
 /**
- * One ADManager Plus instance's edit page (instance-config-form.model.ts),
- * as an operator would describe it. These were admanager.spec.ts's edit
- * steps and banner checks (and the reason for its retry loops: a second
- * load putting the stored values back over an edit); what PATCH stores and
- * refuses is app/api/admin/admanager/route.test.ts.
+ * why: these were admanager.spec.ts's edit steps and banner checks, and the
+ * reason for its retry loops: a second load putting the stored values back
+ * over an edit. What PATCH stores and refuses is
+ * app/api/admin/admanager/route.test.ts.
  */
 
 import {
@@ -101,7 +100,6 @@ describe('the transport-security banner', () => {
       patch: { allowInsecureHttp: false },
     });
     expect(unticked.insecure).toEqual(['plaintext HTTP allowed']);
-    // Saved, and reloaded with the protection back on: the banner goes.
     const saved = run(
       [{ type: 'sent' }, { type: 'saved' }, { type: 'loaded', instance: stored() }],
       unticked

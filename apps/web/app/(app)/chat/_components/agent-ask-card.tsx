@@ -1,14 +1,5 @@
 'use client';
 
-/**
- * A bot speaking in the thread (agent-ask-card.model.ts): drawn as a
- * teammate's message, not a tool's card — its face and name, where it
- * stands, its reply as the message itself, the task it was given folded
- * under it, the bots it handed part of the work to, and a way to write
- * back to it or open the task. Checks on the bot every few seconds while
- * it, or a bot it handed work to, can still move on its own.
- */
-
 import Link from 'next/link';
 import { useEffect, useReducer, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
@@ -30,7 +21,6 @@ import {
   type AskCallState,
 } from './agent-ask-card.model';
 
-/** How often a card checks on an agent still at work. */
 const POLL_MS = 5_000;
 
 const TONE_CLASS: Record<AgentAskCardView['tone'], string> = {
@@ -49,13 +39,13 @@ export default function AgentAskCard({
   chatId: string;
   toolUseId: string;
   call: {
-    /** The tool that made the call: asking a bot in the chat, or bringing one in. */
+    /** invariant: the tool that made the call: asking a bot in the chat, or bringing one in. */
     name: string;
     state: AskCallState;
     input: unknown;
     result: { content: string; isError?: boolean } | null;
   };
-  /** Address the composer to this agent; absent where the thread cannot send. */
+  /** invariant: null where the thread cannot send. */
   onReply: ((agent: AskableAgent) => void) | null;
 }) {
   const [state, dispatch] = useReducer(agentAskCardReducer, initialAgentAskCard);
@@ -76,8 +66,7 @@ export default function AgentAskCard({
         });
       }
     };
-    // The first check right away, and one right after the person decided
-    // an ask on the card; otherwise every few seconds while it is live.
+
     const timer = setTimeout(() => void check(), nextCheckDelay(state, POLL_MS));
     return () => {
       live = false;
@@ -85,7 +74,7 @@ export default function AgentAskCard({
     };
   }, [poll, chatId, toolUseId, state]);
 
-  // Before there is an ask to read (the person has not said yes, or the
+  // why: before there is an ask to read (the person has not said yes, or the
   // call was refused) the bot's name comes from the list of bots they may
   // ask, so the card can say who the chat means.
   const namedId = agentIdOf(call.input);

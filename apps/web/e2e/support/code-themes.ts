@@ -1,13 +1,5 @@
-/**
- * VS Code colour themes for specs: a theme file as an editor writes one
- * (what "Import a theme file" is given), and the same theme as the app
- * keeps an imported one (what a spec stages through the preferences
- * route).
- */
-
 type Scheme = 'light' | 'dark';
 
-/** A small VS Code theme: a background, and a colour for keywords and for strings. */
 export function vsCodeTheme(
   name: string,
   type: Scheme,
@@ -31,7 +23,7 @@ export function vsCodeTheme(
   };
 }
 
-/** The theme file a person would choose: JSON with a comment, as VS Code writes them. */
+/** vendor: VS Code writes its theme files as JSON with comments, so this one carries one. */
 export function themeFile(theme: ReturnType<typeof vsCodeTheme>) {
   return {
     name: `${theme.name.toLowerCase().replace(/\s+/g, '-')}-color-theme.json`,
@@ -40,7 +32,6 @@ export function themeFile(theme: ReturnType<typeof vsCodeTheme>) {
   };
 }
 
-/** A theme as one of a person's imported themes, for `PATCH /api/preferences`. */
 export function importedTheme(id: string, theme: ReturnType<typeof vsCodeTheme>) {
   return { id, name: theme.name, scheme: theme.type, theme: { ...theme, semanticTokenColors: {} } };
 }

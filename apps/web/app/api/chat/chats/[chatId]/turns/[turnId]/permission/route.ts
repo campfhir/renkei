@@ -1,22 +1,20 @@
 /**
- * Answer the tool call a turn is parked behind: allow it once, in this
- * chat, or always; deny it once, block it in this chat, or block it
- * always. Owner only — the one person who can send the chat a message is
- * the one person who can let it act.
+ * security: owner only. The one person who can send the chat a message is the
+ * one person who can let it act. A tool the organization locks as high risk
+ * can only be allowed once: "in this chat" and "always" would stop it asking,
+ * which the lock exists to prevent, so they are refused (the card does not
+ * offer them).
  *
- * A tool the organization locks as high risk can only be allowed once:
- * "in this chat" and "always" would stop it asking, which the lock exists
- * to prevent, so they are refused (the card does not offer them).
+ * why: three writes, in the order that keeps each safe on its own. An answer
+ * that outlasts the call goes first, onto the person's preferences ("always",
+ * "block always") or the chat ("in this chat"), durable even if the turn dies
+ * before it runs the call. Then the answer goes onto the turn row (what any
+ * replica's runner polls), then the channel (the fast path when the turn runs
+ * here).
  *
- * Three writes, in the order that keeps each safe on its own: an answer
- * that outlasts the call goes first — onto the person's preferences
- * ("always", "block always") or the chat ("in this chat") — durable even
- * if the turn dies before it runs the call, then the answer onto the turn
- * row (what any
- * replica's runner polls), then the channel (the fast path when the turn
- * runs here). A decision for a call the turn is no longer waiting on —
- * answered from another tab, or the ask timed out — is a 409, not a
- * silent no-op, so the page can refresh rather than sit on a stale card.
+ * why: a decision for a call the turn is no longer waiting on (answered from
+ * another tab, or the ask timed out) is a 409, not a silent no-op, so the
+ * page can refresh rather than sit on a stale card.
  */
 
 import type { NextRequest } from 'next/server';
@@ -65,8 +63,8 @@ export async function POST(
 
   if (decision === 'always' || decision === 'chat') {
     const settings = await getOrgSettings();
-    // Unreadable settings: refuse the lasting allow rather than risk
-    // lifting a lock — "allow once" still works.
+    // security: unreadable settings refuse the lasting allow rather than risk
+    // lifting a lock; "allow once" still works.
     const locked = !settings.ok || settings.val.lockedHighRiskTools.includes(pending.name);
     if (locked) {
       return jsonError(
@@ -78,7 +76,8 @@ export async function POST(
   }
 
   if (decision === 'always' || decision === 'deny-always') {
-    // "Always" is for every chat of this kind: ordinary, chat space, code space.
+    // invariant: "always" is for every chat of this kind: ordinary, chat
+    // space, code space.
     const { kind } = await chatSession(chat);
     const remembered =
       decision === 'always'
@@ -119,7 +118,7 @@ export async function POST(
   const written = await decideToolPermission(chat.id, turnId, toolUseId, decision);
   if (!written) return jsonError(409, 'not-pending', 'The chat is no longer waiting on this call');
   getTurnChannel(turnId)?.resolveToolPermission(toolUseId, decision);
-  // The ask is answered — its notification row need not stay unread.
+  // why: the ask is answered, so its notification row need not stay unread.
   await markChatToolPermissionRead(session.subject, toolUseId);
 
   return NextResponse.json({ ok: true, decision });

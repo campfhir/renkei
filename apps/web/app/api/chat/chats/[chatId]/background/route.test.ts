@@ -1,10 +1,3 @@
-/**
- * The background indicator's routes on a test database: anyone who may
- * read the chat reads what is going on behind it; only its owner wakes
- * it from a sleep, and the woken turn is told who did; the pull requests
- * it watches are listed, and only its owner stops a watch of their own.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/chat/access', () => ({ resolveChatAccess: jest.fn() }));
 jest.mock('@/lib/chat/store', () => ({ getChatForOwner: jest.fn() }));
@@ -42,8 +35,8 @@ const cipher = resourceCipher({
   id: '00000000-0000-4000-8000-00000000c1fe',
   key: Buffer.alloc(32, 7),
 });
-// Ann's chat in her code space, made for each test (the database holds
-// a wait or a watch only for a chat and a space it has).
+// why: made for each test, because the database holds a wait or a watch
+// only for a chat and a space it has.
 let CHAT: string;
 let SPACE: string;
 const params = () => ({ params: Promise.resolve({ chatId: CHAT }) });
@@ -63,7 +56,7 @@ async function sleep(reason: string | null = 'the staging pipeline') {
   });
 }
 
-// Declared before the database, so it clears the wait and its timer while the database is still there.
+// why: declared before the database, so it clears the wait and its timer while the database is still there.
 afterEach(async () => {
   await cancelTaskWait(CHAT);
 });
@@ -206,7 +199,7 @@ describe('watched pull requests', () => {
     expect(await response.json()).toEqual({ ok: true, stopped: true });
     expect(await getDataStore().codeSpaces.getActivePrSubscription(key())).toBeNull();
     expect((await (await GET(new NextRequest(url()), params())).json()).watches).toEqual([]);
-    // Already over: the same answer as nothing to stop.
+    // invariant: a watch already over answers the same as nothing to stop.
     expect(await (await stop(id)).json()).toEqual({ ok: true, stopped: false });
   });
 

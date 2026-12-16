@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * A single on/off switch backed by a POST endpoint — WebEx's "watch all my
- * spaces" today, and the shape any future per-connector toggle should reuse
- * rather than reinventing the busy/notice/refresh dance.
+ * why: WebEx's "watch all my spaces" today, and the shape any future
+ * per-connector toggle should reuse instead of reinventing the
+ * busy/notice/refresh dance.
  */
 
 import { useState } from 'react';
@@ -16,11 +16,9 @@ export default function ToggleControl({
   ariaLabel,
   bodyKey = 'enabled',
 }: {
-  /** POST endpoint the switch flips against. */
   endpoint: string;
   checked: boolean;
   ariaLabel: string;
-  /** JSON body key carrying the new boolean value. */
   bodyKey?: string;
 }) {
   const router = useRouter();

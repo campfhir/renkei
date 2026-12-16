@@ -1,6 +1,7 @@
 /**
- * Replace the chat's unsent composer text (lib/chat/drafts.ts) with the
- * `text` in the body; empty clears it. Owner only — viewers have no box.
+ * invariant: an empty `text` clears the draft.
+ *
+ * security: owner only; viewers have no box.
  */
 
 import type { NextRequest } from 'next/server';

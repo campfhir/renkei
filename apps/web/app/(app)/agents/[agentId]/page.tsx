@@ -67,10 +67,8 @@ import {
 import { latestOptimization } from '@/lib/agents/optimization-store';
 import { badgeClass, buttonClass, cardClass } from '@renkei/ui';
 
-/** The statuses of a run that is a task (not "Nothing to do"), for reading the latest tasks alone. */
 const TASK_STATUSES = RUN_STATUSES.filter(isTask);
 
-/** The dot before the status line: one colour for each thing it can say. */
 const STATUS_DOT: Record<BotStatusTone, string> = {
   off: 'bg-gray-400',
   waiting: 'bg-amber-500',
@@ -78,25 +76,6 @@ const STATUS_DOT: Record<BotStatusTone, string> = {
   free: 'bg-green-500',
 };
 
-/**
- * One bot, as a teammate's page: its face, name and what it is doing now,
- * with Message as the one thing to press, and its job in a sentence or
- * two. Under that, its tabs: its Tasks (what the page opens on), Watches
- * (what starts it unasked), What it knows (instructions, the model it
- * thinks with, knowledge, memory), What it may do (its tools and limits),
- * Usage (what it took, and who used it) and Team (who it is shared with,
- * the bots it works with, and whether it is on the team at all).
- *
- * There is no separate screen to edit a bot. Its owner changes each part
- * where it is shown: the name beside the pencil, the job under its
- * name (which has its instructions written again), the watches on their
- * tab, the instructions on What it knows, the tools on What it may do.
- *
- * Everything is read and drawn here, on the server; which tab is in front
- * is the address's to say and bot-tabs.tsx's to show. What the page
- * decides (the tabs, the status line, what Tasks lists) is
- * bot-page.model.ts.
- */
 export default async function AgentOverviewPage({
   params,
 }: {
@@ -109,19 +88,20 @@ export default async function AgentOverviewPage({
     redirect(signInUrl(`/agents/${agentId}`));
   }
 
-  // Owner or grantee — a grantee sees the page exactly as the owner does
-  // (that is what the grant is for); only the sharing controls and who it
-  // works with stay the owner's own.
+  // invariant: a grantee sees the page exactly as the owner does, which is what
+  // the grant is for. Only the sharing controls and who it works with stay the
+  // owner's own.
   const access = await resolveAgentAccess(session.subject, agentId);
   if (!access) {
-    // A person who can ask it has no page of it to see; the way in is to message it.
+    // why: a person who can ask it has no page of it to see; the way in is to
+    // message it.
     if (await resolveAgentUse(session.subject, agentId)) redirect(messageHref(agentId));
     notFound();
   }
   const agent = access.agent;
   const isOwner = access.viewerIsOwner;
-  // The organization's own: whoever sees this page is an admin, and who
-  // may ask it is a list of people and groups, not shares.
+  // invariant: for the organization's own bot, whoever sees this page is an
+  // admin, and who may ask it is a list of people and groups, not shares.
   const organization = isOrganizationBot(access.ownerSubject);
   const [audience, people] = organization
     ? await Promise.all([audienceOf(agentId), listIdentities()])
@@ -137,24 +117,22 @@ export default async function AgentOverviewPage({
     models,
     optimization,
   ] = await Promise.all([
-    // Its latest work of every kind: the Tasks tab lists the tasks in it
-    // and counts the rest in one line.
     listRunsForOwner(access.ownerSubject, agentId, { limit: RECENT_WINDOW }),
     listLiveRunCounts([agentId]),
-    // The owner's bots, for the names of the ones it works with and, for
-    // the owner, the ones that could be added.
+
     listAgents(access.ownerSubject),
     getOrgSettings(),
     isOwner ? Promise.resolve(null) : getIdentityDisplay(access.ownerSubject),
-    // The Usage tab's first period, in the zone the viewer's proxy
-    // forwards when one does; a period pressed there asks again in the
+    // invariant: the Usage tab's first period is in the zone the viewer's proxy
+    // forwards, when one does. A period pressed there asks again in the
     // browser's own.
     getBotUsageReport(
       agentId,
       DEFAULT_PERIOD_KEY,
       (await headers()).get('x-vercel-ip-timezone') ?? undefined
     ),
-    // A bot thinks with a chat model; an image generation model cannot answer.
+    // why: a bot thinks with a chat model; an image generation model cannot
+    // answer.
     listChatModels().catch((error: unknown) => {
       logger.error(
         '{actor} opened the page of bot "{agent}", but the chat models could not be listed; the model it thinks with cannot be changed there: {error}',
@@ -168,12 +146,12 @@ export default async function AgentOverviewPage({
       );
       return [];
     }),
-    // The optimizer's latest report — the owner's only; a grantee gets
-    // null from the read itself and no panel below.
+    // invariant: the optimizer's latest report is the owner's only. A grantee
+    // gets no panel below.
     isOwner ? latestOptimization(access.ownerSubject, agentId) : Promise.resolve(null),
   ]);
-  // A bot on a busy inbox mostly finds nothing to do: when its latest work
-  // holds too few tasks to fill the list, read the latest tasks alone.
+  // why: a bot on a busy inbox mostly finds nothing to do. When its latest work
+  // holds too few tasks to fill the list, the latest tasks are read alone.
   const latestTasks = needsOlderTasks(recentRuns)
     ? await listRunsForOwner(access.ownerSubject, agentId, {
         filter: { statuses: TASK_STATUSES },
@@ -181,8 +159,7 @@ export default async function AgentOverviewPage({
       })
     : null;
   const tasks = tasksView(recentRuns, latestTasks);
-  // Each row says what came of its task, and a waiting one what it asks:
-  // the answers are sealed with the owner's key, so they are opened here.
+  // why: the answers are sealed with the owner's key, so they are opened here.
   const [lastTurns, pendingAsks] = await Promise.all([
     listLastTurnsForOwner(
       access.ownerSubject,
@@ -195,12 +172,12 @@ export default async function AgentOverviewPage({
   const reviewNotes = parseReviewNotes(agent.reviewNotes);
   const status = botStatus(agent.enabled, liveCounts);
   const message = messageButton(agentId, agent.enabled);
-  // The owner picks from all their other bots; anyone else is only shown
-  // the ones this bot already works with.
+  // invariant: the owner picks from all their other bots; anyone else is only
+  // shown the ones this bot already works with.
   const otherBots = ownerBots
     .filter((bot) => bot.id !== agentId && (isOwner || agent.teammates.includes(bot.id)))
     .map((bot) => ({ id: bot.id, name: bot.name }));
-  // Every other bot of the owner's, for a watch that follows one.
+
   const followable = ownerBots
     .filter((bot) => bot.id !== agentId)
     .map((bot) => ({ id: bot.id, name: bot.name }));
@@ -211,8 +188,7 @@ export default async function AgentOverviewPage({
     organization,
     catalog: CONNECTOR_CATALOG,
   };
-  // Each watch that is on, in a few words: what the drafting
-  // request is told when the job is changed.
+
   const watchLines = watchingSummary([
     ...watchCards(watches, watchContext),
     systemCard(watches, watchContext),
@@ -323,9 +299,9 @@ export default async function AgentOverviewPage({
       </section>
 
       {isOwner ? (
-        /* Anchored so the usage page's "Improve" links land here
-           (bot-page.model.ts tabForHash brings this tab to the front). Open
-           by default when a report exists or a pass is running — the owner
+        /* why: anchored so the usage page's "Improve" links land here
+           (bot-page.model.ts tabForHash brings this tab to the front). Open by
+           default when a report exists or a pass is running, because the owner
            followed a link to see it, not to find it. */
         <div id="improve" className="scroll-mt-16">
           <CollapsibleSection title="Improve" defaultOpen={optimization !== null}>
@@ -360,9 +336,6 @@ export default async function AgentOverviewPage({
 
   return (
     <div className="mx-auto max-w-5xl">
-      {/* The header says who this is and what it is doing, then the one
-          thing to press. It wraps: on a phone the buttons take a line of
-          their own under the name. */}
       <header className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
         <div className="flex min-w-0 flex-1 basis-64 items-center gap-3">
           <BackLink href={`/agents`} label="All bots" />

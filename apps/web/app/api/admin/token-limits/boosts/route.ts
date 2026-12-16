@@ -1,7 +1,6 @@
 /**
- * Grant one person extra tokens for the week or the month in progress. The
- * boost ends when that period resets (the instant is fixed here, at the
- * grant), and adds to the organization's limit for that period; it does not
+ * invariant: a boost ends when its period resets, an instant fixed here at
+ * the grant. It adds to the organization's limit for that period; it does not
  * raise a model's own limit.
  */
 

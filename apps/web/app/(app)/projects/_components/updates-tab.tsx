@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * A project's Updates tab: the updates posted to everyone on it, and
- * for whoever runs the plan the draft of the next one. What each press
- * sends is updates-tab.model.ts's.
- */
-
 import { useReducer } from 'react';
 import { Button, Card, Notice, Textarea } from '@renkei/ui';
 import { shortDay } from '@/lib/projects/plan';

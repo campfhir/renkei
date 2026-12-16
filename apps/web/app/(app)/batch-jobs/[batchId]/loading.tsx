@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonPills, SkeletonRows, SkeletonText } from '@/components/skeleton';
 
-/** One batch job: its summary panel, the item status pills, then its items. */
 export default function BatchJobLoading() {
   return (
     <PageSkeleton label="Loading batch job…" back subtitle={false}>

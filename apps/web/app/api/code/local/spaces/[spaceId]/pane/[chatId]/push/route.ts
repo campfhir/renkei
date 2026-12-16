@@ -1,9 +1,7 @@
 /**
- * A push made from a local chat's code pane: the current branch to
- * origin, by the person's own git on their machine with their own login
- * (an SSH key, a credential helper), as from a terminal there; never
- * forced (lib/code/local/pane.ts). `{ branch? }` names the remote branch.
- * While the machine is away there is nothing to push from.
+ * invariant: the push is made by the person's own git on their machine with
+ * their own login (an SSH key, a credential helper), as from a terminal
+ * there, and is never forced.
  */
 
 import type { NextRequest } from 'next/server';

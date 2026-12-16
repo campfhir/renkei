@@ -1,18 +1,7 @@
 /**
- * The background indicator end to end, on a scripted stand-in model
- * (e2e/support/stub-model.ts): the assistant hands two tasks to
- * background sub-agents and goes to sleep for five minutes (chat_sleep,
- * with what it is waiting for). The turn ends with nothing running, and
- * a pill floats just above the message box: two sub-agents, and the
- * sleep counting down. Pressed, it lists each sub-agent by its task and
- * the sleep with its reason; Stop takes one sub-agent off, Wake now ends
- * the sleep and the thread follows the woken turn; when the last
- * sub-agent reports, the pill goes. Light and dark, and at phone width.
- *
- * The rules — what the pill counts, when it is drawn, what a failure
- * does to it, one press at a time — are
- * background-activity.model.test.ts's; the sleep's and the wake's are
- * lib/chat/tasks/tools.test.ts's.
+ * why: the rules (what the pill counts, when it is drawn, what a failure
+ * does to it, one press at a time) are background-activity.model.test.ts's;
+ * the sleep's and the wake's are lib/chat/tasks/tools.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -30,7 +19,7 @@ import { createChat, settled, startTurn } from './support/chat';
 import { hydrated } from './support/settle';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const PROMPT = 'Ship the config-parser refactor to staging and tell me when the checks pass.';
@@ -47,7 +36,7 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
 
 function shooter(page: Page, testInfo: TestInfo) {
   return async (name: string) => {
-    // Both themes from the one project: the theme is an attribute on <html>.
+    // why: both themes from the one project: the theme is an attribute on <html>.
     const theme = await page.evaluate(() => document.documentElement.getAttribute('data-theme'));
     for (const scheme of ['light', 'dark'] as const) {
       await page.evaluate(
@@ -81,11 +70,11 @@ test.describe('background activity', () => {
     const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
     const hold = `background-${tag}`;
     const model = await addStubModel(page.request, `${tag}-main`);
-    // Each sub-agent's report is held until the test lets it go.
+    // why: each sub-agent's report is held until the test lets it go.
     const subagent = (task: string) => scripted(task, [{ text: 'Done.', until: hold }]);
-    // One task a reply: two creates in one reply run side by side and are
-    // numbered in the order they reach the database, and the delegations
-    // below name the tasks by number.
+    // why: one task a reply. Two creates in one reply run side by side and are
+    // numbered in the order they reach the database, and the delegations below
+    // name the tasks by number.
     const steps: StubStep[] = [
       {
         tools: [{ name: 'chat_task_create', input: { title: 'Find every caller of parseConfig' } }],
@@ -109,7 +98,7 @@ test.describe('background activity', () => {
         text: ASLEEP,
         tools: [{ name: 'chat_sleep', input: { minutes: 5, reason: 'the staging pipeline' } }],
       },
-      // ── Woken by the person ──
+
       { text: FINAL },
     ];
     const shot = shooter(page, testInfo);
@@ -119,7 +108,7 @@ test.describe('background activity', () => {
         title: `Staging deploy ${tag}`,
       });
       await startTurn(page.request, chatId, scripted(PROMPT, steps), model);
-      // The reply ends on chat_sleep, with the sub-agents still held.
+
       await settled(page.request, chatId);
 
       const main = page.getByRole('main');
@@ -127,7 +116,6 @@ test.describe('background activity', () => {
       await hydrated(page);
       await expect(main.getByText(ASLEEP)).toBeVisible();
 
-      // ── The pill: two sub-agents, and the sleep counting down ──
       const pill = main.locator('[data-background-pill]');
       await expect(pill).toBeVisible();
       await expect(pill.locator('[data-background-count]')).toHaveText('2');
@@ -135,8 +123,6 @@ test.describe('background activity', () => {
       await expect(pill).toHaveAttribute('aria-expanded', 'false');
       await shot('background-pill');
 
-      // ── Leave the chat and come back: the pill is there again, from the
-      //    page's own data, with the sub-agents still at work ──
       await page.getByRole('navigation').getByRole('link', { name: 'Home', exact: true }).click();
       await expect(page).toHaveURL(/\/home|\/$/);
       await expect(pill).toHaveCount(0);
@@ -151,13 +137,12 @@ test.describe('background activity', () => {
       await expect(pill.locator('[data-background-count]')).toHaveText('2');
       await expect(pill.locator('[data-background-sleep-left]')).toHaveText(/^[34]:\d\d$/);
 
-      // ── Its details: one row per sub-agent, by its task, and the sleep ──
       await pill.click();
       const panel = main.locator('[data-background-panel]');
       await expect(panel).toBeVisible();
       const agents = panel.locator('[data-background-agent="running"]');
       await expect(agents).toHaveCount(2);
-      // Oldest first by start: the two started together, so either may lead.
+      // why: oldest first by start, and the two started together, so either may lead.
       await expect(agents.filter({ hasText: '#1 Find every caller of parseConfig' })).toHaveCount(
         1
       );
@@ -170,19 +155,15 @@ test.describe('background activity', () => {
       await expectNoHorizontalOverflow(page);
       await shot('background-details');
 
-      // Escape shuts them and gives the pill back.
       await page.keyboard.press('Escape');
       await expect(panel).toHaveCount(0);
 
-      // ── The same, at phone width ──
       const desktop = page.viewportSize();
       await page.setViewportSize({ width: 390, height: 844 });
       await expect(pill).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await shot('background-pill-mobile');
 
-      // ── The pill covers nothing: the thread ends with room for it, and on
-      //    a short screen the way back to the latest message is its first press ──
       await page.setViewportSize({ width: 390, height: 520 });
       const last = main.getByText(ASLEEP);
       const clearOfPill = async () => {
@@ -192,7 +173,7 @@ test.describe('background activity', () => {
       const jump = main.locator('[data-background-jump]');
       await main.getByText(PROMPT).scrollIntoViewIfNeeded();
       await expect(jump).toBeVisible();
-      // One way back, not two: the thread's own button stands down for the pill's.
+      // invariant: one way back, not two: the thread's own button stands down for the pill's.
       await expect(main.getByRole('button', { name: 'Jump to latest' })).toHaveCount(1);
       await shot('background-pill-jump-mobile');
       await jump.click();
@@ -209,12 +190,11 @@ test.describe('background activity', () => {
       await shot('background-details-mobile');
       if (desktop) await page.setViewportSize(desktop);
 
-      // ── Stop one sub-agent: it leaves the list and the count ──
       await expect(panel).toBeVisible();
       const stopped = page.waitForResponse(
         (response) => response.url().includes('/subagents/') && response.url().endsWith('/stop')
       );
-      // The two start side by side, so which is listed first is not fixed:
+      // why: the two start side by side, so which is listed first is not fixed:
       // the row is found by its task.
       await agents
         .filter({ hasText: '#1 Find every caller of parseConfig' })
@@ -224,8 +204,6 @@ test.describe('background activity', () => {
       await expect(agents).toHaveCount(1);
       await expect(pill.locator('[data-background-count]')).toHaveText('1');
 
-      // ── Wake now, read from further up: the sleep ends, the woken turn
-      //    writes, and the way back becomes the way to that new message ──
       await main.getByText(PROMPT).scrollIntoViewIfNeeded();
       await expect(main.locator('[data-background-jump="latest"]')).toBeVisible();
       await sleep.getByRole('button', { name: 'Wake now' }).click();
@@ -245,7 +223,6 @@ test.describe('background activity', () => {
       await expect(pill.locator('[data-background-sleep-left]')).toHaveCount(0);
       await expect(pill.locator('[data-background-count]')).toHaveText('1');
 
-      // ── The last sub-agent reports: nothing is left, and the pill goes ──
       await releaseStub(page.request, hold);
       await expect(pill).toHaveCount(0, { timeout: 30_000 });
     } finally {

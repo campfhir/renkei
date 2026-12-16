@@ -1,7 +1,6 @@
 /**
- * Resend a prompt, as it was or edited, removing every reply after it.
- * Answers 202 with the new turn's ids plus what was removed, so the page
- * can drop those rows without a reload.
+ * why: the 202 carries what was removed beside the new turn's ids, so the
+ * page can drop those rows without a reload.
  */
 
 import type { NextRequest } from 'next/server';
@@ -24,7 +23,8 @@ export async function POST(
   if (!ready.ok) return ready.response;
   const { session } = ready.context;
   const body = await readJsonBody(request);
-  // Where the person reached the app, for links a tool hands back (platform-tools/).
+  // why: a link a tool hands back (platform-tools/) must lead to where the
+  // person reached the app.
   const origin = await getOrigin(request);
 
   const text = typeof body.text === 'string' ? body.text : null;

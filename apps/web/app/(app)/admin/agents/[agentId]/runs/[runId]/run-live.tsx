@@ -1,13 +1,14 @@
 'use client';
 
 /**
- * Admin run detail, kept current the same way the owner page is (see the
- * sibling RunLive at app/(app)/agents/[agentId]/runs/[runId]/run-live.tsx):
- * one EventSource onto the admin stream route, no polling. There is no
- * pause card and no Cancel/Rerun swap here — oversight is read-only, with
- * one deliberate exception: Force halt, for a run the owner's own Cancel
- * button and the stuck-run janitor both fail to reach (see
- * lib/agents/force-halt.ts).
+ * why: kept current the way the owner page is (the sibling RunLive at
+ * app/(app)/agents/[agentId]/runs/[runId]/run-live.tsx): one EventSource onto
+ * the admin stream route, no polling.
+ *
+ * invariant: oversight is read-only, so there is no pause card and no
+ * Cancel/Rerun swap, with one deliberate exception: Force halt, for a run the
+ * owner's own Cancel button and the stuck-run janitor both fail to reach
+ * (lib/agents/force-halt.ts).
  */
 
 import { useEffect, useState } from 'react';
@@ -47,13 +48,12 @@ export default function AdminRunLive({
         if (isRunSettled(parsed.run.status)) source.close();
       } catch (error) {
         clientLogger.warn('agents/run-stream', 'malformed run event', error, { agentId, runId });
-        // A malformed payload is not worth tearing the view down for.
+        // why: a malformed payload is not worth tearing the view down for.
       }
     });
     return () => source.close();
   }, [agentId, runId, initialRun.status]);
 
-  // As on the owner's page: the task's own name, or "Task" when it has none.
   const named = taskName(run.title, run.triggerKind);
 
   return (
@@ -67,10 +67,10 @@ export default function AdminRunLive({
         <span className="text-sm text-gray-500">
           {named.source ?? named.name} · <LocalTime at={run.createdAt} />
         </span>
-        {/* Offered on every run. The content inside is already redacted at
-            the query seam for this audience — a succeeded run's attempts and
-            trigger input are withheld — so the button being present is not
-            the same as its contents being readable. */}
+        {/* security: offered on every run. The content inside is already
+            redacted at the query seam for this audience (a succeeded run's
+            attempts and trigger input are withheld), so the button being
+            present is not the same as its contents being readable. */}
         <CopyDebugButton text={renderRunDebugMarkdown(agentName, run)} />
         {!isRunSettled(run.status) ? <ForceHaltButton agentId={agentId} runId={runId} /> : null}
       </div>

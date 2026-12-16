@@ -1,8 +1,7 @@
 /**
- * The template catalog the new-code-space form's picker reads: every
- * signed-in tenant member can read it (they need it to create a
- * space), while only operators can add to it (/api/admin/
- * space-templates).
+ * why: every signed-in tenant member can read the catalog, because they
+ * need it to create a space. Only operators can add to it
+ * (/api/admin/space-templates).
  */
 
 import type { NextRequest } from 'next/server';

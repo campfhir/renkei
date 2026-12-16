@@ -1,20 +1,13 @@
 'use client';
 
 /**
- * The card a bot's ask puts in front of a person (lib/bots/pending-ask.ts):
- * a go-ahead for changes it has prepared, or a question. It is drawn where
- * the person meets the bot: in the chat that asked it, on the task's row
- * and on the task's page, so nobody is sent somewhere else to decide.
+ * why: the card is drawn where the person meets the bot (the chat that
+ * asked it, the task's row, the task's page), so nobody is sent somewhere
+ * else to decide.
  *
- * The card says whose move it is, then what is asked: the bot's headline
- * and the line it wrote for each change. Details, in the card's top corner,
- * opens a dialog with the calls themselves and their arguments. The
- * person whose decision it is gets Approve and Decline (or the question's
- * form) right on it; anyone else sees the same summary and who it is
- * waiting for, with nothing to press.
- *
- * Once the person has decided the card says so, and `onDecided` lets
- * whatever holds the card look at the bot again.
+ * invariant: the person whose decision it is gets Approve and Decline (or
+ * the question's form) right on it. Anyone else sees the same summary and
+ * who it is waiting for, with nothing to press.
  */
 
 import React, { useState } from 'react';
@@ -34,7 +27,7 @@ export default function PendingAskCard({
   onDecided,
 }: {
   ask: PendingAsk;
-  /** The person decided: look at the bot again. Without it the page is refreshed. */
+  /** invariant: without it the page is refreshed. */
   onDecided?: () => void;
 }): React.ReactNode {
   const [decided, setDecided] = useState<'approve' | 'decline' | 'answer' | null>(null);

@@ -1,14 +1,12 @@
 'use client';
 
 /**
- * A space's artifacts, on its page: what it holds, how its chats use
- * each (Always, in full every turn, against a budget; On demand, searched
- * and read when asked), where else each lives, and the three ways in —
- * attach from the library, upload, drop. Owners and editors change it;
- * viewers read it. The data is the page's (space-view.ts); every change
- * goes through the API and refreshes the page. A space can hold hundreds
- * (a batch dropped in at once), so the list shows them a page at a time.
- * What the card decides is artifacts-card.model.ts.
+ * invariant: owners and editors change it; viewers read it. Always is in
+ * full every turn, against a budget; On demand is searched and read when
+ * asked.
+ *
+ * why: a space can hold hundreds (a batch dropped in at once), so the list
+ * shows them a page at a time.
  */
 
 import { useEffect, useReducer, useRef, type DragEvent } from 'react';
@@ -57,8 +55,8 @@ export default function ArtifactsCard({
   const router = useRouter();
   const fileInput = useRef<HTMLInputElement>(null);
   const [state, dispatch] = useReducer(cardReducer, initialCard);
-  // Files taken off the list before the server has said so: a second click
-  // on the same row then finds nothing to do, instead of a 404.
+  // why: files are taken off the list before the server has said so, so a
+  // second click on the same row finds nothing to do, instead of a 404.
   const files = listedFiles(state, serverFiles);
   useEffect(() => {
     dispatch({ type: 'serverAnswered' });

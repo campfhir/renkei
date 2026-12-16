@@ -1,13 +1,11 @@
 /**
- * What deleting an artifact would touch, and taking a shared one off
- * one's own list, run for real on a test database (GET …/impact,
- * DELETE …/artifacts/:id). These were artifacts.spec.ts's delete dialog
- * naming the space and the colleague who lose the file, and its
- * "Remove from my artifacts" leaving the owner's file in place; the spec
- * keeps the dialog drawn over a real impact at phone width.
+ * why: these cases were artifacts.spec.ts's: its delete dialog naming the
+ * space and the colleague who lose the file, and its "Remove from my
+ * artifacts" leaving the owner's file in place. The spec keeps the dialog
+ * drawn over a real impact at phone width.
  *
- * The file's key is not what these answers are about, so the key module
- * is replaced: access is decided before any key is opened.
+ * why: the key module is replaced because the file's key is not what these
+ * answers are about. Access is decided before any key is opened.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));

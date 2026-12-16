@@ -1,9 +1,10 @@
 /**
- * The org's list of remote MCP servers — operator-only. An admin registers
- * WHERE a server is and what it is for; who may use it, and as whom, is the
- * server's own business: each person signs in at the server from the
- * Connectors page. A client secret, when the server's authorization server
- * issued one by hand, is write-only from here.
+ * invariant: an admin registers where a server is and what it is for. Who may
+ * use it, and as whom, is the server's own business: each person signs in at
+ * the server from the Connectors page.
+ *
+ * security: a client secret, when the server's authorization server issued
+ * one by hand, is write-only from here.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -74,8 +75,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     encryptedClientSecret = encrypt(input.clientSecret, key.val);
   }
 
-  // The organization's token or key, sealed with the deployment key like
-  // the client secret above: it is the organization's, not this admin's.
+  // why: sealed with the deployment key like the client secret above: the
+  // token or key is the organization's, not this admin's.
   let encryptedOrgCredential: string | null = null;
   const change = orgCredentialChange(null, input);
   if (change.kind === 'seal') {

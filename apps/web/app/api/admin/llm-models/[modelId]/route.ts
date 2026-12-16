@@ -1,12 +1,9 @@
 /**
- * One model config: update and delete — operator-only.
- *
- * PUT merges a blank apiKey with the stored secret (the embeddings-route
- * rule: settings-only saves must not wipe the key). DELETE is allowed with
- * people still on the model: the spaces, chats and agents set to it, and
- * the chat model preferences naming it, move to the model named in
- * `?replaceWith=`, or with none to "no model", which means the org default.
- * Either way each person it touched is told their model changed.
+ * invariant: DELETE is allowed with people still on the model. The spaces,
+ * chats and agents set to it, and the chat model preferences naming it, move
+ * to the model named in `?replaceWith=`, or with none to "no model", which
+ * means the org default. Either way each person it touched is told their
+ * model changed.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -65,10 +62,11 @@ export async function PUT(
   const existing = await models.get(modelId);
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // A blank apiKey keeps the stored one; a key is required only when none
-  // is stored yet. `apiKeyFromId` borrows a sibling config's key instead —
-  // the copied-encrypted-blob move the create route makes, so a fleet of
-  // rows sharing one connection can be re-pointed without retyping it.
+  // why: a settings-only save must not wipe the key, so a blank apiKey keeps
+  // the stored one; a key is required only when none is stored yet.
+  // `apiKeyFromId` borrows a sibling config's key instead, copying the
+  // encrypted blob as the create route does, so a fleet of rows sharing one
+  // connection can be re-pointed without retyping it.
   let encryptedSecrets = existing.encryptedSecrets;
   if (parsed.apiKey) {
     encryptedSecrets = encrypt(
@@ -138,7 +136,8 @@ export async function DELETE(
   const existing = await models.get(modelId);
   if (!existing) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // The replacement has to be able to answer a chat: enabled, not an image model.
+  // invariant: the replacement has to be able to answer a chat: enabled, not
+  // an image model.
   const replaceWith = request.nextUrl.searchParams.get('replaceWith') || null;
   const replacement = replaceWith ? await models.findEnabledChatModel(replaceWith) : null;
   if (replaceWith && (!replacement || replacement.id === existing.id)) {
@@ -148,7 +147,7 @@ export async function DELETE(
     );
   }
 
-  // Read before the delete: afterwards nothing says who was on it.
+  // why: read before the delete: afterwards nothing says who was on it.
   const [preferring, preferringForCode] = await Promise.all([
     subjectsPreferringChatModel(modelId),
     subjectsPreferringCodeModel(modelId),
@@ -158,8 +157,8 @@ export async function DELETE(
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
   invalidateLlmCache();
-  // The preferences name the model by id in their own documents, which the
-  // delete does not reach: each moves to the replacement, or to none.
+  // why: the preferences name the model by id in their own documents, which
+  // the delete does not reach: each moves to the replacement, or to none.
   const moved = await Promise.all([
     ...preferring.map((subject) =>
       patchChatModelPrefs(subject, { modelId: replacement?.id ?? null })

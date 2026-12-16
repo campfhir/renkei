@@ -4,11 +4,8 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import CalendarForms from './calendar-forms';
 
 /**
- * Org holiday calendars (schedule_calendars): named sets of blackout
- * dates that agent schedules opt into, so "US Holidays" is entered once
- * instead of on every agent. Edits apply from each schedule's next
- * computation — a fire or a save — never retroactively to an already
- * scheduled next run.
+ * invariant: edits apply from each schedule's next computation (a fire or a
+ * save), never retroactively to an already scheduled next run.
  */
 export default async function AdminCalendarsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

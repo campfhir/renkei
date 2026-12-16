@@ -1,19 +1,14 @@
 /**
- * Does flipping the "show system notifications" switch actually create a
- * push subscription, and does flipping it back off remove it?
+ * vendor: Chrome refuses the Push API in any context it treats as
+ * incognito-like (crbug.com/401439), which Playwright's default browser
+ * contexts are, and there is no way to feature-detect around it. So only the
+ * browser's own subscribe() and getSubscription() are stood in for, with a
+ * canned subscription object. The service worker registration, the public-key
+ * fetch and the POSTs to /push/subscribe and /unsubscribe go through the real
+ * Preferences UI to the real server.
  *
- * `PushManager.subscribe()` itself is mocked rather than exercised for
- * real: Chrome refuses the Push API in any context it treats as
- * incognito-like (crbug.com/401439), which is exactly what Playwright's
- * default browser contexts are — there is no way to feature-detect around
- * it, by design. Everything on THIS app's side of that boundary is driven
- * through the real Preferences UI and hits the real server: the service
- * worker registration, the public-key fetch, and the POST to
- * /push/subscribe(/unsubscribe) the server accepts — only the browser's
- * own subscribe()/getSubscription() calls are stood in for, with a
- * canned-but-realistic subscription object. No route reads the stored
- * subscription back, so what the server was handed, and that it took it,
- * is the assertion.
+ * why: no route reads the stored subscription back, so what the server was
+ * handed, and that it took it, is the assertion.
  */
 
 import type { Page, Request } from '@playwright/test';
@@ -23,11 +18,10 @@ import { painted } from './support/settle';
 const FAKE_ENDPOINT = 'https://fake-push-service.example.test/subscription-abc';
 
 async function mockPushManager(page: Page): Promise<void> {
-  // Assigned via defineProperty rather than a direct prototype write: a fake
-  // subscription can't honestly satisfy PushSubscription's full DOM
-  // interface (getKey, options, expirationTime — none of which anything
-  // here reads), and PropertyDescriptor.value is deliberately untyped for
-  // exactly this kind of stand-in.
+  // why: assigned with defineProperty, not a direct prototype write. A fake
+  // subscription cannot satisfy PushSubscription's full DOM interface (getKey,
+  // options, expirationTime, none of which anything here reads), and
+  // PropertyDescriptor.value is untyped.
   await page.addInitScript(
     ({ endpoint }) => {
       if (!('PushManager' in window)) return;
@@ -82,11 +76,10 @@ test('flipping the switch on subscribes this device and records it, off removes 
   await expect(checkbox).toBeVisible();
   await expect(checkbox).not.toBeChecked();
 
-  // Not .check(): the box is a controlled input whose onChange does real
-  // async work (fetch the VAPID key, subscribe, POST it) before React ever
-  // flips `checked`, so the native click-then-verify .check() action can
-  // observe it as unchanged. A plain click plus a retrying assertion gives
-  // that async chain room to land instead.
+  // why: not .check(). The box is a controlled input whose onChange does async
+  // work (fetch the VAPID key, subscribe, POST it) before React flips
+  // `checked`, so .check()'s click-then-verify can see it unchanged. A plain
+  // click plus a retrying assertion gives that chain room to land.
   const subscribed = page.waitForResponse((response) => isPush(response.request(), 'subscribe'));
   await checkbox.click();
   await expect(checkbox).toBeChecked({ timeout: 10_000 });
@@ -126,10 +119,10 @@ test('with the switch left off, nothing gets subscribed', async ({
   await expect(checkbox).toBeVisible();
   await expect(checkbox).not.toBeChecked();
 
-  // DesktopNotifications' mount-time self-heal (components/desktop-notifications.tsx)
-  // waits on the service worker before it would fetch the push key and
-  // subscribe: once the worker is ready and the page has painted since, it
-  // has had its chance, and found nothing to heal.
+  // why: DesktopNotifications' mount-time self-heal
+  // (components/desktop-notifications.tsx) waits on the service worker before
+  // it would fetch the push key and subscribe. Once the worker is ready and the
+  // page has painted since, it has had its chance, and found nothing to heal.
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
   await painted(page);
   expect(keys).toEqual([]);

@@ -1,11 +1,9 @@
 /**
- * The new-code-space form (new-code-space.model.ts), as a person
- * using it would describe it: the host, the repository chosen or created,
- * the template filling Instructions, and what Create sends. The `.env`'s
- * parsing is the server's (packages/connector-sandbox/src/dotenv.test.ts).
+ * why: the `.env`'s parsing is the server's
+ * (packages/connector-sandbox/src/dotenv.test.ts), so it is not tested here.
  * code.spec.ts keeps one code space made through the form with a freshly
- * created repository; space-templates.spec.ts keeps the catalog showing
- * in the picker.
+ * created repository; space-templates.spec.ts keeps the catalog showing in the
+ * picker.
  */
 
 import {
@@ -76,7 +74,7 @@ describe('the git host', () => {
       start(both)
     );
     expect(chosen).toMatchObject({ provider: 'github', chosen: null, branch: '' });
-    // The name the repository gave stays the person's.
+    // why: the name the repository gave stays the person's.
     expect(chosen.name).toBe('billing-service');
   });
 
@@ -147,7 +145,7 @@ describe('the template picker', () => {
       picked
     );
     expect(edited.instructions).toMatch(/Use pnpm/);
-    // The picker does not snap back to match the text.
+    // why: the picker does not snap back to match the text.
     expect(edited.templateId).toBe('t2');
   });
 

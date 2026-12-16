@@ -1,9 +1,8 @@
 /**
- * Ordering for the oversight cards, kept pure so it is unit-tested away
- * from the component. Numeric sorts put the largest first — the point of
- * sorting by tokens is finding the agent that costs the most, which is
- * always the top of a descending list — with the agent's name breaking
- * ties so the order is stable between renders. Name sorts ascending.
+ * why: numeric sorts put the largest first, because the point of sorting by
+ * tokens is finding the agent that costs the most. The agent's name breaks
+ * ties so the order is stable between renders. Name sorts ascending. Kept
+ * pure so it is unit-tested away from the component.
  */
 
 import type { TokenUsage, UsageBuckets } from '@/lib/agents/agent-usage';

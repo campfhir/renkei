@@ -6,21 +6,14 @@ import DisconnectControl from './disconnect-control';
 import { buttonClass } from '@renkei/ui';
 
 /**
- * The user's own OnBase grant: "Renkei acts on my OnBase." Connection
- * state arrives server-rendered from the page (the grant row either exists
- * or not); this component carries the connect link and the disconnect
- * confirmation.
+ * vendor: the Hyland IdP exposes one opaque Document Management scope, so
+ * consent is all-or-nothing prose with no scope picker. The sign-in itself
+ * happens on the organization's own IdP, which lives on the corporate
+ * network: the browser can reach it even though the Renkei server cannot.
  *
- * No scope picker: the Hyland IdP exposes one opaque Document Management
- * scope, so consent is all-or-nothing prose rather than checkboxes. The
- * sign-in itself happens on the organization's own IdP, which lives on the
- * corporate network — the browser can reach it even though the Renkei
- * server cannot.
- *
- * Rendered inside the Hyland suite card (see hyland-connector.tsx)
- * alongside OnBase Administration — a separate Hyland OAuth client with its
- * own grant, so each keeps its own connect/disconnect controls here rather
- * than sharing one at the suite level.
+ * why: OnBase Administration is a separate Hyland OAuth client with its own
+ * grant, so each keeps its own connect/disconnect controls here instead of
+ * sharing one at the suite level.
  */
 export default function OnBaseConnector({
   connected,

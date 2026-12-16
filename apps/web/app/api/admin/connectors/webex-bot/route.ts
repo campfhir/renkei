@@ -1,8 +1,7 @@
 /**
- * Org-admin configuration of the WebEx bot — the one that leaves people
- * notes so they arrive unread (see lib/webex-bot.ts). GET reports presence
- * only; the token never leaves the server. PUT with a new token proves it
- * against WebEx first (GET /people/me) and records who the bot is, so the
+ * security: GET reports presence only; the token never leaves the server.
+ *
+ * why: PUT with a new token records who the bot is (GET /people/me), so the
  * form can show "Renkei (renkei@webex.bot)" instead of a stored secret.
  */
 
@@ -20,7 +19,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'WebEx bot';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -96,17 +94,18 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // The token survives an enable/disable save: a blank field keeps the
-  // stored one, and the identity recorded with it. A token is required
-  // only when none is stored yet.
+  // why: a blank field keeps the stored token and the identity recorded with
+  // it, so an enable/disable save loses neither. A token is required only when
+  // none is stored yet.
   const existing = await getConnectorConfig(WEBEX_BOT_CONNECTOR, keyResult.val);
   const stored = existing.ok ? existing.val : null;
   let token = stored?.secrets.botToken ?? '';
   let settings: Record<string, unknown> = stored?.settings ?? {};
 
   if (botToken) {
-    // Proven before it is stored: a pasted Integration secret, a personal
-    // token or a typo would otherwise sit there failing every note quietly.
+    // why: proven before it is stored, because a pasted Integration secret, a
+    // personal token or a typo would otherwise sit there failing every note
+    // quietly.
     const me = await new WebexClient(botToken, { lane: 'interactive' }).getMe();
     if (!me.ok) {
       return NextResponse.json(

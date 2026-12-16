@@ -1,14 +1,11 @@
 /**
- * Saving an SVG the model wrote as an image: a fenced ```svg block gets
- * "Save as PNG / SVG" under it (a truncated SVG does not save), and an
- * svg mockup carries the same on its card and in the fullscreen viewer.
- * Nothing is mocked — the reply is the scripted stand-in model's
+ * why: nothing is mocked. The reply is the scripted stand-in model's
  * (e2e/support/stub-model.ts), the mockup is the app's own
  * chat_show_mockup, the browser parses and rasterises the real markup,
  * and the download's bytes are checked.
  *
- * The rules are in node: which blocks count as SVG (and so get the
- * buttons), the size drawn, the PNG's pixels and the file's name are
+ * why: the rules are tested in node. Which blocks count as SVG (and so get
+ * the buttons), the size drawn, the PNG's pixels and the file's name are
  * lib/svg-image.test.ts; what the buttons say, that a running save takes
  * no second press, and what a failure leaves are
  * app/(app)/chat/_components/svg-save-buttons.model.test.ts.
@@ -23,12 +20,14 @@ import { addStubModel, removeModel, scripted, type StubStep } from './support/st
 import { createChat, send } from './support/chat';
 import { reviewShot } from './support/screens';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-/** The first hit on a route compiles it (`next dev` builds lazily): the 5s default is not enough. */
+/**
+ * why: the first hit on a route compiles it (`next dev` builds lazily): the 5s default is not enough.
+ */
 const COLD = { timeout: 30_000 };
 
 const PROMPT = 'Draw me a badge, and a logo mockup.';
@@ -71,7 +70,7 @@ let modelId = '';
 
 test.beforeEach(async ({ page, person: _person }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop-light', 'Chromium-only spec; see AGENTS.md.');
-  // Each test stages a real turn first, and the documents compile on first sight.
+  // why: each test stages a real turn first, and the documents compile on first sight.
   test.slow();
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   modelId = await addStubModel(page.request, tag);
@@ -100,7 +99,7 @@ test.afterEach(async ({ page }, testInfo) => {
 });
 
 /**
- * The chat, once the page has hydrated: the composer sizes its box in an
+ * why: waits for the page to hydrate: the composer sizes its box in an
  * effect on mount (composer.tsx's grow). The cards are server-rendered, so
  * a Save pressed before that reaches no handler and nothing downloads.
  */
@@ -115,7 +114,7 @@ async function readDownload(download: Download): Promise<Buffer> {
   return readFile(file);
 }
 
-/** A PNG's pixel size, from its IHDR chunk. */
+/** vendor: a PNG keeps its pixel size in its IHDR chunk. */
 function pngSize(bytes: Buffer): { width: number; height: number } {
   expect(bytes.subarray(0, 8).toString('hex')).toBe('89504e470d0a1a0a');
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
@@ -129,22 +128,20 @@ test('a fenced svg block saves as a PNG or an .svg file; a broken SVG does not',
   await expect(blocks).toHaveCount(3);
   const [badge, broken, plain] = [blocks.nth(0), blocks.nth(1), blocks.nth(2)];
 
-  // The SVG block offers to save; the JS block (lib/svg-image.test.ts) has just Copy.
   await expect(badge.getByRole('button', { name: 'Save as PNG' })).toBeVisible();
   await expect(plain.getByRole('button', { name: 'Copy' })).toBeVisible();
   await shot(page, testInfo, 'svg-save-code-block.png');
 
-  // PNG: a real image, drawn at 2× the 120×120 viewBox.
+  // why: the PNG is drawn at 2× the 120×120 viewBox.
   const pngDownload = page.waitForEvent('download');
   await badge.getByRole('button', { name: 'Save as PNG' }).click();
   const png = await pngDownload;
-  // The button confirms for a moment: look before reading the file back.
+  // why: the button confirms only for a moment, so look before reading the file back.
   await expect(badge.getByRole('button', { name: 'Save as PNG' })).toContainText('Saved');
   await shot(page, testInfo, 'svg-save-code-block-saved.png');
   expect(png.suggestedFilename()).toBe('image.png');
   expect(pngSize(await readDownload(png))).toEqual({ width: 240, height: 240 });
 
-  // SVG: the markup itself, given the size an image needs.
   const svgDownload = page.waitForEvent('download');
   await badge.getByRole('button', { name: 'Save as SVG' }).click();
   const svg = await svgDownload;
@@ -153,7 +150,6 @@ test('a fenced svg block saves as a PNG or an .svg file; a broken SVG does not',
   expect(markup).toContain('<circle');
   expect(markup).toContain('width="120"');
 
-  // A truncated SVG says so instead of saving something broken.
   await broken.getByRole('button', { name: 'Save as PNG' }).click();
   await expect(broken.getByRole('alert')).toContainText('not a complete, valid SVG');
   await shot(page, testInfo, 'svg-save-code-block-error.png');
@@ -193,7 +189,7 @@ test('the save buttons fit at phone width', async ({ page }, testInfo) => {
     page.locator('.chat-code').first().getByRole('button', { name: 'Save as PNG' })
   ).toBeVisible();
   await expect(card.getByRole('button', { name: 'Save as PNG' })).toBeVisible();
-  // No horizontal page scroll from the extra buttons.
+
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
     true
   );

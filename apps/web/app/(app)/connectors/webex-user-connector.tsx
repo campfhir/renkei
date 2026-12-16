@@ -9,11 +9,9 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { WEBEX_SCOPE_GROUPS, WEBEX_USER_SCOPE_OPTIONS } from '@/lib/webex-scopes';
 
 /**
- * The user's own WebEx grant: "Renkei acts on my WebEx." Connection state
- * arrives server-rendered from the page (the grant row either exists or
- * not); the connect/reconnect scope picker and the disconnect confirmation
- * are the only pieces that need a client — everything else here is static
- * given the server-known `connected`/`displayName`/`allSpaces`.
+ * why: the connect/reconnect scope picker and the disconnect confirmation are
+ * the only pieces that need a client; everything else here is static given
+ * the server-known `connected`/`displayName`/`allSpaces`.
  */
 export default function WebexUserConnector({
   connected,
@@ -24,11 +22,10 @@ export default function WebexUserConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The opt-in all-spaces webhook: agents fire from every space they're in. */
+  /** invariant: the opt-in all-spaces webhook: agents fire from every space they're in. */
   allSpaces: boolean;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/webex/authorize`;

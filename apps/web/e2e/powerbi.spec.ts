@@ -1,26 +1,16 @@
 /**
- * Power BI, end to end in a browser: the operator's page renders on the
- * real server, with reading a model's data unticked; the registration is
- * staged through the admin route its form calls; the authorize route asks
- * Microsoft for Power BI's own scopes and nothing of Graph; the person
- * connects for real from the Power BI card; and in a chat the model reads
- * a report's filters out of its exported file and queries the semantic
- * model behind it, the answers reaching the thread; the same query shown
- * as a visual is a live chart drawn from Power BI's rows, and a pressed
- * bar puts a question in the message box. A phone-width pass of the card
- * closes it.
+ * why: the rules are elsewhere. Which tools a grant's scopes register and
+ * what each tells the model is lib/mcp-tools/powerbi/tools.test.ts's;
+ * reading a report's file and a DAX answer is packages/connector-powerbi's
+ * tests; the scope catalog is lib/powerbi-scopes.test.ts's; the save route
+ * is app/api/admin/connectors/powerbi/route.test.ts's.
  *
- * Where the rules went: which tools a grant's scopes register and what
- * each tells the model is lib/mcp-tools/powerbi/tools.test.ts; reading a
- * report's file and a DAX answer is packages/connector-powerbi's tests;
- * the scope catalog is lib/powerbi-scopes.test.ts; the save route is
- * app/api/admin/connectors/powerbi/route.test.ts.
- *
- * Power BI is the sandbox stub's stand-in (e2e/sandbox-stub.mjs,
+ * why: Power BI is the sandbox stub's stand-in (e2e/sandbox-stub.mjs,
  * handlePowerBi, reached through POWERBI_API_BASE_URL): one workspace, the
  * same for everyone. The connect flow is the suite's fake OAuth.
- * The Power BI registration is organization-wide and only this spec writes
- * it; it is switched on and left on, as every registration is.
+ *
+ * invariant: the Power BI registration is organization-wide and only this
+ * spec writes it; it is switched on and left on, as every registration is.
  */
 
 import path from 'node:path';
@@ -45,7 +35,10 @@ const DIRECTORY_ID = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
 const ANSWER = 'Revenue is filtered to the North region: 1,250,000.';
 
 const RESOURCE = 'https://analysis.windows.net/powerbi/api/';
-/** The ceiling this spec registers: everything, a model's data included. */
+/**
+ * invariant: the ceiling this spec registers is everything, a model's data
+ * included.
+ */
 const SCOPES = [
   ...[
     'Workspace.Read.All',
@@ -74,13 +67,12 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   page,
   person: _person,
 }, testInfo) => {
-  // --- The operator sets Power BI up by tool; the scopes to add follow. ---
   await page.goto('/admin/connectors/powerbi');
   await expect(page.getByRole('heading', { name: 'Power BI', level: 1 })).toBeVisible();
   await hydrated(page);
   const form = page.locator('[data-coach="admin-connector-form"]');
-  // Everything on, a model's data included: the registration is the
-  // organization's, and every run of this spec leaves it the same.
+  // invariant: everything on, a model's data included. The registration is
+  // the organization's, and every run of this spec leaves it the same.
   for (const group of ['Reports', 'Dashboards', 'Apps', 'Semantic models']) {
     await form.getByRole('checkbox', { name: group, exact: true }).check();
   }
@@ -88,7 +80,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   await expect(needed).toContainText('Dataset.Read.All');
   await expect(needed).toContainText('Renkei only reads with it.');
 
-  // One tool off takes away the scope only it needed, and says the app can drop it.
   const layout = form.getByRole('checkbox', { name: 'powerbi_get_report_layout' });
   await layout.uncheck();
   await expect(needed).not.toContainText('Report.ReadWrite.All');
@@ -102,7 +93,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   await expect(needed).toContainText('Report.ReadWrite.All');
   await shot(page, testInfo, 'powerbi-01-admin');
 
-  // Save stores the ceiling the tools came to, then which tools are off (none).
   await form.getByLabel('Client ID').fill('e2e-powerbi-client');
   await form.getByLabel('Directory (tenant) ID').fill(DIRECTORY_ID);
   const secret = form.getByLabel('Client secret');
@@ -134,7 +124,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     ['directoryTenantId']
   );
 
-  // --- Power BI's own scopes go to Microsoft, and no Graph scope with them. ---
   await addConnectors(page.request, ['powerbi']);
   const authorize = await page.request.get('/api/powerbi/authorize', { maxRedirects: 0 });
   expect([302, 307]).toContain(authorize.status());
@@ -146,7 +135,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   expect(scopes).toContain(`${RESOURCE}Report.Read.All`);
   expect(scopes).not.toContain('User.Read');
 
-  // --- Connected from its card. ---
   await connectThrough(page, '/api/powerbi/authorize');
   const card = page.locator('[data-coach="card-powerbi"]').filter({ visible: true });
   await showDetails(page, card);
@@ -154,7 +142,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
   await expect(card.getByRole('button', { name: 'Disconnect Power BI' })).toBeVisible();
   await shot(page, testInfo, 'powerbi-02-connected');
 
-  // --- In a chat: the report's filters, then the rows behind it. ---
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const modelId = await addStubModel(page.request, tag);
   try {
@@ -187,25 +174,23 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     await expect(page.getByText(ANSWER).filter({ visible: true })).toBeVisible();
     await shot(page, testInfo, 'powerbi-03-chat');
 
-    // What the tools handed the model: the filter in words, and the rows.
     const { messages } = await readChat(page.request, chatId);
     const thread = JSON.stringify(messages);
     expect(thread).toContain('Sales[Region] — Sales[Region] is \\"North\\" [Categorical]');
     expect(thread).toContain('Values: Sales[Total Revenue]');
     expect(thread).toContain('| North | 1250000 |');
 
-    // --- The same rows drawn: a live chart, bound from Power BI's answer. ---
     const visual = page.frameLocator('figure iframe[title="Revenue by region"]:visible');
     const north = visual.getByRole('button', { name: 'Total Revenue, North: 1,250,000' });
     await expect(north).toBeVisible();
     await expect(visual.getByText(/^Power BI · Sales model in Finance · read /)).toBeVisible();
     await shot(page, testInfo, 'powerbi-05-visual');
-    // A pressed bar offers a question about it, in the box and unsent.
+
     await pointerReaches(page, north);
     await north.click();
-    // The button has just appeared inside the frame, and made the card
-    // taller: it may be below the fold of a thread that is not following.
-    // Bring it into view, then wait until a press reaches it.
+    // why: the button has just appeared inside the frame and made the card
+    // taller, so it may be below the fold of a thread that is not following. It
+    // is brought into view, then waited on until a press reaches it.
     const ask = visual.getByRole('button', { name: 'Ask about this' });
     await ask.scrollIntoViewIfNeeded();
     await pointerReaches(page, ask);
@@ -215,7 +200,6 @@ test('power bi: connect, then a chat reads a report’s filters and queries its 
     await removeModel(page.request, modelId);
   }
 
-  // --- Phone width: the card fits. ---
   await page.setViewportSize(MOBILE_VIEWPORT);
   await page.goto('/connectors');
   await showDetails(page, card);

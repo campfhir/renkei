@@ -1,42 +1,14 @@
 /**
- * Agents as instructions, end to end in a browser — what only a browser
- * shows: the pages render on the real server, fit a phone, and one press
- * per path reaches its route and is drawn.
+ * why: this spec presses one path each; the rules are tested elsewhere. The
+ * builder's are app/(app)/agents/builder/agent-builder.model.test.ts and
+ * tool-picker.model.test.ts; what Save stores and refuses is
+ * app/api/agents/route.test.ts; the run timeline's wording is
+ * app/(app)/agents/run-timeline.model.test.ts; the question card's are
+ * app/(app)/question-actions.model.test.ts and
+ * app/api/actionable-items/[itemId]/question/route.test.ts. Drafting is the
+ * agents worker's draft sweep, which the suite's server does not run.
  *
- *  1. The builder: name an agent, write its instructions, pick a tool,
- *     Save through the real route, land on the overview showing the saved
- *     instructions and tools; then, at phone width, the instructions
- *     changed where the page shows them.
- *  2. A run that staged a batch of changes, produced for real by the
- *     in-process engine driving the stand-in model (e2e/llm-stub.mjs): the
- *     run page shows the batch waiting; the card under "Needs you" lists the
- *     proposed actions — Approve claims it through the real decision route,
- *     and the executor carries the batch out.
- *  3. A question card raised the same way through ask_person: it renders
- *     each question with its evidence, fits a phone, and "Send the answers"
- *     reaches the route.
- *
- * Where the rules went (no longer pressed through here):
- *  - The builder's rules — the skeleton a new agent starts from, when Save
- *    is on, what Save and "Draft it for me" send, what a finished draft
- *    fills in (instructions, tools, a name only when empty, questions only
- *    ever on, a schedule's zone), the tool count and its limit, a refused
- *    save's issues — are app/(app)/agents/builder/agent-builder.model.test.ts
- *    and tool-picker.model.test.ts. Drafting itself is the agents worker's
- *    draft sweep, which the suite's server does not run.
- *  - What Save stores and reads back, and the 422/400/404 answers, are
- *    app/api/agents/route.test.ts.
- *  - The run timeline's wording (a batch's verdict, how a run finished,
- *    "Show all" on a long result) is app/(app)/agents/run-timeline.model.test.ts;
- *    that the result shown is the whole of what the agent read is
- *    lib/agents/tool-result.test.ts.
- *  - The question card's rules — numbering, the skip hint, "Something else"
- *    opening a box and "Say what it is." when it is empty, a skipped
- *    question sent absent, what a 422/502/409 leaves on the card — are
- *    app/(app)/question-actions.model.test.ts; what the answer route stores
- *    and refuses is app/api/actionable-items/[itemId]/question/route.test.ts.
- *
- * The tools are the ones a person has with no connector of their own
+ * why: the tools are the ones a person has with no connector of their own
  * (Renkei's agents and cards tools): a Jira tool needs a Jira grant, which
  * only an OAuth sign-in to Atlassian makes.
  */
@@ -53,7 +25,7 @@ import { reviewShot } from './support/screens';
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-// Staging the stand-in model on the roster is an operator's.
+// why: staging the stand-in model on the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const tagOf = (testInfo: TestInfo) => `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
@@ -82,7 +54,8 @@ test('builder: write, pick a tool, save, and read it back', async ({
   test.setTimeout(120_000);
   const name = `Idle bots digest ${tagOf(testInfo)}`;
 
-  // The builder itself: "New bot" opens the short form (new-bot.spec.ts).
+  // why: "New bot" opens the short form (new-bot.spec.ts); the builder itself
+  // is at this address.
   await page.goto(`/agents/new/full`);
   await expect(page.getByRole('heading', { name: 'New bot — all the settings' })).toBeVisible();
   const instructionsBox = page.getByRole('textbox', { name: 'Instructions' });
@@ -104,17 +77,16 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await expect(tools.getByTestId('tool-count')).toHaveText(/^1 of at most/);
   await shot(page, testInfo, '02-written');
 
-  // The one press through: Save → POST /api/agents → the overview draws what was stored.
   await page.getByRole('button', { name: 'Save' }).first().click();
   await page.waitForURL(/\/agents\/[0-9a-f-]{36}$/);
   const agentId = page.url().split('/').pop() ?? '';
   await expect(page.getByRole('heading', { name })).toBeVisible();
-  // The bot's page opens on its tasks; what was written is on "What it knows".
+
   await hydrated(page);
   await page.getByRole('tab', { name: 'What it knows' }).click();
   const instructions = page.getByRole('region', { name: 'Instructions' });
   await expect(instructions.getByRole('heading', { name: 'Done when' })).toBeVisible();
-  // The tool picked in the builder is on "What it may do", not repeated here.
+  // why: the tool picked in the builder is on "What it may do", not repeated here.
   await expect(page.getByRole('region', { name: 'Tools' })).toHaveCount(0);
   await page.getByRole('tab', { name: 'What it may do' }).click();
   await expect(page.getByRole('heading', { name: 'Has access to' })).toBeVisible();
@@ -124,8 +96,8 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await page.getByRole('tab', { name: 'What it knows' }).click();
   await shot(page, testInfo, '03-saved-overview');
 
-  // Phone width: the tabs that do not fit go under More, and the row
-  // scrolls neither way (a finger on it would drag the tabs instead of the page).
+  // why: a tab row that scrolled either way would have a finger on it drag
+  // the tabs instead of the page.
   await page.setViewportSize(MOBILE_VIEWPORT);
   const tabsRow = page.getByRole('tablist', { name: 'Bot sections' });
   await expect(page.getByRole('button', { name: 'More', exact: true })).toBeVisible();
@@ -136,12 +108,10 @@ test('builder: write, pick a tool, save, and read it back', async ({
     })
   ).toEqual(['clip', 'visible']);
 
-  // The old edit screen is gone: its address lands on the bot's page.
+  // why: the old edit screen is gone: its address lands on the bot's page.
   await page.goto(`/agents/${agentId}/edit`);
   await page.waitForURL(new RegExp(`/agents/${agentId}$`));
 
-  // The instructions are changed where they are shown: each part a box
-  // under its heading, and Save sends the bot with them put back together.
   await page.goto(`/agents/${agentId}?tab=knows`);
   await hydrated(page);
   const editor = page.getByRole('region', { name: 'Its instructions' });
@@ -150,7 +120,7 @@ test('builder: write, pick a tool, save, and read it back', async ({
     'Every idle bot is listed — or there were none.'
   );
   await editor.getByRole('textbox', { name: 'Goal' }).fill('Each morning, list the idle bots.');
-  // The boxes stack, nothing scrolls sideways.
+
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - document.documentElement.clientWidth
   );
@@ -167,7 +137,6 @@ test('builder: write, pick a tool, save, and read it back', async ({
   await expect(editor.getByRole('textbox')).toHaveCount(0);
 });
 
-/** Waits on the feed's own route — not page reloads — until the run has raised its card. */
 async function cardRaised(page: Page, title: string): Promise<void> {
   await expect
     .poll(
@@ -227,22 +196,19 @@ test('a staged batch: the run page and the card, accepted', async ({
     });
     const runId = await runAgent(page.request, agentId);
 
-    // The run parks on the batch and raises its card.
     const title = `${greeter} — wants to make 2 changes`;
     await cardRaised(page, title);
 
-    // The run page, rendered on the real server, shows the batch waiting.
     await page.goto(`/agents/${agentId}/runs/${runId}`);
     await expect(page.getByRole('heading', { name: 'Task', exact: true })).toBeVisible();
-    // What it asks is a card to decide right here: its own headline and a
-    // line per change, not the calls.
+
     const ask = page.getByRole('region', { name: 'Needs your OK' });
     await expect(ask).toContainText('Reply on two new OPS tickets.');
     await expect(
       ask.getByRole('list', { name: 'What it will do' }).getByRole('listitem')
     ).toHaveCount(2);
     await expect(ask.getByRole('button', { name: 'Approve' })).toBeVisible();
-    // The steps and the turns stay folded until asked for.
+
     await page.getByText('How it did it').click();
     await page.getByText('The whole conversation, turn by turn').click();
     await expect(page.getByTestId('turn-heading').first()).toHaveText('Turn 1');
@@ -250,7 +216,6 @@ test('a staged batch: the run page and the card, accepted', async ({
     await expect(page.getByText('Waiting for your go-ahead.').first()).toBeVisible();
     await shot(page, testInfo, '05-run-waiting');
 
-    // The bot's Tasks tab says the same on the task's row, to decide there.
     await page.goto(`/agents/${agentId}?tab=tasks`);
     const row = page.getByRole('region', { name: 'Tasks' }).locator('[data-task-row="waiting"]');
     await expect(row.getByRole('region', { name: 'Needs your OK' })).toContainText(
@@ -280,14 +245,12 @@ test('a staged batch: the run page and the card, accepted', async ({
     await expect(proposed).toBeVisible();
     await shot(page, testInfo, '07-card-mobile');
 
-    // The one press through: Approve → the decision route → the card leaves the feed.
     await card.getByRole('textbox', { name: 'Comment' }).fill('Go ahead.');
     await card.getByRole('button', { name: 'Approve' }).click();
     await expect(page.getByText(title)).toHaveCount(0);
     const decided = (await feedItems(page.request)).find((item) => item.title === title);
     expect(decided?.status).not.toBe('suggested');
 
-    // Accepted, the in-process executor carries the batch out: its two cards reach the feed.
     await expect
       .poll(async () => (await feedItems(page.request)).map((item) => item.title), {
         timeout: 45_000,
@@ -334,12 +297,11 @@ test('a question card asks a batch: each question with its evidence, answered', 
     await cardRaised(page, title);
     await page.goto('/notifications');
     const card = page.getByRole('article', { name: title });
-    // The form the run built renders: each question with its own evidence beside it.
+
     await expect(card.getByText('837 lab orders on 10/19.', { exact: false })).toBeVisible();
     await expect(card.getByText('SYS-2597, Kelvin, 10/19.')).toBeVisible();
     await shot(page, testInfo, '08-question-batch');
 
-    // At phone width, with "Something else" open, nothing scrolls sideways.
     await page.setViewportSize(MOBILE_VIEWPORT);
     await card.getByRole('radio', { name: 'Something else' }).first().check();
     const own = card.getByRole('textbox', { name: 'Something else — your answer' });
@@ -350,7 +312,6 @@ test('a question card asks a batch: each question with its evidence, answered', 
     expect(overflow).toBeLessThanOrEqual(0);
     await shot(page, testInfo, '09-question-batch-mobile');
 
-    // The one press through: Send the answers → the question route → the card leaves the feed.
     await own.fill('A new CIO-41 issue for the Azure cutover');
     await card.getByRole('button', { name: 'Send the answers' }).click();
     await expect(card).toHaveCount(0, { timeout: 15_000 });

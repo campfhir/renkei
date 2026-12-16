@@ -1,9 +1,7 @@
 /**
- * Operator "sign out everywhere" for one person: every browser session,
- * every MCP access token and every refresh token they hold in this tenant,
- * deleted now. Non-destructive to their data — chats, keys, grants all
- * stay — so it is the right first move when a device is lost or an account
- * is suspected compromised, before the irreversible key shred next to it
+ * why: non-destructive to the person's data (chats, keys, grants all stay),
+ * so it is the right first move when a device is lost or an account is
+ * suspected compromised, before the irreversible key shred next to it
  * (./keys). The person signs in again and carries on.
  */
 

@@ -1,11 +1,3 @@
-/**
- * A connector's audience route, on a test database: what the audience
- * control's saves store (the group values trimmed, each once; an emptied
- * list back to everyone), what it refuses, and that a change reaches the
- * tool catalog at once. The control's own rules are
- * app/(app)/admin/connectors/[configKey]/audience-control.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',
@@ -92,7 +84,7 @@ describe('PUT /api/admin/connector-audience/:capabilityKey', () => {
     const key = `mirth:${created.val}`;
     expect((await put(key, { claimValues: ['interface-team'] })).status).toBe(200);
     expect(await stored(key)).toEqual({ claimValues: ['interface-team'] });
-    // The product's own audience is another matter.
+    // invariant: the product's own audience is another matter.
     expect(await stored('mirth')).toEqual({ claimValues: [] });
   });
 

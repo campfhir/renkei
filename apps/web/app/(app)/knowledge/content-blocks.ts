@@ -1,7 +1,5 @@
 /**
- * Splitting a chunk into headings and prose.
- *
- * THIS IS DELIBERATELY NOT A MARKDOWN PARSER. The knowledge store holds mail
+ * why: THIS IS DELIBERATELY NOT A MARKDOWN PARSER. The knowledge store holds mail
  * bodies, WebEx messages, meeting transcripts and extracted documents, none of
  * which are markdown, and all of which contain characters markdown gives
  * meaning to. Someone writing "the *only* option" in an email, or a transcript
@@ -25,9 +23,7 @@ export interface Block {
 const HEADING = /^(#{1,6})\s+(.*)$/;
 
 /**
- * Split text into headings and everything between them.
- *
- * Consecutive non-heading lines stay in one block so `whitespace-pre-wrap`
+ * why: consecutive non-heading lines stay in one block so `whitespace-pre-wrap`
  * keeps the author's own line breaks — the property that makes a transcript or
  * a field list readable.
  */
@@ -56,9 +52,7 @@ export function parseBlocks(text: string): Block[] {
 }
 
 /**
- * Drop a leading heading that just restates the card's title.
- *
- * The card already shows "SUP-4821: Login fails after SSO migration"; opening
+ * why: the card already shows "SUP-4821: Login fails after SSO migration"; opening
  * the body with "Login fails after SSO migration" again is the duplication
  * that made these cards useless in the first place. Only the FIRST block is
  * considered, and only when it is contained in the title — a later heading
@@ -76,7 +70,7 @@ export function withoutEchoedTitle(blocks: Block[], title: string): Block[] {
     return heading && wanted.includes(heading) ? blocks.slice(1) : blocks;
   }
 
-  // The same echo without a heading. Content indexed before connectors wrote
+  // why: the same echo without a heading. Content indexed before connectors wrote
   // structured documents opens with a bare copy of its own title — every Jira
   // issue indexed by the old builder does — and those chunks stay in the index
   // until something re-reads them. Dropping the line here fixes what is

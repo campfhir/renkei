@@ -1,8 +1,3 @@
-/**
- * One request: the project manager or product owner answers it, by
- * taking it on as a deliverable, answering with a note, or declining.
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { answerRequest } from '@/lib/projects/acting';

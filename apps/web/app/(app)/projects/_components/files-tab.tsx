@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A project's Files tab: the documents it keeps, and where. Adding one
- * sends it to the project's SharePoint folder when its manager chose
- * one, else uploads it to the person's library and puts it on the
- * project; who may do what is files-tab.model.ts's.
- */
-
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { Badge, Button, Card, Notice } from '@renkei/ui';
 import { sizeLabel } from '@/components/uploads/upload-table';
@@ -37,7 +30,7 @@ import FolderPicker from './folder-picker';
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
-/** How often the tab looks again while a file is on its way to SharePoint. */
+/** invariant: milliseconds between looks while a file is on its way to SharePoint. */
 const WATCH_MS = 4000;
 const MOVE_TONE = { waiting: 'neutral', moving: 'blue', paused: 'amber', failed: 'red' } as const;
 
@@ -77,7 +70,7 @@ export default function FilesTab({ state: screen, act, reread, today }: TabProps
         return;
       }
       if (project.folder) {
-        // SharePoint has it and the project points at it already.
+        // why: SharePoint has it and the project points at it already.
         await reread();
       } else {
         const id = attachmentId(answer);

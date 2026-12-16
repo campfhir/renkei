@@ -1,6 +1,5 @@
 /**
- * Disconnect the caller's grant on the second Atlassian app ("Renkei JSM").
- * Subject-scoped: the session decides whose grant dies, never a parameter.
+ * security: the session decides whose grant is deleted, never a parameter.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,7 +26,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ message: 'Nothing to disconnect' });
   }
 
-  // The delegate owns the grant rows (docs/delegate-key-design.md); it
+  // why: the delegate owns the grant rows (docs/delegate-key-design.md); it
   // deletes ours, and revokes at the provider where one can.
   const deleted = await delegateGrants().delete({
     provider: ATLASSIAN_JSM,

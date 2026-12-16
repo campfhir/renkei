@@ -1,9 +1,7 @@
 /**
- * The run page's Cancel button. A queued run is canceled in the request
- * (it has not started), so the button says Canceled at once; a started run
- * stops at its next checkpoint, so it says Canceling… until the page's live
- * view shows the run canceled. A refusal says why and offers the button
- * again.
+ * why: a queued run is canceled in the request (it has not started), so the
+ * button says Canceled at once. A started run stops at its next checkpoint, so
+ * it says Canceling… until the page's live view shows the run canceled.
  */
 
 export type CancelState =
@@ -14,7 +12,7 @@ export type CancelState =
 
 export type CancelAction =
   | { type: 'press' }
-  /** `canceled`: the route canceled it outright (it was queued). */
+  /** invariant: `canceled` means the route canceled it outright (it was queued). */
   | { type: 'answered'; canceled: boolean }
   | { type: 'refused'; error: string };
 
@@ -31,7 +29,6 @@ export function cancelReducer(state: CancelState, action: CancelAction): CancelS
   }
 }
 
-/** The button's words. */
 export function cancelLabel(state: CancelState): string {
   switch (state.phase) {
     case 'idle':
@@ -43,7 +40,6 @@ export function cancelLabel(state: CancelState): string {
   }
 }
 
-/** Whether a press can go out now. */
 export function canPress(state: CancelState): boolean {
   return state.phase === 'idle';
 }

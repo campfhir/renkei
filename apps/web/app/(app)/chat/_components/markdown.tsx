@@ -1,44 +1,25 @@
 'use client';
 
 /**
- * The model's Markdown, as a React tree — never as HTML: react-markdown
- * builds elements straight from the syntax tree, raw HTML in the source is
- * skipped rather than injected, and the only overrides are ones that make
- * the output safe and usable (links open elsewhere and never carry a
- * referrer, a reference to a file in the checkout opens it in the code
- * pane, code blocks copy, tables scroll instead of widening the page).
- * Each body cell also carries its column header as `data-label`, so on
- * narrow screens the stylesheet can stack a row into a "Header: value" card
- * instead of squeezing every column into a few characters' width. Copying
- * a selection that spans a table writes it back out as a Markdown table.
+ * security: the model's Markdown is drawn as a React tree, never as HTML.
+ * react-markdown builds elements straight from the syntax tree, and raw
+ * HTML in the source is skipped rather than injected. Links open elsewhere
+ * and never carry a referrer.
  *
- * A fenced code block is coloured by the grammar its fence names — the
- * app's one highlighter (components/code-tokens.tsx: TextMate grammars,
- * the person's VS Code theme), under the extra words in
- * lib/chat/code-languages.ts, so `postgres`, `ts`, `yml` and `env` all
- * colour — and shown as a card: a header naming the language, the code
- * beneath on the theme's own background, and a small Copy affordance
- * under it that is always there (a hover-only button is no button on a
- * phone). Untagged fences are never guessed at; a listing coloured as the
- * wrong language misleads.
+ * why: the Copy affordance under a code block is always there, because a
+ * hover-only button is no button on a phone. Untagged fences are never
+ * guessed at: a listing coloured as the wrong language misleads.
  *
- * Line numbers are this person's Appearance preference
- * (useCodeLineNumbers, off by default). Every fenced block is drawn as
- * one <span class="chat-code-line"> per line regardless, with no "\n"
- * between them; a CSS counter numbers those spans when the preference is
- * on. Nothing about a line's number is ever a text node, so it never
- * rides along with the code when a person copies it, by the button below
- * the block or by selecting the text themselves.
+ * invariant: every fenced block is one <span class="chat-code-line"> per
+ * line with no "\n" between them, numbered by a CSS counter. A line's
+ * number is never a text node, so it never rides along with the code when
+ * a person copies it, by the button or by selecting the text.
  *
- * `variant="user"` is the same renderer for the person's own prompt
- * (message-list.tsx's UserMessage), so a fence or a backtick they typed
- * gets the identical card and monospace treatment a reply's does — with
- * one adjustment first: CommonMark treats a single newline inside a
- * paragraph as a soft break (rendered as a space), but every newline in a
- * typed prompt is a real Enter press and reads as a line break in the
- * composer already. `withHardBreaks` turns each of THOSE into a proper
- * hard break (two trailing spaces) before parsing, skipping the inside of
- * any fenced block, where a trailing space would corrupt the code.
+ * vendor: CommonMark treats a single newline inside a paragraph as a soft
+ * break (rendered as a space), but every newline in a typed prompt is a
+ * real Enter press. `withHardBreaks` turns each into a hard break (two
+ * trailing spaces) for `variant="user"`, skipping the inside of any fenced
+ * block, where a trailing space would corrupt the code.
  */
 
 import { isValidElement, useMemo, useState, type ReactNode } from 'react';
@@ -59,7 +40,7 @@ import {
 } from '@/lib/chat/code-languages';
 import { copySelectionWithMarkdownTables } from './copy-tables-as-markdown';
 
-/** The slice of a hast node this file walks; hast's own types aren't a direct dependency. */
+/** why: the slice of a hast node this file walks, since hast's own types are not a direct dependency. */
 type HastNode = {
   type: string;
   tagName?: string;
@@ -68,13 +49,12 @@ type HastNode = {
   children?: HastNode[];
 };
 
-/** All text under a node, for a header cell's label. */
 function hastText(node: HastNode): string {
   if (node.type === 'text') return node.value ?? '';
   return (node.children ?? []).map(hastText).join('');
 }
 
-/** The rows of a table, whether or not they sit inside thead/tbody. */
+/** vendor: a table's rows may or may not sit inside thead/tbody. */
 function tableRows(table: HastNode): HastNode[] {
   return (table.children ?? []).flatMap((child) =>
     child.tagName === 'tr' ? [child] : (child.children ?? []).filter((row) => row.tagName === 'tr')
@@ -82,9 +62,11 @@ function tableRows(table: HastNode): HastNode[] {
 }
 
 /**
- * Rehype plugin: gives every <td> a `data-label` holding its column's header
- * text, so the stylesheet can print it before the value when the table is
- * shown as cards. Cells past the header row's width are left unlabelled.
+ * why: every <td> carries its column's header text as `data-label`, so the
+ * stylesheet can print it before the value when a narrow screen shows the
+ * table as cards instead of squeezing every column into a few characters.
+ *
+ * invariant: cells past the header row's width are left unlabelled.
  */
 function rehypeTableLabels() {
   return (tree: HastNode) => {
@@ -99,9 +81,9 @@ function rehypeTableLabels() {
           cells.forEach((cell, index) => {
             const label = headers[index];
             if (label) cell.properties = { ...cell.properties, dataLabel: label };
-            // One wrapper child, so the card layout's grid sees the whole
-            // value as a single item instead of splitting text and inline
-            // code into separate grid cells.
+            // why: one wrapper child, so the card layout's grid sees the
+            // whole value as a single item instead of splitting text and
+            // inline code into separate grid cells.
             cell.children = [
               {
                 type: 'element',
@@ -127,8 +109,8 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   const language = languageOf(children);
   const label = languageLabel(language);
   const svg = looksLikeSvg(text);
-  // A fenced block's text ends in the newline before the closing fence:
-  // the end of the block, not a blank line to number.
+  // vendor: a fenced block's text ends in the newline before the closing
+  // fence: the end of the block, not a blank line to number.
   const code = text.endsWith('\n') ? text.slice(0, -1) : text;
   const extensions = useMemo(() => languageExtensions(language), [language]);
   const drawn = useCodeTokens(code, language, extensions);
@@ -175,7 +157,6 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   );
 }
 
-/** The fence's language word, from the `language-…` class on the <code> inside a <pre>. */
 function languageOf(node: ReactNode): string | undefined {
   if (Array.isArray(node)) {
     for (const child of node) {
@@ -188,7 +169,6 @@ function languageOf(node: ReactNode): string | undefined {
   return languageFromClassName(node.props.className) ?? languageOf(node.props.children);
 }
 
-/** The text inside a fenced block's <code>, as the fence held it. */
 function textOf(node: ReactNode): string {
   if (node === null || node === undefined || typeof node === 'boolean') return '';
   if (typeof node === 'string' || typeof node === 'number') return String(node);
@@ -197,10 +177,9 @@ function textOf(node: ReactNode): string {
   return '';
 }
 
-/** Every fenced block (```…```), left untouched by `withHardBreaks`. */
 const FENCE = /(```[\s\S]*?```)/;
 
-/** A lone "\n" — not one half of a blank-line paragraph break — as a CommonMark hard break. */
+/** invariant: only a lone "\n" becomes a hard break, not one half of a blank-line paragraph break. */
 function hardBreakLines(text: string): string {
   return text.replace(/(?<!\n)\n(?!\n)/g, '  \n');
 }
@@ -213,15 +192,10 @@ function withHardBreaks(text: string): string {
 }
 
 /**
- * Module-level, not inline: a components object rebuilt on every render gives
- * React a new `pre` component type each time, which remounts every code
- * block (and loses its Copy / Save confirmation) whenever the thread re-renders.
- */
-/**
- * A Markdown image. One from this origin or inline loads as usual; one from
- * anywhere else is a button until the viewer asks (lib/chat/markdown-image-source.ts:
- * the browser fetches an <img> on render, which is a channel out for
- * whatever a prompt-injected model put in the URL).
+ * security: an image from another origin is a button until the viewer asks
+ * (lib/chat/markdown-image-source.ts). The browser fetches an <img> on
+ * render, which is a channel out for whatever a prompt-injected model put
+ * in the URL.
  */
 function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
   const [requested, setRequested] = useState(false);
@@ -241,11 +215,11 @@ function MarkdownImage({ src, alt }: { src?: string | Blob; alt?: string }) {
 }
 
 /**
- * A link. One whose target is a file in the checkout (lib/chat/file-links.ts:
- * `src/app.ts#L42C7`, the way a code space's replies are told to name a
- * file) is a press that opens the file at that place in the code pane; where
- * no pane is there to open it in, it is the reference as text. Every other
- * link opens elsewhere and never carries a referrer.
+ * example: `src/app.ts#L42C7`, the way a code space's replies are told to
+ * name a file (lib/chat/file-links.ts), opens that place in the code pane.
+ * Where no pane is there to open it in, it is the reference as text.
+ *
+ * security: every other link opens elsewhere and never carries a referrer.
  */
 function MarkdownLink({ href, children }: { href?: string; children?: ReactNode }) {
   const openFile = useOpenFileLink();
@@ -272,6 +246,12 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
   );
 }
 
+/**
+ * why: module-level, not inline. A components object rebuilt on every
+ * render gives React a new `pre` component type each time, which remounts
+ * every code block (and loses its Copy / Save confirmation) whenever the
+ * thread re-renders.
+ */
 const MARKDOWN_COMPONENTS: Components = {
   img: ({ src, alt }) => <MarkdownImage src={src} alt={alt} />,
   a: ({ href, children }) => <MarkdownLink href={href}>{children}</MarkdownLink>,
@@ -288,7 +268,7 @@ export default function Markdown({
   variant,
 }: {
   text: string;
-  /** 'user' colours links, code and tables for the solid blue prompt bubble instead of the reply's card. */
+  /** invariant: 'user' is the person's own prompt, coloured for the solid blue bubble instead of the reply's card. */
   variant?: 'user';
 }) {
   return (

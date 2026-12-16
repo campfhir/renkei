@@ -1,11 +1,10 @@
 /**
- * Start a batch job from a plain form — the REST twin of the
- * batch_start_document_pipeline MCP tool, for a human instead of an agent.
- * Only document-ocr-pipeline exists today; a future batch kind adds a
- * `kind` field here the same way it would add one to the MCP tool.
+ * why: only document-ocr-pipeline exists today. A future batch kind adds a
+ * `kind` field here the same way it would add one to the
+ * batch_start_document_pipeline MCP tool.
  *
- * Shares startDocumentOcrPipeline with the MCP tool so the two paths cannot
- * drift on what a batch's config looks like.
+ * why: startDocumentOcrPipeline is shared with that MCP tool so the two
+ * paths cannot drift on what a batch's config looks like.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -56,10 +55,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (!afterProcessing)
     return NextResponse.json({ error: AFTER_PROCESSING_SHAPE }, { status: 400 });
 
-  // The share must exist and this caller must have connected their own
-  // credentials to it — otherwise discovery would just fail later with a
-  // less helpful error once the batch is already running — and moving or
-  // deleting on it must be within what they allowed on the Connectors page.
+  // why: a share that does not exist, or that this caller has not connected
+  // their own credentials to, would otherwise fail discovery later with a less
+  // helpful error, once the batch is already running.
+  //
+  // security: moving or deleting on the share must be within what the caller
+  // allowed on the Connectors page.
   const shares = await listConnectedShares(session.subject);
   if (!shares.ok) {
     logger.error(

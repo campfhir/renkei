@@ -26,7 +26,6 @@ function run(actions: FilesAction[], from: FilesState = initialFilesState(connec
   return actions.reduce(filesReducer, from);
 }
 
-/** The space folder listed, src opened and listed, and src/app.ts open as "v1". */
 const opened = run([
   {
     type: 'folderListed',
@@ -75,7 +74,6 @@ describe('the Files tab of a local space', () => {
       text: 'Writing to src/app.ts on laptop…',
     });
     expect(canSave(sending)).toBe(false);
-    // Typing goes on while it is on its way: that part stays unsaved.
     const typing = run([{ type: 'edited', text: 'v2!' }], sending);
     const saved = run([{ type: 'saved', sha256: 'sha-2', at: 1 }], typing);
     expect(saved.file).toMatchObject({ saved: 'v2', draft: 'v2!', sha256: 'sha-2', saving: null });
@@ -117,7 +115,6 @@ describe('the Files tab of a local space', () => {
       opened
     );
     expect(typed.file).toMatchObject({ draft: 'mine', changedOnDisk: { diskSha256: 'sha-3' } });
-    // The same text read again changes nothing.
     expect(
       run([{ type: 'fileRefreshed', path: 'src/app.ts', read: read('v1', 'sha-1') }], opened)
     ).toBe(opened);

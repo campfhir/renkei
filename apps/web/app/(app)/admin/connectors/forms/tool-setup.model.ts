@@ -1,50 +1,41 @@
 /**
- * A connector's setup by tool, with no network or React: the
- * organization's admin picks TOOLS, and the scopes to add at the provider
- * follow from them. Shared by every registration form that sets a scope
- * ceiling (tool-setup.tsx draws it and makes the calls).
- *
- * A form already keeps which capability boxes are ticked (a scope
- * catalog's options — the same bundles a person is offered when they
- * connect) and saves the ceiling from them. This works out which bundles
- * each tool stands on, so ticking a tool ticks its bundles and the ceiling
- * always matches a box on the person's side; and which tools are switched
- * off, which is saved beside the form (a tool off registers for nobody).
- *
- * Tested in tool-setup.model.test.ts.
+ * invariant: the admin picks tools, and the scopes to add at the provider
+ * follow from them. Ticking a tool ticks the capability boxes it stands on
+ * (the same bundles a person is offered when they connect), so the ceiling
+ * always matches a box on the person's side. A tool switched off registers
+ * for nobody.
  */
 
 import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 
-/** A tool as GET /api/admin/connector-tools/<registration> lists it. */
+/** invariant: a tool as GET /api/admin/connector-tools/<registration> lists it. */
 export interface ListedTool {
   name: string;
   description: string;
-  /** The product it belongs to, by its label (a registration can provision several). */
+  /** invariant: the product by its label; a registration can provision several. */
   product: string;
   kind: 'read' | 'act';
-  /** The scopes its registration gate checks, as a grant names them. */
+  /** invariant: the scopes its registration gate checks, as a grant names them. */
   scopes: string[];
 }
 
-/** What a form says about its connector's scopes. */
 export interface ToolSetupSpec {
   options: readonly ScopeOption[];
   groups: readonly ScopeGroup[];
-  /** Asked on every connection, never a choice, so never listed as a scope to add. */
+  /** invariant: asked on every connection, never a choice, so never listed as a scope to add. */
   alwaysScopes: readonly string[];
   /**
-   * A scope as grants name it, where the catalog names it differently
-   * (Power BI's carry the resource in front when requested).
+   * invariant: a scope as grants name it, where the catalog names it
+   * differently (Power BI's carry the resource in front when requested).
    */
   short?: (scope: string) => string;
-  /** Where the scopes are added, for the count line: "in Entra, under Power BI Service". */
+  /** example: "in Entra, under Power BI Service", for the count line. */
   where?: string;
-  /** What an admin should know about a scope before adding it, by its short name. */
+  /** invariant: keyed by a scope's short name. */
   notes?: Readonly<Record<string, string>>;
-  /** The group a tool is listed under, where the catalog's own groups are not the ones wanted. */
+  /** why: the catalog's own groups are not always the ones wanted. */
   groupOf?: (toolName: string) => string | undefined;
-  /** Said beside a group's name: "Returns rows of data". */
+  /** example: "Returns rows of data", said beside a group's name. */
   flags?: Readonly<Record<string, string>>;
 }
 
@@ -52,21 +43,23 @@ export interface SetupTool {
   name: string;
   description: string;
   kind: 'read' | 'act';
-  /** The heading it is listed under. */
+  /** invariant: the heading it is listed under. */
   group: string;
-  /** The capability boxes it stands on; none for a tool that needs no scope of its own. */
+  /** invariant: empty for a tool that needs no scope of its own. */
   optionIds: string[];
-  /** Those boxes' scopes, by their short names: what is asked of the provider for it. */
+  /** invariant: short names: what is asked of the provider for the tool. */
   scopes: string[];
 }
 
 const GENERAL = 'General';
 
 /**
- * The fewest capability boxes that cover the scopes a tool's gate checks:
- * at each step the box covering most of what is left, the smaller one on
- * a tie, the earlier one after that. A scope no box carries is left out —
- * nothing here could ask for it.
+ * invariant: the fewest capability boxes that cover the scopes a tool's gate
+ * checks: at each step the box covering most of what is left, the smaller
+ * one on a tie, the earlier one after that.
+ *
+ * why: a scope no box carries is left out, because nothing here could ask
+ * for it.
  */
 function boxesFor(needed: readonly string[], options: readonly SimpleOption[]): string[] {
   const left = new Set(needed);
@@ -97,7 +90,6 @@ interface SimpleOption {
   scopes: string[];
 }
 
-/** The tools as the page lists them: each with its group and the boxes it stands on. */
 export function setupTools(listed: readonly ListedTool[], spec: ToolSetupSpec): SetupTool[] {
   const short = spec.short ?? ((scope: string) => scope);
   const always = new Set(spec.alwaysScopes.map(short));
@@ -107,7 +99,7 @@ export function setupTools(listed: readonly ListedTool[], spec: ToolSetupSpec): 
     scopes: option.scopes.map(short).filter((scope) => !always.has(scope)),
   }));
   const groupLabels = new Map(spec.groups.map((group) => [group.id, group.label]));
-  // A registration that provisions several products lists its tools by product.
+  // why: a registration that provisions several products lists its tools by product.
   const byProduct = new Set(listed.map((tool) => tool.product)).size > 1;
   return listed.map((tool) => {
     const optionIds = boxesFor(
@@ -128,7 +120,6 @@ export function setupTools(listed: readonly ListedTool[], spec: ToolSetupSpec): 
   });
 }
 
-/** The boxes no tool stands on: still the form's to tick, under "Other permissions". */
 export function otherOptions(
   tools: readonly SetupTool[],
   options: readonly ScopeOption[]
@@ -138,9 +129,8 @@ export function otherOptions(
 }
 
 /**
- * Whether a tool is on: not switched off, and every box it stands on is
- * ticked (a ceiling narrowed before tools could be picked shows as the
- * tools it left out being off).
+ * why: every box a tool stands on must be ticked too, so a ceiling narrowed
+ * before tools could be picked shows as the tools it left out being off.
  */
 export function isOn(
   tool: SetupTool,
@@ -151,16 +141,15 @@ export function isOn(
 }
 
 export interface Picked {
-  /** The tools switched off, by name. */
   off: ReadonlySet<string>;
-  /** The form's ticked boxes. */
+  /** invariant: the form's ticked boxes. */
   checked: ReadonlySet<string>;
 }
 
 /**
- * Turn tools on or off. On ticks the boxes they stand on — and any other
- * tool those boxes would bring along is kept off, so one tick turns on
- * one tool. Off unticks the boxes no tool left on stands on.
+ * invariant: one tick turns on one tool: any other tool the ticked boxes
+ * would bring along is kept off. Off unticks only the boxes no tool left on
+ * stands on.
  */
 export function toggled(
   tools: readonly SetupTool[],
@@ -194,20 +183,20 @@ export function toggled(
   return { off, checked };
 }
 
-/** What Save sends beside the form: every tool that is not on. */
+/** invariant: every tool that is not on. */
 export function disabledToSave(tools: readonly SetupTool[], picked: Picked): string[] {
   return tools.filter((tool) => !isOn(tool, picked.off, picked.checked)).map((tool) => tool.name);
 }
 
 const plural = (count: number, one: string, many: string) => (count === 1 ? one : many);
 
-/** "9 of 13 on". */
+/** example: "9 of 13 on". */
 export function toolCount(tools: readonly SetupTool[], picked: Picked): string {
   const on = tools.filter((tool) => isOn(tool, picked.off, picked.checked)).length;
   return `${on} of ${tools.length} on`;
 }
 
-/** A description's first sentence: the list says what a tool is for, the dialog the rest. */
+/** why: the list says what a tool is for, the dialog the rest. */
 export function firstSentence(description: string): string {
   const end = description.search(/\.(\s|$)/);
   return end === -1 ? description : `${description.slice(0, end)}.`;
@@ -216,14 +205,14 @@ export function firstSentence(description: string): string {
 export interface GroupRow {
   label: string;
   flag: string | null;
-  /** Every tool of the group is on. */
+  /** invariant: every tool of the group is on. */
   all: boolean;
-  /** Some are and some are not: the group's box shows neither. */
+  /** invariant: some are on and some are not: the group's box shows neither. */
   some: boolean;
   tools: { name: string; summary: string; on: boolean; acts: boolean }[];
 }
 
-/** The groups in the order their first tool is listed, each with its tools. */
+/** invariant: the groups are in the order their first tool is listed. */
 export function groupRows(
   tools: readonly SetupTool[],
   picked: Picked,
@@ -252,15 +241,14 @@ export function groupRows(
 
 export interface ScopeRow {
   name: string;
-  /** "used by 3 tools", or that only a box under Other permissions asks for it. */
+  /** example: "used by 3 tools", or that only a box under Other permissions asks for it. */
   usedBy: string;
   note: string | null;
 }
 
 /**
- * The scopes to add at the provider: the ticked boxes' scopes — what the
- * form saves as the ceiling, less the ones always asked — each with how
- * many tools that are on stand on it.
+ * invariant: the ticked boxes' scopes, which is what the form saves as the
+ * ceiling, less the ones always asked.
  */
 export function scopesNeeded(
   tools: readonly SetupTool[],
@@ -292,17 +280,15 @@ export function scopesNeeded(
   }));
 }
 
-/** "5 to add in Entra, under Power BI Service". */
+/** example: "5 to add in Entra, under Power BI Service". */
 export function scopeCount(rows: readonly ScopeRow[], where?: string): string {
   return `${rows.length} to add${where ? ` ${where}` : ''}`;
 }
 
-/** What Copy puts on the clipboard: the scopes to add, one a line. */
 export function scopesToCopy(rows: readonly ScopeRow[]): string {
   return rows.map((row) => row.name).join('\n');
 }
 
-/** Scopes the stored ceiling asks for that nothing ticked needs any more. */
 export function droppedScopes(
   rows: readonly ScopeRow[],
   storedCeiling: string | null | undefined,
@@ -330,7 +316,6 @@ export interface ToolDetail {
   scopes: { name: string; sharing: string }[];
 }
 
-/** A tool's dialog: what it does, and each scope with who else stands on it. */
 export function toolDetail(
   tools: readonly SetupTool[],
   picked: Picked,
@@ -361,15 +346,13 @@ export function toolDetail(
   };
 }
 
-// ——— what the page keeps beside the form ———
-
 export interface ToolSetupState {
-  /** Null until the tools are read. */
+  /** invariant: null until the tools are read. */
   tools: SetupTool[] | null;
   off: ReadonlySet<string>;
-  /** The tool whose dialog is open. */
+  /** invariant: the tool whose dialog is open. */
   open: string | null;
-  /** Why the tools could not be read, or the last save of them did not go through. */
+  /** invariant: why the tools could not be read, or the last save of them did not go through. */
   error: string | null;
 }
 

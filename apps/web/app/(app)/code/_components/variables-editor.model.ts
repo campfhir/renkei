@@ -1,22 +1,15 @@
 /**
- * One variable set being edited (variables-editor.tsx): the repository's
- * variables, or one deployment environment's, as rows — a name, a value,
- * and a lock that makes it a secret. Rows come from the host, from typing
- * one at a time, from a `.env` file the person picks, and from the bulk
- * edit box — the set as `.env` text, where lines add and replace and a
- * commented line removes — all read here, in the browser: nothing leaves
- * until Save, and Save sends the change
- * straight to the space's variables route (never to a model).
+ * security: a `.env` file and the bulk edit box are read here, in the
+ * browser. Nothing leaves until Save, and Save sends the change straight to
+ * the space's variables route, never to a model.
  *
- * A secret's value is write-only: the host never sends one back, so a
+ * vendor: a secret's value is write-only: the host never sends one back, so a
  * secret row starts empty and a typed value replaces what the host has.
- * Tested in variables-editor.model.test.ts.
  */
 
 import { parseDotenv } from '@renkei/connector-sandbox/dotenv';
 import { looksLikeSecret } from '@/lib/code/pipeline-variable-plan';
 
-/** A variable as the host lists it; a secret has no value to show. */
 export interface ListedVariable {
   key: string;
   value: string | null;
@@ -26,17 +19,16 @@ export interface ListedVariable {
 export interface Row {
   id: number;
   key: string;
-  /** What is typed; empty on an untouched secret. */
+  /** invariant: empty on an untouched secret. */
   value: string;
-  /** Locked: saved as a secret. */
+  /** invariant: true means saved as a secret. */
   secured: boolean;
-  /** As the host has it; null for a row that is not saved yet. */
+  /** invariant: as the host has it; null for a row that is not saved yet. */
   original: { value: string | null; secured: boolean } | null;
-  /** Marked to be taken away by the next save. */
+  /** invariant: marked to be taken away by the next save, not gone yet. */
   removed: boolean;
 }
 
-/** What the last save did, as the route answered it. */
 export interface Applied {
   added: string[];
   changed: string[];
@@ -49,23 +41,26 @@ export interface EditorState {
   rows: Row[];
   nextId: number;
   busy: boolean;
-  /** The save the route refused whole. */
+  /** invariant: set when the route refused the save whole. */
   error: string | null;
-  /** What the last file or bulk edit brought, until the next edit. */
+  /**
+   * invariant: what the last file or bulk edit brought, kept until the next
+   * edit.
+   */
   imported: {
     source: string;
     added: number;
     updated: number;
     same: number;
-    /** Variables a bulk edit's commented lines marked to go. */
+    /** invariant: variables a bulk edit's commented lines marked to go. */
     removed: number;
   } | null;
-  /** Lines of the last file or bulk edit that were not variables. */
+  /** invariant: lines of the last file or bulk edit that were not variables. */
   problems: string[];
   outcome: Applied | null;
-  /** The bulk edit box's text, when it is open. */
+  /** invariant: null while the bulk edit box is closed. */
   paste: string | null;
-  /** The row whose value takes the cursor (the builder's "Set it"). */
+  /** invariant: the row whose value takes the cursor (the builder's "Set it"). */
   focus: number | null;
 }
 
@@ -74,26 +69,24 @@ export type EditorAction =
   | { type: 'rowAdded' }
   | { type: 'rowChanged'; id: number; field: 'key' | 'value'; value: string }
   | { type: 'lockToggled'; id: number }
-  /** A saved row is marked to go (or unmarked); a row not saved yet is dropped. */
   | { type: 'removeToggled'; id: number }
-  /** A `.env` file's text, read in the browser. */
   | { type: 'fileRead'; name: string; text: string }
   /**
-   * The bulk edit box: the set as `.env` text, to add to and change many at
-   * once. It opens on the plain variables (a secret's value cannot be
-   * shown, so secrets are not in it); applying it adds and replaces what
-   * its lines name, and a commented line, `# NAME=…`, marks NAME to go.
+   * why: a secret's value cannot be shown, so the bulk edit box opens on the
+   * plain variables only.
+   *
+   * example: a commented line, `# NAME=…`, marks NAME to go.
    */
   | { type: 'pasteOpened' }
   | { type: 'pasteChanged'; text: string }
   | { type: 'pasteCancelled' }
   | { type: 'pasteApplied' }
-  /** The page was sent to set one variable. */
+  /** invariant: the page was sent here to set one variable. */
   | { type: 'asked'; name: string; secured: boolean }
   | { type: 'discarded' }
   | { type: 'sent' }
   | { type: 'failed'; error: string }
-  /** The save went through; `variables` is the set as the host has it now. */
+  /** invariant: `variables` is the set as the host has it now. */
   | { type: 'saved'; outcome: Applied; variables: ListedVariable[] };
 
 export const initialEditor: EditorState = {
@@ -109,7 +102,7 @@ export const initialEditor: EditorState = {
 };
 
 const KEY = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-/** A `.env` larger than this is not one. */
+/** why: a `.env` larger than this is not one. */
 export const MAX_FILE_BYTES = 256 * 1024;
 
 function rowsOf(variables: readonly ListedVariable[], firstId: number): Row[] {
@@ -134,7 +127,6 @@ function loaded(state: EditorState, variables: readonly ListedVariable[]): Edito
   };
 }
 
-/** A value as a `.env` line's right-hand side: bare when it can be, double-quoted otherwise. */
 function envValue(value: string): string {
   if (value === '' || /^[^\s"'#\\]+$/.test(value)) return value;
   return `"${value
@@ -145,11 +137,7 @@ function envValue(value: string): string {
     .replace(/\t/g, '\\t')}"`;
 }
 
-/**
- * What the bulk edit box opens on: the plain variables as they stand on
- * screen, one `NAME=value` a line. Secrets are left out — their values
- * cannot be shown — and so are rows already marked to go.
- */
+/** why: secrets are left out because their values cannot be shown. */
 export function bulkText(state: Pick<EditorState, 'rows'>): string {
   return state.rows
     .filter((row) => !row.secured && !row.removed && KEY.test(row.key.trim()))
@@ -157,10 +145,9 @@ export function bulkText(state: Pick<EditorState, 'rows'>): string {
     .join('\n');
 }
 
-/** A commented-out variable line, `# NAME=…`, with any space around the `#`. */
+/** example: `# NAME=…`, with any space around the `#`. */
 const COMMENTED = /^\s*#\s*([A-Za-z_][A-Za-z0-9_]*)\s*=/;
 
-/** The names a bulk edit's commented lines name, in order, once each. */
 export function commentedNames(text: string): string[] {
   const names: string[] = [];
   for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
@@ -171,11 +158,10 @@ export function commentedNames(text: string): string[] {
 }
 
 /**
- * The rows with a `.env`'s variables merged in: a name already there takes
- * the value, a new one is a new row; nothing is taken away for not being
- * named. A bulk edit (`removals`) also reads its commented lines: `# NAME=…`
- * marks the saved variable NAME to go — unless a live line sets it too — and
- * is an ordinary comment when there is no such variable.
+ * invariant: nothing is taken away for not being named. Only a bulk edit
+ * (`removals`) reads commented lines: `# NAME=…` marks the saved variable
+ * NAME to go, unless a live line sets it too, and is an ordinary comment when
+ * there is no such variable.
  */
 function imported(
   state: EditorState,
@@ -199,7 +185,8 @@ function imported(
     if (at < 0) {
       rows = [
         ...rows,
-        // A name that reads as a secret starts locked; the person can unlock it before saving.
+        // why: a name that reads as a secret starts locked; the person can
+        // unlock it before saving.
         { id: nextId, key, value, secured: looksLikeSecret(key), original: null, removed: false },
       ];
       nextId += 1;
@@ -220,7 +207,7 @@ function imported(
       const at = rows.findIndex((row) => row.key === name);
       const row = at < 0 ? undefined : rows[at];
       if (!row || row.removed) continue;
-      // A saved variable is marked to go; one not saved yet is just dropped.
+
       rows = row.original
         ? rows.map((r, i) => (i === at ? { ...r, removed: true } : r))
         : rows.filter((_, i) => i !== at);
@@ -251,7 +238,7 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
   });
   switch (action.type) {
     case 'loaded':
-      // A read that lands on unsaved edits does not take them away.
+      // why: a read that lands on unsaved edits must not take them away.
       return isDirty(state) ? state : loaded(state, action.variables);
     case 'rowAdded':
       return {
@@ -265,7 +252,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
       return edited(
         state.rows.map((row) => {
           if (row.id !== action.id) return row;
-          // A saved variable keeps its name: renaming is a removal and a new one.
+          // invariant: a saved variable keeps its name: renaming is a removal
+          // and a new one.
           if (action.field === 'key') return row.original ? row : { ...row, key: action.value };
           return { ...row, value: action.value };
         })
@@ -341,7 +329,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
     case 'failed':
       return { ...state, busy: false, error: action.error };
     case 'saved': {
-      // What the host refused stays on screen as typed, to be fixed and saved again.
+      // why: what the host refused stays on screen as typed, to be fixed and
+      // saved again.
       const refused = new Set(action.outcome.errors.map((error) => error.split(':')[0]!.trim()));
       const kept = state.rows.filter(
         (row) => refused.has(row.key) && rowState(row) !== 'same' && !row.original
@@ -368,11 +357,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
   }
 }
 
-// ——— what the editor derives ———
-
 export type RowState = 'same' | 'new' | 'changed' | 'removed';
 
-/** How a row differs from what the host has. */
 export function rowState(row: Row): RowState {
   if (!row.original) return 'new';
   if (row.removed) return 'removed';
@@ -381,7 +367,6 @@ export function rowState(row: Row): RowState {
   return row.value === row.original.value ? 'same' : 'changed';
 }
 
-/** Why a row cannot be saved as it stands; null when it can. */
 export function rowProblem(row: Row, rows: readonly Row[]): string | null {
   if (row.removed) return null;
   if (!row.original) {
@@ -401,7 +386,7 @@ export function rowProblem(row: Row, rows: readonly Row[]): string | null {
   return null;
 }
 
-/** A row with neither a name nor a value: left alone by Save. */
+/** invariant: a row with neither a name nor a value is left alone by Save. */
 const isBlank = (row: Row) => !row.original && !row.key.trim() && row.value === '';
 
 export function isDirty(state: Pick<EditorState, 'rows'>): boolean {
@@ -413,7 +398,6 @@ export interface Changes {
   remove: string[];
 }
 
-/** What Save sends: the rows that differ, and the names marked to go. */
 export function changes(state: Pick<EditorState, 'rows'>): Changes {
   const set: Changes['set'] = [];
   const remove: string[] = [];
@@ -428,10 +412,9 @@ export function changes(state: Pick<EditorState, 'rows'>): Changes {
   return { set, remove };
 }
 
-/** The body of the save: which set, and the change. */
 export function saveRequest(
   state: Pick<EditorState, 'rows'>,
-  /** The space's environment whose set this is; null for the repository's. */
+  /** invariant: null for the repository's set. */
   environment: string | null
 ): Changes & { scope: 'repository' | 'environment'; environment?: string } {
   return {
@@ -447,7 +430,7 @@ export function canSave(state: EditorState): boolean {
   );
 }
 
-/** "2 to add · 1 to change · 1 to remove", or null when nothing differs. */
+/** example: "2 to add · 1 to change · 1 to remove"; null when nothing differs. */
 export function changeSummary(state: Pick<EditorState, 'rows'>): string | null {
   const rows = state.rows.filter((row) => !isBlank(row));
   const count = (kind: RowState) => rows.filter((row) => rowState(row) === kind).length;
@@ -459,7 +442,6 @@ export function changeSummary(state: Pick<EditorState, 'rows'>): string | null {
   return parts.length ? parts.join(' · ') : null;
 }
 
-/** The line after a file or bulk edit was read. */
 export function importedLine(state: Pick<EditorState, 'imported'>): string | null {
   const read = state.imported;
   if (!read) return null;
@@ -475,7 +457,6 @@ export function importedLine(state: Pick<EditorState, 'imported'>): string | nul
   return `Read ${named} variable${named === 1 ? '' : 's'} from ${read.source}: ${parts.join(', ')}. Lock the ones that are secrets, then save.`;
 }
 
-/** The lines under a saved set. */
 export function outcomeLines(outcome: Applied): { status: string | null; refused: string | null } {
   const parts = [
     outcome.added.length ? `added ${outcome.added.join(', ')}` : '',
@@ -492,21 +473,18 @@ export function outcomeLines(outcome: Applied): { status: string | null; refused
   };
 }
 
-/** The value box's placeholder: a saved secret says its value is kept until replaced. */
 export function valuePlaceholder(row: Row): string {
   if (row.original?.secured && row.secured) return 'Secret — type to replace';
   if (row.original?.secured) return 'Type its value to make it plain';
   return row.secured ? 'Secret value' : 'Value';
 }
 
-/** The question before a save that takes variables away; null when none goes. */
 export function removalQuestion(state: Pick<EditorState, 'rows'>): string | null {
   const going = changes(state).remove;
   if (going.length === 0) return null;
   return `Remove ${going.join(', ')}? Pipeline runs will no longer see ${going.length === 1 ? 'it' : 'them'}.`;
 }
 
-/** Why a picked file is not read; null when it is. */
 export function fileProblem(file: { name: string; size: number }): string | null {
   if (file.size > MAX_FILE_BYTES) {
     return `${file.name} is too large to be an environment file (over 256 KB).`;

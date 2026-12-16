@@ -1,23 +1,11 @@
 'use client';
 
 /**
- * The Artifacts page: everything this person owns — uploads and the
- * files their chats generated — and everything shared with them, each
- * with where it is used; the whole page a drop target. The list is one
- * page of the library, chosen on the server by what the URL says
- * (artifact-library-params.ts): the search looks at names and at the
- * digest the organization's model wrote for each file, the filters
- * narrow, the pager turns, and each change is a navigation, so the
- * browser is sent no more than it shows and a page is a link. The list
- * scrolls inside its own box, so the filters and the pager stay put.
- * On a wide screen one file is selected at a time, with its details
- * and acts beside the list; on a phone the list is a column of cards
- * and a tap opens the file's details over it, with a back button to the
- * list — the way the code pane opens a file as a tab. What the viewer
- * may do follows artifact-access.ts: an owner renames, replaces, shares,
- * hands over or deletes; a person it was shared with uses it, copies it
- * or takes it off their own list. What the page decides from what is
- * pressed and what the server answers is artifacts-index.model.ts.
+ * why: the list is one page of the library, chosen on the server by what
+ * the URL says (artifact-library-params.ts). A search, a filter or a page
+ * turn is a navigation, so the browser is sent no more than it shows and
+ * a page is a link. The list scrolls inside its own box, so the filters
+ * and the pager stay put.
  */
 
 import {
@@ -90,15 +78,13 @@ import {
 import { badgeClass, buttonClass, chipClass, fieldClass, iconButtonClass } from '@renkei/ui';
 import LibraryTabs from '@/components/library-tabs';
 
-/** How often the page is read again while an OCR run is in flight, to move its progress. */
 const OCR_POLL_MS = 3000;
 
 /**
- * Below Tailwind's `md` the details open over the list instead of beside
- * it — the same width the list's rows turn into cards at.
+ * invariant: below Tailwind's `md`, the same width the list's rows turn
+ * into cards at.
  */
 const NARROW = '(max-width: 767.98px)';
-/** Typing pauses this long before the search is asked for. */
 const SEARCH_DEBOUNCE_MS = 300;
 
 const PATH = '/chat/artifacts';
@@ -119,20 +105,15 @@ export default function ArtifactsIndex({
   storage,
   now,
 }: {
-  /** The page the server chose for `query`. */
   page: LibraryPage;
-  /** What the URL asked for, as the server read it. */
   query: LibraryQuery;
   uploads: boolean;
-  /** Whether the organization has the model write a digest for each file (admin → Settings). */
   digests: boolean;
   spaces: { id: string; name: string; kind: string }[];
   selectedId: string | null;
-  /** This person's bulk jobs on the server: live ones, and finished ones with failures not closed. */
+  /** invariant: live ones, and finished ones with failures not closed. */
   jobs: BulkJobView[];
-  /** This person's transfers into workspaces, and the server's clock when they were read. */
   transfers: TransferView[];
-  /** What this person stores against the organization's allowance. */
   storage: StorageUse;
   now: number;
 }) {
@@ -140,9 +121,9 @@ export default function ArtifactsIndex({
   const narrow = useMediaQuery(NARROW);
   const [isPending, startTransition] = useTransition();
   const items = page.artifacts;
-  // The filters as typed: the URL follows them, debounced for the
-  // search box, and they follow the URL when it changes under them (the
-  // back button) — told apart by the key of the last navigation asked for.
+  // why: the URL follows the filters as typed, and they follow the URL when
+  // it changes under them (the back button). The two are told apart by the
+  // key of the last navigation asked for.
   const [state, dispatch] = useReducer(
     indexReducer,
     { query, items: page.artifacts, selectedId },
@@ -155,7 +136,7 @@ export default function ArtifactsIndex({
   const serverKey = keyOf(filtersOf(query));
   const served = useRef(query);
   served.current = query;
-  // Keyed on the string, not the object: a re-render with the same
+  // why: keyed on the string, not the object: a re-render with the same
   // answer must not reset what is being typed.
   useEffect(() => {
     if (serverKey !== asked.current) {
@@ -169,7 +150,6 @@ export default function ArtifactsIndex({
   const dragDepth = useRef(0);
   const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  /** Asks the server for a page: the URL changes, the page re-renders with it. */
   const navigate = useCallback(
     (next: LibraryFilters, toPage: number, focus: string | null = null) => {
       asked.current = keyOf(next);
@@ -180,14 +160,13 @@ export default function ArtifactsIndex({
     },
     [router]
   );
-  /** The same page again, after an act changed what is on it. */
   const reload = useCallback(() => {
     startTransition(() => router.refresh());
   }, [router]);
-  // While a read is in flight the page is read again, so its progress and
-  // estimate move. A finished read is digested after it (artifact-ocr.ts),
-  // so a file seen being read here keeps the page reading until its summary
-  // lands; it stops once nothing on the page is being read or summarized.
+  // why: the page is read again while a read is in flight, so its progress
+  // and estimate move. A finished read is digested after it
+  // (artifact-ocr.ts), so a file seen being read here keeps the page
+  // reading until its summary lands.
   const readHere = useRef<Set<string>>(new Set());
   readHere.current = seenReading(readHere.current, items);
   const polling = keepsReading(items, digests, readHere.current, jobs);
@@ -196,18 +175,16 @@ export default function ArtifactsIndex({
     const timer = setInterval(reload, OCR_POLL_MS);
     return () => clearInterval(timer);
   }, [polling, reload]);
-  // A new page of the library is the server's answer to a detach, so the
+  // why: a new page of the library is the server's answer to a detach, so the
   // one in flight is over.
   useEffect(() => {
     dispatch({ type: 'pageArrived', items: page.artifacts });
   }, [page]);
 
-  // A filter change starts over at the first page of what it shows; the
-  // search box waits for typing to pause.
   const filter = (patch: Partial<LibraryFilters>) => {
     const step = filterStep(latest.current, patch);
     dispatch({ type: 'filtered', patch });
-    // The next keystroke, before a re-render, builds on this one.
+    // why: the next keystroke, before a re-render, builds on this one.
     latest.current = { ...latest.current, filters: step.filters };
     if (searchTimer.current) clearTimeout(searchTimer.current);
     if (step.debounce) {
@@ -223,8 +200,7 @@ export default function ArtifactsIndex({
     []
   );
   const goTo = (toPage: number) => navigate(latest.current.filters, clampPage(page, toPage));
-  /** Selects a file and turns to the page it is on. */
-  // Counts the copies started in the background: the transfers list reads again at each.
+  // why: counts the copies started in the background, so the transfers list reads again at each.
   const [transferTick, setTransferTick] = useState(0);
   const reveal = (id: string) => {
     dispatch({ type: 'revealed', id });
@@ -239,7 +215,6 @@ export default function ArtifactsIndex({
     if (onPage) dispatch({ type: 'seenOnPage', item: onPage });
   }, [onPage]);
 
-  /** Runs one act on the server: its error, if any, in the error line; the page read again. */
   const act = async (call: () => Promise<{ error: string | null }>, then?: IndexAction) => {
     dispatch({ type: 'actSent' });
     const result = await call();
@@ -248,11 +223,6 @@ export default function ArtifactsIndex({
     reload();
   };
 
-  /**
-   * Sends each file in turn with a progress bar over all of them. The page
-   * stays on the table: when the last file is answered the table is read
-   * again, and any file that failed is named in the error line.
-   */
   const upload = async (list: FileList | File[] | null) => {
     const files = list ? [...list] : [];
     if (files.length === 0) return;
@@ -294,7 +264,6 @@ export default function ArtifactsIndex({
     reload();
   };
 
-  /** Asks the server to read every file; it works through them as a job, one read at a time. */
   const runOcrOn = (list: LibraryItem[]) =>
     act(() =>
       chatClient.startArtifactBulk({ action: 'ocr', artifactIds: list.map((item) => item.id) })
@@ -324,8 +293,8 @@ export default function ArtifactsIndex({
     </button>
   );
 
-  // The selected file's details and acts: beside the list on a wide
-  // screen, over it on a phone — the one body in both places.
+  // why: one body for both places, beside the list on a wide screen and
+  // over it on a phone.
   const details = current ? (
     <>
       <div className="flex items-start gap-3 p-4">
@@ -400,7 +369,7 @@ export default function ArtifactsIndex({
       ) : null}
 
       {current.ocrSupported || current.ocr || current.ocrPages !== null ? (
-        // Keyed on the run, so a new run starts its clock from its own snapshot.
+        // why: keyed on the run, so a new run starts its clock from its own snapshot.
         <OcrPanel
           key={`${current.id}:${current.ocr?.startedAt ?? ''}`}
           item={current}
@@ -574,7 +543,7 @@ export default function ArtifactsIndex({
         <BulkDeleteModal
           items={pickedItems}
           onDone={(sent) => {
-            // The job takes them away; they are no longer the person's to tick.
+            // why: the job takes them away; they are no longer the person's to tick.
             dispatch({ type: 'picksRemoved', ids: sent });
             reload();
           }}
@@ -619,8 +588,6 @@ export default function ArtifactsIndex({
     </>
   );
 
-  // A phone with a file open: its details fill the page, the list behind
-  // them one tap back.
   if (narrow && current) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
@@ -826,9 +793,8 @@ export default function ArtifactsIndex({
             aria-busy={isPending}
             className={`flex min-h-0 min-w-0 flex-1 flex-col rounded-lg border border-gray-200 transition-opacity dark:border-gray-800 ${isPending ? 'opacity-60' : ''}`}
           >
-            {/* At the top of the list: in select mode the box that ticks
-                this page, what is ticked over every page and what to do
-                with it, so the rows below stay put as files are ticked. */}
+            {/* why: at the top of the list, so the rows below stay put as
+                files are ticked. */}
             <div
               role={selecting ? 'toolbar' : undefined}
               aria-label={selecting ? 'Selected artifacts' : undefined}
@@ -897,8 +863,6 @@ export default function ArtifactsIndex({
                 {emptyMessage(page.libraryCount, filters.query, digests)}
               </p>
             ) : (
-              // Rows on a wide screen; cards, each a door to the file's
-              // details, on a phone.
               <ul
                 ref={listRef}
                 className="min-h-0 flex-1 divide-y divide-gray-100 overflow-y-auto max-md:space-y-1.5 max-md:divide-y-0 max-md:p-2 dark:divide-gray-900"
@@ -910,7 +874,7 @@ export default function ArtifactsIndex({
                   const isSelected = item.id === selected;
                   const ticked = isPicked(state, item.id);
                   const shownSpaces = rowSpaces(item.spaces);
-                  // In select mode the whole row is the checkmark: a click
+                  // invariant: in select mode the whole row is the checkmark: a click
                   // ticks or unticks it and never opens the details.
                   const highlighted = selecting ? ticked : isSelected;
                   return (

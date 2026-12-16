@@ -11,7 +11,7 @@ function Meter({
   timeZone,
 }: {
   title: string;
-  /** The model this meter is for, said to a screen reader; the person's overall limit without it. */
+  /** invariant: the model this meter is for, said to a screen reader; the person's overall limit without it. */
   of?: string;
   used: number;
   limit: number | null;
@@ -55,9 +55,8 @@ function Meter({
 }
 
 /**
- * Where the person stands against the organization's token limits: this
- * week, this month, and each model that carries a limit of its own. The
- * numbers are since each period began, whatever period the page charts.
+ * invariant: the numbers are since each period began, whatever period the page
+ * charts.
  */
 export default function TokenLimitsCard({ limits }: { limits: OwnTokenLimits }) {
   return (

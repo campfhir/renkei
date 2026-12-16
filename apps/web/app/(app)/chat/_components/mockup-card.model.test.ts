@@ -1,10 +1,3 @@
-/**
- * The inline mockup card's behaviour (mockup-card.model.ts), as a person
- * looking at the thread would describe it. The browser spec
- * (mockups.spec.ts) keeps that each format really draws in its frame and
- * that the cards fit a phone's screen.
- */
-
 import {
   INITIAL_CARD_FRAME_HEIGHT,
   INLINE_MAX_HEIGHT,
@@ -28,7 +21,6 @@ describe('fitting the design into the card', () => {
   });
 
   it('never scales a design narrower than the card up, and sits it in the middle', () => {
-    // The 320px logo in a 640px card.
     const layout = cardLayout(run([{ type: 'measured', width: 640 }], card(320)));
     expect(layout.scale).toBe(1);
     expect(layout.left).toBe(160);
@@ -48,7 +40,7 @@ describe('fitting the design into the card', () => {
 describe('the card’s height', () => {
   it('starts at 400px, then fits the height the document reports', () => {
     expect(cardLayout(card(320)).frameHeight).toBe(INITIAL_CARD_FRAME_HEIGHT);
-    // The 320×80 logo: far shorter than where the frame starts.
+
     const logo = run([{ type: 'frame-size', height: 80 }], card(320));
     expect(cardLayout(logo).frameHeight).toBe(80);
     expect(cardLayout(logo).shownHeight).toBe(80);

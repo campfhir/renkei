@@ -1,10 +1,11 @@
 /**
- * The admin run detail page's live view — same mechanism as the owner
- * route (apps/web/app/api/agents/[agentId]/runs/[runId]/stream):
- * this route polls the database on the server, and only pushes an SSE
- * message to the browser when a re-read actually differs. Against the
- * admin's already-redacted projection (getRunForAdmin) and no pause card,
- * since oversight is read-only.
+ * why: as on the owner route
+ * (apps/web/app/api/agents/[agentId]/runs/[runId]/stream), the server polls
+ * the database and pushes an SSE message to the browser only when a re-read
+ * actually differs.
+ *
+ * invariant: it reads the admin's already-redacted projection
+ * (getRunForAdmin) and shows no pause card, since oversight is read-only.
  */
 
 import type { NextRequest } from 'next/server';
@@ -48,7 +49,7 @@ export async function GET(
         try {
           controller.close();
         } catch {
-          // Already closed from the other end — nothing left to do.
+          // why: already closed from the other end, nothing left to do.
         }
       };
 

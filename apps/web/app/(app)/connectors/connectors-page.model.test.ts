@@ -1,10 +1,7 @@
 /**
- * The person's Connectors page: which cards it draws and in what order,
- * which of them sits under "Needs setup", what each card hosts, and the
- * ceilings, remove links and catalog it is handed. Moved from
- * e2e/connectors.spec.ts, which added Zoom and WebEx, watched both sit under
- * "Needs setup", connected Zoom and watched it move under "Connected", then
- * disconnected it and watched it move back.
+ * why: moved from e2e/connectors.spec.ts, which added Zoom and WebEx, watched
+ * both sit under "Needs setup", connected Zoom and watched it move under
+ * "Connected", then disconnected it and watched it move back.
  */
 
 import {
@@ -384,7 +381,8 @@ describe('what the cards are handed', () => {
   });
 
   it('Connect goes to the consent of a product that has one, asking for everything allowed', () => {
-    // No `scopes` on the address: the route asks for the organization's whole ceiling.
+    // invariant: with no `scopes` on the address, the route asks for the
+    // organization's whole ceiling.
     expect(signInOf('microsoft', CONSENT)).toBe('/api/microsoft/authorize');
     expect(signInOf('sharepoint', CONSENT)).toBe('/api/microsoft/authorize');
     expect(signInOf('jira', CONSENT)).toBe('/api/mcp/authorize');

@@ -1,10 +1,10 @@
 /**
- * A note row for a code chat's transcript (lib/code/notes.ts): what the
- * owner did to the checkout from the code pane — a save, a commit, a
- * push — as a structured note the server renders, never free text.
- * Owner only, in a code space's chat only; refused
- * while a turn is running (409 `turn-running`), and the pane sends it
- * again when the turn ends.
+ * invariant: what the owner did to the checkout from the code pane goes into
+ * the transcript as a structured note the server renders, never free text
+ * (lib/code/notes.ts). It is refused while a turn is running (409
+ * `turn-running`), and the pane sends it again when the turn ends.
+ *
+ * security: owner only, in a code space's chat only.
  */
 
 import type { NextRequest } from 'next/server';

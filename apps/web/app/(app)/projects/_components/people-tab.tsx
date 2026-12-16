@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * A project's People: who is on it, role by role, with what each role is
- * for. The project manager adds people, changes roles and takes people
- * off; anyone else may leave.
- */
-
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
 import { Button, Card, IconButton, Switch } from '@renkei/ui';
@@ -36,7 +30,6 @@ const ADD: Record<ProjectRole, string> = {
   stakeholder: 'Invite a stakeholder',
 };
 
-/** What each role may do, as the table at the foot of the page says it. */
 const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
   { label: 'See the plan and who is on it', roles: PROJECT_ROLES },
   {
@@ -51,7 +44,6 @@ const ABILITIES: { label: string; roles: readonly ProjectRole[] }[] = [
 
 const COLUMNS: ProjectRole[] = ['stakeholder', 'contributor', 'product_owner', 'manager'];
 
-/** The roles that can do something, in words: the table as a narrow screen reads it. */
 const whoCan = (roles: readonly ProjectRole[]): string =>
   COLUMNS.every((role) => roles.includes(role))
     ? 'Everyone'

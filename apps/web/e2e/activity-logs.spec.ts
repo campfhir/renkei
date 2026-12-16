@@ -1,13 +1,10 @@
 /**
- * Failures reach the log, and the Activity page opens for a person with no
- * Jira grant.
- *
- * Who sees which lines — a person without a grant sees their own activity
- * (lines tagged with their subject) rather than a refusal, and nobody
- * else's — is app/(app)/logs/actions.test.ts on Postgres, and what
- * /api/logs/client accepts is its route test. Kept here: a request that
- * fails in the browser is reported to /api/logs/client with the status and
- * the server's reason, end to end, and the page at phone width.
+ * why: who sees which lines (a person without a grant sees their own activity,
+ * lines tagged with their subject, rather than a refusal, and nobody else's) is
+ * app/(app)/logs/actions.test.ts on Postgres, and what /api/logs/client accepts
+ * is its route test. Kept here: a request that fails in the browser is reported
+ * to /api/logs/client with the status and the server's reason, end to end, and
+ * the page at phone width.
  */
 
 import { test, expect } from './fixtures';
@@ -17,7 +14,7 @@ test('an upload the server refuses is reported to the log with its reason', asyn
   person: _person,
 }) => {
   await page.goto('/chat/artifacts');
-  // The file's parts go up; putting it together is what fails.
+  // why: the file's parts go up; putting it together is what fails.
   await page.route('**/api/uploads/*/complete', (route) =>
     route.fulfill({ status: 500, json: { error: 'object store unavailable' } })
   );
@@ -33,7 +30,6 @@ test('an upload the server refuses is reported to the log with its reason', asyn
     .getByLabel('Upload artifacts')
     .setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('hello\n') });
 
-  // The page says it failed, and says why.
   await expect(
     page
       .getByRole('main')

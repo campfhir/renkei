@@ -1,10 +1,3 @@
-/**
- * Start a WebEx user-grant flow: "let Renkei read my WebEx as me."
- * Mirrors the Jira flow at /api/mcp/authorize — signed-in caller,
- * single-use state carrying the subject, provider recorded so the shared
- * callback knows whose token endpoint to visit.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { getDataStore } from '@renkei/db';
 import { randomUUID } from 'crypto';
@@ -17,7 +10,7 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
-  // The resulting grant is bound to whoever completes this flow, so the
+  // why: the resulting grant is bound to whoever completes this flow, so the
   // caller must already be signed in.
   const session = await getSessionFromRequest(request);
   if (!session) {
@@ -47,10 +40,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // The user may narrow the org's scope ceiling, never widen it — enforced
-  // here, not in the picker. Required scopes always ride along: without
-  // people_read the callback cannot identify the grantor, without kms no
-  // message content decrypts.
+  // security: the user may narrow the org's scope ceiling, never widen it;
+  // enforced here, not in the picker.
+  //
+  // why: required scopes always ride along. Without people_read the callback
+  // cannot identify the grantor, without kms no message content decrypts.
   const ceiling = new Set(app.scopes.split(/\s+/));
   const requestedParam = new URL(request.url).searchParams.get('scopes');
   let effectiveScopes = app.scopes;
@@ -87,6 +81,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   authUrl.searchParams.append('scope', effectiveScopes);
   authUrl.searchParams.append('state', state);
 
-  // Bound to this browser: the callback requires the cookie this sets.
+  // security: bound to this browser: the callback requires the cookie this
+  // sets.
   return await redirectToConsent(authUrl, state);
 }

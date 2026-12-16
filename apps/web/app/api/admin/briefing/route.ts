@@ -1,12 +1,9 @@
 /**
- * The organization's say over Home briefings: whether anyone gets one,
- * and per connector, whether briefings may read it and what its digest is
- * told to look for. Read and written here for the admin Briefings page.
- *
- * A PUT carries only what changed. Connectors are patched one by one
+ * why: a PUT carries only what changed. Connectors are patched one by one
  * (`connectors: { <key>: { allowed?, lookFor? } }`), so two operators
- * changing different connectors do not undo each other; `lookFor: null`
- * puts the built-in words back.
+ * changing different connectors do not undo each other.
+ *
+ * invariant: `lookFor: null` puts the built-in words back.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -112,7 +109,7 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
         after.lookFor = words || null;
       }
       if (after.allowed === before.allowed && after.lookFor === before.lookFor) continue;
-      // Read, with the built-in words, is the same as no entry.
+      // invariant: read, with the built-in words, is the same as no entry.
       if (after.allowed && after.lookFor === null) delete next[key];
       else next[key] = after;
       changed[`connectors.${key}`] = { from: before, to: after };

@@ -1,9 +1,6 @@
 /**
- * The org's Mirth instances as this caller sees them — the REST twin of
- * what the connectors card renders. Every enabled instance is listed
- * (discovery is not the gate in this model — credentials are), marked with
- * whether the caller has connected it and, where they have, the account
- * name and their LLM-exposure choice.
+ * invariant: every enabled instance is listed, marked with whether the caller
+ * has connected it. Discovery is not the gate in this model; credentials are.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

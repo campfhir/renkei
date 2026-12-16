@@ -1,8 +1,3 @@
-/**
- * The badge on a space's chat row (chat-pr-badge.model.ts). The browser
- * spec (space-pulls-commits.spec.ts) keeps the badge drawn on the row.
- */
-
 import { badgeOf, chatPullRequestOf } from './chat-pr-badge.model';
 
 describe('a chat row’s pull request badge', () => {

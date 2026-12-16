@@ -1,17 +1,9 @@
 /**
- * A local chat's code pane on one file, or a folder, of the space on its
- * owner's machine (lib/code/local/pane.ts), answered as a repository's
- * `…/files` answers the same pane:
- *
- *  - GET `?path=` — the file: its text, `etag` (its SHA-256), language.
- *  - PUT `?path=` — save the body there. With `If-Match` only over the
- *    file as it was read: changed on the machine since, 409 `conflict`
- *    with what is there now. Without, over whatever is there (or new).
- *  - POST `{ path, kind }` — a new empty file or folder.
- *  - PATCH `{ from, to }` — rename or move; never over one that is there.
- *  - DELETE `?path=` — remove a file, or a folder and all in it.
- *
- * 409 `machine-offline` while no machine of theirs is connected.
+ * invariant: answered as a repository's `…/files` answers the same pane.
+ * A PUT with `If-Match` saves only over the file as it was read: changed on
+ * the machine since, it is 409 `conflict` with what is there now. A PATCH
+ * never renames over a file that is there. A DELETE of a folder removes all
+ * in it. 409 `machine-offline` while no machine of theirs is connected.
  */
 
 import type { NextRequest } from 'next/server';
@@ -72,7 +64,7 @@ export async function PUT(request: NextRequest, context: PaneParams): Promise<Re
       `Files over ${FILE_MAX_BYTES / 1_048_576} MB are not sent to your machine from the page; copy them into the folder there.`
     );
   }
-  // No If-Match: over whatever is there now, or a new file.
+  // invariant: no If-Match saves over whatever is there now, or as a new file.
   let base = request.headers.get('if-match');
   if (base === null) {
     const now = await paneRead(target, path);

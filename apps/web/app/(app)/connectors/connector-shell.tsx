@@ -17,22 +17,18 @@ import { Icon, ICONS } from '@/components/icons';
 import type { CoachAnchor } from '@/lib/coach-marks/anchors';
 import { rowShowsDetails } from './connector-row.model';
 
-/** What the Connectors page tells a card about the row it sits in. */
 const ConnectorRowContext = createContext<RowPlace | null>(null);
 
 interface RowPlace {
   id: string;
-  /** A second name links may use for this row. */
+
   alias?: string;
   needsSetup: boolean;
 }
 
 /**
- * One connector in the page's list. The card inside draws itself as a row:
- * its heading line, with everything under it shown or put away
- * (`rowShowsDetails` says which). `id` is what a link to the row names;
- * `alias` is a second name for it, for a link written before the row had
- * its own (a product's link lands on the product's first server).
+ * why: `alias` is a second name for the row, for a link written before the
+ * row had its own (a product's link lands on the product's first server).
  */
 export function ConnectorRow({
   id,
@@ -56,24 +52,18 @@ export function ConnectorRow({
 }
 
 /**
- * The box a connector card draws itself in — a row of the page's list, or
- * nested inside a suite card.
+ * why: "is this a card or a panel?" is one decision in one place, not a
+ * styling ternary copied into every connector. Both Microsoft and Atlassian
+ * group several products under one heading, and the products have to look
+ * subordinate to it without each component inventing its own idea of
+ * subordinate. Nested panels sit on a tinted ground so the grouping is
+ * legible at a glance: the suite is the white card, and everything inset
+ * belongs to it.
  *
- * It exists so "is this a card or a panel?" is one decision in one place
- * rather than a styling ternary copied into every connector. Both Microsoft
- * and Atlassian group several products under one heading, and the products
- * have to look subordinate to it without each component inventing its own
- * idea of subordinate.
- *
- * Nested panels sit on a tinted ground rather than the card's white, which is
- * what makes the grouping legible at a glance: the suite is the white card,
- * and everything inset belongs to it.
- *
- * In a row, the card's first child is its heading line and stays; the rest
- * are its details. A card with nothing but one child has nothing to put
- * away and is drawn whole. `summary` is the one line of its details worth
- * seeing while they are put away (changes waiting for review, how many
- * shares are connected): it shows under the heading only then.
+ * invariant: in a row, the card's first child is its heading line and stays;
+ * the rest are its details. A card with only one child has nothing to put
+ * away and is drawn whole. `summary` shows under the heading only while the
+ * details are put away.
  */
 export function ConnectorShell({
   nested = false,
@@ -83,11 +73,14 @@ export function ConnectorShell({
   children,
 }: {
   nested?: boolean;
-  /** A card that keeps its own disclosure on its heading line, so is never put away. */
+  /**
+   * invariant: a card that keeps its own disclosure on its heading line, so
+   * is never put away.
+   */
   whole?: boolean;
-  /** The coach-mark anchor this box carries, for the tour about its product. */
+
   anchor?: CoachAnchor;
-  /** Shown under the heading while the row's details are put away. */
+
   summary?: ReactNode;
   children: ReactNode;
 }) {
@@ -130,18 +123,17 @@ function RowContent({
   const touring = useContext(CoachMarkContext)?.active != null;
   const open = rowShowsDetails({ chosen, needsSetup: row.needsSetup, addressed, touring });
 
-  // The address is only known in the browser, and a link followed within
+  // why: the address is only known in the browser, and a link followed within
   // the app changes it without a new page.
   useEffect(() => {
     const names = [row.id, ...(row.alias ? [row.alias] : [])].map((name) => `#${name}`);
-    // A key may carry a character the address escapes (a server's `:`).
+    // why: a key may carry a character the address escapes (a server's `:`).
     const read = () => setAddressed(names.includes(decodeURIComponent(window.location.hash)));
     read();
     window.addEventListener('hashchange', read);
     return () => window.removeEventListener('hashchange', read);
   }, [row.id, row.alias]);
 
-  /** A press anywhere on the heading line that is not on a control of its own. */
   function pressHeading(event: MouseEvent<HTMLDivElement>) {
     if (event.target instanceof Element && event.target.closest('a, button, input, select')) return;
     setChosen(!open);
@@ -178,9 +170,9 @@ function RowContent({
 }
 
 /**
- * The heading inside a shell. A nested panel steps down a level — smaller,
- * and an <h3> — so the document outline matches what the nesting looks like
- * rather than presenting every product as a peer of the suite containing it.
+ * why: a nested panel steps down a level, smaller and an <h3>, so the
+ * document outline matches what the nesting looks like and no product reads
+ * as a peer of the suite containing it.
  */
 export function ConnectorHeading({
   nested = false,

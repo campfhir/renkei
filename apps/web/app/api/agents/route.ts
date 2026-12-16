@@ -1,16 +1,11 @@
 /**
- * Your agents: list and create.
+ * why: the save itself (normalize against org caps, validate against this
+ * caller's tool projection, persist, audit, describe) is the shared saveAgent
+ * path (lib/agents/save.ts), which the MCP agents tools run through too. This
+ * route is the HTTP translation around it.
  *
- * The save itself — normalize against org caps, validate against THIS
- * caller's tool projection, persist, audit, describe — is the shared
- * saveAgent path (lib/agents/save.ts), which the MCP agents tools run
- * through too. This route is the HTTP translation around it.
- *
- * A create returns any freshly minted API-trigger keys exactly once; only
- * their SHA-256 digests are stored.
- *
- * An admin may make a bot the organization's instead of their own
- * (lib/agents/organization-bots.ts).
+ * security: a create returns any freshly minted API-trigger keys exactly
+ * once; only their SHA-256 digests are stored.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -39,11 +34,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const parsed = parseAgentPayload(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // The summary is written AFTER the response: authoring must never wait
-  // on a model. The builder polls the agent until description_status
-  // resolves and shows a writing indicator meanwhile.
-  // `organization: true` makes it the organization's own rather than the
-  // caller's: an admin's to make, and any admin's from then on.
+  // why: the summary is written after the response: authoring must never wait
+  // on a model. The builder polls the agent until description_status resolves
+  // and shows a writing indicator meanwhile.
+  //
+  // invariant: `organization: true` makes the bot the organization's own
+  // rather than the caller's (lib/agents/organization-bots.ts): an admin's to
+  // make, and any admin's from then on.
   const organization = isRecord(body) && body.organization === true;
   if (organization && !(await isOrganizationAdmin(session.subject))) {
     return NextResponse.json(
@@ -58,7 +55,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   if (result.outcome === 'not-found') {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
-  // 'valid-dry-run' cannot happen (no dryRun passed); narrowing to 'saved'.
+  // why: 'valid-dry-run' cannot happen (no dryRun passed); this narrows to
+  // 'saved'.
   if (result.outcome !== 'saved') {
     return NextResponse.json(
       { issues: result.outcome === 'invalid' ? result.issues : [] },

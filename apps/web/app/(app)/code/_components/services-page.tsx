@@ -1,25 +1,16 @@
 'use client';
 
 /**
- * A code space's Services page: the containers running beside the
- * checkout — each with its image, status, address, the variables it
- * sets for every command, when it expires — every service's log lines
- * in one time-ordered tail that follows as they write (filtered to one
- * service when wanted), a Stop that removes it with its data, and a form to start
- * one: name, image, the container's own variables and what to export
- * into the space's commands, both as text (`KEY=value` a line, as a
- * `.env` reads). What may be started is the organization's allow-list,
- * shown as patterns so the image field is not a guess. Read on open and
- * after every change; the worker is the truth, and checks each service
- * against the engine as it lists it. Its summary card on the space
- * page is services-summary.tsx.
+ * why: the same verbs the chat has (code_service_start, code_service_stop,
+ * code_service_logs), from the page: a person can have the database up before
+ * asking for the work, and see and clean up what a chat started without asking
+ * it. What may be started is the organization's allow-list, shown as patterns
+ * so the image field is not a guess. One column of cards at every width, never
+ * a table row, so a phone gets the same page.
  *
- * The same verbs the chat has (code_service_start, code_service_stop,
- * code_service_logs), from the page: a person can have the database up
- * before asking for the work, and see and clean up what a chat started
- * without asking it. One column of cards at every width — a service is
- * a card, never a table row — so a phone gets the same page. What the
- * page and its tail decide is services-page.model.ts.
+ * invariant: read on open and after every change; the worker is the truth, and
+ * checks each service against the engine as it lists it. Stop removes a service
+ * with its data.
  */
 
 import Link from 'next/link';
@@ -69,7 +60,10 @@ export default function ServicesPage({
   spaceId: string;
   spaceName: string;
   repoFullName: string;
-  /** The deployment offers services at all; off, the page says how to turn them on. */
+  /**
+   * invariant: the deployment offers services at all; off, the page says how to
+   * turn them on.
+   */
   enabled: boolean;
   canEdit: boolean;
 }) {
@@ -321,7 +315,6 @@ function StartForm({
 }: {
   draft: StartDraft;
   busy: boolean;
-  /** Start can be pressed. */
   canStart: boolean;
   allowed: string[];
   onChange: (field: keyof StartDraft, value: string) => void;
@@ -401,9 +394,11 @@ function StartForm({
   );
 }
 
-/** How often a following tail asks for what came after its last line. */
 const TAIL_POLL_MS = 3_000;
-/** One colour per service, by its place in the list, so a mixed stream reads at a glance. */
+/**
+ * why: one colour per service, by its place in the list, so a mixed stream
+ * reads at a glance.
+ */
 const SERVICE_TONES = [
   'text-blue-700 dark:text-blue-300',
   'text-emerald-700 dark:text-emerald-300',
@@ -413,12 +408,9 @@ const SERVICE_TONES = [
 ];
 
 /**
- * Every service's lines in one stream, as `docker logs -f` would show
- * them side by side: read once for the recent past, then, while Follow
- * is on, asked every few seconds for what came after the last line and
- * scrolled to the end. A filter narrows the stream to one service
- * without losing the rest; Clear empties the screen and keeps the
- * cursor, so only new lines come back.
+ * invariant: a filter narrows the stream to one service without losing the
+ * rest. Clear empties the screen and keeps the cursor, so only new lines come
+ * back.
  */
 function LogsTail({
   url,
@@ -427,7 +419,10 @@ function LogsTail({
 }: {
   url: string;
   services: string[];
-  /** Changes when the set of services does — a start or a stop — to read the past again. */
+  /**
+   * invariant: changes when the set of services does (a start or a stop), to
+   * read the past again.
+   */
   generation: string;
 }) {
   const [tail, dispatch] = useReducer(tailReducer, initialTail);
@@ -458,13 +453,11 @@ function LogsTail({
     [url]
   );
 
-  // The recent past, whenever the set of services changes.
   useEffect(() => {
     cursor.current = null;
     void read(null);
   }, [read, generation]);
 
-  // Following: what came after the last line, every few seconds.
   const polling = polls(tail, services);
   useEffect(() => {
     if (!polling) return;
@@ -472,7 +465,7 @@ function LogsTail({
     return () => clearInterval(timer);
   }, [polling, read]);
 
-  // Kept at the end while following, as a terminal would.
+  // why: kept at the end while following, as a terminal would.
   useEffect(() => {
     if (follow && pane.current) pane.current.scrollTop = pane.current.scrollHeight;
   }, [entries, follow]);

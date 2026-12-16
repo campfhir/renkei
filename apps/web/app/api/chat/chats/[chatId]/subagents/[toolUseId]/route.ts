@@ -1,8 +1,8 @@
 /**
- * One sub-agent run of this chat, by the code_delegate or chat_delegate
- * call that started it: its task and instructions, how far it got, its report, and its
- * whole transcript — the conversation the chat itself never carried
- * (lib/chat/subagent-runs.ts). Anyone who may read the chat may read it.
+ * invariant: a sub-agent's transcript is the conversation the chat itself
+ * never carried (lib/chat/subagent-runs.ts).
+ *
+ * security: anyone who may read the chat may read it.
  */
 
 import type { NextRequest } from 'next/server';

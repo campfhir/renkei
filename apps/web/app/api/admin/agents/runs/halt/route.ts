@@ -1,11 +1,8 @@
 /**
- * Halt a batch of runs across the organization — the operator's queue
- * view (app/(app)/admin/agents/queue) clearing a backlog. Each run is
- * force-halted as the single-run route does (force-halt.ts); the answer
- * lists which were halted and which were not, and why. The body is one of:
+ * example: the body is one of
  *  - `{ runs: [{ agentId, runId }] }`, at most MAX_ORG_HALT: these runs;
  *  - `{ all: { status? } }`: the oldest ALL_HALT_BATCH live runs (of that
- *    status, or any), answered with how many still match — the page asks
+ *    status, or any), answered with how many still match. The page asks
  *    again until none are left.
  */
 
@@ -43,7 +40,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       typeof status === 'string' ? [status] : undefined,
       session.subject
     );
-    // An operator ending other people's runs in bulk: who, which sweep, and what it did.
+    // why: an operator ending other people's runs in bulk is audited: who,
+    // which sweep, and what it did.
     recordAuditEvent({
       actorSubject: session.subject,
       action: 'agent.runs_halted',

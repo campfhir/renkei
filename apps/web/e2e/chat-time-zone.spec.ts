@@ -1,13 +1,10 @@
 /**
- * The browser's timezone rides along with every prompt (lib/chat/client.ts)
- * so the model reads "today" in the person's day instead of guessing a zone
- * from an office address. The browser is put in Los Angeles; the send is
- * caught with page.route — no model runs — and answered with a refusal the
- * thread shows, so the test sees both what went out and that the page
- * handled the reply. It is the composer's one press-through to the turns
- * route; the rest of what a Send asks for (the files by id, the chat's
- * model, a spoken message flagged, an edited resend's body) is
- * chat-thread.model.test.ts's.
+ * why: the browser's timezone rides along with every prompt
+ * (lib/chat/client.ts) so the model reads "today" in the person's day instead
+ * of guessing a zone from an office address. The send is caught with
+ * page.route, so no model runs, and answered with a refusal the thread shows,
+ * so the test sees both what went out and that the page handled the reply. The
+ * rest of what a Send asks for is chat-thread.model.test.ts's.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -15,13 +12,13 @@ import { test, expect } from './fixtures';
 import { addStubModel, removeModel } from './support/stub-model';
 import { createChat } from './support/chat';
 
-// Adding a model to the roster is an operator's.
+// why: adding a model to the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'], timezoneId: 'America/Los_Angeles' });
 
 test("a send carries the browser's timezone", async ({ page, person: _person }, testInfo) => {
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const title = `What day is it there? ${tag}`;
-  // A model, so the composer is enabled; it is never called.
+  // why: a model, so the composer is enabled. It is never called.
   const modelId = await addStubModel(page.request, tag);
   try {
     const chatId = await createChat(page.request, { llmModelId: modelId, title });

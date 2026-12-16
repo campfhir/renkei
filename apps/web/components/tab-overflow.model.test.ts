@@ -2,7 +2,7 @@ import { allShown, sameSplit, splitTabs } from './tab-overflow.model';
 
 const ids = ['overview', 'plan', 'charter', 'people', 'files'] as const;
 type Id = (typeof ids)[number];
-// Each tab 60 wide, 20 between them: all five take 380.
+// why: each tab 60 wide, 20 between them: all five take 380.
 const measure = (room: number, current: Id = 'overview') => ({
   ids,
   widths: [60, 60, 60, 60, 60],
@@ -19,7 +19,7 @@ describe('a row of tabs on a narrow screen', () => {
   });
 
   it('keeps the tabs that fit beside More and puts the rest under it, in order', () => {
-    // 340 leaves 340 - 50 - 20 = 270 for tabs: room for three (220), not four (300).
+    // why: 340 leaves 340 - 50 - 20 = 270 for tabs: room for three (220), not four (300).
     expect(splitTabs(measure(340))).toEqual({
       shown: ['overview', 'plan', 'charter'],
       more: ['people', 'files'],
@@ -27,7 +27,6 @@ describe('a row of tabs on a narrow screen', () => {
   });
 
   it('keeps the open tab in the row, in its place in the order, when there is room for it', () => {
-    // Files open takes the third place.
     expect(splitTabs(measure(340, 'files'))).toEqual({
       shown: ['overview', 'plan', 'files'],
       more: ['charter', 'people'],
@@ -36,7 +35,7 @@ describe('a row of tabs on a narrow screen', () => {
 
   it('gives the open tab the place of the last one that fits when it is wider', () => {
     const wide = { ...measure(340, 'people'), widths: [60, 60, 60, 140, 60] };
-    // Overview, Plan and Charter fit in 270; People at 140 needs two of them gone.
+    // why: Overview, Plan and Charter fit in 270; People at 140 needs two of them gone.
     expect(splitTabs(wide)).toEqual({
       shown: ['overview', 'people'],
       more: ['plan', 'charter', 'files'],

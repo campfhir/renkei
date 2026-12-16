@@ -1,16 +1,18 @@
 /**
- * Upload: raw bytes in the body (the files browser's idiom — no multipart),
- * the destination and name in the query. Refused before a byte is read
- * when Content-Length exceeds the org's attachment cap, and again after,
- * since a length header is a claim.
+ * invariant: raw bytes in the body (the files browser's idiom, no
+ * multipart), the destination and name in the query.
  *
- * Where it lands (docs/artifacts-design.md):
- *   - `chatId`: the chat's own file, sealed under the chat's key — the
+ * security: refused before a byte is read when Content-Length exceeds the
+ * org's attachment cap, and again after, since a length header is a claim.
+ *
+ * invariant: where it lands (docs/artifacts-design.md):
+ *   - `chatId`: the chat's own file, sealed under the chat's key. It is the
  *     owner's draft, sent with the next message. With `keep=1` it is also
  *     made the person's artifact (a key of its own) and, with `spaceId`,
  *     attached to that space as well.
  *   - `spaceId` alone: an artifact of the uploader's, attached to the
- *     space — anyone who may edit it. `mode` says how its chats use it.
+ *     space. Anyone who may edit the space may do this. `mode` says how its
+ *     chats use it.
  *   - neither: an artifact in the uploader's library, attached nowhere yet.
  */
 
@@ -119,7 +121,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   }
   const bytes = new Uint8Array(await request.arrayBuffer());
   if (bytes.byteLength === 0) return jsonError(400, 'empty', 'The file is empty.');
-  // A body cut short on its way in is not the file the person sent; keep
+  // why: a body cut short on its way in is not the file the person sent; keep
   // nothing rather than a truncated copy.
   if (declared > 0 && bytes.byteLength !== declared) {
     return jsonError(400, 'incomplete', 'The upload was cut short. Try again.');
@@ -133,7 +135,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
   }
   const redactor = settings ? createOutboundRedactor(settings) : null;
 
-  // A plain chat upload stays under the chat's key, as before.
+  // invariant: a plain chat upload stays under the chat's key, as before.
   if (chat && !keep && !spaceId) {
     const created = await createAttachment({
       ownerSubject: session.subject,
@@ -173,7 +175,7 @@ export async function PUT(request: NextRequest): Promise<Response> {
       filename,
     });
   }
-  // The summary and keywords for the search index, asked for after the reply.
+
   deferDigest(session.subject, [created.val], after);
   const attached = spaceId
     ? await attachUploadToSpace({

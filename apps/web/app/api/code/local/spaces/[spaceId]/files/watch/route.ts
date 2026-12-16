@@ -1,18 +1,18 @@
 /**
- * A local code space's files, watched by its page (the Files tab and
- * the strip over it): one `text/event-stream` GET. Down it come
+ * invariant: one `text/event-stream` GET. Down it come
  *
- *  - `machine` — `{ machine }`: the viewer's own machine for the space,
+ *  - `machine`, `{ machine }`: the viewer's own machine for the space,
  *    `{ label, root, connected }` (what it is called, its folder, and
  *    whether its CLI is on the line), or null when they never connected
  *    one. Sent first, and when it changes.
- *  - `changed` — `{ at }`: the CLI said the folder changed since; the page
+ *  - `changed`, `{ at }`: the CLI said the folder changed since; the page
  *    reads the folders and the file it shows again. Not sent at the start.
  *
- * The machine's row is read every second, as the machine's own stream
+ * why: the machine's row is read every second, as the machine's own stream
  * reads its calls; a change said in this process wakes it at once.
- * `runtime = 'nodejs'`: a stream held open for hours is not what the edge
- * runtime's budget is built for.
+ *
+ * vendor: `runtime = 'nodejs'`, because a stream held open for hours is not
+ * what the edge runtime's budget is built for.
  */
 
 import type { NextRequest } from 'next/server';
@@ -66,7 +66,7 @@ export async function GET(
         looking = true;
         try {
           const machine = await store.getLastForSpace(spaceId, subject);
-          // Woken at once when this process hears the machine's folder changed.
+
           if (machine && !seen.wakeKey) {
             unsubscribeWake = onWake(`files:${machine.id}`, () => void look());
           }
@@ -98,7 +98,7 @@ export async function GET(
         try {
           controller.close();
         } catch {
-          // Already closed from the other end.
+          // why: already closed from the other end.
         }
       };
       request.signal.addEventListener('abort', close, { once: true });

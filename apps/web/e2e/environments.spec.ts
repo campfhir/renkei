@@ -1,27 +1,17 @@
 /**
- * A code space's Environments page, end to end in a browser, on a
- * Bitbucket repository: from the project page to the page; production
- * given its one branch; a second environment added and given a branch of
- * the remote; that branch's pipeline built from blocks and put in a pull
- * request against it; its variables read from a `.env` file picked in the
- * browser, one locked as a secret, and saved — the request carrying the
- * rows, and the host making the deployment environment for them; and a
- * deploy step's report (signed as Bitbucket signs a step's) showing what
- * runs there. A report without a host's token is refused. The page fits a
- * phone. The old addresses under /deployments land here.
+ * why: Bitbucket is the sandbox stub's (`acme/pipeline-demo-*`: branches main
+ * and develop, and its OIDC issuer).
  *
- * Bitbucket is the sandbox stub's (`acme/pipeline-demo-*`: branches main
- * and develop, and its OIDC issuer). Where the rules went: one production
- * environment, one branch on it, a branch in one environment —
- * lib/ci/environment-rules.test.ts; what is picked and what each change
- * sends — environments-page.model.test.ts; what a `.env` adds, the lock,
- * and what Save sends — variables-editor.model.test.ts; what the host is
- * asked — lib/code/host-variables.test.ts; the builder —
- * pipeline-builder.model.test.ts; recording reports —
+ * why: the rules are elsewhere. One production environment, one branch on it, a
+ * branch in one environment: lib/ci/environment-rules.test.ts. What is picked
+ * and what each change sends: environments-page.model.test.ts. What a `.env`
+ * adds, the lock, and what Save sends: variables-editor.model.test.ts. What the
+ * host is asked: lib/code/host-variables.test.ts. The builder:
+ * pipeline-builder.model.test.ts. Recording reports:
  * lib/ci/deployment-reports.test.ts.
  *
- * The blocks and the target are organization-wide: they carry this run's
- * tag and go again through the admin routes at the end.
+ * invariant: the blocks and the target are organization-wide. They carry this
+ * run's tag and go again through the admin routes at the end.
  */
 
 import path from 'node:path';
@@ -37,7 +27,7 @@ test.use({ roles: ['renkei-user', 'renkei-operator'] });
 const DEV_COMMIT = '8e41c2a9f0b1c2d3e4f5a6b7c8d9e0f1a2b3c4d5';
 
 /**
- * The page scrolls inside the app's frame, so a desktop shot grows the
+ * why: the page scrolls inside the app's frame, so a desktop shot grows the
  * window to what the frame holds, takes it, and puts the window back.
  */
 async function shot(page: Page, testInfo: TestInfo, name: string, whole = true): Promise<void> {
@@ -91,7 +81,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
   request,
   person: _person,
 }, testInfo) => {
-  // A dev server compiles each route the first time it is asked for one.
+  // why: a dev server compiles each route the first time it is asked for one.
   test.setTimeout(240_000);
   const tag = `${testInfo.project.name}-${randomUUID().slice(0, 6)}`;
   const buildName = `Build ${tag}`;
@@ -156,7 +146,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
       branch: 'main',
     });
 
-    // From the space page to its Environments.
     await page.goto(`/code/${spaceId}`);
     const main = page.getByRole('main');
     await main
@@ -174,7 +163,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await expect(panel).toContainText('No branch is assigned yet', { timeout: 30_000 });
     await shot(page, testInfo, 'environments-01-empty');
 
-    // Production takes its one branch, from the remote's.
     await panel.getByRole('combobox', { name: 'A branch of the repository' }).selectOption('main');
     await panel.getByRole('button', { name: 'Assign the branch' }).click();
     await expect(
@@ -185,7 +173,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     ).toBeVisible();
     await expect(panel.getByRole('button', { name: 'Replace the branch' })).toBeVisible();
 
-    // A second environment, named by the space, with a branch of its own.
     await environments.getByRole('button', { name: '+ Add an environment' }).click();
     const form = main.getByRole('form', { name: 'Add an environment' });
     await form.getByRole('textbox').fill('dev');
@@ -200,14 +187,14 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     ).toBeVisible();
     await expect(page).toHaveURL(/env=dev&branch=develop/);
 
-    // The branch's pipeline: suggested from its files, a deploy added, into a pull request.
     const found = main.getByRole('region', { name: 'Found in this repository' });
     await expect(found).toContainText('No bitbucket-pipelines.yml on develop yet', {
       timeout: 30_000,
     });
     const deploys = main.getByRole('region', { name: 'Environment dev' });
-    // The suggestion may already deploy with a starter block the migrations
-    // seed into every organization's catalog; this run deploys with its own.
+    // why: the suggestion may already deploy with a starter block the
+    // migrations seed into every organization's catalog; this run deploys with
+    // its own.
     const starters = deploys.getByRole('button', {
       name: new RegExp(`^(?!${deployName}, ).*, Deploy$`),
     });
@@ -220,13 +207,12 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     const editor = deploys.getByRole('group', { name: new RegExp(`^${deployName}, dev, step`) });
     await editor.getByRole('combobox', { name: 'Target' }).selectOption(target);
     await editor.getByRole('textbox', { name: 'service_name' }).fill('billing');
-    // The step says what its block does, and the commands it runs with the input filled in.
+
     await expect(editor).toContainText('Restarts the systemd unit on the target.');
     await editor.getByText('The commands it runs').click();
     await expect(editor.getByTestId('step-commands')).toHaveText('sudo systemctl restart billing');
     await editor.getByRole('button', { name: 'Done' }).click();
 
-    // A custom step, for what no block does: written where it is, kept with this space.
     await deploys.getByRole('button', { name: '+ Add block' }).click();
     await deploys.getByRole('button', { name: /A custom step/ }).click();
     const custom = deploys.getByRole('group', { name: /, dev, step \d+$/ });
@@ -255,7 +241,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
       main.getByRole('status').getByRole('link', { name: 'Open it on Bitbucket' })
     ).toHaveAttribute('href', `https://bitbucket.org/${repo}/pull-requests/1`);
 
-    // The variables: a .env file read in the browser, a secret locked, then saved.
     await main.getByRole('tab', { name: 'Variables' }).click();
     const devVariables = main.getByTestId('variables-environment-dev');
     await expect(devVariables).toContainText('Bitbucket has no deployment environment named dev', {
@@ -271,7 +256,7 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await expect(devVariables.getByRole('status')).toContainText(
       'Read 3 variables from dev.env: 3 new.'
     );
-    // A name that reads as a secret arrives locked; another is locked by hand.
+
     await expect(
       devVariables.getByRole('button', { name: 'DEPLOY_TOKEN is a secret' })
     ).toHaveAttribute('aria-pressed', 'true');
@@ -294,13 +279,12 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await expect(devVariables.getByRole('status')).toContainText(
       'Saved: added API_BASE_URL, DEPLOY_TOKEN, REGION. The deployment environment dev was made on the host.'
     );
-    // A secret's value does not come back: its box is empty, to be replaced.
+
     await expect(devVariables.getByLabel('Value of DEPLOY_TOKEN')).toHaveValue('');
     await expect(devVariables.getByLabel('Value of API_BASE_URL')).toHaveValue(
       'https://api.dev.example.test'
     );
 
-    // A deploy step reports, with the token Bitbucket gives its step.
     const repository: unknown = await (
       await request.get(`${SANDBOX_STUB_URL}/bitbucket/2.0/repositories/${repo}`)
     ).json();
@@ -336,7 +320,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     });
     expect(refused.status()).toBe(401);
 
-    // The old address lands here; the address keeps what was picked.
     await page.goto(`/deployments/${spaceId}/runs`);
     await expect(page).toHaveURL(new RegExp(`/code/${spaceId}/environments`));
     await environments.getByRole('button', { name: /^dev/ }).click();
@@ -350,7 +333,6 @@ test('environments: branches, a branch’s pipeline, variables from a .env, and 
     await expect(main.getByRole('heading', { name: 'Runs' })).toBeVisible({ timeout: 30_000 });
     await shot(page, testInfo, 'environments-04-runs');
 
-    // At a phone's width nothing scrolls sideways.
     await page.setViewportSize({ width: 390, height: 844 });
     await main.getByRole('tab', { name: 'Variables' }).click();
     await expect(devVariables.getByLabel('Value of API_BASE_URL')).toBeVisible();

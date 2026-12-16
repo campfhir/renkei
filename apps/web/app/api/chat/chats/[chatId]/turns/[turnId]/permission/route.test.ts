@@ -1,11 +1,6 @@
 /**
- * Answering the ask a turn is parked behind (POST …/turns/:turnId/permission),
- * on a test database, with the preferences it writes (GET/PUT
- * /api/chat/tool-permissions). These were chat-permission.spec.ts's
- * server checks: Always allow puts the tool on the person's list and
- * reads the ask's notification; a second answer is a 409 that changes
- * nothing; only the owner answers; the Preferences form's Save replaces
- * both lists.
+ * why: these were chat-permission.spec.ts's server checks; here they run on a
+ * test database.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -41,7 +36,6 @@ afterEach(() => {
   invalidateSettingsCache();
 });
 
-/** A chat of `owner`'s whose running turn is parked behind TOOL, with the ask's notification. */
 async function parked(owner: string) {
   const chatId = await getDataStore().chats.create({
     ownerSubject: owner,

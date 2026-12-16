@@ -1,21 +1,17 @@
 'use client';
 
 /**
- * "Resume" on a FAILED run: the same run, its same instructions and its
- * whole conversation so far, picked back up where it stopped with a fresh
- * budget — plus a line from the person on what to do differently, which
- * the agent reads as binding guidance ("the CIO project has no Task issue
- * type — file it as a Project").
+ * invariant: resume is for a failed run. It picks the same run back up where it
+ * stopped, with its same instructions and its whole conversation so far, on a
+ * fresh budget. The person's line on what to do differently is read by the
+ * agent as binding guidance ("the CIO project has no Task issue type, file it
+ * as a Project").
  *
- * Sits beside "Run again with current instructions", and the two answer
- * different questions: rerun is for when the instructions were wrong (you
- * edited them and want the same input put back through), resume is for
- * when they were fine and the run needs another go. The note field is the
- * whole point of offering resume rather than a bare retry — a failure the
- * owner can read is usually a failure they can explain.
+ * why: the note field is the whole point of offering resume rather than a bare
+ * retry. A failure the owner can read is usually a failure they can explain.
  *
- * Stays on THIS run's page: the run row is the one that changes, and
- * the page's live stream picks the change up from there.
+ * why: stays on this run's page. The run row is the one that changes, and the
+ * page's live stream picks the change up from there.
  */
 
 import { useState } from 'react';

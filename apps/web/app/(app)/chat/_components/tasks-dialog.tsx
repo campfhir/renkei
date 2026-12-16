@@ -1,14 +1,8 @@
 'use client';
 
 /**
- * The chat's task list, opened from the title bar's More menu: the plan
- * the chat's model keeps for itself and its sub-agents (lib/chat/tasks/).
- * What is under way comes first — in progress, waiting or blocked, to do
- * — then what has finished, in the order it finished. A suspended chat
- * says what it is waiting on. The list reads as Markdown too, to copy or
- * save. The owner can complete, cancel or delete a task, which may wake a
- * chat waiting on it. The rules are tasks-dialog.model.ts's; this renders
- * them, makes the calls and asks again while work is under way.
+ * invariant: the owner can complete, cancel or delete a task, which may
+ * wake a chat waiting on it.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -283,7 +277,7 @@ function TaskRow({
   const state = displayState(task, tasks);
   const finishedAt = when(task.finishedAt);
   const open = !['completed', 'failed', 'cancelled'].includes(task.status);
-  // One quiet line under the title: parent, dependencies, progress note or result, when.
+
   const meta = [
     ...taskFacts(task, tasks),
     ...(task.progressNote && open ? [task.progressNote] : []),

@@ -1,10 +1,7 @@
 /**
- * One named port of a preview: everything under
- * `/api/code/spaces/[spaceId]/previews/[name]/ports/[port]/` is relayed
- * to that port of the preview's server, as `…/app/` relays the first port
- * (app/[[...path]]/route.ts) — a UI's API on the same preview, a second
- * service a monorepo's dev script starts. The same handler serves
- * `/chats/[chatId]/previews/[name]/ports/[port]/`.
+ * why: a preview may serve more than its first port, which `…/app/` relays
+ * (app/[[...path]]/route.ts): a UI's API on the same preview, a second
+ * service a monorepo's dev script starts.
  */
 
 import type { NextRequest } from 'next/server';

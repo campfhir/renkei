@@ -1,15 +1,13 @@
 /**
- * My usage's report (getUtilizationReport), on a test database: the
- * buckets Organization usage charts, read for the signed-in person alone.
- * What my-usage.spec.ts checked through the page before — a second person
- * spends millions of tokens on the same server and none of it reaches this
- * report, not in a figure and not as a ranking of people — is held here;
- * the spec keeps the page's render, the chart's series switch and the
+ * why: what my-usage.spec.ts checked through the page before is held here:
+ * a second person spends millions of tokens on the same server and none of
+ * it reaches this report, not in a figure and not as a ranking of people.
+ * The spec keeps the page's render, the chart's series switch and the
  * phone-width fit.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn() }));
-// No speech service configured (it would read an encryption key from the environment).
+// why: no speech service configured, since one would read an encryption key from the environment.
 jest.mock('@/lib/voice/config', () => ({ resolveVoiceProvider: jest.fn(async () => null) }));
 
 import { randomUUID } from 'node:crypto';
@@ -27,7 +25,6 @@ const model = { provider: 'openai', model: 'stub-model', llmModelId: null };
 let me: string;
 let them: string;
 
-/** An agent of `owner`'s, as the app creates one; its id. */
 async function agentOf(owner: string): Promise<string> {
   const id = randomUUID();
   await getDataStore().agents.create({
@@ -50,11 +47,10 @@ useTestDataStore();
 beforeEach(async () => {
   me = `me-${randomUUID()}`;
   them = `heavy-spender-${randomUUID()}`;
-  // The person is an operator on purpose: the one caller who can see
+  // why: the person is an operator on purpose. The one caller who can see
   // everyone on Organization usage still gets only themselves here.
   mockSession.mockResolvedValue({ subject: me, roles: ['renkei-user', 'renkei-operator'] });
 
-  // Mine: a chat reply of 4,000 in and 1,000 out, and an agent's call.
   await recordLlmCall({
     subject: me,
     agentId: null,
@@ -71,7 +67,6 @@ beforeEach(async () => {
     outputTokens: 30,
     model,
   });
-  // Somebody else's: nine million tokens out, on the same model and an agent of theirs.
   await recordLlmCall({
     subject: them,
     agentId: null,

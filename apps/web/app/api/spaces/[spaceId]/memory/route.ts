@@ -1,7 +1,3 @@
-/**
- * A space's memory: read by any member, written and pruned by editors.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { getOrgSettings } from '@renkei/settings';

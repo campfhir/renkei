@@ -1,11 +1,3 @@
-/**
- * The Services page's behaviour (services-page.model.ts), as a person
- * using it would describe it. The browser spec (code-services-page.spec.ts)
- * keeps the card and page rendering what the sandbox stand-in answers, one
- * start pressed through to the worker, the tail following as the worker
- * writes, a stop, and the phone width.
- */
-
 import type { WireService, WireServiceLogEntry } from '@renkei/sandbox-client';
 import type { ServicesView } from '@/lib/code/services';
 import {
@@ -115,12 +107,10 @@ describe('starting a service', () => {
       opened()
     );
     expect(started).toMatchObject({ draft: null, started: 'db', busy: false });
-    // Without a name back, the one typed.
     expect(
       run([{ type: 'startOpened' }, { type: 'sent' }, { type: 'startDone', name: null }], opened())
         .started
     ).toBe('db');
-    // The next change takes the line away.
     expect(run([{ type: 'sent' }], started).started).toBeNull();
   });
 
@@ -217,7 +207,6 @@ describe('the combined tail', () => {
     expect(tailQuery(null)).toBe('?lines=200');
     expect(nextCursor(null, [A, B])).toBe(B.at);
     expect(tailQuery(B.at)).toBe('?since=2026-11-01T10%3A00%3A01.5Z');
-    // A read that brings nothing keeps the cursor where it was.
     expect(nextCursor(B.at, [])).toBe(B.at);
   });
 

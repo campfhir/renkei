@@ -6,10 +6,8 @@ import { PreferencesSectionBody } from '../section-body';
 import YourData from './your-data';
 
 /**
- * Your data: export everything, or import chats and memories from another
- * assistant. A section of Preferences (Account), and reached from the
- * top-bar search: something done once in a while, not a setting to keep
- * in view.
+ * why: a section of Preferences (Account), reached from the top-bar search:
+ * something done once in a while, not a setting to keep in view.
  */
 export default async function YourDataPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

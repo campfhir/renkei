@@ -1,10 +1,8 @@
 /**
- * Read-only "template health" for org-admins: sender, active version,
- * status, threshold, and an aggregate drift count. Deliberately GET-only
- * and content-free — templates are authored from a message owner's own
- * private mail-review page (see /[slug]/mail-review), never here. This
- * route must never grow a way to read message content; see
- * packages/email-sanitizer/src/persistence/log.ts for why.
+ * security: GET-only and content-free on purpose. Templates are authored from a
+ * message owner's own private mail-review page (/[slug]/mail-review), never
+ * here. This route must never grow a way to read message content;
+ * packages/email-sanitizer/src/persistence/log.ts says why.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

@@ -1,20 +1,14 @@
 /**
- * Who one of the organization's bots is open to, as an admin sets it on
- * the bot's page (open-to-tab.tsx): the people named and the groups
- * named, and nobody else. Both empty is nobody but the admins.
- *
- * The list is edited in place and sent whole with Save
- * (PUT /api/agents/<id>/audience); what the server kept comes back and
- * becomes what the page compares against.
+ * invariant: one of the organization's bots is open to the people named and the
+ * groups named, and nobody else. Both lists empty means nobody but the admins.
  */
 
-/** People by subject and groups by name. */
+/** invariant: people are listed by subject, groups by name. */
 export interface Audience {
   subjects: string[];
   groups: string[];
 }
 
-/** A person of the organization, for the picker and for naming who is on the list. */
 export interface Person {
   subject: string;
   email: string;
@@ -22,15 +16,17 @@ export interface Person {
 }
 
 export interface OpenToState {
-  /** What the page shows, edits included. */
   subjects: string[];
   groups: string[];
-  /** What the server last said it holds. */
+
   saved: Audience;
   saving: boolean;
-  /** Why the last save was refused, until the next edit or save. */
+  /**
+   * invariant: holds why the last save was refused, until the next edit or
+   * save.
+   */
   error: string | null;
-  /** True from a save going through until the next edit: the page says so. */
+  /** invariant: true from a save going through until the next edit. */
   justSaved: boolean;
 }
 
@@ -70,29 +66,26 @@ export function openToReducer(state: OpenToState, action: OpenToAction): OpenToS
         justSaved: true,
       };
     case 'saveFailed':
-      // What was typed stays: a refusal is no reason to pick everyone again.
+      // why: what was typed stays. A refusal is no reason to pick everyone
+      // again.
       return { ...state, saving: false, error: action.message };
   }
 }
 
-/** The same names, in any order. */
 function sameNames(left: readonly string[], right: readonly string[]): boolean {
   return left.length === right.length && left.every((name) => right.includes(name));
 }
 
-/** Whether the page shows something the server does not hold yet. */
 export function isChanged(state: OpenToState): boolean {
   return (
     !sameNames(state.subjects, state.saved.subjects) || !sameNames(state.groups, state.saved.groups)
   );
 }
 
-/** Save is on while there is a change to send and none is on its way. */
 export function canSave(state: OpenToState): boolean {
   return isChanged(state) && !state.saving;
 }
 
-/** What Save sends. */
 export function saveRequestOf(
   agentId: string,
   state: OpenToState
@@ -107,7 +100,6 @@ export function personLabel(person: Person): string {
   return person.displayName ?? person.email;
 }
 
-/** The sentence under the heading: who can ask the bot as the server holds it. */
 export function openToLine(state: OpenToState): string {
   const people = state.saved.subjects.length;
   const groups = state.saved.groups.length;

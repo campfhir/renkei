@@ -1,11 +1,3 @@
-/**
- * The code-space template catalog's admin routes, on a test database:
- * operator-only, a name and instructions required, a taken name refused,
- * and an edit or delete that finds nothing a 404. space-templates.spec.ts
- * creates one template through the page; the form's own rules are
- * app/(app)/admin/space-templates/space-template-forms.model.test.ts.
- */
-
 jest.mock('@/lib/access', () => ({
   checkAccess: jest.fn(),
   ROLE_OPERATOR: 'renkei-operator',

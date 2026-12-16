@@ -1,8 +1,6 @@
 /**
- * Records one device's push subscription — the client's half of the
- * handshake that starts with GET .../push/public-key. Scoped to the
- * caller's own session.subject structurally: nothing in the body can name
- * a different subject to subscribe on behalf of.
+ * security: scoped to the caller's own session.subject structurally: nothing in
+ * the body can name a different subject to subscribe on behalf of.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

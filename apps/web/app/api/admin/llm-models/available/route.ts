@@ -1,23 +1,12 @@
 /**
- * What models a connection can reach — operator-only, and the reason one
- * credential no longer means one hand-typed model row.
- *
- * POST because the request may carry an API key (a key in a query string
- * would land in access logs), even though it changes nothing: the route
+ * security: POST although it changes nothing, because the request may carry
+ * an API key and a key in a query string would land in access logs. The route
  * relays a listing from the provider and stores nothing.
  *
- * The key comes from one of two places, checked in this order:
- *  - `apiKey` in the body — the create form, before anything is stored;
- *  - `modelConfigId` — an EXISTING config's stored key, decrypted here and
- *    lent to the listing without ever reaching the browser. The row must
- *    be this tenant's; the provider/baseUrl/apiVersion still come from the
- *    body, because the form's draft may have edited them and the listing
- *    should answer for what is on screen, not what was last saved.
- *
- * Lending a stored key to an operator-supplied base URL is not an
- * escalation: operators already point configs at any base_url they like,
- * and the worker then posts the same key there. Same trust, same key,
- * fewer moving parts.
+ * invariant: the key is `apiKey` in the body (the create form, before
+ * anything is stored), else the stored key of the existing config
+ * `modelConfigId` names, decrypted here and lent to the listing without ever
+ * reaching the browser.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,7 +19,6 @@ import { checkServiceEndpoint } from '@/lib/service-endpoint';
 import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
-/** The taxonomy, translated for the person watching the button spinner. */
 function messageFor(kind: ListModelsError): { message: string; status: number } {
   switch (kind) {
     case 'auth':
@@ -81,8 +69,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   }
 
   let apiKey = typeof payload.apiKey === 'string' && payload.apiKey ? payload.apiKey : null;
-  // A stored key is only ever sent to the address it was stored for: a
-  // base URL typed into the request cannot redirect it.
+  // security: a stored key is only ever sent to the address it was stored
+  // for: a base URL typed into the request cannot redirect it.
   let storedBaseUrl: string | null | undefined;
   if (!apiKey && typeof payload.modelConfigId === 'string' && payload.modelConfigId) {
     const row = await getDataStore().llmModels.get(payload.modelConfigId);
@@ -123,7 +111,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         const secrets: { apiKey?: unknown } = JSON.parse(secretsResult.val);
         if (typeof secrets.apiKey === 'string') apiKey = secrets.apiKey;
       } catch (error) {
-        // Malformed secrets fall through to the no-key answer below.
+        // why: malformed secrets fall through to the no-key answer below.
         logger.warn(
           '{actor} asked which models the LLM connection "{label}" can reach, but its stored secrets are malformed; the person was asked to type a key instead: {error}',
           {

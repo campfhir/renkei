@@ -1,15 +1,8 @@
 'use client';
 
 /**
- * A bot's Usage tab: My usage (utilization/utilization-viewer.tsx), for
- * this bot alone. The same periods, the same four figures, the same
- * squares for the days it worked, then who used it, the models it thought
- * with and the tools it used most.
- *
- * The page draws the default period on the server; a period pressed here
- * asks `getBotUsageReport` again in the browser's own time zone. Whose
- * asks a viewer is shown, and every word in "Who used it", is
- * bot-usage.model.ts.
+ * why: the page draws the default period on the server; a period pressed
+ * here asks `getBotUsageReport` again in the browser's own time zone.
  */
 
 import { useState, useTransition } from 'react';

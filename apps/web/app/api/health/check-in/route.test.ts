@@ -1,10 +1,3 @@
-/**
- * An application's health check-in (POST /api/health/check-in), on a
- * test database: no session, only the token issued for one environment;
- * what it answers, what it refuses, and that the token is never written
- * to a log. The rules are lib/ci/health-rules.test.ts.
- */
-
 jest.mock('@/lib/logger', () => ({
   logger: { info: jest.fn(), warn: jest.fn(), error: jest.fn(), debug: jest.fn() },
   secure: (value: unknown) => value,
@@ -94,7 +87,8 @@ describe('POST /api/health/check-in', () => {
     await checkIn({ status: 'healthy' }, `${token}x`);
     const logged = JSON.stringify(Object.values(logger).flatMap((fn) => fn.mock.calls));
     expect(logged).not.toContain(token);
-    // The first check-in and the bad news are each worth a line; the refusals a warning.
+    // why: the first check-in and the bad news are each worth a line; the
+    // refusals a warning.
     expect(logger.info).toHaveBeenCalledTimes(2);
     expect(logger.warn).toHaveBeenCalledTimes(2);
   });

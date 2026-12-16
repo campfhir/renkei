@@ -1,11 +1,3 @@
-/**
- * A code space's pull requests, read with the signed-in person's own
- * grant on whichever host the repository is on (repo-host.ts). `?view=summary`
- * answers just what the space page's card shows — the open count and
- * the most recently updated PR — the full list otherwise, for the Pulls
- * page.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/chat/route-support';

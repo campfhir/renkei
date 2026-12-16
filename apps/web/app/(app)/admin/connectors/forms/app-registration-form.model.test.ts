@@ -1,10 +1,7 @@
 /**
- * The OAuth app registration forms (app-registration-form.model.ts) — the
- * Atlassian apps and Entra Developer — as an operator would describe them.
- * These were the form halves of jira-admin.spec.ts and
- * entra-developer.spec.ts, and the stored/setup switch of
- * bitbucket-webhook-hint.spec.ts; what the save routes store is their
- * route tests (app/api/admin/connectors/{atlassian-admin,entra-developer}).
+ * why: these were the form halves of jira-admin.spec.ts and
+ * entra-developer.spec.ts. What the save routes store is their route tests
+ * (app/api/admin/connectors/{atlassian-admin,entra-developer}).
  */
 
 import {
@@ -93,7 +90,8 @@ describe('Jira Administration', () => {
     expect(sorted(body.scopes)).toEqual(
       ['manage:jira-configuration', 'offline_access', 'read:jira-user', 'read:jira-work'].sort()
     );
-    // No override typed: none sent, so the default callback applies.
+    // why: no override typed means none is sent, so the default callback
+    // applies.
     expect(body).not.toHaveProperty('redirectUri');
   });
 

@@ -1,21 +1,15 @@
 /**
- * Opening a code space's preview, for the member who is signed in.
+ * security: this route, not the page and nothing the browser sends, says
+ * who is asking: the session is checked as a member of the space, and the
+ * person's email is read from that session. The port's number comes from
+ * the sandbox's own listing, never from the request.
  *
- * A preview's link in the Code section points here when sandboxes are
- * orchestrated. This route — not the page, and nothing the browser sends
- * — says who is asking: the session is checked as a member of the
- * space, and the person's email is read from that session. Where the
- * sandbox's platform can let a named person in at the preview's port as
- * themselves (Azure, with Microsoft Entra on the port), the orchestrator
- * is asked to let THIS person in, and the browser is sent straight to
- * the sandbox; they sign in there with the same account. Anywhere else —
- * Docker, no orchestrator, a session with no email — the browser is sent
- * to the relay (app/ and ports/ beside this), where this app serves the
- * preview under the same session check as always.
- *
- * `?port=` names a port of the preview; without it, the first. The port's
- * number comes from the sandbox's own listing, never from the request.
- * The same handler serves `/chats/[chatId]/previews/[name]/open`.
+ * why: where the sandbox's platform can let a named person in at the
+ * preview's port as themselves (Azure, with Microsoft Entra on the port),
+ * the orchestrator is asked to let this person in and the browser is sent
+ * straight to the sandbox. Anywhere else (Docker, no orchestrator, a
+ * session with no email) the browser is sent to the relay (app/ and ports/
+ * beside this), under the same session check as always.
  */
 
 import type { NextRequest } from 'next/server';
@@ -61,7 +55,7 @@ export async function GET(
 
   const relay = new URL(port.relayPath, request.nextUrl.origin);
   const actor = who(session);
-  // Only a real address can be let in by name; anyone else uses the relay.
+  // why: only a real address can be let in by name; anyone else uses the relay.
   const email = typeof actor.email === 'string' && actor.email.includes('@') ? actor.email : null;
   if (!email) return NextResponse.redirect(relay, 302);
 

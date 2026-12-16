@@ -1,33 +1,12 @@
 /**
- * The admin's page of the organization's connector accounts: the list,
- * and the dialog that adds one or changes one.
+ * invariant: an account is a service account signed in for the organization,
+ * for bots (and people) who have not connected the product themselves. A new
+ * one starts read only and open to nobody. Its product is chosen when it is
+ * added and never changes: another product is another account.
  *
- * An account is a service account signed in for the organization, for
- * bots (and people) who have not connected the product themselves. The
- * admin gives it a name, says what it is the most anything may do through
- * it, and who may use it; then signs the service account in.
- *
- * The rules:
- * - A new account starts as the careful one: read only, open to nobody.
- * - The product is chosen when the account is added and never changes:
- *   another product is another account.
- * - A Salesforce account is an account of one org, chosen with the
- *   product; Salesforce is offered only when the organization has an org.
- * - A signed-in SharePoint account whose ceiling is changed is signed out
- *   by the save, and the dialog says so first: its sign-in carries the
- *   ceiling.
- * - Save is off until the account has a name (and, for Salesforce, an
- *   org), and while a request is out.
- * - An account nobody may use is allowed, and the list says so: it is
- *   how an admin sets one up before opening it.
- * - A saved account that is not signed in yet says so on its row, where
- *   the press to sign it in is. Signing in leaves the page for the
- *   product's own consent screen.
- * - A refused save keeps the dialog as it was and says why; a refused
- *   removal keeps the row.
- * - Removing asks first, by name: bots using the account lose it at once.
- *
- * Pure: the component makes the calls.
+ * why: an account nobody may use is allowed, because that is how an admin
+ * sets one up before opening it. Removing asks first, by name, because bots
+ * using the account lose it at once.
  */
 
 import {
@@ -39,27 +18,24 @@ import {
   type OrganizationAccountProduct,
 } from '@/lib/organization-accounts/rules';
 
-/** One account, as the server gives it (lib/organization-accounts/accounts.ts). */
 export interface Account {
   id: string;
   product: OrganizationAccountProduct;
-  /** The Salesforce org it is an account of; null for the other products. */
+  /** invariant: the Salesforce org it is an account of; null for the other products. */
   connectorKey: string | null;
   name: string;
   ceiling: OrganizationAccountCeiling;
   subjects: string[];
   groups: string[];
-  /** The service account's own name at the product; null until it is signed in. */
+  /** invariant: the service account's own name at the product; null until it is signed in. */
   connectedAs: string | null;
 }
 
-/** A Salesforce org the organization registered, for the dialog's choice and a row's line. */
 export interface SalesforceOrgChoice {
   key: string;
   name: string;
 }
 
-/** A person of the organization, for the picker and for naming who is on a list. */
 export interface Person {
   subject: string;
   email: string;
@@ -67,10 +43,13 @@ export interface Person {
 }
 
 export interface DialogState {
-  /** The account being changed; null while adding one. */
+  /** invariant: the account being changed; null while adding one. */
   editing: string | null;
   product: OrganizationAccountProduct;
-  /** The Salesforce org picked, by key; empty until one is, and for the other products. */
+  /**
+   * invariant: the Salesforce org picked, by key; empty until one is, and for
+   * the other products.
+   */
   org: string;
   name: string;
   ceiling: OrganizationAccountCeiling;
@@ -83,9 +62,9 @@ export interface DialogState {
 export interface State {
   accounts: Account[];
   dialog: DialogState | null;
-  /** The account the admin was asked about removing; null when none. */
+  /** invariant: the account the admin was asked about removing; null when none. */
   removing: string | null;
-  /** The account whose removal is out. */
+  /** invariant: the account whose removal is out. */
   removeSent: string | null;
   error: string | null;
 }
@@ -212,10 +191,10 @@ export function canSave(dialog: DialogState): boolean {
 }
 
 /**
- * What the dialog says when a change of ceiling will sign the service
- * account out: a SharePoint account's sign-in asks Microsoft for no more
- * than its ceiling allows, so a new ceiling needs a new sign-in
- * (lib/organization-accounts/accounts.ts). Null when nothing will.
+ * why: a SharePoint account's sign-in asks Microsoft for no more than its
+ * ceiling allows, so a new ceiling needs a new sign-in
+ * (lib/organization-accounts/accounts.ts), and the dialog says so before the
+ * save signs the account out.
  */
 export function ceilingChangeNote(state: State): string | null {
   const dialog = state.dialog;
@@ -228,7 +207,7 @@ export function ceilingChangeNote(state: State): string | null {
   }.`;
 }
 
-/** The products the dialog offers: Salesforce only when there is an org to be an account of. */
+/** invariant: Salesforce is offered only when there is an org to be an account of. */
 export function productChoices(
   orgs: readonly SalesforceOrgChoice[]
 ): { value: OrganizationAccountProduct; label: string }[] {
@@ -243,7 +222,6 @@ export function dialogWords(dialog: DialogState): { title: string; save: string 
     : { title: 'Add an organization account', save: dialog.saving ? 'Adding…' : 'Add account' };
 }
 
-/** The request Save sends: a new account, or the changes to one. */
 export function requestOf(dialog: DialogState): {
   url: string;
   method: 'POST' | 'PATCH';
@@ -268,7 +246,6 @@ export function requestOf(dialog: DialogState): {
       };
 }
 
-/** Where the press to sign an account's service account in sends the browser. */
 export function signInHref(accountId: string): string {
   return `/api/admin/organization-accounts/${accountId}/authorize`;
 }
@@ -277,7 +254,6 @@ export function personLabel(person: Person): string {
   return person.displayName ?? person.email;
 }
 
-/** The line under an account's name: its product, its ceiling, and who it is open to. */
 export function accountLine(
   account: Account,
   people: readonly Person[],
@@ -291,7 +267,6 @@ export function accountLine(
   return `${product} · ${ceiling} · ${audience}`;
 }
 
-/** The accounts under the name of each product that has any, in the page's order. */
 export function accountsByProduct(
   state: State
 ): { product: OrganizationAccountProduct; label: string; accounts: Account[] }[] {
@@ -302,15 +277,10 @@ export function accountsByProduct(
   })).filter((group) => group.accounts.length > 0);
 }
 
-/** The account the admin is being asked about removing. */
 export function removalAsked(state: State): Account | null {
   return state.accounts.find((account) => account.id === state.removing) ?? null;
 }
 
-/**
- * What the page says when the product sent the admin back without
- * signing the service account in (`?problem=` from the callback).
- */
 export function problemText(problem: string | null): string | null {
   switch (problem) {
     case null:

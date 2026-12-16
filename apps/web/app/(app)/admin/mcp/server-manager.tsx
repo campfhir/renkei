@@ -1,16 +1,12 @@
 'use client';
 
 /**
- * The admin's list of MCP servers, with one inline form for creating or
- * editing. A server's tool prefix (`slug`) is fixed once created — chats
+ * invariant: a server's tool prefix (`slug`) is fixed once created: chats
  * remember tools by it and switches name it. Saving a different server URL,
- * sign-in mode or client ends everyone's connection; the form says so
- * before it is saved. "Check" runs discovery through the delegate and
- * reports what it found, without anyone's token.
+ * sign-in mode or client ends everyone's connection; the form says so before it
+ * is saved.
  *
- * What the form starts with, what Save sends and when it is off, and what
- * a row says are server-manager.model.ts's; this makes the calls and draws.
- * The picked picture's bytes stay here (a File is not state a reducer
+ * why: the picked picture's bytes stay here (a File is not state a reducer
  * holds) and go up after the server itself is saved.
  */
 
@@ -40,7 +36,7 @@ import {
 const inputClass = fieldClass('sm');
 const linkClass = 'text-blue-600 hover:underline dark:text-blue-400';
 
-/** Send the picked picture as the request's body; the server reads what it is from its bytes. */
+/** why: the picture goes as the raw request body; the server reads what it is from its bytes. */
 async function uploadIcon(serverId: string, file: File): Promise<string | null> {
   const response = await fetch(`/api/admin/mcp-servers/${serverId}/icon`, {
     method: 'PUT',
@@ -84,7 +80,8 @@ export default function ServerManager() {
       dispatch({ type: 'saveFailed', error: saveError ?? 'The server was not saved.' });
       return;
     }
-    // The server is saved; its picture is a second step on its own route.
+    // why: the server is saved by now; its picture is a second step on its own
+    // route.
     const step = iconStep(draft);
     const iconError =
       step === 'upload' && pickedFile.current
@@ -98,15 +95,13 @@ export default function ServerManager() {
       dispatch({ type: 'failed', error: `${data.server.name} was saved, but: ${iconError}` });
     }
     await load();
-    // A saved server is checked at once: that it is there, that its
-    // credential works, and that it lists tools.
+
     const toCheck = checkAfterSave(data.server);
     if (toCheck) await check(toCheck);
   };
 
-  // What is being checked right now, kept beside the state so that two
-  // presses in one tick, or a press during the check a save starts, do not
-  // both go out.
+  // why: kept beside the state so that two presses in one tick, or a press
+  // during the check a save starts, do not both go out.
   const checking = useRef(new Set<string>());
 
   const check = async (id: string) => {

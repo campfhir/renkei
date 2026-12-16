@@ -4,32 +4,22 @@ import type { ScopeGroup, ScopeOption } from '@/lib/scope-catalog';
 import { optionFinePrint, visibleScopeGroups } from './scope-picker.model';
 
 /**
- * Grouped, responsive scope checkboxes — the one rendering of a scope
- * catalog, shared by the admin forms (choosing the org ceiling) and the user
- * connect cards (narrowing within it).
+ * why: the two audiences see different fine print. An operator setting a
+ * ceiling gets the raw OAuth scopes and the tool names they cover, because
+ * that is what the decision turns on. Someone deciding whether to hand over
+ * their own mailbox gets neither: `Mail.Read` and `outlook_list_messages`
+ * are facts about our implementation, and showing them in place of "Read
+ * your email" makes the checkbox look like consent without informing it.
  *
- * The two audiences see different fine print, which is the point of the
- * `audience` prop. An operator setting a ceiling gets the raw OAuth scopes and
- * the tool names they cover, because that is what the decision turns on.
- * Someone deciding whether to hand over their own mailbox gets neither:
- * `Mail.Read` and `outlook_list_messages` are facts about our implementation,
- * and showing them in place of "Read your email" makes the checkbox look like
- * consent without informing it.
+ * invariant: each checkbox is a capability bundle; checked state is keyed
+ * by the option's id.
  *
- * Each checkbox is a capability bundle; checked state is keyed by the
- * option's id. `available` is
- * the ceiling: an option renders only when EVERY scope it needs is inside
- * it — a user must not even see a capability the org withheld, and an empty
- * group disappears with its options.
- *
- * Columns go 1 → 2 → 3 against the width of THIS picker, not the viewport,
- * which is the whole reason for the `@container` here. Viewport breakpoints
- * were actively wrong: the connectors page nests a picker inside a card
- * inside a page column, so on a 1440px screen `xl:grid-cols-3` split roughly
- * 290px of usable width three ways and rendered a checkbox label one word
- * per line. The container reads the space the picker actually has.
- *
- * What is offered and the fine print are scope-picker.model.ts's.
+ * why: columns go 1, 2, 3 against the width of this picker, not the
+ * viewport, which is the reason for the `@container` here. Viewport
+ * breakpoints were wrong: the connectors page nests a picker inside a card
+ * inside a page column, so on a 1440px screen `xl:grid-cols-3` split
+ * roughly 290px of usable width three ways and rendered a checkbox label
+ * one word per line.
  */
 export default function ScopePicker({
   groups,
@@ -43,9 +33,8 @@ export default function ScopePicker({
   options: ScopeOption[];
   checked: ReadonlySet<string>;
   onToggle: (optionId: string, on: boolean) => void;
-  /** Scopes the caller may choose from; omit for the full catalog. */
+  /** invariant: omitted, the full catalog is offered. */
   available?: readonly string[];
-  /** Who is reading. Defaults to the operator view. */
   audience?: 'admin' | 'user';
 }) {
   return (

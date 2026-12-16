@@ -1,14 +1,3 @@
-/**
- * Organization usage (usage-viewer.tsx): what the page holds, what each
- * press asks the server for, and what it derives from the report it shows.
- *
- * The page holds the report it last got, the chart's series and the top
- * users' "+ agents" toggle. A period button, the person picker, a name on
- * a board and the toggle each ask for a fresh report (`requestFor`); the
- * component runs it in a transition and dispatches what came back. The
- * series toggle is local: the chart redraws from the report it has.
- */
-
 import type { OrgUsageReport } from './actions';
 import {
   ORG_USAGE_PERIODS,
@@ -19,13 +8,12 @@ import {
   type UsagePeriod,
 } from './window';
 
-/** The chart's series (components/usage-chart.tsx's `UsageSeries`). */
 export type UsageSeriesKey = 'tokens' | 'runs' | 'tools';
 
 export interface UsageViewerState {
   report: OrgUsageReport;
   series: UsageSeriesKey;
-  /** The top users board counts agent tokens too. */
+
   includeAgents: boolean;
 }
 
@@ -49,7 +37,6 @@ export function reducer(state: UsageViewerState, action: UsageViewerAction): Usa
   }
 }
 
-/** What a press asks the server for: `getOrgUsageReport(periodKey, zone, includeAgents, subject)`. */
 export interface UsageRequest {
   periodKey: string;
   includeAgents: boolean;
@@ -61,10 +48,7 @@ export type UsageChange =
   | { kind: 'person'; subject: string | null }
   | { kind: 'includeAgents'; includeAgents: boolean };
 
-/**
- * The report a press asks for: what it changes, everything else as shown.
- * The picker's "Everyone" (an empty value) is no person at all.
- */
+/** invariant: the picker's "Everyone" is an empty value and means no person at all. */
 export function requestFor(state: UsageViewerState, change: UsageChange): UsageRequest {
   const current: UsageRequest = {
     periodKey: state.report.periodKey,
@@ -81,7 +65,6 @@ export function requestFor(state: UsageViewerState, change: UsageChange): UsageR
   }
 }
 
-/** The address that links to this view: the period, and the person when there is one. */
 export function addressFor(href: string, report: Pick<OrgUsageReport, 'periodKey' | 'subject'>) {
   const url = new URL(href);
   url.searchParams.set('period', report.periodKey);
@@ -90,7 +73,6 @@ export function addressFor(href: string, report: Pick<OrgUsageReport, 'periodKey
   return url.toString();
 }
 
-/** Signed out or not an operator: the page shows only why. */
 export function blocked(report: OrgUsageReport): { heading: string; message: string } | null {
   if (!report.forbidden && !report.signedOut) return null;
   return {
@@ -99,7 +81,6 @@ export function blocked(report: OrgUsageReport): { heading: string; message: str
   };
 }
 
-/** The period the report covers; one the buttons do not list is named by its length. */
 export function periodOf(report: Pick<OrgUsageReport, 'periodKey' | 'days'>): UsagePeriod {
   return (
     ORG_USAGE_PERIODS.find((candidate) => candidate.key === report.periodKey) ?? {
@@ -111,12 +92,10 @@ export function periodOf(report: Pick<OrgUsageReport, 'periodKey' | 'days'>): Us
   );
 }
 
-/** A day or less is counted by the hour. */
 export function isHourly(report: Pick<OrgUsageReport, 'days'>): boolean {
   return report.days <= 1;
 }
 
-/** The name the page uses for the person it is scoped to. */
 export function personName(report: Pick<OrgUsageReport, 'person' | 'subject'>): string {
   return report.person?.name ?? report.subject ?? '';
 }
@@ -129,7 +108,6 @@ export interface StatTile {
   hint?: string;
 }
 
-/** The four headline tiles. Scoped to a person, active users become their active days (or hours). */
 export function statTiles(report: OrgUsageReport): StatTile[] {
   const { tokens, activity } = report;
   const totalTokens = (['chat', 'spaces', 'codeSpaces', 'agents', 'images'] as const).reduce(
@@ -186,10 +164,8 @@ export function statTiles(report: OrgUsageReport): StatTile[] {
 }
 
 /**
- * The top users board: the top few, then — below a gap — the selected
- * person's own row when they rank outside them. Inside the top they are
- * simply highlighted. The gap shows only when ranks are actually skipped:
- * #6 straight after #5 needs none.
+ * invariant: the gap shows only when ranks are actually skipped: #6
+ * straight after #5 needs none.
  */
 export function topUsersBoard(report: Pick<OrgUsageReport, 'topUsers' | 'selectedUser'>): {
   rows: RankedUserRow[];
@@ -205,7 +181,6 @@ export function topUsersBoard(report: Pick<OrgUsageReport, 'topUsers' | 'selecte
   };
 }
 
-/** What the top users board says it counts, with the toggle and the person in view. */
 export function topUsersHint(state: UsageViewerState): string {
   const { report, includeAgents } = state;
   const counts = includeAgents
@@ -218,10 +193,9 @@ export function topUsersHint(state: UsageViewerState): string {
 }
 
 /**
- * The people the picker lists. It knows everyone who signed in; a subject
- * reached by link may not be among them (a grant or agent owner who never
- * did), so it is listed first rather than snapping the picker back to
- * "Everyone".
+ * why: the picker knows everyone who signed in, and a subject reached by
+ * link may not be among them (a grant or agent owner who never did). It is
+ * listed first rather than snapping the picker back to "Everyone".
  */
 export function pickerPeople(
   report: Pick<OrgUsageReport, 'people' | 'subject' | 'person'>
@@ -231,7 +205,6 @@ export function pickerPeople(
   return [{ subject, label: personName(report) }, ...people];
 }
 
-/** Each model's line on "Tokens by model": its tokens, its share of all of them, its calls. */
 export function modelLine(
   row: OrgUsageReport['byModel'][number],
   byModel: OrgUsageReport['byModel']

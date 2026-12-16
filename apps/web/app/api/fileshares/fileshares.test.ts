@@ -1,10 +1,9 @@
 /**
- * The file-share REST routes as thin proxies onto the fileshare worker.
- * Credential resolution itself is pinned in the package's service.test.ts
- * (the worker's authority); what these tests pin is the seam: session-
- * gated entry, faithful forwarding of the caller's subject and paths, and
- * the worker-error → HTTP mapping that keeps this surface answering
- * exactly like the MCP tools.
+ * why: credential resolution is pinned in the package's service.test.ts, the
+ * worker's authority. These tests pin the seam: session-gated entry, faithful
+ * forwarding of the caller's subject and paths, and the mapping from worker
+ * errors to HTTP that keeps this surface answering exactly like the MCP
+ * tools.
  */
 
 jest.mock('@/lib/session', () => ({

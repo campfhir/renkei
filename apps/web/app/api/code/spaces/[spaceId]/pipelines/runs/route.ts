@@ -1,10 +1,7 @@
 /**
- * Start a pipeline run from a code space's Pipelines page: on a branch
- * or tag, the ref's default pipeline or a named custom one (editors).
- * Stands on the same scope as the chat's bitbucket_trigger_pipeline —
- * a run spends build minutes and can deploy, so a grant narrowed to
- * reading pipelines cannot start one from here either. The run comes
- * back as the page lists runs.
+ * security: stands on the same scope as the chat's
+ * bitbucket_trigger_pipeline. A run spends build minutes and can deploy, so
+ * a grant narrowed to reading pipelines cannot start one from here either.
  */
 
 import type { NextRequest } from 'next/server';

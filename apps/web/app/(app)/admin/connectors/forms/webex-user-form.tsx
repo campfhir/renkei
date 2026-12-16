@@ -32,7 +32,7 @@ export function WebexUserForm({ origin }: { origin: string | null }) {
   const tools = useToolSetup('webex-user');
   const [clientId, setClientId] = useState('');
   const [clientSecret, setClientSecret] = useState('');
-  // Checked scopes, spark:kms excluded — it is always sent, never a choice.
+  // invariant: spark:kms is not in this set: it is always sent, never a choice.
   const [checkedIds, setCheckedIds] = useState<Set<string>>(
     () => new Set(WEBEX_USER_SCOPE_OPTIONS.map((option) => option.id))
   );
@@ -73,7 +73,8 @@ export function WebexUserForm({ origin }: { origin: string | null }) {
     const failure =
       (await putJson(url, {
         clientId: clientId.trim(),
-        // Blank means keep the stored secret — omit it from the payload.
+        // invariant: blank keeps the stored secret: the server leaves it alone when the
+        // field is omitted.
         ...(clientSecret.trim() ? { clientSecret: clientSecret.trim() } : {}),
         enabled,
         scopes,

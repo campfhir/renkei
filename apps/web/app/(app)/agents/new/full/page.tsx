@@ -1,10 +1,3 @@
-/**
- * A new bot with every setting on one page: the builder (instructions by
- * section, the tool picker, each kind of watch, guardrails, the model).
- * The short form at /agents/new is where "New bot" goes; this page is its
- * "Set up everything myself", and where the builder's tour starts.
- */
-
 import React from 'react';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -25,15 +18,15 @@ export default async function NewAgentFullPage({
     redirect(signInUrl(`/agents/new/full`));
   }
 
-  // `?organization=1` is an admin making a bot the organization owns: the
-  // builder then offers what the organization has (its connector
-  // accounts, its other bots), not what the admin has. Anybody else asking
-  // for it is making their own.
+  // security: `?organization=1` is an admin making a bot the organization owns:
+  // the builder then offers what the organization has (its connector accounts,
+  // its other bots), not what the admin has. Anybody else asking for it is
+  // making their own.
   const asked = (await searchParams).organization === '1';
   const organization = asked && (await isOrganizationAdmin(session.subject));
   const data = await loadBuilderData(organization ? ORGANIZATION_BOT_SUBJECT : session.subject);
 
-  // No width cap here: the builder manages its own two-column layout.
+  // why: no width cap here: the builder manages its own two-column layout.
   return (
     <div>
       <div className="mx-auto mb-6 lg:max-w-3xl">

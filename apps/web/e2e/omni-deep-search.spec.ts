@@ -1,16 +1,11 @@
 /**
- * The top-bar search reaching down to the element, in a browser: a setting
- * opens its page scrolled to the section that holds it; a connector opens
- * the connectors page with the words, which scrolls to its card or
- * searches the catalog for it; and an artifact is found by its digest
- * through the library's real search — the file written by a chat turn
- * whose (stand-in) model hands it over with a summary and keywords
- * (chat_write_file), as a chat's own model does.
+ * why: an artifact is found through the library's real search. Its file is
+ * written by a chat turn whose stand-in model hands it over with a summary
+ * and keywords (chat_write_file), as a chat's own model does.
  *
- * Which result a query finds and where it points (OnBase by its own name,
- * an organization setting only for an operator, the `?find=` a connector
- * carries, the sections and their order) is omni-search.model.test.ts's,
- * matched there by lib/app-index.ts's own matchPlaces.
+ * why: which result a query finds and where it points is
+ * omni-search.model.test.ts's, matched there by lib/app-index.ts's own
+ * matchPlaces.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -18,7 +13,7 @@ import { test, expect } from './fixtures';
 import { addStubModel, toolStep, removeModel, scripted } from './support/stub-model';
 import { askAndWait, createChat } from './support/code-host';
 
-// The stub model is staged by an operator.
+// why: the stub model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function search(page: import('@playwright/test').Page, text: string) {
@@ -50,9 +45,10 @@ test('a connector is found by a product inside it and opens its card or the cata
   await expect(option).toContainText('Connectors');
   await option.click();
   await expect(page).toHaveURL(/\/connectors\?find=sharepoint#connector-microsoft$/);
-  // A connector already on the page is scrolled to. One that is not is
-  // offered: by the card that connects it, or by the list searched for it.
-  // Where the organization offers this person nothing, the page says so.
+  // why: any of four pages is right. A connector already on the page is
+  // scrolled to. One that is not is offered, by the card that connects it or
+  // by the list searched for it. Where the organization offers this person
+  // nothing, the page says so.
   const main = page.getByRole('main');
   const card = page.locator('#connector-microsoft');
   const offer = main.getByRole('button', { name: 'Connect Outlook' });
@@ -78,7 +74,8 @@ test('an artifact is found by a keyword in its summary, and the row shows the su
     'Month-end ledger reconciliation: matches bank statements to posted journal entries.';
   const modelId = await addStubModel(page.request, `deep-search-${tag}`);
   try {
-    // The keyword is only in the digest, not in the file name.
+    // why: the keyword is only in the digest, not in the file name, so the
+    // result can only come from the digest.
     const write = {
       filename: `deep-search-close-workbook-${tag}.csv`,
       content: 'account,amount\n4000,120.50\n',

@@ -1,11 +1,6 @@
 /**
- * The file-share draft both share forms edit (share-config-fields.tsx,
- * used by share-list.tsx and [shareId]/share-config-form.tsx), with no
- * network or React: an empty draft, what a protocol switch changes, which
- * fields each protocol shows, what Create or Save sends, and the live
- * verdicts on a root path and an SFTP host-key fingerprint — the same
- * functions the server validates with, so the preview is honest. Tested in
- * share-config-fields.model.test.ts.
+ * why: the live verdicts on a root path and an SFTP host-key fingerprint come
+ * from the same functions the server validates with, so the preview is honest.
  */
 
 import {
@@ -25,11 +20,13 @@ export interface ShareDraft {
   rootPath: string;
   caseInsensitive: boolean;
   enabled: boolean;
-  /** SFTP: the server's SHA256 host-key fingerprint; empty records it on first connection. */
+  /**
+   * invariant: SFTP only. The server's SHA256 host-key fingerprint; empty
+   * records it on first connection.
+   */
   hostKeyFingerprint: string;
 }
 
-/** A new share: SMB at the root, matching case-insensitively as Windows does, on. */
 export function emptyDraft(): ShareDraft {
   return {
     name: '',
@@ -45,9 +42,9 @@ export function emptyDraft(): ShareDraft {
 }
 
 /**
- * A change to the draft. Switching protocol sets case matching to what
- * that kind of server does (SMB folds case, SFTP does not); the person can
- * still change it afterwards.
+ * vendor: an SMB server folds case and an SFTP server does not, so switching
+ * protocol sets case matching to match. The person can still change it
+ * afterwards.
  */
 export function editDraft(draft: ShareDraft, patch: Partial<ShareDraft>): ShareDraft {
   const next = { ...draft, ...patch };
@@ -57,7 +54,6 @@ export function editDraft(draft: ShareDraft, patch: Partial<ShareDraft>): ShareD
   return next;
 }
 
-/** Which fields a protocol shows: a share name for SMB, a host key for SFTP. */
 export function visibleFields(protocol: ShareProtocol): { shareName: boolean; hostKey: boolean } {
   return { shareName: protocol === 'smb', hostKey: protocol === 'sftp' };
 }
@@ -70,7 +66,6 @@ export function rootPathPlaceholder(protocol: ShareProtocol): string {
   return protocol === 'smb' ? '\\ or a subfolder' : '/srv/data';
 }
 
-/** What the admin routes accept. */
 export function draftPayload(draft: ShareDraft): Record<string, unknown> {
   return {
     name: draft.name,
@@ -81,17 +76,15 @@ export function draftPayload(draft: ShareDraft): Record<string, unknown> {
     rootPath: draft.rootPath,
     caseInsensitive: draft.caseInsensitive,
     enabled: draft.enabled,
-    // Only SFTP has a host key; an SMB share never sends one.
+    // invariant: only SFTP has a host key; an SMB share never sends one.
     hostKeyFingerprint: draft.protocol === 'sftp' ? draft.hostKeyFingerprint : null,
   };
 }
 
-/** Create needs a name and a host. */
 export function canCreate(draft: ShareDraft, busy: boolean): boolean {
   return !busy && Boolean(draft.name.trim()) && Boolean(draft.host.trim());
 }
 
-/** The live verdict on a pasted fingerprint, with the same function the server validates with. */
 export function hostKeyPreview(raw: string): { text: string; error: boolean } {
   const normalized = normalizeHostKeyFingerprint(raw);
   if (normalized === undefined) {
@@ -109,7 +102,6 @@ export function hostKeyPreview(raw: string): { text: string; error: boolean } {
   };
 }
 
-/** The live translation the server will apply to the root path. */
 export function pathPreview(raw: string): { text: string; error: boolean } {
   const normalized = normalizePath(windowsToUnix(raw || '/'));
   if (!normalized.ok)

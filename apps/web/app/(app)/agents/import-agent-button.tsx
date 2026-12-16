@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * "Import" beside "New bot", a quiet second way in: paste a document
- * exported by a bot page's "Copy as Markdown" and get it back as a NEW bot
- * that is off — the definition block does the round trip, the server
- * re-validates through the same save path as every other create.
+ * invariant: an import comes back as a new bot that is off. The definition
+ * block does the round trip, and the server re-validates through the same save
+ * path as every other create.
  */
 
 import { useState } from 'react';

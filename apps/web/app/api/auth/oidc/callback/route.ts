@@ -39,7 +39,7 @@ function decodeJWT(token: string): DecodedToken | null {
     const parts = token.split('.');
     if (parts.length !== 3) return null;
 
-    // JWT segments are base64url, not base64: decoding as plain base64
+    // vendor: JWT segments are base64url, not base64. Decoding as plain base64
     // mishandles the '-' and '_' characters.
     const decoded = Buffer.from(parts[1], 'base64url').toString('utf-8');
     return JSON.parse(decoded);
@@ -74,28 +74,25 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Missing code or state' }, { status: 400 });
   }
 
-  // The person signing in, once the id_token names them — for every line
-  // from then on, the catch-all included.
+  // invariant: null until the id_token names the person signing in. Every log
+  // line from then on carries them, the catch-all included.
   let signingIn: ActorFields | null = null;
   try {
-    // Look up pending OIDC state
     const pendingSignIn = await pendingSignins.findByState(state);
 
     if (!pendingSignIn) {
       return NextResponse.json({ error: 'Invalid or expired state' }, { status: 400 });
     }
 
-    // Verify state is not expired
     if (pendingSignIn.expiresAt < new Date()) {
       await pendingSignins.deleteByState(state);
       return NextResponse.json({ error: 'State expired' }, { status: 400 });
     }
 
-    // CSRF / session-fixation defense: the state must match the cookie the login
-    // route set in THIS browser. A state+code pair captured elsewhere and
-    // replayed into a victim's browser carries no matching cookie, so it is
-    // rejected here before any session is minted. The cookie is cleared on the
-    // response below regardless of outcome.
+    // security: the state must match the cookie the login route set in this
+    // browser. A state+code pair captured elsewhere and replayed into a victim's
+    // browser carries no matching cookie, so it is rejected here before any
+    // session is minted.
     const stateCookie = request.cookies.get('oidc_state')?.value;
     if (!stateCookie || stateCookie !== state) {
       await pendingSignins.deleteByState(state);
@@ -108,7 +105,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return response;
     }
 
-    // Get OIDC config
     const oidcResult = await getTenantOidc();
     if (!oidcResult.ok) {
       logger.error(
@@ -125,15 +121,14 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'OIDC not configured' }, { status: 400 });
     }
 
-    // Fetch OIDC discovery document to get the token endpoint
     const discoveryUrl = oidcDiscoveryUrl(oidc.issuer);
     let tokenEndpoint: string;
 
     console.log(`[OIDC] Fetching discovery from: ${discoveryUrl}`);
 
     try {
-      // SSRF-guarded like the login route: constrain the issuer-derived fetch
-      // to a public https target.
+      // security: SSRF-guarded like the login route. The issuer-derived fetch is
+      // held to a public https target.
       const discoveryResponse = await safeFetch(discoveryUrl);
       if (discoveryResponse.ok) {
         const discovery = await discoveryResponse.json();
@@ -143,8 +138,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         console.log(
           `[OIDC] Discovery failed with status ${discoveryResponse.status}, using Azure AD fallback`
         );
-        // For Azure AD specifically, use the OAuth2 v2.0 endpoint
-        // Strip trailing /v2.0 from issuer if present to avoid duplication
+        // vendor: Azure AD's v2.0 token endpoint. An issuer that already ends in
+        // /v2.0 would otherwise repeat the segment.
         const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
         tokenEndpoint = `${baseIssuer}/oauth2/v2.0/token`;
       }
@@ -158,13 +153,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      // Fallback to Azure AD OAuth2 v2.0 endpoint
-      // Strip trailing /v2.0 from issuer if present to avoid duplication
+      // vendor: Azure AD's v2.0 token endpoint. An issuer that already ends in
+      // /v2.0 would otherwise repeat the segment.
       const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
       tokenEndpoint = `${baseIssuer}/oauth2/v2.0/token`;
     }
 
-    // Exchange code for token
     const originResult = await getOrigin(request);
     if (!originResult.ok) {
       logger.error(
@@ -178,10 +172,10 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
     const origin = originResult.val;
 
-    // The token endpoint comes from the discovery document (or the issuer
-    // fallback) and this request carries the client secret, so it is
-    // SSRF-guarded too: the secret must not be POSTed to an internal address a
-    // hostile discovery document named.
+    // security: this request carries the client secret, and the token endpoint
+    // comes from the discovery document (or the issuer fallback). The secret
+    // must not be POSTed to an internal address a hostile discovery document
+    // named.
     try {
       await assertPublicHttpsUrl(tokenEndpoint);
     } catch (tokenUrlError) {
@@ -199,9 +193,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       throw tokenUrlError;
     }
 
-    // safeFetch, not fetch: a redirect from the token endpoint is re-checked
-    // and the socket is dialled at the address the guard verified, so the
-    // secret cannot be sent on to an internal host either way.
+    // security: safeFetch, not fetch. A redirect from the token endpoint is
+    // re-checked and the socket is dialled at the address the guard verified, so
+    // the secret cannot be sent on to an internal host either way.
     let tokenResponse: Response;
     try {
       tokenResponse = await safeFetch(tokenEndpoint, {
@@ -249,9 +243,9 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return NextResponse.json({ error: 'Invalid token response' }, { status: 400 });
     }
 
-    // The id_token is the only trustworthy source of the user's identity here.
-    // Without it we cannot say who this session belongs to, and a session with
-    // no subject would put us back to acting as an arbitrary account.
+    // security: the id_token is the only trustworthy source of the user's
+    // identity here. Without it we cannot say who this session belongs to, and a
+    // session with no subject would put us back to acting as an arbitrary account.
     const decoded = tokenData.id_token ? decodeJWT(tokenData.id_token) : null;
     const subject = typeof decoded?.sub === 'string' ? decoded.sub : null;
 
@@ -265,8 +259,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
-    // `org:` is how the app names what the organization itself holds (a
-    // service account's grant). No person may arrive under such a name.
+    // security: `org:` is how the app names what the organization itself holds
+    // (a service account's grant). No person may arrive under such a name.
     if (isOrganizationSubject(subject)) {
       logger.error(
         "the IdP's id_token named a subject in the form the app keeps for the organization's own accounts, so nobody was signed in; the browser saw an error",
@@ -277,8 +271,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         { status: 400 }
       );
     }
-    // Named from the claims as presented — the identity row does not exist
-    // yet — so every line from here reads as a person, not a subject.
+    // why: named from the claims as presented, because the identity row does
+    // not exist yet. Every line from here reads as a person, not a subject.
     signingIn = actorFields(
       actorFrom(
         subject,
@@ -288,11 +282,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     );
     const actor = signingIn;
 
-    // Validate the id_token's claims. The token is fetched over the TLS
-    // back-channel directly from the token endpoint, so signature verification
-    // is defense-in-depth (RFC 8725 permits omitting it for back-channel
-    // tokens); nonce, aud, iss, and exp are checked here because they catch
-    // replay and token-substitution that the back-channel alone does not.
+    // security: the token is fetched over the TLS back-channel directly from the
+    // token endpoint, so signature verification is defense-in-depth (RFC 8725
+    // permits omitting it for back-channel tokens). Nonce, aud, iss and exp are
+    // checked here because they catch replay and token substitution that the
+    // back-channel alone does not.
     const claimError = verifyIdTokenClaims(decoded, {
       issuer: oidc.issuer,
       clientId: oidc.clientId,
@@ -310,13 +304,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       return response;
     }
 
-    // Decode and mint standardized renkei roles from IDP claims
     const userRoles = new Set<string>();
     {
       if (decoded && oidc.roleClaim) {
         const idpClaim = decoded[oidc.roleClaim];
 
-        // Handle both single value string and array of values
         const idpValues = Array.isArray(idpClaim) ? idpClaim : idpClaim ? [idpClaim] : [];
 
         for (const value of idpValues) {
@@ -328,7 +320,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           }
         }
 
-        // Require user to have at least one renkei role
         if (userRoles.size === 0) {
           logger.warn(
             '{actor} was refused sign-in: no authorized role in IdP claim {roleClaim} ({claim})',
@@ -344,27 +335,29 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    // Recorded only now, after the role check: a sign-in refused above
-    // leaves no identity behind for an email lookup to find.
-    // Record the identity spine entry (subject → email, plus the groups
-    // claim for connector audiences) while the id_token is in hand — the
-    // only moment the mapping is trustworthy. Non-fatal: a failed upsert
-    // must not break sign-in, and everything downstream that needs the
-    // email fails closed without it. No extra scope is requested for
-    // groups: it is not a standard OIDC scope, and IdPs emit the claim per
-    // app registration (Entra) or claim mapping (Okta, Keycloak).
+    // security: recorded only now, after the role check. A sign-in refused
+    // above leaves no identity behind for an email lookup to find.
     //
-    // Groups are never assumed. With no groups claim configured the person
-    // is in no groups; a token that omits the configured claim puts them
+    // why: the id_token in hand is the only moment the subject-to-email mapping
+    // (and the groups claim for connector audiences) is trustworthy. A failed
+    // upsert must not break sign-in, and everything downstream that needs the
+    // email fails closed without it.
+    //
+    // vendor: groups is not a standard OIDC scope, so no extra scope is
+    // requested. IdPs emit the claim per app registration (Entra) or claim
+    // mapping (Okta, Keycloak).
+    //
+    // invariant: groups are never assumed. With no groups claim configured the
+    // person is in no groups; a token that omits the configured claim puts them
     // in none; and a token whose claims cannot be read forgets the groups
-    // recorded at their last sign-in. An audience-scoped connector is open
-    // only to someone whose current token names one of its groups.
+    // recorded at their last sign-in. An audience-scoped connector is open only
+    // to someone whose current token names one of its groups.
     const groupsClaim = oidc.groupsClaim || null;
     const identityClaims = decoded ? identityClaimsFromIdToken(decoded, groupsClaim) : null;
     if (decoded && groupsClaim && hasGroupsOverage(decoded, groupsClaim)) {
-      // Entra omits the claim past ~200 groups and points at Graph instead.
-      // Renkei does not follow the pointer, so this person has no groups on
-      // record and every audience-scoped connector is closed to them.
+      // vendor: Entra omits the claim past ~200 groups and points at Graph
+      // instead. Renkei does not follow the pointer, so this person has no groups
+      // on record and every audience-scoped connector is closed to them.
       logger.warn(
         '{actor} is signing in with an id_token that omits the groups claim (groups overage); they are recorded in no groups and audience rules fail closed for them',
         { component: 'auth/oidc', ...actor, groupsClaim }
@@ -402,20 +395,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       }
     }
 
-    // Delete used state token
     await pendingSignins.deleteByState(state);
 
-    // Get redirect target from cookie; without one, land on the home page.
     const redirect = safeReturnPath(request.cookies.get('oidc_redirect')?.value) ?? '/';
 
-    // Create a server-side session. Subject and roles are stored in the database
-    // and never sent to the client; the cookie holds only an opaque id. Previously
-    // roles rode in a non-httpOnly unsigned cookie, which anyone could rewrite.
+    // security: subject and roles are stored in the database and never sent to
+    // the client; the cookie holds only an opaque id. Roles once rode in a
+    // non-httpOnly unsigned cookie, which anyone could rewrite.
     //
-    // The session's lifetime is SESSION_TTL_SECONDS, not the IdP access token's
-    // `expires_in` — that token is never used again after this exchange, and
-    // tying our own session to its (often hour-long) lifetime made every
-    // sign-in expire far sooner than anyone signing in expects.
+    // why: the session's lifetime is SESSION_TTL_SECONDS, not the IdP access
+    // token's `expires_in`. That token is never used again after this exchange,
+    // and tying our session to its (often hour-long) lifetime made every sign-in
+    // expire far sooner than anyone signing in expects.
     const sessionResult = await createSession(subject, Array.from(userRoles), SESSION_TTL_SECONDS);
     if (!sessionResult.ok) {
       logger.error(
@@ -445,11 +436,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       sessionCookieOptions(SESSION_TTL_SECONDS)
     );
 
-    // Retire the forgeable cookies from the previous scheme.
+    // why: retires the forgeable cookies from the previous scheme.
     response.cookies.delete('oidc_token');
     response.cookies.delete('oidc_roles');
     response.cookies.delete('oidc_redirect');
-    // The one-time CSRF binding cookie has done its job.
+    // why: the one-time CSRF binding cookie has done its job.
     response.cookies.delete('oidc_state');
 
     return response;

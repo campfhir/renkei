@@ -8,7 +8,6 @@ import { extractStatusLabel, sizeOf } from './composer.model';
 import { buttonClass, iconButtonClass } from '@renkei/ui';
 import Modal from '@/components/modal';
 
-/** Every file attached to the message being written, when there are too many for chips. */
 export default function AttachmentListModal({
   attachments,
   onRemove,

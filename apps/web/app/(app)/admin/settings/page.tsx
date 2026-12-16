@@ -8,13 +8,10 @@ import { SETTINGS_GROUPS, settingsGroupHref } from '../admin-nav.model';
 import { cardClass } from '@renkei/ui';
 
 /**
- * The org's operating settings — everything adjustable that has no more
- * specific home — as its groups, each a page of its own
- * (settings/[group]/page.tsx). Connector switches live on Connector
- * setup, redaction on Sensitive data, run retention on Agent oversight;
- * Settings owns the rest (read-only mode, agent guardrails, token
- * lifetimes, request limits) and says where the others went instead of
- * duplicating them.
+ * why: Settings holds what has no more specific home (read-only mode, agent
+ * guardrails, token lifetimes, request limits). Connector switches live on
+ * Connector setup, redaction on Sensitive data, run retention on Agent
+ * oversight, and this page says where those went instead of duplicating them.
  */
 export default async function SettingsPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

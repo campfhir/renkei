@@ -1,15 +1,9 @@
 /**
- * One language server session, from the editor's side.
+ * security: the worker, not this route, checks each message from the
+ * editor: no lifecycle methods, no file outside the checkout.
  *
- * POST: one JSON-RPC message from the editor to the server (the body is
- * the message; the worker checks it — no lifecycle methods, no file
- * outside the checkout — and answers 202). GET: the server's messages
- * to the editor as a `text/event-stream`, the worker's own stream
- * relayed byte for byte, ended when the browser goes. DELETE: shut the
- * server down.
- *
- * `runtime = 'nodejs'`: a stream held open for as long as the editor is,
- * which the edge runtime's budget is not built for.
+ * why: `runtime = 'nodejs'` because the stream is held open for as long as
+ * the editor is, which the edge runtime's budget is not built for.
  */
 
 import type { NextRequest } from 'next/server';
@@ -74,8 +68,8 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   if (!isUuid(sessionId)) return jsonError(404, 'not-found', 'No such session.');
   const ready = await codeSpaceContext(request, spaceId);
   if (!ready.ok) return ready.response;
-  // The worker's stream ends when this request does: the browser closing
-  // the EventSource aborts the relay, which aborts the upstream.
+  // why: the browser closing the EventSource aborts the relay, which aborts
+  // the upstream, so the worker's stream ends when this request does.
   const controller = new AbortController();
   request.signal.addEventListener('abort', () => controller.abort());
   const events = await sbLspEvents(

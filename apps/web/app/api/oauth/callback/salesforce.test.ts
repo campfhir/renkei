@@ -1,14 +1,3 @@
-/**
- * The Salesforce branch of the shared connect callback: the code is traded
- * with the PKCE verifier the authorize step stored, at the token endpoint of
- * the connector (org) the flow was started for; a token minted for any org
- * but that connector's is refused before anything is stored, and the grant
- * is keyed `<orgId>/<userId>` (a sandbox keeps production's user ids) with
- * the connector's key on its metadata. An earlier connection to the same
- * connector as someone else is revoked.
- * Nothing here reaches Salesforce or the delegate: both are stubbed.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@renkei/queue', () => ({ webhookEventsQueue: () => ({ producer: {} }) }));
 jest.mock('@renkei/delegate-client', () => ({
@@ -193,7 +182,7 @@ describe('GET /api/oauth/callback — Salesforce', () => {
 
   it('refuses a token from another org and stores nothing', async () => {
     await stubStore('the-verifier');
-    // Production's token on the UAT connector's flow: the wrong org.
+    // why: production's token on the UAT connector's flow is the wrong org.
     const { commit } = stubDelegate('https://acme.my.salesforce.com');
 
     const response = await GET(callback());

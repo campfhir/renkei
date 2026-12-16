@@ -4,11 +4,9 @@ import { addStubModel, removeModel } from '../support/stub-model';
 import { agentOf, field, send, type CrawlPage, type CrawlStage } from './types';
 
 /**
- * The agent pages: one agent of the crawl's person, made through the
- * builder's route, and — for the pages that show runs — one run of it,
- * started the way "Check for work now" starts one and carried out by the agents
- * worker the suite's server runs in-process, on the stand-in model (staged
- * on the roster, tagged, and removed again afterwards).
+ * why: the pages that show runs need a finished one. It is carried out by the
+ * agents worker the suite's server runs in-process, on the stand-in model
+ * (staged on the roster, tagged, and removed again afterwards).
  */
 
 async function agentWithRun(stage: CrawlStage): Promise<{ agentId: string; runId: string }> {
@@ -17,7 +15,7 @@ async function agentWithRun(stage: CrawlStage): Promise<{ agentId: string; runId
   cleanup(() => removeModel(api, modelId));
   const agentId = await agentOf(api, `Crawl bot ${tag}`, { llmModelId: modelId });
   const runId = field(await send(api, 'post', `/api/agents/${agentId}/invoke`, {}), 'runId');
-  // The run is the worker's: wait until its page reads it finished.
+  // why: the run is the worker's, so wait until its page reads it finished.
   await expect
     .poll(async () => (await api.get(`/agents/${agentId}/runs/${runId}`)).text(), {
       timeout: 30_000,
@@ -27,7 +25,6 @@ async function agentWithRun(stage: CrawlStage): Promise<{ agentId: string; runId
 }
 
 export const agentsPages: CrawlPage[] = [
-  // "New bot": the short form, and the builder with every setting behind its link.
   { path: '/agents/new', expectText: 'Add to my team' },
   { path: '/agents/new/full', expectText: 'New bot — all the settings' },
   {

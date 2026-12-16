@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * Reports what the page itself never caught (an uncaught exception, a
- * rejected promise nobody awaited) through the client logger, so it reaches
- * the person's Activity view instead of only the browser console. Mounted
- * once in the app shell; renders nothing.
+ * why: so what the page itself never caught (an uncaught exception, a rejected
+ * promise nobody awaited) reaches the person's Activity view instead of only
+ * the browser console.
  */
 
 import { useEffect } from 'react';

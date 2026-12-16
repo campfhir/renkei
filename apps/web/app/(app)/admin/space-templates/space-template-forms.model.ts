@@ -1,13 +1,3 @@
-/**
- * The space-template catalog's admin form (space-template-forms.tsx):
- * the templates as last loaded, the one draft serving create and edit,
- * and what is in flight.
- *
- * The component makes the calls and dispatches their answers; when Save
- * is allowed, what it sends, and what a delete does to an open draft are
- * here, tested in space-template-forms.model.test.ts.
- */
-
 export interface TemplateRow {
   id: string;
   name: string;
@@ -16,7 +6,7 @@ export interface TemplateRow {
 }
 
 export interface Draft {
-  /** null for a new template. */
+  /** invariant: null for a new template. */
   id: string | null;
   name: string;
   description: string;
@@ -77,7 +67,7 @@ export function templatesReducer(state: TemplatesState, action: TemplatesAction)
     case 'saved':
       return { ...state, busy: false, draft: null };
     case 'removed':
-      // A draft editing what was just deleted would save it back.
+      // why: a draft editing what was just deleted would save it back.
       return {
         ...state,
         busy: false,
@@ -88,13 +78,12 @@ export function templatesReducer(state: TemplatesState, action: TemplatesAction)
   }
 }
 
-/** Save needs a name and instructions, and nothing else in flight. */
 export function canSave(state: TemplatesState): boolean {
   const draft = state.draft;
   return !state.busy && !!draft && !!draft.name.trim() && !!draft.instructions.trim();
 }
 
-/** What Save sends: a POST for a new template, a PUT for an edit; null when it may not. */
+/** invariant: null when Save is not allowed. */
 export function saveRequest(state: TemplatesState): {
   method: 'POST' | 'PUT';
   url: string;

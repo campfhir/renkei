@@ -1,17 +1,18 @@
 'use client';
 
 /**
- * The agent's knowledge notes — reference material every run loads into
- * context ("Your knowledge notes"). The owner curates them here; an agent
- * can add one deliberately with agent_knowledge_write, and those appear in
- * the same list marked as agent-written. (knowledge_create_note does NOT
- * land here: it writes an ORG note, and an agent using it was silently
- * growing its own prompt — see AGENT_NOTE_SCOPE.)
+ * invariant: knowledge notes are reference material every run loads into
+ * context ("Your knowledge notes"). An agent can add one deliberately with
+ * agent_knowledge_write, and those appear in the same list marked as
+ * agent-written.
  *
- * The rule-forms shape: a list plus one draft form for create and edit,
- * with a selection for deleting several at once — an agent that has been
- * writing its own notes for a while accumulates more than anyone wants to
- * remove one at a time.
+ * why: knowledge_create_note does NOT land here: it writes an ORG note, and
+ * an agent using it was silently growing its own prompt (see
+ * AGENT_NOTE_SCOPE).
+ *
+ * why: there is a selection for deleting several at once because an agent
+ * that has been writing its own notes for a while accumulates more than
+ * anyone wants to remove one at a time.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -64,7 +65,6 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
     await load();
   };
 
-  /** Delete the selection, or everything when `all`. */
   const removeMany = async (all: boolean) => {
     const removal = bulkRemoval(state, all);
     dispatch({ type: 'sent' });
@@ -111,7 +111,7 @@ export default function KnowledgePanel({ agentId }: { agentId: string }) {
             <input
               type="checkbox"
               checked={box.checked}
-              // Indeterminate is the honest state for a partial selection and
+              // vendor: indeterminate is the honest state for a partial selection and
               // cannot be expressed as `checked`.
               ref={(input) => {
                 if (input) input.indeterminate = box.indeterminate;

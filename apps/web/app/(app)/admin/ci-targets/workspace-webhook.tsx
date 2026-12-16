@@ -17,13 +17,6 @@ import {
   type WorkspaceWebhook as Webhook,
 } from './workspace-webhook.model';
 
-/**
- * The pull request webhook of one Bitbucket workspace, under that
- * workspace's service account: a line saying where it stands, and a
- * dialog showing the registration — where it delivers, what it asks
- * Bitbucket for, what Bitbucket has — with the press that registers it.
- * What it says and offers is workspace-webhook.model.ts.
- */
 export function WorkspaceWebhook({ workspace }: { workspace: string }) {
   const [state, dispatch] = useReducer(workspaceWebhookReducer, initialWorkspaceWebhook);
   const url = `/api/admin/ci-accounts/bitbucket/webhook?workspace=${encodeURIComponent(workspace)}`;

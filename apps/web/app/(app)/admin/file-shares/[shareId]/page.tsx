@@ -6,8 +6,7 @@ import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import ShareConfigForm from './share-config-form';
 
 /**
- * One share's management page: connection details, nothing else. There is
- * deliberately no access management here — every person connects the share
+ * why: no access management here on purpose. Every person connects the share
  * with their own credentials on the connectors page, and the file server
  * decides what that account may do.
  */

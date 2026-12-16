@@ -1,11 +1,5 @@
 'use client';
 
-/**
- * The dialog that says what one of a project's SharePoint files is
- * about. What it starts from and what Save sends is
- * file-details-form.model.ts's.
- */
-
 import { useReducer } from 'react';
 import { Button, Field, Input, Notice, Textarea } from '@renkei/ui';
 import Modal from '@/components/modal';
@@ -24,7 +18,7 @@ export default function FileDetailsForm({
   projectId: string;
   file: ProjectFileView;
   busy: boolean;
-  /** Why the last save was not taken; null when nothing was refused. */
+  /** invariant: why the last save was not taken; null when nothing was refused. */
   refusal: string | null;
   onSave: (call: Call) => void;
   onClose: () => void;

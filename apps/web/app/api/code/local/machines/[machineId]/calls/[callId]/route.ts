@@ -1,9 +1,7 @@
 /**
- * The machine's answer to a call it was handed
- * (`…/spaces/[spaceId]/machine`): the text the model reads, and
- * whether it is an error. Only the person whose machine it is answers,
- * and a call answers once; one given up meanwhile (Stop, its time ran
- * out) is 409, and the CLI drops what it had.
+ * invariant: only the person whose machine it is answers, and a call
+ * answers once. One given up meanwhile (Stop, its time ran out) is 409, and
+ * the CLI drops what it had.
  */
 
 import type { NextRequest } from 'next/server';
@@ -14,7 +12,7 @@ import { chatRequestContext, jsonError, readJsonBody } from '@/lib/chat/route-su
 import { answerMachineCall, callCipher } from '@/lib/code/local/machine';
 import { isUuid } from '@/lib/uuid';
 
-/** A tool's answer is bounded by the tool on the machine; this is the wall behind it. */
+/** why: a tool's answer is bounded by the tool on the machine; this is the wall behind it. */
 const TEXT_MAX_CHARS = 400_000;
 
 export async function POST(

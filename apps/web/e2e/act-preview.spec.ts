@@ -1,31 +1,25 @@
 /**
- * The act-preview card (lib/mcp-widgets/src/act-preview.ts, act-render.ts):
- * the preview every act tool without a hand-written one draws in chat, one
- * layout per kind of act (act-card.ts).
+ * why: all of it is real. The person connects each vendor through its Connect
+ * link (the suite's fake OAuth), and a chat turn on the stand-in model calls
+ * the previews, which write nothing. A few read the names behind the ids they
+ * carry (an Outlook message's subject, a OneNote section's, a Confluence page's
+ * title) from the vendor, here the sandbox stub (e2e/sandbox-stub.mjs), so
+ * every card is the app's own builder's, and the real widget route serves the
+ * built bundle. Only the confirm button's `tools/call` is answered at the
+ * browser edge, since for real it would reach Jira; the note and the model's
+ * reply after it are real.
  *
- * All of it real: the person connects each vendor through its Connect
- * link (the suite's fake OAuth), a chat turn on the stand-in model
- * calls the previews — which write nothing; a few read the names behind
- * the ids they carry (an Outlook message's subject, a OneNote section's,
- * a Confluence page's title) from the vendor, here the sandbox stub
- * (e2e/sandbox-stub.mjs), so every card is the app's own builder's — and
- * the real widget route serves the built bundle. Only the confirm button's
- * `tools/call` is answered at the browser edge, since for real it would
- * reach Jira; the note and the model's reply after it are real.
- *
- * The card's rules — which words are a box and which read-only, what the
- * twin is sent (the person's words over the model's, an emptied box
- * keeping the model's), the receipt after confirm or cancel, a refused
- * confirm, and the line the model is told — are act-preview.model.ts's,
- * tested in lib/mcp-widgets/src/act-preview.model.test.ts. This spec keeps
- * what only a browser shows:
- *  - one press through: the comment card renders in its iframe, a rewrite
- *    and Post comment reach the route as the `_confirm` twin's call, the
- *    receipt is drawn and the decision opens a turn the model answers,
- *    with what the confirm tool answered in the model's hands and off the
- *    page (model-context.model.ts has the rule);
- *  - every kind of card draws (a gallery of one card per layout, a
- *    screenshot in a review run) and none overflows a phone-width viewport.
+ * why: the card's rules (which words are a box and which read-only, what the
+ * twin is sent, the receipt after confirm or cancel, a refused confirm, and the
+ * line the model is told) are act-preview.model.ts's, tested in
+ * lib/mcp-widgets/src/act-preview.model.test.ts. This spec keeps what only a
+ * browser shows. One press through: the comment card renders in its iframe, a
+ * rewrite and Post comment reach the route as the `_confirm` twin's call, the
+ * receipt is drawn and the decision opens a turn the model answers, with what
+ * the confirm tool answered in the model's hands and off the page
+ * (model-context.model.ts has the rule). And every kind of card draws (one
+ * layout per kind of act, act-card.ts) and none overflows a phone-width
+ * viewport.
  */
 
 import { randomUUID } from 'node:crypto';
@@ -51,12 +45,11 @@ const MOBILE_VIEWPORT = { width: 390, height: 844 };
 const COLD = { timeout: 30_000 };
 const RESULTS = path.join(import.meta.dirname, '..', 'test-results');
 
-// Staging the stand-in model on the roster is an operator's.
+// why: staging the stand-in model on the roster is an operator's.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 const COMMENT_INPUT = { issueKey: 'PROJ-12', comment: 'Looks good to me — shipping Friday.' };
 
-/** One preview the model calls, and how its card is headed. */
 interface GalleryCard {
   tool: string;
   input: Record<string, unknown>;
@@ -64,7 +57,6 @@ interface GalleryCard {
   title: string;
 }
 
-/** One card per layout, for the gallery. */
 const GALLERY: GalleryCard[] = [
   {
     tool: 'jira_add_comment_preview',
@@ -119,7 +111,7 @@ const GALLERY: GalleryCard[] = [
     tool: 'confluence_update_page_preview',
     input: { pageId: '98765', markdown: '# Handbook\n\nThe 2026 edition.', title: 'Handbook 2026' },
     verb: 'Edit',
-    // The page's title is read from Confluence (the sandbox stub's page 98765).
+    // why: the page's title is read from Confluence (the sandbox stub's page 98765).
     title: 'Edit the page “Team handbook” — new title “Handbook 2026”',
   },
   {
@@ -172,7 +164,7 @@ const GALLERY: GalleryCard[] = [
     tool: 'outlook_move_message_preview',
     input: { messageId: 'AAMk', destinationFolder: 'archive' },
     verb: 'Move',
-    // The message's subject is read from Graph (the sandbox stub's message AAMk).
+    // why: the message's subject is read from Graph (the sandbox stub's message AAMk).
     title: 'Move “Q3 invoices” to Archive',
   },
   {
@@ -196,10 +188,8 @@ const GALLERY: GalleryCard[] = [
 ];
 
 /**
- * The comment card as a person meets it: Jira connected (the suite's
- * fake OAuth), and a real turn whose model calls
- * jira_add_comment_preview — a preview writes nothing and reaches no
- * vendor, so its card is the app's own builder's.
+ * why: a preview writes nothing and reaches no vendor, so its card is the app's
+ * own builder's.
  */
 async function openCommentChat(
   page: Page,
@@ -225,11 +215,6 @@ async function openCommentChat(
   return { modelId, title };
 }
 
-/**
- * Every vendor the gallery's cards act on, connected for the person the
- * way their Connect links do it (the suite's fake OAuth), and one
- * real turn whose model calls each preview: their cards are the builders'.
- */
 async function openGalleryChat(
   page: Page,
   request: APIRequestContext,
@@ -294,7 +279,7 @@ async function openGalleryChat(
     modelId,
     { allow: true, timeout: 120_000 }
   );
-  // Every preview answered with its card, none refused.
+
   const refused = view.messages
     .flatMap((message) => message.blocks)
     .filter((block) => JSON.stringify(block).includes('"isError":true'));
@@ -316,7 +301,7 @@ function noteLine(page: Page, text: string) {
 }
 
 /**
- * The host iframe (widget-card.tsx) sizes itself from `size-changed`
+ * why: the host iframe (widget-card.tsx) sizes itself from `size-changed`
  * messages the card posts after it renders, with its own 120ms CSS
  * transition on top — a check inside the iframe's own document (anything
  * through `frameLocator`) can be satisfied well before that outer element
@@ -337,7 +322,7 @@ async function waitForCardHeightBelow(page: Page, maxHeight: number): Promise<vo
   await expect.poll(() => cardHeight(page), COLD).toBeLessThan(maxHeight);
 }
 
-/** In the confirm tool's answer, past the line the receipt shows. */
+/** invariant: in the confirm tool's answer, past the line the receipt shows. */
 const COMMENT_ID_LINE = 'Comment id 10042 on PROJ-12.';
 
 test('a comment card shows the comment, takes the person’s rewrite, and confirms THEIR words', async ({
@@ -353,7 +338,7 @@ test('a comment card shows the comment, takes the person’s rewrite, and confir
       await route.fulfill({
         json: {
           result: {
-            // What Jira answered: the line the receipt shows, and an id
+            // why: what Jira answered: the line the receipt shows, and an id
             // only the model has a use for.
             content: [
               { type: 'text', text: 'Commented on PROJ-12.' },
@@ -372,7 +357,7 @@ test('a comment card shows the comment, takes the person’s rewrite, and confir
     await expect(frame.locator('.card-title')).toHaveText('Comment on PROJ-12');
     await expect(frame.locator('.a-verb')).toHaveText('Comment');
     await expect(frame.locator('.a-ref-label')).toHaveText('PROJ-12');
-    // It is a comment bubble on the issue, not a list of arguments.
+    // why: it is a comment bubble on the issue, not a list of arguments.
     await expect(frame.getByText('You will post')).toBeVisible();
     const box = frame.getByLabel('Comment');
     await expect(box).toHaveValue(COMMENT_INPUT.comment);
@@ -385,22 +370,18 @@ test('a comment card shows the comment, takes the person’s rewrite, and confir
     await waitForCardHeightBelow(page, 150);
     await shot(page, testInfo, 'act-preview-comment-done.png');
 
-    // The twin, with the person's words over the model's, nothing else changed.
     expect(confirmCall.value?.name).toBe('jira_add_comment_confirm');
     expect(confirmCall.value?.arguments).toEqual({
       issueKey: 'PROJ-12',
       comment: 'Approved — please ship it today.',
     });
 
-    // The decision opened a turn of its own, and the model answered it.
     await expect(page.getByText(LLM_STUB_REPLY).first()).toBeVisible();
-    // The decision row draws no line of its own: the card's receipt shows it.
+    // why: the decision row draws no line of its own: the card's receipt shows it.
     await expect(
       noteLine(page, 'The user confirmed "Comment on PROJ-12" on the preview card')
     ).toHaveCount(0);
 
-    // What the confirm tool answered reached the model with the decision —
-    // the id the next step would need — and none of it is on the page.
     const chatId = new URL(page.url()).pathname.split('/').pop() ?? '';
     await expect
       .poll(async () => JSON.stringify((await readChat(page.request, chatId)).messages), COLD)
@@ -429,11 +410,11 @@ test('every kind of card draws, and none overflows a phone', async ({
       const frame = page.frameLocator('iframe[title="Preview card"]').nth(index);
       await expect(frame.locator('.card-title')).toHaveText(seeded.title);
       await expect(frame.locator('.a-verb')).toHaveText(seeded.verb);
-      // Drawn by its own layout, not the "could not be prepared" fallback.
+      // why: drawn by its own layout, not the "could not be prepared" fallback.
       await expect(frame.locator('.a-body')).toBeVisible();
       await expect(frame.locator('.status.error')).toHaveCount(0);
     }
-    // Let every iframe grow to its content before the shots.
+    // why: let every iframe grow to its content before the shots.
     const heights = () =>
       frames.evaluateAll((all) => all.map((frame) => frame.getBoundingClientRect().height));
     await steady(page, heights);

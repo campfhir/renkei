@@ -1,18 +1,8 @@
-/**
- * What the composer's model picker decides: which models a search keeps,
- * which one the arrow keys and Enter act on, when a pick closes the menu,
- * and where the menu sits so it stays on screen with its list scrolling
- * inside it. In a narrow composer (a phone) the menu is a settings card
- * over the composer: the model in use, thinking, the chat's mode and its
- * context, with the roster one level in. The component (model-select.tsx)
- * measures, focuses and draws.
- */
-
 import type { ModelOption } from '@/lib/chat/views';
 
 type Searchable = Pick<ModelOption, 'id' | 'label' | 'provider' | 'model'>;
 
-/** A roster this long gets a search box; a shorter one is read at a glance. */
+/** why: a roster this long gets a search box; a shorter one is read at a glance. */
 export const SEARCH_FROM = 6;
 
 export function showsSearch(models: readonly unknown[]): boolean {
@@ -20,8 +10,8 @@ export function showsSearch(models: readonly unknown[]): boolean {
 }
 
 /**
- * The models a search keeps, in roster order: every word typed must appear
- * somewhere in the label, the provider or the model id, in any case.
+ * invariant: roster order is kept. Every word typed must appear somewhere
+ * in the label, the provider or the model id, in any case.
  */
 export function matchingModels<M extends Searchable>(models: readonly M[], query: string): M[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean);
@@ -34,11 +24,14 @@ export function matchingModels<M extends Searchable>(models: readonly M[], query
 
 export interface ModelSelectState {
   open: boolean;
-  /** Opened in a narrow composer: the settings card first, the roster one level in. */
+  /**
+   * invariant: true when opened in a narrow composer, where the settings card
+   * comes first and the roster is one level in.
+   */
   narrow: boolean;
   level: 'settings' | 'models';
   query: string;
-  /** The row the keyboard is on; null until a search or an arrow key puts it somewhere. */
+  /** invariant: null until a search or an arrow key puts the keyboard on a row. */
   activeId: string | null;
 }
 
@@ -51,14 +44,13 @@ export const closedModelSelect: ModelSelectState = {
 };
 
 export type ModelSelectAction =
-  /** The button was pressed; `narrow` says how wide the composer was at that moment. */
+  /** invariant: `narrow` is how wide the composer was at the moment of the press. */
   | { type: 'toggled'; narrow?: boolean }
   | { type: 'dismissed' }
-  /** The settings card's Model row. */
   | { type: 'modelsOpened' }
   | { type: 'backToSettings' }
   | { type: 'searched'; query: string; models: readonly Searchable[] }
-  /** An arrow key: one row down (1) or up (-1) among the rows the search kept. */
+  /** invariant: `by` is one row down (1) or up (-1) among the rows the search kept. */
   | { type: 'moved'; by: 1 | -1; models: readonly Searchable[] }
   | { type: 'picked'; supportsThinking: boolean };
 
@@ -68,7 +60,7 @@ export function modelSelectReducer(
 ): ModelSelectState {
   switch (action.type) {
     case 'toggled': {
-      // Every opening starts from the whole roster, and on a phone from the settings.
+      // invariant: every opening starts from the whole roster, and on a phone from the settings.
       if (state.open) return closedModelSelect;
       const narrow = action.narrow === true;
       return { ...closedModelSelect, open: true, narrow, level: narrow ? 'settings' : 'models' };
@@ -92,15 +84,14 @@ export function modelSelectReducer(
       return { ...state, activeId: row?.id ?? null };
     }
     case 'picked':
-      // On a phone the pick goes back to the settings card, which names it.
+      // why: on a phone the pick goes back to the settings card, which names it.
       if (state.narrow) return { ...state, level: 'settings', query: '', activeId: null };
-      // A model that takes a thinking budget keeps the menu open: its
-      // switch is right there to be set next.
+      // why: a model that takes a thinking budget keeps the menu open, since
+      // its switch is right there to be set next.
       return action.supportsThinking ? state : closedModelSelect;
   }
 }
 
-/** The model Enter picks from the search box, if the keyboard is on one. */
 export function enterPicks<M extends Searchable>(
   state: ModelSelectState,
   models: readonly M[]
@@ -108,37 +99,38 @@ export function enterPicks<M extends Searchable>(
   return matchingModels(models, state.query).find((row) => row.id === state.activeId) ?? null;
 }
 
-/** The menu's widest and tallest, and the gap it keeps from the edges, in px. */
+/** invariant: all in px. */
 export const MENU_WIDTH = 288;
 export const MENU_MAX_HEIGHT = 448;
 export const MENU_MIN_HEIGHT = 176;
 export const MENU_MARGIN = 8;
-/** The gap between the menu and the button it opens from. */
+
 export const MENU_GAP = 4;
 
 export interface MenuPlacement {
   width: number;
-  /** How far the menu's left edge sits from its button's (negative: pulled left). */
+  /** invariant: measured from the button's left edge; negative is pulled left. */
   left: number;
-  /** The whole menu's height limit; the list scrolls inside it. */
+  /** invariant: the whole menu's height limit; the list scrolls inside it. */
   maxHeight: number;
-  /** How far above its button's top edge the menu's bottom sits. */
+  /** invariant: how far above its button's top edge the menu's bottom sits. */
   lift: number;
 }
 
 /**
- * Where the menu, which opens upward from its button's left edge, fits:
- * no wider than the screen, pulled left when it would run off the right
- * edge, and no taller than the room between the button and the top of
- * the page's content. Given the composer's box (a narrow composer), it is
- * a card as wide as the box, sitting just above it rather than over the
- * text being written.
+ * invariant: the menu opens upward from its button's left edge and stays on
+ * screen: no wider than the screen, pulled left when it would run off the
+ * right edge, no taller than the room between the button and the top of the
+ * page's content.
+ *
+ * why: given the composer's box (a narrow composer), it is a card as wide as
+ * the box, sitting just above it rather than over the text being written.
  */
 export function placeMenu(input: {
   buttonLeft: number;
   buttonTop: number;
   viewportWidth: number;
-  /** Where the page's content starts, under the app's top bar. */
+  /** invariant: where the page's content starts, under the app's top bar. */
   contentTop: number;
   box?: { left: number; top: number; width: number };
 }): MenuPlacement {

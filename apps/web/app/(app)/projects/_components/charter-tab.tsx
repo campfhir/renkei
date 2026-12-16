@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * A project's Charter: the version in force, read as a page; beside it,
- * who its sponsor is, the version being written or waiting for their
- * yes, and what has happened to it. What each person is offered is
- * project-screen.model.ts's, by lib/projects/charter.ts's rules.
- */
-
 import { Badge, Button, Card, Notice } from '@renkei/ui';
 import {
   APPROVAL_RULE_LABEL,
@@ -23,7 +16,7 @@ import { approvalLine, calls, charterForm, charterOffers } from './project-scree
 import type { TabProps } from './project-screen';
 
 const MUTED = 'text-sm text-gray-600 dark:text-gray-400';
-/** A row of presses: they wrap as whole buttons, never inside one. */
+/** why: a row of presses wraps as whole buttons, never inside one. */
 const BUTTONS = 'flex flex-wrap gap-2 [&>button]:whitespace-nowrap';
 
 export default function CharterTab({ state, dispatch, act, today }: TabProps) {
@@ -262,7 +255,6 @@ export default function CharterTab({ state, dispatch, act, today }: TabProps) {
   );
 }
 
-/** A change to the charter in force that is being written or waits: what it would change. */
 function OpenVersion({
   open,
   author,

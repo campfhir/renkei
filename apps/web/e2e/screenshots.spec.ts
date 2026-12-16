@@ -1,34 +1,21 @@
 /**
- * Screenshot sweep of the agent surfaces — a dev aid for LOOKING at layouts,
- * not a pixel-diff gate. Every run asserts what each page shows (its
- * anchoring content); only a review run (`E2E_SCREENS`, `pnpm --filter
- * renkei e2e:screens`) also captures a full-page PNG of it under
- * test-results/screens/<project>/ and walks the dark project too.
+ * why: a dev aid for looking at layouts, not a pixel-diff gate. Every run
+ * asserts what each page shows; only a review run (`E2E_SCREENS`) also
+ * captures a full-page PNG under test-results/screens/<project>/ and walks
+ * the dark project too.
  *
- * What the pages show is made the way the app makes it, once per worker,
- * for an operator of the sweep's own: a "rich" agent (a schedule and an
- * API trigger, tools) run on the stand-in model by the in-process engine —
- * it remembers a fact, stages a change, is accepted through the card's
- * route and finishes, so there is a run with an accepted batch, memory,
- * and model usage; an agent whose run fails; and a plain one that never
- * ran.
+ * why: some pages are captured with their headings and empty states, because
+ * no route or in-process worker can write what the old Postgres seed did: a
+ * dead-lettered event (the events monitor's "Failed · 1"), a run parked for
+ * the owner's sign-in, a memory summary the maintenance sweep compacted,
+ * usage rows from before the model was recorded, voice usage, and a Jira
+ * grant on the access table. A Jira tool in the picker becomes Renkei's own
+ * card tool. "My usage"'s voice card is not captured: it shows only with a
+ * voice service configured (a vendor, org-wide) or voice usage on record.
  *
- * What the old Postgres seed wrote and no route or in-process worker can:
- * a dead-lettered event (the events monitor's "Failed · 1"), a run parked
- * for the owner's sign-in, a memory summary the maintenance sweep
- * compacted, usage rows from before the model was recorded, voice usage,
- * and a Jira grant on the access table. Those pages are captured with what
- * they show for this person (their headings, their empty states), and a
- * Jira tool in the picker becomes Renkei's own card tool. "My usage"'s
- * voice card is not captured: it shows only with a voice service
- * configured (a vendor, org-wide) or voice usage on record.
- *
- * The gallery waits on what pages say, never the clock. Rules a screenshot
- * passes through are tested in node: which cleaner scripts TypeScript
- * underlines against the editor's declarations (a wrong field, a wrong
- * type, per-kind narrowing) is lib/email-sanitizer/cleaner-types.test.ts's;
- * Organization usage's toggles, period and person requests, headline tiles
- * and top users board are app/(app)/admin/usage/usage-viewer.model.test.ts's.
+ * why: rules a screenshot passes through are tested in node: the cleaner
+ * scripts' underlines in lib/email-sanitizer/cleaner-types.test.ts,
+ * Organization usage's in app/(app)/admin/usage/usage-viewer.model.test.ts.
  */
 
 import path from 'node:path';
@@ -129,7 +116,7 @@ base.beforeAll(async ({}, testInfo) => {
     ].join('\n'),
   });
   const richRunId = await runAgent(api, richId);
-  // The batch waits on a person: accept it through the card's own route.
+
   const title = `${richName} — wants to make a change`;
   let cardId = '';
   await expect
@@ -195,8 +182,8 @@ async function shot(
 ): Promise<void> {
   await reviewShot(page, {
     path: path.join(RESULTS, 'screens', testInfo.project.name, `${name}.png`),
-    // fullPage's temporary viewport resize can remount client subtrees and
-    // lose transient state (an opened <details>); shots of transient UI
+    // vendor: fullPage's temporary viewport resize can remount client subtrees
+    // and lose transient state (an opened <details>); shots of transient UI
     // pass fullPage: false and capture the viewport instead.
     fullPage: options.fullPage ?? true,
   });
@@ -205,8 +192,8 @@ async function shot(
 test('admin — bot oversight totals', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/admin/agents`);
   await expect(page.getByRole('heading', { name: 'Bot oversight' })).toBeVisible();
-  // One period at a time: the toggle drives the org card AND every agent
-  // card. Flip to a non-default bucket before the shot.
+  // why: one toggle drives the org card and every agent card, so the shot is
+  // of a non-default bucket.
   await page.getByRole('button', { name: 'This quarter' }).click();
   await expect(page.getByText('All bots · this quarter')).toBeVisible();
   await expect(page.getByText('across all bots')).toBeVisible();
@@ -219,7 +206,7 @@ test('admin — bot oversight sorted by tokens', async ({ page, sweep }, testInf
   await expect(page.getByRole('heading', { name: 'Bot oversight' })).toBeVisible();
   await page.getByRole('button', { name: 'This year' }).click();
   await page.getByLabel('Sort by').selectOption('tokensIn');
-  // The sweep's spender is listed; the org card names the model it ran on.
+
   await expect(page.getByRole('link', { name: sweep.richName, exact: true })).toBeVisible();
   await expect(page.getByText('stub-model', { exact: false }).first()).toBeVisible();
   await shot(page, testInfo, 'admin-agent-oversight-by-tokens');
@@ -241,13 +228,13 @@ test('admin — event monitor', async ({ page, sweep: _sweep }, testInfo) => {
 test('admin — cleaner script reach', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/admin/email-sanitizer`);
   await expect(page.getByRole('heading', { name: 'Cleaner scripts' })).toBeVisible();
-  // The reach control is the point of the shot: a script says which content
-  // kinds it may touch, and widening it past mail is a deliberate act.
+  // why: the reach control is the point of the shot: a script says which
+  // content kinds it may touch, and widening it past mail is a deliberate act.
   const calendar = page.getByRole('checkbox', { name: 'Calendar' });
   await expect(calendar).toBeVisible();
   await expect(page.getByRole('checkbox', { name: 'Email' })).toBeChecked();
   await calendar.check();
-  // Two kinds selected means the dry-run has to ask which one to run as.
+
   await expect(page.getByLabel('Content kind to test as')).toBeVisible();
   await shot(page, testInfo, 'admin-cleaner-script-reach');
 });
@@ -269,7 +256,7 @@ test('bot overview — memory section open', async ({ page, sweep }, testInfo) =
   await page.goto(`/agents/${sweep.richId}?tab=knows`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'What it remembers' })).toBeVisible();
-  // What the run remembered.
+
   await expect(page.getByText('Filed OPS-7 for the VPN outage on 10/19.').first()).toBeVisible();
   await shot(page, testInfo, 'agent-overview-memory-open');
 });
@@ -278,7 +265,7 @@ test('bot overview — usage', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.richId}?tab=usage`);
   await expect(page.getByRole('heading', { name: sweep.richName })).toBeVisible();
   const main = page.getByRole('main');
-  // What My usage shows, for this bot: the figures, who used it, what it took.
+
   await expect(main.getByRole('region', { name: 'Totals' })).toBeVisible();
   await expect(main.getByRole('heading', { name: 'Who used it' })).toBeVisible();
   await expect(main.getByRole('link', { name: 'See every task' })).toHaveAttribute(
@@ -299,8 +286,7 @@ test('runs list', async ({ page, sweep }, testInfo) => {
 test('failed run detail', async ({ page, sweep }, testInfo) => {
   await page.goto(`/agents/${sweep.failedId}/runs/${sweep.failedRunId}`);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  // What happened is said on the page; how it got there, and the record to
-  // copy when asking for help, are behind "How it did it".
+
   await expect(page.getByText('The activity feed could not be read.').first()).toBeVisible();
   await hydrated(page);
   await page.getByText('How it did it').click();
@@ -358,26 +344,25 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
   await page.goto(`/admin/email-sanitizer`);
   await expect(page.getByRole('heading', { name: 'Cleaner scripts' })).toBeVisible();
 
-  // Monaco is client-only and lazily imported, so it arrives after hydration.
+  // vendor: Monaco is client-only and lazily imported, so it arrives after
+  // hydration.
   const editor = page.locator('.monaco-editor').first();
   await editor.locator('.view-lines').click();
   await expect(page.locator('.monaco-editor.focused')).toHaveCount(1);
 
-  // Which scripts TypeScript underlines against the cleaner declarations
-  // (a wrong field, a wrong type, the per-kind narrowing) is checked in
-  // node: lib/email-sanitizer/cleaner-types.test.ts. What only the browser
-  // shows is that the editor really loads those declarations and its
-  // language service: correct code underlines nothing and a typo is
-  // underlined. If the declarations failed to load, both would be.
+  // why: what only the browser shows is that the editor really loads the
+  // cleaner declarations and its language service: correct code underlines
+  // nothing and a typo is underlined. If the declarations failed to load,
+  // both would be. Which scripts are underlined is checked in node
+  // (lib/email-sanitizer/cleaner-types.test.ts).
   //
-  // The underlines land a moment after a change, so each count is waited
+  // why: the underlines land a moment after a change, so each count is waited
   // for from a state whose count differs: a stale count can never pass.
-  // insertText over the selection rather than type(): one edit, without
-  // key events that race auto-closing brackets and completion.
+  // insertText over the selection rather than type(): one edit, without key
+  // events that race auto-closing brackets and completion.
   //
-  // Underlined or not is what is asked, not how many pieces the underline
-  // is drawn in: the editor splits one error's underline across the tokens
-  // it covers, and how it has tokenized the line by then is not the test's.
+  // vendor: the editor splits one error's underline across the tokens it
+  // covers, so the question is underlined or not, never how many pieces.
   const squiggles = page.locator('.squiggly-error');
   const underlined = async (expected: boolean) => {
     if (expected) await expect(squiggles.first()).toBeVisible();
@@ -395,7 +380,8 @@ test('admin — cleaner script editor with types', async ({ page, sweep: _sweep 
   await write('function clean(email: CleanerEmail): string {\n  return email.nope;', 1);
   await write('function clean(email: CleanerEmail): string {\n  return email.text.trim();', 0);
 
-  // Completion comes from our own type, not from word-matching the buffer.
+  // why: the completion must come from our own type, not from word-matching
+  // the buffer.
   await write('function clean(email: CleanerEmail): string {\n  return email.att', 1);
   await page.keyboard.press('Control+Space');
   const suggestions = page.locator('.suggest-widget');
@@ -416,7 +402,7 @@ test('my usage — surface breakdown and efficiency', async ({ page, sweep }, te
   await page.goto(`/utilization`);
   await expect(page.getByRole('heading', { name: 'My usage' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
-  // The sweep's runs are this person's own, so their agents rank here.
+  // why: the sweep's runs are this person's own, so their agents rank here.
   await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Tools failing most' })).toBeVisible();
   await expect(page.getByRole('link', { name: sweep.richName }).first()).toBeVisible();
@@ -438,7 +424,7 @@ test.describe('admin — organization usage', () => {
     await page.goto(`/admin/usage`);
     await expect(page.getByRole('heading', { name: 'Organization usage' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Tokens by surface' })).toBeVisible();
-    // Agent spend is real (the sweep's runs, and every other spec's on the
+    // why: agent spend is real (the sweep's runs, and every other spec's on the
     // same server): the board ranks whoever spent most.
     await expect(page.getByRole('heading', { name: 'Top bots' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Most efficient bots' })).toBeVisible();
@@ -464,7 +450,7 @@ test.describe('admin — organization usage', () => {
   test('tokens by model', async ({ page, sweep: _sweep }) => {
     await page.goto(`/admin/usage`);
     await expect(page.getByRole('heading', { name: 'Tokens by model' })).toBeVisible();
-    // The sweep's runs spent on the stand-in model.
+
     await expect(page.getByText('stub-model', { exact: false }).first()).toBeVisible();
   });
 
@@ -481,9 +467,6 @@ test.describe('admin — organization usage', () => {
   });
 
   test('scoped to one person', async ({ page, sweep }, testInfo) => {
-    // Reached by link, the way Sites points here: the picker lands on the
-    // person and the whole page is theirs — identity card, active days in
-    // place of active users.
     const subject = sweep.person.subject;
     await page.goto(`/admin/usage?user=${encodeURIComponent(subject)}&period=1m`);
     await expect(page.getByRole('heading', { name: 'Organization usage' })).toBeVisible();
@@ -496,19 +479,16 @@ test.describe('admin — organization usage', () => {
     await expect(page.getByRole('group', { name: 'Activity by day' })).toBeVisible();
     await shot(page, testInfo, 'admin-organization-usage-person');
 
-    // A quarter lays the days out as tiny month calendars.
     await page.getByRole('button', { name: '90 days' }).click();
     await expect(page.getByText('Over the last 90 days')).toBeVisible();
     await expect(page.getByRole('group', { name: 'Activity by day' })).toBeVisible();
     await shot(page, testInfo, 'admin-organization-usage-person-quarter');
 
-    // A single day counts hours instead.
     await page.getByRole('button', { name: 'Yesterday' }).click();
     await expect(page.getByRole('figure', { name: 'Active hours, yesterday' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Activity', exact: true })).toBeVisible();
     await shot(page, testInfo, 'admin-organization-usage-person-yesterday');
 
-    // Back to everyone through the picker.
     await page.getByRole('combobox').selectOption('');
     await expect(page.getByText('Active users', { exact: true })).toBeVisible();
     await expect(page).toHaveURL(/period=yesterday/);
@@ -524,7 +504,8 @@ test('admin — access table', async ({ page, sweep: _sweep }, testInfo) => {
 
 test('about — changelog', async ({ page, sweep: _sweep }, testInfo) => {
   await page.goto(`/about`);
-  // The heading uses a typographic apostrophe, so match on the stable words.
+  // why: the heading uses a typographic apostrophe, so match on the stable
+  // words.
   await expect(page.getByRole('heading', { name: /changed/ })).toBeVisible();
   await shot(page, testInfo, 'about-changelog');
 });

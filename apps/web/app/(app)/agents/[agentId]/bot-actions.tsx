@@ -1,17 +1,8 @@
 'use client';
 
 /**
- * The "more" menu at the end of a bot's header, after Message and Edit:
- * the things done to a bot now and then. Check for work now (the bot's old
- * Run now), Share for its owner, Copy as Markdown, and, last and in red,
- * Delete for its owner.
- *
- * A row that leads somewhere closes the menu, and what it led to is drawn
- * under the buttons on a line of its own, not in the menu: the link to the
- * task that started.
- * Share goes to the bot's Team tab. Copy stays open so its row can say "Copied".
- * Delete asks in a dialog before anything is deleted (delete-bot.model.ts);
- * a bot that was deleted leaves the person on their list of bots.
+ * why: Copy stays open so its row can say "Copied"; every other row that
+ * leads somewhere closes the menu.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -50,13 +41,13 @@ export default function BotActions({
 }: {
   agentId: string;
   agentName: string;
-  /** The bot's whole definition, written on the server (lib/agents/export-markdown.ts). */
+  /** invariant: written on the server (lib/agents/export-markdown.ts). */
   markdown: string;
-  /** Whether it can be started by hand (bot-page.model.ts canStartByHand). */
+
   canStart: boolean;
-  /** Sharing is the owner's. */
+  /** invariant: sharing is the owner's. */
   canShare: boolean;
-  /** Deleting is the owner's. */
+  /** invariant: deleting is the owner's. */
   canDelete: boolean;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,7 +57,7 @@ export default function BotActions({
   const task = useStartTask(agentId);
   const [removal, dispatch] = useReducer(deleteBotReducer, initialDeleteBot);
   const router = useRouter();
-  // The bot is gone: its page has nothing left to show.
+  // why: the bot is gone, so its page has nothing left to show.
   useEffect(() => {
     if (removal.deleted) router.replace('/agents');
   }, [removal.deleted, router]);
@@ -76,7 +67,7 @@ export default function BotActions({
     const result = await sendJsonFull(`/api/agents/${agentId}`, 'DELETE');
     dispatch({ type: 'answered', error: result.error });
   };
-  // The tour's "start it by hand" step points at the menu that holds it.
+  // why: the tour's "start it by hand" step points at the menu that holds it.
   const menuAnchor = useCoachAnchor('agent-run-now');
 
   return (
@@ -115,7 +106,7 @@ export default function BotActions({
               </MenuItem>
             ) : null}
             {canShare ? (
-              // Sharing has a tab of its own; the row takes the person there.
+              // why: sharing has a tab of its own; the row takes the person there.
               <Link
                 role="menuitem"
                 href={`/agents/${agentId}?tab=team`}
@@ -173,7 +164,7 @@ export default function BotActions({
           </div>
         </Modal>
       ) : null}
-      {/* Under the buttons, on a line of its own, so it never pushes them apart. */}
+      {/* why: under the buttons, on a line of its own, so it never pushes them apart. */}
       <div className="flex basis-full flex-col gap-1 empty:hidden sm:items-end">
         <StartTaskOutcome agentId={agentId} agentName={agentName} task={task} />
         {task.busy && !task.confirmMessage && !task.startedRunId ? (

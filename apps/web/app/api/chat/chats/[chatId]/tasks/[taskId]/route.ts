@@ -1,9 +1,9 @@
 /**
- * The person's hand on one task of their chat (the tasks dialog): PATCH
- * `{ action: 'complete' | 'cancel' }` finishes it the way the model's own
- * tools would (lib/chat/tasks/store.ts, by the same rules), DELETE removes
- * it with its subtasks. Either may wake a chat suspended on its tasks
- * (lib/chat/tasks/wake.ts). Owner only; answers the list as it now stands.
+ * invariant: PATCH finishes a task by the same rules as the model's own tools
+ * (lib/chat/tasks/store.ts), and DELETE removes it with its subtasks. Either
+ * may wake a chat suspended on its tasks (lib/chat/tasks/wake.ts).
+ *
+ * security: owner only.
  */
 
 import type { NextRequest } from 'next/server';

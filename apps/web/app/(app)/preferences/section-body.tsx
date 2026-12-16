@@ -1,6 +1,5 @@
 import type { ReactNode } from 'react';
 
-/** A section's heading and the cards under it, the same on every section page. */
 export function PreferencesSectionBody({
   title,
   description,

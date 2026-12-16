@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * The composer's agent addressing (agent-mention.model.ts): `@` or the
- * "Ask an agent" button opens a list of the person's agents over the box,
- * the space's team first; a pick puts a "To …" chip over the box and
- * the next Send goes to that agent. The list portals to <body> and sits
- * above the box (lib/floating.ts), like the code composer's path list.
- */
-
 import {
   useCallback,
   useEffect,
@@ -40,10 +32,9 @@ import {
 } from './agent-mention.model';
 import { menuClass } from '@renkei/ui';
 
-/** A request from outside the composer (an agent card's Reply) to address the next message. */
 export interface AddressRequest {
   agent: AskableAgent;
-  /** Bumped per press, so pressing Reply twice on the same card still lands. */
+  /** why: bumped per press, so pressing Reply twice on the same card still lands. */
   nonce: number;
 }
 
@@ -58,18 +49,17 @@ export function useAgentMention({
   addressRequest,
   preferAgentId = null,
 }: {
-  /** Off wherever agents are not offered. */
   enabled: boolean;
   spaceId: string | null;
-  /** The chat the box writes in: its own bots come first in the list. */
+  /** invariant: this chat's own bots come first in the list. */
   chatId?: string | null;
-  /** The bot this chat is a conversation with: each message is for it unless the chip is taken off. */
+  /** invariant: each message is for this bot unless the chip is taken off. */
   conversationWith?: AskableAgent | null;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   text: string;
   setText: (text: string) => void;
   addressRequest: AddressRequest | null;
-  /** Address the message to this agent once the list shows the person may ask it (`?agent=`). */
+  /** invariant: addressed only once the list shows the person may ask it (`?agent=`). */
   preferAgentId?: string | null;
 }): {
   state: AgentMentionState;
@@ -98,10 +88,10 @@ export function useAgentMention({
     return () => {
       live = false;
     };
-    // Read again when the chat's one bot changes: a reply may have brought it in.
+    // why: read again when the chat's one bot changes: a reply may have brought it in.
   }, [enabled, spaceId, chatId, conversationWith?.id]);
 
-  // In a conversation with one bot the chip comes back after every send.
+  // why: in a conversation with one bot the chip comes back after every send.
   useEffect(() => {
     if (enabled && conversationWith && !state.addressee && !state.optedOut) {
       dispatch({ type: 'conversationWith', agent: conversationWith });
@@ -133,7 +123,6 @@ export function useAgentMention({
   }, [enabled, textareaRef, text]);
   useEffect(refresh, [refresh]);
 
-  // After a pick the caret goes back where the `@` was.
   useEffect(() => {
     if (caretAfter.current === null) return;
     const element = textareaRef.current;
@@ -202,7 +191,7 @@ export function useAgentMention({
               position: 'fixed',
               top: box?.top ?? 0,
               left: box?.left ?? 0,
-              // Never past the room beside the box — above an iOS keyboard, little.
+              // why: never past the room beside the box. Above an iOS keyboard that is little.
               maxHeight: box ? `min(18rem, ${box.maxHeight}px)` : undefined,
               width: width ?? undefined,
               visibility: box ? 'visible' : 'hidden',
@@ -226,7 +215,7 @@ export function useAgentMention({
                     id={optionId(index)}
                     role="option"
                     aria-selected={isActive}
-                    // mousedown would take the focus (and the caret) from the box.
+                    // vendor: mousedown would take the focus (and the caret) from the box.
                     onMouseDown={(event) => event.preventDefault()}
                     onClick={() => pick(agent)}
                     className={`flex cursor-pointer items-start gap-2 px-3 py-1.5 ${

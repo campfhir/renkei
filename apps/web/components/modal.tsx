@@ -1,24 +1,22 @@
 'use client';
 
 /**
- * The house modal, extracted: the same overlay/panel recipe the section
- * sheets and dialogs across the app hand-roll (collapsible-section.tsx is
- * the canonical copy). Clicking the backdrop or pressing Escape closes;
- * clicks inside the panel stay inside. No footer API on purpose — callers
- * render their own buttons, because every dialog's actions differ.
+ * why: no footer API on purpose. Callers render their own buttons, because
+ * every dialog's actions differ.
  *
- * Portalled to <body>. A dialog is opened from wherever its trigger lives —
- * a chat row inside the nav, a tool card deep in a thread — and rendered in
- * place its `position: fixed` overlay is at the mercy of every ancestor:
- * the desktop nav column is `sticky`, which is a stacking context of its
- * own, so the page's positioned content painted over the dialog and took
- * its clicks; the phone drawer is a fixed, scrolling box that iOS Safari
- * treats as the containing block of fixed descendants, so the dialog was
- * clipped to the drawer's width. At <body> the overlay answers only to the
- * viewport, and z-50 sits above the nav in the documented z-budget (see
- * toast-stack.tsx). React events still bubble through the owner tree, so
- * callers' handlers see clicks exactly as before. Theme is `data-theme`
- * on <html>, so the panel keeps its dark styling outside the shell.
+ * why: portalled to <body>. Rendered in place, the `position: fixed`
+ * overlay is at the mercy of every ancestor. The desktop nav column is
+ * `sticky`, a stacking context of its own, so the page's positioned content
+ * painted over the dialog and took its clicks. At <body> the overlay
+ * answers only to the viewport, and z-50 sits above the nav in the
+ * documented z-budget (see toast-stack.tsx). React events still bubble
+ * through the owner tree, so callers' handlers see clicks as before. Theme
+ * is `data-theme` on <html>, so the panel keeps its dark styling outside
+ * the shell.
+ *
+ * vendor: iOS Safari treats a fixed, scrolling box (the phone drawer) as
+ * the containing block of fixed descendants, so a dialog rendered inside it
+ * was clipped to the drawer's width.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -39,31 +37,28 @@ export default function Modal({
   flush = false,
 }: {
   title: string;
-  /** A line under the title: what the thing is called underneath, where it came from. */
   subtitle?: ReactNode;
-  /** What a screen reader calls the dialog, when that is not its title. */
   label?: string;
   onClose: () => void;
   children: ReactNode;
   /**
-   * 'sm' for a yes-or-no; 'lg' for a form with a list in it; 'wide' for
-   * content that needs the room — a diff side by side.
+   * invariant: 'sm' is for a yes-or-no, 'lg' for a form with a list in it,
+   * 'wide' for content that needs the room, such as a diff side by side.
    */
   size?: 'sm' | 'md' | 'lg' | 'wide';
   /**
-   * False for a dialog the person must answer (an encryption key shown
-   * once): no close button, and the backdrop and Escape do nothing.
+   * invariant: false is for a dialog the person must answer (an encryption
+   * key shown once): no close button, and the backdrop and Escape do
+   * nothing.
    */
   dismissible?: boolean;
-  /**
-   * No padding around the content: it runs to the panel's edges under the
-   * title, for content that brings its own (a composer).
-   */
+  /** invariant: for content that brings its own padding (a composer). */
   flush?: boolean;
 }) {
-  // There is no document on the server; the portal target exists only once
-  // this has mounted. A dialog is opened by a click, so nobody sees the
-  // one-frame delay, and rendering nothing first keeps hydration honest.
+  // why: there is no document on the server; the portal target exists only
+  // once this has mounted. A dialog is opened by a click, so nobody sees
+  // the one-frame delay, and rendering nothing first keeps hydration
+  // honest.
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const overlay = useRef<HTMLDivElement>(null);
@@ -71,8 +66,8 @@ export default function Modal({
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || !dismissible) return;
-      // Over another dialog (a picker opened from this one) Escape is that
-      // one's: the newest is last in the document.
+      // why: over another dialog (a picker opened from this one) Escape is
+      // that one's. The newest is last in the document.
       const open = document.querySelectorAll('[role="dialog"][aria-modal="true"]');
       if (open.length > 0 && open[open.length - 1] !== overlay.current) return;
       onClose();
@@ -92,9 +87,9 @@ export default function Modal({
       onClick={dismissible ? onClose : undefined}
       className="fixed inset-0 z-50 overflow-y-auto bg-black/40"
     >
-      {/* Centred at every width, a phone's included; a panel taller than
-          the screen grows this box past it, and the overlay scrolls, so
-          its top is never cut off the way a centred flex child's is. */}
+      {/* why: a panel taller than the screen grows this box past it, and the
+          overlay scrolls, so its top is never cut off the way a centred flex
+          child's is. */}
       <div className="flex min-h-full items-center justify-center p-4">
         <div
           onClick={(event) => event.stopPropagation()}

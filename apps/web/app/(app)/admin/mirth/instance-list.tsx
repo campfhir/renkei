@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * Mirth instance registry list plus one draft form for creation, with a
- * reachability test that runs BEFORE anything is saved. Editing an
- * existing instance happens on its own page; the draft here only ever
- * creates.
+ * invariant: the draft here only ever creates; editing an existing instance
+ * happens on its own page. The reachability test runs before anything is saved.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -99,7 +97,10 @@ export default function InstanceList() {
 
   return (
     <div className="space-y-4">
-      {/* The tour's anchor covers the note too, so the step has a target while the list is empty. */}
+      {/*
+        why: the tour's anchor covers the note too, so the step has a target
+        while the list is empty.
+      */}
       <div {...listAnchor} className="space-y-4">
         {instances.length === 0 && !draft ? (
           <p className="text-sm text-gray-600 dark:text-gray-400">No instances registered yet.</p>

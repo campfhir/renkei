@@ -1,10 +1,3 @@
-/**
- * A library's name and description, edited in a dialog from the library page
- * (library-view.tsx). Save sends both (PATCH .../[libraryId]); the name must
- * say something, the description may be cleared. Tested in
- * library-settings.model.test.ts.
- */
-
 export const LIBRARY_NAME_LIMIT = 200;
 export const LIBRARY_DESCRIPTION_LIMIT = 2_000;
 
@@ -59,13 +52,12 @@ export function librarySettingsReducer(
   }
 }
 
-/** Save needs a name, and is off while one is already in flight. */
 export function canSaveSettings(state: LibrarySettingsState): boolean {
   const name = state.name.trim();
   return !state.busy && name !== '' && name.length <= LIBRARY_NAME_LIMIT;
 }
 
-/** What Save sends: trimmed; an empty description is sent as '' so the server clears it. */
+/** invariant: an empty description is sent as '' so the server clears it. */
 export function settingsBody(state: LibrarySettingsState): { name: string; description: string } {
   return { name: state.name.trim(), description: state.description.trim() };
 }

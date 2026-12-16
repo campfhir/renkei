@@ -1,12 +1,7 @@
 /**
- * The Salesforce connectors' admin route (lib/salesforce-connectors-admin.ts),
- * run for real on a test database, for both types: what the operator's
- * form saves and what the server refuses. These were salesforce.spec.ts's
- * and salesforce-admin.spec.ts's refusals and stored-config reads: a
- * generic login host is not a My Domain, two connectors cannot share an
- * org, a hidden field names its object, a blank secret keeps the stored
- * one, a domain is stored as the org's origin, and the ceiling is the
- * type's defaults unless chosen.
+ * why: these were salesforce.spec.ts's and salesforce-admin.spec.ts's refusals
+ * and stored-config reads, run here on the real route
+ * (lib/salesforce-connectors-admin.ts) for both types.
  */
 
 jest.mock('@/lib/access', () => ({
@@ -166,7 +161,7 @@ it('saves a sandbox beside production, and what each keeps from the assistant', 
       clientSecret: 'uat-secret',
     })
   );
-  // A field without its object is refused, naming the shape.
+
   const bad = await PUT(
     put({
       key: 'uat',

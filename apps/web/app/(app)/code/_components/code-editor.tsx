@@ -1,16 +1,14 @@
 'use client';
 
 /**
- * One editor behind one interface: Monaco on a screen with a pointer
- * (code-monaco.tsx, loaded on demand so a chat that never opens the pane
- * never downloads it), and on a touch screen a plain monospace text area
- * with a row of accessory keys above the keyboard — Monaco on a phone
- * keyboard is a known bad time, and the text area is a fraction of the
- * bundle. The text area is still coloured: the same text is drawn beneath
- * it, tokenised by the chat's highlighter, with the text area's own glyphs
- * transparent and its caret and selection on top; the two share every
- * font metric and scroll together, so the colours sit exactly under the
- * letters being typed. Nothing above this component knows which is
+ * why: Monaco is loaded on demand (code-monaco.tsx), so a chat that never opens
+ * the pane never downloads it. A touch screen gets a plain text area instead:
+ * Monaco on a phone keyboard is a known bad time, and the text area is a
+ * fraction of the bundle.
+ *
+ * invariant: the coloured text drawn beneath the text area shares every font
+ * metric with it and scrolls with it, so the colours sit exactly under the
+ * letters being typed. Nothing above this component knows which editor is
  * mounted.
  */
 
@@ -33,14 +31,17 @@ export interface CodeEditorProps {
   language: string;
   value: string;
   readOnly: boolean;
-  /** A touch screen: the text area, not Monaco. */
+
   touch: boolean;
   /**
-   * A place in this file to show, each time its `seq` changes. The text
-   * area reads it; Monaco is told through `lsp` (the pane's `open`).
+   * invariant: a place in this file to show, each time its `seq` changes. The
+   * text area reads it; Monaco is told through `lsp` (the pane's `open`).
    */
   place?: CodePaneHandle['place'];
-  /** The pane's language servers; Monaco attaches the file to its language's. The text area has none. */
+  /**
+   * invariant: Monaco attaches the file to its language's server; the text area
+   * has none.
+   */
   lsp: LanguageServersHandle | null;
   onChange: (value: string) => void;
   onSave: () => void;
@@ -52,7 +53,7 @@ export default function CodeEditor(props: CodeEditorProps) {
   return <CodeMonaco {...monaco} />;
 }
 
-/** The keys a phone keyboard hides that code needs most. */
+/** why: the keys a phone keyboard hides that code needs most. */
 const ACCESSORY_KEYS: { label: string; insert: string; cursorBack?: number }[] = [
   { label: '⇥', insert: '  ' },
   { label: '{ }', insert: '{}', cursorBack: 1 },
@@ -76,8 +77,7 @@ function TextAreaEditor({
 }: CodeEditorProps) {
   const area = useRef<HTMLTextAreaElement>(null);
   const backdrop = useRef<HTMLPreElement>(null);
-  // A file reference pressed in a reply: the caret goes to the place and
-  // the line is scrolled a third of the way down the area.
+
   const placeSeq = place?.path === path ? place.seq : null;
   useEffect(() => {
     const element = area.current;
@@ -86,11 +86,13 @@ function TextAreaEditor({
     element.setSelectionRange(at, at);
     const lineHeight = parseFloat(getComputedStyle(element).lineHeight) || 20;
     element.scrollTop = Math.max(0, (place.line - 1) * lineHeight - element.clientHeight / 3);
-    // The effect runs for a new press (`seq`), not for every keystroke after it.
+    // why: the effect runs for a new press (`seq`), not for every keystroke
+    // after it.
   }, [placeSeq]);
   const extensions = useMemo(() => codeExtensions({ path }), [path]);
   const drawn = useCodeTokens(value, language, extensions);
-  // The backdrop follows the text area's scroll, never the other way round.
+  // invariant: the backdrop follows the text area's scroll, never the other way
+  // round.
   const onScroll = (event: UIEvent<HTMLTextAreaElement>) => {
     const pre = backdrop.current;
     if (!pre) return;
@@ -105,7 +107,8 @@ function TextAreaEditor({
     const end = element.selectionEnd;
     const next = value.slice(0, start) + text + value.slice(end);
     onChange(next);
-    // After React re-renders, put the caret where typing continues.
+    // why: the caret is put back after React re-renders, where typing
+    // continues.
     requestAnimationFrame(() => {
       const at = start + text.length - cursorBack;
       element.setSelectionRange(at, at);

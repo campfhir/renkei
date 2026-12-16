@@ -1,12 +1,8 @@
 'use client';
 
 /**
- * Refine, a dialog over a space's instructions (its Knowledge tab): the draft on the left,
- * the model's rewrite on the right (asked for the moment the dialog
- * opens), and a prompt at the bottom whose own Try again button sits
- * inside the field, so it is never taken for Accept, which closes the
- * footer with Cancel. The rules are
- * space-about.model.ts's; the call is the page's (space-view.tsx).
+ * why: the prompt's own Try again button sits inside its field, so it is
+ * never taken for Accept, which closes the footer with Cancel.
  */
 
 import type { Dispatch } from 'react';

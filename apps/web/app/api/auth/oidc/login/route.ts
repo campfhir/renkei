@@ -11,11 +11,11 @@ import { randomUUID } from 'crypto';
 import { checkInboundLimit } from '@/lib/inbound-rate-limit';
 
 /**
- * Every call writes a pending_oidc_signin row and fetches the IdP's
- * discovery document, with no session to gate on — it is the thing that
- * creates sessions. A person signs in a few times a day; a browser stuck
- * in a redirect loop is the legitimate worst case, and thirty a minute
- * leaves room for it while refusing a flood of row inserts.
+ * why: every call writes a pending_oidc_signin row and fetches the IdP's
+ * discovery document, with no session to gate on, since this is what creates
+ * sessions. A person signs in a few times a day; a browser stuck in a
+ * redirect loop is the legitimate worst case, and thirty a minute leaves
+ * room for it while refusing a flood of row inserts.
  */
 const LIMITS = {
   perClient: { limit: 30, windowMs: 60_000 },
@@ -24,10 +24,12 @@ const LIMITS = {
 
 export async function GET(request: NextRequest): Promise<NextResponse> {
   const { searchParams } = new URL(request.url);
-  // Empty means "no preference": the callback then lands on the home page
-  // rather than this route hardcoding a landing. Only a
-  // path on this origin is kept — anyone can author this query string, and
-  // the callback would otherwise send a fresh session wherever it said.
+  // why: empty means "no preference". The callback then lands on the home
+  // page rather than this route hardcoding a landing.
+  //
+  // security: only a path on this origin is kept. Anyone can author this query
+  // string, and the callback would otherwise send a fresh session wherever it
+  // said.
   const redirect = safeReturnPath(searchParams.get('redirect')) ?? '';
 
   const verdict = checkInboundLimit('oidc/login', request, LIMITS);
@@ -39,7 +41,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    // Get OIDC config
     const oidcResult = await getTenantOidc();
     if (!oidcResult.ok) {
       logger.error(
@@ -53,21 +54,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     }
     const oidc = oidcResult.val;
     if (!oidc) {
-      // Nobody can sign in until the identity provider exists; the setup
-      // page is where it is created. A browser arriving here from the
-      // signed-out redirect would otherwise land on a JSON error.
+      // why: nobody can sign in until the identity provider exists, and the setup
+      // page is where it is created. A browser arriving here from the signed-out
+      // redirect would otherwise land on a JSON error.
       const originForSetup = await getOrigin(request);
       const base = originForSetup.ok ? originForSetup.val : request.nextUrl.origin;
       return NextResponse.redirect(new URL('/setup', base));
     }
 
-    // Generate state (CSRF) and nonce (id_token replay). The nonce is sent to
-    // the IdP and echoed back in the id_token, where the callback verifies it.
+    // security: state guards against CSRF, the nonce against id_token replay.
+    // The nonce is sent to the IdP and echoed back in the id_token, where the
+    // callback verifies it.
     const state = randomUUID();
     const nonce = randomUUID();
-    const stateExpiresAt = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
+    const stateExpiresAt = new Date(Date.now() + 10 * 60 * 1000);
 
-    // Store pending OIDC state
     await getDataStore().pendingSignins.create({
       id: randomUUID(),
       state,
@@ -75,16 +76,15 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       expiresAt: stateExpiresAt,
     });
 
-    // Fetch OIDC discovery document to get the authorization endpoint
     const discoveryUrl = oidcDiscoveryUrl(oidc.issuer);
     let authorizationEndpoint: string;
 
     console.log(`[OIDC] Fetching discovery from: ${discoveryUrl}`);
 
     try {
-      // SSRF-guarded: the issuer is operator-configured, but the fetch is still
-      // constrained to a public https target so a stale or hostile issuer can't
-      // drive a server-side request at an internal address.
+      // security: the issuer is operator-configured, but the fetch is still held
+      // to a public https target so a stale or hostile issuer cannot drive a
+      // server-side request at an internal address.
       const discoveryResponse = await safeFetch(discoveryUrl);
       if (discoveryResponse.ok) {
         const discovery = await discoveryResponse.json();
@@ -94,8 +94,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         console.log(
           `[OIDC] Discovery failed with status ${discoveryResponse.status}, using Azure AD fallback`
         );
-        // For Azure AD specifically, use the OAuth2 v2.0 endpoint
-        // Strip trailing /v2.0 from issuer if present to avoid duplication
+        // vendor: Azure AD's v2.0 authorize endpoint. An issuer that already ends
+        // in /v2.0 would otherwise repeat the segment.
         const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
         authorizationEndpoint = `${baseIssuer}/oauth2/v2.0/authorize`;
       }
@@ -109,13 +109,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           error: error instanceof Error ? error.message : String(error),
         }
       );
-      // Fallback to Azure AD OAuth2 v2.0 endpoint
-      // Strip trailing /v2.0 from issuer if present to avoid duplication
+      // vendor: Azure AD's v2.0 authorize endpoint. An issuer that already ends
+      // in /v2.0 would otherwise repeat the segment.
       const baseIssuer = oidc.issuer.endsWith('/v2.0') ? oidc.issuer.slice(0, -5) : oidc.issuer;
       authorizationEndpoint = `${baseIssuer}/oauth2/v2.0/authorize`;
     }
 
-    // Build OIDC authorization URL
     const originResult = await getOrigin(request);
     if (!originResult.ok) {
       logger.error(
@@ -136,34 +135,36 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     authUrl.searchParams.set('state', state);
     authUrl.searchParams.set('nonce', nonce);
 
-    // Store redirect target in session (via cookie)
     const response = NextResponse.redirect(authUrl);
 
-    // Drop whatever session cookie the browser arrived with. The proxy can only
-    // check that one is present — it runs before the database is reachable — so
-    // a cookie whose session has expired or been revoked leaves every protected
-    // route allowed but unauthenticated, with no path back here. The callback
-    // issues a fresh cookie; abandoning the flow now leaves the browser plainly
-    // signed out instead of stuck.
+    // why: the proxy can only check that a session cookie is present, since it
+    // runs before the database is reachable. A cookie whose session has expired
+    // or been revoked leaves every protected route allowed but unauthenticated,
+    // with no path back here. Dropping it now means abandoning the flow leaves
+    // the browser plainly signed out instead of stuck; the callback issues a
+    // fresh cookie.
     response.cookies.delete(sessionCookieName());
 
     response.cookies.set('oidc_redirect', redirect, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 10 * 60, // 10 minutes
+      maxAge: 10 * 60,
     });
 
-    // Bind the flow to THIS browser. The callback requires this cookie to match
-    // the state it receives, so a state+code pair captured by an attacker and
-    // replayed into a victim's browser (login CSRF / session fixation) fails:
-    // the victim's browser never carries the attacker's state cookie. sameSite
-    // 'lax' still sends it on the top-level redirect back from the IdP.
+    // security: binds the flow to this browser. The callback requires this
+    // cookie to match the state it receives, so a state+code pair captured by an
+    // attacker and replayed into a victim's browser (login CSRF / session
+    // fixation) fails: the victim's browser never carries the attacker's state
+    // cookie.
+    //
+    // vendor: sameSite 'lax' still sends it on the top-level redirect back from
+    // the IdP.
     response.cookies.set('oidc_state', state, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
       sameSite: 'lax',
-      maxAge: 10 * 60, // 10 minutes
+      maxAge: 10 * 60,
     });
 
     return response;

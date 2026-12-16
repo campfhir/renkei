@@ -1,7 +1,6 @@
 import { PageSkeleton, SkeletonForm } from '@/components/skeleton';
 import { cardClass } from '@renkei/ui';
 
-/** Preferences: one card per group of settings. */
 export default function PreferencesLoading() {
   return (
     <PageSkeleton label="Loading preferences…" width="5xl">

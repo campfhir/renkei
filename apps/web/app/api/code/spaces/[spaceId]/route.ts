@@ -1,9 +1,6 @@
 /**
- * One code space: its page data (any member — the checkout's state and
- * the environment's names ride along) and its deletion (owner), which
- * takes the checkout and the variables on the sandbox worker with it.
- * Name, instructions, toolset and sharing go through the chat space
- * route it is built on (…/spaces/[spaceId]).
+ * why: name, instructions, toolset and sharing are not changed here. They go
+ * through the chat space route this is built on (…/spaces/[spaceId]).
  */
 
 import type { NextRequest } from 'next/server';

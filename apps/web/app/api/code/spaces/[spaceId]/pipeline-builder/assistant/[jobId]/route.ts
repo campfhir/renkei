@@ -1,13 +1,9 @@
 /**
- * GET: one of the person's pipeline-assistant questions on this space
- * (lib/ci/assistant-jobs.ts), as the page polls it:
+ * invariant: a running job silent for minutes reads as failed (interrupted),
+ * so the page's poll always ends (lib/ci/assistant-jobs.ts).
  *
- *   { status: 'running', step }       what it is doing now
- *   { status: 'succeeded', answer }   { reply, proposal, buildingBlock, read }
- *   { status: 'failed', error }       why there is no answer (a job silent
- *                                     for minutes reads as interrupted)
- *
- * 404 for a job that is not theirs, not this space's, or gone.
+ * security: a job that is not the person's, not this space's, or gone is
+ * the same 404.
  */
 
 import type { NextRequest } from 'next/server';

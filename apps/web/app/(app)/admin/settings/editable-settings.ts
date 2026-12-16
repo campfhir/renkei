@@ -1,7 +1,6 @@
 import type { OrgSettings } from '@renkei/settings';
 import type { EditableSettings } from './settings-form';
 
-/** The settings the Settings form edits, out of everything the organization holds. */
 export function editableSettings(settings: OrgSettings): EditableSettings {
   return {
     organizationName: settings.organizationName,

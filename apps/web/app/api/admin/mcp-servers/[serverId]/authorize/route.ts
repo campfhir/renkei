@@ -1,11 +1,9 @@
 /**
- * Sign in to a remote MCP server FOR THE ORGANIZATION — operator-only. The
- * admin walks the server's own sign-in once (lib/mcp-servers/sign-in.ts);
- * the tokens that come back are sealed with the deployment key on the
- * server's row and used for everybody who adds the server. They are the
- * organization's, not this admin's: any admin can sign in again or remove
- * them, and they do not depend on this admin's key or on this admin
- * staying.
+ * invariant: the tokens the admin's sign-in brings back
+ * (lib/mcp-servers/sign-in.ts) are the organization's, not this admin's. They
+ * are sealed with the deployment key on the server's row and used for
+ * everybody who adds the server; any admin can sign in again or remove them,
+ * and they do not depend on this admin's key or on this admin staying.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

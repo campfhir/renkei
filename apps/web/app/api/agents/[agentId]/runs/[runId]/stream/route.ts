@@ -1,21 +1,15 @@
 /**
- * The run detail page's live view: one run, pushed to the browser as it
- * changes, instead of the page (or the browser) polling for it.
+ * why: nothing tells this route when a run changes, so it re-reads the run
+ * every POLL_MS, but here, once, on the server. The browser holds one
+ * long-lived `text/event-stream` GET and receives a message only when the
+ * re-read differs from what it already has. This replaced the page polling
+ * itself: no client-visible interval, no full-page `router.refresh()`, and
+ * the DB load is one query per open run page per tick rather than one per
+ * browser tab's own timer racing to reload the entire page.
  *
- * The polling still happens — nothing tells this route when a run changes,
- * so it re-reads the run every POLL_MS — but it happens HERE, once, on the
- * server, against the database directly. The browser never sees a poll: it
- * holds one long-lived `text/event-stream` GET and only receives a message
- * when the re-read actually differs from what it already has. That is the
- * whole fix over the page polling itself: no client-visible interval, no
- * full-page `router.refresh()`, and the DB load is one query per open run
- * page per tick rather than one per browser tab's own timer racing to
- * reload the entire page.
- *
- * `runtime = 'nodejs'` — a Route Handler can run on the edge runtime by
- * default, but a `ReadableStream` kept open with `setInterval` for minutes
- * at a time is exactly what the edge runtime's short execution budget is
- * not built for.
+ * vendor: `runtime = 'nodejs'` because a `ReadableStream` kept open with
+ * `setInterval` for minutes at a time is what the edge runtime's short
+ * execution budget is not built for.
  */
 
 import type { NextRequest } from 'next/server';
@@ -28,9 +22,9 @@ import { isUuid } from '@/lib/uuid';
 
 export const runtime = 'nodejs';
 
-// Short enough that a change reads as instant; long enough that watching a
-// run stay open all afternoon costs one query every couple of seconds, not
-// a busy loop.
+// why: short enough that a change reads as instant; long enough that a run
+// page left open all afternoon costs one query every couple of seconds, not a
+// busy loop.
 const POLL_MS = 2_000;
 
 export async function GET(
@@ -59,7 +53,7 @@ export async function GET(
   const encoder = new TextEncoder();
   let closed = false;
   let lastSent = '';
-  // Shared with `cancel()` below, so a client disconnect stops the same
+  // why: shared with `cancel()` below, so a client disconnect stops the same
   // timer a settled run's own `close()` does.
   let timer: ReturnType<typeof setInterval> | undefined;
 
@@ -72,7 +66,7 @@ export async function GET(
         try {
           controller.close();
         } catch {
-          // Already closed from the other end — nothing left to do.
+          // why: already closed from the other end; nothing left to do.
         }
       };
 
@@ -80,7 +74,7 @@ export async function GET(
         if (closed) return;
         const payload = JSON.stringify(data);
         if (payload === lastSent) {
-          // Nothing changed — a comment line, not a `run` event, so the
+          // why: nothing changed, so a comment line, not a `run` event. The
           // connection reads as alive to any proxy in front of it without
           // giving the browser a duplicate to parse.
           controller.enqueue(encoder.encode(': ping\n\n'));
@@ -104,9 +98,9 @@ export async function GET(
       }, POLL_MS);
     },
     cancel() {
-      // The browser navigated away or the EventSource was closed. Mirrors
-      // `close()` above minus the `controller.close()` call — the
-      // controller is already gone by the time `cancel` runs.
+      // vendor: `cancel` runs when the browser navigated away or the
+      // EventSource was closed, and the controller is already gone by then.
+      // So this is `close()` above minus the `controller.close()` call.
       if (closed) return;
       closed = true;
       clearInterval(timer);
@@ -118,8 +112,8 @@ export async function GET(
       'Content-Type': 'text/event-stream',
       'Cache-Control': 'no-cache, no-transform',
       Connection: 'keep-alive',
-      // Disables response buffering on nginx-fronted deployments, which
-      // would otherwise hold the whole stream until it ends.
+      // vendor: nginx in front of a deployment buffers the response unless
+      // told not to, and would hold the whole stream until it ends.
       'X-Accel-Buffering': 'no',
     },
   });

@@ -11,12 +11,9 @@ import {
 } from '@/lib/atlassian-scopes';
 
 /**
- * The user's grant on the fourth Atlassian app ("Renkei Bitbucket") —
- * Bitbucket Cloud on its own OAuth system, its own dedicated grant. Same
- * shape as the Confluence card with one honest difference in the copy:
- * Bitbucket fixes scopes on the OAuth consumer, so unchecking here narrows
- * what Renkei's tools will USE (recorded on the grant), while the consent
- * screen still shows the consumer's full set.
+ * vendor: Bitbucket fixes scopes on the OAuth consumer, so unchecking here
+ * narrows what Renkei's tools will use (recorded on the grant), while the
+ * consent screen still shows the consumer's full set.
  */
 export default function BitbucketConnector({
   connected,
@@ -26,9 +23,12 @@ export default function BitbucketConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
+  /**
+   * invariant: scopes on the user's previous grant, seeding the picker on
+   * reconnect.
+   */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/atlassian-bitbucket/authorize`;
@@ -66,9 +66,9 @@ export default function BitbucketConnector({
           connectAnchor="bitbucket-connect"
           pickerNote={
             <>
-              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei
-              to use — Bitbucket&apos;s consent screen shows the app&apos;s full set either way,
-              but Renkei only exercises what you check here.
+              Your organization allows at most these. Uncheck anything you don&apos;t want Renkei to
+              use — Bitbucket&apos;s consent screen shows the app&apos;s full set either way, but
+              Renkei only exercises what you check here.
             </>
           }
         />

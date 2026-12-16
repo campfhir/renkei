@@ -1,10 +1,9 @@
 'use client';
 
 /**
- * "Copy for debugging" — puts server-rendered debug markdown on the
- * clipboard for pasting into Claude Code or another dev tool. The text
- * arrives fully built from the page (same projection it renders, so
- * redaction carries over); this component only copies it.
+ * security: the text arrives fully built from the page, the same
+ * projection it renders, so redaction carries over. This component only
+ * copies it.
  */
 
 import { useState } from 'react';
@@ -15,7 +14,7 @@ export default function CopyDebugButton({
   label = 'Copy for debugging',
 }: {
   text: string;
-  /** What the button says; a page for people who are not debugging says "Copy for support". */
+  /** example: a page for people who are not debugging says "Copy for support". */
   label?: string;
 }): React.ReactNode {
   const [copied, setCopied] = useState(false);
@@ -24,8 +23,9 @@ export default function CopyDebugButton({
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // The async clipboard API needs a secure context (http://renkei.local
-      // style dev hosts lack one) — the legacy path has no such rule.
+      // vendor: the async clipboard API needs a secure context, which
+      // http://renkei.local style dev hosts lack. The legacy path has no such
+      // rule.
       const holder = document.createElement('textarea');
       holder.value = text;
       document.body.appendChild(holder);

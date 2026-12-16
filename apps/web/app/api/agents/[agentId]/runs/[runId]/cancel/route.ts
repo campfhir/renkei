@@ -1,13 +1,11 @@
 /**
- * Stop a run that has not finished yet.
+ * security: owner or grantee, like the rerun route's session path. An
+ * unexpired access grant exists for this: troubleshooting someone else's
+ * stuck agent includes being able to stop it. The run still executes on the
+ * owner's grants; cancel_requested_by records who pressed the button.
  *
- * Owner or grantee, like the rerun route's session path: an unexpired
- * access grant exists precisely for this — troubleshooting someone else's
- * stuck agent includes being able to stop it. The run still executes on
- * the OWNER's grants; cancel_requested_by records who pressed the button.
- *
- * A queued run is canceled in the request (it has not started, so nothing
- * needs winding down); any other only asks — see requestRunCancellation
+ * why: a queued run is canceled in the request, since it has not started and
+ * nothing needs winding down. Any other only asks: see requestRunCancellation
  * and, on the other side, engine.ts's per-step checkpoint.
  */
 
@@ -51,7 +49,6 @@ export async function POST(
         { status: 409 }
       );
     case 'canceled':
-      // It had not started: canceled now, nothing left to wait for.
       return NextResponse.json({ ok: true, canceled: true });
     case 'canceling':
       return NextResponse.json({ ok: true, canceled: false });

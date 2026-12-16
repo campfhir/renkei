@@ -1,15 +1,15 @@
 /**
- * The Bitbucket workspace webhook pull request watches hear through
- * (lib/ci/workspace-webhook.ts) — operators only, and Bitbucket only: a
- * GitHub App's webhook is the App's own.
+ * why: Bitbucket only: a GitHub App's webhook is the App's own.
  *
+ * example:
  *   GET  /api/admin/ci-accounts/bitbucket/webhook?workspace=acme → where that workspace stands
  *   POST                                                         → registers it, or brings it up to date
  *
- * Each workspace's account registers its own webhook, and Bitbucket signs
- * that workspace's deliveries with a secret of its own, kept with the
- * account. When the account has none yet, one is made here and stored
- * once Bitbucket has taken the webhook, so there is nothing to type.
+ * invariant: each workspace's account registers its own webhook, and
+ * Bitbucket signs that workspace's deliveries with a secret of its own,
+ * kept with the account. When the account has none yet, one is made here
+ * and stored once Bitbucket has taken the webhook, so there is nothing to
+ * type.
  */
 
 import { randomBytes } from 'node:crypto';
@@ -40,7 +40,6 @@ async function originOf(request: NextRequest): Promise<string> {
 
 type Found = { account: BitbucketAccount } | { refusal: NextResponse };
 
-/** The account of the workspace the request names. */
 async function accountOf(request: NextRequest): Promise<Found> {
   const workspace = request.nextUrl.searchParams.get('workspace')?.trim() ?? '';
   if (!workspace) {
@@ -96,7 +95,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
     );
   }
   const connector = read.val;
-  // The receiving route answers only for a connector that is switched on.
+  // why: the receiving route answers only for a connector that is switched on.
   if (!connector?.enabled) {
     return NextResponse.json(
       {
@@ -146,6 +145,6 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Ne
       created: registered.created,
     },
   });
-  // Read back, so the dialog shows the webhook as Bitbucket now has it.
+  // why: read back, so the dialog shows the webhook as Bitbucket now has it.
   return NextResponse.json({ webhook: await readWorkspaceWebhook(account, origin) });
 }

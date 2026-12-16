@@ -1,18 +1,14 @@
 'use client';
 
 /**
- * "Guardrails" — the agent's standing rules, edited in the builder rail.
+ * why: the document is free-form on purpose. Whatever the owner writes is
+ * injected in full into every model call of every run, never truncated (a
+ * clipped "no PHI" rule is worse than none), and binds over the instructions
+ * where the two conflict. Length is therefore the owner's own cost decision,
+ * and the helper text says so instead of a character counter enforcing taste.
  *
- * The document is free-form ON PURPOSE: role, sources of truth and their
- * precedence, content rules, hard rules — whatever the owner writes is
- * injected IN FULL into every model call of every run, never truncated (a
- * clipped "no PHI" rule is worse than none), and binds over the
- * instructions where the two conflict. Length is therefore the owner's own
- * cost decision, and the helper text says so instead of a character
- * counter enforcing taste.
- *
- * What the agent may USE is the tool selection, not this panel: a tool the
- * agent was not given is not something it can reach at all.
+ * invariant: what the agent may use is the tool selection, not this panel: a
+ * tool the agent was not given is not something it can reach at all.
  */
 
 const textareaClass = (invalid: boolean) =>

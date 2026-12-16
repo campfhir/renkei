@@ -8,10 +8,8 @@ import { SCHEME_KEYS, SCHEME_LABELS } from '@/lib/jira-admin/space-config';
 import LocalTime from '@/components/local-time';
 
 /**
- * The organization's Jira space templates (migration 124), read-only:
- * what each one sets up — schemes, role groups, components — so an admin
- * can see what "a space like our standard" holds. Saving, deleting and
- * comparing a space to a template happen in chat.
+ * why: read-only, so an admin can see what "a space like our standard"
+ * holds. Saving, deleting and comparing a space to a template happen in chat.
  */
 export default async function JiraAdminTemplatesPage(): Promise<React.ReactNode> {
   const session = await getSessionFromCookies();

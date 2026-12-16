@@ -1,9 +1,8 @@
 /**
- * Who a connector is for (audience-control.model.ts), as an operator would
- * describe it. What the audience route stores is its route test
- * (app/api/admin/connector-audience/[capabilityKey]/route.test.ts); the
- * browser spec (connector-audience-hint.spec.ts) keeps the no-claim state
- * rendered on the real server and at phone width.
+ * why: what the audience route stores is its route test
+ * (app/api/admin/connector-audience/[capabilityKey]/route.test.ts); the browser
+ * spec (connector-audience-hint.spec.ts) keeps the no-claim state rendered on
+ * the real server and at phone width.
  */
 
 import {

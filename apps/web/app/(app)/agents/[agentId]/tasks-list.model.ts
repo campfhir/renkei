@@ -1,26 +1,16 @@
 /**
- * The Tasks tab of a bot's page, with no React: what a row says, which
- * rows show, and what the filters and the search box do.
- *
- * A row is a task the way a person asks about it: its name, how it reached
- * the bot and when, and what came of it in a line (lib/bots/task-story.ts).
- * A task waiting on a person carries what it asks, to be decided on the
- * row. Nothing on a row counts turns or names a tool; "How it did it"
+ * invariant: nothing on a row counts turns or names a tool. "How it did it"
  * leads to the task's page for that.
  *
- * The tab holds the bot's latest tasks (the page reads them once) and
- * narrows them in the browser: by where they stand, and by words in the
- * name or the outcome. It shows a handful and gives more when asked. What
- * is older than what the page read is on the full history, one link away.
- *
- * tasks-list.tsx renders from this. Tested in tasks-list.model.test.ts.
+ * invariant: the tab holds only the bot's latest tasks, which the page reads
+ * once, and narrows them in the browser. What is older than what the page
+ * read is on the full history.
  */
 
 import type { PendingAsk } from '@/lib/bots/pending-ask';
 import { outcomeLine, taskOutcome } from '@/lib/bots/task-story';
 import { taskName } from '@/lib/bots/task-words';
 
-/** A task as the page read it, before it is put into words. */
 export interface TaskSource {
   id: string;
   status: string;
@@ -31,24 +21,23 @@ export interface TaskSource {
   createdAt: string;
 }
 
-/** Where a task stands, as the filters group it. */
 export type TaskGroup = 'waiting' | 'working' | 'done' | 'unfinished';
 
 export interface TaskRow {
   id: string;
   name: string;
-  /** How it reached the bot, when the name is the task's own. */
+  /** invariant: how it reached the bot; set only when the name is the task's own. */
   source: string | null;
   createdAt: string;
   status: string;
   errorKind: string | null;
   group: TaskGroup;
-  /** The small word before the outcome: "Outcome", or "What happened". */
+  /** example: "Outcome", or "What happened". */
   outcomeLabel: string;
-  /** What came of it, in a line; null while there is nothing to say. */
+  /** invariant: null while there is nothing to say. */
   outcome: string | null;
   tone: 'done' | 'failed' | 'quiet';
-  /** What it is waiting on a person for, when it is. */
+  /** invariant: null unless it is waiting on a person. */
   pending: PendingAsk | null;
 }
 
@@ -68,9 +57,8 @@ export function groupOf(status: string): TaskGroup {
 }
 
 /**
- * The rows, in the order the tasks came. `lastTurns` is each task's last
- * turn as its owner may read it, where a finished task's answer is kept;
- * `pending` is what each waiting task asks.
+ * invariant: `lastTurns` is each task's last turn as its owner may read it,
+ * where a finished task's answer is kept.
  */
 export function taskRows(
   tasks: readonly TaskSource[],
@@ -104,13 +92,12 @@ export function taskRows(
 
 export type TaskFilter = 'all' | TaskGroup;
 
-/** How many rows the tab shows before it is asked for more. */
 export const ROWS_AT_A_TIME = 10;
 
 export interface TasksListState {
   filter: TaskFilter;
   query: string;
-  /** How many of the matching rows are on screen. */
+  /** invariant: a count of the matching rows on screen. */
   shown: number;
 }
 
@@ -123,7 +110,6 @@ export const initialTasksList: TasksListState = { filter: 'all', query: '', show
 
 export function tasksListReducer(state: TasksListState, action: TasksListAction): TasksListState {
   switch (action.type) {
-    // A new filter or a new search starts again from the top.
     case 'filterPicked':
       return { ...state, filter: action.filter, shown: ROWS_AT_A_TIME };
     case 'searched':
@@ -149,10 +135,8 @@ export interface FilterChip {
 }
 
 /**
- * The filters over the list, each with how many tasks it holds. All is
- * always offered; a group with no task in it is left out, unless it is
- * the one picked (so the person can see what they are looking at, and
- * leave it).
+ * why: a group with no task in it is left out, unless it is the one picked,
+ * so the person can see what they are looking at and leave it.
  */
 export function filterChips(rows: readonly TaskRow[], picked: TaskFilter): FilterChip[] {
   const order: TaskFilter[] = ['all', 'waiting', 'working', 'done', 'unfinished'];
@@ -180,13 +164,12 @@ function pendingWords(pending: PendingAsk): string {
 
 export interface VisibleTasks {
   rows: TaskRow[];
-  /** More rows match than are on screen. */
+
   hasMore: boolean;
-  /** What to say when no row shows; null when some do. */
+  /** invariant: null when some rows show. */
   empty: string | null;
 }
 
-/** What the tab says when the bot has done no task yet. */
 export const NO_TASKS = 'No tasks yet. Message it, or give it something to watch.';
 export const NO_MATCH = 'No task matches.';
 
@@ -201,7 +184,7 @@ export function visibleTasks(rows: readonly TaskRow[], state: TasksListState): V
   };
 }
 
-/** Whether the filters and the search are worth showing: only once there is a list to narrow. */
+/** why: the filters and the search are only worth showing once there is a list to narrow. */
 export function showsNarrowing(rows: readonly TaskRow[]): boolean {
   return rows.length > ROWS_AT_A_TIME / 2;
 }

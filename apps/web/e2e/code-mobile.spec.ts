@@ -1,12 +1,6 @@
 /**
- * The code space's newer pieces at phone width, each driven (and, in a
- * review run, pictured): the space page's header with Download and its dialog;
- * Add files from the title bar's "More", its picked list and live table;
- * the Uploads dialog from the indicator; the Code tab's tree with a
- * row's menu; and the composer's `#` completions over the box. Nothing
- * may scroll sideways. A resized Chromium viewport, not a device
- * project (AGENTS.md); the desktop paths are code-uploads.spec.ts and
- * code-downloads.spec.ts.
+ * why: a resized Chromium viewport, not a device project (AGENTS.md). The
+ * desktop paths are code-uploads.spec.ts and code-downloads.spec.ts.
  */
 
 import path from 'node:path';
@@ -19,7 +13,7 @@ import { reviewShot } from './support/screens';
 
 const MOBILE_VIEWPORT = { width: 390, height: 844 };
 
-// The stand-in model is staged by an operator.
+// why: the stand-in model is staged by an operator.
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 async function shot(page: Page, testInfo: TestInfo, name: string): Promise<void> {
@@ -66,7 +60,6 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
   const main = page.getByRole('main');
 
   try {
-    // ── The space page and its Download dialog ──
     await page.goto(`/code/${spaceId}?tab=repository`);
     await expect(page.getByRole('heading', { level: 1, name: spaceName })).toBeVisible({
       timeout: 30_000,
@@ -85,7 +78,6 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
     await shot(page, testInfo, 'phone-code-download.png');
     await downloadDialog.getByRole('button', { name: 'Done' }).click();
 
-    // ── The chat: Add files lives in "More" on a phone ──
     await page.goto(`/chat/${chatIds[0]}`);
     await expect(page.getByRole('heading', { name: chatTitle })).toBeVisible({ timeout: 30_000 });
     await main.getByRole('button', { name: 'More', exact: true }).click();
@@ -103,18 +95,18 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
     await expect(
       dialog.getByRole('list', { name: 'Files to add' }).getByRole('listitem')
     ).toHaveCount(8);
-    // The buttons stay on screen under the list.
+
     const addButton = dialog.getByRole('button', { name: 'Add to repository (8)' });
     await expect(addButton).toBeInViewport();
     await expectNoHorizontalOverflow(page);
     await shot(page, testInfo, 'phone-code-add-files-picked.png');
 
-    // The one held back keeps the batch on the indicator afterwards.
+    // why: one upload is held back so the batch stays on the indicator afterwards.
     let release: () => void = () => undefined;
     const held = new Promise<void>((resolve) => {
       release = resolve;
     });
-    // A piece of it: the address goes on to say where the piece starts.
+    // why: the upload goes in pieces, and the address goes on to say where the piece starts.
     await page.route('**/files?path=docs%2Fpage-8.md*', async (route) => {
       await held;
       await route.continue();
@@ -130,9 +122,8 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
     await shot(page, testInfo, 'phone-code-add-files-table.png');
     await dialog.getByRole('button', { name: 'Done' }).click();
 
-    // ── The indicator in the phone's title bar, and its dialog ──
     const indicator = main.getByTestId('upload-indicator');
-    // The count alone on a phone; the words are its name.
+    // invariant: on a phone the indicator shows the count alone; the words are its name.
     await expect(indicator).toHaveText(/^\d\/8$/);
     await expect(indicator).toHaveAccessibleName(/Uploading \d of 8/);
     await expectNoHorizontalOverflow(page);
@@ -148,7 +139,6 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
     await expect(uploads).toHaveCount(0);
     await page.unroute('**/files?path=docs%2Fpage-8.md');
 
-    // ── The Code tab: the tree with the new folder, a row's menu ──
     await main
       .getByRole('tablist', { name: 'Chat or code' })
       .getByRole('tab', { name: /Code/ })
@@ -165,7 +155,6 @@ test('a phone: Download, Add files, the indicator, the tree menu and # completio
     await page.keyboard.press('Escape');
     await expect(menu).toHaveCount(0);
 
-    // ── The composer's completions over the box ──
     await main
       .getByRole('tablist', { name: 'Chat or code' })
       .getByRole('tab', { name: /Chat/ })

@@ -1,16 +1,14 @@
 /**
- * The signed-in person's browser secrets — the UI's list and create calls.
- * Everything here is a thin, session-checked pass-through to the sandbox
- * worker, which is the only process that seals a secret or holds its key
- * (docs/sandbox-connector-design.md, "Secrets"). The values in a POST
- * exist in this process only for the duration of the request and are
- * forwarded once, never logged, never stored, never echoed. The one thing
- * a response carries that must be kept is the generated passphrase, which
- * the worker returns exactly once and the UI shows exactly once.
+ * security: the sandbox worker is the only process that seals a secret or
+ * holds its key (docs/sandbox-connector-design.md, "Secrets"). The values in
+ * a POST exist in this process only for the duration of the request and are
+ * forwarded once, never logged, never stored, never echoed. The one thing a
+ * response carries that must be kept is the generated passphrase, which the
+ * worker returns exactly once and the UI shows exactly once.
  *
- * Deliberately NOT an MCP tool: the model may list and type secrets, but
- * supplying, unlocking and revoking them is a person's gesture, made here
- * with their own session.
+ * security: deliberately not an MCP tool. The model may list and type
+ * secrets, but supplying, unlocking and revoking them is a person's gesture,
+ * made here with their own session.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -78,7 +76,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const unlockHours = typeof body.unlockHours === 'number' ? body.unlockHours : undefined;
   const ttlDays = typeof body.ttlDays === 'number' ? body.ttlDays : undefined;
 
-  // The worker validates every field and phrases every refusal; this
+  // why: the worker validates every field and phrases every refusal; this
   // route only shapes the request.
   const created = await sbSecretCreate(
     { subject: session.subject },

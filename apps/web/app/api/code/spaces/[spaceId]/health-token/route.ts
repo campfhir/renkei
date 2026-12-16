@@ -1,12 +1,6 @@
 /**
- * An environment's health token (lib/ci/health.ts), for the Environments
- * page. Editors only.
- *
- *   POST { environment } → { token, url, hint }: a new token for that
- *     environment of the space, in place of any it had. The token is in
- *     this answer and nowhere else: Renkei keeps its hash.
- *   DELETE { environment } → the token is taken away, and the check-ins
- *     made with it stop showing.
+ * security: a new token is in POST's answer and nowhere else: Renkei keeps
+ * its hash. A new one takes the place of any the environment had.
  */
 
 import type { NextRequest } from 'next/server';
@@ -51,7 +45,7 @@ export async function POST(
     action: 'ci.health_token_issued',
     targetKind: 'code_space',
     targetLabel: space.name,
-    // The hint tells one token from another; the token itself is never recorded.
+    // security: the hint tells one token from another; the token itself is never recorded.
     details: { spaceId, environment, tokenHint: issued.hint },
   });
   return NextResponse.json({ token: issued.token, hint: issued.hint, url, environment });

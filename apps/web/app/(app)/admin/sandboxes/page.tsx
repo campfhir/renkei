@@ -5,10 +5,9 @@ import { readSandboxes } from '@/lib/sandboxes-admin';
 import SandboxesForm from './sandboxes-form';
 
 /**
- * Where the organization's sandboxes are made, and what each is started
- * with: the setup the sandbox orchestrator works from
- * (docs/sandbox-orchestrator-design.md). Stored sealed, like a
- * connector's credentials; the orchestrator picks a change up by itself.
+ * invariant: the setup the sandbox orchestrator works from
+ * (docs/sandbox-orchestrator-design.md) is stored sealed, like a connector's
+ * credentials, and the orchestrator picks a change up by itself.
  */
 export default async function SandboxesPage(): Promise<React.ReactNode> {
   if (!(await checkAccess([ROLE_OPERATOR]))) {

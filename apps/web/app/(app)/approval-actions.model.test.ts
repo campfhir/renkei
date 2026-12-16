@@ -1,8 +1,3 @@
-/**
- * Accepting or declining an approval card on the home feed: what is sent,
- * and what each answer leaves on the card.
- */
-
 import {
   approvalOutcome,
   approvalReducer,

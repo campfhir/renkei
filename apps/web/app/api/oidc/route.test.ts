@@ -1,19 +1,16 @@
 /**
- * Tests for the identity provider configuration.
- *
- * This record decides who becomes an operator, so an unauthorised write to it
- * is full takeover: point the deployment at an attacker-controlled IdP,
- * nominate the claim value that confers renkei-operator, sign in. The rule
- * these tests pin is that the first configuration needs the setup secret from
- * the app's environment — operator identity comes from OIDC, so no operator can
- * exist before a provider is configured — while every change after that
- * requires an operator session.
+ * security: this record decides who becomes an operator, so an unauthorised
+ * write to it is full takeover: point the deployment at an attacker-controlled
+ * IdP, nominate the claim value that confers renkei-operator, sign in. The
+ * first configuration needs the setup secret from the app's environment,
+ * because operator identity comes from OIDC and no operator can exist before a
+ * provider is configured. Every change after that requires an operator session.
  */
 
-// safeFetch goes through the sandbox package's guarded fetch, which dials
-// node:https at a resolved address; here the structural guard stays real,
-// every name resolves publicly, and the request itself is the global.fetch
-// stub the tests script and assert on.
+// why: safeFetch goes through the sandbox package's guarded fetch, which dials
+// node:https at a resolved address. Here the structural guard stays real, every
+// name resolves publicly, and the request itself is the global.fetch stub the
+// tests script and assert on.
 jest.mock('@renkei/connector-sandbox', () => {
   const actual = jest.requireActual<typeof import('@renkei/connector-sandbox')>(
     '@renkei/connector-sandbox'
@@ -30,8 +27,8 @@ jest.mock('@renkei/connector-sandbox', () => {
     },
   };
 });
-// Access is role-based: checkAccess reads the session, whose real
-// implementation reads cookies() — which has no request scope in a test.
+// why: checkAccess reads the session, whose real implementation reads
+// cookies(), which has no request scope in a test.
 jest.mock('@/lib/session', () => ({ getSessionFromCookies: jest.fn(async () => null) }));
 jest.mock('@/lib/tenant-operations', () => ({
   setTenantOidc: jest.fn(),
@@ -64,12 +61,10 @@ const { identityProviderConfigured: mockConfigured, verifySetupSecret: mockVerif
 
 const SECRET = 'the-setup-secret';
 
-/** Configuration reads the store saw, for "rejected before reading anything". */
 let oidcReads = 0;
 
 const db = useTestDataStore();
 
-/** The route's one read of its own: the OIDC row GET returns. */
 async function stubDb(options: { existingOidc?: boolean } = {}) {
   const { existingOidc = false } = options;
   const store = db.store;
@@ -97,7 +92,6 @@ async function stubDb(options: { existingOidc?: boolean } = {}) {
   mockConfigured.mockResolvedValue(existingOidc);
 }
 
-/** The setup secret as the verifier sees it: configured and matching unless told otherwise. */
 function stubSecret(verdict: 'ok' | 'missing' | 'mismatch' | 'unset' | 'short' = 'ok') {
   mockVerify.mockImplementation((presented: string | null) =>
     verdict === 'ok' ? (presented === SECRET ? 'ok' : presented ? 'mismatch' : 'missing') : verdict
@@ -133,7 +127,6 @@ const VALID_BODY = {
   operatorIdpValue: 'admins',
 };
 
-/** The route fetches the discovery document to learn the issuer. */
 function stubDiscovery(issuer: string | null = 'https://idp.example.com') {
   global.fetch = jest.fn().mockResolvedValue(
     new Response(JSON.stringify(issuer ? { issuer } : {}), {
@@ -165,14 +158,14 @@ describe('OIDC configuration', () => {
 
       expect(response.status).toBe(200);
       expect(mockCreateTenantOidc).toHaveBeenCalledTimes(1);
-      // Never the upserting writer on this path.
+      // invariant: never the upserting writer on this path.
       expect(mockSetTenantOidc).not.toHaveBeenCalled();
     });
 
     it('refuses a caller with no setup secret before fetching discovery', async () => {
-      // The squat: whoever reaches the deployment first posting their own
-      // IdP. Without the secret only the deployment's environment holds,
-      // reaching it buys nothing.
+      // security: the squat is whoever reaches the deployment first posting
+      // their own IdP. Without the secret only the deployment's environment
+      // holds, reaching it buys nothing.
       await stubDb({ existingOidc: false });
 
       const response = await POST(post(VALID_BODY, { setupSecret: null }));
@@ -192,8 +185,8 @@ describe('OIDC configuration', () => {
     });
 
     it('refuses everyone while the environment holds no setup secret', async () => {
-      // No secret set means nobody can configure the provider, not that
-      // anybody can: the page says how to set one, the API says the same.
+      // security: no secret set means nobody can configure the provider, not
+      // that anybody can. The page says how to set one, the API says the same.
       await stubDb({ existingOidc: false });
       stubSecret('unset');
 
@@ -218,8 +211,9 @@ describe('OIDC configuration', () => {
     });
 
     it('does not overwrite a configuration that appeared mid-request', async () => {
-      // The insert is conditional in the database, so a caller that lost the
-      // race is told to authenticate rather than silently replacing the winner.
+      // why: the insert is conditional in the database, so a caller that lost
+      // the race is told to authenticate rather than silently replacing the
+      // winner.
       await stubDb({ existingOidc: false });
       mockCreateTenantOidc.mockResolvedValue({ ok: true, val: false });
 
@@ -238,8 +232,8 @@ describe('OIDC configuration', () => {
     });
 
     it('refuses an SSRF discovery endpoint (metadata IP) without fetching it', async () => {
-      // The first-run path must not be usable to reach cloud metadata or
-      // internal hosts.
+      // security: the first-run path must not be usable to reach cloud metadata
+      // or internal hosts.
       await stubDb({ existingOidc: false });
 
       const response = await POST(
@@ -263,8 +257,9 @@ describe('OIDC configuration', () => {
     });
 
     it('refuses when the discovery document names an internal issuer', async () => {
-      // A public discovery URL must not be able to smuggle an internal issuer
-      // (which login/callback would later fetch) past the guard.
+      // security: a public discovery URL must not be able to smuggle an
+      // internal issuer (which login/callback would later fetch) past the
+      // guard.
       await stubDb({ existingOidc: false });
       stubDiscovery('https://localhost/');
 
@@ -327,8 +322,8 @@ describe('OIDC configuration', () => {
     });
 
     it('refuses before fetching the attacker-supplied discovery endpoint', async () => {
-      // The gate runs first, so an unauthenticated caller cannot use this route
-      // to make the server issue outbound requests.
+      // security: the gate runs first, so an unauthenticated caller cannot use
+      // this route to make the server issue outbound requests.
       await stubDb({ existingOidc: true });
 
       await POST(post(VALID_BODY));

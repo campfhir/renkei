@@ -1,10 +1,8 @@
 'use client';
 
 /**
- * "Work so far" on a deliverable: what its bot was asked and what it
- * answered, newest first, for everyone on the project; and, for the
- * person who brought the bot in, the box to ask it for more. The rules
- * are bot-work.model.ts's.
+ * invariant: the list is for everyone on the project; the box to ask for more
+ * is for the person who brought the bot in.
  */
 
 import { useCallback, useEffect, useReducer } from 'react';
@@ -39,9 +37,9 @@ export default function BotWork({
 }: {
   projectId: string;
   deliverableId: string;
-  /** The bot on the deliverable now; null for none. */
+  /** invariant: null for none. */
   helper: ProjectBotView | null;
-  /** Why the person looking cannot ask it; null when they can. */
+  /** invariant: why the person looking cannot ask it; null when they can. */
   askRefusal: string | null;
   nameOf: (subject: string) => string;
   today: string;
@@ -54,7 +52,8 @@ export default function BotWork({
     if (result.data) dispatch({ type: 'loaded', work: result.data.work });
   }, [url]);
 
-  // Handing the work to a bot starts it, so look again when the bot changes.
+  // why: handing the work to a bot starts it, so look again when the bot
+  // changes.
   const helperId = helper?.agentId ?? null;
   useEffect(() => {
     void load();

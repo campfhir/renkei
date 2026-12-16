@@ -5,56 +5,50 @@ import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
 
 /**
- * The one place that asks "has anything happened?", shared by the nav
- * badge and the toast stack.
+ * why: polling, not SSE. A notification is written by `worker-agents`, in a
+ * different process from whichever web replica holds this tab's connection.
+ * Streaming it would mean Postgres LISTEN/NOTIFY or Redis, a long-lived
+ * connection per tab through whatever proxy fronts the deployment, and
+ * reconnect handling. The latency requirement is soft: a run takes minutes,
+ * so twenty seconds is invisible.
  *
- * ## Why polling, and not SSE
- *
- * A notification is written by `worker-agents`, in a different process from
- * whichever web replica holds this tab's connection. Streaming it would
- * mean Postgres LISTEN/NOTIFY or Redis, a long-lived connection per tab
- * through whatever proxy fronts the deployment, and reconnect handling —
- * a lot of moving parts for a payload that says "an agent sent an email".
- * The latency requirement is soft: a run takes minutes, so twenty seconds
- * is invisible.
- *
- * The cadence sits between the two existing pollers on purpose:
+ * why: the cadence sits between the two existing pollers on purpose.
  * sync-progress uses 15s for an operation somebody is watching finish, and
  * auto-refresh uses 30s for a whole-page refresh. This is neither.
  *
- * ## The two rules that stop it being annoying
+ * invariant: the cursor advances by the server's clock, never the
+ * browser's. A client a few minutes fast would otherwise skip rows
+ * permanently, and a slow one would show the same toast over and over.
  *
- * The cursor advances by the SERVER's clock, never the browser's. A client
- * a few minutes fast would otherwise skip rows permanently, and a slow one
- * would show the same toast over and over.
- *
- * And the first poll after mount seeds the cursor from now, so signing in
- * on Monday does not fire three toasts about Tuesday. The backlog is the
- * badge's job; toasts are for what happens while you are looking.
+ * invariant: the first poll after mount seeds the cursor from now, so
+ * signing in on Monday does not fire three toasts about Tuesday. The
+ * backlog is the badge's job; toasts are for what happens while you are
+ * looking.
  */
 
 const POLL_MS = 20_000;
-/** A hidden tab still updates, four times slower — the badge should be
- *  roughly right when somebody comes back, and 80s is cheap. */
+/**
+ * why: a hidden tab still updates, four times slower. The badge should be
+ * roughly right when somebody comes back, and 80s is cheap.
+ */
 const HIDDEN_FACTOR = 4;
 
 /**
- * Kinds already rendered inline wherever they happen — a question or
- * permission ask on the run/chat page that's parked behind it, a reply in
- * the chat itself. Arriving as a toast too, while that exact page is the
- * one open, would only repeat what's already on screen; everything else
- * (a ticket filed, a run finishing, a share) is still worth a toast no
- * matter what page this tab is on.
+ * why: these kinds are already rendered inline where they happen: a
+ * question or permission ask on the run or chat page parked behind it, a
+ * reply in the chat itself. A toast too, while that exact page is the one
+ * open, would only repeat what is on screen. Everything else (a ticket
+ * filed, a run finishing, a share) is worth a toast whatever page this tab
+ * is on.
  */
 const CONVERSATIONAL_KINDS = new Set(['question', 'approval', 'chat_reply', 'chat_permission']);
 
 /**
- * Whether `entry` is already visible on `pathname` — see
- * `CONVERSATIONAL_KINDS`. A chat's ask/reply carries its own page as
- * `refUrl`; an agent run's carries no `refUrl` (the row predates that
- * field for these kinds on older data) but always carries `agentId` and
- * `runId`, matched the same way the notifications page's own `runHref`
- * is, against both the plain and admin run pages.
+ * invariant: a chat's ask or reply carries its own page as `refUrl`. An
+ * agent run's carries no `refUrl` (the row predates that field for these
+ * kinds on older data) but always carries `agentId` and `runId`, matched
+ * the way the notifications page's own `runHref` is, against both the plain
+ * and admin run pages.
  */
 function alreadyVisibleAt(entry: AppNotification, pathname: string): boolean {
   if (!CONVERSATIONAL_KINDS.has(entry.kind)) return false;
@@ -80,23 +74,26 @@ export interface AppNotification {
   agentId: string | null;
   agentName: string | null;
   runId: string | null;
-  /** Batch-job rows carry their counts here — see lib/notifications/batch-meta.ts. */
+  /**
+   * invariant: batch-job rows carry their counts here
+   * (lib/notifications/batch-meta.ts).
+   */
   meta: unknown;
   readAt: string | null;
   createdAt: string;
 }
 
 interface NotificationState {
-  /** Unread count for the nav badge. */
   unread: number;
-  /** How many cards are waiting on the person's OK: the badge counts them too. */
+  /**
+   * invariant: how many cards are waiting on the person's OK. The badge
+   * counts them too.
+   */
   needsYou: number;
-  /** Arrivals since this tab started watching — what the toasts show. */
+  /** invariant: arrivals since this tab started watching. */
   arrivals: AppNotification[];
   dismiss: (id: string) => void;
-  /** Marks rows read on the server (toast dismissed or opened), then resyncs the badge. */
   markRead: (ids: string[]) => void;
-  /** Called after the page marks things read, to resync the badge. */
   refresh: () => void;
 }
 
@@ -117,12 +114,14 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
   const [unread, setUnread] = useState(0);
   const [needsYou, setNeedsYou] = useState(0);
   const [arrivals, setArrivals] = useState<AppNotification[]>([]);
-  // The cursor, always a server timestamp. In a ref because the polling
-  // effect must not restart every time it moves.
+  // invariant: the cursor is always a server timestamp.
+  //
+  // why: in a ref because the polling effect must not restart every time it
+  // moves.
   const since = useRef<string | null>(null);
   const seeded = useRef(false);
-  // Read inside `load`, not as a dependency — a route change must not
-  // restart the polling interval, only change what the NEXT tick filters.
+  // why: read inside `load`, not as a dependency. A route change must not
+  // restart the polling interval, only change what the next tick filters.
   const pathname = usePathname();
   const pathnameRef = useRef(pathname);
   useEffect(() => {
@@ -149,10 +148,10 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
       setNeedsYou(typeof parsed.needsYou === 'number' ? parsed.needsYou : 0);
 
       const fresh = Array.isArray(parsed.notifications) ? parsed.notifications : [];
-      // First pass only establishes where "now" is. Anything already there
-      // belongs to the badge and the page, not to the corner of the screen.
-      // The badge above still counts everything — only the toast pile skips
-      // what's already on screen.
+      // why: the first pass only establishes where "now" is. Anything
+      // already there belongs to the badge and the page, not to the corner
+      // of the screen. The badge above still counts everything; only the
+      // toast pile skips what is already on screen.
       if (seeded.current && fresh.length > 0) {
         const toastable = fresh.filter((entry) => !alreadyVisibleAt(entry, pathnameRef.current));
         if (toastable.length > 0) {
@@ -166,8 +165,9 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
       seeded.current = true;
       if (typeof parsed.serverTime === 'string') since.current = parsed.serverTime;
     } catch {
-      // Offline, a redeploy mid-flight, a 500 — the next tick tries again.
-      // A notification centre must never be the thing that breaks a page.
+      // why: offline, a redeploy mid-flight, a 500: the next tick tries
+      // again. A notification centre must never be the thing that breaks a
+      // page.
     }
   }, []);
 
@@ -209,7 +209,7 @@ export function NotificationCenter({ children }: { children: ReactNode }) {
   const markRead = useCallback(
     (ids: string[]) => {
       if (ids.length === 0) return;
-      // Fire and forget: a refusal is reconciled by the next poll.
+      // why: fire and forget. A refusal is reconciled by the next poll.
       void fetch('/api/notifications', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

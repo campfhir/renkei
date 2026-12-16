@@ -13,11 +13,8 @@ import {
 } from '@/lib/atlassian-scopes';
 
 /**
- * The user's grant on the fifth Atlassian app ("Renkei Jira Admin") — Jira
- * administration on its own app with classic scopes, so it connects
- * separately from Jira even for someone already connected there. Same shape
- * as the Confluence card: connection state server-rendered, connect link
- * with scope narrowing, confirm-gated disconnect.
+ * why: Jira administration runs on its own app with classic scopes, so it
+ * connects separately from Jira even for someone already connected there.
  */
 export default function JiraAdminConnector({
   connected,
@@ -29,15 +26,20 @@ export default function JiraAdminConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
+  /**
+   * invariant: scopes on the user's previous grant, seeding the picker on
+   * reconnect.
+   */
   priorScopes: string[] | null;
-  /** The organization's space templates. */
+  /** invariant: links to the organization's space templates. */
   templatesHref: string;
   /**
-   * Whose Atlassian API token is saved beside the grant — the Automation
-   * API's only key, since it refuses OAuth apps — or null for none.
+   * vendor: the Automation API refuses OAuth apps, so an Atlassian API token
+   * is its only key.
+   *
+   * invariant: whose token is saved beside the grant, or null for none.
    */
   apiTokenFor: string | null;
 }) {

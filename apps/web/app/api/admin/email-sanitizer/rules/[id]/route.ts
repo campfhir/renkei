@@ -1,8 +1,3 @@
-/**
- * Update or delete one classifier rule. See ../route.ts for the create path
- * and the content-free rationale.
- */
-
 import { NextRequest, NextResponse } from 'next/server';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import { isEmailCategory, isClassifierMatchType } from '@/lib/email-sanitizer-guards';

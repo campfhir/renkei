@@ -1,12 +1,10 @@
 /**
- * The Watches tab of a bot's page: loads what the cards
- * (watches-panel.tsx) need and hands it over.
+ * why: like "What it may do", everything is read for the bot's owner, not for
+ * whoever is looking. A watch brings in what happens in the owner's accounts,
+ * so the connectors offered are the ones the owner can use.
  *
- * Like "What it may do", everything is read for the bot's OWNER, not for
- * whoever is looking: a watch brings in what happens in the owner's
- * accounts, so the connectors offered are the ones the owner can use. A
- * connector's tools are in a person's list only while it is switched on
- * for them and connected, which is how this knows.
+ * invariant: a connector's tools are in a person's list only while it is
+ * switched on for them and connected, which is how this knows.
  */
 
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
@@ -27,7 +25,7 @@ export default async function WatchesTab({
 }: {
   agent: StoredAgent;
   ownerSubject: string;
-  /** The owner's other bots. */
+  /** invariant: the owner's other bots. */
   others: OtherBot[];
   organization: boolean;
   canEdit: boolean;

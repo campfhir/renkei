@@ -1,26 +1,11 @@
 'use client';
 
 /**
- * A mockup the model showed (chat_show_mockup), drawn inline: the design
- * in a sandboxed frame, scaled down to the card's width, with its top
- * visible and a click anywhere on it opening the fullscreen viewer
- * (mockup-viewer.tsx). The frame is for looking, not for using — pointer
- * events go to the click target above it — so scrolling the thread past a
- * card never gets caught in a mockup; the viewer is where it is live.
- *
- * A chart or a small tool (`request.interactive`) is the other kind: its
- * frame is laid out at the card's own width and takes the pointer where
- * it sits, as tall as its content so there is nothing in it to scroll.
- *
- * The frame loads the route's document (lib/mockups/document.ts), which is
- * laid out at the width the model designed for and measures itself; this
- * scales it by the card's own width, and fits its height to the report.
- * What the card decides from those (scale, crop, centring) is its model,
- * mockup-card.model.ts.
- *
- * An error the mockup's code throws, in the card or the viewer, is told to
- * the model once (`onCardFailed`, the owner's only), so it can show the
- * mockup again corrected (lib/chat/card-errors.ts).
+ * why: a picture card's frame is for looking, not for using. Pointer events
+ * go to the click target above it, so scrolling the thread past a card never
+ * gets caught in a mockup; the viewer (mockup-viewer.tsx) is where it is
+ * live. A live card (`request.interactive`) is as tall as its content, so
+ * there is nothing in it to scroll.
  */
 
 import { useCallback, useEffect, useLayoutEffect, useReducer, useRef, useState } from 'react';
@@ -50,22 +35,20 @@ export default function MockupCard({
   chatId: string;
   toolUseId: string;
   request: MockupRequest;
-  /** Hears a question the mockup offers the chat (`renkei.ask`), to put in the message box. */
+
   onAsk?: (question: string) => void;
   /**
-   * Hears the note and turn an error the mockup threw became, for the
-   * thread to show and stream (chat-thread.tsx). Without it — a viewer
-   * who is not the chat's owner — the error is shown, not reported.
+   * invariant: absent for a viewer who is not the chat's owner; the error is
+   * then shown, not reported.
    */
   onCardFailed?: (outcome: WidgetModelContextOutcome) => void;
 }) {
   const [state, dispatch] = useReducer(cardReducer, request, initCard);
   const boxRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLIFrameElement>(null);
-  // No `src` on the first render, for the reason widget-card.tsx gives: a
-  // frame that loads before this component's listener is attached posts
-  // its height into the void and the card stays at its guess. The source
-  // is set only once the listener is there.
+  // why: no `src` on the first render, for the reason widget-card.tsx gives.
+  // A frame that loads before this component's listener is attached posts its
+  // height into the void and the card stays at its guess.
   const [ready, setReady] = useState(false);
 
   const onMessage = useCallback(
@@ -79,7 +62,8 @@ export default function MockupCard({
   useFrameMessages(frameRef, onMessage);
   useEffect(() => setReady(true), []);
 
-  // Each error the card keeps (state.errors) is told to the model once.
+  // invariant: `told` counts the errors already reported, so each one the
+  // card keeps (state.errors) is told to the model once.
   const told = useRef(0);
   useEffect(() => {
     if (!onCardFailed) return;
@@ -147,8 +131,9 @@ export default function MockupCard({
             src={ready ? url : undefined}
             sandbox="allow-scripts"
             title={live ? request.title : `Mockup: ${request.title}`}
-            // A picture of a design is looked at, and opened to be used; a
-            // live card takes the pointer and the keyboard where it sits.
+            // why: a picture of a design is opened to be used, so its frame
+            // stays out of the tab order. A live card takes the pointer and
+            // the keyboard where it sits.
             tabIndex={live ? 0 : -1}
             aria-hidden={live ? undefined : 'true'}
             loading="lazy"

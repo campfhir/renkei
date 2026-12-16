@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * One deliverable: what done looks like for it, whose it is and who
- * signs it off, and the step it is waiting for. Its owner hands it in
- * for a look; whoever signs work off makes it done or sends it back
- * with a note. What each person is offered is project-screen.model.ts's.
- */
-
 import Link from 'next/link';
 import PersonFace from '@/components/person-face';
 import { Icon, ICONS } from '@/components/icons';
@@ -333,7 +326,6 @@ const STEP_TONE = {
   done: 'border-green-300 bg-green-50 dark:border-green-700/60 dark:bg-green-950/30',
 };
 
-/** The step a deliverable is at, with the presses that move it on. */
 function Step({
   tone,
   title,

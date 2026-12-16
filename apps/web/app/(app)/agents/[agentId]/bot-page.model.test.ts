@@ -15,7 +15,6 @@ import {
 
 const tabs = botTabs();
 
-/** `count` pieces of work with this status, ids counting up from `from`. */
 const work = (status: string, count: number, from = 0) =>
   Array.from({ length: count }, (_, index) => ({ id: `${status}-${from + index}`, status }));
 

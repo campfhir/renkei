@@ -1,18 +1,3 @@
-/**
- * The Salesforce connectors form's rules (salesforce-form.tsx), for both
- * types — CRM and admin (lib/salesforce-kinds.ts): what the list says
- * when it is empty and what its add button reads, what a connector's
- * summary shows, and the editor's draft — its defaults for a first or a
- * further org, the capability boxes it starts from, what Save sends,
- * what a refusal leaves on screen and the armed Remove.
- *
- * The component makes the calls and dispatches what the person did and
- * what the server answered; everything decided from that is here, and
- * tested in salesforce-form.model.test.ts. The server's own rules (My
- * Domain checks, one connector per org, hidden fields' shape, the stored
- * secret) are route tests beside app/api/admin/connectors/salesforce.
- */
-
 import { SALESFORCE_ADMIN_KIND, type SalesforceKind } from '@/lib/salesforce-kinds';
 import { optionWithin, scopesOfOptions } from '@/lib/scope-catalog';
 
@@ -27,7 +12,7 @@ export interface SalesforceConnectorRow {
   excludedObjects: string[];
   excludedFields: string[];
   hideRestricted: boolean;
-  /** The tools switched off for this org, by name. */
+  /** invariant: the tools switched off for this org, by name. */
   disabledTools: string[];
   hasClientSecret: boolean;
 }
@@ -41,20 +26,17 @@ export interface SalesforceConfig {
 export const isAdminKind = (kind: SalesforceKind): boolean =>
   kind.key === SALESFORCE_ADMIN_KIND.key;
 
-/** The line under the intro while there are no connectors: where to start. */
 export function emptyListHint(kind: SalesforceKind): string {
   return isAdminKind(kind)
     ? 'Start with a sandbox to build in.'
     : 'Start with your production org.';
 }
 
-/** The add button's words: a CRM starts with production, building with any org. */
 export function addButtonLabel(kind: SalesforceKind, count: number): string {
   if (count > 0) return 'Add a Salesforce org';
   return isAdminKind(kind) ? 'Add your first org' : 'Add your production org';
 }
 
-/** The capabilities a connector's stored ceiling lets people grant, by label. */
 export function capabilityLabels(kind: SalesforceKind, scopes: string): string[] {
   const stored = new Set(scopes.split(/\s+/));
   return kind.scopeOptions
@@ -62,7 +44,6 @@ export function capabilityLabels(kind: SalesforceKind, scopes: string): string[]
     .map((option) => option.label);
 }
 
-/** The connector's hidden objects and fields, in one line. */
 export function keptAway(
   connector: Pick<SalesforceConnectorRow, 'excludedObjects' | 'excludedFields' | 'hideRestricted'>
 ): string {
@@ -77,7 +58,7 @@ export function keptAway(
 export interface EditorProps {
   kind: SalesforceKind;
   existing: SalesforceConnectorRow | null;
-  /** The list is empty: this is the organization's first org of this type. */
+  /** invariant: the list is empty: this is the organization's first org of this type. */
   isFirst?: boolean;
 }
 
@@ -90,10 +71,10 @@ export interface EditorState {
   myDomain: string;
   sandbox: boolean;
   clientId: string;
-  /** Blank keeps the stored secret. */
+  /** invariant: blank keeps the stored secret. */
   clientSecret: string;
   enabled: boolean;
-  /** One API name per line, as typed. */
+  /** invariant: one API name per line, as typed. */
   excludedObjects: string;
   excludedFields: string;
   hideRestricted: boolean;
@@ -108,15 +89,13 @@ export type EditorAction =
   | { type: 'text'; field: TextField; value: string }
   | { type: 'flag'; field: FlagField; value: boolean }
   | { type: 'toggleOption'; optionId: string; on: boolean }
-  /** A save or remove went out. */
   | { type: 'sent' }
   | { type: 'saved' }
-  /** A save or remove was refused; the draft stays as typed. */
+  /** invariant: the draft stays as typed. */
   | { type: 'failed'; error: string }
   | { type: 'armRemove' }
   | { type: 'disarmRemove' };
 
-/** The boxes a connector starts with: its stored ceiling when any box fits it, else the defaults. */
 export function initialChecked(kind: SalesforceKind, scopes: string | undefined): Set<string> {
   if (scopes) {
     const stored = new Set(scopes.split(/\s+/));
@@ -127,7 +106,7 @@ export function initialChecked(kind: SalesforceKind, scopes: string | undefined)
 }
 
 export function initEditor({ kind, existing, isFirst = false }: EditorProps): EditorState {
-  // A CRM usually starts with production; building usually starts in a sandbox.
+  // why: a CRM usually starts with production; building usually starts in a sandbox.
   const firstIsProduction = isFirst && !isAdminKind(kind);
   return {
     name: existing?.name ?? (firstIsProduction ? 'Production' : ''),
@@ -173,11 +152,8 @@ export function editorReducer(state: EditorState, action: EditorAction): EditorS
 }
 
 /**
- * What Save sends (PUT to the type's admin API): trimmed, the secret only
- * when typed, the checked boxes as the ceiling's scopes, the tools that
- * are off in this org (left out while the tools are not read yet, which
- * keeps the stored ones), and each type's own extras — an admin connector's production switch (never on for a
- * sandbox), a CRM connector's kept-away lists.
+ * invariant: the tools that are off are left out while the tools are not
+ * read yet, which keeps the stored ones.
  */
 export function saveBody(
   kind: SalesforceKind,
@@ -206,12 +182,10 @@ export function saveBody(
   };
 }
 
-/** Where Remove sends its DELETE. */
 export function removeUrl(kind: SalesforceKind, key: string): string {
   return `${kind.adminApi}?key=${encodeURIComponent(key)}`;
 }
 
-/** The consumer secret field: required until one is stored, and what its placeholder says. */
 export function secretField(existing: Pick<SalesforceConnectorRow, 'hasClientSecret'> | null): {
   required: boolean;
   placeholder: string;
@@ -220,12 +194,10 @@ export function secretField(existing: Pick<SalesforceConnectorRow, 'hasClientSec
   return { required: !stored, placeholder: stored ? 'Stored — leave blank to keep' : '' };
 }
 
-/** Which of the type's own sections the editor shows. */
 export function editorSections(kind: SalesforceKind): { keptAway: boolean } {
   return { keptAway: !isAdminKind(kind) };
 }
 
-/** The editor's title. */
 export function editorTitle(
   kind: SalesforceKind,
   existing: Pick<SalesforceConnectorRow, 'name'> | null

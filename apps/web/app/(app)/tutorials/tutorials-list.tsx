@@ -1,17 +1,16 @@
 'use client';
 
 /**
- * The tours as a list of cards, and the auto-start switch above them.
- *
- * Everything here goes through the coach-mark engine's context rather
- * than its own fetches: starting a tour is the engine's job (it navigates
+ * why: everything here goes through the coach-mark engine's context rather
+ * than its own fetches. Starting a tour is the engine's job (it navigates
  * to where the tour begins and runs it there), and the switch has to
  * change the engine's own copy of the preference as well as the server's,
  * or the next page would still start a tour the person just turned off.
- * The rows the server rendered this page from are the starting point; the
- * engine's copy takes over as soon as it has moved (a tour finished since
- * this page loaded, in another tab of the same session, does not count —
- * a reload shows it).
+ *
+ * invariant: the rows the server rendered this page from are the starting
+ * point; the engine's copy takes over as soon as it has moved. A tour
+ * finished since this page loaded, in another tab of the same session,
+ * does not count: a reload shows it.
  */
 
 import { useState } from 'react';
@@ -57,7 +56,6 @@ export default function TutorialsList({
   const engine = useCoachMarks();
   const switchAnchor = useCoachAnchor('tutorials-switch');
   const [status, setStatus] = useState<'idle' | 'saving' | 'failed'>('idle');
-  // The engine's copy once it has moved; the server's until then.
   const [touched, setTouched] = useState(false);
   const autoStart = touched ? engine.autoStart : initialAutoStart;
 

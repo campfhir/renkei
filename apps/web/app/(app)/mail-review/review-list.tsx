@@ -31,7 +31,7 @@ interface MarkedField {
   end: number;
 }
 
-// A spot check, not a browsable archive — the API caps at this too.
+// why: a spot check, not a browsable archive. The API caps at this too.
 const PAGE_SIZE = 5;
 
 const inputClass = fieldClass();
@@ -52,7 +52,6 @@ function postJson(url: string, body: unknown): Promise<string | null> {
   return sendJson(url, 'POST', body);
 }
 
-/** The "teach this system's format" flow: mark spans in the excerpt, name each one, save. */
 function TeachTemplate({
   senderKey,
   sample,

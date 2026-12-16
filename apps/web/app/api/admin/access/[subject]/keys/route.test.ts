@@ -1,12 +1,3 @@
-/**
- * Operator removal of a person's encryption key: operator-only, never the
- * operator's own, and when the key service has shredded it the person's
- * sessions end (their next sign-in enrolls afresh) and it is audited.
- * keys.spec.ts checked the end of this through the browser (the leaver's
- * session refused, the operator still enrolled); it keeps the removal
- * pressed through the Access page.
- */
-
 jest.mock('@/lib/access', () => ({ checkAccess: jest.fn(), ROLE_OPERATOR: 'renkei-operator' }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@renkei/delegate-client', () => {

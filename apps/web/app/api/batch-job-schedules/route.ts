@@ -1,13 +1,11 @@
 /**
- * Batch-job schedules — the recurring recipe a batch is defined once
- * against (packages/batch-jobs-store/src/schedules.ts). Only
- * document-ocr-pipeline exists today, so this hardcodes `kind` the same
- * way the one-off /batch-jobs start route does; a future batch kind adds
- * a `kind` field here the same way it would add one there.
+ * why: only document-ocr-pipeline exists today, so `kind` is hardcoded the
+ * way the one-off /batch-jobs start route does. A future batch kind adds a
+ * `kind` field here as it would there.
  *
- * Session-scoped like the one-off start route (not operator-only like
- * schedule_calendars) — a schedule is owned by whoever created it, same as
- * a batch job itself.
+ * invariant: session-scoped like the one-off start route, not operator-only
+ * like schedule_calendars. A schedule is owned by whoever created it, as a
+ * batch job is.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -94,9 +92,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'scheduleConfig is missing or malformed' }, { status: 400 });
   }
 
-  // The share must exist and this caller must have connected their own
-  // credentials to it, and moving/deleting there must be within what they
-  // allowed on the Connectors page — same check the one-off start route makes.
+  // security: the share must exist, this caller must have connected their own
+  // credentials to it, and moving or deleting there must be within what they
+  // allowed on the Connectors page. The one-off start route makes the same
+  // check.
   const shares = await listConnectedShares(session.subject);
   if (!shares.ok) {
     logger.error(
@@ -124,9 +123,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // ScheduleConfig is a plain JSON-safe object; the store stays
-  // dependency-light (no @renkei/agents import) so it types this as
-  // Record<string, unknown> rather than the concrete shape.
+  // why: the store stays dependency-light (no @renkei/agents import), so it
+  // types this as Record<string, unknown> rather than the concrete shape.
   const scheduleConfigRecord: Record<string, unknown> = { ...scheduleConfig };
 
   try {

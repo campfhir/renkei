@@ -1,9 +1,3 @@
-/**
- * The preview host's one route: it answers only for that host, relays a
- * share link by its token, and knows a member by the preview host's own
- * cookie — handed over by the app, never the app's session.
- */
-
 const relay = jest.fn(async (..._args: unknown[]) => new Response('relayed'));
 const mayView = jest.fn(async (..._args: unknown[]) => true);
 let host = 'preview.example.com';
@@ -37,7 +31,6 @@ const key = previewSigningKey(Buffer.alloc(32, 3));
 const SPACE = '11111111-1111-4111-8111-111111111111';
 const TOKEN = Buffer.alloc(32, 9).toString('base64url');
 
-/** A request as the operator's proxy forwards it: the app's prefix, the preview host named. */
 function onHost(path: string, init: { method?: string; cookie?: string; forHost?: string } = {}) {
   const request = new NextRequest(`https://app.internal/api/code/preview-host${path}`, {
     method: init.method ?? 'GET',

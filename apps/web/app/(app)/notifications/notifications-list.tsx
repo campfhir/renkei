@@ -1,26 +1,12 @@
 'use client';
 
 /**
- * The notification feed's interactive body.
+ * why: every action is a click. An earlier draft had swipe-to-delete and
+ * long-press selection; on real phones the touch handlers fought scrolling
+ * and left cards stuck half-swiped.
  *
- * A client component because the feed finally acts like one: cards can be
- * deleted (one at a time or in bulk), and every delete passes through one
- * confirmation dialog. The server page still owns the query — this
- * component only renders the rows it was handed, minus the ones the
- * person deleted this visit.
- *
- * Interaction map — deliberately click-only. An earlier draft carried
- * swipe-to-delete and long-press selection; on real phones the touch
- * handlers fought scrolling and left cards stuck half-swiped, so every
- * action now lives in one place:
- *  - Click a card         → opens the thing it is about (ref_url), new tab,
- *    and marks the row read — tapping IS reading.
- *  - The ⋯ menu           → Open <thing> / Show run / Mark read or unread /
- *    Select / Delete.
- *  - "Select" (or shift/cmd-click on desktop) → selection mode with
- *    checkboxes and a sticky footer: Select all / Mark read / Mark unread /
- *    Delete.
- *  - Any Delete           → modal confirmation before the API call.
+ * invariant: tapping a card is reading it, and every delete passes through
+ * the one confirmation dialog before the API call.
  */
 
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
@@ -68,25 +54,22 @@ export default function NotificationsList({
 }: {
   rows: NotificationCard[];
   /**
-   * The TRUE unread total, not just how many of the loaded rows are
-   * unread — the page only ever fetches the newest PAGE_SIZE, so beyond
-   * that this is the only number that reflects reality, and the only way
-   * "Mark all as read" can promise to reach rows that never rendered.
+   * invariant: the true unread total, not the unread among the loaded rows.
+   * The page fetches only the newest PAGE_SIZE, so this is the only way
+   * "Mark all as read" can reach rows that never rendered.
    */
   unreadCount: number;
-  /** Whether the server page's own query was cut off at PAGE_SIZE. */
+
   initialHasMore: boolean;
 }) {
   const router = useRouter();
   const { refresh } = useNotifications();
-  // Everything the feed decides lives in notifications-list.model.ts.
+
   const [state, dispatch] = useReducer(feedReducer, initialHasMore, initFeed);
   const { selected, menuFor, confirming } = state;
   const busy = state.deleting;
   const markAllAnchor = useCoachAnchor('notifications-mark-all');
 
-  // The "Show more" pill only shows once the person has actually scrolled
-  // to the end of what's loaded — see the sentinel effect below.
   const [nearBottom, setNearBottom] = useState(false);
   const sentinelRef = useRef<HTMLDivElement | null>(null);
   const menuRef = useRef<HTMLDivElement | null>(null);
@@ -96,12 +79,9 @@ export default function NotificationsList({
   const allSelected = allSelectedOf(state, rows);
   const isUnread = (row: NotificationCard) => isUnreadIn(state, row);
 
-  // One open menu at a time; a press outside or Escape closes it, and the
-  // arrow keys walk its items (useMenu).
   const closeMenu = useCallback(() => dispatch({ type: 'menuClosed' }), []);
   useMenu(Boolean(menuFor), menuRef, closeMenu);
 
-  // Escape closes the confirm dialog (the reducer ignores it mid-delete).
   useEffect(() => {
     if (!confirming) return;
     const onKey = (event: KeyboardEvent) => {
@@ -111,14 +91,12 @@ export default function NotificationsList({
     return () => document.removeEventListener('keydown', onKey);
   }, [confirming]);
 
-  // The "Show more" pill floats over the viewport, so it must not appear
-  // until there's blank space under the list for it to float over — the
-  // spacer below IS that space, and doubles as the scroll trigger: once
-  // the person scrolls it into view, they've reached the end of what's
-  // loaded, which is exactly when the pill should show up. The browser
-  // keeps tracking the same element's position as the page grows (a
-  // "Show more" click adds rows above it), so this only needs to
-  // reattach when the sentinel itself is mounted or unmounted.
+  // why: the "Show more" pill floats over the viewport, so it needs blank
+  // space under the list. The spacer below is that space and also the scroll
+  // trigger: in view means the person reached the end of what is loaded.
+  //
+  // vendor: the browser keeps tracking the same element as the page grows,
+  // so the observer reattaches only when the sentinel mounts or unmounts.
   const hasMore = state.hasMore;
   useEffect(() => {
     const element = sentinelRef.current;
@@ -133,7 +111,6 @@ export default function NotificationsList({
 
   const toggle = (id: string) => dispatch({ type: 'toggle', id });
 
-  /** POST /api/notifications; answers whether the server took it. */
   async function post(body: unknown, keepalive = false): Promise<boolean> {
     try {
       const response = await fetch(`/api/notifications`, {
@@ -156,34 +133,32 @@ export default function NotificationsList({
     }
   }
 
-  /** Optimistic: the row dims (or brightens) at once; the server catches up on refresh. */
   async function setRead(ids: string[], read: boolean) {
     if (ids.length === 0) return;
     dispatch({ type: 'readChanged', ids, read });
-    // A refusal leaves the optimistic state; the next poll or refresh reconciles.
+    // why: a refusal leaves the optimistic state; the next poll or refresh reconciles.
     await post(readRequest(ids, read));
     refresh();
     router.refresh();
   }
 
-  /** Tapping a card is reading it — every open path funnels through here. */
+  /** invariant: tapping a card is reading it; every open path goes through here. */
   const markReadOnOpen = (row: NotificationCard) => {
     if (!isUnread(row)) return;
     if (!openLeavesFeed(row)) {
       void setRead([row.id], true);
       return;
     }
-    // The tab is on its way to the row's page: the request outlives this
-    // one (keepalive), and the feed is not redrawn under the navigation.
+    // why: the tab is on its way to the row's page, so the request must outlive
+    // it (keepalive), and the feed is not redrawn under the navigation.
     dispatch({ type: 'readChanged', ids: [row.id], read: true });
     void post(readRequest([row.id], true), true).then(refresh);
   };
 
   /**
-   * Reaches every unread notification, including the ones past PAGE_SIZE
-   * that never made it into `rows` — the one action in this file that is
-   * NOT scoped to what's loaded, because it exists specifically for the
-   * rows that can't be.
+   * invariant: reaches every unread notification, including those past
+   * PAGE_SIZE that never made it into `rows`. The one action here that is
+   * not scoped to what is loaded.
    */
   async function markAllRead() {
     dispatch({ type: 'markAllSent' });
@@ -196,7 +171,6 @@ export default function NotificationsList({
     }
   }
 
-  /** "Show more": one page further back than whatever's currently loaded. */
   async function loadMore() {
     const query = moreQuery(state, rows);
     if (!query) return;
@@ -238,7 +212,7 @@ export default function NotificationsList({
           response.status,
           `Request failed (${response.status})`
         );
-        // Nothing was deleted; the dialog stays up so the person can retry.
+        // why: nothing was deleted; the dialog stays up so the person can retry.
         dispatch({ type: 'deleteFailed' });
         return;
       }
@@ -384,9 +358,8 @@ export default function NotificationsList({
                           <Icon path={ICONS.chat} className="h-[18px] w-[18px]" />
                         </span>
                       ) : isBatchNotificationKind(row.kind) ? (
-                        // A batch is a stack of files being worked through;
-                        // failed rows go red so a failure reads at a glance
-                        // in a feed of finishes.
+                        // why: failed rows go red so a failure reads at a glance in a feed
+                        // of finishes.
                         <span
                           title={batch ? batch.kindLabel : 'Batch job'}
                           className={
@@ -398,7 +371,7 @@ export default function NotificationsList({
                           <Icon path={ICONS.fileText} className="h-[18px] w-[18px]" />
                         </span>
                       ) : row.kind === 'change_request' || row.kind === 'change_result' ? (
-                        // Our own glyph, not the Salesforce or Jira logo: a change
+                        // why: our own glyph, not the Salesforce or Jira logo: a change
                         // request must not read as one more Salesforce/Jira event.
                         <span
                           data-testid="change-notification-icon"
@@ -428,12 +401,9 @@ export default function NotificationsList({
                       )}
                     </span>
                     <div className="min-w-0 flex-1">
-                      {/*
-                        The headline IS the link, stretched over the whole row
-                        by a pseudo-element — one link in the accessibility
-                        tree, named by the headline. Selection clicks are
-                        intercepted above before the anchor navigates.
-                      */}
+                      {/* why: the headline is the link, stretched over the whole row by a
+                          pseudo-element, so the accessibility tree holds one link named
+                          by the headline. */}
                       <p className="break-words text-sm font-medium">
                         {row.refUrl ? (
                           <a
@@ -466,9 +436,8 @@ export default function NotificationsList({
                         <LocalTime at={row.createdAt} format="datetime" />
                       </p>
                     </div>
-                    {/* `relative` puts the menu trigger above the stretched
-                        pseudo-element, so it stays clickable on a linked
-                        card. Every per-card action lives in this one menu. */}
+                    {/* why: `relative` puts the menu trigger above the stretched
+                        pseudo-element, so it stays clickable on a linked card. */}
                     <div className="relative shrink-0">
                       <button
                         type="button"
@@ -576,20 +545,15 @@ export default function NotificationsList({
         </section>
       ))}
 
-      {/* The sentinel IS the padding: blank space under the last card so
-          the floating pill below never lands on top of content, and the
-          trigger for showing it — scrolling this into view means the
-          person has actually reached the end of the list. */}
+      {/* why: the sentinel is the padding. Blank space under the last card
+          keeps the floating pill off the content, and scrolling it into view
+          is what shows the pill. */}
       {hasMore ? <div ref={sentinelRef} className="h-16" aria-hidden="true" /> : null}
 
-      {/* Floating "Show more" — the same pill as chat's "Jump to latest"
-          (message-list.tsx), same styling, different positioning: that one
-          is `sticky` inside a bounded, scrolling message pane; this page
-          has no such pane, the whole document scrolls, so this is `fixed`
-          to the viewport instead — a floating CTA rather than a sticky
-          footer. Hidden in selection mode so it never competes with the
-          fixed multi-select footer below, and hidden until the sentinel
-          above says the person has actually scrolled down to it. */}
+      {/* why: `fixed`, where chat's "Jump to latest" pill is `sticky`: that one
+          sits in a bounded scrolling pane, and here the whole document
+          scrolls. Hidden in selection mode so it never competes with the
+          multi-select footer. */}
       {showMoreVisible(state, nearBottom) ? (
         <div className="fixed inset-x-0 bottom-4 z-20 flex justify-center">
           <button
@@ -603,11 +567,8 @@ export default function NotificationsList({
         </div>
       ) : null}
 
-      {/* Sticky multi-select footer — appears with the first selected card.
-          Three rows, three visual weights: select all/none is a neutral
-          toggle, mark read/unread wear the primary tint, Cancel is a quiet
-          ghost so it cannot be mistaken for an action, and Delete alone is
-          red. */}
+      {/* why: Cancel is a quiet ghost so it cannot be mistaken for an action,
+          and Delete alone is red. */}
       {selectionMode ? (
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-gray-800 dark:bg-gray-950/95">
           <div className="mx-auto max-w-3xl space-y-2">
@@ -678,7 +639,6 @@ export default function NotificationsList({
         </div>
       ) : null}
 
-      {/* Delete confirmation — every delete path funnels through here. */}
       {confirming ? (
         <Modal
           title={wording.title}

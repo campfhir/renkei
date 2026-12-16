@@ -1,8 +1,7 @@
 /**
- * The operator's off switch for any agent — disable only, never edit:
- * troubleshooting and containment are the admin's job, authoring is the
- * owner's. Audited, because turning off someone else's automation is an
- * act they will ask about.
+ * why: disable only, never edit: troubleshooting and containment are the
+ * admin's job, authoring is the owner's. Audited, because turning off
+ * someone else's automation is an act they will ask about.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -25,7 +24,7 @@ export async function POST(
   const agent = await store.agents.setEnabled(agentId, false);
   if (!agent) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Twice on purpose: the deployment-scoped log is the installation's
+  // why: twice on purpose: the deployment-scoped log is the installation's
   // record; the tenant trail is what the org's own audit page reads.
   await store.auditEvents.recordPlatform({
     id: randomUUID(),

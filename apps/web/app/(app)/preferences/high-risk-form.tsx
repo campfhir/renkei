@@ -1,13 +1,6 @@
 'use client';
 
-/**
- * A high-risk list: Preferences › Agents, Preferences › Code spaces, and
- * the organization's locked list on admin Settings. One fold per connector
- * (shut by default; its line says how many are on), a filter, a switch per
- * tool. On a person's list the organization's locked tools are switched on
- * and cannot be switched off. Nothing is saved until Save. The rules are
- * high-risk-form.model.ts's, tested beside it.
- */
+/** invariant: nothing is saved until Save. */
 
 import { useReducer } from 'react';
 import ConnectorIcon from '@/components/connector-icon';
@@ -207,7 +200,7 @@ export default function HighRiskForm({
                           type="checkbox"
                           checked={on}
                           disabled={held}
-                          // The wire name is part of the accessible name: two
+                          // why: the wire name is part of the accessible name: two
                           // tools can share a title within a connector.
                           aria-label={`${tool.label} (${tool.name}) — ${copy.switchLabel.toLowerCase()}`}
                           onChange={(event) =>

@@ -25,11 +25,6 @@ const KINDS: { kind: ChatSessionKind; label: string; about: string }[] = [
   },
 ];
 
-/**
- * Preferences › Tool permissions: what a chat may do without asking, and
- * what it may never do — kept per kind of chat (an ordinary chat, a chat
- * space's, a code space's), picked by the tabs at the top.
- */
 export default async function PermissionsPage({
   searchParams,
 }: {
@@ -41,7 +36,7 @@ export default async function PermissionsPage({
   const kind: ChatSessionKind = isChatSessionKind(asked) ? asked : 'chat';
   const [toolPermissions, groups, org] = await Promise.all([
     getChatToolPermissionPrefs(session.subject, { fresh: true, kind }),
-    // Reading tools too: they never ask, but they can be blocked.
+    // why: reading tools too: they never ask, but they can be blocked.
     listChatToolGroups(session.subject, session.roles),
     getOrgSettings(),
   ]);

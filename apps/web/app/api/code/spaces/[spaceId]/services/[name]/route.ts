@@ -1,10 +1,3 @@
-/**
- * One of a code space's services, by name: GET its last log lines
- * (any member; `?lines=` up to the worker's ceiling), DELETE stops and
- * removes it with its data (editors) — what a chat's code_service_stop
- * does, from the page.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import { validateServiceName } from '@renkei/connector-sandbox';

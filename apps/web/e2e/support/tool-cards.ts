@@ -1,26 +1,24 @@
 /**
- * A chat whose reply carries preview cards (act previews, the email
- * composer, the ADManager card): what a vendor tool — Jira, Graph,
- * ADManager — answers the model with, which the suite's server has no way
- * to produce (the tools need the person's grant on that vendor).
+ * why: the cards are what a vendor tool (Jira, Graph, ADManager) answers
+ * the model with, which the suite's server has no way to produce: the
+ * tools need the person's grant on that vendor.
  *
- * Everything else is real. The chat is made through the chat's own
- * routes on the stand-in model (e2e/support/stub-model.ts); the person
- * types the prompt and presses Send; the turn runs on the server, to the
- * end. Only the turn's stream (GET …/turns/:turnId/stream, what the
- * thread listens to) is answered at the browser edge: once the real
- * stream has finished, the page is handed the turn's rows as the vendor's
- * tool would have left them — the prompt, the model's tool calls, their
- * results with the cards — in a `snapshot` event, then the real turn_end.
- * The cards then load the real built bundles from the real widget route,
- * and their buttons post to the real decision and model-context routes.
+ * invariant: everything else is real. The chat is made through the chat's
+ * own routes on the stand-in model (e2e/support/stub-model.ts), the person
+ * types the prompt and presses Send, and the turn runs on the server to
+ * the end. Only the turn's stream (GET …/turns/:turnId/stream) is answered
+ * at the browser edge: once the real stream has finished, the page is
+ * handed the turn's rows as the vendor's tool would have left them, in a
+ * `snapshot` event, then the real turn_end. The cards load the real built
+ * bundles from the real widget route, and their buttons post to the real
+ * decision and model-context routes.
  */
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
-/** The `ui://` address of a built widget bundle (lib/mcp-widgets/generated). */
+/** invariant: `generatedFile` is a built widget bundle in lib/mcp-widgets/generated. */
 export function widgetUri(generatedFile: string, name: string): string {
   const source = readFileSync(
     path.join(import.meta.dirname, '..', '..', 'lib', 'mcp-widgets', 'generated', generatedFile),
@@ -33,16 +31,15 @@ export function widgetUri(generatedFile: string, name: string): string {
 
 export interface ToolCard {
   toolUseId: string;
-  /** The tool the model called. */
+
   tool: string;
   input: Record<string, unknown>;
-  /** What the tool told the model. */
+  /** invariant: what the tool told the model. */
   content: string;
   uiResourceUri: string;
   structuredContent: Record<string, unknown>;
 }
 
-/** A chat on the given model, titled, as "+ New" and a rename make it. */
 export async function createChat(
   request: APIRequestContext,
   options: { modelId: string; title: string }
@@ -82,7 +79,6 @@ function eventsOf(body: string): SseEvent[] {
   });
 }
 
-/** The rows one answered stream put on the page. */
 export type ShownRows = Record<string, unknown>[];
 
 function row(
@@ -113,10 +109,6 @@ function row(
   };
 }
 
-/**
- * Type `prompt` into the open chat's composer and send it; the turn's
- * stream shows `cards` as the reply. Answers the rows shown.
- */
 export async function sendForCards(
   page: Page,
   options: {
@@ -132,7 +124,7 @@ export async function sendForCards(
     `**/api/chat/chats/${options.chatId}/turns/*/stream`,
     async (route) => {
       const turnId = new URL(route.request().url()).pathname.split('/').at(-2) ?? '';
-      // The real turn, to its end: the server's own events, ending in turn_end.
+      // why: the real turn runs to its end first, so the events are the server's own, ending in turn_end.
       const real = await route.fetch();
       const events = eventsOf(await real.text());
       const firstReply = events.find((event) => event.type === 'message_start')?.seq ?? 2;
@@ -161,7 +153,7 @@ export async function sendForCards(
           ],
           options.modelId
         ),
-        // Between the reply and whatever the server writes next.
+        // why: seq + 0.5 puts the row between the reply and whatever the server writes next.
         row(
           turnId,
           firstReply + 0.5,

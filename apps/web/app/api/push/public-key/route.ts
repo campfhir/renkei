@@ -1,8 +1,7 @@
 /**
- * The one piece of push setup a browser needs before it can subscribe: the
- * VAPID public key `PushManager.subscribe()` signs its request against.
- * Not itself secret — it is handed to every subscribing browser by design —
- * but still behind a session check, same as every other tenant route here.
+ * security: the VAPID public key is not itself secret, since it is handed to
+ * every subscribing browser by design, but it stays behind a session check,
+ * same as every other tenant route here.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

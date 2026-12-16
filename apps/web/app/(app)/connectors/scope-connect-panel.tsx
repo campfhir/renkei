@@ -1,27 +1,18 @@
 'use client';
 
 /**
- * The scope-narrowing + connect (or reconnect) control shared by every
- * single-catalog OAuth card (Jira, JSM, Confluence, Bitbucket, Zoom,
- * GitHub, WebEx). Six of these were near-identical copies before this file
- * existed — same ceiling/pickable filtering, same seed-from-prior-grant
- * logic, same "what Renkei may do (N of M)" summary, same authorize link.
+ * why: six near-identical copies existed before this file: same
+ * ceiling/pickable filtering, same seed-from-prior-grant logic, same
+ * summary, same authorize link.
  *
- * `ConnectScopePanel` renders the whole not-yet-connected block: the
- * `<details>` picker plus the primary "Connect X" button, each carrying its
- * own coach-mark anchor. `ReconnectScopePanel` renders just the picker plus
- * an "Approve updated permissions" link, meant to sit inside the
- * server-rendered `<AuthorizedPermissions>` as its `children` — that
- * component supplies the surrounding disclosure and "connected already"
- * framing; the coach anchor that used to wrap it goes on a server-rendered
- * `<CoachTarget>` around the whole block instead (see connector-shell.tsx's
- * doc comment on `useCoachAnchor` vs `CoachTarget`).
+ * why: `ReconnectScopePanel` sits inside the server-rendered
+ * `<AuthorizedPermissions>` as its `children`, which supplies the
+ * disclosure and "connected already" framing. The coach anchor goes on a
+ * server-rendered `<CoachTarget>` around the whole block (see
+ * connector-shell.tsx on `useCoachAnchor` vs `CoachTarget`).
  *
- * What the selection decides (what is offered and ticked, the summary, the
- * authorize URL) is scope-connect-panel.model.ts's.
- *
- * Microsoft's card does NOT use this: its selection is a single union across
- * several product panels feeding one link, not one catalog per card.
+ * why: Microsoft's card does not use this: its selection is a single union
+ * across several product panels feeding one link, not one catalog per card.
  */
 
 import { useReducer } from 'react';
@@ -40,7 +31,6 @@ import {
 } from './scope-connect-panel.model';
 import { buttonClass } from '@renkei/ui';
 
-/** The selection both panels hold (scope-connect-panel.model.ts decides it). */
 function useScopeSelection(context: ScopeSelectionContext) {
   const [state, dispatch] = useReducer(scopeSelectionReducer, context, initScopeSelection);
   return {
@@ -52,11 +42,10 @@ function useScopeSelection(context: ScopeSelectionContext) {
 interface CatalogProps {
   groups: ScopeGroup[];
   options: ScopeOption[];
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a person can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
   priorScopes: string[] | null;
-  /** Authorize route, WITHOUT the `?scopes=` query string. */
+  /** invariant: without the `?scopes=` query string. */
   authorizePath: string;
 }
 
@@ -73,15 +62,19 @@ export function ConnectScopePanel({
   pickerNote,
   urlBudget,
 }: CatalogProps & {
-  /** Label on the primary connect button, e.g. "Connect Zoom". */
+  /** example: "Connect Zoom". */
   connectLabel: string;
   scopesAnchor: CoachAnchor;
   connectAnchor: CoachAnchor;
-  /** Extra sentence appended after the standard "org allows at most" note. */
+  /** invariant: appended after the standard "org allows at most" note. */
   extraPickerNote?: React.ReactNode;
-  /** Replaces the standard note outright, for connectors where "have" isn't the right verb (Bitbucket/GitHub fix scopes on the app; unchecking only narrows what Renkei USES). */
+  /**
+   * why: replaces the standard note outright, for connectors where "have" isn't
+   * the right verb (Bitbucket/GitHub fix scopes on the app; unchecking only
+   * narrows what Renkei uses).
+   */
   pickerNote?: React.ReactNode;
-  /** Atlassian's consent-URL length warning; omit for connectors that don't hit it. */
+  /** invariant: omitted for connectors that don't hit Atlassian's consent-URL length limit. */
   urlBudget?: { baseChars: number; limit: number; message: React.ReactNode };
 }) {
   const context = { options, ceiling, priorScopes };

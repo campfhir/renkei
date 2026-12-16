@@ -33,9 +33,9 @@ const SPEC: AppRegistrationSpec = {
 const reducer = appRegistrationReducer(SPEC);
 
 /**
- * The Power BI app registration — the fabric-form.tsx shape for a FOURTH
- * Entra app: delegated Power BI permissions, which Entra mints on a token
- * of their own (Power BI is a separate resource from Graph).
+ * vendor: Entra mints delegated Power BI permissions on a token of their own
+ * (Power BI is a separate resource from Graph), so they take a fourth Entra
+ * app.
  */
 export function PowerBiForm({ origin }: { origin: string | null }) {
   const url = `/api/admin/connectors/powerbi`;

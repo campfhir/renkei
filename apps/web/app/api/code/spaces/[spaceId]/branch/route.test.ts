@@ -1,11 +1,3 @@
-/**
- * Switching a checkout's branch, with the sandbox worker answered by a
- * double: when the switch is refused before anything is fetched (a turn
- * running, uncommitted changes), and that a clean checkout — whose
- * status from git still names its branch — is switched. The dialog's own
- * rules are app/(app)/code/_components/branch-switcher.model.test.ts.
- */
-
 jest.mock('@/lib/code/route-access', () => ({ codeSpaceContext: jest.fn() }));
 jest.mock('@/lib/audit-events', () => ({ recordAuditEvent: jest.fn() }));
 jest.mock('@/lib/chat/turns', () => ({ getActiveTurn: jest.fn() }));
@@ -38,7 +30,7 @@ const { recordAuditEvent } = jest.requireMock<{ recordAuditEvent: jest.Mock }>(
 const SPACE = 'space-1';
 const params = { params: Promise.resolve({ spaceId: SPACE, chatId: 'chat-1' }) };
 
-/** The checkout's status as the worker reports it: `git status --porcelain=v1 --branch`. */
+/** vendor: the worker reports the status as `git status --porcelain=v1 --branch` prints it. */
 function statusIs(text: string) {
   sandbox.sbWorkspaceGitStatus.mockResolvedValue({
     ok: true,

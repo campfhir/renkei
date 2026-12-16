@@ -1,7 +1,3 @@
-/**
- * Spaces: the ones this person can open, and creation.
- */
-
 import type { NextRequest } from 'next/server';
 import { NextResponse } from 'next/server';
 import {

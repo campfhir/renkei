@@ -1,8 +1,3 @@
-/**
- * The Chat model section of Preferences (chat-model-form.model.ts), as a
- * person using it would describe it.
- */
-
 import {
   canSave,
   chatModelFormReducer,
@@ -15,7 +10,7 @@ import {
   type ChatModelOption,
 } from './chat-model-form.model';
 
-// As the page lists them: the organization's default first.
+// invariant: in the page's order, the organization's default first.
 const HAIKU: ChatModelOption = { id: 'haiku', label: 'Claude Haiku', model: 'claude-haiku-5-5' };
 const OPUS: ChatModelOption = { id: 'opus', label: 'Claude Opus', model: 'claude-opus-5-5' };
 const MODELS = [HAIKU, OPUS];

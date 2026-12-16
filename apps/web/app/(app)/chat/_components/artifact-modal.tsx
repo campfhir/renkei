@@ -1,12 +1,11 @@
 'use client';
 
 /**
- * One file the assistant produced: its name and size with a download
- * button beside them, and below, a way to copy it to a network share the
- * person has connected (written with their own credentials). The working
- * copy in the org's store stays where it is.
- * OneDrive and SharePoint need a folder picker before they can join the
- * list; the share path is a typed folder for now.
+ * invariant: the copy to a share is written with the person's own
+ * credentials, and the working copy in the org's store stays where it is.
+ *
+ * todo: OneDrive and SharePoint need a folder picker before they can join
+ * the list; the share path is a typed folder for now.
  */
 
 import { useEffect, useState } from 'react';

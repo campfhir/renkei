@@ -1,13 +1,7 @@
 /**
- * The service image allow-list's routes: what the admin form sends reaches
- * the sandbox worker as checked (a credential is a pair, the secret passes
- * through once and is never answered back), and the worker's answers come
- * back as the form shows them — the tag it dropped, a duplicate refused,
- * the defaults restored, the area switched off. The worker itself (its
- * normalization, its seeded images) is replaced: what it does is its own
- * suite's (and the sandbox stub's, for the browser). These were
- * code-services.spec.ts's answers read through the page; the form's rules
- * are app/(app)/admin/code-services/image-rule-forms.model.test.ts.
+ * why: the worker itself (its normalization, its seeded images) is replaced
+ * here: what it does is its own suite's, and the sandbox stub's for the
+ * browser.
  */
 
 jest.mock('@/lib/access', () => ({

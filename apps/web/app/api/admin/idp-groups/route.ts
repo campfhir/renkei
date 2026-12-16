@@ -1,7 +1,7 @@
 /**
- * The IdP group values sign-ins have recorded, for the audience picker's
- * suggestions. A convenience, never a gate: an admin may type a group
- * nobody has signed in with yet, and the rule takes effect when they do.
+ * invariant: the group values sign-ins have recorded are suggestions for the
+ * audience picker, never a gate: an admin may type a group nobody has signed
+ * in with yet, and the rule takes effect when they do.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

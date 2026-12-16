@@ -1,11 +1,9 @@
 /**
- * The preview itself: everything under
- * `/api/code/spaces/[spaceId]/previews/[name]/app/` is relayed, as it
- * came, to the preview's server on the sandbox worker and its answer
- * streamed back — for a signed-in member of the space (the session is
- * checked; the session cookie is NOT forwarded). Any method, so a form
- * post and an API call work as well as a page. The same handler serves
- * `/chats/[chatId]/previews/[name]/app/`.
+ * security: the session is checked as a member of the space, and the
+ * session cookie is NOT forwarded to the preview's server.
+ *
+ * why: any method is relayed, so a form post and an API call work as well
+ * as a page.
  */
 
 import type { NextRequest } from 'next/server';

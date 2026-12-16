@@ -1,7 +1,6 @@
 /**
- * Local code spaces (lib/code/local/create-space.ts): the Renkei CLI
- * makes one for the folder it is started in. They are listed with the
- * person's other code spaces (`GET /api/code/spaces`).
+ * why: no GET here, because local code spaces are listed with the person's
+ * other code spaces (`GET /api/code/spaces`).
  */
 
 import type { NextRequest } from 'next/server';

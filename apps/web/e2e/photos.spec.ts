@@ -1,16 +1,6 @@
 /**
- * A photo for oneself and for a bot, end to end in a browser: the file is
- * picked, cropped and shrunk in the page, sent, and from then on drawn in
- * place of the letters wherever that face is shown.
- *
- *  1. Preferences › Profile: the person's own photo is chosen and saved,
- *     and the account button in the top bar shows it; removed, the
- *     initials are back. The page fits a phone.
- *  2. A bot's page: its owner presses the face, chooses a photo and
- *     saves, and the bot's face shows it there and in the list of bots.
- *
- * The rules are the models': when Save and Remove can be pressed and what
- * a file that is no picture leaves (photo-dialog.model.test.ts), what a
+ * why: the rules are the models': when Save and Remove can be pressed and
+ * what a file that is no picture leaves (photo-dialog.model.test.ts), what a
  * photo may be and the square taken from it (lib/photos/photo.test.ts).
  */
 
@@ -19,7 +9,10 @@ import { test, expect } from './fixtures';
 import { createAgent } from './support/agents';
 import { hydrated } from './support/settle';
 
-/** A one-pixel PNG: a real picture for the page to read, crop and shrink. */
+/**
+ * why: a one-pixel PNG is a real picture for the page to read, crop and
+ * shrink.
+ */
 const PICTURE = {
   name: 'face.png',
   mimeType: 'image/png',
@@ -52,19 +45,16 @@ test('a person chooses their own photo, and the top bar shows it', async ({
   expect((await saved).status()).toBe(200);
   await expect(dialog).toHaveCount(0);
 
-  // The account button draws the photo, fetched from the people route.
   const shown = account.locator('img');
   await expect(shown).toHaveAttribute('src', /\/api\/people\/.+\/photo\?v=/);
   await expect.poll(() => shown.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBe(256);
 
-  // At a phone's width nothing scrolls sideways.
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   ).toBeLessThanOrEqual(0);
   await page.setViewportSize({ width: 1280, height: 800 });
 
-  // Removed, the initials are back.
   await main.getByRole('button', { name: 'Change your photo' }).click();
   await dialog.getByRole('button', { name: 'Remove' }).click();
   await expect(dialog).toHaveCount(0);

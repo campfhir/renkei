@@ -1,10 +1,8 @@
 /**
- * The model roster's save path: does a POST actually persist an encrypted,
- * decryptable key, and does GET only ever report presence? Nothing
- * previously exercised this route — it's the surface a MaaS provider like
- * Azure AI Foundry rides on unchanged (same table, same encrypt-on-write,
- * distinguished only by `provider`/`base_url`), so a regression here would
- * silently break every provider at once.
+ * why: nothing exercised this route's save path before, and it is the surface
+ * a MaaS provider like Azure AI Foundry rides on unchanged (same table, same
+ * encrypt-on-write, distinguished only by `provider`/`base_url`), so a
+ * regression here would silently break every provider at once.
  */
 
 jest.mock('@/lib/access', () => ({
@@ -34,18 +32,16 @@ interface ModelConfigRow {
   model: string;
   base_url: string | null;
   settings: Record<string, string>;
-  /** '' for a row with no key stored. */
+  /** invariant: '' for a row with no key stored. */
   encrypted_secrets: string;
   enabled: boolean;
   is_default: boolean;
 }
 
-/** A model row as read back: the settings are whatever was stored. */
 type StoredModelRow = Omit<ModelConfigRow, 'settings'> & { settings: unknown };
 
 const database = useTestDataStore();
 
-/** Every model row, read back through the store in the shape the test seeds. */
 async function storedRows(): Promise<StoredModelRow[]> {
   const models = await getDataStore().llmModels.list();
   return models.map((model) => ({
@@ -61,9 +57,8 @@ async function storedRows(): Promise<StoredModelRow[]> {
   }));
 }
 
-/** The test's data store holding these model rows; `inserted()` is what the route added. */
 async function withModels(seed: ModelConfigRow[]) {
-  // Copied into plain objects: an interface is not a seed's row type.
+  // why: copied into plain objects: an interface is not a seed's row type.
   await database.seed({ llm_model_configs: seed.map((row) => ({ ...row })) });
   const before = new Set((await storedRows()).map((row) => row.id));
   return {

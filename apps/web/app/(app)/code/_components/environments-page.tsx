@@ -1,19 +1,13 @@
 'use client';
 
 /**
- * A code space's Environments (/code/[spaceId]/environments): where
- * its pipelines, their runs, their variables and what they deployed live.
+ * why: a pipeline file lives on a branch, in version control, so the page is
+ * laid out the way the repository is: pick an environment, see the branches
+ * assigned to it, pick one, and that branch's pipeline, runs and variables are
+ * below.
  *
- * A pipeline file lives on a branch, in version control, so the page is
- * laid out the way the repository is: pick an environment — production,
- * and whatever else the space names — see the branches assigned to it,
- * pick one, and that branch's pipeline (built from blocks, with the
- * assistant), its runs and its variables are below. Production deploys
- * from one branch; any other environment holds as many as it likes.
- * Editors change the list; viewers read it.
- *
- * What the page decides — what is picked, what each change sends, the
- * questions asked first — is environments-page.model.ts.
+ * invariant: production deploys from one branch; any other environment holds as
+ * many as it likes. Editors change the list; viewers read it.
  */
 
 import { useCallback, useEffect, useReducer, useState } from 'react';
@@ -82,16 +76,19 @@ export default function EnvironmentsPage({
   repoFullName: string;
   host: 'bitbucket' | 'github';
   canEdit: boolean;
-  /** Offers making one of the space's blocks a building block for every space. */
+  /**
+   * invariant: an operator is offered making one of the space's blocks a
+   * building block for every space.
+   */
   operator: boolean;
-  /** What the address picked. */
   initial: Selection;
-  /** A variable the page was sent to set (the builder's "Set it"). */
+  /** invariant: a variable the page was sent to set, by the builder's "Set it". */
   ask?: VariableAsk | null;
 }) {
   const url = `/api/code/spaces/${spaceId}/environments`;
   const [state, dispatch] = useReducer(pageReducer, initial, initialPage);
-  // The clock, read once the page is in the browser: "2h ago" is drawn from it.
+  // why: the clock is read once the page is in the browser; "2h ago" is drawn
+  // from it.
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => setNow(Date.now()), []);
 
@@ -108,7 +105,8 @@ export default function EnvironmentsPage({
     void load();
   }, [load]);
 
-  // The address follows what is picked, so a reload or a shared link lands on it.
+  // why: the address follows what is picked, so a reload or a shared link lands
+  // on it.
   const query = state.data ? selectionQuery(state) : null;
   useEffect(() => {
     if (query === null) return;
@@ -118,7 +116,6 @@ export default function EnvironmentsPage({
     }
   }, [query]);
 
-  /** Save a new list; on success show what the server now has. */
   const save = async (request: SaveRequest | null, select?: Partial<Selection>) => {
     if (!request) return;
     dispatch({ type: 'sent' });

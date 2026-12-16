@@ -1,8 +1,6 @@
 /**
- * Org-admin configuration of the THIRD Atlassian OAuth app ("Renkei
- * Confluence": Confluence's own product API on its own app registration —
- * a different product from Jira/JSM, not a scope-budget split). Same
- * shape as the atlassian-jsm connector route.
+ * why: Confluence is a third Atlassian OAuth app because it is a different
+ * product from Jira/JSM with its own product API, not a scope-budget split.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -21,7 +19,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** The connector as a log line names it. */
 const CONNECTOR_LABEL = 'Confluence';
 
 export async function GET(_request: NextRequest): Promise<NextResponse> {
@@ -107,9 +104,9 @@ export async function PUT(request: NextRequest): Promise<NextResponse> {
     return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
   }
 
-  // Secrets survive settings-only saves: setConnectorConfig replaces secrets
-  // wholesale, so a blank/omitted secret is merged with the stored one here.
-  // A secret is required only when none is stored yet.
+  // why: setConnectorConfig replaces secrets wholesale, so a blank or omitted
+  // secret is merged with the stored one here and a settings-only save keeps
+  // it. A secret is required only when none is stored yet.
   const existing = await getConnectorConfig(ATLASSIAN_CONFLUENCE_CONNECTOR, keyResult.val);
   const storedSecrets = existing.ok && existing.val ? existing.val.secrets : {};
   const mergedClientSecret =

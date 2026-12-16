@@ -1,13 +1,5 @@
 /**
- * Token limits end to end: an operator puts a weekly limit on one model on
- * the Token limits page, a chat on that model spends past it, the next
- * message is refused with the reason, the chat turns Send off and the model
- * picker marks the model as unavailable, My usage shows the limit and the
- * progress against it, and making the person unlimited lets them go on. A
- * boost is granted and taken back on the person's row, and the page fits a
- * phone.
- *
- * The limit here is on the spec's own model, never the organization's
+ * why: the limit here is on the spec's own model, never the organization's
  * overall limits: those are shared by every test on the one server, and a
  * small one would stop everyone's chats. What the overall limits, boosts
  * and the weekly reset decide is packages/settings/src/token-limits.test.ts;
@@ -26,23 +18,22 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
   page,
   person,
 }, testInfo) => {
-  // Five pages and a chat turn in one walk.
+  // why: five pages and a chat turn in one walk.
   test.slow();
   const tag = `${testInfo.project.name.replace('desktop-', '')}-${randomUUID().slice(0, 6)}`;
   const label = `Limited model ${tag}`;
   const modelId = await addStubModel(page.request, tag, { label });
   const personUrl = `/api/admin/token-limits/people/${encodeURIComponent(person.subject)}`;
   try {
-    // The operator sets a weekly limit of 3K tokens on the model.
     await page.goto('/admin/token-limits');
     const main = page.getByRole('main');
     await expect(main.getByRole('heading', { name: 'Token limits' })).toBeVisible();
     const save = main.getByRole('button', { name: 'Save limits' });
     await expect(save).toBeDisabled();
-    // The resets' time zone is the organization's to choose. It is shared by
+    // why: the resets' time zone is the organization's to choose. It is shared by
     // every test on this server, so it is looked at here and left alone.
     await expect(main.getByRole('combobox', { name: 'Reset time zone' })).toHaveValue('UTC');
-    // Typed again until the form answers: a value filled before the page
+    // why: typed again until the form answers: a value filled before the page
     // hydrates is put back to what the server rendered.
     const weekly = main.getByRole('textbox', { name: `Weekly limit for ${label}` });
     await expect(async () => {
@@ -55,11 +46,10 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     );
     await save.click();
     const request = (await saved).request().postDataJSON();
-    // Only the model that changed is sent.
+
     expect(request).toEqual({ models: { [modelId]: { weekly: 3000, monthly: 0 } } });
     await expect(main.getByText('Saved.')).toBeVisible();
 
-    // Under the limit a turn starts, and spends 5,000 tokens.
     const chatId = await createChat(page.request, { llmModelId: modelId, title: `Limits ${tag}` });
     await send(
       page.request,
@@ -68,7 +58,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
       modelId
     );
 
-    // Past it, the server refuses the next turn and says why.
     const refused = await page.request.post(`/api/chat/chats/${chatId}/turns`, {
       data: { text: 'One more thing.', llmModelId: modelId },
     });
@@ -77,8 +66,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
       `reached the weekly token limit for the model ${label} (5K of 3K)`
     );
 
-    // The chat says so before anything is sent: the box takes typing, but
-    // Send is off and carries the reason.
     await page.goto(`/chat/${chatId}`);
     const box = page.getByRole('textbox', { name: 'Message' });
     await box.fill('One more thing.');
@@ -89,8 +76,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
       /Weekly limit for this model reached · resets .* UTC/
     );
 
-    // The picker too: marked on the button, and in the menu listed with
-    // the reason but not selectable.
     const picker = page.getByRole('button', { name: 'Model', exact: true });
     await expect(picker).toContainText('Limit reached');
     await picker.click();
@@ -99,7 +84,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await expect(limited).toContainText(/Weekly limit for this model reached · resets .* UTC/);
     await page.keyboard.press('Escape');
 
-    // My usage shows the limit and where the person stands against it.
     await page.goto('/utilization');
     const limits = page.getByRole('main').getByRole('region', { name: 'Token limits' });
     await expect(limits).toBeVisible();
@@ -108,7 +92,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await expect(mine.getByText(/Limit reached — resets .* UTC/)).toBeVisible();
     await expect(mine.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '100');
 
-    // The operator makes the person unlimited: their row says so, and a turn starts again.
     await page.goto('/admin/token-limits');
     await main.getByRole('searchbox', { name: 'Find a person' }).fill(person.subject);
     const row = main.locator(`[data-person="${person.subject}"]`);
@@ -122,7 +105,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await page.goto('/utilization');
     await expect(limits.getByText('No token limit applies to you.')).toBeVisible();
 
-    // Back under the limits; a boost is granted on the row, and taken back.
     await page.goto('/admin/token-limits');
     await main.getByRole('searchbox', { name: 'Find a person' }).fill(person.subject);
     await row.getByRole('button', { name: 'Apply limits' }).click();
@@ -137,7 +119,6 @@ test('a model limit stops new chat turns, shows on My usage, and an operator lif
     await row.getByRole('button', { name: 'Take back' }).click();
     await expect(row.getByText(/\+500K for the week/)).toHaveCount(0);
 
-    // Phone width.
     await page.setViewportSize(MOBILE_VIEWPORT);
     await expect(row).toBeVisible();
     expect(

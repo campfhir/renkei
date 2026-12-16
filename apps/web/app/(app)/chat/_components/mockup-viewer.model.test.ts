@@ -1,10 +1,3 @@
-/**
- * The fullscreen mockup viewer's behaviour (mockup-viewer.model.ts), as a
- * person using it would describe it. The browser spec (mockups.spec.ts)
- * keeps what only a browser shows: the live frame, a real key from inside
- * it reaching the viewer, focus coming back on Escape, and the phone fit.
- */
-
 import {
   INITIAL_FRAME_HEIGHT,
   PAD,
@@ -39,7 +32,6 @@ const zoomIn: ViewerAction = { type: 'zoom-step', direction: 1 };
 const zoomOut: ViewerAction = { type: 'zoom-step', direction: -1 };
 const reset: ViewerAction = { type: 'zoom-step', direction: 0 };
 
-/** A key or frame message that asks for a change to the viewer (not to close it). */
 function actionOf(command: ViewerCommand | null): ViewerAction {
   if (!command || command.type === 'close' || command.type === 'ask' || command.type === 'error')
     throw new Error(`expected an action, got ${command?.type}`);
@@ -116,7 +108,7 @@ describe('zoom buttons and the ladder', () => {
   it('steps from an in-between zoom (after a wheel or Fit) to the next step, not past it', () => {
     expect(stepped(0.8, 1)).toBe(0.9);
     expect(stepped(0.8, -1)).toBe(0.75);
-    // A zoom a hair off a step counts as on it.
+
     expect(stepped(1.0004, 1)).toBe(1.25);
     expect(stepped(0.9996, -1)).toBe(0.9);
   });
@@ -214,7 +206,6 @@ describe('ctrl/⌘ + wheel and pinch', () => {
 
 describe('Fit to width', () => {
   it('scales a wide design down to fit the stage, inside its padding', () => {
-    // A 1024px design on a 390px phone's stage.
     const state = run([{ type: 'fit', stageWidth: 390 }]);
     expect(state.zoom).toBeCloseTo((390 - PAD * 2) / 1024, 10);
     expect(zoomLabel(state)).toBe('33%');

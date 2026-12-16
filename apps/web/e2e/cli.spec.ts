@@ -1,17 +1,7 @@
 /**
- * The Renkei CLI, run for real: the `renkei` command (apps/cli, Go) built
- * and run as a process in a folder of its own, against this server.
- *
- * It signs in the way a person does: `renkei login` prints the page to
- * accept it on, the page shows the machine and the same code, and once
- * the person's browser has accepted — handing over their key sealed to
- * the machine — it is sent on to the loopback port the command listens
- * on, with the grant the command claims its own session with. Then a message sent from the terminal runs its turn here,
- * the model's file and command calls are carried out in that folder, and
- * the reply is printed in the terminal and kept in the chat the page
- * shows; a second run picks the same chat up by its resume code, and a
- * third holds a session at the prompt. What each tool answers and what
- * the terminal prints of a turn are apps/cli's own tests.
+ * why: what each tool answers and what the terminal prints of a turn are
+ * apps/cli's own tests. This file runs the built `renkei` command as a
+ * process against this server, for the paths that cross the two.
  */
 
 import { execFile, execFileSync, spawn } from 'node:child_process';
@@ -32,7 +22,9 @@ import { addStubModel, removeModel, scripted, stubScript, toolStep } from './sup
 
 const CLI_SOURCE = fileURLToPath(new URL('../../cli', import.meta.url));
 
-/** Go on this machine, or null: the command is built from source for the test. */
+/**
+ * why: the command is built from source for the test, which needs Go on this machine; null without it.
+ */
 function goVersion(): string | null {
   try {
     return execFileSync('go', ['version'], { encoding: 'utf8' });
@@ -57,7 +49,7 @@ test.beforeAll(async () => {
     cwd: CLI_SOURCE,
     stdio: 'inherit',
   });
-  // Two builds for the server to hand out on its Connectors page, as the
+  // why: the server hands builds out on its Connectors page, where the
   // image's build leaves all six beside the app (apps/cli/build.sh).
   for (const [goos, goarch, file] of HANDED_OUT) {
     execFileSync('go', ['build', '-o', join(E2E_CLI_DIST, file), './cmd/renkei'], {
@@ -75,8 +67,8 @@ test.afterAll(async () => {
 test.use({ roles: ['renkei-user', 'renkei-operator'] });
 
 /**
- * The command's environment: a config folder of the test's own, and the
- * sign-in kept in it rather than in the keychain of whoever runs the suite.
+ * why: the sign-in is kept in a config folder of the test's own, not in the
+ * keychain of whoever runs the suite.
  */
 const cliEnv = (configDir: string) => ({
   ...process.env,
@@ -84,7 +76,6 @@ const cliEnv = (configDir: string) => ({
   RENKEI_KEYCHAIN: 'file',
 });
 
-/** Run the command to its end; what it printed, and how it exited. */
 function renkei(
   args: string[],
   options: { cwd: string; configDir: string; stdin?: string }
@@ -105,9 +96,7 @@ function renkei(
 }
 
 /**
- * The command on a terminal of its own, where the chat takes the whole
- * screen: `script` gives it the terminal. What it has drawn so far, keys
- * to type, and its end.
+ * why: the chat takes the whole screen only on a terminal, which `script` gives the command.
  */
 function screen(args: string[], options: { cwd: string; configDir: string }) {
   const command = [RENKEI, ...args].map((word) => `'${word}'`).join(' ');
@@ -122,7 +111,6 @@ function screen(args: string[], options: { cwd: string; configDir: string }) {
   });
   const ended = new Promise<number>((done) => child.on('close', (code) => done(code ?? 1)));
   return {
-    // What the terminal shows of it: the text, less the codes that place and colour it.
     drawn: () => stripVTControlCharacters(written),
     type: (keys: string) => child.stdin.write(keys),
     ended,
@@ -130,7 +118,6 @@ function screen(args: string[], options: { cwd: string; configDir: string }) {
   };
 }
 
-/** Whether this machine can give the command a terminal of its own. */
 function hasScript(): boolean {
   try {
     execFileSync('script', ['--version'], { stdio: 'ignore' });
@@ -140,11 +127,6 @@ function hasScript(): boolean {
   }
 }
 
-/**
- * `renkei login`, started and left waiting for its answer: the page it
- * asks the person to open and the code it shows, once it has printed
- * them, and its end.
- */
 async function startLogin(
   configDir: string,
   how: '--no-browser' | '--code' = '--no-browser',
@@ -152,7 +134,7 @@ async function startLogin(
 ): Promise<{
   url: string;
   code: string;
-  /** Type a line at the command's prompt. */
+
   type: (line: string) => void;
   ended: Promise<{ code: number; stdout: string }>;
 }> {
@@ -192,8 +174,8 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
 
   try {
     await writeFile(join(folder, 'README.md'), `# ${tag}\n`);
-    // A repository with a remote of its own on this machine, so that the
-    // code pane's commit and push run the machine's own git for real.
+    // why: a remote of its own on this machine, so that the code pane's
+    // commit and push run the machine's own git for real.
     const git = (cwd: string, ...args: string[]) =>
       execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
     git(remote, 'init', '--bare', '-b', 'main');
@@ -204,19 +186,17 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     git(folder, 'add', '-A');
     git(folder, 'commit', '-m', 'First');
 
-    // Signing in: the command asks, the page shows which machine and the
-    // code the terminal printed, and nothing is typed from one to the other.
     const login = await startLogin(configDir);
     const signInId = login.url.split('/').pop() ?? '';
     const main = page.getByRole('main');
     await page.goto(new URL(login.url).pathname);
     await expect(main.getByTestId('cli-sign-in-machine')).toHaveText(hostname());
     await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
-    // This browser was never given the person's key (the suite enrolls
+    // why: this browser was never given the person's key (the suite enrolls
     // through the routes), so the page will not offer to hand it on.
     await expect(main.getByRole('button', { name: 'Accept' })).toBeDisabled();
-    // The accepting browser's part, then, done here: the person's key
-    // sealed to the machine's public key.
+    // why: the accepting browser's part is therefore done here: the person's
+    // key sealed to the machine's public key.
     const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
     if (!person.userKey) throw new Error('the person was not enrolled');
     const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
@@ -225,8 +205,8 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
       },
     });
     expect(accepted.ok(), await accepted.text()).toBe(true);
-    // The page then sends the browser on to the command's loopback port
-    // with the grant, which is how the command hears: nothing is polled.
+    // invariant: the command hears by the browser being sent on to its
+    // loopback port with the grant; nothing is polled.
     const { redirect } = await accepted.json();
     expect(redirect).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/accepted\?/);
     await page.goto(redirect);
@@ -234,8 +214,8 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     const signedIn = await login.ended;
     expect(signedIn.stdout).toContain(`Signed in to ${APP_BASE_URL}`);
 
-    // The folder's space, made the way the command makes one, so that its
-    // chats start on this test's model rather than the organization's default.
+    // why: the folder's space is made first so that its chats start on this
+    // test's model rather than the organization's default.
     const made = await page.request.post('/api/code/local/spaces', {
       data: { name: `CLI ${tag}` },
     });
@@ -248,7 +228,6 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     const stored = JSON.parse(await readFile(storeFile, 'utf8'));
     await writeFile(storeFile, JSON.stringify({ ...stored, spaces: { [folder]: spaceId } }));
 
-    // One message from the terminal: the model writes a file and runs a command, here.
     const answer = `The note is written, ${tag}.`;
     const first = await run(
       [
@@ -259,7 +238,7 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
           { text: answer },
         ]),
       ],
-      // The notice about working on this machine, accepted once per folder.
+      // why: the notice about working on this machine is asked once per folder.
       'y\n'
     );
     expect(first.code, first.stdout + first.stderr).toBe(0);
@@ -271,17 +250,15 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     const code = /renkei resume ([0-9a-f]{8})/.exec(first.stdout)?.[1];
     expect(code).toBeTruthy();
 
-    // The page shows the same chat: its code on the space page, its reply in the thread.
     await page.goto(`/code/${spaceId}`);
     await expect(main.getByTestId('chat-resume-code')).toHaveText(code ?? '');
     await page.goto(
       `/chat/${(await page.request.get(`/api/code/local/spaces/${spaceId}/chats/${code}`).then((found) => found.json())).chatId}`
     );
     await expect(main.getByText(answer)).toBeVisible();
-    // The command's output, as the machine answered it, is in the transcript.
+
     await expect(main.getByText('2 tool calls')).toBeVisible();
 
-    // Another run, another day: the code picks the chat up, and the notice is not shown again.
     const second = `Still here, ${tag}.`;
     const resumed = await run([
       'resume',
@@ -295,10 +272,9 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     expect(resumed.stdout).toContain(second);
     await page.reload();
     await expect(main.getByText(second)).toBeVisible();
-    // No machine is connected now: the chat says so, and what is sent waits.
+
     await expect(main.getByTestId('chat-machine-away')).toContainText('not connected');
 
-    // A session at the prompt: messages typed one after the other, then /exit.
     const third = `Typed at the prompt, ${tag}.`;
     const session = await run(
       ['resume', code ?? ''],
@@ -307,14 +283,12 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
     expect(session.code, session.stdout + session.stderr).toBe(0);
     expect(session.stdout).toContain(third);
 
-    // On a terminal the chat takes the whole screen, and shows what the
-    // page sends as well as what is typed into it. Each marker is one
-    // word: a terminal is sent only the cells that change, so a sentence
-    // streamed word by word never appears in what was written as one piece.
+    // why: each marker is one word. A terminal is sent only the cells that
+    // change, so a sentence streamed word by word never appears in what
+    // was written as one piece.
     if (hasScript()) {
       const chatId = page.url().split('/').pop() ?? '';
-      // Sent from the page while no machine is connected: it waits in the
-      // queue rather than starting a turn with nowhere to work.
+
       const waited = `waited-for-the-machine-${tag}`;
       await page.reload();
       await hydrated(page);
@@ -327,15 +301,13 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
 
       const full = screen(['resume', code ?? ''], { cwd: folder, configDir });
       try {
-        // It opens on its banner, with the thread so far under it.
         await expect.poll(full.drawn).toContain('working in');
         await expect.poll(full.drawn).toContain(third);
-        // The machine is back: it sends what waited, and the page hears of it.
+
         await expect.poll(full.drawn, { timeout: 30_000 }).toContain(waited);
         await expect(main.getByTestId('chat-machine-away')).toHaveCount(0);
         await expect(main.getByText(waited)).toBeVisible({ timeout: 30_000 });
 
-        // A message sent from the page: its prompt and its reply come up here.
         const asked = `from-the-page-${tag}`;
         const heard = `heard-on-the-terminal-${tag}`;
         const sent = await page.request.post(`/api/chat/chats/${chatId}/turns`, {
@@ -345,7 +317,6 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect.poll(full.drawn, { timeout: 30_000 }).toContain(asked);
         await expect.poll(full.drawn, { timeout: 30_000 }).toContain(heard);
 
-        // And one typed here reaches the page.
         const typedReply = `typed-on-the-terminal-${tag}`;
         full.type(`Once more? ${stubScript([{ text: typedReply }])}\r`);
         await expect.poll(full.drawn, { timeout: 30_000 }).toContain(typedReply);
@@ -353,8 +324,6 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(main.getByText(typedReply)).toBeVisible();
         await expect(main.getByText(heard)).toBeVisible();
 
-        // The space's Files tab reads the folder on this machine, through
-        // the command on the line, and saves back to it.
         await page.goto(`/code/${spaceId}?tab=files`);
         await hydrated(page);
         await expect(main.getByTestId('code-local-root')).toHaveText(folder);
@@ -369,11 +338,11 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         await expect(save).toBeDisabled();
         await editor.locator('.view-lines').click();
         await page.keyboard.press('Control+End');
-        // One input, not a key at a time: the editor drops a key now and
-        // then when they come in a burst.
+        // vendor: the editor drops a key now and then when they come in a
+        // burst, so the text goes in as one input.
         await page.keyboard.insertText('edited from the page');
-        // The save is held at the browser's edge while the test looks: the
-        // spinner says it is being written there.
+        // why: the save is held at the browser's edge so the test can see the
+        // spinner while it is being written.
         let letGo = () => {};
         const held = new Promise<void>((done) => (letGo = done));
         await page.route('**/files/content', async (route) => {
@@ -391,14 +360,12 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         expect(await readFile(join(folder, 'README.md'), 'utf8')).toBe(
           `# ${tag}\nedited from the page`
         );
-        // A file made on the machine shows up without a reload.
+
         await writeFile(join(folder, 'made-on-disk.txt'), 'hello\n');
         await expect(
           tree.getByRole('button', { name: 'made-on-disk.txt', exact: true })
         ).toBeVisible({ timeout: 15_000 });
 
-        // Beside the chat, the code pane: what changed since the last
-        // commit, committed and pushed by the machine's own git.
         await page.goto(`/chat/${chatId}`);
         const paneTree = main.getByRole('tree', { name: 'Files' });
         await expect(paneTree.getByRole('button', { name: /^README\.md/ })).toContainText('M');
@@ -420,7 +387,6 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
         expect(git(remote, 'log', '-1', '--format=%s', 'main')).toBe(`From the page ${tag}`);
         expect(git(remote, 'show', 'main:made-on-disk.txt')).toBe('hello');
 
-        // The box's controls are commands: the models to pick from, and the one picked.
         full.type('/model\r');
         await expect.poll(full.drawn).toContain('Up and Down choose');
         full.type('\r');
@@ -433,7 +399,6 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
       }
     }
 
-    // A code that names no chat says so and sends nothing.
     const unknown = await run(['resume', '00000000', '-p', 'hello']);
     expect(unknown.code).toBe(1);
     expect(unknown.stderr).toContain('No chat of yours in this space has the code 00000000');
@@ -446,7 +411,7 @@ test('the renkei command signs in, works in its folder, and resumes the chat by 
 });
 
 test('a sign-in denied on its page leaves the machine signed out', async ({ page, person }) => {
-  // Whoever denies is signed in: the page is behind the sign-in like any other.
+  // why: taking `person` signs the browser in; the page is behind the sign-in like any other.
   expect(person.subject).toBeTruthy();
   test.skip(!goVersion(), 'the command is built from source, which needs Go');
   const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
@@ -457,7 +422,7 @@ test('a sign-in denied on its page leaves the machine signed out', async ({ page
     await expect(main.getByTestId('cli-sign-in-code')).toHaveText(login.code);
     await hydrated(page);
     await main.getByRole('button', { name: 'Deny' }).click();
-    // Deny sends the browser to the command too, so it stops waiting at once.
+    // why: Deny sends the browser to the command too, so it stops waiting at once.
     await expect(page.getByText('Denied. This machine was not signed in.')).toBeVisible();
     const ended = await login.ended;
     expect(ended.code).toBe(1);
@@ -475,8 +440,7 @@ test('the Connectors page offers the build for the computer the browser is on', 
 }) => {
   test.skip(!goVersion(), 'the builds handed out are made from source, which needs Go');
   expect(person.subject).toBeTruthy();
-  // With no code host connected there is nothing for the CLI to work in:
-  // neither it nor Code is offered.
+
   await page.goto('/connectors');
   const card = page.getByRole('main').getByTestId('cli-card');
   await expect(page.getByRole('heading', { name: 'For developers' })).toBeVisible();
@@ -494,16 +458,15 @@ test('the Connectors page offers the build for the computer the browser is on', 
 
   const dialog = page.getByRole('dialog', { name: 'Download the Renkei CLI' });
   const build = dialog.getByLabel('Build');
-  // The dialog opens on the build for this browser's machine: the suite's
-  // browser says it is Windows on x86-64 (Playwright's Desktop Chrome).
+  // vendor: Playwright's Desktop Chrome says it is Windows on x86-64, so
+  // that is the build the dialog opens on.
   await expect(build).toHaveValue('renkei-windows-amd64.exe');
   await expect(dialog.getByTestId('cli-build-fit')).toContainText('the computer you are on');
   const download = dialog.getByTestId('cli-download');
   await expect(download).toHaveAttribute('href', '/api/cli/downloads/renkei-windows-amd64.exe');
-  // Only the builds the server has are offered.
+
   await expect(build.locator('option')).toHaveText(['Linux (x86-64)', 'Windows (x86-64)']);
 
-  // Another machine's build is a pick away, with its own lines to paste.
   await build.selectOption('renkei-linux-amd64');
   await expect(dialog.getByTestId('cli-build-fit')).toContainText('Pick the system');
   await expect(dialog.getByTestId('cli-install')).toContainText(
@@ -511,7 +474,6 @@ test('the Connectors page offers the build for the computer the browser is on', 
   );
   await build.selectOption('renkei-windows-amd64.exe');
 
-  // The download is the executable itself, to anybody: an install line has no session.
   const [saved] = await Promise.all([page.waitForEvent('download'), download.click()]);
   expect(saved.suggestedFilename()).toBe('renkei-windows-amd64.exe');
   const stream = await saved.createReadStream();
@@ -527,7 +489,7 @@ test('the Connectors page offers the build for the computer the browser is on', 
 
 test('the server hands out only builds of the command', async ({ page, person }) => {
   expect(person.subject).toBeTruthy();
-  // One there is no file for, and a name that is not a build's at all.
+
   const missing = await page.request.get('/api/cli/downloads/renkei-darwin-amd64');
   expect(missing.status()).toBe(404);
   const notOne = await page.request.get('/api/cli/downloads/..%2Fpackage.json');
@@ -538,12 +500,12 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
   test.skip(!goVersion(), 'the command is built from source, which needs Go');
   const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
   try {
-    // `--code`: the command opens no loopback port, so there is nowhere to send the browser.
+    // why: with `--code` the command opens no loopback port, so there is nowhere to send the browser.
     const login = await startLogin(configDir, '--code');
     const signInId = login.url.split('/').pop() ?? '';
     const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
     if (!person.userKey) throw new Error('the person was not enrolled');
-    // The accepting browser's part (see the first test): answered a code, not an address.
+
     const accepted = await page.request.post(`/api/cli/sign-ins/${signInId}`, {
       data: {
         sealedKey: sealToPublicKey(Buffer.from(asking.publicKey, 'base64'), person.userKey),
@@ -553,7 +515,6 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
     expect(answer.redirect).toBeUndefined();
     expect(answer.code).toMatch(/^[A-Z2-7]{5}-[A-Z2-7]{5}$/);
 
-    // A typo is refused and can be tried again; the code is forgiven its case and dash.
     login.type('AAAAA-AAAAA');
     login.type(answer.code.toLowerCase().replace('-', ' '));
     const ended = await login.ended;
@@ -566,19 +527,20 @@ test('a remote machine signs in with the code its sign-in page shows', async ({ 
 });
 
 /**
- * A stand-in for the network between the command and the server: a port
- * that passes every connection through to the server, and can be taken
- * down — every connection cut, new ones refused — and put back on the
- * same port, as a server restarting or a laptop losing its Wi-Fi looks
+ * why: stands in for the network between the command and the server, so
+ * a test can cut every connection and refuse new ones, then come back on
+ * the same port, as a server restarting or a laptop losing its Wi-Fi looks
  * to the command.
  */
 async function cuttableLink(): Promise<{
   url: string;
   down(): Promise<void>;
   up(): Promise<void>;
-  /** The next request whose first line has `marker` reaches the server; its answer never comes back. */
+  /**
+   * invariant: the request still reaches the server; only its answer never comes back.
+   */
   loseAnswerTo(marker: string): void;
-  /** The first lines of the requests carried so far, and which had their answers lost. */
+
   carried: { line: string; lost: boolean }[];
 }> {
   const target = new URL(APP_BASE_URL);
@@ -600,7 +562,7 @@ async function cuttableLink(): Promise<{
           socket.on('close', () => sockets.delete(socket));
           socket.on('error', cut);
         }
-        // This connection's answer is to be lost once its request is in.
+
         let swallow = false;
         incoming.on('data', (chunk: Buffer) => {
           const firstLine = chunk.toString('latin1').split('\r\n', 1)[0] ?? '';
@@ -657,8 +619,8 @@ test('the full screen rides out the server being unreachable and takes up its ch
   const configDir = await mkdtemp(join(tmpdir(), 'renkei-e2e-config-'));
   const link = await cuttableLink();
   try {
-    // Signed in to the server by way of the link: everything the command
-    // does from here goes through it.
+    // why: signed in by way of the link, so everything the command does
+    // from here goes through it.
     const login = await startLogin(configDir, '--code', link.url);
     const signInId = login.url.split('/').pop() ?? '';
     const asking = await (await page.request.get(`/api/cli/sign-ins/${signInId}`)).json();
@@ -698,14 +660,12 @@ test('the full screen rides out the server being unreachable and takes up its ch
     try {
       await expect.poll(full.drawn).toContain(`first-${tag}`);
 
-      // The server goes away: the screen says so, and what is typed waits here.
       await link.down();
       await expect.poll(full.drawn, { timeout: 30_000 }).toContain('Cannot reach');
       const held = `held-${tag}`;
       full.type(`Typed while it was away. ${stubScript([{ text: held }])}\r`);
       await expect.poll(full.drawn).toContain('Waiting for the server (1)');
 
-      // Meanwhile the page queues a message of its own on the server.
       const fromPage = `queued-on-the-page-${tag}`;
       const queued = await page.request.put(`/api/chat/chats/${chatId}/queue`, {
         data: {
@@ -720,9 +680,6 @@ test('the full screen rides out the server being unreachable and takes up its ch
       });
       expect(queued.ok(), await queued.text()).toBe(true);
 
-      // Back: the screen takes up the server's queue with its own message
-      // in it, sends its own first, then the page's, and the page's thread
-      // has both replies.
       await link.up();
       await expect.poll(full.drawn, { timeout: 60_000 }).toContain(held);
       await expect.poll(full.drawn, { timeout: 60_000 }).toContain(fromPage);
@@ -733,10 +690,9 @@ test('the full screen rides out the server being unreachable and takes up its ch
       const order = await main.getByText(/^(held|queued-on-the-page)-/).allInnerTexts();
       expect(order).toEqual([held, fromPage]);
 
-      // A send that reaches the server and loses its answer on the way
-      // back: the screen holds it and tries again under the same id, and
-      // the server answers with the turn it already started. The message
-      // is in the chat once, and so is its reply.
+      // why: a send that loses its answer is tried again under the same id,
+      // and the server answers with the turn it already started, so the
+      // message and its reply are in the chat once.
       const once = `answered-once-${tag}`;
       const turnsMarker = `POST /api/chat/chats/${chatId}/turns `;
       const sentBefore = link.carried.length;
@@ -746,10 +702,10 @@ test('the full screen rides out the server being unreachable and takes up its ch
       await expect(async () => {
         const read = await page.request.get(`/api/chat/chats/${chatId}`);
         const body = JSON.stringify(await read.json());
-        // In the thread once, and no longer waiting in the queue to go again.
+
         expect(body.split('Did this go through?').length - 1).toBe(1);
       }).toPass({ timeout: 30_000 });
-      // It was lost, and posted again: the same send, twice, and one turn.
+
       const sends = link.carried
         .slice(sentBefore)
         .filter((request) => request.line.includes(turnsMarker));

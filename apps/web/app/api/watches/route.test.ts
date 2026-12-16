@@ -1,10 +1,3 @@
-/**
- * The Sources tab's two calls on the watch routes: the one read that lists
- * every provider's sources, and taking up again a source the person
- * stopped, and removing one from the person's knowledge. Rows are written the way the app writes them (upsertWatch,
- * disableWatch), on a test database.
- */
-
 jest.mock('@/lib/session', () => ({
   getSessionFromRequest: jest.fn(async () => ({ subject: 'subject-1' })),
 }));
@@ -147,7 +140,7 @@ describe('DELETE /api/watches?remove=1', () => {
     await upsertWatch(OTHER, 'jira', 'project', 'ENG', 'Engineering');
 
     const response = await remove('?provider=jira&scopeKey=ENG');
-    // Nothing in the answer says whether anyone else has it.
+    // security: nothing in the answer says whether anyone else has it.
     expect(await response.json()).toEqual({ found: true });
     expect(deleteChunksByMetadata).not.toHaveBeenCalled();
     expect(discardPending).not.toHaveBeenCalled();

@@ -1,8 +1,7 @@
 /**
- * The notification preferences on the Preferences page, as a person
- * changes them. notifications.spec.ts's "acts enumerated per connector"
- * check is here now (the rows the page lays out, from the real act
- * catalog), with the switches' rules no spec checked.
+ * why: notifications.spec.ts's "acts enumerated per connector" check lives
+ * here now, on the rows the page lays out from the real act catalog, with the
+ * switches' rules no spec checked.
  */
 
 import { ACT_CATEGORIES, actsByConnector } from '@renkei/tool-outcomes';

@@ -1,13 +1,5 @@
 'use client';
 
-/**
- * A chat space's team (space-team.model.ts): the agents its chats
- * offer first. Editors add their own agents (or ones shared with them)
- * and take any off; members see who is on it and whether they can ask.
- * A code space's card also says, per bot, whether it may change files
- * and whether it may use git.
- */
-
 import Link from 'next/link';
 import { useEffect, useReducer } from 'react';
 import { Icon, ICONS } from '@/components/icons';
@@ -34,7 +26,7 @@ export default function SpaceTeamCard({
   className: string;
   spaceId: string;
   canEdit: boolean;
-  /** A code space's team says what each bot may do to the code. */
+  /** invariant: a code space's team also says what each bot may do to the code. */
   kind?: 'chat' | 'code';
 }) {
   const [state, dispatch] = useReducer(spaceTeamReducer, initialSpaceTeam);

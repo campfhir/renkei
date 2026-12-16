@@ -1,10 +1,3 @@
-/**
- * Halting stuck runs: only runs queued or running for over two hours,
- * one by id or all of the agent's at once; they end canceled with the
- * owner-side reason, younger, waiting and finished runs are left alone,
- * and another agent's runs are never touched.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
 jest.mock('@/lib/agents/access-grants', () => ({ resolveAgentAccess: jest.fn() }));
 
@@ -55,13 +48,13 @@ async function seed() {
       { id: OTHER_AGENT, owner_subject: 'alice', name: 'Other', instructions: 'Go.', tools: [] },
     ],
     agent_runs: [
-      run(1, 'running', 9 * 24 * HOUR), // stuck
-      run(2, 'queued', 5 * 24 * HOUR), // stuck
-      run(3, 'queued', 3 * HOUR), // stuck
-      run(4, 'queued', 30 * 60_000), // young: cancel it instead
-      run(5, 'waiting', 30 * HOUR), // waiting on a person: never stuck
-      run(6, 'succeeded', 30 * HOUR), // finished
-      run(7, 'queued', 5 * 24 * HOUR, OTHER_AGENT), // another agent's
+      run(1, 'running', 9 * 24 * HOUR),
+      run(2, 'queued', 5 * 24 * HOUR),
+      run(3, 'queued', 3 * HOUR),
+      run(4, 'queued', 30 * 60_000),
+      run(5, 'waiting', 30 * HOUR),
+      run(6, 'succeeded', 30 * HOUR),
+      run(7, 'queued', 5 * 24 * HOUR, OTHER_AGENT),
     ],
   });
 }

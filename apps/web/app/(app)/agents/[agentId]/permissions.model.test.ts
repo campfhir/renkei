@@ -1,9 +1,3 @@
-/**
- * What the "What it may do" tab does (permissions.model.ts), as a person
- * using it would describe it. A browser spec is left with only that the
- * tab renders and that one save reaches the server.
- */
-
 import { MAX_AGENT_TOOLS } from '@renkei/agents';
 import type { StoredAgent } from '@/lib/agents/store';
 import {
@@ -41,7 +35,6 @@ const tool = (
   connector: string | null = 'microsoft'
 ): CatalogTool => ({ name, connector, kind, title });
 
-/** Outlook: two look-ups, three mail changes, one meeting change; Jira: one of each. */
 const CATALOG: CatalogTool[] = [
   tool('outlook_search_mail', 'read', 'Search mail'),
   tool('outlook_get_message', 'read', 'Read a message'),
@@ -53,7 +46,6 @@ const CATALOG: CatalogTool[] = [
   tool('jira_create_issue', 'act', 'Create an issue', 'jira'),
 ];
 
-/** A bot whose job says nothing that points at a connector. */
 const NO_JOB: BotJob = { instructions: '## Goal\n\nBe helpful.', description: null, watches: [] };
 
 const start = (more: Partial<PermissionsProps> = {}): PermissionsState =>
@@ -144,7 +136,7 @@ describe('what the tab lists', () => {
     });
     const groups = connector(state, 'microsoft').groups;
     expect(groups[groups.length - 1]?.title).toBe('Other changes');
-    // A tool with no title of its own is named from its wire name.
+    // why: a tool with no title of its own is named from its wire name.
     expect(groups[groups.length - 1]?.tools[0]?.title).toBe('Do something');
     const all = permissionTree(state).connectors;
     expect(all[all.length - 1]?.label).toBe('Other');
@@ -237,7 +229,7 @@ describe('one choice for a whole connector', () => {
     const custom = run([{ type: 'toolSet', name: 'outlook_send_mail', level: 'allowed' }], preset);
     expect(connector(custom, 'microsoft').preset).toBe('custom');
     expect(connector(custom, 'microsoft').presets.map((entry) => entry.label)).toContain('Custom');
-    // Choosing Custom is choosing what is already there.
+    // why: choosing Custom is choosing what is already there.
     expect(run([{ type: 'presetChosen', connector: 'microsoft', preset: 'custom' }], custom)).toBe(
       custom
     );
@@ -430,14 +422,15 @@ describe('saving', () => {
     expect(saveBody(state, AGENT)).toEqual({
       name: 'Inbox helper',
       instructions: '## Goal\n\nSort the inbox.',
-      // What it had, in the order it had it, then what was just turned on.
+      // why: what it had, in the order it had it, then what was just turned on.
       tools: ['outlook_search_mail', 'outlook_send_mail', 'outlook_reply_message', 'jira_search'],
       triggers: [],
       enabled: true,
       llmModelId: 'model-1',
       guardrails: 'Never delete mail.',
       canAskQuestions: true,
-      // A look-up is never listed here: it has nothing to ask about.
+      // why: a look-up is never listed here, because it has nothing to ask
+      // about.
       allowedActions: ['outlook_reply_message'],
       connectorInstances: ['mirth:east'],
       teammates: ['agent-2'],
@@ -544,7 +537,6 @@ describe('tools the owner no longer has', () => {
   });
 });
 
-/** Six connectors, as a person with a lot connected has them. */
 const MANY: CatalogTool[] = [
   ...CATALOG,
   tool('zoom_list_recordings', 'read', 'List recordings', 'zoom'),
@@ -774,7 +766,7 @@ describe('suggested for this bot', () => {
   });
 
   it('takes no hint from a word several connectors answer to', () => {
-    // "meetings" is Outlook's and Zoom's alike.
+    // why: "meetings" is Outlook's and Zoom's alike.
     const state = start({ catalog: MANY, job: job({ instructions: 'Prepare my meetings.' }) });
     expect(suggested(state)).toEqual([]);
   });
@@ -992,7 +984,7 @@ describe('Renkei’s own tools', () => {
     const on = permissionsReducer(state, { type: 'browserSet', on: true });
     expect(browserCapability(on).on).toBe(true);
     expect(saveBody(on, AGENT).tools).toEqual(['sandbox_browser_navigate', 'sandbox_fetch_page']);
-    // On is on without asking.
+    // why: on is on without asking.
     expect(saveBody(on, AGENT).allowedActions).toEqual(['sandbox_browser_navigate']);
     const off = permissionsReducer(on, { type: 'browserSet', on: false });
     expect(browserCapability(off).on).toBe(false);

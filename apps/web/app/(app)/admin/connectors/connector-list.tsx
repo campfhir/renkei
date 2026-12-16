@@ -1,17 +1,13 @@
 'use client';
 
 /**
- * The admin catalog: every connector, searchable, grouped by category, one
- * row per config with its status pills, its off switches and a link to its
- * own page.
- *
- * The off switch is the org-wide `disabledConnectors` dial. It is kept on
- * the row, beside the status it changes, because it answers a different
- * question from the form behind the link: the form is provisioning — which
- * app registration, which secret, which scope ceiling — and this is
- * operational: something is misbehaving, or a capability is not wanted this
- * quarter, and it should stop being offered NOW without anyone reconnecting
- * afterwards to get it back.
+ * why: the off switch (the org-wide `disabledConnectors` dial) is kept on the
+ * row, beside the status it changes, because it answers a different question
+ * from the form behind the link. The form is provisioning: which app
+ * registration, which secret, which scope ceiling. The switch is operational:
+ * something is misbehaving, or a capability is not wanted this quarter, and it
+ * should stop being offered NOW without anyone reconnecting afterwards to get
+ * it back.
  */
 
 import { useMemo, useState } from 'react';
@@ -27,13 +23,13 @@ export interface ConnectorRow {
   configKey: string;
   label: string;
   category: ConnectorCategory;
-  /** Has a form of its own — a page to open. */
+  /** invariant: it has a form of its own, a page to open. */
   configurable: boolean;
-  /** Managed on another page instead (file shares). */
+  /** invariant: managed on another page instead (file shares). */
   manageHref: string | null;
-  /** A connector_configs row exists. */
+  /** invariant: a connector_configs row exists. */
   configured: boolean;
-  /** …and is enabled (new connections allowed). */
+  /** invariant: the row exists and is enabled (new connections allowed). */
   enabled: boolean;
   products: Array<{
     capabilityKey: string;
@@ -42,7 +38,7 @@ export interface ConnectorRow {
     toolPrefix: string;
     keywords: string[];
     togglable: boolean;
-    /** How many IdP groups the audience names; 0 is everyone. */
+    /** invariant: how many IdP groups the audience names; 0 is everyone. */
     audienceGroups: number;
   }>;
 }
@@ -143,7 +139,7 @@ export default function ConnectorList({
                     .every((product) => disabled.has(product.capabilityKey));
                 return (
                   <li key={row.configKey} className="flex items-start gap-3 px-4 py-3">
-                    {/* A fixed slot, so marks of wildly different widths still
+                    {/* why: a fixed slot, so marks of wildly different widths still
                       leave every label starting at the same x. */}
                     <span className="flex h-6 w-20 shrink-0 items-center justify-center">
                       <ConnectorIcon
@@ -185,8 +181,8 @@ export default function ConnectorList({
                           ? row.products[0].summary
                           : row.products.map((product) => product.label).join(' · ')}
                       </p>
-                      {/* One switch per capability key: SharePoint can go off
-                        without taking mail with it. */}
+                      {/* why: one switch per capability key, so SharePoint can go
+                        off without taking mail with it. */}
                       <div className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1">
                         {row.products
                           .filter((product) => product.togglable)

@@ -1,10 +1,8 @@
 /**
- * Tests for the Jira connection probe.
- *
- * Both guards here are load-bearing. Without the session check the endpoint
- * discloses the organization's Atlassian account id, the holder's real name
- * and their Jira site to anyone who can reach the deployment. Without
- * the subject filter it reports one user's grant to another, so the page tells
+ * security: both guards here are load-bearing. Without the session check the
+ * endpoint discloses the organization's Atlassian account id, the holder's real
+ * name and their Jira site to anyone who can reach the deployment. Without the
+ * subject filter it reports one user's grant to another, so the page tells
  * someone with no grant that they are connected.
  */
 
@@ -40,7 +38,6 @@ function grant(
 
 const db = useTestDataStore();
 
-/** The test's database holding these grants; returns how often grants were listed. */
 async function withGrants(rows: ReturnType<typeof grant>[]) {
   const store = db.store;
   await db.seed({ provider_grants: rows });
@@ -58,7 +55,7 @@ async function withGrants(rows: ReturnType<typeof grant>[]) {
   return lookups;
 }
 
-/** The route reads nothing off the request; the session lookup is mocked. */
+/** why: the route reads nothing off the request; the session lookup is mocked. */
 function request(): NextRequest {
   return new NextRequest('http://localhost/api/mcp/status');
 }
@@ -87,7 +84,7 @@ describe('GET /api/mcp/status', () => {
 
     expect(response.status).toBe(401);
     await expect(response.json()).resolves.toEqual({ error: 'Unauthorized' });
-    // Nothing is disclosed, not even whether a grant exists.
+    // security: nothing is disclosed, not even whether a grant exists.
     expect(lookups).toEqual([]);
   });
 
@@ -146,7 +143,7 @@ describe('GET /api/mcp/status', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.connected).toBe(false);
-    // No trace of the other user.
+
     expect(JSON.stringify(body)).not.toMatch(/acc-a|User A/);
   });
 

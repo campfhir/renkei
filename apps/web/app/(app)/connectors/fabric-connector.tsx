@@ -8,12 +8,11 @@ import { ConnectScopePanel, ReconnectScopePanel } from './scope-connect-panel';
 import { FABRIC_SCOPE_GROUPS, FABRIC_SCOPE_OPTIONS } from '@/lib/fabric-scopes';
 
 /**
- * The user's grant on the Microsoft Fabric app registration — a THIRD
- * Entra app, connected on its own: Entra mints a token for one API, and a
- * Fabric token carries Fabric's scopes only. The Entra Developer card's
- * shape: connection state server-rendered, connect link with scope
- * narrowing, confirm-gated disconnect. Fabric has no page of its own: its
- * workspaces and definitions are read through its tools.
+ * vendor: Entra mints a token for one API, and a Fabric token carries
+ * Fabric's scopes only, so Fabric is a third Entra app connected on its own.
+ *
+ * why: Fabric has no page of its own: its workspaces and definitions are read
+ * through its tools.
  */
 export default function FabricConnector({
   connected,
@@ -23,9 +22,12 @@ export default function FabricConnector({
 }: {
   connected: boolean;
   displayName: string | null;
-  /** The org's allowed scopes — the most a user can grant. */
+  /** invariant: the org's allowed scopes, the most a user can grant. */
   ceiling: string[];
-  /** Scopes on the user's previous grant, seeding the picker on reconnect. */
+  /**
+   * invariant: scopes on the user's previous grant, seeding the picker on
+   * reconnect.
+   */
   priorScopes: string[] | null;
 }) {
   const authorizePath = `/api/fabric/authorize`;

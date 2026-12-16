@@ -1,25 +1,18 @@
 'use client';
 
 /**
- * A file a tool produced, shown in the reply that produced it as what it
- * is: the first page of a document, the first slide of a deck, the corner
- * of a workbook's first sheet — a small picture of the thing, the way a
- * file manager shows a thumbnail — with its name and a Download right
- * under it. A file with no faithful picture (preview-kind.ts says null)
- * is just its name and the Download.
+ * invariant: a file with no faithful picture (lib/chat/preview-kind.ts
+ * says null) is just its name and the Download.
  *
- * Every picture is laid out at the size it was made for (a Letter page, a
- * 16:9 slide) and scaled down to the card, so a page keeps a page's shape
- * and its proportions, whatever the screen. Nothing is fetched until the
- * card comes near the visible part of the thread.
+ * why: every picture is laid out at the size it was made for (a Letter
+ * page, a 16:9 slide) and scaled down to the card, so a page keeps its
+ * shape and proportions whatever the screen.
  *
- *   image   <img> from the download URL
- *   pdf     page 1 painted to a canvas by pdf.js
- *   docx    page 1 laid out by docx-preview  } in a sandboxed frame: no
- *   pptx    slide 1 drawn by pptx-preview    } script runs, no style leaks
- *   sheet   the first sheet's corner, as a grid, from the /preview route
- *   text    the start of the text on a page; Markdown rendered
- *   extract the start of the text extracted at upload, on a page
+ * invariant: nothing is fetched until the card comes near the visible part
+ * of the thread.
+ *
+ * security: docx and pptx are laid out in a sandboxed frame: no script
+ * runs, no style leaks.
  */
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
@@ -32,13 +25,13 @@ import Markdown from './markdown';
 import { clientLogger } from '@/lib/client-logger';
 import { isRecord } from '@renkei/guards';
 
-/** A US Letter page at 96 dpi, the size docx-preview lays a page out at. */
+/** vendor: a US Letter page at 96 dpi, the size docx-preview lays a page out at. */
 const PAGE = { width: 816, height: 1056 };
-/** A page for plain text: Letter's shape, at a size its text reads well scaled down. */
+/** why: Letter's shape, at a size plain text reads well scaled down. */
 const TEXT_PAGE = { width: 612, height: 792 };
 const SLIDE = { width: 960, height: 540 };
 const SHEET = { width: 640, height: 400 };
-/** Enough text to fill one page; the rest is in the download. */
+/** why: enough text to fill one page; the rest is in the download. */
 const TEXT_CHARS = 4_000;
 
 interface PreviewCell {
@@ -58,7 +51,7 @@ function isCell(value: unknown): value is PreviewCell {
   return isRecord(value) && typeof value.v === 'string';
 }
 
-/** The /preview route's sheet, checked rather than trusted. */
+/** security: the /preview route's sheet is checked rather than trusted. */
 function sheetOf(body: unknown): PreviewSheet {
   if (!isRecord(body) || !isRecord(body.sheet)) throw new Error('bad preview');
   const { name, rows, widths, sheetCount } = body.sheet;
@@ -92,7 +85,7 @@ async function fetchOk(url: string): Promise<Response> {
   return response;
 }
 
-/** The nearest ancestor that scrolls — the thread — or null for the page itself. */
+/** invariant: null means the page itself scrolls. */
 function scrollParent(element: Element): Element | null {
   for (let node = element.parentElement; node; node = node.parentElement) {
     const { overflowY } = getComputedStyle(node);
@@ -102,9 +95,8 @@ function scrollParent(element: Element): Element | null {
 }
 
 /**
- * True once the element comes within a screen of view. Measured against
- * the thread's own scroller: it clips its content, so a margin on the
- * viewport would never reach a card scrolled out above it.
+ * why: measured against the thread's own scroller. It clips its content, so
+ * a margin on the viewport would never reach a card scrolled out above it.
  */
 function useNearScreen<T extends Element>(): [React.RefObject<T | null>, boolean] {
   const ref = useRef<T>(null);
@@ -128,11 +120,6 @@ function useNearScreen<T extends Element>(): [React.RefObject<T | null>, boolean
   return [ref, near];
 }
 
-/**
- * A sheet of the given design size, scaled to whatever width the card has:
- * the children lay out at `width` × `height` and are shrunk to fit, so a
- * page keeps its proportions on a phone and on a desktop alike.
- */
 function Scaled({
   width,
   height,
@@ -208,8 +195,8 @@ function PdfFirstPage({ url }: { url: string }) {
     let cancelled = false;
     void (async () => {
       try {
-        // The legacy build: pdf.js 6 leans on JS newer than iOS Safari and
-        // most Chromiums ship (Map#getOrInsertComputed); this one polyfills it.
+        // vendor: pdf.js 6 leans on JS newer than iOS Safari and most Chromiums
+        // ship (Map#getOrInsertComputed); the legacy build polyfills it.
         const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
         pdfjs.GlobalWorkerOptions.workerSrc = new URL(
           'pdfjs-dist/legacy/build/pdf.worker.min.mjs',
@@ -221,7 +208,7 @@ function PdfFirstPage({ url }: { url: string }) {
         const target = canvas.current;
         if (cancelled || !target) return;
         const natural = page.getViewport({ scale: 1 });
-        // Painted at twice the page's CSS size: sharp once scaled to the card.
+        // why: painted at twice the page's CSS size, so it is sharp once scaled to the card.
         const viewport = page.getViewport({ scale: (PAGE.width / natural.width) * 2 });
         target.width = Math.floor(viewport.width);
         target.height = Math.floor(viewport.height);
@@ -264,9 +251,9 @@ const FRAME_DOC =
   '</style></head><body></body></html>';
 
 /**
- * A blank, sandboxed page the app lays a document out in: same origin so it
- * can write into it, no allow-scripts so nothing in the document ever runs,
- * and its own stylesheet so the document's styles stay inside.
+ * security: same origin so the app can write into it, no allow-scripts so
+ * nothing in the document ever runs, and its own stylesheet so the
+ * document's styles stay inside.
  */
 function useFrame(
   url: string,
@@ -317,11 +304,10 @@ async function drawDocx(bytes: ArrayBuffer, doc: Document): Promise<void> {
 }
 
 /**
- * A deck's package with every manifest entry for a part it lacks taken out.
- * PowerPoint shrugs these off, and pptxgenjs (our own file tools) writes
- * one for a second slide master that is never there; pptx-preview reads
- * every entry, throws on the missing part, and swallows it into a deck
- * with no slides.
+ * vendor: PowerPoint shrugs off a manifest entry for a part the package
+ * lacks, and pptxgenjs (our own file tools) writes one for a second slide
+ * master that is never there. pptx-preview reads every entry, throws on
+ * the missing part, and swallows it into a deck with no slides.
  */
 async function withoutMissingParts(bytes: ArrayBuffer): Promise<ArrayBuffer> {
   const { default: JSZip } = await import('jszip');
@@ -386,15 +372,15 @@ function columnName(index: number): string {
   return name;
 }
 
-/** Excel's width is in characters of its default font: about 7px each, plus padding. */
+/** vendor: Excel's width is in characters of its default font: about 7px each, plus padding. */
 const columnPx = (width: number) => Math.round(width * 7 + 5);
 const ROW_PX = 20;
 const NUMBER_COLUMN_PX = 36;
 
 /**
- * The sheet's cells, padded with empty ones out to the edges of the
- * picture: a spreadsheet reads as one by its gridlines running on past the
- * data, not by a few cells floating on white.
+ * why: cells are padded with empty ones out to the edges of the picture. A
+ * spreadsheet reads as one by its gridlines running on past the data, not
+ * by a few cells floating on white.
  */
 function filled(sheet: PreviewSheet): { rows: PreviewCell[][]; widths: number[] } {
   const widths = [...sheet.widths];
@@ -605,7 +591,7 @@ export default function ArtifactInline({ artifact }: { artifact: AttachmentView 
         break;
     }
   }
-  // A page or a slide is a white sheet on the thread, lifted by a shadow
+  // why: a page or a slide is a white sheet on the thread, lifted by a shadow
   // rather than boxed in by a border; a deck is wider than a page.
   const frameClass =
     kind === 'image'

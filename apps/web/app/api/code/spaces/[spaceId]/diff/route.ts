@@ -1,13 +1,7 @@
 /**
- * The space's changes as a unified diff with per-file line counts and
- * the branch. Without `commit`: the working tree against HEAD, untracked
- * files included — what is not committed yet. With `commit=<hash>`: that
- * one commit against its parent, plus where it stands (`pushed` when a
- * remote branch holds it, `inHead` when the current branch's history
- * does) — how the Changes panel shows the commits a chat made. Any
- * member may look. `context` is the lines around each hunk (the page
- * offers a few settings); `path` narrows the working-tree diff to one
- * file; `stat=1` skips the text and answers counts and state.
+ * invariant: for a commit, `pushed` means a remote branch holds it and
+ * `inHead` means the current branch's history does. Without `commit` the
+ * diff is the working tree against HEAD, untracked files included.
  */
 
 import type { NextRequest } from 'next/server';
@@ -26,7 +20,9 @@ import { resolveChatScope } from '@/lib/code/route-access';
 import { codeSpaceTarget } from '@/lib/code/scope';
 import { logger } from '@/lib/logger';
 
-/** A commit is asked for by its hash, or a prefix of it — never a ref. */
+/**
+ * invariant: a commit is asked for by its hash, or a prefix of it, never a ref.
+ */
 const COMMIT_SHA = /^[0-9a-f]{4,40}$/i;
 
 export async function GET(
@@ -91,7 +87,7 @@ export async function GET(
         );
       }
       if (failure.status === 404 || failure.status === 409) {
-        // The checkout is not there, or no longer has the commit (cloned
+        // why: the checkout is not there, or no longer has the commit (cloned
         // again since): nothing to show, and the panel says so.
         return NextResponse.json({
           branch: space.repo?.branch ?? '',
@@ -113,7 +109,7 @@ export async function GET(
     ...(statOnly ? { statOnly: true } : {}),
   });
   if (!result.ok) {
-    // A checkout still cloning, failed or gone answers "nothing to show"
+    // why: a checkout still cloning, failed or gone answers "nothing to show"
     // rather than an error: the page's Changes button is best-effort.
     const failure = clientFailure(result.err);
     if (failure.status !== 400 && failure.status !== 404 && failure.status !== 409) {

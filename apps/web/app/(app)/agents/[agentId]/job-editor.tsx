@@ -1,13 +1,9 @@
 'use client';
 
 /**
- * "Its job" under a bot's name, over its tabs: the job in a sentence or two, and for
- * its owner an Edit that turns it into a box. Saving a new job has the
- * bot's instructions written again for it (use-rewrite.ts), so the box
- * says so before the press and the card says so after.
- *
- * What can be saved, what is sent and what a failure leaves on screen are
- * rewrite.model.ts.
+ * why: saving a new job has the bot's instructions written again for it
+ * (use-rewrite.ts), so the box says so before the press and the card says
+ * so after.
  */
 
 import Link from 'next/link';

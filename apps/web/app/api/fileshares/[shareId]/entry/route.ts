@@ -1,8 +1,9 @@
 /**
- * One entry's details for the files browser's info modal — the REST twin
- * of fileshare_stat. The stat runs in the fileshare worker on the caller's
- * own stored credential; created/owner/group are null where the protocol
- * has nothing to say.
+ * security: the stat runs in the fileshare worker on the caller's own stored
+ * credential.
+ *
+ * invariant: created, owner and group are null where the protocol has nothing
+ * to say.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -25,14 +26,17 @@ export async function GET(
   if (!stats.ok) {
     const failure = clientFailure(stats.err);
     if (failure.status !== 400 && failure.status !== 404) {
-      logger[failure.status >= 500 ? 'error' : 'warn']('File share request failed ({status}): {error}', {
-        component: 'api/fileshares/entry',
-        subject: session.subject,
-        shareId,
-        operation: 'stats',
-        status: failure.status,
-        error: 'message' in stats.err && stats.err.message ? stats.err.message : failure.message,
-      });
+      logger[failure.status >= 500 ? 'error' : 'warn'](
+        'File share request failed ({status}): {error}',
+        {
+          component: 'api/fileshares/entry',
+          subject: session.subject,
+          shareId,
+          operation: 'stats',
+          status: failure.status,
+          error: 'message' in stats.err && stats.err.message ? stats.err.message : failure.message,
+        }
+      );
     }
     return NextResponse.json({ error: failure.message }, { status: failure.status });
   }

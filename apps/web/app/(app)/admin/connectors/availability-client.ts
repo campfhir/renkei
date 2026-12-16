@@ -1,8 +1,8 @@
 import { reportFetchFailure } from '@/lib/fetch-json';
 /**
- * Saving the org-wide off switches. Shared by the catalog list and each
- * connector's own page, both of which hold the whole set — the route
- * replaces the list, so a caller must send everything it knows.
+ * invariant: the route replaces the list, so a caller must send everything it
+ * knows. The catalog list and each connector's own page both hold the whole
+ * set.
  */
 export async function saveDisabledConnectors(
   disabled: ReadonlySet<string>

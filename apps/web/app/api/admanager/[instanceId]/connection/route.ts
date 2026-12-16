@@ -1,15 +1,10 @@
 /**
- * A person's own connection to one ADManager Plus instance — the
- * connect/disconnect flow the connectors card drives. POST with
- * credential fields validates the authtoken against the live ADManager
- * Plus server (through the worker) BEFORE anything is stored, then seals
- * it under TOKEN_ENCRYPTION_KEY; POST without credential fields updates
- * only the permissions, keeping the stored credential. DELETE forgets
- * the connection, credential included.
+ * invariant: a POST without credential fields updates only the permissions
+ * and keeps the stored credential.
  *
- * The plaintext authtoken exists in the web process only for the
- * duration of this request; it is never logged, never echoed, and only
- * the worker ever decrypts the sealed copy.
+ * security: the plaintext authtoken exists in the web process only for the
+ * duration of this request. It is never logged, never echoed, and only the
+ * worker ever decrypts the sealed copy.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,7 +24,6 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 import { isRecord } from '@renkei/guards';
 
-/** Whether the body carries any credential field (vs. exposure-only). */
 function carriesCredential(body: Record<string, unknown>): boolean {
   return ['authToken', 'technicianName'].some(
     (field) => typeof body[field] === 'string' && body[field] !== ''
@@ -67,7 +61,6 @@ export async function POST(
   }
 
   if (!carriesCredential(body)) {
-    // Exposure-only update: the checkboxes on an already-connected card.
     const exposure = parseExposurePayload(body);
     if ('error' in exposure) {
       return NextResponse.json({ error: exposure.error }, { status: 400 });
@@ -99,9 +92,9 @@ export async function POST(
   const parsed = parseConnectPayload(body);
   if ('error' in parsed) return NextResponse.json({ error: parsed.error }, { status: 400 });
 
-  // Validate against the live server before storing anything — a wrong
-  // or expired authtoken is a 4xx here, never a stored credential that
-  // fails later.
+  // why: validated against the live server before anything is stored, so a
+  // wrong or expired authtoken is a 4xx here, never a stored credential
+  // that fails later.
   const tested = await admanagerTestConnection({
     instanceId,
     credentials: parsed.credentials,
@@ -126,8 +119,8 @@ export async function POST(
     return NextResponse.json({ error: message }, { status: failure.status });
   }
 
-  // Sealed under the connecting person's own key by the delegate — the one
-  // process that holds a key; this one never derives it.
+  // security: sealed under the connecting person's own key by the delegate,
+  // the one process that holds a key. This one never derives it.
   const sealed = await delegateClient().sealForSubject(session.subject, [
     JSON.stringify(parsed.credentials),
   ]);

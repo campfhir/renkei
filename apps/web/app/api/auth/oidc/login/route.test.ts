@@ -1,7 +1,7 @@
 /**
- * The sign-in start's throttle: every call inserts a pending state row and
- * fetches the IdP's discovery document with no session to gate on, so a
- * flood from one address is refused before the store is written.
+ * why: every call inserts a pending state row and fetches the IdP's
+ * discovery document with no session to gate on, so a flood from one address
+ * must be refused before the store is written.
  */
 
 jest.mock('@/lib/tenant-operations', () => ({ getTenantOidc: jest.fn() }));

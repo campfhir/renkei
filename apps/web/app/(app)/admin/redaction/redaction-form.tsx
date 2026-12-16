@@ -1,13 +1,11 @@
 'use client';
 
 /**
- * The redaction settings form.
- *
- * Each detector is described by what it matches AND what it deliberately does
- * not, because the second half is what an admin needs in order to trust the
- * first. Someone who believes "dates of birth" means all dates will conclude
- * the feature is broken the first time a sprint date survives; someone who
- * reads "only when labelled" knows exactly what they are getting.
+ * why: each detector is described by what it matches and what it deliberately
+ * does not, because the second half is what an admin needs in order to trust
+ * the first. Someone who believes "dates of birth" means all dates will
+ * conclude the feature is broken the first time a sprint date survives;
+ * someone who reads "only when labelled" knows exactly what they are getting.
  */
 
 import { useEffect, useState } from 'react';
@@ -21,7 +19,7 @@ interface DetectorInfo {
   key: string;
   label: string;
   finds: string;
-  /** The honest limit. Never omitted. */
+  /** invariant: the honest limit of the detector. Never omitted. */
   misses: string;
 }
 
@@ -73,7 +71,7 @@ interface Config {
   mrnFormats: string[];
 }
 
-/** Validated rather than asserted — this crosses the network. */
+/** why: validated rather than asserted, because this crosses the network. */
 function asConfig(value: unknown): Config | null {
   if (typeof value !== 'object' || value === null) return null;
   const enabled = 'enabled' in value ? value.enabled : undefined;
@@ -160,8 +158,9 @@ export default function RedactionForm() {
     );
   }
 
-  // A shape with no fixed text of its own matches anything else of that shape.
-  // Said before saving, not discovered afterwards in a mangled tool result.
+  // why: a shape with no fixed text of its own matches anything else of that
+  // shape. That is said before saving, not discovered afterwards in a mangled
+  // tool result.
   const genericFormats = patternText
     .split('\n')
     .map((line) => line.trim())

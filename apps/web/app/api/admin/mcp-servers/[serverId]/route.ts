@@ -1,8 +1,7 @@
 /**
- * One MCP server's registration — operator-only. Changing where a server is
- * (its URL's origin, or whether it asks for sign-in) or the client Renkei
- * presents to it ends everyone's connection to it: a token issued by one
- * server must never be sent to another.
+ * security: changing where a server is (its URL's origin, or whether it asks
+ * for sign-in) or the client Renkei presents to it ends everyone's connection
+ * to it: a token issued by one server must never be sent to another.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -86,8 +85,9 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
     orgAuthHeader: input.orgAuthHeader,
   };
 
-  // What invalidates a connection: a different server, no longer asking for
-  // sign-in (or starting to), or a different client at the same server.
+  // invariant: what invalidates a connection: a different server, no longer
+  // asking for sign-in (or starting to), or a different client at the same
+  // server.
   const moved = !sameOrigin(before.url, input.url);
   const modeChanged = before.authMode !== input.authMode;
   const clientChanged =
@@ -97,9 +97,9 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
   const scopesChanged = (before.scopes ?? null) !== input.scopes;
 
   if (moved || modeChanged) {
-    // New place, new registration: forget what was learned about the old one.
-    // The form echoes the old registration's client id back, so only a
-    // DIFFERENT one is the admin's new choice.
+    // why: new place, new registration: forget what was learned about the old
+    // one. The form echoes the old registration's client id back, so only a
+    // different one is the admin's new choice.
     patch.oauth = null;
     patch.clientId = input.clientId !== before.clientId ? input.clientId : null;
     patch.encryptedClientSecret = null;
@@ -129,8 +129,6 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
     patch.encryptedClientSecret = null;
   }
 
-  // The organization's credential: kept, removed, or replaced by the token
-  // or key just typed (lib/mcp-servers/parse.ts says which and why).
   const orgChange = orgCredentialChange(before, input);
   if (orgChange.kind === 'seal') {
     const key = loadKeyring('TOKEN_ENCRYPTION_KEY');
@@ -151,8 +149,8 @@ export async function PATCH(request: NextRequest, { params }: Params): Promise<N
   } else if (orgChange.kind === 'clear') {
     patch.encryptedOrgCredential = null;
   }
-  // Tools are listed per person with whatever credential the server took:
-  // a different organization credential may list different ones.
+  // why: tools are listed per person with whatever credential the server
+  // took: a different organization credential may list different ones.
   const orgCredentialChanged =
     orgChange.kind !== 'keep' || (before.orgAuthHeader ?? null) !== input.orgAuthHeader;
 
@@ -213,7 +211,7 @@ export async function DELETE(_request: NextRequest, { params }: Params): Promise
   }
   if (!current.val) return NextResponse.json({ error: 'Not found' }, { status: 404 });
 
-  // Grants are keyed by provider string, not a foreign key: remove them
+  // why: grants are keyed by provider string, not a foreign key: remove them
   // with the server so no token outlives the registration it was issued for.
   await getDataStore().providerGrants.deleteForProvider(mcpProvider(serverId));
   const deleted = await deleteServer(serverId);

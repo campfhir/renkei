@@ -26,7 +26,6 @@ import {
   type ThemeEditorState,
 } from './code-themes-editor.model';
 
-/** A theme file as VS Code keeps one. */
 const themeFile = (name: string, type: 'light' | 'dark') =>
   JSON.stringify({
     name,
@@ -106,7 +105,7 @@ describe('what a person is offered', () => {
     expect(dark[2][1]).toEqual(['House Dark']);
     expect(dark[3][1]).toContain('Dracula Theme');
     expect(dark[3][1]).not.toContain('GitHub Light');
-    // Nothing imported for light pages: no empty headings.
+    // why: nothing is imported for light pages, and an empty group gets no heading.
     expect(labels(state, 'light').map(([label]) => label)).toEqual([null, 'Predefined']);
   });
 
@@ -151,7 +150,7 @@ describe('picking a theme', () => {
     const state = after(person(), { type: 'picked', scheme: 'dark', ref: 'builtin:dracula' });
     const preview = previewThemes(state);
     expect(preview.dark.ref).toBe('builtin:dracula');
-    // The scheme left alone is the organization's default.
+    // why: the scheme left alone is the organization's default.
     expect(preview.light.ref).toBe('builtin:github-light');
   });
 
@@ -222,7 +221,6 @@ describe('importing a theme file', () => {
     expect(state.themes).toEqual([]);
     expect(state.importError).toMatch(/no token colours/);
     expect(canSaveThemes(state)).toBe(false);
-    // The next good file clears it.
     expect(after(state, chosen('a2', 'Mocha', 'dark')).importError).toBeNull();
   });
 

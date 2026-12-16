@@ -1,14 +1,15 @@
 /**
- * Disconnect the caller's own Microsoft grant. Subject-scoped: the session
- * decides whose grant dies, never a parameter.
+ * security: subject-scoped. The session decides whose grant dies, never a
+ * parameter.
  *
- * Disconnect is also a data-retention event: the grant's Graph
- * subscriptions are deleted on the grant's own fetcher (best-effort — a
- * grant the delegate can no longer refresh just means they lapse on their
- * own within days, and the webhook route drops their deliveries as
- * unknown meanwhile), the subscription rows go, and
- * every knowledge chunk indexed from this mailbox is purged. Consent to
+ * invariant: disconnect is also a data-retention event. The grant's Graph
+ * subscriptions are deleted on the grant's own fetcher, the subscription rows
+ * go, and every knowledge chunk indexed from this mailbox is purged. Consent to
  * index was the grant; revoking one revokes the other.
+ *
+ * why: deleting the Graph subscriptions is best effort. A grant the delegate
+ * can no longer refresh just means they lapse on their own within days, and the
+ * webhook route drops their deliveries as unknown meanwhile.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -38,9 +39,9 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
   }
   const accountId = grantRow.accountId;
 
-  // Best-effort provider-side cleanup while the grant still exists: each
-  // subscription is deleted through the grant's own fetcher, so the token
-  // never passes through this process.
+  // security: provider-side cleanup runs while the grant still exists. Each
+  // subscription is deleted through the grant's own fetcher, so the token never
+  // passes through this process.
   const subscriptions = await getDataStore().webhookSubscriptions.listForAccount(
     MICROSOFT,
     accountId
@@ -64,7 +65,7 @@ export async function DELETE(request: NextRequest): Promise<NextResponse> {
 
   await getDataStore().webhookSubscriptions.deleteForAccount(MICROSOFT, accountId);
 
-  // Purge this mailbox's chunks. The refId prefix is the owner's upn.
+  // invariant: the refId prefix of this mailbox's chunks is the owner's upn.
   const metadata: Record<string, unknown> =
     typeof grantRow.metadata === 'object' &&
     grantRow.metadata !== null &&

@@ -1,9 +1,7 @@
 /**
- * The OCR part of a file's details (artifact-ocr-panel.model.ts), as a
- * person reading the library would describe it. artifacts.spec.ts keeps
- * one real read end to end (asked for, progress drawn, text downloaded,
- * the summary shown) and the share-sheet tap; what the panel says at
- * each step is here.
+ * why: artifacts.spec.ts keeps one real read end to end (asked for,
+ * progress drawn, text downloaded, the summary shown) and the share-sheet
+ * tap; what the panel says at each step is here.
  */
 
 import type { LibraryItem } from '@/lib/chat/artifact-library';

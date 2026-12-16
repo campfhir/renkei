@@ -1,11 +1,9 @@
 'use client';
 
 /**
- * The bots in a chat (chat-members.model.ts): their faces in the chat's
- * header, and the "In this chat" dialog behind them — who is in the
- * chat, a way to take one out, and the person's other bots to add. The
- * list is read again whenever a reply ends, since a reply can bring a bot
- * in (the person addressed one, or said yes when the chat offered one).
+ * why: the list is read again whenever a reply ends, since a reply can
+ * bring a bot in (the person addressed one, or said yes when the chat
+ * offered one).
  */
 
 import Link from 'next/link';
@@ -34,11 +32,10 @@ export function useChatMembers({
 }: {
   chatId: string;
   spaceId: string | null;
-  /** Off in a code space's chat, which has no bots. */
+  /** why: off in a code space's chat, which has no bots. */
   enabled: boolean;
-  /** Only the chat's owner changes who is in it; others see the faces. */
+  /** invariant: only the chat's owner changes who is in it; others see the faces. */
   canEdit: boolean;
-  /** A reply is on its way: the list is read again when it ends. */
   running: boolean;
 }): { members: ChatMember[] | null; control: ReactNode } {
   const [state, dispatch] = useReducer(chatMembersReducer, initialChatMembers);
@@ -84,7 +81,7 @@ export function useChatMembers({
   const options = addOptions(state);
   const empty = addEmptyLine(state);
   const members = state.members ?? [];
-  // Someone who cannot change the chat has nothing to open while it has no bots.
+  // why: someone who cannot change the chat has nothing to open while it has no bots.
   const control =
     !canEdit && members.length === 0 ? null : (
       <>

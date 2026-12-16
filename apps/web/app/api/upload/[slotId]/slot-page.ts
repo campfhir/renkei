@@ -1,16 +1,10 @@
 /**
- * The upload link's page: self-contained, served for any slot id (a
- * missing slot still explains itself), carrying only non-secret fields.
- * The token rides the URL fragment and is lifted into the Authorization
- * header by the script; it is never sent as part of a URL.
+ * security: served for any slot id (a missing slot still explains itself),
+ * carrying only non-secret fields. The token rides the URL fragment and is
+ * lifted into the Authorization header by the script; it is never sent as
+ * part of a URL.
  */
 
-/**
- * The page's script. A file within `direct` bytes is one POST; a larger
- * one, where the slot takes it (`parts`), is started, sent a part at a
- * time with `file.slice` (a part that fails is sent again, three times
- * at most) and completed.
- */
 const PAGE_SCRIPT = `
   const cfg=JSON.parse(document.getElementById('cfg').textContent);
   const btn=document.getElementById('go');
@@ -66,9 +60,12 @@ const PAGE_SCRIPT = `
 export function slotPage(page: {
   heading: string;
   note: string;
-  /** No file input: the slot is missing, used or expired. */
+  /**
+   * invariant: true when the slot is missing, used or expired; the page then
+   * has no file input.
+   */
   disabled: boolean;
-  /** `{ max, direct, parts }` as JSON: what the script goes by. */
+  /** invariant: `{ max, direct, parts }` as JSON: what the script goes by. */
   config: string;
 }): string {
   const { heading, note, disabled, config } = page;

@@ -1,15 +1,12 @@
 /**
- * The top-bar search (omni-search.model.ts), as a person using it would
- * describe it. The places are matched by lib/app-index.ts's own
- * matchPlaces, so a setting, connector or organization setting found here
- * is the one the box finds. The browser specs keep what only a browser
- * shows: Ctrl+K reaching the box, a result opening its page scrolled to
- * the element (omni-deep-search.spec.ts), an artifact written by a real
- * chat turn found through the library's search, and the phone's magnifier
- * (omni-search.spec.ts).
+ * why: the places are matched by lib/app-index.ts's own matchPlaces, so a
+ * setting, connector or organization setting found here is the one the box
+ * finds. The browser specs keep what only a browser shows: Ctrl+K reaching
+ * the box, a result opening its page scrolled to the element, an artifact
+ * written by a real chat turn, and the phone's magnifier.
  */
 
-// The icon set is drawn with JSX, which these node tests do not compile; the
+// why: the icon set is drawn with JSX, which these node tests do not compile; the
 // places only carry its paths, so each icon stands in as its own name.
 jest.mock('@/components/icons', () => ({
   ICONS: new Proxy({}, { get: (_target, name) => `icon:${String(name)}` }),
@@ -85,7 +82,6 @@ const artifact = (over: Partial<OmniArtifact>): OmniArtifact => ({
 const fold = (actions: OmniAction[], from: OmniState = initialOmni) =>
   actions.reduce(omniReducer, from);
 
-/** The results for what the box holds, as a person with `isOperator` sees them. */
 function search(raw: string, over: Partial<SectionInput> = {}, isOperator = false) {
   const query = queryText({ query: raw });
   return buildSections({

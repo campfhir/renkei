@@ -22,7 +22,6 @@ import {
 const GB = 1_073_741_824;
 const MB = 1_048_576;
 
-/** The organization as a fresh deployment stores it. */
 const STORED: EditableSettings = {
   organizationName: 'Renkei',
   readOnly: false,

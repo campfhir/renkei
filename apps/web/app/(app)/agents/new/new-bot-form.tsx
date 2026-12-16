@@ -1,19 +1,5 @@
 'use client';
 
-/**
- * The short "New bot" form: what it is called, its job in plain words,
- * what it watches (or nothing) and who it works with, then one press,
- * "Add to my team". The press has the job drafted into instructions and
- * tools, saves the bot switched on, and opens its page; when no draft
- * comes the bot is saved with the job as written, so the press never
- * loses what was typed.
- *
- * This file makes the calls (the draft job and its poll, the save) and
- * draws; what each request holds, when the button is on, and what a
- * refusal or a failed draft leaves on screen are new-bot-form.model.ts,
- * tested in new-bot-form.model.test.ts.
- */
-
 import { useEffect, useId, useReducer, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -58,8 +44,7 @@ interface SaveAnswer {
 }
 
 /**
- * A chip that is picked or not: button-sized, so it is easy to press on a
- * phone, and blue with a tick while it is on. The colours are one
+ * why: button-sized, so it is easy to press on a phone. The colours are one
  * conditional string because two border colours on one element resolve by
  * stylesheet order, not by where they sit in the attribute.
  */
@@ -91,7 +76,7 @@ export default function NewBotForm({
   const jobId = useId();
   const watchNoteId = useId();
 
-  // The press outlives a render: once the page is left, it stops asking.
+  // why: the press outlives a render: once the page is left, it stops asking.
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -100,10 +85,9 @@ export default function NewBotForm({
     };
   }, []);
 
-  /** The press, start to finish: draft, then save, then the bot's page. */
   const addToTeam = async () => {
     if (!canSubmit(state)) return;
-    // The reducer is pure, so the state each answer leaves is worked out
+    // why: the reducer is pure, so the state each answer leaves is worked out
     // here as it is dispatched: the next request is built from it without
     // waiting for a render.
     let current: NewBotState = state;
@@ -144,7 +128,8 @@ export default function NewBotForm({
           step({ type: 'draftFailed' });
         } else {
           step({ type: 'draftArrived', result: draft.result });
-          // Used here, so the builder does not offer it again as a draft waiting.
+          // why: used here, so the builder does not offer it again as a draft
+          // waiting.
           if (current.plan?.drafted) {
             void fetch(`/api/agents/draft/${draftId}/consume`, { method: 'POST' });
           }
@@ -165,7 +150,7 @@ export default function NewBotForm({
       return;
     }
     step({ type: 'saved', agentId });
-    // The button stays busy until the bot's page takes over.
+    // why: the button stays busy until the bot's page takes over.
     router.push(botHref(agentId));
   };
 

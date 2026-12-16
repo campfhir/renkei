@@ -1,29 +1,29 @@
 import { field, send, type CrawlPage } from './types';
 
 /**
- * Pages of this area the crawl visits; see ./types.ts. The feed's
- * cards, knowledge, the activity log and tool usage are written by
- * connectors and background work, so those pages show their empty states.
+ * why: the feed's cards, knowledge, the activity log and tool usage are
+ * written by connectors and background work, so those pages show their empty
+ * states.
  */
 
 export const generalPages: CrawlPage[] = [
   { path: '/', expectText: 'Your first briefing is on its way.' },
-  // The old address redirects to the feed, query string and all.
+  // why: the old address, which redirects to the feed, query string and all.
   { path: '/home?archived=1', expectText: 'The full history, archived cards included.' },
   { path: '/knowledge', expectText: 'Semantic search over what Renkei has indexed' },
-  // Nobody in the crawl holds a Jira, Confluence or Microsoft grant.
+  // why: nobody in the crawl holds a Jira, Confluence or Microsoft grant.
   { path: '/knowledge/sources', expectText: 'Nothing can be added yet.' },
   { path: '/logs', expectText: 'Every account in this tenant' },
-  // Preferences' sections no spec opens on its own.
+
   { path: '/preferences/appearance', expectText: 'Show line numbers in code blocks' },
   { path: '/preferences/briefing', expectText: 'Show a briefing on Home' },
   {
-    // A desktop client registers itself (RFC 7591) and sends the person to
-    // authorize it; the authorize route parks the request and redirects
-    // to the consent page.
+    // why: a desktop client registers itself (RFC 7591) and sends the person
+    // to authorize it; the authorize route parks the request and redirects to
+    // the consent page.
     path: '/oauth/consent',
     stage: async ({ api, tag, cleanup }) => {
-      // Dynamic client registration is an organization setting, off by
+      // why: dynamic client registration is an organization setting, off by
       // default: on for this page, and back as it was afterwards.
       const current = await api.get('/api/admin/org-settings');
       const body: unknown = await current.json();

@@ -1,8 +1,6 @@
 /**
- * POST: a deploy step of a pipeline built from blocks says it started,
- * succeeded or failed (@renkei/ci-blocks report.ts writes the command).
- * No session and no secret: the step's OpenID Connect token, signed by
- * GitHub Actions or Bitbucket Pipelines, names the repository
+ * security: no session and no secret. The step's OpenID Connect token, signed
+ * by GitHub Actions or Bitbucket Pipelines, names the repository
  * (lib/ci/oidc.ts), and the report lands on the code space whose builder
  * wrote that repository's pipeline (lib/ci/deployment-reports.ts).
  */

@@ -1,30 +1,22 @@
 'use client';
 
 /**
- * What a chat may do without asking, and what it may never do — decided
- * per tool, ahead of time.
- *
- * Every act tool the person can reach is listed (permission-catalog.ts),
- * one fold per connector plus the chat's own tools and a code space's,
+ * why: one fold per connector, plus the chat's own tools and a code space's,
  * shut by default: there are a couple of hundred act tools across the
- * connectors, and a page that laid them all out flat would be a wall.
- * Each fold's line says how many of its tools are allowed or blocked, so
- * a shut fold still tells the person where their decisions are.
+ * connectors, and a page that laid them all out flat would be a wall. Each
+ * fold's line says how many of its tools are allowed or blocked, so a shut
+ * fold still tells the person where their decisions are.
  *
- * Three answers per tool: Ask (the default — the chat parks and its card
- * asks), Allow (runs unasked; what "Always allow" on the card writes),
- * Block (never offered to the model, refused if it calls the name from
- * memory). A connector-wide "all" for each answer sits at the top of its
- * fold. Nothing is saved until Save, like the notifications form: a
- * person working through a connector should not fire a request per click.
- * Those rules are tool-permissions-form.model.ts's, tested beside it.
+ * invariant: Ask is the default: the chat parks and its card asks. Allow runs
+ * unasked, and is what "Always allow" on the card writes. Block is never
+ * offered to the model, and refused if it calls the name from memory.
  */
 
 import { useMemo, useReducer } from 'react';
 import ConnectorIcon from '@/components/connector-icon';
 import { Icon, ICONS } from '@/components/icons';
 import { chatClient } from '@/lib/chat/client';
-// The PURE half, not permission-prefs.ts: that one reaches the database,
+// why: the pure half, not permission-prefs.ts: that one reaches the database,
 // and a client component that pulled it in would drag `pg` into the bundle.
 import {
   CHAT_OWN_TOOLS_KEY,
@@ -58,11 +50,10 @@ export default function ToolPermissionsForm({
   locked = [],
   kind = 'chat',
 }: {
-  /** Which kind of chat these lists are for (ordinary, chat space, code space). */
   kind?: 'chat' | 'space' | 'code';
   groups: ActToolGroup[];
   initial: ChatToolPermissionPrefs;
-  /** The organization's locked high-risk tools: Allow is not offered for them. */
+  /** invariant: the organization's locked high-risk tools: Allow is not offered for them. */
   locked?: string[];
 }) {
   const [state, dispatch] = useReducer(
@@ -139,9 +130,11 @@ export default function ToolPermissionsForm({
                   ))}
                 </div>
                 <div className="overflow-x-auto">
-                  {/* No minimum width, unlike the notification tables: the
-                      tool column wraps, so the three answers stay on
-                      screen on a phone instead of past the fold's edge. */}
+                  {/*
+                    why: no minimum width, unlike the notification tables: the
+                    tool column wraps, so the three answers stay on screen on
+                    a phone instead of past the fold's edge.
+                  */}
                   <table className="w-full border-collapse text-sm">
                     <thead>
                       <tr className="text-left text-xs font-medium text-gray-500 dark:text-gray-400">
@@ -179,7 +172,8 @@ export default function ToolPermissionsForm({
                             </td>
                             {RULES.map(({ rule, label }) =>
                               tool.read && rule === 'ask' ? (
-                                // A reading tool never asks: no Ask to choose.
+                                // why: a reading tool never asks: no Ask to
+                                // choose.
                                 <td
                                   key={rule}
                                   className="px-1 py-2 text-center align-top text-gray-400"
@@ -198,8 +192,9 @@ export default function ToolPermissionsForm({
                                         : undefined
                                     }
                                     name={`tool-rule:${tool.name}`}
-                                    // The wire name is part of the accessible name:
-                                    // two tools can share a title within a connector.
+                                    // why: the wire name is part of the
+                                    // accessible name: two tools can share a
+                                    // title within a connector.
                                     aria-label={`${tool.label} (${tool.name}) — ${label}`}
                                     checked={current === rule}
                                     onChange={() =>

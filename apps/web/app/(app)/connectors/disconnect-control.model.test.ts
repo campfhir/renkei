@@ -1,7 +1,6 @@
 /**
- * The Disconnect control at the foot of a connect card, as the person
- * pressing it sees it. Moved from e2e/connectors.spec.ts ("Keep it" must
- * not disconnect; "Yes, disconnect" does).
+ * why: moved from e2e/connectors.spec.ts ("Keep it" must not disconnect;
+ * "Yes, disconnect" does).
  */
 
 import {

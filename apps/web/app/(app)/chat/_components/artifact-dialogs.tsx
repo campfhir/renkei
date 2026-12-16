@@ -1,16 +1,10 @@
 'use client';
 
 /**
- * The dialogs an artifact's owner and the people it is shared with
- * meet (docs/artifacts-design.md):
- *
- *   - Delete: the impact first — the spaces (and how many people read
- *     it there), the direct shares, the chat it came from — and, when
- *     anyone else uses it, hand-over as the default over deletion.
- *   - Copy: a file someone shared becomes one of the viewer's own, named
- *     by them, optionally attached to a space in place of the original;
- *     the original's owner is told.
- *   - Rename: the name, for everyone who sees it.
+ * invariant: (docs/artifacts-design.md) when anyone else uses a file,
+ * hand-over is the default over deletion. A copy is the viewer's own, and
+ * the original's owner is told. A rename is for everyone who sees the
+ * file.
  */
 
 import { useEffect, useReducer, useState } from 'react';
@@ -255,7 +249,7 @@ export function CopyArtifactModal({
   item: LibraryItem;
   spaces: { id: string; name: string }[];
   onDone: (artifactId: string) => void;
-  /** The file is large: the copy is being made in the background. */
+  /** invariant: called when the file is large and the copy is being made in the background. */
   onStarted: () => void;
   onClose: () => void;
 }) {

@@ -1,13 +1,6 @@
-/**
- * Every decision that applies to tools in a chat (GET/PUT
- * /api/chat/chats/:chatId/tool-answers), on a test database: this chat's
- * own, the person's always-lists and the organization's locks in one read;
- * a reset takes one decision back off the list it names; nobody but the
- * owner finds the chat.
- */
-
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
-// The catalog reaches every connector's registration; one fixed group stands in.
+// why: the catalog reaches every connector's registration; one fixed group
+// stands in.
 jest.mock('@/lib/chat/permission-catalog', () => ({
   listChatToolGroups: async () => [
     {
@@ -147,7 +140,7 @@ describe('the layers that decide tools in a chat', () => {
       alwaysAllow: [],
       alwaysDeny: ['chat_memory_list'],
     });
-    // Other kinds of chat keep their own lists.
+    // invariant: other kinds of chat keep their own lists.
     expect(await getChatToolPermissionPrefs(me, { fresh: true, kind: 'code' })).toEqual({
       alwaysAllow: [],
       alwaysDeny: [],

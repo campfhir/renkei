@@ -10,18 +10,11 @@ import { isRecord } from '@renkei/guards';
 import { cardClass } from '@renkei/ui';
 
 /**
- * Every external place this org's Renkei reaches, in two kinds:
+ * invariant: each Atlassian grant (Jira, JSM, Confluence) records the cloud
+ * id it was minted for, so the site list is the grant list, aggregated.
  *
- *  - Atlassian sites, derived from connected grants across all three
- *    Atlassian apps (Jira, JSM, Confluence) — each grant records the cloud
- *    id it was minted for, so the site list IS the grant list, aggregated,
- *    with a product badge per app that reaches it.
- *  - Indexed scopes from content watches — the SharePoint libraries,
- *    Confluence spaces and Jira projects someone is feeding into knowledge
- *    search, with their sync state.
- *
- * Derived, not managed, and the page says where the actions live: access is
- * per-person (People), indexing is per-watch (each user's Knowledge page).
+ * why: derived, not managed, and the page says where the actions live: access
+ * is per-person (People), indexing is per-watch (each user's Knowledge page).
  */
 
 const PRODUCT_OF_PROVIDER: Record<string, string> = {
@@ -64,9 +57,8 @@ export default async function SitesPage(): Promise<React.ReactNode> {
   }
   const [grants, watches] = loaded;
 
-  // Aggregate Atlassian grants by cloud: which site, through which products,
-  // via how many accounts. JSM/Confluence grants record only the cloud id,
-  // so the site URL comes from whichever grant of the trio carries one.
+  // why: JSM/Confluence grants record only the cloud id, so the site URL
+  // comes from whichever grant of the trio carries one.
   const sites = new Map<
     string,
     { cloudId: string; siteUrl: string; products: Set<string>; users: Set<string> }

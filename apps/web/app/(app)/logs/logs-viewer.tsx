@@ -22,7 +22,7 @@ import { Spinner } from '@/components/skeleton';
 import { useCoachAnchor } from '@/components/coach-marks/anchor';
 import { clientLogger } from '@/lib/client-logger';
 
-/** The levels this gateway actually writes, in severity order. */
+/** invariant: the levels this gateway actually writes, in severity order. */
 const LEVELS = ['debug', 'info', 'warn', 'error', 'critical'];
 const PAGE_SIZE = 25;
 
@@ -40,37 +40,36 @@ function StatusBadge({ value }: { value: unknown }) {
   );
 }
 
-/** Extra columns beyond the built-in timestamp/level/message, read from `meta`. */
 /*
- * Component and User are deliberately NOT columns.
- *
- * A non-operator is pinned to their own accountId before the query runs
- * (actions.ts), so every row they can see is theirs — a User column would
- * repeat one value down the whole page. Component is a short slug that was
- * costing a full column to say "webex/ingest".
- *
- * Both still ride on every record and appear when a row is expanded, and an
- * operator chasing one person's activity has the accountId filter. What that
- * buys is the message column: it is the only thing here without a natural
- * wrap point, and it now takes everything the other columns do not.
+ * why: Component and User are deliberately not columns. A non-operator is
+ * pinned to their own accountId before the query runs (actions.ts), so a User
+ * column would repeat one value down the whole page. Component is a short slug
+ * that was costing a full column to say "webex/ingest". Both still ride on
+ * every record and appear when a row is expanded, and an operator chasing one
+ * person's activity has the accountId filter. That buys room for the message
+ * column, the only one without a natural wrap point.
  */
 const COLUMNS: ExtraColumn[] = [
   { key: 'status', label: 'Status', render: (value) => <StatusBadge value={value} /> },
 ];
 
-export default function LogsViewer({ accountId, initial, initialWindow }: {
+export default function LogsViewer({
+  accountId,
+  initial,
+  initialWindow,
+}: {
   accountId: string | null;
   initial: LogSearchResult;
-  /** The window the server already searched, so the picker shows it. */
+  /** why: the window the server already searched, so the picker shows it. */
   initialWindow: LogWindow;
 }) {
   const [{ logs, scope, error, signedOut }, setResult] = useState(initial);
   const [expr, setExpr] = useState<FilterExpr | null>(null);
-  // Seeded from the same constant the server render used, so the picker
+  // why: seeded from the same constant the server render used, so the picker
   // shows the filter that actually produced the rows on screen.
   const [levels, setLevels] = useState<string[]>(DEFAULT_LOG_LEVELS);
-  // Seeded from what the server searched rather than empty. An empty picker
-  // above a query scoped to a hidden window is how "no logs" got reported for a
+  // why: seeded from what the server searched, not empty. An empty picker above
+  // a query scoped to a hidden window is how "no logs" got reported for a
   // tenant whose activity was simply older than that window.
   const [range, setRange] = useState<LogDateRange>(initialWindow);
   const [sort, setSort] = useState<SortState>({ column: 'timestamp', direction: 'desc' });
@@ -80,8 +79,8 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
   const [showHelp, setShowHelp] = useState(false);
   const [pending, startTransition] = useTransition();
 
-  // State updates are not readable until the next render, so whichever control
-  // changed passes its new value in rather than relying on the state it just set.
+  // vendor: React state updates are not readable until the next render, so
+  // whichever control changed passes its new value in.
   function refresh(next: {
     expr?: FilterExpr | null;
     levels?: string[];
@@ -98,9 +97,9 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
         sort: query.sort.direction,
         accountId,
       });
-      // The session died while this page sat open. Send them to sign in
-      // rather than leaving a dead-end banner behind a filter change — the
-      // server render of this page redirects for exactly the same verdict.
+      // why: the session died while this page sat open. Sending them to sign in
+      // beats a dead-end banner behind a filter change; the server render of
+      // this page redirects for the same verdict.
       if (result.signedOut) {
         window.location.href = signInUrl(`/logs`);
         return;
@@ -111,8 +110,9 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
     });
   }
 
-  // Timestamp order comes from the query itself, since the row limit is applied
-  // server-side. Any other column can only reorder what was returned.
+  // invariant: timestamp order comes from the query itself, since the row limit
+  // is applied server-side. Any other column can only reorder what was
+  // returned.
   const ordered = useMemo(() => {
     if (sort.column === 'timestamp') return logs;
     const direction = sort.direction === 'asc' ? 1 : -1;
@@ -139,9 +139,9 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
   }
 
   return (
-    // data-wide-page widens the layout's shared column for this route (see
-    // globals.css). Logs earn it: a log line has no natural wrap point, so
-    // horizontal room is what makes a message readable at a glance.
+    // why: data-wide-page widens the layout's shared column for this route
+    // (globals.css). A log line has no natural wrap point, so horizontal room
+    // is what makes a message readable at a glance.
     <div className="flex flex-col gap-4" data-wide-page>
       <header className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
         <h1 className="text-xl font-semibold">Activity</h1>
@@ -167,8 +167,10 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
       {error && (
         <p className="break-words rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-900/20 dark:text-red-200">
           {error}
-          {/* A session can expire while this page sits open. Offer the way back
-              rather than leaving a filter change silently failing. */}
+          {/*
+           * why: a session can expire while this page sits open. Offer the way
+           * back instead of leaving a filter change silently failing.
+           */}
           {signedOut && (
             <>
               {' '}
@@ -258,11 +260,13 @@ export default function LogsViewer({ accountId, initial, initialWindow }: {
 
           {ordered.length === 0 && !error && (
             <p className="px-4 py-10 text-center text-sm text-slate-400">
-              {/* Naming the level filter matters as much as naming the window:
-                  the page starts at warn-and-above, so a quiet result here
-                  usually means "nothing went wrong", not "nothing happened" —
-                  and reporting the latter would be a lie the user cannot see
-                  through. */}
+              {/*
+               * why: naming the level filter matters as much as naming the
+               * window. The page starts at warn-and-above, so a quiet result
+               * here usually means "nothing went wrong", not "nothing
+               * happened", and reporting the latter would be a lie the user
+               * cannot see through.
+               */}
               No{' '}
               {levels.length > 0 && levels.length < LEVELS.length
                 ? `${levels.join('/')} activity`

@@ -1,13 +1,10 @@
 'use client';
 
 /**
- * What a code chat does, unasked, about the pull requests it opens: watch
- * the pipeline (on unless switched off here), and fix a failing one (off
- * unless switched on here). What a person tells a chat about one pull
- * request, or about a space, comes before both; neither ever merges.
- *
- * What it decides — which box can be changed, Save on or off, what Save
- * sends — is code-watch-form.model.ts, tested in node.
+ * invariant: watching the pipeline is on unless switched off here, and
+ * fixing a failing one is off unless switched on here. What a person tells
+ * a chat about one pull request, or about a space, comes before both;
+ * neither ever merges.
  */
 
 import { useReducer } from 'react';

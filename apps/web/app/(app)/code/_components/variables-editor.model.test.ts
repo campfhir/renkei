@@ -56,7 +56,6 @@ describe('the set as the host has it', () => {
     const edited = after(loaded(), { type: 'fileRead', name: '.env', text: 'NEW=1' });
     const again = editorReducer(edited, loaded([]));
     expect(again.rows).toHaveLength(4);
-    // With nothing typed, the newer read is what shows.
     expect(editorReducer(after(loaded()), loaded([])).rows).toHaveLength(0);
   });
 });
@@ -78,7 +77,6 @@ describe('a .env file, read in the browser', () => {
     expect(rowState(row(state, 'REGION'))).toBe('same');
     expect(row(state, 'NPM_TOKEN')).toMatchObject({ value: 'npm_abc 123', original: null });
     expect(rowState(row(state, 'FEATURE_FLAGS'))).toBe('new');
-    // What the file does not name is left as it is: nothing is removed.
     expect(rowState(row(state, 'DEPLOY_TOKEN'))).toBe('same');
   });
 
@@ -99,7 +97,6 @@ describe('a .env file, read in the browser', () => {
       id: idOf(state, 'FEATURE_FLAGS'),
     });
     expect(row(locked, 'FEATURE_FLAGS').secured).toBe(true);
-    // And a lock put on by the name can be taken off again before saving.
     const unlocked = editorReducer(locked, { type: 'lockToggled', id: idOf(locked, 'NPM_TOKEN') });
     expect(row(unlocked, 'NPM_TOKEN').secured).toBe(false);
   });
@@ -175,7 +172,6 @@ describe('bulk edit: the set as .env text', () => {
       ])
     );
     expect(bulkText(state)).toBe('GREETING="hello world # not a comment"\nEMPTY=');
-    // What it opens on reads back as no change at all.
     const applied = apply(state, bulkText(state));
     expect(isDirty(applied)).toBe(false);
   });
@@ -277,7 +273,6 @@ describe('bulk edit: the set as .env text', () => {
     expect(editorReducer(opened, { type: 'pasteCancelled' }).paste).toBeNull();
     const applied = apply(after(loaded()), 'TIMEOUT=30');
     expect(applied.busy).toBe(false);
-    // An empty box applies nothing.
     expect(apply(after(loaded()), '   ').imported).toBeNull();
   });
 });
@@ -462,7 +457,6 @@ describe('sent here to set one variable (the builder’s “Set it”)', () => {
     const asked = row(state, 'SIGNING_KEY');
     expect(asked).toMatchObject({ value: '', secured: true, original: null });
     expect(state.focus).toBe(asked.id);
-    // Nothing to save until a value is typed.
     expect(canSave(state)).toBe(false);
   });
 

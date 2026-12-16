@@ -5,13 +5,13 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { Badge, Button, Card as UiCard, fieldClass, hintClass, labelClass } from '@renkei/ui';
 
 /**
- * What every connector form shares. The forms (one file each, beside this
- * one) are each a thin skin over their /api/admin/connectors/* route.
- * GET reports presence only — a stored secret comes back as `hasX: true`,
- * never as its value. Once a secret is stored, its field may be left blank
- * on save: the blank field is omitted from the PUT and the server keeps the
- * stored value, so settings-only saves never demand re-entering secrets. A
- * secret is required only when none is stored yet.
+ * security: GET reports presence only. A stored secret comes back as
+ * `hasX: true`, never as its value.
+ *
+ * invariant: once a secret is stored, its field may be left blank on save:
+ * the blank field is omitted from the PUT and the server keeps the stored
+ * value, so settings-only saves never demand re-entering secrets. A secret
+ * is required only when none is stored yet.
  */
 
 export interface FetchState<T> {
@@ -98,10 +98,10 @@ export function StatusPill({ configured, enabled }: { configured: boolean; enabl
 }
 
 /**
- * The OAuth callback URL, concrete when the deployment's origin is known —
- * admins paste it into a provider console, so an exact address beats a
- * description of one. Abstract phrasing only when the public base URL is
- * not configured yet (and no proxy header revealed the origin).
+ * why: admins paste the callback URL into a provider console, so an exact
+ * address beats a description of one. The abstract phrasing is only for when
+ * the public base URL is not configured yet and no proxy header revealed the
+ * origin.
  */
 export function CallbackUrl({ origin }: { origin: string | null }) {
   if (origin) {

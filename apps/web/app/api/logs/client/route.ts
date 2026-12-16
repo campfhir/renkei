@@ -1,13 +1,12 @@
 /**
- * Where the browser reports what went wrong on its side: a failed fetch, a
- * caught error, a render that hit the error boundary. The browser has no
- * logger of its own that reaches storage, so `lib/client-logger.ts` posts
- * here and the line is written through the server's logger with the
- * caller's subject — which is what puts it in their own Activity view.
+ * why: the browser has no logger of its own that reaches storage, so
+ * `lib/client-logger.ts` posts here and the line is written through the
+ * server's logger with the caller's subject, which is what puts it in their
+ * own Activity view.
  *
- * Signed-in only, and the subject comes from the session, never the body.
- * Bodies are bounded and the endpoint is rate limited per person, so a page
- * stuck in an error loop costs a few hundred rows, not the table.
+ * security: signed-in only, and the subject comes from the session, never the
+ * body. Bodies are bounded and the endpoint is rate limited per person, so a
+ * page stuck in an error loop costs a few hundred rows, not the table.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -26,7 +25,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const session = await getSessionFromRequest(request);
   if (!session) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
-  // Keyed on the subject rather than the forwarded address: the person is known.
+  // why: keyed on the subject rather than the forwarded address, because the
+  // person is known.
   const verdict = checkInboundLimit('client-logs', `subject:${session.subject}`, LIMITS);
   if (!verdict.allowed) {
     return NextResponse.json(

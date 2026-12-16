@@ -1,8 +1,5 @@
 /**
- * Where a local chat's repository stands, on its owner's machine: the
- * branch, its upstream and how far ahead or behind, origin, and the
- * changed files (lib/code/local/pane.ts). `repo` false is a folder with
- * no git. Read again whenever the machine says the folder changed.
+ * invariant: `repo` false is a folder with no git.
  */
 
 import type { NextRequest } from 'next/server';

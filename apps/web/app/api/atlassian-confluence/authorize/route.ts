@@ -10,16 +10,17 @@ import { logger } from '@/lib/logger';
 import { who } from '@/lib/log-actor';
 
 /**
- * Authorize against the third Atlassian app ("Renkei Confluence") — its
- * own product API, own dedicated grant, no scope-budget fight with the
- * Jira/JSM apps. Same shape as the JSM authorize route: the user may
- * narrow the org ceiling, never widen it, and the pending row records
- * provider + scopes for the shared callback.
+ * why: the third Atlassian app ("Renkei Confluence") has its own product API
+ * and its own dedicated grant, so there is no scope-budget fight with the
+ * Jira and JSM apps.
+ *
+ * security: the user may narrow the org ceiling, never widen it. The pending
+ * row records provider and scopes for the shared callback.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
   let session: Awaited<ReturnType<typeof getSessionFromRequest>> = null;
   try {
-    // The resulting grant is bound to whoever completes this flow.
+    // security: the resulting grant is bound to whoever completes this flow.
     session = await getSessionFromRequest(request);
     if (!session) {
       return NextResponse.json(
@@ -48,7 +49,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       );
     }
 
-    // Narrowing only: any requested scope outside the org's set is refused.
+    // security: narrowing only: any requested scope outside the org's set is
+    // refused.
     const ceiling = new Set(app.scopes.split(/\s+/));
     const requestedParam = new URL(request.url).searchParams.get('scopes');
     let effectiveScopes = app.scopes;
@@ -95,7 +97,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       scopes: effectiveScopes,
       urlLength: authUrl.toString().length,
     });
-    // Bound to this browser: the callback requires the cookie this sets.
+    // security: bound to this browser: the callback requires the cookie this
+    // sets.
     return await redirectToConsent(authUrl, state);
   } catch (error) {
     logger.error(

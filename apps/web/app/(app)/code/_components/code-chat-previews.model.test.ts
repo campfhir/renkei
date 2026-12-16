@@ -1,9 +1,3 @@
-/**
- * What the chat's menu offers for the space's previews: an item per
- * preview that is up, named when there are several, nothing for one that
- * exited or when nothing runs; and the server's answer read into entries,
- * with anything malformed left out.
- */
 import {
   codeChatPreviewsReducer,
   initialCodeChatPreviews,

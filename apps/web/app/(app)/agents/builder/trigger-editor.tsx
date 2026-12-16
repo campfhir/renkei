@@ -1,14 +1,11 @@
 'use client';
 
 /**
- * The editor-panel body for triggers. Two modes:
- *  - chooser (a NEW trigger): the event catalog plus the other kinds —
- *    choosing one attaches it and the panel switches to editing it;
- *  - detail (an existing trigger): the kind's own controls. Schedules mount
- *    the full ScheduleEditor — the reason the panel supports 'wide'.
+ * why: schedules mount the full ScheduleEditor, the reason the panel supports
+ * 'wide'.
  *
- * API triggers show only a key HINT after creation; the key itself appears
- * once, in the save response, and never again.
+ * security: API triggers show only a key hint after creation. The key itself
+ * appears once, in the save response, and never again.
  */
 
 import {
@@ -33,14 +30,16 @@ function defaultTimezone(): string {
   }
 }
 
-/** Chooser mode — pick what kind of trigger to attach. */
 export function TriggerChooser({
   otherAgents,
   events,
   onChoose,
 }: {
   otherAgents: AgentChoice[];
-  /** Offer the events of the catalog: not to a bot the organization owns. */
+  /**
+   * invariant: false for a bot the organization owns, which is offered no
+   * events of the catalog.
+   */
   events: boolean;
   onChoose: (draft: TriggerDraft) => void;
 }) {
@@ -116,14 +115,12 @@ export function TriggerChooser({
   );
 }
 
-/** Detail mode — edit one attached trigger. */
 export function TriggerEditor({
   trigger,
   otherAgents,
   calendars,
   onChange,
 }: {
-  /** For the filter pickers, which list the caller's own spaces and people. */
   trigger: BuilderTrigger;
   otherAgents: AgentChoice[];
   calendars: CalendarOption[];
@@ -208,10 +205,10 @@ export function TriggerEditor({
 }
 
 /**
- * On ChipListInput rather than its own chip row: this had the only bare `×`
- * left in the builder, which said "remove" to a sighted reader and nothing
- * at all to anyone else. An input's `label` tracks its `name` because
- * nothing here lets the two be edited apart.
+ * why: on ChipListInput rather than its own chip row: this had the only bare
+ * `×` left in the builder, which said "remove" to a sighted reader and nothing
+ * at all to anyone else. An input's `label` tracks its `name` because nothing
+ * here lets the two be edited apart.
  */
 function ApiInputsEditor({
   inputs,

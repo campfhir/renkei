@@ -1,8 +1,3 @@
-/**
- * A connector's setup by tool, as a person meets it: tick tools, read
- * off the scopes to add, and save which tools are off.
- */
-
 import type { ScopeOption } from '@/lib/scope-catalog';
 import {
   INITIAL_TOOL_SETUP,
@@ -79,7 +74,7 @@ describe('which boxes a tool stands on', () => {
     expect(byName.get('list_mail')?.optionIds).toEqual(['read']);
     expect(byName.get('send_mail')).toMatchObject({
       optionIds: ['write'],
-      // The box's whole bundle is what the provider is asked for.
+      // why: the box's whole bundle is what the provider is asked for.
       scopes: ['Mail.Read', 'Mail.Send'],
     });
     expect(byName.get('list_files')?.optionIds).toEqual(['files']);

@@ -1,18 +1,13 @@
 /**
- * The checkout size limit on a code space's page and its "Ask for more
- * space" dialog (size-request.tsx): what the line under the space says
- * about the newest request, what the dialog starts with, when Send is
- * allowed, what it sends, and what a refusal or an accepted request leaves
- * on screen. The component makes the POST and refreshes the page; this is
- * tested in size-request.model.test.ts. The server's own rules (one open
- * ask per space, more than the current limit, at most 64 GB) are
- * route tests beside app/api/code/spaces/[spaceId]/size-request.
+ * invariant: the server holds its own rules (one open ask per space, more than
+ * the current limit, at most 64 GB), tested beside
+ * app/api/code/spaces/[spaceId]/size-request.
  */
 
 export const GB = 1_073_741_824;
 export const MAX_GB = 64;
 
-/** A byte count as the page says it: "8 GB", "1.5 GB". */
+/** example: "8 GB", "1.5 GB". */
 export function gbText(bytes: number): string {
   const n = bytes / GB;
   return `${Number.isInteger(n) ? n : n.toFixed(1)} GB`;
@@ -25,9 +20,8 @@ export interface SizeRequestSummary {
 }
 
 /**
- * What the space page says about its newest request: a waiting one
- * replaces the way to ask (one open ask per space); a decided one is
- * said, with the way to ask again beside it.
+ * invariant: a waiting request replaces the way to ask (one open ask per
+ * space); a decided one is said, with the way to ask again beside it.
  */
 export type RequestLine =
   { kind: 'none' } | { kind: 'pending'; text: string } | { kind: 'decided'; text: string };
@@ -54,7 +48,7 @@ export function requestLine(request: SizeRequestSummary | null): RequestLine {
 
 export interface SizeRequestState {
   open: boolean;
-  /** The size wanted, in whole GB, as the field holds it. */
+  /** invariant: in whole GB, as the field holds it. */
   wanted: number;
   reason: string;
   busy: boolean;
@@ -70,7 +64,10 @@ export type SizeRequestAction =
   | { type: 'accepted' }
   | { type: 'failed'; error: string };
 
-/** The dialog starts at twice the current limit, never past the most that can be asked. */
+/**
+ * invariant: the dialog starts at twice the current limit, never past the most
+ * that can be asked.
+ */
 export function initSizeRequest(limitBytes: number): SizeRequestState {
   return {
     open: false,
@@ -97,14 +94,14 @@ export function sizeRequestReducer(
     case 'sent':
       return { ...state, busy: true, error: null };
     case 'accepted':
-      // The page refreshes to the waiting request; the reason is not kept for a next ask.
+      // why: the page refreshes to the waiting request; the reason is not kept
+      // for a next ask.
       return { ...state, busy: false, open: false, reason: '' };
     case 'failed':
       return { ...state, busy: false, error: action.error };
   }
 }
 
-/** Send needs a reason, and nothing in flight. */
 export function canSend(state: SizeRequestState): boolean {
   return !state.busy && state.reason.trim().length > 0;
 }
@@ -113,17 +110,16 @@ export function sendLabel(state: SizeRequestState): string {
   return state.busy ? 'Sending…' : 'Send request';
 }
 
-/** What Send posts: the size in bytes and the reason as typed (the server trims it). */
+/** invariant: the reason goes as typed; the server trims it. */
 export function requestBody(state: SizeRequestState): { requestedBytes: number; reason: string } {
   return { requestedBytes: state.wanted * GB, reason: state.reason };
 }
 
-/** The dialog shows only while no request waits: a waiting one replaces the form. */
+/** invariant: a waiting request replaces the form. */
 export function dialogShown(state: SizeRequestState, request: SizeRequestSummary | null): boolean {
   return state.open && request?.status !== 'pending';
 }
 
-/** The field's floor: one GB more than the current limit. */
 export function minWantedGb(limitBytes: number): number {
   return Math.floor(limitBytes / GB) + 1;
 }

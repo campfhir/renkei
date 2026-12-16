@@ -28,9 +28,11 @@ function machineOf(body: Record<string, unknown>): AskingMachine | null {
 }
 
 /**
- * Send the browser on to the machine's loopback port, where the command
- * is listening: that is how it hears the answer. Only ever a loopback
- * address — the server builds it, and this checks it.
+ * why: the command listens on the machine's loopback port, and that is how it
+ * hears the answer.
+ *
+ * security: only ever a loopback address. The server builds it, and this
+ * checks it.
  */
 function backToTheMachine(redirect: unknown): void {
   if (isString(redirect) && redirect.startsWith('http://127.0.0.1:')) {
@@ -43,11 +45,8 @@ function stateOf(value: unknown): 'waiting' | 'accepted' | 'denied' | 'expired' 
 }
 
 /**
- * A machine running `renkei login` asks to be signed in as the person
- * looking at this page. Accept seals their user key to the machine's
- * public key, here in the browser, and posts it; the server makes the
- * machine its session, and the browser is sent on to the machine's
- * loopback port with the grant it claims that session with. What may be pressed when is sign-in.model.ts.
+ * invariant: Accept seals the person's user key to the machine's public key
+ * here in the browser, and posts it sealed.
  */
 export default function CliSignIn({ signInId }: { signInId: string }): React.ReactNode {
   const [state, dispatch] = useReducer(signInReducer, initialSignIn);

@@ -1,13 +1,3 @@
-/**
- * The bots on a project: someone who does work on it brings in a bot of
- * their own (`PUT { agentId, focus }`, `focus` saying what it is there
- * for), and they or the project manager take it off again (`DELETE {
- * agentId }`). `PATCH { lead }` is a person's own rule: work given to
- * them on this project goes straight to one of their bots.
- * lib/projects/bots.ts says who may; a bot taken off stops working on
- * the deliverables it was on.
- */
-
 import type { NextRequest } from 'next/server';
 import { readJsonBody } from '@/lib/chat/route-support';
 import { who } from '@/lib/log-actor';

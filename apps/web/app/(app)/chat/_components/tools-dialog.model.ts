@@ -1,53 +1,40 @@
 /**
- * The Tools dialog (tools-dialog.tsx): which connectors a chat, a space
- * or a new code space may use. The dialog loads the person's catalog
- * and their saved defaults, makes the calls and dispatches what the
- * person did and what the server answered; what it decides from that is
- * here, and tested in tools-dialog.model.test.ts:
- *
- * - which boxes are checked when nothing is chosen — the chain the server
- *   follows (tool-config.ts's effectiveToolConfig): the chat's own list,
- *   else its space's toolset, else the person's default for this kind,
- *   else the built-in set (core for a chat, the code default for code);
- *   connectors the space requires (`locked`) are always checked;
- * - what a toggle hands the caller (the whole list, sorted) and what
- *   "Save as my default" sends;
- * - what the search shows, and which required connectors are missing;
- * - the explanation, and what the footer offers.
+ * invariant: the boxes checked when nothing is chosen follow the chain
+ * the server follows (tool-config.ts's effectiveToolConfig): the chat's
+ * own list, else its space's toolset, else the person's default for this
+ * kind, else the built-in set (core for a chat, the code default for
+ * code). Connectors the space requires (`locked`) are always checked.
  */
 
 import type { ConnectorOption } from '@/lib/chat/tool-surface';
 import { CONNECTOR_CATALOG } from '@/lib/connector-catalog';
 import { instanceOn, productOfKey, toggledInstances } from '@/lib/connectors/instance-keys';
 
-/** Catalog label for a capability key, falling back to the key itself. */
 export function connectorLabel(key: string): string {
   return CONNECTOR_CATALOG.find((entry) => entry.capabilityKey === key)?.label ?? key;
 }
 
 /**
- * What a row is called: the name it came with (a remote MCP server's, as
- * its admin wrote it), else the catalog's.
+ * invariant: the name a row came with (a remote MCP server's, as its
+ * admin wrote it) wins over the catalog's.
  */
 export function optionLabel(option: Pick<ConnectorOption, 'key' | 'label'>): string {
   return option.label ?? connectorLabel(option.key);
 }
 
-/** What the dialog is given by the page that holds it. */
 export interface ToolsDialogProps {
-  /** The chat's (or space's) own list; null = nothing chosen. */
+  /** invariant: null = nothing chosen. */
   selected: string[] | null;
   context: 'chat' | 'space';
   kind: 'chat' | 'code';
-  /** Offer the personal-default actions whatever the context. */
+  /** invariant: offer the personal-default actions whatever the context. */
   saveDefault?: boolean;
-  /** The chat's space's toolset; null outside a space or when it has none. */
+  /** invariant: null outside a space or when the space has no toolset. */
   spaceDefault: string[] | null;
-  /** Connectors always on here (a code space's code hosts). */
+  /** invariant: connectors always on here (a code space's code hosts). */
   locked: readonly string[];
 }
 
-/** GET /api/chat/tools, as the dialog reads it. */
 export interface ConnectorsAnswer {
   connectors: ConnectorOption[];
   core: string[];
@@ -57,7 +44,7 @@ export interface ConnectorsAnswer {
 }
 
 export interface ToolsDialogState {
-  /** null until the catalog answers; empty when it failed or is empty. */
+  /** invariant: null until the catalog answers; empty when it failed or is empty. */
   options: ConnectorOption[] | null;
   core: string[];
   codeDefault: string[];
@@ -72,16 +59,16 @@ export type ToolsDialogAction =
   | { type: 'connectorsLoaded'; answer: ConnectorsAnswer }
   | { type: 'connectorsFailed' }
   /**
-   * The person's default toolsets were changed somewhere else — the chat's
-   * model on their word, or another tab (lib/preferences-events.ts): what
-   * was loaded is out of date.
+   * invariant: the person's default toolsets were changed somewhere else,
+   * by the chat's model on their word or in another tab
+   * (lib/preferences-events.ts): what was loaded is out of date.
    */
   | { type: 'defaultsChangedElsewhere' }
   | { type: 'filterChanged'; filter: string }
-  /** The dialog closed: the search and the "Saved" word were for that opening. */
+  /** why: the search and the "Saved" word were for that opening. */
   | { type: 'closed' }
   | { type: 'saveDefaultStarted' }
-  /** PUT answered; `connectors` is what it says the default now is (null on failure). */
+  /** invariant: `connectors` is what the PUT says the default now is (null on failure). */
   | { type: 'saveDefaultAnswered'; kind: 'chat' | 'code'; ok: boolean; connectors: string[] | null }
   | { type: 'clearDefaultStarted' }
   | { type: 'clearDefaultAnswered'; kind: 'chat' | 'code' };
@@ -125,7 +112,7 @@ export function toolsDialogReducer(
       };
     case 'connectorsFailed':
       return { ...state, options: [] };
-    // Forgotten, so it is fetched again: now if the dialog is open, else
+    // why: forgotten, so it is fetched again: now if the dialog is open, else
     // when it next opens (needsConnectors).
     case 'defaultsChangedElsewhere':
       return { ...state, options: null };
@@ -144,7 +131,7 @@ export function toolsDialogReducer(
         savedWord: 'Saved as your default.',
       };
     case 'clearDefaultAnswered':
-      // Cleared on screen whatever the answer, as the dialog always has.
+      // why: cleared on screen whatever the answer, as the dialog always has.
       return {
         ...withPersonal(state, action.kind, null),
         savingDefault: false,
@@ -153,17 +140,14 @@ export function toolsDialogReducer(
   }
 }
 
-/** Whether the catalog has to be fetched: the dialog is open and nothing has loaded. */
 export function needsConnectors(state: ToolsDialogState, open: boolean): boolean {
   return open && state.options === null;
 }
 
-/** The person's saved default for this kind of chat. */
 export function personalDefault(state: ToolsDialogState, props: ToolsDialogProps): string[] | null {
   return props.kind === 'code' ? state.userCodeDefault : state.userDefault;
 }
 
-/** What applies when nothing is chosen: space ?? personal ?? built-in. */
 export function fallbackTools(state: ToolsDialogState, props: ToolsDialogProps): string[] {
   return (
     props.spaceDefault ??
@@ -172,12 +156,10 @@ export function fallbackTools(state: ToolsDialogState, props: ToolsDialogProps):
   );
 }
 
-/** The boxes that show checked. */
 export function effectiveTools(state: ToolsDialogState, props: ToolsDialogProps): Set<string> {
   return new Set([...(props.selected ?? fallbackTools(state, props)), ...props.locked]);
 }
 
-/** What a toggle hands the caller: the whole list it pins on the chat, sorted. */
 export function toggledTools(
   state: ToolsDialogState,
   props: ToolsDialogProps,
@@ -187,15 +169,15 @@ export function toggledTools(
   const next = effectiveTools(state, props);
   if (checked) next.add(key);
   else {
-    // A connector turned off takes its choice of servers with it.
+    // invariant: a connector turned off takes its choice of servers with it.
     for (const entry of next) if (productOfKey(entry) === key) next.delete(entry);
   }
   return [...next].sort();
 }
 
 /**
- * Whether one server or org of a connector is on: every one is until some
- * are named, and then only those named.
+ * invariant: every server or org of a connector is on until some are
+ * named, and then only those named.
  */
 export function instanceChecked(
   effective: ReadonlySet<string>,
@@ -210,10 +192,9 @@ function instanceKeysOf(option: Pick<ConnectorOption, 'instances'>): string[] {
 }
 
 /**
- * What ticking or unticking one server hands the caller. With every one
- * ticked again none is named, so a server connected later is on too; the
- * last one stays ticked, since turning them all off is the connector's
- * own box.
+ * invariant: with every one ticked again none is named, so a server
+ * connected later is on too. The last one stays ticked, since turning
+ * them all off is the connector's own box.
  */
 export function toggledInstance(
   state: ToolsDialogState,
@@ -225,19 +206,17 @@ export function toggledInstance(
   return toggledInstances([...effectiveTools(state, props)], instanceKeysOf(option), key, checked);
 }
 
-/** What "Save as my default" sends: what shows checked, sorted. */
 export function saveDefaultConnectors(state: ToolsDialogState, props: ToolsDialogProps): string[] {
   return [...effectiveTools(state, props)].sort();
 }
 
-/** Whether a row is a required connector, shown checked and disabled. */
 export function isLocked(props: ToolsDialogProps, key: string): boolean {
   return props.locked.includes(key);
 }
 
 /**
- * Required connectors the person has not linked: nothing in the catalog
- * for them, so they are listed apart, with where to link them.
+ * why: a required connector the person has not linked has nothing in the
+ * catalog, so it is listed apart, with where to link it.
  */
 export function missingLocked(state: ToolsDialogState, props: ToolsDialogProps): string[] {
   const options = state.options;
@@ -245,7 +224,7 @@ export function missingLocked(state: ToolsDialogState, props: ToolsDialogProps):
   return props.locked.filter((key) => !options.some((option) => option.key === key));
 }
 
-/** The rows the search leaves, by label or key, any case; null while loading. */
+/** invariant: null while loading. */
 export function shownOptions(state: ToolsDialogState): ConnectorOption[] | null {
   if (!state.options) return null;
   const needle = state.filter.trim().toLowerCase();
@@ -257,7 +236,6 @@ export function shownOptions(state: ToolsDialogState): ConnectorOption[] | null 
   );
 }
 
-/** What the list box shows. */
 export type ToolsListView =
   | { kind: 'loading' }
   | { kind: 'nothing-connected' }
@@ -272,18 +250,16 @@ export function listView(state: ToolsDialogState): ToolsListView {
   return { kind: 'rows', rows: shown };
 }
 
-/** Whether the catalog has anything in it (the search box and default actions need it). */
 export function hasConnectors(state: ToolsDialogState): boolean {
   return state.options !== null && state.options.length > 0;
 }
 
-/** The count on the trigger: how many the chat has pinned, none when nothing is chosen. */
+/** invariant: null when nothing is chosen. */
 export function triggerCount(props: ToolsDialogProps): number | null {
-  // Connectors, not the servers one of them is kept to.
+  // invariant: counts connectors, not the servers one of them is kept to.
   return props.selected ? props.selected.filter((key) => productOfKey(key) === key).length : null;
 }
 
-/** The line above the list. */
 export function explanation(props: ToolsDialogProps): string {
   if (props.context === 'space') {
     return props.kind === 'code'
@@ -298,15 +274,13 @@ export function explanation(props: ToolsDialogProps): string {
     : 'Connectors the assistant may use in this chat.';
 }
 
-/** What the footer offers. */
 export interface ToolsFooter {
-  /** "Reset to defaults": only once something is chosen. */
   reset: boolean;
-  /** "Save as my default" (and its label), when the personal default is offered here. */
+  /** invariant: null when the personal default is not offered here. */
   save: { label: string; disabled: boolean } | null;
-  /** "Clear my default", when one is saved. */
+  /** invariant: null when no default is saved. */
   clear: { disabled: boolean } | null;
-  /** In a space's own dialog: "saved on the space as you toggle". */
+
   spaceNote: boolean;
 }
 

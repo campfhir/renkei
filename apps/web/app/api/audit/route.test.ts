@@ -1,11 +1,9 @@
 /**
- * Tests for the audit log locator.
- *
- * The route previously took an accountId from the query string and checked
- * only that a grant existed for it, with no session at all. The cases below
- * pin the two properties that replaced that: a caller must be authenticated,
- * and a non-operator's identity comes from their session rather than from
- * anything they send.
+ * why: the route previously took an accountId from the query string and
+ * checked only that a grant existed for it, with no session at all. These
+ * cases pin what replaced that: a caller must be authenticated, and a
+ * non-operator's identity comes from their session, not from anything they
+ * send.
  */
 
 jest.mock('@/lib/session', () => ({ getSessionFromRequest: jest.fn() }));
@@ -33,7 +31,6 @@ function grant(provider: string, accountId: string, subject: string | null) {
 
 const db = useTestDataStore();
 
-/** The test's data store, holding these grants. */
 async function storeWith(rows: ReturnType<typeof grant>[]) {
   await db.seed({ provider_grants: rows });
 }

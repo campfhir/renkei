@@ -1,12 +1,5 @@
 'use client';
 
-/**
- * Requests for larger code-workspace checkouts, awaiting an admin.
- * Approving raises that space's limit (the amount asked for, or an
- * amount the admin sets); denying can carry a note the person sees. What
- * the list decides is size-requests.model.ts.
- */
-
 import { useReducer } from 'react';
 import { useRouter } from 'next/navigation';
 import { sendJsonFull } from '@/lib/fetch-json';

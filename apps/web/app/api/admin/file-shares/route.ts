@@ -1,7 +1,6 @@
 /**
- * Share registry CRUD — operator-only, connection details only. No
- * credential ever passes through here: each person connects a share with
- * their own account on the connectors page.
+ * security: connection details only. No credential ever passes through here:
+ * each person connects a share with their own account on the connectors page.
  */
 
 import { NextRequest, NextResponse } from 'next/server';

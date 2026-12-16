@@ -1,7 +1,6 @@
 /**
- * The people a chat, space or library can be shared with: the tenant's
- * identity spine, as names and emails. Anyone signed in may look — the
- * same list the agents' sharing modal shows.
+ * security: anyone signed in may look at the tenant's names and emails. It is
+ * the same list the agents' sharing modal shows.
  */
 
 import type { NextRequest } from 'next/server';

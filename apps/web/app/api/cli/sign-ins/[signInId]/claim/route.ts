@@ -1,11 +1,12 @@
 /**
- * The asking machine claims its sign-in (lib/cli/sign-in.ts). It is known
- * by two things no session stands behind: the token it was given when it
- * asked, and the grant — carried to its loopback port by the accepting
- * browser, or typed by the person as the code the page showed. With
- * both, the session and the sealed key are handed over once and taken
- * off the row. A wrong grant from the machine that holds the token
- * counts, and the fifth closes the sign-in.
+ * security: no session stands behind the asking machine. It is known by
+ * the token it was given when it asked, and the grant: carried to its
+ * loopback port by the accepting browser, or typed by the person as the code
+ * the page showed.
+ *
+ * invariant: the session and the sealed key are handed over once and taken
+ * off the row. A wrong grant from the machine that holds the token counts,
+ * and the fifth closes the sign-in.
  */
 
 import type { NextRequest } from 'next/server';
@@ -21,7 +22,7 @@ export async function POST(request: NextRequest, { params }: Params): Promise<Re
   const body = await readJsonBody(request);
   const store = getDataStore().cliSignIns;
   const row = await store.get(signInId);
-  // Without the token this reads as no sign-in at all: nothing to tell a guesser.
+  // security: without the token this reads as no sign-in at all, so a guesser is told nothing.
   if (!row || !secretMatches(row.machineTokenHash, body.machineToken)) {
     return jsonError(404, 'not_found', 'No such sign-in to claim.');
   }

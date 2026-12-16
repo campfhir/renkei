@@ -3,7 +3,6 @@ import { redirect } from 'next/navigation';
 import { checkAccess, ROLE_OPERATOR } from '@/lib/access';
 import BlockEditor from '../block-editor';
 
-/** A new building block, typed in or drafted with AI (`?draft=ai` puts the cursor in the description). */
 export default async function NewCiBlockPage({
   searchParams,
 }: {

@@ -1,7 +1,6 @@
 /**
- * Ask for a larger checkout for this code space than the org's limit
- * allows (any member of the space). An admin approves or denies from
- * Admin → Settings; an approval raises this space's limit only.
+ * invariant: an approval raises this space's limit only, not the
+ * organization's.
  */
 
 import type { NextRequest } from 'next/server';

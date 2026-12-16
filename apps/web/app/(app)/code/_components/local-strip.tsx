@@ -1,11 +1,10 @@
 'use client';
 
 /**
- * The strip under a local code space's header, where a repository's
- * checkout would be: says where the files are — the folder on which
- * machine, known even while it is away — and whether that machine is
- * connected now, kept current by the space's files watch, since its
- * chats and its Files tab can only work in the files while it is.
+ * why: the space's chats and its Files tab can only work in the files while the
+ * machine is connected, so the strip says whether it is now, kept current by
+ * the space's files watch. The folder and its machine are known even while it
+ * is away.
  */
 import { useEffect, useState } from 'react';
 import { Icon, ICONS } from '@/components/icons';
@@ -17,7 +16,7 @@ export default function LocalStrip({
   machine: initial,
 }: {
   spaceId: string;
-  /** The viewer's own machine as last connected; null when they never connected one. */
+  /** invariant: the viewer's own machine as last connected; null when they never connected one. */
   machine: WatchedMachine | null;
 }) {
   const [machine, setMachine] = useState(initial);
