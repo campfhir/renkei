@@ -43,8 +43,6 @@ import { CHAT_DELEGATE_TOOL, CODE_ASK_BOT_TOOL, isSubagentTool } from '@/lib/cha
 export type Call = Extract<WorkStep, { kind: 'call' }>;
 export type ToolUseBlock = Extract<ChatBlock, { type: 'tool_use' }>;
 
-// ── The thread ──────────────────────────────────────────────────────────
-
 export interface TurnGroup {
   key: string;
   prompts: ChatMessageView[];
@@ -173,8 +171,6 @@ export function compactionView(progress: CompactionProgress): {
           : 'Nothing to compact — the conversation is already tight.';
   return { label, percent };
 }
-
-// ── A reply ─────────────────────────────────────────────────────────────
 
 /**
  * The calls of the latest tool-calling row that have not been answered.
@@ -569,8 +565,6 @@ export function inlineArtifacts(
   return produced.filter((artifact) => !drawn.has(artifact.id));
 }
 
-// ── Copy ────────────────────────────────────────────────────────────────
-
 export interface CopyChoice {
   label: string;
   text: string;
@@ -646,8 +640,6 @@ export function copyReducer(state: CopyState, action: CopyAction): CopyState {
   }
 }
 
-// ── Speech ──────────────────────────────────────────────────────────────
-
 /** The Listen button's state for one reply, given what is playing. */
 export function listenState(
   playingKey: string | null,
@@ -657,8 +649,6 @@ export function listenState(
   if (playingKey !== key) return 'idle';
   return paused ? 'paused' : 'playing';
 }
-
-// ── Cards ───────────────────────────────────────────────────────────────
 
 /** The first line of a text that says something. */
 function firstLine(text: string): string {
@@ -900,8 +890,6 @@ export function milestoneCardView(
     canShowCommit: done && commit !== null && canOpenCommits,
   };
 }
-
-// ── The permission card ─────────────────────────────────────────────────
 
 /**
  * The ask, inline where the reply stopped, as two split buttons. "Allow

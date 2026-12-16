@@ -24,8 +24,6 @@ export interface ChartData {
 /** The most series a chart colours apart; past it the tail belongs in "Other" or a table. */
 export const MAX_SERIES = 8;
 
-// ── Numbers ──────────────────────────────────────────────────────────────
-
 const FULL = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 const COMPACT = new Intl.NumberFormat('en-US', {
   notation: 'compact',
@@ -42,8 +40,6 @@ export function formatNumber(value: number, compact = false): string {
 export function axisIsCompact(ticks: readonly number[]): boolean {
   return ticks.some((tick) => Math.abs(tick) >= 10_000);
 }
-
-// ── The value axis ───────────────────────────────────────────────────────
 
 /** The step between ticks: 1, 2 or 5 times a power of ten. */
 function niceStep(span: number, target: number): number {
@@ -127,8 +123,6 @@ export function fractionOf(value: number, ticks: readonly number[]): number {
   const high = ticks[ticks.length - 1];
   return high === low ? 0 : (value - low) / (high - low);
 }
-
-// ── Bars ─────────────────────────────────────────────────────────────────
 
 /** The thickest a bar is drawn; what is left of its slot is air. */
 export const MAX_BAR = 24;
@@ -231,8 +225,6 @@ export function barMarks(
   return marks;
 }
 
-// ── Lines ────────────────────────────────────────────────────────────────
-
 export interface LinePoint {
   category: number;
   value: number;
@@ -299,8 +291,6 @@ function round(value: number): number {
   return Math.round(value * 10) / 10;
 }
 
-// ── The category axis ────────────────────────────────────────────────────
-
 /** Roughly how wide a label is drawn at the axis's text size. */
 const LABEL_CHAR_WIDTH = 6.5;
 
@@ -317,8 +307,6 @@ export function labelEvery(categories: readonly string[], width: number): number
   for (const step of [1, 2, 5, 10, 20, 50, 100, 200, 500, 1000]) if (step >= every) return step;
   return every;
 }
-
-// ── Parts of a whole ─────────────────────────────────────────────────────
 
 export interface SharePart {
   name: string;
@@ -396,8 +384,6 @@ export function donutArcs(
     return { ...part, path: ringSegment(start, end, outer, inner) };
   });
 }
-
-// ── The legend ───────────────────────────────────────────────────────────
 
 /**
  * Pressing a series' name in the legend hides or shows it. The last one

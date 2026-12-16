@@ -479,9 +479,7 @@ export function registerAdManagerTools(
     return { ok: true, user };
   };
 
-  // -------------------------------------------------------------------
   // Read tools — registered for any connection / gated on accounts.read.
-  // -------------------------------------------------------------------
 
   server.registerTool(
     'admanager_list_instances',
@@ -605,9 +603,7 @@ export function registerAdManagerTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Unlock account.
-  // -------------------------------------------------------------------
 
   const unlockSchema = z.object({
     instanceId: instanceIdField,
@@ -698,10 +694,6 @@ export function registerAdManagerTools(
     },
     unlockHandler
   );
-
-  // -------------------------------------------------------------------
-  // Reset password.
-  // -------------------------------------------------------------------
 
   const resetPasswordSchema = z.object({
     instanceId: instanceIdField,
@@ -885,9 +877,7 @@ export function registerAdManagerTools(
     resetPasswordHandler
   );
 
-  // -------------------------------------------------------------------
   // Create user (optionally from a template).
-  // -------------------------------------------------------------------
 
   const createUserSchema = z.object({
     instanceId: instanceIdField,
@@ -1058,9 +1048,7 @@ export function registerAdManagerTools(
     createUserHandler
   );
 
-  // -------------------------------------------------------------------
   // Update user (attributes only — never group membership; see below).
-  // -------------------------------------------------------------------
 
   const updateUserSchema = z.object({
     instanceId: instanceIdField,
@@ -1219,9 +1207,7 @@ export function registerAdManagerTools(
     updateUserHandler
   );
 
-  // -------------------------------------------------------------------
   // Group membership — additive verbs only; see docs/admanager-connector-design.md.
-  // -------------------------------------------------------------------
 
   const groupNamesField = z
     .array(z.string().min(1))
@@ -1454,9 +1440,7 @@ export function registerAdManagerTools(
     removeGroupsHandler
   );
 
-  // -------------------------------------------------------------------
   // Copy group membership from one user onto another (merge, never narrows).
-  // -------------------------------------------------------------------
 
   gated('groups.modify').registerTool(
     'admanager_copy_group_membership_preview',

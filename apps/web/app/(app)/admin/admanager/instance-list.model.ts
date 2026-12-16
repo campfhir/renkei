@@ -117,8 +117,6 @@ export function probeText(probe: ProbeResponse): string {
   return `Reachable — the server answered ${probe.status}.`;
 }
 
-/* ---------------------------------------------------------------- the list */
-
 export interface InstanceRow {
   id: string;
   name: string;

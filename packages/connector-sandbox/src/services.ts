@@ -27,8 +27,6 @@
 import { ENV_NAME_PATTERN, GREP_PATTERN_MAX_CHARS, validateEnvName } from './workspaces';
 import { isRecord } from '@renkei/guards';
 
-// ─── Bounds ─────────────────────────────────────────────────────────────────
-
 /** Services one space may run at once. */
 export const SERVICE_MAX_PER_SUBJECT = 5;
 /** A service's lifetime since its last use (a command in the space); the worker's sweep stops it after. */
@@ -52,8 +50,6 @@ export const IMAGE_RULE_NOTE_MAX_CHARS = 300;
 export const IMAGE_RULE_USERNAME_MAX_CHARS = 255;
 export const IMAGE_RULE_SECRET_MAX_CHARS = 4_096;
 export const IMAGE_REFERENCE_MAX_CHARS = 512;
-
-// ─── Vocabulary ─────────────────────────────────────────────────────────────
 
 export type ServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gone';
 
@@ -101,8 +97,6 @@ export const DEFAULT_IMAGE_RULES: ReadonlyArray<{ pattern: string; note: string 
     note: 'Azurite, the Azure Storage emulator',
   },
 ];
-
-// ─── Image references ───────────────────────────────────────────────────────
 
 /** The names Docker Hub goes by; every one reads as `docker.io`. */
 const DOCKER_HUB_HOSTS = new Set([
@@ -216,8 +210,6 @@ export function parseImageReference(
   const canonical = digest ? `${host}/${path}@${digest}` : `${host}/${path}:${tag}`;
   return { ok: true, image: { host, path, tag, digest, canonical } };
 }
-
-// ─── Rules ──────────────────────────────────────────────────────────────────
 
 export interface ImageRule {
   host: string;
@@ -351,8 +343,6 @@ export function imageRuleHost(pattern: string): string | null {
   return normalized.ok ? normalized.rule.host : null;
 }
 
-// ─── What a service is called and handed ────────────────────────────────────
-
 export function validateServiceName(
   input: unknown
 ): { ok: true; name: string } | { ok: false; message: string } {
@@ -485,8 +475,6 @@ export function serviceLogLines(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return SERVICE_LOGS_DEFAULT_LINES;
   return Math.max(1, Math.min(SERVICE_LOGS_MAX_LINES, Math.floor(value)));
 }
-
-// ─── A combined tail ────────────────────────────────────────────────────────
 
 /** Entries the tail keeps across every service; the oldest go first when there are more. */
 export const SERVICE_TAIL_MAX_ENTRIES = 2_000;

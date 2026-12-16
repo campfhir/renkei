@@ -49,7 +49,6 @@ export interface AgentMentionState {
 
 export type AgentMentionAction =
   | { type: 'agentsLoaded'; agents: AskableAgent[] }
-  /** The text or the caret moved. */
   | { type: 'caretMoved'; text: string; caret: number }
   | { type: 'browseToggled' }
   | { type: 'moved'; by: 1 | -1 }

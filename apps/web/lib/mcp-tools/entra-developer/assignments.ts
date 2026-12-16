@@ -76,10 +76,6 @@ export async function registerAssignmentTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // -------------------------------------------------------------------
-  // Assign.
-  // -------------------------------------------------------------------
-
   const assignSchema = z.object({
     enterpriseApplication: servicePrincipalRefField,
     appRole: roleField,
@@ -234,9 +230,7 @@ export async function registerAssignmentTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Remove an assignment.
-  // -------------------------------------------------------------------
 
   const removeSchema = z.object({
     enterpriseApplication: servicePrincipalRefField,

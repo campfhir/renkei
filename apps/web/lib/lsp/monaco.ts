@@ -142,8 +142,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     }
   };
 
-  // ─── Locations across files ────────────────────────────────────────────
-
   /** A server's location as Monaco's, the file loaded as a model so a jump or a peek has something to show. */
   const toLocationLink = async (
     entry: LspLocation | LspLocationLink
@@ -207,8 +205,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       );
     }
   };
-
-  // ─── Providers ─────────────────────────────────────────────────────────
 
   if (caps.completionProvider) {
     const K = monaco.languages.CompletionItemKind;
@@ -619,8 +615,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
     }
   }
 
-  // ─── Diagnostics ───────────────────────────────────────────────────────
-
   const S = monaco.MarkerSeverity;
   const SEVERITY = [S.Error, S.Warning, S.Info, S.Hint];
   unsubscribes.push(
@@ -660,8 +654,6 @@ export function attachLanguageServer(options: AttachOptions): LanguageServerAtta
       );
     })
   );
-
-  // ─── Documents ─────────────────────────────────────────────────────────
 
   function syncModel(model: Monaco.editor.ITextModel, path: string, lspLanguageId: string): void {
     const key = model.uri.toString();

@@ -78,8 +78,6 @@ export async function resolveAutomationAccess(
   };
 }
 
-// ---- ARIs ------------------------------------------------------------------
-
 /** `ari:cloud:jira:{cloudId}:project/{id}` — how a rule names the spaces it is scoped to. */
 export function projectAri(cloudId: string, projectId: string): string {
   return `ari:cloud:jira:${cloudId}:project/${projectId}`;

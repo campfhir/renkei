@@ -18,10 +18,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
-/* ----------------------------------------------------------------------- */
-
 interface WebexUserConfig {
   configured: boolean;
   enabled: boolean;

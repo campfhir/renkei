@@ -4,7 +4,7 @@
  * trigger — mail itself is never indexed). Default is OFF — granting a
  * scope exists to power the interactive tools, and consenting to anything
  * in the background is a separate decision this route records explicitly
- * (provider-grants/outlook-indexing.ts is the shared contract the worker
+ * (packages/provider-grants/src/outlook-indexing.ts is the shared contract the worker
  * enforces). A `calendar` or `tasks` flag in the request is dropped:
  * nothing in Outlook is indexed or watched any more.
  *

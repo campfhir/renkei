@@ -220,8 +220,6 @@ export class DelegateClient {
     return answer.ok ? ok(answer.val) : err(keysOpError(answer.err));
   }
 
-  // ── the person's keys ────────────────────────────────────────────────────
-
   /** The live delegate instances: what a browser seals a person's key to. */
   async keyInstances(): Promise<Result<LiveInstance[], KeysOpError>> {
     const signed = await this.keyInstancesSigned();
@@ -325,8 +323,6 @@ export class DelegateClient {
     });
   }
 
-  // ── the organization's key ───────────────────────────────────────────────
-
   /**
    * An admin's sign-in: wrap the organization's key for them, making it
    * when they are the first. `waiting` when no admin who holds it is
@@ -357,8 +353,6 @@ export class DelegateClient {
       available: subjects(answer.val.available),
     });
   }
-
-  // ── resource keys ────────────────────────────────────────────────────────
 
   /** The resource's key, minted and wrapped for its owner if it has none yet. */
   ensureResourceKey(
@@ -483,8 +477,6 @@ export class DelegateClient {
     return ok(holders);
   }
 
-  // ── person-only values ───────────────────────────────────────────────────
-
   /** Envelopes under this person's key for the scope, one per value, in order. */
   async sealForSubject(
     subject: string,
@@ -525,8 +517,6 @@ export class DelegateClient {
     if (out.length !== stored.length) return err('DELEGATE_ERROR' as const);
     return ok(out);
   }
-
-  // ── maintenance ──────────────────────────────────────────────────────────
 
   async pruneOrphanResourceKeys(): Promise<Result<number, KeyOpError>> {
     const answer = await this.transport.call('maintenance/prune-orphan-keys', {});

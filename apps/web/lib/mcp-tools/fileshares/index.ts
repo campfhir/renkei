@@ -416,10 +416,8 @@ export function registerFileshareTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Act tools — registered only when the caller exposed the family
   // somewhere, and re-gated per share on every call (exposureRefusal).
-  // -------------------------------------------------------------------
   if (!exposure.write) return;
 
   server.registerTool(

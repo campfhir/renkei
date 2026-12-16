@@ -119,9 +119,7 @@ export interface DetectOptions {
  */
 const TOKEN = /\[[A-Z_]+(?:-[0-9a-f]{8})?\]/g;
 
-// ---------------------------------------------------------------------------
 // Social security numbers
-// ---------------------------------------------------------------------------
 
 /**
  * The dashed form only, plus the ranges the SSA never issues (000/666/900+ in
@@ -133,9 +131,7 @@ const SSN_DASHED = /\b(?!000|666|9\d{2})(\d{3})-(?!00)(\d{2})-(?!0000)(\d{4})\b/
 const SSN_LABELLED =
   /\b(?:SSN|S\.S\.N\.|social security(?:\s+(?:number|no\.?|#))?)\s*[:#]?\s*(\d{3}-?\d{2}-?\d{4})\b/gi;
 
-// ---------------------------------------------------------------------------
 // Payment cards
-// ---------------------------------------------------------------------------
 
 /** 13–19 digits, optionally grouped by spaces or hyphens. */
 const CARD_CANDIDATE = /\b(?:\d[ -]?){12,18}\d\b/g;
@@ -154,9 +150,7 @@ function hasIssuerPrefix(digits: string): boolean {
   return false;
 }
 
-// ---------------------------------------------------------------------------
 // Medical record numbers
-// ---------------------------------------------------------------------------
 
 /**
  * The value must contain a digit and may be as short as two characters.
@@ -169,9 +163,7 @@ function hasIssuerPrefix(digits: string): boolean {
 const MRN_LABELLED =
   /\b(?:MRN|M\.R\.N\.|medical record(?:\s+(?:number|no\.?|#))?|chart(?:\s+(?:number|no\.?|#))|patient(?:\s+(?:id|identifier|number|no\.?|#)))\s*[:#]?\s*((?=[A-Za-z0-9-]*\d)[A-Za-z0-9][A-Za-z0-9-]{1,19})\b/gi;
 
-// ---------------------------------------------------------------------------
 // Dates of birth
-// ---------------------------------------------------------------------------
 
 const MONTHS =
   'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
@@ -186,9 +178,7 @@ const DOB_LABELLED = new RegExp(
   'gi'
 );
 
-// ---------------------------------------------------------------------------
 // Patient names
-// ---------------------------------------------------------------------------
 
 /**
  * Capitalised words that follow "patient" in ordinary product language and are
@@ -267,13 +257,9 @@ function looksLikeName(candidate: string): boolean {
   return words.every((word) => !NOT_A_NAME.has(word.toLowerCase()));
 }
 
-// ---------------------------------------------------------------------------
 // Phone numbers (opt-in)
-// ---------------------------------------------------------------------------
 
 const PHONE = /\b(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}\b(?!\d)/g;
-
-// ---------------------------------------------------------------------------
 
 function pushMatches(
   found: Candidate[],

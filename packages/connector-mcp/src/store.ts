@@ -190,8 +190,6 @@ export async function deleteServer(id: string): Promise<Result<void, StoreError>
   return deleted.ok ? ok(undefined) : deleted;
 }
 
-// ── a server's uploaded picture ────────────────────────────────────────────
-
 export interface ServerIcon {
   contentType: McpIconType;
   bytes: Uint8Array;
@@ -229,8 +227,6 @@ export async function getServerIcon(
     bytes: new Uint8Array(Buffer.from(row.val.data, 'base64')),
   });
 }
-
-// ── each person's cached tool list ─────────────────────────────────────────
 
 export interface CachedToolList {
   serverId: string;

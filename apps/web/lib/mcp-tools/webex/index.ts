@@ -1463,7 +1463,6 @@ export async function registerWebexUserTools(
     }
   );
 
-  // ——— Interactive preview (MCP Apps) ————————————————————————————————
   // WebEx has no draft concept, so unlike the Outlook previews nothing is
   // created server-side: the preview resolves the destination to something a
   // human recognizes (a room title rather than an opaque id) and the card

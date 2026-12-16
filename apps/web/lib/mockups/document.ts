@@ -185,8 +185,6 @@ const DARK_VARIANT_CSS =
 
 const SVG_CSS = 'svg{display:block;max-width:100%;height:auto}';
 
-// ── React ────────────────────────────────────────────────────────────────
-
 /** Where the compiled component finds React: the runtime bundle sets it before the component runs. */
 const HOST_GLOBAL = '__RENKEI_MOCKUP__';
 
@@ -386,8 +384,6 @@ const MOUNT_SCRIPT = `
   host.createRoot(document.getElementById('root')).render(host.React.createElement(Component));
 })();
 `;
-
-// ── Assembly ─────────────────────────────────────────────────────────────
 
 function head(request: MockupRequest, theme: MockupTheme, extra = ''): string {
   const tailwind = request.format !== 'svg';

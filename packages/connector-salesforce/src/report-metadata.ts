@@ -301,8 +301,6 @@ export function buildReportTypePackage(spec: ReportTypeSpec): {
   };
 }
 
-// ——— reports ———
-
 export const REPORT_FORMATS = ['Tabular', 'Summary', 'Matrix'] as const;
 export type ReportFormat = (typeof REPORT_FORMATS)[number];
 

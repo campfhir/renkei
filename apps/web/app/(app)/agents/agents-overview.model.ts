@@ -13,7 +13,7 @@
  *
  * Stuck means a task has sat up next or being worked on longer than
  * STUCK_AFTER_MS — the stuck-run janitor's horizon
- * (worker-agents/maintenance.ts): a healthy bot's task has started and
+ * (apps/worker-agents/src/maintenance.ts): a healthy bot's task has started and
  * finished well inside it. A waiting task is not stuck, it is waiting on
  * a person (an approval or a question), so it reads "waiting for you"
  * instead.

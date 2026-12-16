@@ -365,8 +365,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     return head.exitCode === 0 ? head.stdout.trim() : workspace.branch;
   }
 
-  // ─── Lifecycle ────────────────────────────────────────────────────────
-
   async function clone(
     target: store.WorkspaceTarget,
     body: Body,
@@ -638,8 +636,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     }
     sendJson(response, 200, { deleted: true, id: deleted.id, repoFullName: deleted.repoFullName });
   }
-
-  // ─── Files ────────────────────────────────────────────────────────────
 
   /**
    * The listed directory's own immediate entries .gitignore excludes —
@@ -1104,8 +1100,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { from: from.path, to: to.path });
   }
 
-  // ─── Commands ─────────────────────────────────────────────────────────
-
   async function exec(
     workspace: store.StoredWorkspace,
     env: OpenedEnv,
@@ -1159,8 +1153,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
       unreadableEnv: env.unreadable,
     });
   }
-
-  // ─── Git ──────────────────────────────────────────────────────────────
 
   async function gitStatus(
     workspace: store.StoredWorkspace,
@@ -1570,8 +1562,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { branch });
   }
 
-  // ─── Environment secrets ──────────────────────────────────────────────
-
   async function handleEnv(op: string, body: Body, response: ServerResponse): Promise<void> {
     const target = targetOf(body);
     if (!target) return sendError(response, 400, 'bad_request');
@@ -1660,8 +1650,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         return sendError(response, 404, 'unknown_operation');
     }
   }
-
-  // ─── Dispatch ─────────────────────────────────────────────────────────
 
   type WorkspaceVerb = (
     workspace: store.StoredWorkspace,
@@ -1893,8 +1881,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
     sendJson(response, 200, { ok: true });
   }
 
-  // ─── Language servers ──────────────────────────────────────────────────
-
   /**
    * `lsp/languages`: which servers this worker can start. `lsp/open`:
    * a server for the caller's ready checkout, its capabilities in the
@@ -1996,8 +1982,6 @@ export function createWorkspaceHandlers(deps: WorkspaceHandlerDeps) {
         return sendError(response, 404, 'unknown_operation');
     }
   }
-
-  // ─── Notebook kernels ──────────────────────────────────────────────────
 
   /**
    * `kernel/execute`: one cell's code run in the notebook's kernel (the

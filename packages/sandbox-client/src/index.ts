@@ -570,8 +570,6 @@ export async function sbDeleteFile(
   return { ok: true, val: { id: str(value.id) } };
 }
 
-// ─── The browser ────────────────────────────────────────────────────────────
-
 /** Where a browser session's page is after a verb, and what is on it. */
 export interface WireBrowserPage {
   url: string;
@@ -746,8 +744,6 @@ export async function sbBrowserClose(
   return { ok: true, val: { closed: value.closed } };
 }
 
-// ─── Browser secrets ────────────────────────────────────────────────────────
-
 /** One secret as the worker describes it: never a value, never the passphrase. */
 export interface WireSandboxSecret {
   id: string;
@@ -859,8 +855,6 @@ export async function sbSecretRevoke(
   if (!isRecord(value) || !value.revoked) return malformed();
   return { ok: true, val: { id: str(value.id), name: str(value.name) } };
 }
-
-// ─── Code workspaces ────────────────────────────────────────────────────────
 
 /** One workspace as the worker describes it — dates as ISO strings. */
 export interface WireWorkspace {
@@ -1749,8 +1743,6 @@ export async function sbWorkspaceGitDiscard(
   return { ok: true, val: { branch: str(value.branch) } };
 }
 
-// ─── The rest of git ────────────────────────────────────────────────────────
-
 export interface WireLogEntry {
   sha: string;
   shortSha: string;
@@ -2065,8 +2057,6 @@ export async function sbWorkspaceGitSparseCheckout(
   };
 }
 
-// ─── Workspace environment secrets ──────────────────────────────────────────
-
 /** One variable as the worker describes it: the name and when — never the value. */
 export interface WireEnvVariable {
   id: string;
@@ -2144,8 +2134,6 @@ export async function sbEnvDelete(
   if (!isRecord(result.val) || !result.val.deleted) return malformed();
   return { ok: true, val: { name: str(result.val.name) } };
 }
-
-// ─── Code space services ──────────────────────────────────────────────────
 
 export type WireServiceStatus = 'starting' | 'running' | 'stopped' | 'failed' | 'gone';
 
@@ -2343,8 +2331,6 @@ export async function sbServicesTail(
     },
   };
 }
-
-// ─── The organization's image rules ─────────────────────────────────────────
 
 // ─── Previews: a checkout's own server, reached from outside ───────────────
 
@@ -2700,7 +2686,6 @@ export async function sbImageRulesRestore(): Promise<
  * every sandbox_* tool and every batch-pipeline caller phrases the same
  * failure the same way.
  */
-// ─── Scripts over staged files ──────────────────────────────────────────────
 
 export interface WireScriptInput {
   id: string;
@@ -3219,8 +3204,6 @@ export async function sbLspEvents(
   return { ok: true, val: response.body };
 }
 
-// ─── Charts ─────────────────────────────────────────────────────────────────
-
 /** A chart render request as the worker takes it; see @renkei/connector-sandbox's parseChartRequest for the bounds. */
 export interface WireChartRequest {
   source: string;
@@ -3294,7 +3277,6 @@ export async function sbChartStage(
   };
 }
 
-// ── Web crawls (/v1/crawls/*) ─────────────────────────────────────────────
 // One staged sandbox_browser_crawl starts a crawl the worker runs in the
 // background (apps/worker-sandbox/src/crawler.ts); these read it back.
 

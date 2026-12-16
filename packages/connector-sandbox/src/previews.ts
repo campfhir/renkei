@@ -26,8 +26,6 @@
 
 import { SERVICE_NAME_PATTERN } from './services';
 
-// ─── Bounds ─────────────────────────────────────────────────────────────────
-
 /** Previews one space may have up at once. */
 export const PREVIEW_MAX_PER_SUBJECT = 3;
 /** A preview's lifetime since its last request through the proxy (or its start). */
@@ -90,8 +88,6 @@ export interface SandboxPreviewSummary {
   lastUsedAt: Date;
   expiresAt: Date;
 }
-
-// ─── Validators ─────────────────────────────────────────────────────────────
 
 export function validatePreviewName(
   input: unknown
@@ -219,8 +215,6 @@ export function previewPortPool(range: PreviewPortRange = DEFAULT_PREVIEW_PORT_R
   return pool;
 }
 
-// ─── What the process is told ───────────────────────────────────────────────
-
 /** `<PREFIX>_<NAME>` — a name upper-cased, hyphens to underscores. */
 export function envName(prefix: string, name: string): string {
   return `${prefix}_${name.toUpperCase().replace(/-/g, '_')}`;
@@ -261,8 +255,6 @@ export function previewEnvironment(
   }
   return env;
 }
-
-// ─── A preview under its address's path ─────────────────────────────────────
 
 /**
  * The path a port's address is served under, as an app's base path wants
@@ -338,8 +330,6 @@ export function previewNeighbourEnvironment(
   }
   return env;
 }
-
-// ─── Proxy headers ──────────────────────────────────────────────────────────
 
 /**
  * Headers that belong to one connection, not to the message, and so

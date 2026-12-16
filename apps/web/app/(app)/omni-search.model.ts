@@ -64,8 +64,6 @@ export type OmniSpace = Pick<SpaceListItem, 'id' | 'name' | 'repoFullName'>;
 
 export const LIMITS = { pages: 6, places: 6, spaces: 5, artifacts: 5, chats: 8 };
 
-// ── State ───────────────────────────────────────────────────────────────
-
 export interface OmniState {
   query: string;
   open: boolean;
@@ -148,8 +146,6 @@ export function omniReducer(state: OmniState, action: OmniAction): OmniState {
       return { ...state, found: { query: action.query, items: action.items } };
   }
 }
-
-// ── Selectors ───────────────────────────────────────────────────────────
 
 /** The query as it is matched and sent: trimmed, folded, spaces collapsed. */
 export function queryText(state: Pick<OmniState, 'query'>): string {

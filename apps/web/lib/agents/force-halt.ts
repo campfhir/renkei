@@ -3,7 +3,7 @@
  *
  * `cancel_requested_at` (run-cancellation.ts) only reaches a LIVE executor —
  * a run whose worker has genuinely wedged (not crashed, not merely slow)
- * never rereads it. The stuck-run janitor (worker-agents/maintenance.ts)
+ * never rereads it. The stuck-run janitor (apps/worker-agents/src/maintenance.ts)
  * closes an abandoned run automatically, but only once its agent_jobs row is
  * actually gone AND it has sat for two hours; a run whose row is still
  * 'processing' — a stale claim not yet reclaimed, or a reclaim that keeps

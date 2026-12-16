@@ -801,7 +801,7 @@ export async function registerRenkeiTools(
   */
   /*
     Every act tool that has no preview card of its own gets a generated
-    one (generic-preview.ts), so chat can offer previews alone and an act
+    one (act-preview.ts), so chat can offer previews alone and an act
     never reaches a person's systems without a card. Registered once
     every module has run — see the flush at the end.
   */

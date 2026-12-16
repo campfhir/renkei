@@ -680,9 +680,7 @@ export function registerMirthTools(
     maxChars: DEFAULT_MAX_CHARS,
   };
 
-  // -------------------------------------------------------------------
   // Read tools — registered for any connection.
-  // -------------------------------------------------------------------
 
   server.registerTool(
     'mirth_list_instances',
@@ -2046,10 +2044,8 @@ export function registerMirthTools(
   // for the permissions this caller holds somewhere.
   registerOperationTools(server, runtime, granted);
 
-  // -------------------------------------------------------------------
   // Act tools — each behind the permission it names, registered when the
   // caller holds it somewhere and re-checked per instance on every call.
-  // -------------------------------------------------------------------
 
   /** Run one per-channel POST for a bounded list of ids and report per id. */
   const perChannel = async (

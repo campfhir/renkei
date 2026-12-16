@@ -474,8 +474,6 @@ export function acts(item: Pick<LibraryItem, 'via'>): Acts {
   };
 }
 
-// ---- Bulk jobs on the server ----------------------------------------------
-
 type Job = Pick<
   BulkJobView,
   'action' | 'status' | 'spaceId' | 'total' | 'answered' | 'pendingIds' | 'failures' | 'lastError'

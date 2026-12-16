@@ -94,8 +94,6 @@ export function previewHostBase(host: string): string {
   return `https://${host}`;
 }
 
-// ── layout ──────────────────────────────────────────────────────────────────
-
 export interface MemberPreviewRef {
   spaceId: string;
   chatId?: string | null;
@@ -203,8 +201,6 @@ export function safePreviewHostPath(candidate: string | null | undefined): strin
   if (!route || route.kind === 'enter') return null;
   return `${url.pathname}${url.search}`;
 }
-
-// ── signed values ───────────────────────────────────────────────────────────
 
 /** The key previews' tickets and cookies are signed with, from the deployment's encryption key. */
 export function previewSigningKey(tokenEncryptionKey: Buffer): Buffer {

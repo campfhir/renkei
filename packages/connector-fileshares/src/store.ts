@@ -76,9 +76,7 @@ function isDuplicateName(cause: unknown): boolean {
   return isRecord(cause) && cause.code === '23505';
 }
 
-// ---------------------------------------------------------------------------
 // Per-user connections — the caller's own credential + exposure choice.
-// ---------------------------------------------------------------------------
 
 export interface ConnectedShare {
   share: ShareSummary;
@@ -256,9 +254,7 @@ export async function resolveToolExposure(
   return ok(exposure);
 }
 
-// ---------------------------------------------------------------------------
 // Admin accessors — used only behind ROLE_OPERATOR routes.
-// ---------------------------------------------------------------------------
 
 export async function listShares(): Promise<Result<ShareRow[], StoreError>> {
   const rows = await wrapAsync(() => getDataStore().fileShares.list(), 'DB_ERROR' as const);

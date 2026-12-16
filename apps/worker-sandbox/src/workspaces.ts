@@ -240,8 +240,6 @@ export async function ensureCallerDirs(
   await chownIf(home, identity);
 }
 
-// ─── Running things ─────────────────────────────────────────────────────────
-
 /**
  * The system PATH plus the toolchains the sandbox image installs
  * outside it (docker/Dockerfile, target sandbox): Go under /usr/local/go
@@ -711,8 +709,6 @@ export function runGit(input: RunInput, args: string[]): Promise<RunResult> {
   return runProcess(input, 'git', args);
 }
 
-// ─── Clone, commit, push ────────────────────────────────────────────────────
-
 export interface CloneInput {
   storageKey: string;
   identity: ExecIdentity | null;
@@ -953,8 +949,6 @@ export async function removeWorkspace(storageKey: string): Promise<void> {
   }
   await rm(workspaceDir(storageKey), { recursive: true, force: true });
 }
-
-// ─── Files ──────────────────────────────────────────────────────────────────
 
 export class WorkspacePathError extends Error {
   constructor(message: string) {

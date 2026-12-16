@@ -462,8 +462,6 @@ export async function readPbixLayout(bytes: Uint8Array): Promise<ReportLayout | 
   return readPbir(files);
 }
 
-// ——— as text ———
-
 function filterLine(filter: ReportFilter): string {
   const flags = [filter.hidden ? 'hidden' : '', filter.locked ? 'locked' : '']
     .filter(Boolean)

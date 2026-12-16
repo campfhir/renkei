@@ -3,9 +3,6 @@
  * Roles are stored as comma-separated strings in cookies but used as Sets in code.
  */
 
-/**
- * Parse roles from cookie string into a Set.
- */
 export function parseRolesFromCookie(rolesStr: string | undefined): Set<string> {
   if (!rolesStr) return new Set();
   return new Set(

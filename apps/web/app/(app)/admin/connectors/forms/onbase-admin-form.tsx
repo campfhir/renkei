@@ -17,8 +17,6 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
 import { buttonClass } from '@renkei/ui';
 
-/* ----------------------------------------------------------------------- */
-
 /**
  * OnBase Administration — a SEPARATE connector from OnBase above: a
  * different Hyland OAuth client (the Administration API, not the Document

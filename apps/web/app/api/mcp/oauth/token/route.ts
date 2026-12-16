@@ -255,7 +255,6 @@ async function redeemCode(
     const spent = await getDataStore().oauthConsents.takeAuthorizationCode(code, new Date());
     if (!spent) return refuseReplay(code, client_id, authCode.subject);
 
-    // Generate tokens
     const accessToken = generateSecret(32);
     const refreshToken = generateSecret(32);
     const tokenExpiresIn = settings.accessTokenTtlMinutes * 60;

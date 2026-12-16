@@ -362,8 +362,6 @@ export class Grants {
     return { ok: true, token: access.grant.accessToken };
   }
 
-  // ── api: the proxy ─────────────────────────────────────────────────────
-
   async api(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const fail = (type: GrantError, message?: string): void => {
       response.setHeader('x-delegate-error', type);
@@ -620,8 +618,6 @@ export class Grants {
       response.destroy();
     }
   }
-
-  // ── oauth/exchange, grant/commit ───────────────────────────────────────
 
   async exchange(body: Record<string, unknown>, response: ServerResponse): Promise<void> {
     const provider = str(body.provider);
@@ -1103,8 +1099,6 @@ export class Grants {
     }
     sendJson(response, 200, { ok: true });
   }
-
-  // ── pending exchanges ──────────────────────────────────────────────────
 
   private takePending(handle: string, provider: string, consume: boolean): Pending | null {
     this.sweepPending();

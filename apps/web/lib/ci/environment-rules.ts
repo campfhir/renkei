@@ -159,7 +159,6 @@ export function environmentOfBranch(
   return list.find((e) => e.branches.includes(branch)) ?? null;
 }
 
-/** Every branch assigned to any environment. */
 export function assignedBranches(list: readonly SpaceEnvironment[]): string[] {
   return list.flatMap((e) => e.branches);
 }

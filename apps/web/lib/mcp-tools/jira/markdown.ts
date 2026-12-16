@@ -121,8 +121,6 @@ export function isBlankMarkdown(markdown: string): boolean {
   return markdown.trim().length === 0;
 }
 
-// ------------------------------------------------------------------ escapes
-
 function maskEscapes(source: string): string {
   return source.replace(/\\(.)/g, (match, char: string) => {
     const index = ESCAPABLE.indexOf(char);
@@ -133,8 +131,6 @@ function maskEscapes(source: string): string {
 function unmaskEscapes(text: string): string {
   return text.replace(MASKED, (char) => ESCAPABLE[char.charCodeAt(0) - PRIVATE_USE_BASE] ?? char);
 }
-
-// ------------------------------------------------------------------- blocks
 
 function parseBlocks(lines: readonly string[]): AdfNode[] {
   const nodes: AdfNode[] = [];
@@ -376,8 +372,6 @@ function parseList(lines: readonly string[]): AdfNode {
   };
 }
 
-// ------------------------------------------------------------------- inline
-
 interface InlinePattern {
   regex: RegExp;
   /** Builds the mark added to everything inside the match. */
@@ -479,8 +473,6 @@ function textNode(text: string, marks: readonly AdfMark[]): AdfNode[] {
   return [{ type: 'text', text: restored, ...(marks.length === 0 ? {} : { marks: [...marks] }) }];
 }
 
-// ------------------------------------------------------------------ images
-
 /**
  * Puts each image where ADF can hold it. An image the resolver knows becomes
  * a block-level `mediaSingle` — the only way Confluence draws a picture
@@ -546,8 +538,6 @@ function imageAsLink(node: AdfNode): AdfNode[] {
   if (text === '') return [];
   return [{ type: 'text', text, marks: [{ type: 'link', attrs: { href: src } }] }];
 }
-
-// ---------------------------------------------------------------- mentions
 
 /**
  * Post-process ADF nodes to convert [~accountId] patterns to mention nodes.

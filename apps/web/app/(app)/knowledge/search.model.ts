@@ -258,8 +258,6 @@ const RELEVANCE: Record<KnowledgeSearchHit['relevance'], string> = {
   weak: 'Weak match',
 };
 
-// ——— documents ———
-
 /** One document, with every passage of it that matched. */
 export interface DocumentGroup {
   key: string;

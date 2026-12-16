@@ -2,6 +2,21 @@ import js from '@eslint/js';
 import tseslint from 'typescript-eslint';
 import safeFunctions from '@campfhir/safe-functions';
 import logTemplateFields from './scripts/eslint-rules/log-template-fields.js';
+import commentTags from './scripts/eslint-rules/comment-tags.js';
+import { readFileSync } from 'node:fs';
+
+// How many untagged comments each file had when `renkei/comment-tags` was
+// turned on; a file may keep that many and no more. Lowered by
+// `pnpm comment-tags:baseline`, which reads every file with none allowed.
+const untaggedComments =
+  process.env.COMMENT_TAGS_BASELINE === 'none'
+    ? {}
+    : JSON.parse(
+        readFileSync(
+          new URL('./scripts/eslint-rules/comment-tags-baseline.json', import.meta.url),
+          'utf8'
+        )
+      );
 
 export default [
   {
@@ -93,7 +108,7 @@ export default [
       ...safeFunctions.configs.recommended.plugins,
       // Local rules live in scripts/eslint-rules. See that file for why a
       // type cannot catch what this one catches.
-      renkei: { rules: { 'log-template-fields': logTemplateFields } },
+      renkei: { rules: { 'log-template-fields': logTemplateFields, 'comment-tags': commentTags } },
     },
     rules: {
       // `application`, `version` and `commit` are handed to createLogger as
@@ -103,6 +118,9 @@ export default [
         'error',
         { globalAttributes: ['application', 'version', 'commit'] },
       ],
+      // A comment starts with what kind of comment it is (`why:`,
+      // `invariant:`, `security:`, `vendor:`, `example:`, `todo:`).
+      'renkei/comment-tags': ['error', { baseline: untaggedComments }],
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-assertions': [
         'error',

@@ -303,8 +303,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Create (with preview) ————————————————————————————————————————
-
   const createHandler = async (args: Record<string, any>) => {
     const workspace = str(args.workspace);
     const repoSlug = str(args.repoSlug);
@@ -567,8 +565,6 @@ export async function registerPullRequestTools(
       };
     }
   );
-
-  // ——— Merge (with preview) ————————————————————————————————————————
 
   const mergeSchema = z.object({
     workspace: workspaceArg,

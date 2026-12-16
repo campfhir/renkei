@@ -58,8 +58,6 @@ export function sourceName(source: ImportSource): string {
   return SOURCE_NAMES[source];
 }
 
-// ── Text helpers ────────────────────────────────────────────────────────
-
 /** Unix seconds (ChatGPT) or an ISO string, as ISO; null when neither. */
 function isoOf(value: unknown): string | null {
   if (typeof value === 'number' && Number.isFinite(value) && value > 0) {
@@ -261,8 +259,6 @@ function profileMemorySection(text: string): string | null {
   return end < 0 ? body : body.slice(0, end);
 }
 
-// ── Chats ───────────────────────────────────────────────────────────────
-
 /** Alternating roles, no empty messages, each within the length limit, at most the per-chat cap. */
 export function normalizeMessages(messages: ImportedMessage[]): {
   messages: ImportedMessage[];
@@ -300,8 +296,6 @@ interface ChatDraft {
   createdAt: string | null;
   messages: ImportedMessage[];
 }
-
-// ChatGPT ─────────────
 
 function isChatGptConversations(value: unknown): value is unknown[] {
   return Array.isArray(value) && value.some((item) => isRecord(item) && isRecord(item.mapping));
@@ -357,8 +351,6 @@ function chatGptChats(conversations: unknown[]): ChatDraft[] {
     };
   });
 }
-
-// Claude ──────────────
 
 function isClaudeConversations(value: unknown): value is unknown[] {
   return (
@@ -461,8 +453,6 @@ function geminiChats(items: unknown[]): ChatDraft[] {
   });
 }
 
-// Renkei ──────────────
-
 function isRenkeiMemory(name: string, value: unknown): value is Record<string, unknown> {
   return /(^|\/)memory\.json$/.test(name) && isRecord(value) && Array.isArray(value.entries);
 }
@@ -502,8 +492,6 @@ function renkeiChat(chat: Record<string, unknown>): ChatDraft {
     });
   return { title: chat.title, createdAt: isoOf(chat.createdAt), messages };
 }
-
-// ── The plan ────────────────────────────────────────────────────────────
 
 function parseJson(text: string): { ok: true; value: unknown } | { ok: false } {
   try {

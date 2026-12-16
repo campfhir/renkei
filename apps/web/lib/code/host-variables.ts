@@ -144,8 +144,6 @@ const shown = (variables: readonly PipelineVariable[]): HostVariable[] =>
 
 const sameName = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
-// ——— Bitbucket ———
-
 async function bitbucketEnvironment(
   auth: BitbucketAuth,
   base: string,
@@ -295,8 +293,6 @@ export async function applyBitbucketVariables(
   }
   return { ok: true, applied, created };
 }
-
-// ——— GitHub ———
 
 type Repo = { owner: string; repo: string };
 

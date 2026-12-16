@@ -280,7 +280,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
   }
 
   const handlers: Record<string, Handler> = {
-    // ── the person's keys ──────────────────────────────────────────────────
     'keys/instances': async (_body, response) => {
       const instances = await liveInstances();
       const signer = (await deps.signer) ?? null;
@@ -358,7 +357,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, await enrollmentCensus());
     },
 
-    // ── the organization's key ─────────────────────────────────────────────
     'org-key/join': async (body, response) => {
       const subject = str(body.subject);
       if (!subject) return sendError(response, 'bad_request');
@@ -375,7 +373,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, await organizationKeyStatus());
     },
 
-    // ── resource keys ──────────────────────────────────────────────────────
     'resource-key/ensure': async (body, response) => {
       const ref = refOf(body);
       const ownerSubject = str(body.ownerSubject);
@@ -476,7 +473,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, { holders: await listResourceKeyHolders(ref) });
     },
 
-    // ── person-only values ─────────────────────────────────────────────────
     'user-sealed/seal': async (body, response) => {
       const subject = str(body.subject);
       const values = strings(body.values);
@@ -510,7 +506,6 @@ export function createDelegateServer(deps: DelegateServerDeps): Server {
       sendJson(response, 200, { opened });
     },
 
-    // ── maintenance ────────────────────────────────────────────────────────
     'maintenance/prune-orphan-keys': async (_body, response) => {
       sendJson(response, 200, { pruned: await pruneOrphanResourceKeys() });
     },

@@ -35,7 +35,6 @@ import {
   type ServerProduct,
 } from '@/lib/connectors/instance-keys';
 
-// ---------------------------------------------------------------------------
 // Scope ceilings
 
 /** The org's stored scopes string for a connector, from its non-secret settings. */
@@ -49,9 +48,6 @@ export function storedScopes(settings: unknown): string | null {
 export function ceilingFrom(settings: unknown, fallback: string): string[] {
   return (storedScopes(settings) ?? fallback).split(/\s+/);
 }
-
-// ---------------------------------------------------------------------------
-// The catalog
 
 /** What the page knows about the person's catalog (lib/connectors/user-catalog.ts). */
 export interface PageCatalog<Entry extends { capabilityKey: string }> {
@@ -151,7 +147,6 @@ export function removableProducts(
     .map((key) => ({ capabilityKey: key, label: labelOf(key) }));
 }
 
-// ---------------------------------------------------------------------------
 // What each card hosts
 
 /** The Microsoft 365 card's panels on the page, in the card's order. */
@@ -183,7 +178,6 @@ export function webexAllSpaces(grant: { metadata: unknown } | undefined): boolea
   return isRecord(grant?.metadata) && grant.metadata.allSpaces === true;
 }
 
-// ---------------------------------------------------------------------------
 // The cards, their order, and "Needs setup"
 
 /** Everything the card list turns on, as the page read it. */

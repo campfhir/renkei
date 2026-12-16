@@ -51,8 +51,6 @@ import {
   type ChartValue,
 } from './chart.model';
 
-// ── Colour ───────────────────────────────────────────────────────────────
-
 interface SeriesColour {
   fill: string;
   stroke: string;
@@ -127,8 +125,6 @@ const GRID = 'stroke-gray-200 dark:stroke-gray-800';
 const BASELINE = 'stroke-gray-300 dark:stroke-gray-700';
 const AXIS_TEXT = 'fill-gray-500 text-[11px] tabular-nums dark:fill-gray-400';
 const QUIET_TEXT = 'text-gray-500 dark:text-gray-400';
-
-// ── Shared pieces ────────────────────────────────────────────────────────
 
 /** One mark a person picked: a category, and the series when the mark is one series' own. */
 export interface ChartPick {
@@ -356,8 +352,6 @@ function onEnter(event: KeyboardEvent, act: () => void): void {
   act();
 }
 
-// ── Columns ──────────────────────────────────────────────────────────────
-
 /** A bar's outline: square where it stands on the zero line, rounded at its free end. */
 function barPath(mark: BarMark): string {
   const { x, y, width, height } = mark;
@@ -469,8 +463,6 @@ export function BarChart({
     </div>
   );
 }
-
-// ── Lines ────────────────────────────────────────────────────────────────
 
 export interface LineChartProps extends ChartProps {
   /** A wash of each series' colour under its line. */
@@ -641,8 +633,6 @@ export function LineChart({
   );
 }
 
-// ── Horizontal bars ──────────────────────────────────────────────────────
-
 /**
  * A row per category: its name, a bar per series and the number. For
  * names too long to sit under a column, and for ranking parts of a whole.
@@ -714,8 +704,6 @@ export function HorizontalBarChart({ data, onPick, picked, className }: ChartPro
     </div>
   );
 }
-
-// ── One whole, split into parts ──────────────────────────────────────────
 
 export interface ShareBarProps {
   parts: readonly { name: string; value: ChartValue }[];
@@ -870,8 +858,6 @@ export function DonutChart({
     </div>
   );
 }
-
-// ── Headline numbers ─────────────────────────────────────────────────────
 
 export interface SparklineProps {
   values: readonly ChartValue[];

@@ -440,7 +440,6 @@ export async function registerZoomTools(
     }
   );
 
-  // ——— Interactive preview (MCP Apps) ————————————————————————————————
   // Zoom-side nothing is created at preview time; the card holds the
   // normalized request and its Create button runs the confirm tool below.
 

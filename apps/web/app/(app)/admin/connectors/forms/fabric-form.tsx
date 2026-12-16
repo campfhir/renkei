@@ -25,8 +25,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 const SPEC: AppRegistrationSpec = {
   options: FABRIC_SCOPE_OPTIONS,
   alwaysScopes: FABRIC_REQUIRED_SCOPES,

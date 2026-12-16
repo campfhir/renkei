@@ -161,7 +161,6 @@ export interface ChatTurnEngineStore {
    * row locked for the check and the insert); null when one is.
    */
   insertMessageWhenIdle(message: ChatMessageInsert): Promise<InsertedChatMessage | null>;
-  /** One message of one chat, or null. */
   getMessage(chatId: string, messageId: string): Promise<ChatMessageRecord | null>;
   /** Change one message, bumping `updatedAt`. */
   updateMessage(messageId: string, patch: ChatMessagePatch): Promise<void>;

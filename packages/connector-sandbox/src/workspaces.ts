@@ -18,8 +18,6 @@
 
 import { createHash } from 'node:crypto';
 
-// ─── Bounds ─────────────────────────────────────────────────────────────────
-
 /** Workspaces one (tenantId, subject) may hold at once. */
 export const WORKSPACE_MAX_PER_SUBJECT = 3;
 
@@ -80,8 +78,6 @@ export const COMMIT_MESSAGE_MAX_CHARS = 4_000;
 
 export const PATH_MAX_CHARS = 1_024;
 export const GIT_REF_MAX_CHARS = 200;
-
-// ─── Environment secrets ────────────────────────────────────────────────────
 
 export const ENV_NAME_PATTERN = /^[A-Z_][A-Z0-9_]{0,63}$/;
 export const ENV_VALUE_MAX_CHARS = 8_192;
@@ -155,8 +151,6 @@ export function validateEnvValue(
   if (input.includes('\0')) return { ok: false, message: 'A value cannot contain a null byte.' };
   return { ok: true, value: input };
 }
-
-// ─── Workspaces ─────────────────────────────────────────────────────────────
 
 export type WorkspaceStatus = 'cloning' | 'ready' | 'failed';
 
@@ -309,8 +303,6 @@ export function clipOutput(text: string, maxChars: number): { text: string; clip
     clipped: true,
   };
 }
-
-// ─── Identity on disk ───────────────────────────────────────────────────────
 
 /** Where per-caller uids start; nothing on a stock image lives up there. */
 export const EXEC_UID_BASE = 100_000;

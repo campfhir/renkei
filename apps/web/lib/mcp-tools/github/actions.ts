@@ -169,7 +169,6 @@ export async function registerActionsTools(
     }
   );
 
-  // ——— Trigger (with preview) ———————————————————————————————————————
 
   const triggerSchema = z.object({
     owner: ownerArg,

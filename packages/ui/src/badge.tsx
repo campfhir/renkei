@@ -96,8 +96,6 @@ export function Badge({
   return <span className={cx(badgeClass(tone, variant, size), className)} {...rest} />;
 }
 
-// ——— a count ———
-
 export type CountTone = 'blue' | 'amber' | 'neutral';
 
 const COUNT: Record<CountTone, string> = {
@@ -118,8 +116,6 @@ export interface CountProps extends HTMLAttributes<HTMLSpanElement> {
 export function Count({ tone = 'blue', className, ...rest }: CountProps) {
   return <span className={cx(countClass(tone), className)} {...rest} />;
 }
-
-// ——— a chip ———
 
 /** A pill that is pressed: a filter, a suggestion, "show more". On a <button> or a link. */
 export function chipClass(): string {

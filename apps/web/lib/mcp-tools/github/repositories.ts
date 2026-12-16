@@ -598,7 +598,6 @@ export async function registerRepositoryTools(
     }
   );
 
-  // ——— Writes ————————————————————————————————————————————————————————
 
   server.registerTool(
     'github_create_branch',

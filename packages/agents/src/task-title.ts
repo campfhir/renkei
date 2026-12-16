@@ -77,7 +77,7 @@ export interface TaskTitleInput {
  *   - asked in a chat: the first line of what was asked (`message`,
  *     apps/web/lib/chat/agent-asks.ts);
  *   - handed over by another agent outside a chat: the first line of the
- *     task it was handed (`task`, worker-agents/teammates.ts). An agent
+ *     task it was handed (`task`, apps/worker-agents/src/teammates.ts). An agent
  *     chained after another gets only the finished agent's summary, which
  *     names the other task, not this one: null;
  *   - an event: the email's subject or the meeting's topic, else a

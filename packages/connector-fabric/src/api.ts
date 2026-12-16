@@ -270,8 +270,6 @@ export async function pollOperation(
   };
 }
 
-// ——— definitions ———
-
 /** Total decoded size a definition may have before it is refused, in bytes. */
 export const MAX_DEFINITION_BYTES = 4 * 1024 * 1024;
 

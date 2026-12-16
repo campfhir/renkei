@@ -619,8 +619,6 @@ export function rowView(row: ModelRow): RowView {
   };
 }
 
-// ── Removing a model ────────────────────────────────────────────────────
-
 const counted = (n: number, noun: string) => `${n} ${noun}${n === 1 ? '' : 's'}`;
 
 const listOf = (parts: string[]) =>

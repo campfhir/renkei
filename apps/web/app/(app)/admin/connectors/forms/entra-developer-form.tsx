@@ -28,8 +28,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 const SPEC: AppRegistrationSpec = {
   options: ENTRA_DEVELOPER_SCOPE_OPTIONS,
   alwaysScopes: ENTRA_DEVELOPER_REQUIRED_SCOPES,

@@ -313,8 +313,6 @@ export function handwrittenFiles(
   return onBranch.filter((name) => !(name === own && asWritten));
 }
 
-// ——— the page ———
-
 export async function builderPage(
   caller: Caller,
   space: CodeRepoSpace,
@@ -375,8 +373,6 @@ export async function savePipeline(
     await getDataStore().ciPipelines.setRepoKey(space.id, space.repo.fullName.toLowerCase());
   }
 }
-
-// ——— the pull request ———
 
 /** The pull request's title and description: what deploys where once it merges. */
 export function pullRequestText(

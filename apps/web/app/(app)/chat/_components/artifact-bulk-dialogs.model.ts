@@ -23,8 +23,6 @@ type Item = Pick<LibraryItem, 'id' | 'filename' | 'via' | 'spaces'>;
 
 const plural = (count: number) => (count === 1 ? 'file' : 'files');
 
-// ---- Add to a space ----------------------------------------------------
-
 export interface BulkAddState {
   spaceId: string;
   mode: 'always' | 'on_demand';
@@ -95,8 +93,6 @@ export function bulkAddView<I extends Item>(
 export function bulkAddTitle(count: number): string {
   return `Add ${count} ${plural(count)} to a space`;
 }
-
-// ---- Delete --------------------------------------------------------------
 
 export interface BulkDeleteState {
   /** By file id, for the owned files; null until every one has answered. */

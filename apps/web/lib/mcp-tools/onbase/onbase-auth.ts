@@ -146,16 +146,12 @@ function makeDeniedAuth(spec: OnBaseConnectorSpec) {
   };
 }
 
-/* ---------------------------- Document API ---------------------------- */
-
 export const ONBASE_LABEL = 'OnBase';
 
 const DOCUMENT_SPEC: OnBaseConnectorSpec = { connector: ONBASE, label: ONBASE_LABEL };
 
 export const oauthOnbaseAuth = makeOauthAuth(DOCUMENT_SPEC);
 export const deniedOnbaseAuth = makeDeniedAuth(DOCUMENT_SPEC);
-
-/* -------------------------- Administration API -------------------------- */
 
 const ADMIN_SPEC: OnBaseConnectorSpec = { connector: ONBASE_ADMIN, label: 'OnBase Administration' };
 

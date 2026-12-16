@@ -5,7 +5,7 @@
  *
  * A run is stuck when it has been queued or running longer than
  * STUCK_AFTER_MS — the stuck-run janitor's horizon
- * (worker-agents/maintenance.ts): a healthy run has started and finished
+ * (apps/worker-agents/src/maintenance.ts): a healthy run has started and finished
  * well inside it. Waiting runs are never stuck; they wait on a person, and
  * their own deadline ends them. The clock starts at the run's latest
  * resume when there was one, so a run picked back up today is not stuck

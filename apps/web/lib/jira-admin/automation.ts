@@ -57,8 +57,6 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-// ---- the rules as they are ---------------------------------------------------
-
 export interface RuleSummary {
   uuid: string;
   name: string;

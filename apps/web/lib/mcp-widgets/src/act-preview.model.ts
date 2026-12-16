@@ -13,9 +13,7 @@ import type { DoneState } from './ui';
 
 const str = (value: unknown): string => (typeof value === 'string' ? value : '');
 
-/* ------------------------------------------------------------------ */
 /* Reading the payload                                                  */
-/* ------------------------------------------------------------------ */
 
 /** The card, if this is one; a result from an older server or an error is not. */
 export function readCard(value: unknown): ActCard | null {
@@ -60,9 +58,7 @@ export function confirmLabel(card: Pick<ActCard, 'confirmLabel' | 'verb'>): stri
   return str(card.confirmLabel) || str(card.verb) || 'Confirm';
 }
 
-/* ------------------------------------------------------------------ */
 /* Words: read-only or a box                                            */
-/* ------------------------------------------------------------------ */
 
 /** How a block of words on the card is drawn. */
 export type WordsView =
@@ -104,9 +100,7 @@ export function wordsView(
   };
 }
 
-/* ------------------------------------------------------------------ */
 /* Confirm and cancel                                                   */
-/* ------------------------------------------------------------------ */
 
 /**
  * The `_confirm` twin's arguments: the model's proposal with each box the
@@ -171,9 +165,7 @@ export function cancelDecision(card: Pick<ActCard, 'title'>): Decision {
   };
 }
 
-/* ------------------------------------------------------------------ */
 /* When                                                                 */
-/* ------------------------------------------------------------------ */
 
 const WHEN = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/;
 

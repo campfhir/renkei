@@ -5,7 +5,7 @@
  * or made required or read only there; sections added, renamed or removed;
  * related lists added or removed; and which profiles see the layout. A
  * layout deploys whole, so a proposal carries the live layout with only its
- * changes merged in (layout-plan.ts), and applying it is refused if anyone
+ * changes merged in (mergeLayoutChanges, @renkei/connector-salesforce), and applying it is refused if anyone
  * edited the layout since it was read. Which profile sees it deploys as a
  * Profile file holding only that assignment, which Salesforce overlays.
  */

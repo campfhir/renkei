@@ -49,8 +49,7 @@ export interface HeaderRule {
  * in place of the global deny.
  */
 export const FRAMED_ROUTES = [
-  // The MCP widget card's HTML (app/(app)/chat/_components/widget-card.tsx,
-  // app/(app)/approval-widget-card.tsx).
+  // The MCP widget card's HTML (app/(app)/chat/_components/widget-card.tsx).
   '/api/chat/widgets',
   // A chat mockup's document (app/(app)/chat/_components/mockup-viewer.tsx).
   '/api/chat/chats/:chatId/mockups/:toolUseId',

@@ -26,8 +26,6 @@
  * and what the server answered.
  */
 
-/* ───────────────────────── What a card says ───────────────────────── */
-
 export type CardStatus = 'off' | 'waiting' | 'working' | 'free';
 
 /** What a bot has live right now, as the overview counted it. */
@@ -94,8 +92,6 @@ export const MESSAGE_OFF_REASON = 'This bot is off. Turn it on to message it.';
 /** The same, on a bot that is someone else's to turn on. */
 export const MESSAGE_OFF_ASKER_REASON = 'This bot is off. Its owner can turn it on.';
 
-/* ───────────────────────── What a card offers ───────────────────────── */
-
 export type MenuAction = 'start' | 'edit' | 'toggle' | 'delete';
 
 export interface MenuEntry {
@@ -110,7 +106,6 @@ export interface CardBot {
   shared: boolean;
   /** Shared so the viewer can ask it, and no more: nothing of it is theirs to start, edit or switch. */
   askOnly?: boolean;
-  /** The kind of each of its watches. */
   watchKinds: readonly string[];
 }
 
@@ -130,8 +125,6 @@ export function menuEntries(bot: CardBot): MenuEntry[] {
   ];
   return entries.filter((entry): entry is MenuEntry => entry !== null);
 }
-
-/* ───────────────────────── What the list does ───────────────────────── */
 
 /** How starting a task was answered (lib/agents/invoke-client.ts). */
 export type StartAnswer =

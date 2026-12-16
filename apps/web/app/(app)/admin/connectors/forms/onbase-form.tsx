@@ -16,8 +16,6 @@ import { reportFetchFailure } from '@/lib/fetch-json';
 import { clientLogger } from '@/lib/client-logger';
 import { buttonClass } from '@renkei/ui';
 
-/* ----------------------------------------------------------------------- */
-
 export interface OnBaseConfig {
   configured: boolean;
   enabled: boolean;

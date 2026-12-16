@@ -75,7 +75,7 @@ const PREVIEW_SUFFIX = '_preview';
  *   where to go instead.
  *
  * An act tool with no preview in the catalog (a platform-internal one —
- * generic-preview.ts's PREVIEW_EXEMPT_CONNECTORS) is left as it is.
+ * act-preview.ts's PREVIEW_EXEMPT_CONNECTORS) is left as it is.
  */
 export interface PreviewRouting {
   hidden: ReadonlySet<string>;

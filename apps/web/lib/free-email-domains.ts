@@ -16,7 +16,6 @@ const FREE_EMAIL_DOMAINS = new Set([
   // Google
   'gmail.com',
   'googlemail.com',
-  // Yahoo
   'yahoo.com',
   'yahoo.co.uk',
   'yahoo.ca',

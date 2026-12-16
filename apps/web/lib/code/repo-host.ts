@@ -96,7 +96,7 @@ export interface RepoHostAdapter {
 /**
  * The adapter for one space's host, given the caller's own identity.
  * `provider` is `spaces.repo_provider`, which the space-creation
- * route (api/tenant/[tenantId]/code/spaces/route.ts) writes as the
+ * route (app/api/code/spaces/route.ts) writes as the
  * provider-grants constant itself — GITHUB ('github') or
  * ATLASSIAN_BITBUCKET ('atlassian-bitbucket'), never the bare word
  * 'bitbucket'. Matching against a literal 'bitbucket' here made every

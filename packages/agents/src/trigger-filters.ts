@@ -467,9 +467,7 @@ export function isEmptyMatch(fields: TriggerFilterField[], match: unknown): bool
   return fields.every((field) => constraintOf(field, match).length === 0);
 }
 
-/* ------------------------------------------------------------------ */
 /* Shared field shapes                                                 */
-/* ------------------------------------------------------------------ */
 
 /**
  * Loose on purpose. This gate exists to catch a typo'd address, not to

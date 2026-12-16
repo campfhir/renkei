@@ -297,8 +297,6 @@ export function doneWhenFrom(typed: string, before: readonly DoneWhenItem[]): Do
   }));
 }
 
-// ——— bots ———
-
 /** Whether this person may bring a bot of theirs in: anyone who does work on the project. */
 export const mayBringBot = (project: ProjectView, me: string): boolean =>
   bringBotRefusal(project.myRole, me, { ownerSubject: me }) === null;
@@ -350,8 +348,6 @@ export function helperOffers(
     askRefusal: askBotRefusal(me, deliverable, project.bots),
   };
 }
-
-// ——— the charter ———
 
 export interface CharterOffers {
   /** Start a version: "Write the charter" for the first, "Suggest a change" after; null when not offered. */

@@ -190,8 +190,6 @@ export async function registerPipelineTools(
     }
   );
 
-  // ——— Trigger (with preview) ———————————————————————————————————————
-
   const triggerSchema = z.object({
     workspace: workspaceArg,
     repoSlug: repoArg,

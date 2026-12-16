@@ -325,8 +325,6 @@ export function newBotReducer(state: NewBotState, action: NewBotAction): NewBotS
   }
 }
 
-// ---------------------------------------------------------------- selectors
-
 /** "Add to my team" is on once the bot has a name and a job, and no press is on its way. */
 export function canSubmit(state: NewBotState): boolean {
   return state.phase === 'editing' && state.name.trim() !== '' && state.job.trim() !== '';

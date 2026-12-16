@@ -162,7 +162,6 @@ export function voiceModeReducer(state: VoiceModeState, action: VoiceModeAction)
   }
 }
 
-/* --------------------------------------------------------------------- */
 /* What the assistant is doing                                           */
 
 /** The last sentence of what the model said, for the line under the wave. */
@@ -235,7 +234,6 @@ export function decisionNarration(decision: ToolPermissionDecision): string {
 
 export const ASK_AGAIN = 'Say allow, always allow, or deny.';
 
-/* --------------------------------------------------------------------- */
 /* Utterances                                                            */
 
 /**
@@ -322,7 +320,6 @@ export function correctionFor(input: {
   return { kind: 'correct', locale: input.detectedIn, text: words };
 }
 
-/* --------------------------------------------------------------------- */
 /* The screen                                                            */
 
 /** What is happening right now, from the state and what the thread and speaker are doing. */
@@ -415,7 +412,6 @@ export function hintOf(input: {
     : 'Say something. Pause when you are done, and the reply is read to you. A few words over it interrupt it; while it is still being worked out, what you say waits its turn.';
 }
 
-/* --------------------------------------------------------------------- */
 /* The microphone                                                        */
 
 /**

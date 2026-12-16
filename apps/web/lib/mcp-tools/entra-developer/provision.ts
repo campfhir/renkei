@@ -159,9 +159,7 @@ export async function registerProvisionTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // -------------------------------------------------------------------
   // Create an app registration (and, by default, its enterprise application).
-  // -------------------------------------------------------------------
 
   const createSchema = z.object({
     displayName: z.string().min(1).max(120).describe('The application’s display name.'),
@@ -348,9 +346,7 @@ export async function registerProvisionTools(
     createApplication
   );
 
-  // -------------------------------------------------------------------
   // Update an app registration: name, redirect URIs, identifier URIs.
-  // -------------------------------------------------------------------
 
   const updateSchema = z.object({
     application: applicationRefField,
@@ -500,9 +496,7 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Give an existing registration its enterprise application.
-  // -------------------------------------------------------------------
 
   const enterpriseSchema = z.object({ application: applicationRefField });
 
@@ -585,9 +579,7 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Add app roles.
-  // -------------------------------------------------------------------
 
   const addRolesSchema = z.object({
     application: applicationRefField,
@@ -699,9 +691,7 @@ export async function registerProvisionTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Remove an app role (disable, then drop).
-  // -------------------------------------------------------------------
 
   const removeRoleSchema = z.object({
     application: applicationRefField,

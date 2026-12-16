@@ -70,9 +70,7 @@ function isDuplicateName(cause: unknown): boolean {
   return isRecord(cause) && cause.code === '23505';
 }
 
-// ---------------------------------------------------------------------------
 // Per-user connections — the caller's own credential + exposure choice.
-// ---------------------------------------------------------------------------
 
 export interface ConnectedInstance {
   instance: MirthInstanceSummary;
@@ -242,9 +240,7 @@ export async function resolveToolExposure(
   return ok({ connected: rows.val.length > 0, permissions: normalizePermissions(granted) });
 }
 
-// ---------------------------------------------------------------------------
 // Admin accessors — used only behind ROLE_OPERATOR routes.
-// ---------------------------------------------------------------------------
 
 export async function listInstances(): Promise<Result<InstanceRow[], StoreError>> {
   const rows = await wrapAsync(() => getDataStore().mirthInstances.list(), 'DB_ERROR' as const);

@@ -129,7 +129,6 @@ export function moreOffers(items: readonly CatalogItem[]): CatalogItem[] {
   return items.filter((item) => isOffer(item) && !starters.has(item.entry.capabilityKey));
 }
 
-// ---------------------------------------------------------------------------
 // The section on screen
 
 export interface OffersState {

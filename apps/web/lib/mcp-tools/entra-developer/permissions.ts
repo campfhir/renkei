@@ -258,9 +258,7 @@ export async function registerPermissionTools(
   context: MCPToolContext,
   auth: EntraAuth
 ): Promise<void> {
-  // -------------------------------------------------------------------
   // What a resource API offers.
-  // -------------------------------------------------------------------
 
   server.registerTool(
     'entra_search_api_permissions',
@@ -324,9 +322,7 @@ export async function registerPermissionTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // What an app requests.
-  // -------------------------------------------------------------------
 
   server.registerTool(
     'entra_list_api_permissions',
@@ -686,9 +682,7 @@ export async function registerPermissionTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // What an app exposes: delegated scopes.
-  // -------------------------------------------------------------------
 
   const scopeSchema = z.object({
     application: applicationRefField,

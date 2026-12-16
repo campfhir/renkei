@@ -35,8 +35,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 export function AtlassianForm({ origin }: { origin: string | null }) {
   return (
     <AtlassianAppForm

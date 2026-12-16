@@ -13,8 +13,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 interface MistralOcrConfig {
   configured: boolean;
   enabled: boolean;

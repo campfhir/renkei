@@ -236,7 +236,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Create (with preview) ————————————————————————————————————————
 
   const createHandler = async (args: Record<string, any>) => {
     const owner = str(args.owner);
@@ -481,7 +480,6 @@ export async function registerPullRequestTools(
     }
   );
 
-  // ——— Merge (with preview) ————————————————————————————————————————
 
   const mergeSchema = z.object({
     owner: ownerArg,

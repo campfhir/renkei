@@ -1119,8 +1119,6 @@ export function registerProjectTools(server: McpServer, context: MCPToolContext)
       )
   );
 
-  // ——— files ———
-
   server.registerTool(
     'project_file_read',
     {

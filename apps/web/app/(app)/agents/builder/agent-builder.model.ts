@@ -433,8 +433,6 @@ export function builderReducer(state: BuilderState, action: BuilderAction): Buil
   }
 }
 
-// ---------------------------------------------------------------- selectors
-
 /** The agent as the shared validator and the server read it. */
 export function agentDraftOf(state: BuilderState): AgentDraft {
   return {

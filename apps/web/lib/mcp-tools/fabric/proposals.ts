@@ -117,9 +117,7 @@ export async function registerProposalTools(
 ): Promise<void> {
   const caller = () => ({ subject: context.subject ?? '', origin: context.origin ?? '' });
 
-  // -------------------------------------------------------------------
   // Notebooks and pipelines, new or changed.
-  // -------------------------------------------------------------------
 
   const itemInput = z.object({
     type: itemTypeField,
@@ -270,9 +268,7 @@ export async function registerProposalTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Items as they are in a workspace, brought into the repository.
-  // -------------------------------------------------------------------
 
   const exportRef = z.object({
     type: itemTypeField,
@@ -484,9 +480,7 @@ export async function registerProposalTools(
     }
   );
 
-  // -------------------------------------------------------------------
   // Workspaces: each environment's, in the pipeline.
-  // -------------------------------------------------------------------
 
   const environmentInput = z.object({
     name: z

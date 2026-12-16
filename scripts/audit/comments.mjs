@@ -5,12 +5,18 @@
  *   node scripts/audit/comments.mjs                    # comments.md: how much, and where
  *   node scripts/audit/comments.mjs --strip <dir>      # rewrite a checkout at <dir> with none
  *   node scripts/audit/comments.mjs --sample <n>       # documented.json: n documented functions
+ *   node scripts/audit/comments.mjs --prune            # delete what says nothing, in place
  *
  * `--strip` is for reading the code as code: point it at a git worktree,
  * never at the checkout you work in. It removes every comment from the
  * TypeScript there (tests included) and deletes the prose beside it
  * (Markdown, docs/, the changelog), so what is left says only what the
  * code says.
+ *
+ * `--prune` rewrites this checkout, and only where no judgement is needed:
+ * a comment that repeats the line under it, a divider drawn in dashes, and
+ * a path to a file that has moved (rewritten to where the file is now).
+ * Migrations and the cleaner library's pasteable scripts are left alone.
  *
  * `--sample` picks documented functions the same way every run, spread
  * across packages, and writes each with its comment: the list to hold a
@@ -31,6 +37,8 @@ const flag = (name) => {
 const OUT = path.resolve(flag('--out') ?? path.join(ROOT, 'scripts/audit/out'));
 const stripInto = flag('--strip');
 const sampleSize = Number(flag('--sample') ?? 0);
+const prune = process.argv.includes('--prune');
+const NEVER_PRUNED = /(^|\/)migrations\/|cleaner-library\//;
 const base = stripInto ? path.resolve(stripInto) : ROOT;
 
 if (stripInto && base === ROOT) {
@@ -106,14 +114,14 @@ if (stripInto) {
       if (ownLine) {
         while (end < text.length && /[ \t]/.test(text[end])) end += 1;
         if (text[end] === '\n') end += 1;
-      } else start = range.pos;
+      } else ({ pos: start, end } = range);
       out += text.slice(at, start);
       at = end;
       removed += 1;
     }
     out += text.slice(at);
     // `{/* note */}` leaves `{}`: an empty JSX expression, which is nothing.
-    out = out.replace(/^[ \t]*\{\}[ \t]*\n/gm, '').replace(/\n{3,}/g, '\n\n');
+    out = out.replace(/\n{3,}/g, '\n\n');
     writeFileSync(path.join(base, file), out);
     files += 1;
   }
@@ -156,10 +164,13 @@ const PATH_IN_COMMENT =
 const GENERATED =
   /^(next-env\.d\.ts|index\.html|package\.json|tsconfig\.json|sw\.js)$|\.next\/|node_modules|dist\//;
 
+const count = (textIn, char) => textIn.split(char).length - 1;
+const unwrapped = (named) =>
+  named.startsWith('(') && count(named, '(') > count(named, ')') ? named.slice(1) : named;
+
 function pathExists(file, named) {
   // `(see lib/x.ts)` is a parenthesis, `app/(app)/x.tsx` is a route group.
-  const open = named.startsWith('(') && !named.includes(')') ? named.slice(1) : named;
-  const clean = open.replace(/^\.\//, '');
+  const clean = unwrapped(named).replace(/^\.\//, '');
   if (GENERATED.test(clean) || /[*<>{}]|^\.[a-z]+$/.test(clean)) return true;
   if (!clean.includes('/')) return basenames.has(clean);
   if (clean.startsWith('../'))
@@ -185,6 +196,30 @@ const wordsOf = (text) => (text.match(/[A-Za-z][a-z]+|[A-Z]+(?![a-z])/g) ?? []).
 const HISTORY =
   /\b(used to|previously|formerly|originally|before this change|the old (way|code|version|behaviou?r)|we now|until now|was (once|renamed|moved|removed)|has been (renamed|moved|removed)|got (renamed|moved|removed))\b/i;
 
+const dividers = [];
+const pruned = { files: 0, comments: 0, paths: 0 };
+
+/** Where the one tracked file of that name is now, written the way the comment wrote paths. */
+function movedTo(file, named) {
+  const name = named.slice(named.lastIndexOf('/') + 1);
+  const homes = tracked.filter((candidate) => candidate.endsWith(`/${name}`));
+  if (homes.length !== 1) return null;
+  const unit = `${unitOf(file)}/`;
+  if (!named.includes('/')) return null;
+  // `worker-agents/maintenance.ts` is a file that moved; `openai.ts/anthropic.ts` is two files.
+  const at = homes[0].split('/');
+  if (
+    !named
+      .split('/')
+      .slice(0, -1)
+      .every((folder) => at.includes(folder))
+  )
+    return null;
+  return homes[0].startsWith(unit) && !/^(apps|packages)\//.test(named)
+    ? homes[0].slice(unit.length)
+    : homes[0];
+}
+
 const stale = [];
 const restating = [];
 const history = [];
@@ -199,6 +234,18 @@ for (const file of tracked.filter(isSource)) {
   const ranges = commentRanges(sf, text);
   const lineAt = (pos) => sf.getLineAndCharacterOfPosition(pos).line;
   const commentLines = new Set();
+  const cuts = [];
+  const moves = [];
+  const ownLines = (range) =>
+    /(^|\n)[ \t]*$/.test(text.slice(Math.max(0, range.pos - 200), range.pos)) &&
+    /^[ \t]*(\n|$)/.test(text.slice(range.end, range.end + 200));
+  // Not one line of a longer `//` comment: the lines beside it are code or blank.
+  const standsAlone = (range) => {
+    if (!ownLines(range)) return false;
+    const beside = text.slice(0, range.pos).split('\n').slice(-2, -1)[0] ?? '';
+    const below = text.slice(range.end).split('\n')[1] ?? '';
+    return !beside.trim().startsWith('//') && !below.trim().startsWith('//');
+  };
   let chars = 0;
   let directives = 0;
   for (const range of ranges) {
@@ -213,8 +260,24 @@ for (const file of tracked.filter(isSource)) {
         .replace(/^\s*\*+ ?|^\s*\/\/+ ?/gm, '')
         .replace(/\s+/g, ' ')
         .trim();
-      for (const match of body.matchAll(PATH_IN_COMMENT))
-        if (!pathExists(file, match[1])) stale.push({ file, line, named: match[1] });
+      for (const match of body.matchAll(PATH_IN_COMMENT)) {
+        if (pathExists(file, match[1])) continue;
+        const named = unwrapped(match[1]);
+        const now = movedTo(file, named);
+        stale.push({ file, line, named, now });
+        if (now)
+          moves.push({
+            at: range.pos + match.index + (match[1].length - named.length),
+            named,
+            now,
+          });
+      }
+      // A rule drawn across the file: dashes, with or without a word in it.
+      const drawn = (said.match(/[─━—=\-]/g) ?? []).length;
+      if (drawn >= 6 && drawn >= said.replace(/\s/g, '').length / 2 && !said.includes('eslint')) {
+        dividers.push({ file, line, said: said.slice(0, 60) });
+        if (ownLines(range)) cuts.push(range);
+      }
       if (HISTORY.test(said)) history.push({ file, line, said: said.slice(0, 160) });
       if (said.length >= 90) {
         const places = repeated.get(said) ?? [];
@@ -233,9 +296,13 @@ for (const file of tracked.filter(isSource)) {
         mine.length >= 1 &&
         mine.length <= 7 &&
         !/eslint-|@ts-|prettier/.test(body) &&
+        !/["'`\d]/.test(said) &&
+        standsAlone(range) &&
         mine.every((word) => theirs.has(word))
-      )
+      ) {
         restating.push({ file, line, said, under: under.trim().slice(0, 90) });
+        if (!cuts.includes(range)) cuts.push(range);
+      }
     }
     for (let line = lineAt(range.pos); line <= lineAt(range.end); line += 1) commentLines.add(line);
   }
@@ -271,6 +338,37 @@ for (const file of tracked.filter(isSource)) {
     chars,
     directives,
   });
+
+  if (prune && !isTest(file) && !NEVER_PRUNED.test(file) && cuts.length + moves.length > 0) {
+    const edits = [
+      ...cuts.map((range) => {
+        // A comment alone on its lines takes the lines with it.
+        let start = range.pos;
+        let end = range.end;
+        // In JSX a comment sits in braces of its own, which go with it.
+        if (text[start - 1] === '{' && text[end] === '}') {
+          start -= 1;
+          end += 1;
+        }
+        while (start > 0 && /[ \t]/.test(text[start - 1])) start -= 1;
+        const ownLine = start === 0 || text[start - 1] === '\n';
+        if (ownLine) {
+          while (end < text.length && /[ \t]/.test(text[end])) end += 1;
+          if (text[end] === '\n') end += 1;
+        } else ({ pos: start, end } = range);
+        return { start, end, put: '' };
+      }),
+      ...moves
+        .filter((move) => !cuts.some((range) => move.at >= range.pos && move.at < range.end))
+        .map((move) => ({ start: move.at, end: move.at + move.named.length, put: move.now })),
+    ].sort((a, b) => b.start - a.start);
+    let out = text;
+    for (const edit of edits) out = out.slice(0, edit.start) + edit.put + out.slice(edit.end);
+    writeFileSync(path.join(base, file), out);
+    pruned.files += 1;
+    pruned.comments += cuts.length;
+    pruned.paths += edits.length - cuts.length;
+  }
 
   if (isTest(file)) continue;
   (function visit(node) {
@@ -395,6 +493,9 @@ const sameText = [...repeated.entries()]
 md.push(`## Comments that name a file that is not there (${stale.length})`, '');
 for (const entry of stale.slice(0, 150))
   md.push(`- ${entry.file}:${entry.line} — \`${entry.named}\``);
+md.push('', `## Dividers drawn in dashes (${dividers.length})`, '');
+for (const entry of dividers.slice(0, 40))
+  md.push(`- ${entry.file}:${entry.line} — "${entry.said}"`);
 md.push('', `## Comments that say what the next line already says (${restating.length})`, '');
 for (const entry of restating.slice(0, 80))
   md.push(`- ${entry.file}:${entry.line} — "${entry.said}" over \`${entry.under}\``);
@@ -419,6 +520,11 @@ writeFileSync(path.join(OUT, 'comments.md'), `${md.join('\n')}\n`);
 console.log(
   `${sum(source, 'comment')} comment lines to ${sum(source, 'code')} of code → ${path.relative(ROOT, path.join(OUT, 'comments.md'))}`
 );
+
+if (prune)
+  console.log(
+    `pruned ${pruned.comments} comments and rewrote ${pruned.paths} paths in ${pruned.files} files`
+  );
 
 if (sampleSize > 0) {
   // Exported, documented in a few lines or more, with a body worth reading;

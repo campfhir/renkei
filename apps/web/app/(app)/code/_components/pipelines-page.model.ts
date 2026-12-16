@@ -173,8 +173,6 @@ export function committedReminder(state: PipelinesState): string {
   return state.setup?.enabled === false ? ' Turn Pipelines on above to run it.' : '';
 }
 
-// ── Runs ──
-
 /** "Run pipeline" is offered to an editor while Pipelines is not known to be off. */
 export function canRun(state: PipelinesState, canEdit: boolean): boolean {
   return canEdit && state.setup !== null && state.setup.enabled !== false;

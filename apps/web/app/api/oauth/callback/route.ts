@@ -764,8 +764,6 @@ async function handleCallback(
   }
 }
 
-/* ------------------------------ Atlassian ------------------------------ */
-
 /** What an Atlassian code becomes: the handle, a fetcher on it, and the sites it sees. */
 interface AtlassianConnect {
   handle: string;
@@ -1694,8 +1692,6 @@ async function handleAtlassianBitbucketCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* -------------------------------- WebEx -------------------------------- */
-
 /**
  * The WebEx leg of the shared callback: exchange the code at the delegate,
  * ask /people/me who authorized, seal the grant bound to the signed-in
@@ -1807,8 +1803,6 @@ async function handleWebexUserCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* -------------------------------- GitHub -------------------------------- */
-
 /**
  * Complete the OAuth flow for Renkei's GitHub App: the delegate exchanges
  * the code at github.com's token endpoint (a normal client_id/client_secret
@@ -1903,8 +1897,6 @@ async function handleGitHubCallback(
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
-
-/* ------------------------------- Microsoft ------------------------------- */
 
 /**
  * Complete the OAuth flow for the Microsoft (Entra) app: exchange at the
@@ -2292,8 +2284,6 @@ async function handleEntraResourceCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* ------------------------------ Salesforce ------------------------------ */
-
 /**
  * Complete a connect to one Salesforce connector (one org): the code is
  * traded at that org's own token endpoint, with that connector's app and
@@ -2465,8 +2455,6 @@ async function handleSalesforceCallback(
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
 
-/* --------------------------------- Zoom --------------------------------- */
-
 /**
  * Complete the OAuth flow for Zoom: a Basic-auth code exchange (the
  * delegate supplies it), identity from GET /users/me. Zoom's consent screen
@@ -2613,8 +2601,6 @@ async function handleZoomCallback(
   invalidateToolCatalogCache(subject);
   return NextResponse.redirect(new URL(`/connectors`, originResult.val));
 }
-
-/* -------------------------------- OnBase -------------------------------- */
 
 /**
  * Complete the connect flow of a remote MCP server. The server's own

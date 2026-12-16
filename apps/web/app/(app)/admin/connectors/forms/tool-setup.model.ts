@@ -2,7 +2,7 @@
  * A connector's setup by tool, with no network or React: the
  * organization's admin picks TOOLS, and the scopes to add at the provider
  * follow from them. Shared by every registration form that sets a scope
- * ceiling (tool-setup.tsx draws it; use-tool-setup.ts makes the calls).
+ * ceiling (tool-setup.tsx draws it and makes the calls).
  *
  * A form already keeps which capability boxes are ticked (a scope
  * catalog's options — the same bundles a person is offered when they

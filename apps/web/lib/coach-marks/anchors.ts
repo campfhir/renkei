@@ -30,7 +30,6 @@ export const COACH_ANCHORS = [
   'agents-new',
   /** The Import button beside it. */
   'agents-import',
-  /** The list of agents. */
   'agents-list',
   /** The chat's message box. */
   'chat-composer',
@@ -148,7 +147,6 @@ export const COACH_ANCHORS = [
   'prefs-high-risk',
   /** The notifications grid. */
   'prefs-notifications',
-  /** New batch job. */
   'batch-jobs-new',
   /** Schedules, beside it. */
   'batch-jobs-schedules',
@@ -177,7 +175,6 @@ export const COACH_ANCHORS = [
   'card-jira',
   /** Jira's "What Renkei may do" picker (or the authorized list, once connected). */
   'jira-scopes',
-  /** Connect Jira. */
   'jira-connect',
   /** The Service Management panel. */
   'card-jsm',
@@ -189,7 +186,6 @@ export const COACH_ANCHORS = [
   'card-confluence',
   /** Its capability picker. */
   'confluence-scopes',
-  /** Connect Confluence. */
   'confluence-connect',
   /** The Jira Administration panel. */
   'card-jira-admin',
@@ -197,11 +193,9 @@ export const COACH_ANCHORS = [
   'jira-admin-scopes',
   /** Connect Jira Administration. */
   'jira-admin-connect',
-  /** The Entra Developer card. */
   'card-entra-developer',
   /** Its scope picker ("What Renkei may do"). */
   'entra-developer-scopes',
-  /** Connect Entra Developer. */
   'entra-developer-connect',
   /** The Microsoft Fabric card. */
   'card-fabric',
@@ -215,23 +209,19 @@ export const COACH_ANCHORS = [
   'powerbi-scopes',
   /** Connect Power BI. */
   'powerbi-connect',
-  /** The Salesforce card. */
   'card-salesforce',
   /** Its capability picker ("What Renkei may do"). */
   'salesforce-scopes',
-  /** Connect Salesforce. */
   'salesforce-connect',
   /** A Salesforce Admin card (one per org). */
   'card-salesforce-admin',
   /** Its capability picker. */
   'salesforce-admin-scopes',
-  /** Connect Salesforce Admin. */
   'salesforce-admin-connect',
   /** The Bitbucket panel. */
   'card-bitbucket',
   /** Its capability picker. */
   'bitbucket-scopes',
-  /** Connect Bitbucket. */
   'bitbucket-connect',
   /** The GitHub card. */
   'card-github',
@@ -255,11 +245,9 @@ export const COACH_ANCHORS = [
   'webex-connect',
   /** The "Watch all my spaces" switch (only once connected). */
   'webex-watch-spaces',
-  /** The Zoom card. */
   'card-zoom',
   /** Its capability picker. */
   'zoom-scopes',
-  /** Connect Zoom. */
   'zoom-connect',
   /** The OnBase panel of the Hyland card. */
   'card-onbase',
@@ -283,7 +271,6 @@ export const COACH_ANCHORS = [
   'admanager-list',
   /** The Browser secrets card. */
   'card-secrets',
-  /** Add secret. */
   'secrets-add',
 
   // The organization console (operators). One tour per area; each area's
@@ -346,7 +333,6 @@ export const COACH_ANCHORS = [
   'admin-settings-safety',
   /** Settings: the list of groups, a row to each group's page. */
   'admin-settings-groups',
-  /** Settings: Save settings. */
   'admin-settings-save',
   /** Settings: the Identity section (sign-in, role and groups claims). */
   'admin-settings-identity',

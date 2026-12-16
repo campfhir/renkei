@@ -139,8 +139,6 @@ export function serverArgs(
   );
 }
 
-// ─── Bounds ────────────────────────────────────────────────────────────────
-
 /** Servers one checkout may have running at once (across its editors and languages). */
 export const LSP_MAX_SESSIONS_PER_WORKSPACE = 6;
 /** Servers one worker may have running at once, all checkouts together. */
@@ -155,8 +153,6 @@ export const LSP_MESSAGE_MAX_BYTES = 4 * 1_048_576;
 export const LSP_BUFFER_MAX_MESSAGES = 2_000;
 /** An editor's own id for its sessions, so a second tab of the same chat gets servers of its own. */
 export const LSP_CLIENT_ID_PATTERN = /^[a-zA-Z0-9_-]{1,64}$/;
-
-// ─── Messages ──────────────────────────────────────────────────────────────
 
 /** Methods the worker alone sends: a client that could send them could re-root or orphan a server. */
 const LIFECYCLE_METHODS = new Set([

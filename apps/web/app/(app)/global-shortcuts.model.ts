@@ -51,8 +51,6 @@ export function chatIcon(chat: Pick<ChatListItem, 'spaceKind' | 'spaceId'>) {
   return chat.spaceId ? ('planet' as const) : ('chat' as const);
 }
 
-// ── Keys ────────────────────────────────────────────────────────────────
-
 /** The parts of a keydown the shortcuts read, plus what the page around it says. */
 export interface KeyPress {
   key: string;
@@ -127,8 +125,6 @@ export function switcherKey(
   if (key === 'Enter') return { kind: 'open' };
   return null;
 }
-
-// ── The two boxes ───────────────────────────────────────────────────────
 
 export interface SwitcherState {
   items: ChatListItem[];
@@ -215,8 +211,6 @@ export function activeChat(switcher: SwitcherState): ChatListItem | null {
 export function chatHref(switcher: SwitcherState, chat: ChatListItem): string | null {
   return chat.id === switcher.currentChatId ? null : `/chat/${chat.id}`;
 }
-
-// ── Quick chat ──────────────────────────────────────────────────────────
 
 /** What the composer setup carries that the quick chat decides with. */
 export interface QuickChatSetup {

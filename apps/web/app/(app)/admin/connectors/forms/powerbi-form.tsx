@@ -25,8 +25,6 @@ import {
 } from './shared';
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 
-/* ----------------------------------------------------------------------- */
-
 const SPEC: AppRegistrationSpec = {
   options: POWERBI_SCOPE_OPTIONS,
   alwaysScopes: POWERBI_REQUIRED_SCOPES,

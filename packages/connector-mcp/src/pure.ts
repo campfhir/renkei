@@ -147,8 +147,6 @@ export function checkServerUrl(input: string): UrlCheck {
   return { ok: true, url: parsed.toString() };
 }
 
-// ── the organization's credential ──────────────────────────────────────────
-
 /**
  * Headers an API key may not travel in: the ones that say where a request
  * goes or how it is framed, and `cookie`. `authorization` is allowed: some
@@ -261,8 +259,6 @@ export function takenUp(
   if (server.authMode === 'oauth') return connected.has(server.id);
   return readyWithoutSignIn(server) && added.has(mcpCapabilityKey(server.slug));
 }
-
-// ── a server's picture ─────────────────────────────────────────────────────
 
 /** The most an uploaded picture may weigh. An icon is drawn at 16 to 24 pixels. */
 export const MAX_ICON_BYTES = 256 * 1024;
@@ -492,8 +488,6 @@ export function scopeToRequest(configured: string | null, metadata: McpOAuthMeta
   if (configured && configured.trim()) return configured.trim();
   return metadata.scopesSupported.join(' ');
 }
-
-// ── tools ──────────────────────────────────────────────────────────────────
 
 /** A tool as a server listed it, trimmed to what registration needs. */
 export interface McpListedTool {

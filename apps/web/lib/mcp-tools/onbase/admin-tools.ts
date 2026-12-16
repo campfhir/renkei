@@ -411,8 +411,6 @@ export function registerOnbaseAdminTools(
       isAdminCatalogKind(kind) ? loadAdminCatalog(context, auth, kind) : Promise.resolve('unknown'),
   });
 
-  /* ------------------------------- Read ------------------------------- */
-
   server.registerTool(
     'onbase_admin_list_document_types',
     {
@@ -762,8 +760,6 @@ export function registerOnbaseAdminTools(
     }
   );
 
-  /* ------------------------ Users and user groups ------------------------ */
-
   server.registerTool(
     'onbase_admin_list_user_groups',
     {
@@ -1087,8 +1083,6 @@ export function registerOnbaseAdminTools(
       return textResult(JSON.stringify(await annotateIds(context, auth, result.json), null, 2));
     }
   );
-
-  /* ------------------------------- Act -------------------------------- */
 
   server.registerTool(
     'onbase_admin_create_document_type',

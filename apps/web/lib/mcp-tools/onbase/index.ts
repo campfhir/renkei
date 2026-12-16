@@ -836,8 +836,6 @@ export function registerOnbaseTools(
     }
   );
 
-  /* ------------------------------- Act ------------------------------- */
-
   server.registerTool(
     'onbase_request_document_upload',
     {

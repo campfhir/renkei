@@ -20,9 +20,6 @@ export interface Group<T> {
   items: T[];
 }
 
-/* --------------------------------------------------------------------- */
-/* The combobox                                                          */
-
 export interface ComboboxState {
   open: boolean;
   query: string;
@@ -83,9 +80,6 @@ export function selectedIndex<T>(
 ): number {
   return flatItems(groups).findIndex((item) => keyOf(item) === selectedKey);
 }
-
-/* --------------------------------------------------------------------- */
-/* The voice list                                                        */
 
 /** A row of the voice list: a voice, or the org's default in its place. */
 export type VoiceRow =
@@ -169,7 +163,6 @@ export function voiceDisplay(input: {
   };
 }
 
-/* --------------------------------------------------------------------- */
 /* Choosing                                                              */
 
 export interface VoiceDefaults {

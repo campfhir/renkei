@@ -39,7 +39,7 @@ export const ORG_USAGE_TOOL = 'renkei_org_usage';
 
 /**
  * The windows the usage pages offer, by the same keys
- * (app/(app)/utilization/window.ts's UTILIZATION_PERIODS — usage.test.ts
+ * (app/(app)/utilization/window.ts's UTILIZATION_PERIODS — platform-tools.test.ts
  * holds the two lists equal).
  */
 export const USAGE_PERIODS: readonly (UsageSpan & { key: string; label: string })[] = [

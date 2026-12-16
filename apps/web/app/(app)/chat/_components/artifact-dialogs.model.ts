@@ -19,8 +19,6 @@ import { personName, type Person } from './share-modal.model';
 /** What a delete dialog works from when the impact could not be read. */
 export const NO_IMPACT: ArtifactImpact = { spaces: [], sharedWith: [], chat: null };
 
-// ---- Delete --------------------------------------------------------------
-
 export interface DeleteState {
   /** null until the server has said who uses it. */
   impact: ArtifactImpact | null;
@@ -121,8 +119,6 @@ export function aloneLine(impact: ArtifactImpact): string {
   return `Nobody else uses this file${impact.chat ? ' beyond the chat it came from' : ''}. It is removed for good.`;
 }
 
-// ---- Copy ----------------------------------------------------------------
-
 /** "report (copy).pdf": the copy's name before the person changes it. */
 export function defaultCopyName(filename: string): string {
   const dot = filename.lastIndexOf('.');
@@ -185,8 +181,6 @@ export function copyAnswer(data: { artifactId?: string; transfer?: unknown }): C
   if (data.artifactId) return { kind: 'made', artifactId: data.artifactId };
   return data.transfer ? { kind: 'background' } : null;
 }
-
-// ---- Rename --------------------------------------------------------------
 
 export interface RenameState {
   filename: string;

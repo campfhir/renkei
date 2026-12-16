@@ -217,7 +217,6 @@ const EVENT_FILTER: ParamSpec[] = [
 ];
 
 export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
-  // ---------------------------------------------------------------- channels
   {
     tool: 'get_channels',
     permission: 'channels.read',
@@ -353,7 +352,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     ],
     kind: 'read',
   },
-  // ---------------------------------------------------------------- messages
   {
     tool: 'process_raw_message',
     permission: 'messages.send',
@@ -615,7 +613,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     body: AUDIT_ATTRIBUTES,
     kind: 'act',
   },
-  // ---------------------------------------------------------------- statistics
   {
     tool: 'clear_channel_statistics',
     permission: 'messages.delete',
@@ -648,7 +645,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [],
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- channel groups
   {
     tool: 'bulk_update_channel_groups',
     permission: 'channels.edit',
@@ -675,7 +671,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     },
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- server / configuration
   {
     tool: 'get_server_id',
     permission: 'server.read',
@@ -1049,7 +1044,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [],
     kind: 'read',
   },
-  // ---------------------------------------------------------------- users
   {
     tool: 'create_user',
     permission: 'users.edit',
@@ -1221,7 +1215,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     ],
     kind: 'act',
   },
-  // ---------------------------------------------------------------- events
   {
     tool: 'get_max_event_id',
     permission: 'events.read',
@@ -1268,7 +1261,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     kind: 'act',
     accept: 'text/plain',
   },
-  // ---------------------------------------------------------------- alerts
   {
     tool: 'create_alert',
     permission: 'alerts.edit',
@@ -1360,7 +1352,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     params: [id('alertId', 'The alert id.')],
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- code templates
   {
     tool: 'get_code_template_library',
     permission: 'code_templates.read',
@@ -1467,7 +1458,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     },
     kind: 'destructive',
   },
-  // ---------------------------------------------------------------- extensions
   {
     tool: 'uninstall_extension',
     permission: 'server.restore',
@@ -1553,7 +1543,6 @@ export const MIRTH_OPERATIONS: readonly OperationSpec[] = [
     body: xml('properties', 'An XML <properties> map.'),
     kind: 'act',
   },
-  // ---------------------------------------------------------------- system / database tasks / usage
   {
     tool: 'get_system_info',
     permission: 'server.read',

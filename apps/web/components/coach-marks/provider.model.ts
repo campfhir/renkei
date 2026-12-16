@@ -169,8 +169,6 @@ export function offersMute(state: CoachMarksState): boolean {
   return state.active !== null && !state.active.manual;
 }
 
-// --- Starting a tour ---------------------------------------------------------
-
 export interface PendingTour {
   id: string;
   /** From a `?tour=` link: runs on this very page, wherever that is. */

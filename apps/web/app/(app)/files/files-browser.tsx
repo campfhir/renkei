@@ -110,11 +110,9 @@ type SortKey = 'name' | 'size' | 'modified';
 
 const FOLDERS_FIRST_KEY = 'files:folders-first';
 
-// ---------------------------------------------------------------------------
 // The path bar: a button trail that truncates from the left, with a toggle
 // into a typed address input. '.' and '..' are refused here for a clear
 // message; every route re-validates regardless.
-// ---------------------------------------------------------------------------
 
 const VISIBLE_CRUMBS = 4;
 

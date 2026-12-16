@@ -656,8 +656,6 @@ export async function askBot(
   return { ok: true, runId: asked.runId };
 }
 
-// ——— the charter ———
-
 /** A new version of the charter, as a draft; its id. */
 export async function writeCharter(
   actor: ProjectActor,
@@ -803,8 +801,6 @@ export async function changeCharter(
   });
   return { ok: true };
 }
-
-// ——— requests ———
 
 const NO_REQUEST = refuse(404, 'not-found', 'No such request');
 
@@ -1004,8 +1000,6 @@ export async function discardUpdate(actor: ProjectActor, updateId: string): Prom
   const gone = await getDataStore().projects.discardUpdateDraft(actor.project.id, updateId);
   return gone ? { ok: true } : NO_UPDATE;
 }
-
-// ——— files ———
 
 const NO_FILE = refuse(404, 'not-found', 'No such file');
 const FILES_ONLY = refused('Stakeholders read the project’s files but do not change them.');

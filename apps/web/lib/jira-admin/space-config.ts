@@ -43,7 +43,6 @@ export interface SpaceSchemes {
   fieldConfigurationScheme: SchemeRef | null;
   permissionScheme: SchemeRef;
   notificationScheme: SchemeRef;
-  /** Null: no issue security. */
   issueSecurityScheme: SchemeRef | null;
 }
 

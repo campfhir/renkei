@@ -23,8 +23,6 @@
 
 import { validateFilename } from './naming';
 
-// ─── Bounds ─────────────────────────────────────────────────────────────────
-
 /** Source text in one call; a script, not a program. */
 export const SCRIPT_CODE_MAX_CHARS = 64_000;
 export const SCRIPT_DEFAULT_TIMEOUT_MS = 60_000;
@@ -122,8 +120,6 @@ export function scriptLibrariesLine(): string {
   ).join(', ');
 }
 
-// ─── Validation ─────────────────────────────────────────────────────────────
-
 export function validateScriptCode(
   input: unknown
 ): { ok: true; code: string } | { ok: false; message: string } {
@@ -169,8 +165,6 @@ export function validateInputFileIds(
   }
   return { ok: true, ids };
 }
-
-// ─── Names on the way in and out ────────────────────────────────────────────
 
 /**
  * The name each input file is copied in as, under `in/`. Staged files

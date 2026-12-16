@@ -179,7 +179,6 @@ export type ComposerAction<F extends NamedFile = NamedFile> =
   /** The form was filled in: its text goes in the box like a picked prompt. */
   | { type: 'promptFilled'; text: string }
   | { type: 'promptFormClosed' }
-  // Dictation.
   | { type: 'dictationStarted' }
   | { type: 'speechHeard' }
   | { type: 'utteranceEnded' }

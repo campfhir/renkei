@@ -360,7 +360,6 @@ export async function registerReadTools(
     }
   );
 
-  // ——— Interactive results (MCP Apps) ————————————————————————————————
   // The read-side card: same search as jira_search_issues, rendered as a
   // clickable list instead of flat text the model has to re-format. The text
   // result carries only keys, so the model can chain into other tools

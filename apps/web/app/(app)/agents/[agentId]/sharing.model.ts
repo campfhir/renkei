@@ -52,8 +52,6 @@ export interface Person {
   displayName: string | null;
 }
 
-/* ───────────────────────── The words ───────────────────────── */
-
 export const ACCESS_CHOICES: { value: ShareAccess; label: string; detail: string }[] = [
   {
     value: 'ask',
@@ -118,8 +116,6 @@ export function shareLine(share: Pick<Share, 'access' | 'changes'>): string {
       return 'Can ask it · changes ask you first';
   }
 }
-
-/* ───────────────────────── State ───────────────────────── */
 
 export interface DialogState {
   /** The share being changed; null when sharing with someone new. */
@@ -234,8 +230,6 @@ export function reducer(state: SharingState, action: SharingAction): SharingStat
       };
   }
 }
-
-/* ───────────────────────── What the screen derives ───────────────────────── */
 
 /** The people the picker offers: everyone the bot is not shared with yet. */
 export function pickablePeople(state: SharingState): Person[] {

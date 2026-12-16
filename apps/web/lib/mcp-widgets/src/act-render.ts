@@ -38,10 +38,6 @@ import type {
 import { eventSpan, formatWhen, whenParts } from './act-preview.model';
 import { avatar, el, str } from './ui';
 
-/* ------------------------------------------------------------------ */
-/* Style                                                                */
-/* ------------------------------------------------------------------ */
-
 const STYLE = `
 .a-head { display: flex; align-items: center; gap: 10px; }
 .a-head-text { flex: 1; min-width: 0; }
@@ -166,9 +162,7 @@ export function injectActStyle(): void {
   document.head.appendChild(style);
 }
 
-/* ------------------------------------------------------------------ */
 /* Pieces                                                               */
-/* ------------------------------------------------------------------ */
 
 const ICONS: Record<IconName, string> = {
   comment: '<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/>',
@@ -263,9 +257,7 @@ function tableRow(label: string, ...content: Node[]): HTMLElement {
   return row;
 }
 
-/* ------------------------------------------------------------------ */
 /* The context a renderer draws in                                      */
-/* ------------------------------------------------------------------ */
 
 export interface RenderContext {
   /**
@@ -306,9 +298,7 @@ function wordsBlock(
   return ctx.words(key, text, label);
 }
 
-/* ------------------------------------------------------------------ */
 /* Renderers                                                            */
-/* ------------------------------------------------------------------ */
 
 const COMMENT_HEAD: Record<CommentBody['mode'], string> = {
   add: 'You will post',

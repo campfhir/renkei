@@ -22,7 +22,6 @@ export interface AgentTriggerFiringStore {
   setRun(triggerId: string, dedupeKey: string, runId: string): Promise<void>;
   /** Give a claim back (the run was refused), so a redelivery may retry. */
   release(triggerId: string, dedupeKey: string): Promise<void>;
-  /** One firing, or null. */
   find(triggerId: string, dedupeKey: string): Promise<AgentTriggerFiringRecord | null>;
   /**
    * Delete up to `limit` firings older than `days` days (by the database's

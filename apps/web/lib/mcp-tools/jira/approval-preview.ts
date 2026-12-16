@@ -223,7 +223,7 @@ export async function jiraIssueApprovalPreview(
       confirmLabel: tool === 'jira_create_issue' ? 'Create' : 'Update',
       confirmOutcome: 'approved',
       // Cancel IS the decline here — one button, not a second "no" control
-      // duplicating it outside the card (see approval-widget-card.tsx).
+      // duplicating it outside the card.
       cancelTool: DECLINE_TOOL,
       cancelLabel: 'Decline',
       cancelOutcome: 'declined',

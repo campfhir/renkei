@@ -111,9 +111,7 @@ export class SpeechQueue {
   private holders = 0;
   private sinkId: string | null = null;
 
-  constructor(
-    private readonly onError: (message: string) => void
-  ) {}
+  constructor(private readonly onError: (message: string) => void) {}
 
   configure(settings: Settings): void {
     this.settings = settings;
@@ -149,8 +147,6 @@ export class SpeechQueue {
     if (this.queue.length > 0) return this.setState('loading');
     if (this.finished) return this.setState('idle');
   }
-
-  /* ---------------------------------------------------------------- output */
 
   /**
    * The context, made on demand; it runs from prime(), which a click
@@ -282,8 +278,6 @@ export class SpeechQueue {
     this.updateSession();
   }
 
-  /* ---------------------------------------------------------------- levels */
-
   /** The speaker's loudness, 0–1, as often as the screen repaints while playing. */
   subscribeLevel(listener: (level: number) => void): () => void {
     this.levelListeners.add(listener);
@@ -309,8 +303,6 @@ export class SpeechQueue {
     };
     this.levelFrame = requestAnimationFrame(tick);
   }
-
-  /* ---------------------------------------------------------------- stream */
 
   /** Whether anything is queued, loading or sounding. */
   get busy(): boolean {

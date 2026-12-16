@@ -163,8 +163,6 @@ export function capabilityOn(value: unknown): boolean {
   return value === true || (typeof value === 'object' && value !== null);
 }
 
-// ─── Paths and URIs ─────────────────────────────────────────────────────────
-
 /** A checkout path as the server names it: under the session's root, each segment encoded. */
 export function uriForPath(rootUri: string, path: string): string {
   return `${rootUri}/${path.split('/').map(encodeURIComponent).join('/')}`;

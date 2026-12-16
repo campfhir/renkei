@@ -15,8 +15,6 @@ import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { reportFetchFailure } from '@/lib/fetch-json';
 import { buttonClass } from '@renkei/ui';
 
-/* ----------------------------------------------------------------------- */
-
 interface EmbeddingsConfig {
   configured: boolean;
   enabled: boolean;
@@ -212,8 +210,6 @@ export function EmbeddingsForm() {
     </Card>
   );
 }
-
-/* ----------------------------------------------------------------------- */
 
 type ReindexKind = 'lexical' | 'embed' | 'keywords';
 

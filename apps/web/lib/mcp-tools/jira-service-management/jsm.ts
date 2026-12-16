@@ -288,7 +288,6 @@ export async function registerJsmTools(
     }
   );
 
-  // ——— Interactive results (MCP Apps) ————————————————————————————————
   // The queue as a card. Each request carries BOTH of its lives: the agent
   // view (the Jira issue) and the customer portal view — different URLs,
   // different audiences, one click each.
@@ -1018,7 +1017,6 @@ export async function registerJsmTools(
     createRequestHandler
   );
 
-  // ——— Interactive preview (MCP Apps) ————————————————————————————————
   // Same shape as the Jira issue previews: nothing is created at preview
   // time, the card holds the request, and its Create button runs the
   // app-only confirm twin — which IS jsm_create_request's handler.

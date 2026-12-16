@@ -595,7 +595,6 @@ export async function registerWriteTools(
     updateIssueHandler
   );
 
-  // ——— Interactive previews (MCP Apps) ————————————————————————————————
   // Like the WebEx/Zoom previews and unlike Outlook's, nothing is created at
   // preview time — Jira has no draft concept worth simulating when the
   // create/update handlers already degrade gracefully field by field. The

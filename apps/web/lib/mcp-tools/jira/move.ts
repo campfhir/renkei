@@ -133,8 +133,6 @@ export interface MoveToolOptions {
   pollBudgetMs?: number;
 }
 
-// ——— What the preflight learns ————————————————————————————————————————
-
 interface SourceIssue {
   id: string;
   key: string;
@@ -200,8 +198,6 @@ interface MovePlan {
 
 type Preflight =
   { ok: true; plan: MovePlan } | { ok: false; problems: string[]; warnings: string[] };
-
-// ——— Reading the two sides ————————————————————————————————————————————
 
 function parseSourceIssue(raw: unknown): SourceIssue | null {
   if (!isRecord(raw) || !isRecord(raw.fields)) return null;
@@ -380,8 +376,6 @@ async function loadRequestTypes(
   }
 }
 
-// ——— Bulk-move value shapes —————————————————————————————————————————————
-
 /**
  * A resolved edit value, reshaped for `targetMandatoryFields`. The bulk
  * API takes rich text as ADF and everything else as a list of raw strings
@@ -407,8 +401,6 @@ function mandatoryValue(value: unknown): MandatoryFieldValue {
   if (isRecord(value) && value.type === 'doc') return { retain: false, type: 'adf', value };
   return { retain: false, type: 'raw', value: rawValues(value) };
 }
-
-// ——— The preflight ————————————————————————————————————————————————————
 
 interface MoveArgs {
   issueKeys: string[];
@@ -746,8 +738,6 @@ async function preflight(
     },
   };
 }
-
-// ——— The move ————————————————————————————————————————————————————————
 
 interface TaskProgress {
   taskId: string;

@@ -41,8 +41,6 @@ export interface SalesforceConfig {
 export const isAdminKind = (kind: SalesforceKind): boolean =>
   kind.key === SALESFORCE_ADMIN_KIND.key;
 
-/* ------------------------------------------------------------------ list */
-
 /** The line under the intro while there are no connectors: where to start. */
 export function emptyListHint(kind: SalesforceKind): string {
   return isAdminKind(kind)
@@ -55,8 +53,6 @@ export function addButtonLabel(kind: SalesforceKind, count: number): string {
   if (count > 0) return 'Add a Salesforce org';
   return isAdminKind(kind) ? 'Add your first org' : 'Add your production org';
 }
-
-/* --------------------------------------------------------------- summary */
 
 /** The capabilities a connector's stored ceiling lets people grant, by label. */
 export function capabilityLabels(kind: SalesforceKind, scopes: string): string[] {
@@ -77,8 +73,6 @@ export function keptAway(
   ];
   return parts.join(', ') || 'nothing';
 }
-
-/* ---------------------------------------------------------------- editor */
 
 export interface EditorProps {
   kind: SalesforceKind;

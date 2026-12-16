@@ -237,8 +237,6 @@ export async function registerTeamsTools(
   const server = withScopeGate(rawServer, context.graphScopes, (name) => teamsScopeFor(name));
   registerTeamsPreviewLookups(context, auth);
 
-  // ——— chats ———
-
   server.registerTool(
     'teams_list_chats',
     {

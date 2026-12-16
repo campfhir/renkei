@@ -92,7 +92,6 @@ export function isDestructiveRequest(method: HttpMethod, path: string): boolean 
   return DESTRUCTIVE_WRITE_PATTERNS.some((pattern) => pattern.test(path));
 }
 
-// ---------------------------------------------------------------------------
 // XStream JSON unwrapping.
 //
 // Mirth serializes with XStream, whose JSON dialect wraps a Java List as
@@ -102,7 +101,6 @@ export function isDestructiveRequest(method: HttpMethod, path: string): boolean 
 // Worse, a single element is emitted as an object rather than a one-item
 // array. These helpers normalize all of that so a tool can reason about
 // plain arrays and records.
-// ---------------------------------------------------------------------------
 
 /** One element or an array of them, as an array; null/undefined/'' as empty. */
 export function asArray(value: unknown): unknown[] {

@@ -253,7 +253,6 @@ function documentActs(prefix: string, service: string): Record<string, ActOutcom
  * `ActOutcomeDescriptor` has no connector field of its own.
  */
 export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
-  // ---- Jira -------------------------------------------------------------
   jira_create_issue: {
     category: 'created',
     entity: 'issue',
@@ -421,7 +420,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted an issue',
   },
 
-  // ---- Jira Service Management -----------------------------------------
   // A connector of its own ('jsm'), so these have their own preferences
   // group beside Jira's.
   jsm_create_request: {
@@ -524,7 +522,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Cancelled an alert maintenance window',
   },
 
-  // ---- Outlook / Microsoft 365 -----------------------------------------
   outlook_send_mail: {
     category: 'sent',
     entity: 'email',
@@ -661,7 +658,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted a mail folder',
   },
 
-  // ---- Confluence -------------------------------------------------------
   confluence_create_page: {
     category: 'created',
     entity: 'page',
@@ -789,7 +785,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted an attachment',
   },
 
-  // ---- Bitbucket ---------------------------------------------------------
   bitbucket_create_pull_request: {
     category: 'created',
     entity: 'pull request',
@@ -923,7 +918,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Stopped a pipeline',
   },
 
-  // ---- WebEx ------------------------------------------------------------
   webex_send_message: {
     category: 'sent',
     entity: 'message',
@@ -943,7 +937,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Captured a message into Renkei',
   },
 
-  // ---- Zoom -------------------------------------------------------------
   zoom_create_meeting: {
     category: 'scheduled',
     entity: 'meeting',
@@ -975,7 +968,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Appended to a doc',
   },
 
-  // ---- SharePoint -------------------------------------------------------
   sharepoint_create_page: {
     category: 'created',
     entity: 'page',
@@ -1056,10 +1048,8 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
   },
   ...documentActs('sharepoint', 'SharePoint'),
 
-  // ---- OneDrive ---------------------------------------------------------
   ...documentActs('onedrive', 'OneDrive'),
 
-  // ---- Teams ------------------------------------------------------------
   teams_send_chat_message: {
     category: 'sent',
     entity: 'message',
@@ -1073,7 +1063,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Posted in a channel',
   },
 
-  // ---- OneNote ----------------------------------------------------------
   onenote_create_section: {
     category: 'created',
     entity: 'section',
@@ -1099,7 +1088,6 @@ export const ACT_OUTCOMES: Record<string, ActOutcomeDescriptor> = {
     short: 'Deleted a page',
   },
 
-  // ---- Renkei’s own -----------------------------------------------------
   knowledge_create_note: {
     category: 'created',
     entity: 'note',

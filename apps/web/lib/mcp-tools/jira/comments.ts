@@ -158,7 +158,6 @@ export async function registerCommentTools(
     }
   );
 
-  // ——— Interactive results (MCP Apps) ————————————————————————————————
   // The same comment list, rendered as a thread card instead of flat text —
   // author and timestamp per row, portal/internal visibility in the meta
   // line, and the issue itself one click away.

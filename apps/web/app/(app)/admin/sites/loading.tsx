@@ -1,6 +1,5 @@
 import { PageSkeleton, SkeletonCards } from '@/components/skeleton';
 
-/** Sites. */
 export default function AdminSitesLoading() {
   return (
     <PageSkeleton label="Loading sites…">

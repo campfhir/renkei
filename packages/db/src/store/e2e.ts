@@ -4,7 +4,7 @@
  * (@renkei/provider-grants' fake-oauth.ts) answer only here: with
  * RENKEI_E2E=1 AND a DATABASE_URL naming a database whose name starts
  * `renkei_e2e_`, which the suite makes from the migrated template for each
- * of its servers (apps/web/e2e/database.ts) and nothing else is called. A
+ * of its servers (packages/db/scripts/e2e-database.ts) and nothing else is called. A
  * deployment that set the flag by mistake still names its own database
  * and gets neither.
  */

@@ -14,8 +14,6 @@ import {
 import { LoadingRegion, SkeletonForm } from '@/components/skeleton';
 import { WebSearchTest } from './web-search-test';
 
-/* ----------------------------------------------------------------------- */
-
 interface WebSearchConfig {
   configured: boolean;
   enabled: boolean;

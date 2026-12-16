@@ -2457,7 +2457,6 @@ export async function registerOutlookTools(
     }
   );
 
-  // ——— Interactive previews (MCP Apps) ————————————————————————————————
   // Each preview tool creates a REAL Graph draft and binds its result to the
   // email card (ui://widget/email-compose.html): the user sees exactly what
   // Graph will send and the card's buttons run the app-only confirm tools

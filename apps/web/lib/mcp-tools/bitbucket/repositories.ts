@@ -599,8 +599,6 @@ export async function registerRepositoryTools(
     }
   );
 
-  // ——— Writes ————————————————————————————————————————————————————————
-
   server.registerTool(
     'bitbucket_create_branch',
     {

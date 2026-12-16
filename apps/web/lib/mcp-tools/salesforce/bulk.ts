@@ -150,8 +150,6 @@ export function registerBulkTools(
   context: MCPToolContext,
   auth: SalesforceAuth
 ): void {
-  // ———————————————————— update many records ————————————————————
-
   const updatesSchema = z.object({
     object: objectField,
     updates: z
@@ -311,8 +309,6 @@ export function registerBulkTools(
     }
   );
 
-  // ———————————————————— delete records ————————————————————
-
   const deleteSchema = z.object({
     object: objectField,
     records: z.array(recordField).min(1).max(MAX_BATCH),
@@ -419,8 +415,6 @@ export function registerBulkTools(
     }
   );
 
-  // ———————————————————— change owners ————————————————————
-
   server.registerTool(
     'salesforce_change_owner_preview',
     {
@@ -523,8 +517,6 @@ export function registerBulkTools(
       return textResult(`Reassigned ${args.ids.length} record${args.ids.length === 1 ? '' : 's'}.`);
     }
   );
-
-  // ———————————————————— a parent with its children ————————————————————
 
   const treeSchema = z.object({
     object: objectField,

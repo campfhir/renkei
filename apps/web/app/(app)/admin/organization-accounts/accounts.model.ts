@@ -206,8 +206,6 @@ export function reducer(state: State, action: Action): State {
   }
 }
 
-/* ───────────────────────── What the screen derives ───────────────────────── */
-
 export function canSave(dialog: DialogState): boolean {
   if (dialog.product === 'salesforce' && !dialog.org) return false;
   return dialog.name.trim().length > 0 && !dialog.saving;

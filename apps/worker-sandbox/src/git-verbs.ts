@@ -241,8 +241,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     return added.exitCode === 0 ? null : added;
   }
 
-  // ─── History ──────────────────────────────────────────────────────────
-
   const gitLog: WorkspaceVerb = async (workspace, env, body, response) => {
     const range = validateGitRange(body.ref);
     if (!range.ok) return sendError(response, 400, 'bad_request', range.message);
@@ -285,8 +283,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     });
   };
 
-  // ─── The remote ───────────────────────────────────────────────────────
-
   const gitFetch: WorkspaceVerb = async (workspace, env, body, response) => {
     const gitProxy = parseGitProxy(body.gitProxy);
     if (!gitProxy) return sendError(response, 400, 'bad_request');
@@ -309,8 +305,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
       output: scrubEnv(gitText(fetched), env) || 'Already up to date.',
     });
   };
-
-  // ─── Branches ─────────────────────────────────────────────────────────
 
   const gitBranch: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'list';
@@ -391,8 +385,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     await ctx.touch(workspace.id, { branch, ...(sizeBytes !== undefined ? { sizeBytes } : {}) });
     sendJson(response, 200, { branch, output: scrubEnv(gitText(result), env) });
   };
-
-  // ─── Rebase and merge ─────────────────────────────────────────────────
 
   const gitRebase: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'start';
@@ -479,8 +471,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
     }
     await answerState(workspace, env, input, result, response);
   };
-
-  // ─── Undoing ──────────────────────────────────────────────────────────
 
   const gitReset: WorkspaceVerb = async (workspace, env, body, response) => {
     const mode = str(body.mode) || 'mixed';
@@ -610,8 +600,6 @@ export function createGitVerbs(ctx: GitVerbContext): Record<string, WorkspaceVer
       paths: parseCleanOutput(cleaned.stdout).map((path) => scrubEnv(path, env)),
     });
   };
-
-  // ─── Sparse checkout ──────────────────────────────────────────────────
 
   const gitSparseCheckout: WorkspaceVerb = async (workspace, env, body, response) => {
     const action = str(body.action) || 'list';

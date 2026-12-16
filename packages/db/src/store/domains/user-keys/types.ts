@@ -54,8 +54,6 @@ export interface UserKeyStore {
   /** Instances whose heartbeat is after `since`, by start time (ties by id). */
   liveInstances(since: Date): Promise<UserKeyInstanceRecord[]>;
 
-  // ── The delegate instances themselves ───────────────────────────────
-
   /**
    * The instance's row with its public key: inserted with start and
    * heartbeat now, or — a persistent instance registering again after a
